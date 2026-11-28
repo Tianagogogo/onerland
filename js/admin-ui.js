@@ -762,6 +762,164 @@ async function bulkCompressLegacyImages() {
   }
 }
 
+// ================= 🗜️ 压缩云端历史大图（仅处理超大 Base64 海报） =================
+const CLOUD_POSTER_SHRINK_SRC_LIMIT = 90000;
+const CLOUD_POSTER_SHRINK_FIELD_KEYS = ['posterUrl', 'poster_url', 'poster', 'cover', 'cover_url', 'image'];
+
+function parseCloudShowPlatform(raw) {
+  const text = String(raw || '');
+  if (text.startsWith('ARCHIVE:')) return { prefix: 'ARCHIVE:', jsonText: text.slice(8) };
+  if (text.startsWith('META:')) return { prefix: 'META:', jsonText: text.slice(5) };
+  return { prefix: '', jsonText: text };
+}
+
+function pickOversizedPosterTarget(meta, row) {
+  const columnSrc = row && typeof row.poster_url === 'string' ? row.poster_url : '';
+  if (/^data:image\//i.test(columnSrc) && columnSrc.length > CLOUD_POSTER_SHRINK_SRC_LIMIT) {
+    return { field: 'poster_url', src: columnSrc, column: true };
+  }
+  for (const field of CLOUD_POSTER_SHRINK_FIELD_KEYS) {
+    const src = meta && typeof meta[field] === 'string' ? meta[field] : '';
+    if (/^data:image\//i.test(src) && src.length > CLOUD_POSTER_SHRINK_SRC_LIMIT) {
+      return { field, src, column: false };
+    }
+  }
+  return null;
+}
+
+async function fetchCloudShowRowsForPosterShrink() {
+  const baseSelect = 'id,title,ticket_time,platform,url';
+  const withPosterColumn = `${baseSelect},poster_url`;
+  let res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=${encodeURIComponent(withPosterColumn)}&order=id.desc`, {
+    headers: SB_HEADERS,
+    cache: 'no-store'
+  });
+  if (!res.ok) {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=${encodeURIComponent(baseSelect)}&order=id.desc`, {
+      headers: SB_HEADERS,
+      cache: 'no-store'
+    });
+  }
+  if (!res.ok) throw new Error(`读取云端场次失败 HTTP ${res.status}`);
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : [];
+}
+
+async function compressPosterDataUrlToJpeg(src, maxWidth = 640, quality = 0.72, maxBytes = 60 * 1024) {
+  const img = await loadImageElement(src);
+  const ratio = img.width > maxWidth ? maxWidth / img.width : 1;
+  let canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.width * ratio));
+  canvas.height = Math.max(1, Math.round((img.height || img.width) * ratio));
+  let ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  const encode = q => {
+    try { return canvas.toDataURL('image/jpeg', q); } catch (e) { return ''; }
+  };
+  let q = quality;
+  let out = encode(q);
+  let guard = 0;
+  while (out && estimateDataUrlBytes(out) > maxBytes && q > 0.38 && guard < 8) {
+    q = Math.max(0.38, q - 0.06);
+    out = encode(q);
+    guard += 1;
+  }
+  guard = 0;
+  while (out && estimateDataUrlBytes(out) > maxBytes && canvas.width > 240 && guard < 6) {
+    const shrink = document.createElement('canvas');
+    shrink.width = Math.max(1, Math.round(canvas.width * 0.82));
+    shrink.height = Math.max(1, Math.round(canvas.height * 0.82));
+    const sctx = shrink.getContext('2d');
+    sctx.fillStyle = '#ffffff';
+    sctx.fillRect(0, 0, shrink.width, shrink.height);
+    sctx.drawImage(canvas, 0, 0, shrink.width, shrink.height);
+    canvas = shrink;
+    out = encode(q);
+    guard += 1;
+  }
+  return out;
+}
+
+async function compressLegacyCloudPosters() {
+  if (!canEditContent()) {
+    alert('请先通过管理员密码解锁后再使用该工具。');
+    return;
+  }
+  const btn = document.getElementById('adm-poster-shrink-btn');
+  const statusEl = document.getElementById('adm-poster-shrink-status');
+  const setStatus = text => {
+    if (!statusEl) return;
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = text;
+  };
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在扫描…'; }
+
+  try {
+    const rows = await fetchCloudShowRowsForPosterShrink();
+    const targets = [];
+    rows.forEach(row => {
+      const parsed = parseCloudShowPlatform(row.platform);
+      let meta = null;
+      try { meta = parsed.jsonText ? JSON.parse(parsed.jsonText) : null; } catch (e) { meta = null; }
+      if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return;
+      const target = pickOversizedPosterTarget(meta, row);
+      if (target) targets.push({ row, meta, prefix: parsed.prefix, ...target });
+    });
+
+    if (!targets.length) {
+      setStatus('✅ 云端所有海报均已轻量化，无需压缩');
+      alert('✅ 云端所有海报均已轻量化，无需压缩');
+      return;
+    }
+
+    const totalKb = Math.round(targets.reduce((sum, item) => sum + estimateDataUrlBytes(item.src), 0) / 1024);
+    if (!confirm(`检测到 ${targets.length} 张历史海报超过约 65KB（合计约 ${totalKb}KB）。\n将逐张压缩到 640px / JPEG 0.72 / 约 40–60KB 后写回云端，是否继续？`)) return;
+
+    let updated = 0;
+    let skipped = 0;
+    let failed = 0;
+    for (let i = 0; i < targets.length; i++) {
+      const item = targets[i];
+      setStatus(`正在瘦身第 ${i + 1} / ${targets.length} 张…`);
+      try {
+        const next = await compressPosterDataUrlToJpeg(item.src, 640, 0.72, 60 * 1024);
+        if (!next || !/^data:image\/jpeg/i.test(next) || estimateDataUrlBytes(next) >= estimateDataUrlBytes(item.src)) {
+          skipped += 1;
+          continue;
+        }
+        const payload = {};
+        if (item.column) {
+          payload.poster_url = next;
+        } else {
+          item.meta[item.field] = next;
+          payload.platform = `${item.prefix}${JSON.stringify(item.meta)}`;
+        }
+        await adminApi('updateTicket', payload, item.row.id);
+        updated += 1;
+        setStatus(`正在瘦身第 ${i + 1} / ${targets.length} 张… 已更新 ${updated} 张`);
+      } catch (err) {
+        failed += 1;
+        console.warn('云端历史海报瘦身失败', item.row && item.row.id, err);
+      }
+    }
+
+    if (typeof publicDataCacheClearAll === 'function') publicDataCacheClearAll();
+    try { localStorage.removeItem('onerland_lite_rows_v1'); } catch (e) { /* ignore */ }
+    if (updated > 0 && typeof loadTourData === 'function') await loadTourData(true);
+    const summary = `✅ 已完成 ${updated} 张历史海报瘦身，大幅降低出站流量`;
+    setStatus(`${summary}${skipped ? ` · 跳过 ${skipped} 张` : ''}${failed ? ` · 失败 ${failed} 张` : ''}`);
+    alert(`${summary}${skipped ? `\n跳过 ${skipped} 张` : ''}${failed ? `\n失败 ${failed} 张` : ''}`);
+  } catch (e) {
+    setStatus(`❌ 压缩失败：${e.message || '网络异常'}`);
+    alert(`压缩失败：${e.message || '网络异常'}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🗜️ 压缩云端历史大图'; }
+  }
+}
+
 // ================= 🗑️ 删除当前编辑的场次（仅云端记录） =================
 async function deleteEditingShow() {
   const delModal = document.getElementById('hidden-admin-modal');

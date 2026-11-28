@@ -712,14 +712,24 @@ function posterThumbFor(src) {
   return s.replace(/^assets\/posters\//, 'assets/posters/thumb/');
 }
 
+// 列表兜底：历史超大 Base64 不直接塞进 DOM，避免一次渲染拖慢主线程与白屏；
+// 管理员可通过「🗜️ 压缩云端历史大图」批量瘦身后再正常显示。
+const POSTER_INLINE_DATA_MAX_CHARS = 90000;
+function isOversizedInlinePoster(src) {
+  const s = String(src || '');
+  return /^data:image\//i.test(s) && s.length > POSTER_INLINE_DATA_MAX_CHARS;
+}
+
 function posterHdSrcFor(item, rawUrl) {
   const local = localPosterFor(item);
   if (local) return local;
-  return String(rawUrl || (item && (item.posterUrl || item.poster_url || item.poster || item.cover || item.image)) || '');
+  const raw = String(rawUrl || (item && (item.posterUrl || item.poster_url || item.poster || item.cover || item.image)) || '');
+  return isOversizedInlinePoster(raw) ? '' : raw;
 }
 
 function posterSrcFor(item, rawUrl) {
   const hd = posterHdSrcFor(item, rawUrl);
+  if (!hd) return '';
   const thumb = posterThumbFor(hd);
   return thumb || hd;
 }
@@ -734,7 +744,8 @@ function posterAttrsFor(item, rawUrl, index) {
   // 列表图秒开：eager + sync 解码，避免半截加载；高清地址挂在 data-hd-src
   let attrs = 'loading="eager" fetchpriority="high" decoding="sync"';
   if (hd && hd !== src) attrs += ` data-hd-src="${escapeAttrValue(hd)}"`;
-  const remote = String(rawUrl || '');
+  const remoteRaw = String(rawUrl || '');
+  const remote = isOversizedInlinePoster(remoteRaw) ? '' : remoteRaw;
   if (remote && !/^data:/i.test(remote) && hd !== remote) {
     attrs += ` data-remote-src="${escapeAttrValue(remote)}"`;
   }
