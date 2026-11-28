@@ -61,30 +61,22 @@ function parseShowsFromOCRText(rawText) {
   }];
 }
 
-async function runPosterOCRRecognition() {
-  const posterUrl = (document.getElementById('adm-poster')?.value || '').trim();
-  if (!posterUrl) return alert('请先上传或填写海报图片！');
-
-  const statusEl = document.getElementById('adm-ocr-status');
-  const btn = document.getElementById('adm-ocr-btn');
-  statusEl.classList.remove('hidden');
-  btn.disabled = true;
-  btn.textContent = '⏳ 识别中...';
-
-const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+async function recognizePosterShows(posterUrl, onStatus) {
+  const status = typeof onStatus === 'function' ? onStatus : () => {};
+  const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+  const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
   const promptText = '识别海报或排期表中的演出场次，仅返回JSON数组：[{"artist":"","theme":"","city_or_title":"","date":"YYYY-MM-DD","venue":""}]';
+  let shows = [];
+  let aiSucceeded = false;
+  let aiError = null;
 
-  try {
-    const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
-    let shows = [];
-    let aiSucceeded = false;
+  if (apiKey && posterUrl.startsWith('data:image/')) {
+    const base64 = posterUrl.split(',')[1];
+    const mime = posterUrl.split(';')[0].split(':')[1] || 'image/jpeg';
 
-    if (apiKey && posterUrl.startsWith('data:image/')) {
-      const base64 = posterUrl.split(',')[1];
-      const mime = posterUrl.split(';')[0].split(':')[1] || 'image/jpeg';
-
+    try {
       for (const model of models) {
-        statusEl.textContent = `🤖 正在尝试模型 ${model} 识别海报...`;
+        status(`🤖 正在尝试模型 ${model} 识别海报...`);
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const resp = await fetch(endpoint, {
           method: 'POST',
@@ -106,19 +98,38 @@ const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-
         aiSucceeded = true;
         break;
       }
+    } catch (e) {
+      aiError = e;
     }
+  }
 
-    if (!aiSucceeded) {
-      if (typeof Tesseract === 'undefined') {
-        throw new Error('这次没识别出来，换个更清晰的图再试一次就好');
-      }
-      statusEl.textContent = '🔍 AI 节点不可用，已自动切换本地中文 OCR 识别...';
-      const enhanced = posterUrl.startsWith('data:image/') ? await preprocessImageForLocalOCR(posterUrl) : posterUrl;
-      const res = await Tesseract.recognize(enhanced, 'chi_sim+eng');
-      shows = parseShowsFromOCRText((res.data?.text || '').trim());
+  if (!aiSucceeded) {
+    if (typeof Tesseract === 'undefined') {
+      throw aiError || new Error('这次没识别出来，换个更清晰的图再试一次就好');
     }
+    status('🔍 AI 节点不可用，已自动切换本地中文 OCR 识别...');
+    const enhanced = posterUrl.startsWith('data:image/') ? await preprocessImageForLocalOCR(posterUrl) : posterUrl;
+    const res = await Tesseract.recognize(enhanced, 'chi_sim+eng');
+    shows = parseShowsFromOCRText((res.data?.text || '').trim());
+  }
 
-    if (!Array.isArray(shows) || !shows.length) {
+  return Array.isArray(shows) ? shows : [];
+}
+
+async function runPosterOCRRecognition() {
+  const posterUrl = (document.getElementById('adm-poster')?.value || '').trim();
+  if (!posterUrl) return alert('请先上传或填写海报图片！');
+
+  const statusEl = document.getElementById('adm-ocr-status');
+  const btn = document.getElementById('adm-ocr-btn');
+  statusEl.classList.remove('hidden');
+  btn.disabled = true;
+  btn.textContent = '⏳ 识别中...';
+
+  try {
+    const shows = await recognizePosterShows(posterUrl, msg => { statusEl.textContent = msg; });
+
+    if (!shows.length) {
       statusEl.textContent = '⚠️ 未识别到明确场次，请手动填写。';
       return;
     }
@@ -131,7 +142,7 @@ const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-
     if (first.date) document.getElementById('adm-date').value = first.date.slice(0, 10);
     if (first.venue) document.getElementById('adm-body').value = first.venue;
 
-    renderOCRBatchList(shows);
+    renderOCRBatchList(shows, { posterUrl, sourceName: '当前海报' });
     statusEl.textContent = `✅ 识别完成（共 ${shows.length} 场），请核对后保存。`;
   } catch (e) {
     statusEl.textContent = `❌ 识图失败：${e.message}`;
@@ -143,67 +154,178 @@ const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-
 
 
 let ocrBatchDrafts = [];
-function renderOCRBatchList(shows) {
+
+function ocrBatchEsc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
+  return (Array.isArray(shows) ? shows : []).map((s, idx) => {
+    const theme = String((s && s.theme) || '').trim();
+    const rawCity = String((s && (s.city || s.city_or_title)) || '').trim();
+    const title = theme && rawCity && !rawCity.includes(theme)
+      ? `${theme} · ${rawCity}`
+      : (rawCity || theme || `场次 #${idx + 1}`);
+    return {
+      checked: true,
+      fatal: false,
+      error: '',
+      artist: String((s && s.artist) || 'ONER').trim() || 'ONER',
+      title,
+      city: rawCity || '待定城市',
+      date: String((s && s.date) || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
+      venue: String((s && s.venue) || '').trim() || '场馆待补充',
+      posterUrl: String(posterUrl || ''),
+      sourceName: String(sourceName || '海报')
+    };
+  });
+}
+
+function countOCRBatchDrafts() {
+  return ocrBatchDrafts.filter(item => item.checked && !item.fatal && String(item.title || '').trim()).length;
+}
+
+function updateOCRBatchSaveButton() {
+  const btn = document.getElementById('adm-ocr-batch-save');
+  const count = countOCRBatchDrafts();
+  if (btn) {
+    btn.textContent = `✅ 批量保存全部演出（${count} 场）`;
+    btn.disabled = count === 0;
+  }
+}
+
+function renderOCRBatchRows(force) {
   const box = document.getElementById('adm-ocr-batch-box');
   const listEl = document.getElementById('adm-ocr-batch-list');
   if (!box || !listEl) return;
-  if (shows.length < 2) { box.classList.add('hidden'); return; }
+  if (!ocrBatchDrafts.length || (!force && ocrBatchDrafts.length < 2)) {
+    box.classList.add('hidden');
+    updateOCRBatchSaveButton();
+    return;
+  }
 
-  ocrBatchDrafts = shows.map((s, idx) => ({
-    checked: true,
-    artist: s.artist || 'ONER',
-    title: s.theme && s.city_or_title && !s.city_or_title.includes(s.theme) ? `${s.theme} · ${s.city_or_title}` : (s.city_or_title || `场次 #${idx + 1}`),
-    date: (s.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
-    venue: s.venue || '场馆待补充'
-  }));
-
-  listEl.innerHTML = ocrBatchDrafts.map((item, i) => `
-    <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-200 text-[11px]">
-      <span class="flex items-center gap-1.5 truncate">
-        <input type="checkbox" checked onchange="ocrBatchDrafts[${i}].checked = this.checked" />
-        <strong>${item.title}</strong>
-        <span class="text-slate-400">${item.date} · ${item.venue}</span>
-      </span>
-    </label>
-  `).join('');
+  listEl.innerHTML = ocrBatchDrafts.map((item, i) => {
+    if (item.fatal) {
+      return `
+        <div class="p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] space-y-1">
+          <div class="flex items-center gap-2">
+            ${item.posterUrl ? `<img src="${ocrBatchEsc(item.posterUrl)}" alt="" class="w-10 h-12 rounded object-cover border border-rose-200 bg-white" />` : ''}
+            <div class="min-w-0">
+              <div class="font-bold text-rose-700 truncate">${ocrBatchEsc(item.sourceName)}</div>
+              <div class="text-rose-600 leading-relaxed">${ocrBatchEsc(item.error || '识别失败')}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+    return `
+      <div class="p-2 rounded-lg bg-white border border-slate-200 space-y-1.5">
+        <div class="flex items-start gap-2">
+          <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="ocrBatchDrafts[${i}].checked = this.checked; updateOCRBatchSaveButton()" class="mt-1 shrink-0" />
+          <img src="${ocrBatchEsc(item.posterUrl)}" alt="海报缩略图" class="w-10 h-12 rounded object-cover border border-slate-200 bg-slate-50 shrink-0" />
+          <div class="flex-1 min-w-0 space-y-1.5">
+            <input type="text" value="${ocrBatchEsc(item.title)}" placeholder="演出名称" oninput="ocrBatchDrafts[${i}].title = this.value; updateOCRBatchSaveButton()" class="w-full px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-semibold" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <input type="date" value="${ocrBatchEsc(item.date)}" oninput="ocrBatchDrafts[${i}].date = this.value" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
+              <input type="text" value="${ocrBatchEsc(item.city)}" placeholder="城市" oninput="ocrBatchDrafts[${i}].city = this.value" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
+              <input type="text" value="${ocrBatchEsc(item.venue)}" placeholder="场馆" oninput="ocrBatchDrafts[${i}].venue = this.value" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
+              <select onchange="ocrBatchDrafts[${i}].artist = this.value" class="select-clean w-full text-[10.5px]">
+                ${['ONER', '岳岳', '木子洋', '灵超', '坤音娱乐'].map(a => `<option value="${a}" ${item.artist === a ? 'selected' : ''}>${a}</option>`).join('')}
+              </select>
+            </div>
+            <div class="text-[9.5px] ${item.error ? 'text-rose-600' : 'text-slate-400'} truncate">
+              ${item.error ? `⚠️ ${ocrBatchEsc(item.error)}` : `来源：${ocrBatchEsc(item.sourceName)}`}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
   box.classList.remove('hidden');
+  updateOCRBatchSaveButton();
+}
+
+function renderOCRBatchList(shows, options) {
+  const opts = options || {};
+  const posterUrl = String(opts.posterUrl || document.getElementById('adm-poster')?.value || '').trim();
+  ocrBatchDrafts = makeOCRBatchDrafts(shows, posterUrl, opts.sourceName || '当前海报');
+  renderOCRBatchRows(Boolean(opts.force));
+}
+
+function buildOCRBatchPayload(item, type) {
+  const date = String(item.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+  const city = String(item.city || '').trim() || '待定场次';
+  const venue = String(item.venue || '').trim() || '场馆待补充';
+  const posterUrl = String(item.posterUrl || '');
+  if (type === 'archive') {
+    return {
+      title: `ARCHIVE|${item.artist}|${item.title}|${date}`,
+      ticket_time: `${date}T19:30`,
+      platform: `ARCHIVE:${JSON.stringify({ subType: 'tour', venue, posterUrl, theme: normalizeSeriesKey(item.title) })}`,
+      url: ''
+    };
+  }
+  return {
+    title: `${item.artist}|${city}|${venue}|${date}|`,
+    ticket_time: `${date}T19:30`,
+    platform: `META:${JSON.stringify({ rounds: [], posterUrl, theme: normalizeSeriesKey(item.title), slot: '', time_slot: '' })}`,
+    url: ''
+  };
 }
 
 async function importOCRBatchShows() {
-  const chosen = ocrBatchDrafts.filter(x => x.checked);
-  if (!chosen.length) return alert('请先勾选要导入的场次');
+  const chosen = ocrBatchDrafts.filter(x => x.checked && !x.fatal);
+  if (!chosen.length) return alert('请先勾选要保存的演出');
+  const missing = chosen.find(item => !String(item.title || '').trim());
+  if (missing) return alert(`「${missing.sourceName}」的演出名称不能为空`);
+
   const type = document.getElementById('adm-type').value === 'archive' ? 'archive' : 'ticket';
-  const posterUrl = document.getElementById('adm-poster').value.trim();
+  const btn = document.getElementById('adm-ocr-batch-save');
+  const statusEl = document.getElementById('adm-ocr-status');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在保存...'; }
 
-  const payloads = chosen.map(item => type === 'archive'
-    ? {
-        title: `ARCHIVE|${item.artist}|${item.title}|${item.date}`,
-        ticket_time: `${item.date}T19:30`,
-        platform: `ARCHIVE:${JSON.stringify({ subType: 'tour', venue: item.venue, posterUrl, theme: normalizeSeriesKey(item.title) })}`,
-        url: ''
-      }
-    : {
-        title: `${item.artist}|${item.title}|${item.venue}|${item.date}|`,
-        ticket_time: `${item.date}T19:30`,
-        platform: `META:${JSON.stringify({ rounds: [], posterUrl, theme: normalizeSeriesKey(item.title) })}`,
-        url: ''
-      }
-  );
-
-  try {
-    for (const payload of payloads) {
-      await adminApi('createTicket', payload);
+  let okCount = 0;
+  const failed = [];
+  for (const item of chosen) {
+    try {
+      await adminApi('createTicket', buildOCRBatchPayload(item, type));
+      item._saved = true;
+      okCount += 1;
+    } catch (e) {
+      item.error = `云端写入失败：${e.message || '网络异常'}`;
+      item._saved = false;
+      failed.push(`${item.sourceName}「${item.title}」：${e.message || '网络异常'}`);
     }
-  } catch (e) {
-    return alert(`批量导入失败：${e.message}`);
   }
+
+  ocrBatchDrafts = ocrBatchDrafts.filter(item => !item._saved);
+  renderOCRBatchRows(true);
+  if (okCount && typeof loadTourData === 'function') {
+    Promise.resolve().then(() => loadTourData()).catch(err => console.warn('批量导入后刷新数据失败:', err));
+  }
+
+  if (failed.length || ocrBatchDrafts.some(item => item.fatal)) {
+    const fatalCount = ocrBatchDrafts.filter(item => item.fatal).length;
+    if (statusEl) {
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = fatalCount
+        ? `⚠️ 已保存 ${okCount} 场，${fatalCount} 张海报识别失败，异常条目已保留。`
+        : `⚠️ 已保存 ${okCount} 场，${failed.length} 场失败，可修改后重试。`;
+    }
+    const failText = failed.length
+      ? `以下条目写入失败：\n${failed.join('\n')}\n\n`
+      : '';
+    const fatalText = fatalCount
+      ? `另有 ${fatalCount} 张海报识别失败，异常条目已保留，请重新选择海报识别。`
+      : '未成功条目已保留，可修改后再次保存。';
+    alert(`已成功保存 ${okCount} 场；\n\n${failText}${fatalText}`);
+    return;
+  }
+
   document.getElementById('adm-ocr-batch-box').classList.add('hidden');
   if (typeof resetAdminForm === 'function') resetAdminForm();
-  if (typeof closeModalWithToast === 'function') closeModalWithToast('hidden-admin-modal', '✅ 演出信息已保存并同步上线');
-  else showToast(`已成功导入 ${payloads.length} 场演出`);
-  Promise.resolve()
-    .then(() => loadTourData())
-    .catch(err => console.warn('导入后刷新数据失败:', err));
+  if (typeof closeModalWithToast === 'function') closeModalWithToast('hidden-admin-modal', `✅ 已批量保存 ${okCount} 场演出`);
+  else showToast(`已成功导入 ${okCount} 场演出`);
 }
 
 // ================= 音乐节时间表 OCR：识别 ONER / 成员上台时段 =================

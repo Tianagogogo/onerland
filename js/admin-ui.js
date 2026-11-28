@@ -70,6 +70,7 @@ function clearAdminPoster() {
   if (input) input.value = '';
   const prev = document.getElementById('adm-poster-preview');
   if (prev) { prev.removeAttribute('src'); prev.classList.add('hidden'); }
+  resetAdminPosterBatchUI(true);
 }
 
 function clearAdminSeat() {
@@ -79,15 +80,138 @@ function clearAdminSeat() {
   if (prev) { prev.removeAttribute('src'); prev.classList.add('hidden'); }
 }
 
-async function handleAdminPosterFile(event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  // 海报：最大边 600px、质量 0.80
+let adminPosterBatchToken = 0;
+
+function resetAdminPosterBatchUI(hideStatus) {
+  adminPosterBatchToken += 1;
+  ocrBatchDrafts = [];
+  const box = document.getElementById('adm-ocr-batch-box');
+  const listEl = document.getElementById('adm-ocr-batch-list');
+  if (box) box.classList.add('hidden');
+  if (listEl) listEl.innerHTML = '';
+  const ocrBtn = document.getElementById('adm-ocr-btn');
+  if (ocrBtn) { ocrBtn.disabled = false; ocrBtn.textContent = '🔍 识别海报场次'; }
+  if (typeof updateOCRBatchSaveButton === 'function') updateOCRBatchSaveButton();
+  if (hideStatus) {
+    const statusEl = document.getElementById('adm-ocr-status');
+    if (statusEl) { statusEl.classList.add('hidden'); statusEl.textContent = ''; }
+  }
+}
+
+async function setAdminPosterFromSingleFile(file) {
+  resetAdminPosterBatchUI(true);
+  // 海报：最大边 600px、质量 0.80（保持原有单张体验）
   const dataUrl = await compressImageToDataURL(file, 600, 0.80, Infinity);
   document.getElementById('adm-poster').value = dataUrl;
   const prev = document.getElementById('adm-poster-preview');
-  prev.src = dataUrl;
-  prev.classList.remove('hidden');
+  if (prev) {
+    prev.src = dataUrl;
+    prev.classList.remove('hidden');
+  }
+}
+
+async function processAdminPosterFiles(files) {
+  const list = Array.from(files || []).filter(file => file && (!file.type || /^image\//i.test(file.type)));
+  if (!list.length) return;
+  if (list.length === 1) {
+    await setAdminPosterFromSingleFile(list[0]);
+    return;
+  }
+  await startAdminPosterBatch(list);
+}
+
+async function startAdminPosterBatch(files) {
+  const token = ++adminPosterBatchToken;
+  const statusEl = document.getElementById('adm-ocr-status');
+  const btn = document.getElementById('adm-ocr-btn');
+  const box = document.getElementById('adm-ocr-batch-box');
+  const listEl = document.getElementById('adm-ocr-batch-list');
+
+  ocrBatchDrafts = [];
+  const posterInput = document.getElementById('adm-poster');
+  const posterPrev = document.getElementById('adm-poster-preview');
+  if (posterInput) posterInput.value = '';
+  if (posterPrev) { posterPrev.removeAttribute('src'); posterPrev.classList.add('hidden'); }
+  if (box) box.classList.remove('hidden');
+  if (listEl) listEl.innerHTML = '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 批量识别中...'; }
+  if (statusEl) {
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = `正在识别第 1 / ${files.length} 张海报...`;
+  }
+  if (typeof updateOCRBatchSaveButton === 'function') updateOCRBatchSaveButton();
+
+  let successCount = 0;
+  let failedCount = 0;
+
+  for (let i = 0; i < files.length; i += 1) {
+    if (token !== adminPosterBatchToken) return;
+    const file = files[i];
+    const sourceName = file.name || `海报 #${i + 1}`;
+    if (statusEl) statusEl.textContent = `正在识别第 ${i + 1} / ${files.length} 张海报...`;
+
+    let dataUrl = '';
+    try {
+      dataUrl = await compressImageToDataURL(file, 900, 0.86, Infinity);
+      const shows = await recognizePosterShows(dataUrl);
+      const drafts = makeOCRBatchDrafts(shows, dataUrl, sourceName)
+        .filter(item => item.title && !/^场次 #\d+$/.test(item.title));
+      if (!drafts.length) throw new Error('未识别到明确场次');
+      ocrBatchDrafts.push(...drafts);
+      successCount += 1;
+    } catch (e) {
+      failedCount += 1;
+      ocrBatchDrafts.push({
+        checked: false,
+        fatal: true,
+        error: e.message || '识别失败',
+        posterUrl: dataUrl,
+        sourceName
+      });
+    }
+
+    if (token !== adminPosterBatchToken) return;
+    if (typeof renderOCRBatchRows === 'function') renderOCRBatchRows(true);
+  }
+
+  if (token !== adminPosterBatchToken) return;
+  if (statusEl) {
+    statusEl.textContent = failedCount
+      ? `⚠️ 批量识别完成：成功 ${successCount} 张，失败 ${failedCount} 张，可检查异常条目后保存。`
+      : `✅ 批量识别完成：共 ${successCount} 张海报，请核对下方列表后保存。`;
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '🔍 识别海报场次'; }
+}
+
+async function handleAdminPosterFile(event) {
+  const files = Array.from(event.target.files || []);
+  try {
+    await processAdminPosterFiles(files);
+  } finally {
+    event.target.value = '';
+  }
+}
+
+async function handleAdminPosterFiles(event) {
+  await handleAdminPosterFile(event);
+}
+
+function handleAdminPosterDragOver(event) {
+  const types = Array.from(event.dataTransfer?.types || []);
+  if (!types.includes('Files')) return;
+  event.preventDefault();
+  event.currentTarget.classList.add('is-drag');
+}
+
+function handleAdminPosterDragLeave(event) {
+  event.currentTarget.classList.remove('is-drag');
+}
+
+async function handleAdminPosterDrop(event) {
+  event.preventDefault();
+  event.currentTarget.classList.remove('is-drag');
+  const files = Array.from(event.dataTransfer?.files || []);
+  if (files.length) await processAdminPosterFiles(files);
 }
 
 function findShowForEdit(kind, cloudId, fallback) {
@@ -147,6 +271,7 @@ function startEditShow(kind, cloudId, fallback) {
   const adminModalEl = document.getElementById('hidden-admin-modal');
   if (adminModalEl && adminModalEl.dataset) adminModalEl.dataset.editingId = String(AppState.editingTicketId);
   document.getElementById('hidden-admin-modal').classList.remove('hidden');
+  resetAdminPosterBatchUI(true);
   document.getElementById('adm-type').value = editKind;
   document.getElementById('adm-artist').value = item.artist || 'ONER';
   document.getElementById('adm-title').value = editKind === 'archive' ? (item.title || '') : (item.city || '');
@@ -199,6 +324,7 @@ function resetAdminForm() {
   if (modalEl && modalEl.dataset) modalEl.dataset.editingId = '';
   adminScheduleImgs = [];
   renderAdminScheduleThumbs();
+  resetAdminPosterBatchUI(true);
   ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-sale-time'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';

@@ -6,11 +6,11 @@
   <title>ONERLAND · 时光典藏与观演实用工具站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261128_checkin_pure" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261128_poster_batch" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_earth" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_poster_batch" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_earth" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_poster_batch" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -320,8 +320,8 @@
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <div class="flex items-center gap-2 flex-wrap">
             <label class="cursor-pointer px-3 py-1.5 rounded-lg liquid-silver-btn font-medium">
-              上传海报图片
-              <input type="file" accept="image/*" class="hidden" onchange="handleAdminPosterFile(event)" />
+              上传海报图片（可多选）
+              <input type="file" accept="image/*" multiple class="hidden" onchange="handleAdminPosterFiles(event)" />
             </label>
             <button type="button" id="adm-ocr-btn" onclick="runPosterOCRRecognition()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold">🔍 识别海报场次</button>
             <button type="button" onclick="configGeminiKey()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600">🔑 AI密钥 (<span id="ai-key-status">未配置</span>)</button>
@@ -331,11 +331,12 @@
           <div id="adm-ocr-status" class="hidden text-[11px] text-slate-600 font-medium"></div>
           <div id="adm-compress-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed"></div>
           <div id="adm-ocr-batch-box" class="hidden p-2.5 rounded-lg bg-white border border-slate-200 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-800">识别到的多场排期：</span>
-              <button type="button" onclick="importOCRBatchShows()" class="tour-action-btn tour-action-btn--mini font-semibold">✅ 批量导入</button>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-bold text-slate-800">批量识别结果预览列表</span>
+              <button type="button" id="adm-ocr-batch-save" onclick="importOCRBatchShows()" class="tour-action-btn tour-action-btn--mini font-semibold">✅ 批量保存全部演出（0 场）</button>
             </div>
-            <div id="adm-ocr-batch-list" class="space-y-1 max-h-40 overflow-y-auto no-scrollbar"></div>
+            <div class="text-[10px] text-slate-400 leading-relaxed">可逐条修改演出名称、日期、城市、场馆与艺人；取消勾选可跳过异常条目。</div>
+            <div id="adm-ocr-batch-list" class="space-y-1.5 max-h-64 overflow-y-auto no-scrollbar"></div>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <select id="adm-type" class="select-clean">
@@ -347,7 +348,7 @@
             </select>
             <input id="adm-title" type="text" placeholder="站次标题 / 演出名称" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
             <input id="adm-date" type="text" placeholder="演出日期 YYYY-MM-DD" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
-            <div class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5">
+            <div id="adm-poster-dropzone" class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5 transition" ondragover="handleAdminPosterDragOver(event)" ondragleave="handleAdminPosterDragLeave(event)" ondrop="handleAdminPosterDrop(event)">
               <div class="flex items-center justify-between">
                 <span class="font-semibold text-slate-700">🖼️ 演出海报</span>
                 <button type="button" onclick="clearAdminPoster()" class="text-[11px] text-rose-600 hover:underline">清除图片</button>
@@ -355,10 +356,11 @@
               <div class="flex gap-2 items-center">
                 <input id="adm-poster" type="text" placeholder="海报链接或 Base64（选填）" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
                 <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0">
-                  📁 本地选择图片
-                  <input type="file" accept="image/*" class="hidden" onchange="handleAdminPosterFile(event)" />
+                  📁 本地选择图片（可多选）
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="handleAdminPosterFiles(event)" />
                 </label>
               </div>
+              <div class="text-[10px] text-slate-400 leading-relaxed">支持一次多选或直接拖入多张海报；2 张及以上会自动逐张识别并生成可编辑预览列表。</div>
               <img id="adm-poster-preview" class="hidden max-h-32 rounded-lg border border-slate-300 object-contain" />
             </div>
             <div class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5">
@@ -497,24 +499,24 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261128_checkin_pure"></script>
-  <script src="./js/poster-local.js?v=20261128_checkin_pure"></script>
-  <script src="./js/store.js?v=20261128_checkin_pure"></script>
-  <script src="./js/home-ui.js?v=20261128_checkin_pure"></script>
-  <script src="./js/shows-ui.js?v=20261128_checkin_pure"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261128_checkin_pure"></script>
-  <script src="./js/parser.js?v=20261128_checkin_pure"></script>
-  <script src="./js/china-map-data.js?v=20261128_checkin_pure"></script>
-  <script src="./js/footprint-ui.js?v=20261128_checkin_pure"></script>
-  <script src="./js/admin-ui.js?v=20261128_checkin_pure"></script>
-  <script src="./js/auth-ui.js?v=20261128_checkin_pure"></script>
-  <script src="./js/travel-helper.js?v=20261128_checkin_pure"></script>
-  <script src="./js/chant-ui.js?v=20261128_checkin_pure"></script>
-  <script src="./js/brand-ui.js?v=20261128_checkin_pure"></script>
-  <script src="./js/fandom-sync.js?v=20261128_checkin_pure"></script>
-  <script src="./js/feedback-ui.js?v=20261128_checkin_pure"></script>
-  <script src="./js/install-hint.js?v=20261128_checkin_pure"></script>
-  <script src="./js/onboarding-ui.js?v=20261128_checkin_pure"></script>
+  <script src="./js/config.js?v=20261128_poster_batch"></script>
+  <script src="./js/poster-local.js?v=20261128_poster_batch"></script>
+  <script src="./js/store.js?v=20261128_poster_batch"></script>
+  <script src="./js/home-ui.js?v=20261128_poster_batch"></script>
+  <script src="./js/shows-ui.js?v=20261128_poster_batch"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261128_poster_batch"></script>
+  <script src="./js/parser.js?v=20261128_poster_batch"></script>
+  <script src="./js/china-map-data.js?v=20261128_poster_batch"></script>
+  <script src="./js/footprint-ui.js?v=20261128_poster_batch"></script>
+  <script src="./js/admin-ui.js?v=20261128_poster_batch"></script>
+  <script src="./js/auth-ui.js?v=20261128_poster_batch"></script>
+  <script src="./js/travel-helper.js?v=20261128_poster_batch"></script>
+  <script src="./js/chant-ui.js?v=20261128_poster_batch"></script>
+  <script src="./js/brand-ui.js?v=20261128_poster_batch"></script>
+  <script src="./js/fandom-sync.js?v=20261128_poster_batch"></script>
+  <script src="./js/feedback-ui.js?v=20261128_poster_batch"></script>
+  <script src="./js/install-hint.js?v=20261128_poster_batch"></script>
+  <script src="./js/onboarding-ui.js?v=20261128_poster_batch"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

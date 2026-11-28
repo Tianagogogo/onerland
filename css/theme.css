@@ -6075,3 +6075,10 @@ body.feature-modal-open { overflow: hidden; }
   margin-bottom: 6px;
   font-size: 11px;
 }
+
+/* 🛠️ 管理台：多海报拖拽上传高亮 */
+#adm-poster-dropzone.is-drag {
+  border-color: #fb7185;
+  background: #fff1f2;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.16);
+}
