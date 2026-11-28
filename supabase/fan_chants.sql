@@ -36,6 +36,7 @@ create table if not exists public.fan_chants (
   category text not null default 'ONER团歌',
   album text,
   video_url text,
+  audio_url text,
   content text not null,
   star_1 int not null default 0,
   star_2 int not null default 0,
@@ -49,6 +50,7 @@ create table if not exists public.fan_chants (
 alter table public.fan_chants add column if not exists category text;
 alter table public.fan_chants add column if not exists album text;
 alter table public.fan_chants add column if not exists video_url text;
+alter table public.fan_chants add column if not exists audio_url text;
 alter table public.fan_chants add column if not exists content text;
 alter table public.fan_chants add column if not exists star_1 int not null default 0;
 alter table public.fan_chants add column if not exists star_2 int not null default 0;
@@ -141,13 +143,18 @@ $$;
 revoke all on function public._fan_chant_admin_ok(text) from public, anon, authenticated;
 
 -- ---------- 4) 管理员增 / 改 / 删 RPC ----------
+-- 新增 audio_url 参数会改变函数签名，先移除旧版本，避免 PostgREST 解析到旧重载。
+drop function if exists public.admin_create_fan_chant(text, text, text, text, text, text);
+drop function if exists public.admin_update_fan_chant(text, uuid, text, text, text, text, text);
+
 create or replace function public.admin_create_fan_chant(
   p_admin_key text,
   p_title     text,
   p_category  text,
   p_content   text,
   p_album     text default null,
-  p_video_url text default null
+  p_video_url text default null,
+  p_audio_url text default null
 ) returns jsonb
 language plpgsql
 security definer
@@ -168,12 +175,13 @@ begin
     raise exception 'invalid chant category' using errcode = '22023';
   end if;
 
-  insert into public.fan_chants (title, category, album, video_url, content)
+  insert into public.fan_chants (title, category, album, video_url, audio_url, content)
   values (
     left(v_title, 60),
     v_category,
     nullif(left(btrim(coalesce(p_album, '')), 80), ''),
     nullif(left(btrim(coalesce(p_video_url, '')), 400), ''),
+    nullif(left(btrim(coalesce(p_audio_url, '')), 600), ''),
     left(v_content, 12000)
   )
   returning * into v_row;
@@ -189,7 +197,8 @@ create or replace function public.admin_update_fan_chant(
   p_category  text,
   p_content   text,
   p_album     text default null,
-  p_video_url text default null
+  p_video_url text default null,
+  p_audio_url text default null
 ) returns jsonb
 language plpgsql
 security definer
@@ -218,6 +227,7 @@ begin
          category = v_category,
          album = nullif(left(btrim(coalesce(p_album, '')), 80), ''),
          video_url = nullif(left(btrim(coalesce(p_video_url, '')), 400), ''),
+         audio_url = nullif(left(btrim(coalesce(p_audio_url, '')), 600), ''),
          content = left(v_content, 12000)
    where id = p_id
   returning * into v_row;
@@ -334,14 +344,14 @@ as $$
 $$;
 
 -- ---------- 6) 权限：只允许调用 RPC ----------
-revoke all on function public.admin_create_fan_chant(text, text, text, text, text, text) from public;
-revoke all on function public.admin_update_fan_chant(text, uuid, text, text, text, text, text) from public;
+revoke all on function public.admin_create_fan_chant(text, text, text, text, text, text, text) from public;
+revoke all on function public.admin_update_fan_chant(text, uuid, text, text, text, text, text, text) from public;
 revoke all on function public.admin_delete_fan_chant(text, uuid) from public;
 revoke all on function public.vote_chant_star(uuid, int, text) from public;
 revoke all on function public.get_chant_star_stats() from public;
 
-grant execute on function public.admin_create_fan_chant(text, text, text, text, text, text) to anon, authenticated;
-grant execute on function public.admin_update_fan_chant(text, uuid, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.admin_create_fan_chant(text, text, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.admin_update_fan_chant(text, uuid, text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.admin_delete_fan_chant(text, uuid) to anon, authenticated;
 grant execute on function public.vote_chant_star(uuid, int, text) to anon, authenticated;
 grant execute on function public.get_chant_star_stats() to anon, authenticated;
