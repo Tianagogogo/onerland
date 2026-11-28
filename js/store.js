@@ -35,6 +35,66 @@ function showToast(message, type = 'success', duration = 2400) {
 function toastError(message, duration = 3200) { return showToast(message, 'error', duration); }
 function toastInfo(message) { return showToast(message, 'info'); }
 
+// ================= 公开数据本地缓存：10 分钟内秒开，手动刷新 / 管理员写操作后失效 =================
+const PUBLIC_DATA_CACHE_TTL_MS = 10 * 60 * 1000;
+const PUBLIC_DATA_CACHE_PREFIX = 'onerland_public_cache_v1:';
+const PUBLIC_DATA_CACHE_MAX_CHARS = 4.2 * 1024 * 1024;
+
+function publicDataCacheKey(key) {
+  return `${PUBLIC_DATA_CACHE_PREFIX}${String(key || '')}`;
+}
+
+function publicDataCacheRead(key, ttlMs = PUBLIC_DATA_CACHE_TTL_MS) {
+  try {
+    const raw = localStorage.getItem(publicDataCacheKey(key));
+    if (!raw) return null;
+    const entry = JSON.parse(raw);
+    const ts = Number(entry && entry.ts);
+    if (!entry || !Object.prototype.hasOwnProperty.call(entry, 'data') || !Number.isFinite(ts)) return null;
+    if (Date.now() - ts > Math.max(0, Number(ttlMs) || 0)) return null;
+    return entry.data;
+  } catch (e) {
+    return null;
+  }
+}
+
+function publicDataCacheWrite(key, data) {
+  try {
+    const payload = JSON.stringify({ ts: Date.now(), data });
+    if (payload.length > PUBLIC_DATA_CACHE_MAX_CHARS) return false;
+    localStorage.setItem(publicDataCacheKey(key), payload);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function publicDataCacheClear(key) {
+  try { localStorage.removeItem(publicDataCacheKey(key)); } catch (e) { /* ignore */ }
+}
+
+function publicDataCacheClearPrefix(prefix) {
+  try {
+    const full = publicDataCacheKey(prefix);
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf(full) === 0) keys.push(k);
+    }
+    keys.forEach(k => localStorage.removeItem(k));
+  } catch (e) { /* ignore */ }
+}
+
+function publicDataCacheClearAll() {
+  publicDataCacheClearPrefix('');
+}
+
+window.publicDataCacheRead = publicDataCacheRead;
+window.publicDataCacheWrite = publicDataCacheWrite;
+window.publicDataCacheClear = publicDataCacheClear;
+window.publicDataCacheClearPrefix = publicDataCacheClearPrefix;
+window.publicDataCacheClearAll = publicDataCacheClearAll;
+
 // 成功即收尾：关闭指定弹窗 + 轻量提示（不打断用户已填内容之外的任何操作）
 function closeModalWithToast(modalId, message) {
   const modal = modalId ? document.getElementById(modalId) : null;
@@ -534,7 +594,8 @@ if (typeof window.updateAuthButtonUI !== 'function') {
 // SB_HEADERS 统一由 js/config.js 提供（config.js 先于 store.js 加载），此处不再重复声明
 
 // ================= 图片压缩工具 =================
-function compressImageToDataURL(file, maxWidth = 800, quality = 0.72, maxBytes = 150 * 1024) {
+// 入库图片统一：最长边 ≤640px、JPEG q=0.72、单张 ≤60KB（约 40–60KB），避免原图 Base64 撑爆数据库与出站流量。
+function compressImageToDataURL(file, maxWidth = 640, quality = 0.72, maxBytes = 60 * 1024) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = ev => {
@@ -547,33 +608,41 @@ function compressImageToDataURL(file, maxWidth = 800, quality = 0.72, maxBytes =
         canvas.width = Math.max(1, Math.round(img.width * ratio));
         canvas.height = Math.max(1, Math.round(img.height * ratio));
         const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        const encode = (type, q) => {
-          try { return canvas.toDataURL(type, q); } catch (e) { return ''; }
+        const encode = (q) => {
+          try { return canvas.toDataURL('image/jpeg', q); } catch (e) { return ''; }
         };
-        // 优先 WebP（体积更小），不支持时回退 JPEG
-        let out = encode('image/webp', quality);
-        if (!out || !out.startsWith('data:image/webp')) out = encode('image/jpeg', quality);
+        let out = encode(quality);
 
-        // 单张控制在 150KB 以内：逐步降质，仍超标则缩尺寸
+        // 单张控制在 60KB 以内：先逐步降质，仍超标再缩尺寸；保持 JPEG 格式。
         let q = quality;
-        while (out && out.length * 0.75 > maxBytes && q > 0.45) {
-          q -= 0.08;
-          const next = encode('image/webp', q) || encode('image/jpeg', q);
+        let guard = 0;
+        while (out && out.length * 0.75 > maxBytes && q > 0.38 && guard < 8) {
+          q = Math.max(0.38, q - 0.06);
+          const next = encode(q);
           if (!next) break;
           out = next;
+          guard += 1;
         }
-        let guard = 0;
-        while (out && out.length * 0.75 > maxBytes && canvas.width > 240 && guard < 4) {
+        guard = 0;
+        while (out && out.length * 0.75 > maxBytes && canvas.width > 240 && guard < 5) {
           const shrink = document.createElement('canvas');
-          shrink.width = Math.round(canvas.width * 0.8);
-          shrink.height = Math.round(canvas.height * 0.8);
-          shrink.getContext('2d').drawImage(canvas, 0, 0, shrink.width, shrink.height);
+          shrink.width = Math.max(1, Math.round(canvas.width * 0.8));
+          shrink.height = Math.max(1, Math.round(canvas.height * 0.8));
+          const sctx = shrink.getContext('2d');
+          sctx.fillStyle = '#ffffff';
+          sctx.fillRect(0, 0, shrink.width, shrink.height);
+          sctx.drawImage(canvas, 0, 0, shrink.width, shrink.height);
           canvas.width = shrink.width;
           canvas.height = shrink.height;
-          canvas.getContext('2d').drawImage(shrink, 0, 0);
-          out = encode('image/webp', q) || encode('image/jpeg', q);
+          const cctx = canvas.getContext('2d');
+          cctx.fillStyle = '#ffffff';
+          cctx.fillRect(0, 0, canvas.width, canvas.height);
+          cctx.drawImage(shrink, 0, 0);
+          out = encode(q);
           guard += 1;
         }
         resolve(out);
@@ -1300,9 +1369,15 @@ function renderLoadedTourData() {
   if (typeof renderAdminTodoQueue === 'function') renderAdminTodoQueue();
 }
 
-async function loadTourData() {
+async function loadTourData(force) {
+  force = Boolean(force);
   if (typeof window.updateAuthButtonUI === 'function') {
     window.updateAuthButtonUI();
+  }
+
+  if (force) {
+    publicDataCacheClearAll();
+    try { localStorage.removeItem(LITE_ROWS_CACHE_KEY); } catch (e) { /* ignore */ }
   }
 
   // 不再合并任何本地预置数据：仅渲染 Supabase 查询到的真实记录
@@ -1316,23 +1391,33 @@ async function loadTourData() {
     return;
   }
 
-  // ===== 阶段零：先用上次的轻量快照秒出文字（老访客几乎 0 等待） =====
-  let liteOk = false;
-  try {
-    const cached = JSON.parse(localStorage.getItem(LITE_ROWS_CACHE_KEY) || 'null');
-    if (Array.isArray(cached) && cached.length) {
-      const cachedState = buildTourStateFromRows(cached);
-      AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], cachedState.tickets, false));
-      AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], cachedState.archives, true));
-      liteOk = true;
-      renderLoadedTourData();
-    }
-  } catch (e) { /* 缓存坏了就直接走网络 */ }
+  // ===== 阶段零：10 分钟内直接使用完整快照，访客刷新 / 切页不再重复拉取 =====
+  const cachedFull = publicDataCacheRead('tour:full');
+  if (Array.isArray(cachedFull)) {
+    const cachedState = buildTourStateFromRows(cachedFull);
+    AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], cachedState.tickets, false));
+    AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], cachedState.archives, true));
+    AppState.showLoadError = '';
+    renderLoadedTourData();
+    return;
+  }
 
-  // ===== 阶段一：只取轻量字段（id/title/时间），先把文字与功能渲染出来 =====
+  // ===== 阶段一：先看轻量快照，老访客几乎 0 等待 =====
+  let liteOk = false;
+  const cachedLite = publicDataCacheRead('tour:lite');
+  if (Array.isArray(cachedLite)) {
+    const cachedState = buildTourStateFromRows(cachedLite);
+    AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], cachedState.tickets, false));
+    AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], cachedState.archives, true));
+    liteOk = true;
+    renderLoadedTourData();
+  }
+
+  // ===== 阶段二：只取轻量字段（id/title/时间），先把文字与功能渲染出来 =====
   // platform 里塞了大量 base64 海报，整表查询可达 20s+；首屏绝不等它。
   try {
     const liteRows = await fetchTicketRowsLite();
+    publicDataCacheWrite('tour:lite', liteRows);
     try { localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(liteRows)); } catch (e) { /* 配额满忽略 */ }
     const liteState = buildTourStateFromRows(liteRows);
     AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], liteState.tickets, false));
@@ -1344,9 +1429,10 @@ async function loadTourData() {
     console.warn('loadTourData lite failed:', e);
   }
 
-  // ===== 阶段二：后台补全海报/交通/座位等重字段，到了再就地刷新 =====
+  // ===== 阶段三：后台补全海报/交通/座位等重字段，到了再就地刷新 =====
   try {
     const list = await fetchTicketRows();
+    publicDataCacheWrite('tour:full', list);
     const fullState = buildTourStateFromRows(list);
     AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], fullState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], fullState.archives, true));
@@ -2365,6 +2451,11 @@ async function fetchSecurityTagStats(showId, venue) {
     const cached = securityVoteCache.get(key);
     return { ...cached, myTags: getMySecurityTags(key) };
   }
+  const cacheKey = `security:stats:${key}:${String(venue || '')}`;
+  const localCached = publicDataCacheRead(cacheKey);
+  if (localCached && typeof localCached === 'object') {
+    return { ...localCached, myTags: getMySecurityTags(key) };
+  }
   if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return empty();
   try {
     // 首选 RPC：数据库内部用 md5(出口IP:硬件指纹) 做 voter_key，微信/Safari/无痕共用同一票
@@ -2376,6 +2467,7 @@ async function fetchSecurityTagStats(showId, venue) {
     if (rpcData && typeof rpcData === 'object') {
       const stats = mapSecurityRpcPayload(rpcData, key);
       securityVoteCache.set(key, stats);
+      publicDataCacheWrite(cacheKey, stats);
       return stats;
     }
     throw new Error('暂时没有拿到数据，请稍后点击刷新重试');
@@ -2401,6 +2493,7 @@ async function fetchSecurityTagStats(showId, venue) {
     }
     const stats = aggregateSecurityTags(rows, mine.length ? mine : getMySecurityTags(key), venueRows);
     securityVoteCache.set(key, stats);
+    publicDataCacheWrite(cacheKey, stats);
     return stats;
   } catch (e) {
     return empty();
@@ -2429,6 +2522,7 @@ async function toggleSecurityTag(showId, venue, tag) {
   // 先本地乐观更新：同浏览器多标签页即时一致，页面不等待网络
   setMySecurityTags(key, nextTags);
   securityVoteCache.clear();
+  publicDataCacheClearPrefix('security:stats:');
   if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return { ok: false, error: '未配置云端' };
 
   const hwHash = getDeviceSignature();
@@ -2494,6 +2588,7 @@ async function submitSecurityVote(showKey, venue, level, tags) {
 // 同浏览器多标签页：一个窗口投票，其余窗口毫秒级对齐
 function syncSecurityTagsAcrossTabs() {
   securityVoteCache.clear();
+  publicDataCacheClearPrefix('security:stats:');
   document.querySelectorAll('[data-security-vote]').forEach(host => { host.dataset.ready = '0'; });
   if (typeof refreshAllSecurityVoteHosts === 'function') {
     try { refreshAllSecurityVoteHosts(); } catch (e) { /* ignore */ }
@@ -2677,8 +2772,8 @@ function setProofCloudStatus(showKey, status, extra) {
 async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatArea, file }) {
   if (!file) return null;
 
-  // 压缩到合理尺寸，减少流量与存储占用
-  const dataUrl = await compressImageToDataURL(file, 1200, 0.72);  const blob = await (await fetch(dataUrl)).blob();
+  // 脱敏票根需保留可读性，单独允许 150KB；与海报/打卡的 60KB 入库压缩区分。
+  const dataUrl = await compressImageToDataURL(file, 1200, 0.72, 150 * 1024);  const blob = await (await fetch(dataUrl)).blob();
   const ext = (blob.type.split('/')[1] || 'jpeg').replace('jpeg', 'jpg');
   const path = `${showKey}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 

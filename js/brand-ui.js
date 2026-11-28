@@ -223,7 +223,18 @@ async function fetchBrandRemote() {
 }
 
 async function loadBrands(force) {
+  force = Boolean(force);
   if (brandLoadPromise && !force) return brandLoadPromise;
+  if (force) publicDataCacheClear('brand:list');
+  const cachedRows = !force ? publicDataCacheRead('brand:list') : null;
+  if (Array.isArray(cachedRows)) {
+    brandRemoteRows = cachedRows;
+    brandLoadedRemote = true;
+    brandState.loading = false;
+    brandState.error = '';
+    renderBrandPage();
+    return;
+  }
   brandState.loading = true;
   brandState.error = '';
   renderBrandPage();
@@ -232,6 +243,7 @@ async function loadBrands(force) {
     if (result.ok) {
       brandRemoteRows = result.rows;
       brandLoadedRemote = true;
+      publicDataCacheWrite('brand:list', result.rows);
     } else {
       brandRemoteRows = [];
       brandLoadedRemote = false;
@@ -559,6 +571,7 @@ function brandRpcRow(data) {
 
 function brandUpsertRemote(saved) {
   if (!saved || !saved.id) return;
+  publicDataCacheClear('brand:list');
   const idx = brandRemoteRows.findIndex(x => String(x.id) === String(saved.id));
   if (idx >= 0) brandRemoteRows[idx] = Object.assign({}, brandRemoteRows[idx], brandCloudRow(saved), {
     id: saved.id,
@@ -678,6 +691,7 @@ async function deleteBrand(itemId) {
   if (!confirm(`确认彻底删除「${item ? item.brand : '这条'}」的商务记录？删除后无法恢复。`)) return;
   try {
     await brandAdminRpc('admin_delete_brand_endorsement', { p_id: id });
+    publicDataCacheClear('brand:list');
     brandRemoteRows = brandRemoteRows.filter(x => String(x.id) !== id);
     brandState.error = '';
     renderBrandPage();

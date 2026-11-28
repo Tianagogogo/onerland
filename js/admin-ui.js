@@ -100,8 +100,8 @@ function resetAdminPosterBatchUI(hideStatus) {
 
 async function setAdminPosterFromSingleFile(file) {
   resetAdminPosterBatchUI(true);
-  // 海报：最大边 600px、质量 0.80（保持原有单张体验）
-  const dataUrl = await compressImageToDataURL(file, 600, 0.80, Infinity);
+  // 海报：最长边 640px、JPEG 0.72、单张 ≤60KB
+  const dataUrl = await compressImageToDataURL(file, 640, 0.72, 60 * 1024);
   document.getElementById('adm-poster').value = dataUrl;
   const prev = document.getElementById('adm-poster-preview');
   if (prev) {
@@ -152,7 +152,7 @@ async function startAdminPosterBatch(files) {
 
     let dataUrl = '';
     try {
-      dataUrl = await compressImageToDataURL(file, 900, 0.86, Infinity);
+      dataUrl = await compressImageToDataURL(file, 640, 0.72, 60 * 1024);
       const shows = await recognizePosterShows(dataUrl);
       const drafts = makeOCRBatchDrafts(shows, dataUrl, sourceName)
         .filter(item => item.title && !/^场次 #\d+$/.test(item.title));
@@ -425,7 +425,7 @@ async function submitAdminQuickPost() {
     closeModalWithToast('hidden-admin-modal', '✅ 演出信息已保存并同步上线');
     if (typeof loadTourData === 'function') {
       Promise.resolve()
-        .then(() => loadTourData())
+        .then(() => loadTourData(true))
         .then(() => { if (typeof renderAdminTodoQueue === 'function') renderAdminTodoQueue(); })
         .catch(err => console.warn('保存后刷新数据失败:', err));
     } else if (typeof renderAdminTodoQueue === 'function') {
@@ -468,7 +468,7 @@ async function adminDeleteItem(table, id) {
     alert(`删除失败：${e.message}`);
     return;
   }
-  await loadTourData();
+  await loadTourData(true);
   renderAdminTodoQueue();
 }
 
@@ -753,7 +753,7 @@ async function bulkCompressLegacyImages() {
 
     setStatus(`✅ 完成：扫描 ${scanned} 条，更新 ${updated} 条，跳过 ${skipped} 条，失败 ${failed} 条。`);
     alert(`⚡ 历史大图瘦身完成\n扫描 ${scanned} 条 · 更新 ${updated} 条 · 跳过 ${skipped} 条 · 失败 ${failed} 条`);
-    if (updated > 0 && typeof loadTourData === 'function') await loadTourData();
+    if (updated > 0 && typeof loadTourData === 'function') await loadTourData(true);
   } catch (e) {
     setStatus(`❌ 瘦身失败：${e.message || '网络异常'}`);
     alert(`瘦身失败：${e.message || '网络异常'}`);
@@ -797,7 +797,7 @@ async function deleteEditingShow() {
     showToast('已从云端删除该场次');
     resetAdminForm();
     document.getElementById('hidden-admin-modal')?.classList.add('hidden');
-    await loadTourData();
+    await loadTourData(true);
   } catch (e) {
     alert(`删除失败：${e.message || '网络异常，请稍后重试'}`);
   } finally {

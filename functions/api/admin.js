@@ -449,7 +449,8 @@ export async function onRequest(context) {
     if (queryAction !== 'uploadChantAudio') {
       return json({ error: 'unknown upload action' }, 400);
     }
-    return handleChantAudioUpload(env, request);
+    // 零 Supabase Storage 出站流量：停用 chant-audio 上传，跟练改用 B站 / 网易云 / 本地音频。
+    return json({ error: 'chant audio upload disabled' }, 410);
   }
 
   // GET：管理员列出待复核票根（RLS 对 anon 隐藏 pending，必须走 service_role）

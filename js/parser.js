@@ -301,7 +301,7 @@ async function importOCRBatchShows() {
   ocrBatchDrafts = ocrBatchDrafts.filter(item => !item._saved);
   renderOCRBatchRows(true);
   if (okCount && typeof loadTourData === 'function') {
-    Promise.resolve().then(() => loadTourData()).catch(err => console.warn('批量导入后刷新数据失败:', err));
+    Promise.resolve().then(() => loadTourData(true)).catch(err => console.warn('批量导入后刷新数据失败:', err));
   }
 
   if (failed.length || ocrBatchDrafts.some(item => item.fatal)) {

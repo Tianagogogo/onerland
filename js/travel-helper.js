@@ -134,6 +134,7 @@ function hotelSearchLinks(city, keyword) {
 const CHECKIN_MEMBERS = ['ONER全员', '岳岳', '木子洋', '灵超'];
 const CHECKIN_CATEGORIES = ['🍜 餐厅美食', '☕ 咖啡甜品', '📸 拍照地标'];
 const CHECKIN_PAGE_SIZE_LIMIT = 60;
+const CHECKIN_SPOTS_CACHE_PREFIX = 'checkin:spots:';
 
 const checkinState = {
   city: '',
@@ -280,59 +281,16 @@ async function checkinAdminRpc(fnName, params) {
   }
 }
 
-// 📷 浏览器端大图压缩：最长边 ≤960px，Base64 ≤220000 字符，体积目标 <150KB
-function compressCheckinImage(file) {
-  return new Promise((resolve, reject) => {
-    if (!file) return reject(new Error('未选择图片'));
-    if (!/^image\//.test(String(file.type || ''))) return reject(new Error('请选择图片文件'));
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('图片读取失败'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('图片解析失败'));
-      img.onload = () => {
-        const maxSide = 960;
-        let w = img.naturalWidth || img.width;
-        let h = img.naturalHeight || img.height;
-        if (!w || !h) return reject(new Error('图片尺寸异常'));
-        const scale = Math.min(1, maxSide / Math.max(w, h));
-        const cw = Math.max(1, Math.round(w * scale));
-        const ch = Math.max(1, Math.round(h * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = cw;
-        canvas.height = ch;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return reject(new Error('浏览器不支持图片压缩'));
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, cw, ch);
-        ctx.drawImage(img, 0, 0, cw, ch);
-        const qualities = [0.78, 0.62, 0.50, 0.42, 0.35];
-        let dataUrl = '';
-        for (let i = 0; i < qualities.length; i++) {
-          dataUrl = canvas.toDataURL('image/jpeg', qualities[i]);
-          if (dataUrl.length <= 220000) break;
-        }
-        if (dataUrl.length > 280000) {
-          // 极端长图再降一档分辨率兜底
-          const canvas2 = document.createElement('canvas');
-          const w2 = Math.max(1, Math.round(cw * 0.75));
-          const h2 = Math.max(1, Math.round(ch * 0.75));
-          canvas2.width = w2;
-          canvas2.height = h2;
-          const ctx2 = canvas2.getContext('2d');
-          ctx2.fillStyle = '#ffffff';
-          ctx2.fillRect(0, 0, w2, h2);
-          ctx2.drawImage(canvas, 0, 0, w2, h2);
-          dataUrl = canvas2.toDataURL('image/jpeg', 0.42);
-        }
-        const base64 = dataUrl.split(',')[1] || '';
-        const bytes = Math.round(base64.length * 0.75);
-        resolve({ dataUrl, bytes, kb: Math.max(1, Math.round(bytes / 1024)), length: dataUrl.length });
-      };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  });
+// 📷 同款打卡图片：复用全站入库压缩，最长边 ≤640px、JPEG 0.72、单张 ≤60KB
+async function compressCheckinImage(file) {
+  if (!file) throw new Error('未选择图片');
+  if (!/^image\//.test(String(file.type || ''))) throw new Error('请选择图片文件');
+  if (typeof compressImageToDataURL !== 'function') throw new Error('浏览器不支持图片压缩');
+  const dataUrl = await compressImageToDataURL(file, 640, 0.72, 60 * 1024);
+  if (!dataUrl || !/^data:image\/jpeg/i.test(dataUrl)) throw new Error('图片压缩失败');
+  const base64 = dataUrl.split(',')[1] || '';
+  const bytes = Math.round(base64.length * 0.75);
+  return { dataUrl, bytes, kb: Math.max(1, Math.round(bytes / 1024)), length: dataUrl.length };
 }
 
 function checkinMembersText(members) {
@@ -417,16 +375,31 @@ function clearCheckinProof() {
 async function loadCheckinSpots(city, force) {
   const c = String(city || '').trim();
   if (!c) return;
+  force = Boolean(force);
   if (checkinState.loading) return;
   if (checkinState.loaded && !force && checkinState.city === c) return;
+  const cacheKey = `${CHECKIN_SPOTS_CACHE_PREFIX}${c}`;
+  if (force) publicDataCacheClear(cacheKey);
+  const cached = !force ? publicDataCacheRead(cacheKey) : null;
+  if (Array.isArray(cached)) {
+    checkinState.city = c;
+    checkinState.spots = cached.slice(0, CHECKIN_PAGE_SIZE_LIMIT);
+    checkinState.failed = false;
+    checkinState.loaded = true;
+    checkinState.loading = false;
+    renderCheckinSection();
+    if (checkinIsAdmin()) await loadCheckinPending();
+    return;
+  }
   checkinState.city = c;
   checkinState.loading = true;
   checkinState.failed = false;
   renderCheckinSection();
   try {
     const data = await checkinRpc('get_approved_checkin_spots', { p_city: c });
-    const list = Array.isArray(data) ? data : [];
-    checkinState.spots = list.slice(0, CHECKIN_PAGE_SIZE_LIMIT);
+    const list = (Array.isArray(data) ? data : []).slice(0, CHECKIN_PAGE_SIZE_LIMIT);
+    checkinState.spots = list;
+    publicDataCacheWrite(cacheKey, list);
     if (checkinIsAdmin()) await loadCheckinPending();
   } catch (e) {
     checkinState.failed = true;
@@ -522,7 +495,7 @@ async function submitCheckinSpot() {
     proof = link;
   }
   if (proof && !checkinProofIsImage(proof) && !checkinProofIsLink(proof)) return toastError('出处格式不正确');
-  if (proof.length > 280000) return toastError('图片过大，请重新压缩后再提交');
+  if (proof.length > 84 * 1024) return toastError('图片过大，请重新压缩后再提交');
   const deviceId = String(typeof getDeviceId === 'function' ? getDeviceId() : 'local-device');
   const btn = document.getElementById('ci-submit-btn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ 提交中…'; }
@@ -617,6 +590,7 @@ async function adminRejectCheckin(spotId) {
 async function deleteApprovedCheckin(spotId) {
   try {
     await checkinAdminRpc('admin_review_checkin_spot', { p_id: String(spotId), p_action: 'delete' });
+    publicDataCacheClear(`${CHECKIN_SPOTS_CACHE_PREFIX}${checkinState.city}`);
     checkinState.spots = checkinState.spots.filter(sp => String(sp.id) !== String(spotId));
     renderCheckinSection();
     showToast('🗑️ 已删除该打卡点');
