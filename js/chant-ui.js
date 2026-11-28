@@ -834,6 +834,7 @@ function setChantAlbumFilter(key) {
 }
 
 function openChantSong(songId) {
+  resetChantPractice(true);
   chantState.activeId = String(songId || '');
   chantState.editorId = null;
   renderChantPage();
@@ -844,6 +845,7 @@ function openChantSong(songId) {
 }
 
 function closeChantDetail() {
+  resetChantPractice(true);
   chantState.activeId = '';
   renderChantPage();
 }
@@ -923,7 +925,284 @@ function chantVideoUrl(song) {
   return /^https?:\/\//i.test(url) ? url : '';
 }
 
+// ===== 🎧 单曲跟练：本地音频只在浏览器内播放，不上传服务器 =====
+const chantPracticeState = { objectUrl: '', fileName: '', rate: 1, loop: false };
+
+function chantPracticeWrap() {
+  return document.getElementById('chant-practice-wrap');
+}
+
+function chantPracticeAudio() {
+  return document.getElementById('chant-practice-audio');
+}
+
+function chantPracticeSetStatus(text, isError) {
+  const el = document.getElementById('chant-practice-status');
+  if (!el) return;
+  el.textContent = String(text || '');
+  el.classList.toggle('is-error', Boolean(isError));
+}
+
+function chantPracticeFormatTime(value) {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds < 0) return '--:--';
+  const total = Math.floor(seconds);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function chantPracticeUpdateEntry(open) {
+  const btn = document.getElementById('chant-practice-entry');
+  if (!btn) return;
+  btn.textContent = open ? '🎧 收起跟练' : '🎧 跟随音乐练习';
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.classList.toggle('is-active', Boolean(open));
+}
+
+function chantPracticeUpdateTime() {
+  const audio = chantPracticeAudio();
+  const current = document.getElementById('chant-practice-current');
+  const total = document.getElementById('chant-practice-total');
+  const range = document.getElementById('chant-practice-range');
+  if (!audio || !current || !total || !range) return;
+  const now = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+  const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+  current.textContent = chantPracticeFormatTime(now);
+  total.textContent = duration ? chantPracticeFormatTime(duration) : '--:--';
+  range.max = duration ? String(duration) : '0';
+  range.value = String(Math.min(now, duration || 0));
+}
+
+function chantPracticeReleaseMedia() {
+  const audio = chantPracticeAudio();
+  if (audio) {
+    try {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    } catch (e) { /* ignore */ }
+  }
+  if (chantPracticeState.objectUrl) {
+    try { URL.revokeObjectURL(chantPracticeState.objectUrl); } catch (e) { /* ignore */ }
+  }
+  chantPracticeState.objectUrl = '';
+  chantPracticeState.fileName = '';
+  const nameEl = document.getElementById('chant-practice-file');
+  if (nameEl) {
+    nameEl.textContent = '未选择音频';
+    nameEl.removeAttribute('title');
+  }
+  const current = document.getElementById('chant-practice-current');
+  const total = document.getElementById('chant-practice-total');
+  const range = document.getElementById('chant-practice-range');
+  if (current) current.textContent = '--:--';
+  if (total) total.textContent = '--:--';
+  if (range) { range.max = '0'; range.value = '0'; }
+  const playBtn = document.getElementById('chant-practice-play');
+  if (playBtn) playBtn.textContent = '▶️ 播放';
+}
+
+function resetChantPractice(hide) {
+  chantPracticeReleaseMedia();
+  chantPracticeState.rate = 1;
+  chantPracticeState.loop = false;
+  const wrap = chantPracticeWrap();
+  if (wrap && hide !== false) wrap.hidden = true;
+  const speedBtn = document.getElementById('chant-practice-speed');
+  if (speedBtn) speedBtn.textContent = '1.0x 原速';
+  const loopBtn = document.getElementById('chant-practice-loop');
+  if (loopBtn) {
+    loopBtn.textContent = '🔁 单曲循环';
+    loopBtn.classList.remove('is-active');
+    loopBtn.setAttribute('aria-pressed', 'false');
+  }
+  chantPracticeSetStatus('选择本地音频后即可播放跟练；不会上传服务器。', false);
+  chantPracticeUpdateEntry(false);
+}
+
+function initChantPracticeBar() {
+  const audio = chantPracticeAudio();
+  if (!audio) return;
+  audio.addEventListener('loadedmetadata', () => {
+    chantPracticeUpdateTime();
+    if (Number.isFinite(audio.duration)) chantPracticeSetStatus('✅ 音频已就绪，可以开始跟练了。', false);
+  });
+  audio.addEventListener('timeupdate', chantPracticeUpdateTime);
+  audio.addEventListener('play', () => {
+    const btn = document.getElementById('chant-practice-play');
+    if (btn) btn.textContent = '⏸️ 暂停';
+    chantPracticeSetStatus('▶️ 正在跟练，注意高亮应援段落。', false);
+  });
+  audio.addEventListener('pause', () => {
+    const btn = document.getElementById('chant-practice-play');
+    if (btn) btn.textContent = '▶️ 播放';
+  });
+  audio.addEventListener('ended', () => {
+    const btn = document.getElementById('chant-practice-play');
+    if (btn) btn.textContent = '▶️ 播放';
+    if (!audio.loop) chantPracticeSetStatus('本曲播放结束，可回退 5 秒再练一遍。', false);
+  });
+  audio.addEventListener('error', () => {
+    chantPracticeSetStatus('⚠️ 音频加载失败，请换一个 MP3 / M4A / WAV 文件。', true);
+  });
+  audio.playbackRate = chantPracticeState.rate;
+  audio.loop = chantPracticeState.loop;
+}
+
+function toggleChantPracticeBar() {
+  const wrap = chantPracticeWrap();
+  if (!wrap) return;
+  if (!wrap.hidden) {
+    const audio = chantPracticeAudio();
+    if (audio) audio.pause();
+    wrap.hidden = true;
+    chantPracticeUpdateEntry(false);
+    return;
+  }
+  wrap.hidden = false;
+  chantPracticeUpdateEntry(true);
+  chantPracticeSetStatus(
+    chantPracticeState.objectUrl ? '✅ 音频保留中，可继续跟练。' : '选择本地音频后即可播放跟练；不会上传服务器。',
+    false
+  );
+}
+
+function closeChantPracticeBar() {
+  resetChantPractice(true);
+}
+
+function handleChantPracticeFile(event) {
+  const input = event && event.target;
+  const file = input && input.files && input.files[0];
+  if (input) input.value = '';
+  if (!file) return;
+  const looksAudio = /^audio\//i.test(file.type || '') || /\.(mp3|m4a|wav|aac|ogg|flac)$/i.test(file.name || '');
+  if (!looksAudio) {
+    chantPracticeSetStatus('⚠️ 请选择 MP3 / M4A / WAV 等音频文件。', true);
+    return;
+  }
+  const audio = chantPracticeAudio();
+  if (!audio) return;
+  chantPracticeReleaseMedia();
+  try {
+    chantPracticeState.objectUrl = URL.createObjectURL(file);
+  } catch (e) {
+    chantPracticeSetStatus('⚠️ 当前浏览器无法读取这个音频文件。', true);
+    return;
+  }
+  chantPracticeState.fileName = file.name || '本地音频';
+  audio.src = chantPracticeState.objectUrl;
+  audio.playbackRate = chantPracticeState.rate;
+  audio.loop = chantPracticeState.loop;
+  audio.load();
+  const nameEl = document.getElementById('chant-practice-file');
+  if (nameEl) {
+    nameEl.textContent = chantPracticeState.fileName;
+    nameEl.title = chantPracticeState.fileName;
+  }
+  chantPracticeSetStatus('✅ 本地音频已加载，未上传服务器，点击播放开始跟练。', false);
+}
+
+function toggleChantPracticePlay() {
+  const audio = chantPracticeAudio();
+  if (!audio || !audio.src) {
+    chantPracticeSetStatus('📂 请先选择一个本地音频文件。', true);
+    return;
+  }
+  if (audio.paused) {
+    const played = audio.play();
+    if (played && typeof played.catch === 'function') {
+      played.catch(() => chantPracticeSetStatus('⚠️ 浏览器阻止了播放，请再点一次播放按钮。', true));
+    }
+  } else {
+    audio.pause();
+  }
+}
+
+function rewindChantPractice() {
+  const audio = chantPracticeAudio();
+  if (!audio || !audio.src) {
+    chantPracticeSetStatus('📂 请先选择一个本地音频文件。', true);
+    return;
+  }
+  audio.currentTime = Math.max(0, Number(audio.currentTime || 0) - 5);
+  chantPracticeUpdateTime();
+  chantPracticeSetStatus('↺ 已回退 5 秒，卡壳段落可以重喊了。', false);
+}
+
+function seekChantPractice(value) {
+  const audio = chantPracticeAudio();
+  if (!audio || !audio.src) return;
+  const target = Number(value);
+  if (!Number.isFinite(target)) return;
+  const duration = Number.isFinite(audio.duration) ? audio.duration : target;
+  audio.currentTime = Math.max(0, Math.min(target, duration));
+  chantPracticeUpdateTime();
+}
+
+function toggleChantPracticeSpeed() {
+  const audio = chantPracticeAudio();
+  chantPracticeState.rate = chantPracticeState.rate === 0.75 ? 1 : 0.75;
+  if (audio) audio.playbackRate = chantPracticeState.rate;
+  const btn = document.getElementById('chant-practice-speed');
+  if (btn) btn.textContent = chantPracticeState.rate === 0.75 ? '0.75x 慢速' : '1.0x 原速';
+  chantPracticeSetStatus(
+    chantPracticeState.rate === 0.75 ? '🐢 已切到 0.75x 慢速，适合攻克快嘴段落。' : '⚡ 已切回 1.0x 原速。',
+    false
+  );
+}
+
+function toggleChantPracticeLoop() {
+  const audio = chantPracticeAudio();
+  chantPracticeState.loop = !chantPracticeState.loop;
+  if (audio) audio.loop = chantPracticeState.loop;
+  const btn = document.getElementById('chant-practice-loop');
+  if (btn) {
+    btn.textContent = chantPracticeState.loop ? '🔁 循环中' : '🔁 单曲循环';
+    btn.classList.toggle('is-active', chantPracticeState.loop);
+    btn.setAttribute('aria-pressed', chantPracticeState.loop ? 'true' : 'false');
+  }
+  chantPracticeSetStatus(chantPracticeState.loop ? '🔁 单曲循环已开启。' : '单曲循环已关闭。', false);
+}
+
+function chantPracticeBarHtml(song) {
+  const query = encodeURIComponent(`ONER ${song.title || ''}`);
+  return `
+    <div class="chant-practice-wrap" id="chant-practice-wrap" hidden>
+      <div class="chant-practice-bar">
+        <div class="chant-practice-head">
+          <div class="chant-practice-title">
+            <span>🎧 伴奏跟练</span>
+            <span class="chant-practice-file" id="chant-practice-file">未选择音频</span>
+          </div>
+          <button type="button" class="chant-practice-close" onclick="closeChantPracticeBar()" aria-label="关闭跟练并释放音频">✕</button>
+        </div>
+        <div class="chant-practice-progress">
+          <span id="chant-practice-current">--:--</span>
+          <input id="chant-practice-range" type="range" min="0" max="0" step="0.1" value="0" aria-label="播放进度" oninput="seekChantPractice(this.value)" />
+          <span id="chant-practice-total">--:--</span>
+        </div>
+        <div class="chant-practice-controls">
+          <label class="chant-practice-btn chant-practice-pick">
+            📂 选择本地音频
+            <input type="file" accept="audio/*,.mp3,.m4a,.wav" class="hidden" onchange="handleChantPracticeFile(event)" />
+          </label>
+          <button type="button" class="chant-practice-btn is-play" id="chant-practice-play" onclick="toggleChantPracticePlay()">▶️ 播放</button>
+          <button type="button" class="chant-practice-btn" onclick="rewindChantPractice()">↺ 回退 5 秒</button>
+          <button type="button" class="chant-practice-btn" id="chant-practice-speed" onclick="toggleChantPracticeSpeed()">1.0x 原速</button>
+          <button type="button" class="chant-practice-btn" id="chant-practice-loop" aria-pressed="false" onclick="toggleChantPracticeLoop()">🔁 单曲循环</button>
+        </div>
+        <div class="chant-practice-links">
+          <a href="https://music.163.com/#/search/m/?s=${query}" target="_blank" rel="noopener noreferrer">🎵 网易云搜此曲 ↗</a>
+          <a href="https://y.qq.com/n/ryqq/search?w=${query}" target="_blank" rel="noopener noreferrer">🎶 QQ音乐搜此曲 ↗</a>
+        </div>
+        <div class="chant-practice-status" id="chant-practice-status">选择本地音频后即可播放跟练；不会上传服务器。</div>
+        <audio id="chant-practice-audio" preload="metadata"></audio>
+      </div>
+    </div>`;
+}
+
 function renderChantDetail(song) {
+  resetChantPractice(true);
   const box = document.getElementById('chant-detail-view');
   if (!box) return;
   box.dataset.song = song.id;
@@ -942,13 +1221,17 @@ function renderChantDetail(song) {
       </div>` : ''}
       <h3 class="chant-detail-title">${travelEsc(song.title)}</h3>
       <p class="chant-detail-meta">${chantAlbumMetaHtml(song)}</p>
-      ${video ? `<a class="chant-video-link" href="${travelEsc(video)}" target="_blank" rel="noopener noreferrer">🎬 官方应援视频 ↗</a>` : ''}
+      <div class="chant-detail-link-row">
+        ${video ? `<a class="chant-video-link" href="${travelEsc(video)}" target="_blank" rel="noopener noreferrer">🎬 官方应援视频 ↗</a>` : ''}
+        <button type="button" class="chant-practice-entry-btn" id="chant-practice-entry" aria-expanded="false" onclick="toggleChantPracticeBar()">🎧 跟随音乐练习</button>
+      </div>
       <div class="chant-level-row chant-star-row" id="chant-level-row">${chantStarChipsHtml(song)}</div>
       <p class="chant-level-hint" id="chant-rating-hint">${travelEsc(chantRatingHintHtml(song))}</p>
       <p class="chant-level-hint chant-community-hint" id="chant-rating-community">${travelEsc(chantCommunityLineHtml(song))}</p>
       <div class="chant-detail-legend">
         <span class="chant-legend-swatch"></span> 高亮部分为粉丝应援词
       </div>
+      ${chantPracticeBarHtml(song)}
       <div class="chant-lyrics">${chantLinesHtml(song)}</div>
       <div class="chant-detail-actions">
         <button type="button" class="chant-action-btn" onclick="copyChantLyrics('${safeId}')">📋 复制本首应援词</button>
@@ -957,6 +1240,7 @@ function renderChantDetail(song) {
       </div>
     </div>
   `;
+  initChantPracticeBar();
 }
 
 function toggleChantRating(songId, stars) {
@@ -1679,6 +1963,7 @@ function renderChantEditor(songId) {
 }
 
 function openChantEditor(songId) {
+  resetChantPractice(true);
   if (!chantIsAdmin()) {
     if (typeof toastError === 'function') toastError('请先解锁管理员口令后再编辑应援词');
     return;
@@ -2457,6 +2742,7 @@ function openChantDictModal() {
 }
 
 function closeChantDictModal() {
+  resetChantPractice(true);
   const modal = document.getElementById('chant-dict-modal');
   const page = document.getElementById('view-chant-page');
   const home = document.getElementById('chant-page-home');
@@ -2502,6 +2788,15 @@ window.updateChantImportDraftTitle = updateChantImportDraftTitle;
 window.toggleChantImportDraft = toggleChantImportDraft;
 window.clearChantImportDrafts = clearChantImportDrafts;
 window.CHANT_COLOR_TOKENS = CHANT_COLOR_TOKENS;
+window.toggleChantPracticeBar = toggleChantPracticeBar;
+window.closeChantPracticeBar = closeChantPracticeBar;
+window.handleChantPracticeFile = handleChantPracticeFile;
+window.toggleChantPracticePlay = toggleChantPracticePlay;
+window.rewindChantPractice = rewindChantPractice;
+window.seekChantPractice = seekChantPractice;
+window.toggleChantPracticeSpeed = toggleChantPracticeSpeed;
+window.toggleChantPracticeLoop = toggleChantPracticeLoop;
+window.addEventListener('pagehide', () => resetChantPractice(true));
 
 loadChantSongs();
 loadChantRatingStats();

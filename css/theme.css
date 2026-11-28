@@ -5306,6 +5306,190 @@ body.feature-modal-open { overflow: hidden; }
 }
 .chant-video-link:hover { border-color: #93c5fd; background: #eff6ff; }
 
+/* 🎧 单曲跟练入口与吸顶伴奏栏 */
+.chant-detail-link-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.chant-detail-link-row .chant-video-link { margin-top: 0; }
+.chant-practice-entry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.chant-practice-entry-btn:hover,
+.chant-practice-entry-btn.is-active {
+  border-color: rgba(221, 5, 20, 0.36);
+  background: linear-gradient(180deg, #fff7f7 0%, #ffecec 100%);
+  color: #8D0D0E;
+}
+.chant-practice-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: 0 0 10px;
+}
+.chant-practice-bar {
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(248, 250, 252, 0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.chant-practice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.chant-practice-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.chant-practice-file {
+  min-width: 0;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 500;
+  color: #64748b;
+}
+.chant-practice-close {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(255, 255, 255, 0.78);
+  color: #64748b;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+.chant-practice-close:hover { color: #b91c1c; border-color: rgba(185, 28, 28, 0.35); }
+.chant-practice-progress {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  color: #64748b;
+}
+.chant-practice-progress input[type="range"] {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  accent-color: #DD0514;
+  cursor: pointer;
+}
+.chant-practice-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.chant-practice-btn {
+  flex: 1 1 88px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: rgba(255, 255, 255, 0.78);
+  color: #334155;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chant-practice-btn:hover { border-color: #94a3b8; color: #0f172a; }
+.chant-practice-btn.is-play {
+  border-color: transparent;
+  background: linear-gradient(100deg, #DD0514 0%, #8D0D0E 100%);
+  color: #ffffff;
+}
+.chant-practice-btn.is-play:hover { color: #ffffff; filter: brightness(1.04); }
+.chant-practice-btn.is-active {
+  border-color: rgba(221, 5, 20, 0.34);
+  background: rgba(221, 5, 20, 0.08);
+  color: #8D0D0E;
+}
+.chant-practice-pick { cursor: pointer; }
+.chant-practice-links {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.chant-practice-links a {
+  flex: 1 1 120px;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(147, 197, 253, 0.48);
+  background: rgba(239, 246, 255, 0.72);
+  color: #1d4ed8;
+  font-size: 9.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.chant-practice-links a:hover { background: #eff6ff; border-color: #93c5fd; }
+.chant-practice-status {
+  margin-top: 5px;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: #64748b;
+}
+.chant-practice-status.is-error { color: #b91c1c; }
+
+@media (max-width: 640px) {
+  .chant-practice-wrap { top: -1px; }
+  .chant-practice-bar { padding: 7px; border-radius: 10px; }
+  .chant-practice-file { max-width: 142px; }
+  .chant-practice-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .chant-practice-pick { grid-column: 1 / -1; }
+  .chant-practice-btn { width: 100%; height: 34px; min-height: 34px; font-size: 11px; }
+  .chant-practice-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chant-practice-links a { min-height: 30px; padding: 0 5px; font-size: 9.5px; }
+}
+
 /* 行内应援高亮（[..] / 【..】） */
 .chant-hl {
   /* 团红渐变：色值取自 js/config.js 的 ARTIST_COLORS.ONER */
