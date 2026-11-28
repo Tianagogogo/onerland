@@ -33,6 +33,28 @@ const ALLOWED_ACTIONS = new Set([
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
 const ADMIN_TOKEN_TTL_SECONDS = 12 * 60 * 60;
 
+// 应援词云端伴奏：公开桶只读，写入统一走 service_role。
+const CHANT_AUDIO_BUCKET = 'chant-audio';
+const CHANT_AUDIO_MAX_BYTES = 25 * 1024 * 1024;
+const CHANT_AUDIO_MIME_TYPES = [
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/aac',
+  'audio/ogg',
+  'audio/flac',
+];
+const CHANT_AUDIO_EXT_MIME = {
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  wav: 'audio/wav',
+  aac: 'audio/aac',
+  ogg: 'audio/ogg',
+  flac: 'audio/flac',
+};
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -190,6 +212,7 @@ function sanitizeChantPayload(payload) {
     category,
     album: String(p.album || '').trim().slice(0, 80) || null,
     video_url: String(p.video_url || '').trim().slice(0, 400) || null,
+    audio_url: String(p.audio_url || '').trim().slice(0, 600) || null,
     content,
   };
 }
@@ -222,6 +245,162 @@ function sanitizeBrandPayload(payload) {
   };
 }
 
+function chantStorageHeaders(env, jsonBody) {
+  const headers = {
+    'apikey': env.SUPABASE_SERVICE_ROLE_KEY,
+    'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+  };
+  if (jsonBody) headers['Content-Type'] = 'application/json';
+  return headers;
+}
+
+async function ensureChantAudioBucket(env) {
+  const base = `${env.SUPABASE_URL}/storage/v1/bucket`;
+  const bucketOptions = {
+    public: true,
+    file_size_limit: CHANT_AUDIO_MAX_BYTES,
+    allowed_mime_types: CHANT_AUDIO_MIME_TYPES,
+  };
+  const check = await fetch(`${base}/${CHANT_AUDIO_BUCKET}`, {
+    headers: chantStorageHeaders(env, false),
+  });
+  if (check.ok) {
+    const patch = await fetch(`${base}/${CHANT_AUDIO_BUCKET}`, {
+      method: 'PUT',
+      headers: chantStorageHeaders(env, true),
+      body: JSON.stringify(bucketOptions),
+    });
+    if (!patch.ok) {
+      const text = await patch.text().catch(() => '');
+      throw new Error(`更新音频桶失败：${text.slice(0, 240)}`);
+    }
+    return;
+  }
+
+  const create = await fetch(base, {
+    method: 'POST',
+    headers: chantStorageHeaders(env, true),
+    body: JSON.stringify({
+      id: CHANT_AUDIO_BUCKET,
+      name: CHANT_AUDIO_BUCKET,
+      ...bucketOptions,
+    }),
+  });
+  if (create.ok || create.status === 409) return;
+  const text = await create.text().catch(() => '');
+  if (/already exists|duplicate/i.test(text)) return;
+  throw new Error(`创建音频桶失败：${text.slice(0, 240)}`);
+}
+
+function chantAudioFileMeta(file) {
+  const name = String(file && file.name || '');
+  const match = name.match(/\.([a-z0-9]+)$/i);
+  const ext = String(match && match[1] || '').toLowerCase();
+  const mime = CHANT_AUDIO_EXT_MIME[ext] ||
+    (CHANT_AUDIO_MIME_TYPES.includes(String(file && file.type || '').toLowerCase())
+      ? String(file.type).toLowerCase()
+      : '');
+  return { ext, mime };
+}
+
+async function handleChantAudioUpload(env, request) {
+  let form;
+  try {
+    form = await request.formData();
+  } catch (e) {
+    return json({ error: 'invalid audio form' }, 400);
+  }
+  const file = form.get('file');
+  if (!file || typeof file === 'string' || !file.size) {
+    return json({ error: '请选择音频文件' }, 400);
+  }
+  if (file.size > CHANT_AUDIO_MAX_BYTES) {
+    return json({ error: '音频文件不能超过 25MB' }, 413);
+  }
+  const meta = chantAudioFileMeta(file);
+  if (!meta.ext || !meta.mime) {
+    return json({ error: '仅支持 MP3 / M4A / WAV / AAC / OGG / FLAC 音频' }, 415);
+  }
+
+  try {
+    await ensureChantAudioBucket(env);
+  } catch (e) {
+    return json({ error: e.message || '音频桶初始化失败' }, 500);
+  }
+
+  const datePath = new Date().toISOString().slice(0, 10);
+  const objectPath = `${datePath}/${crypto.randomUUID()}.${meta.ext}`;
+  const upload = await fetch(
+    `${env.SUPABASE_URL}/storage/v1/object/${CHANT_AUDIO_BUCKET}/${objectPath}`,
+    {
+      method: 'POST',
+      headers: {
+        ...chantStorageHeaders(env, false),
+        'Content-Type': meta.mime,
+        'x-upsert': 'false',
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
+      body: await file.arrayBuffer(),
+    }
+  );
+  if (!upload.ok) {
+    const text = await upload.text().catch(() => '');
+    return json({ error: `音频上传失败：${text.slice(0, 300)}` }, upload.status);
+  }
+  return json({
+    ok: true,
+    url: `${env.SUPABASE_URL}/storage/v1/object/public/${CHANT_AUDIO_BUCKET}/${objectPath}`,
+    path: objectPath,
+    bucket: CHANT_AUDIO_BUCKET,
+  });
+}
+
+async function handleNeteaseAudioMatch(env, payload) {
+  const title = String(payload && (payload.title || payload.query) || '').trim().slice(0, 80);
+  if (!title) return json({ error: '请先填写歌曲名称' }, 400);
+
+  const params = new URLSearchParams({
+    s: `ONER ${title}`,
+    type: '1',
+    offset: '0',
+    limit: '8',
+  });
+  let res;
+  try {
+    res = await fetch(`https://music.163.com/api/cloudsearch/pc?${params.toString()}`, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36',
+        'Referer': 'https://music.163.com/',
+      },
+    });
+  } catch (e) {
+    return json({ error: '网易云搜索请求失败，请稍后重试或手动粘贴链接' }, 502);
+  }
+  if (!res.ok) {
+    return json({ error: `网易云搜索失败（HTTP ${res.status}），可手动粘贴单曲链接` }, 502);
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  const songs = data && data.result && Array.isArray(data.result.songs) ? data.result.songs : [];
+  if (!songs.length) {
+    return json({ error: '没有搜到匹配单曲，请手动粘贴网易云单曲链接' }, 404);
+  }
+  const pick = songs.find(song => {
+    const artists = (song.ar || song.artists || []).map(a => String(a.name || '')).join(' ');
+    return /ONER/i.test(artists);
+  }) || songs[0];
+  const artists = (pick.ar || pick.artists || []).map(a => String(a.name || '')).filter(Boolean).join(' / ');
+  return json({
+    ok: true,
+    data: {
+      id: String(pick.id),
+      title: String(pick.name || title),
+      artists,
+      url: `https://music.163.com/#/song?id=${pick.id}`,
+    },
+  });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
 
@@ -229,8 +408,13 @@ export async function onRequest(context) {
     return json({ error: 'server not configured' }, 500);
   }
 
+  const requestUrl = new URL(request.url);
+  const queryAction = requestUrl.searchParams.get('action') || '';
+  const contentType = String(request.headers.get('content-type') || '').toLowerCase();
+  const isMultipart = contentType.includes('multipart/form-data');
+
   let body = null;
-  if (request.method === 'POST') {
+  if (request.method === 'POST' && !isMultipart) {
     try {
       body = await request.json();
     } catch (e) {
@@ -248,6 +432,14 @@ export async function onRequest(context) {
       { error: auth.status === 401 ? 'unauthorized' : 'forbidden: not an admin' },
       auth.status
     );
+  }
+
+  // 音频文件走 multipart，不能先按 JSON 解析。
+  if (request.method === 'POST' && isMultipart) {
+    if (queryAction !== 'uploadChantAudio') {
+      return json({ error: 'unknown upload action' }, 400);
+    }
+    return handleChantAudioUpload(env, request);
   }
 
   // GET：管理员列出待复核票根（RLS 对 anon 隐藏 pending，必须走 service_role）
@@ -315,6 +507,9 @@ export async function onRequest(context) {
   }
 
   const { action, payload = {}, id } = body || {};
+  if (action === 'matchNeteaseAudio') {
+    return handleNeteaseAudioMatch(env, payload);
+  }
   if (!ALLOWED_ACTIONS.has(action)) {
     return json({ error: `unknown action: ${action}` }, 400);
   }
