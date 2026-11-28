@@ -651,22 +651,23 @@ function checkinRowsHtml(list, adminSide, city) {
     const shopKeyword = checkinShopSearchKeyword(city, cleanShopName);
     const dianpingUrl = `https://m.dianping.com/shoplist/search?keyword=${encodeURIComponent(shopKeyword)}`;
     const amapUrl = `https://uri.amap.com/search?keyword=${encodeURIComponent(shopKeyword)}&amp;city=${encodeURIComponent(String(city || '').trim())}&amp;src=onerland&amp;callnative=1`;
+    const actionButtons = [
+      cleanShopName ? `<a class="checkin-mini-btn checkin-shop-btn" href="${dianpingUrl}" target="_blank" rel="noopener noreferrer">⭐ 大众点评评价 ↗</a>` : '',
+      cleanShopName ? `<a class="checkin-mini-btn checkin-shop-btn" href="${amapUrl}" target="_blank" rel="noopener noreferrer">🗺️ 地图导航 ↗</a>` : '',
+      hasProof ? `<button type="button" class="checkin-mini-btn" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : ''
+    ].filter(Boolean).join('');
     return `
-      <div class="checkin-row">
-        <div class="checkin-main">
+      <div class="checkin-row is-approved">
+        <div class="checkin-card-head">
           <div class="checkin-name">${checkinCategoryIcon(sp.category)} ${travelEsc(cleanShopName || '未命名打卡点')}</div>
-          <div class="checkin-tags">
-            <span class="checkin-tag is-member">${travelEsc(members)}</span>
-            <span class="checkin-tag">${travelEsc(sp.category || '🍜 餐厅美食')}</span>
-          </div>
-          ${sp.note ? `<div class="checkin-note">${travelEsc(sp.note)}</div>` : ''}
+          ${adminSide ? `<button type="button" class="checkin-mini-btn is-danger checkin-head-delete" onclick="${adminSide === 'pending' ? 'adminRejectCheckin' : 'deleteApprovedCheckin'}('${travelEsc(sp.id)}')">🗑️ ${adminSide === 'pending' ? '驳回删除' : '删除'}</button>` : ''}
         </div>
-        <div class="checkin-side">
-          ${cleanShopName ? `<a class="checkin-mini-btn checkin-shop-btn" href="${dianpingUrl}" target="_blank" rel="noopener noreferrer">⭐ 大众点评评价 ↗</a>` : ''}
-          ${cleanShopName ? `<a class="checkin-mini-btn checkin-shop-btn" href="${amapUrl}" target="_blank" rel="noopener noreferrer">🗺️ 地图导航 ↗</a>` : ''}
-          ${hasProof ? `<button type="button" class="checkin-mini-btn" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : ''}
-          ${adminSide ? `<button type="button" class="checkin-mini-btn is-danger" onclick="${adminSide === 'pending' ? 'adminRejectCheckin' : 'deleteApprovedCheckin'}('${travelEsc(sp.id)}')">🗑️ ${adminSide === 'pending' ? '驳回删除' : '删除'}</button>` : ''}
+        <div class="checkin-tags">
+          <span class="checkin-tag is-member">${travelEsc(members)}</span>
+          <span class="checkin-tag">${travelEsc(sp.category || '🍜 餐厅美食')}</span>
         </div>
+        ${sp.note ? `<div class="checkin-note">${travelEsc(sp.note)}</div>` : ''}
+        ${actionButtons ? `<div class="checkin-card-actions">${actionButtons}</div>` : ''}
       </div>`;
   }).join('');
 }

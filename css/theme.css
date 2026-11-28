@@ -4253,20 +4253,40 @@ input.seat-select { background-image: none; }
   border: 1px solid #e2e8f0;
 }
 .checkin-row.is-pending { border-color: #fcd34d; background: #fffbeb; }
+.checkin-row.is-approved { display: block; padding: 10px 11px; }
+.checkin-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.checkin-card-head .checkin-name { flex: 1 1 auto; min-width: 0; }
+.checkin-row.is-approved .checkin-name { font-size: 12.5px; }
+.checkin-head-delete { flex-shrink: 0; min-height: 25px; padding: 2px 8px; font-size: 10px; }
 .checkin-main { min-width: 0; flex: 1 1 auto; }
 .checkin-name { font-size: 11.5px; font-weight: 700; color: #0f172a; word-break: break-word; }
-.checkin-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.checkin-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
 .checkin-tag {
-  font-size: 9.5px;
+  font-size: 11px;
+  line-height: 1.25;
   color: #475569;
-  background: #f1f5f9;
+  background: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 999px;
-  padding: 1px 6px;
+  border-radius: 6px;
+  padding: 2px 8px;
   white-space: nowrap;
 }
 .checkin-tag.is-member { background: #fff1f2; border-color: #fecdd3; color: #9f1239; font-weight: 600; }
-.checkin-note { font-size: 10.5px; color: #64748b; margin-top: 3px; word-break: break-word; }
+.checkin-note { font-size: 10.5px; color: #64748b; margin-top: 4px; word-break: break-word; }
+.checkin-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+.checkin-card-actions .checkin-mini-btn {
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: 11px;
+}
 .checkin-side {
   display: flex;
   flex-direction: row;
@@ -4295,6 +4315,24 @@ input.seat-select { background-image: none; }
 .checkin-mini-btn.is-ok { border-color: #10b981; color: #047857; background: #ecfdf5; }
 .checkin-mini-btn.is-danger { border-color: #fca5a5; color: #b91c1c; background: #fef2f2; }
 .checkin-shop-btn { background: #f8fafc; }
+@media (max-width: 768px) {
+  .checkin-card-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .checkin-card-actions .checkin-mini-btn {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 8px;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .checkin-card-actions .checkin-mini-btn:only-child,
+  .checkin-card-actions .checkin-mini-btn:nth-child(3):last-child { grid-column: 1 / -1; }
+}
 @media (max-width: 480px) {
   .checkin-row { flex-wrap: wrap; }
   .checkin-side {
