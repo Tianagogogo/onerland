@@ -961,7 +961,27 @@ function chantVideoUrl(song) {
 }
 
 // ===== 🎧 单曲跟练：本地音频只在浏览器内播放，不上传服务器 =====
-const chantPracticeState = { objectUrl: '', fileName: '', rate: 1, loop: false, onlineUrl: '', embedUrl: '', autoPlayAfterPick: false };
+const CHANT_AUTO_NETEASE_CACHE_KEY = 'onerland_chant_auto_netease_ids';
+const CHANT_AUTO_SEARCH_TIMEOUT_MS = 4000;
+// 主备公共搜索入口：同一站点内的两条无鉴权只读接口，分别对应网易云两套搜索上游。
+const CHANT_AUTO_SEARCH_ENDPOINTS = [
+  title => `/api/chant-audio?provider=cloudsearch&title=${encodeURIComponent(title)}`,
+  title => `/api/chant-audio?provider=search&title=${encodeURIComponent(title)}`
+];
+const chantPracticeState = {
+  objectUrl: '',
+  fileName: '',
+  rate: 1,
+  loop: false,
+  onlineUrl: '',
+  embedUrl: '',
+  autoPlayAfterPick: false,
+  autoMode: false,
+  autoSongId: '',
+  autoSongTitle: '',
+  autoNeteaseId: '',
+  autoMatchToken: 0
+};
 
 function chantNeteaseSongId(raw) {
   const url = String(raw || '').trim();
@@ -982,6 +1002,113 @@ function chantDirectAudioUrl(raw) {
 function chantNeteaseEmbedUrl(raw) {
   const id = chantNeteaseSongId(raw);
   return id ? `https://music.163.com/outchain/player?type=2&id=${encodeURIComponent(id)}&auto=0&height=66` : '';
+}
+
+function chantAutoNeteaseCacheRead(songId) {
+  try {
+    const store = JSON.parse(localStorage.getItem(CHANT_AUTO_NETEASE_CACHE_KEY) || '{}');
+    const entry = store[String(songId || '')];
+    const id = entry && typeof entry === 'object' ? String(entry.id || '') : String(entry || '');
+    return /^\d+$/.test(id) ? id : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function chantAutoNeteaseCacheWrite(songId, id, info) {
+  if (!songId || !/^\d+$/.test(String(id || ''))) return;
+  try {
+    const store = JSON.parse(localStorage.getItem(CHANT_AUTO_NETEASE_CACHE_KEY) || '{}');
+    store[String(songId)] = {
+      id: String(id),
+      title: String(info && info.title || ''),
+      artists: String(info && info.artists || ''),
+      at: Date.now()
+    };
+    const keys = Object.keys(store);
+    if (keys.length > 300) keys.slice(0, 100).forEach(key => { delete store[key]; });
+    localStorage.setItem(CHANT_AUTO_NETEASE_CACHE_KEY, JSON.stringify(store));
+  } catch (e) { /* localStorage may be full or disabled */ }
+}
+
+function chantAutoEmbedUrl(id) {
+  return /^\d+$/.test(String(id || ''))
+    ? `https://music.163.com/outchain/player?type=2&id=${encodeURIComponent(String(id))}&auto=0&height=66`
+    : '';
+}
+
+function stopChantAutoEmbed() {
+  const box = document.getElementById('chant-practice-auto-embed');
+  const frame = document.getElementById('chant-practice-auto-frame');
+  if (frame) {
+    try { frame.setAttribute('src', 'about:blank'); } catch (e) { /* ignore */ }
+  }
+  if (box) box.hidden = true;
+}
+
+function showChantAutoNetease(id, info) {
+  const songId = String(chantPracticeState.autoSongId || '');
+  const embedUrl = chantAutoEmbedUrl(id);
+  const box = document.getElementById('chant-practice-auto-embed');
+  const frame = document.getElementById('chant-practice-auto-frame');
+  if (!songId || !embedUrl || !box || !frame) return false;
+  chantPracticeState.autoNeteaseId = String(id);
+  frame.setAttribute('data-src', embedUrl);
+  frame.setAttribute('src', embedUrl);
+  box.hidden = false;
+  const bar = document.querySelector('.chant-practice-bar');
+  if (bar) bar.dataset.mode = 'auto';
+  const nameEl = document.getElementById('chant-practice-file');
+  if (nameEl) {
+    nameEl.textContent = '☁️ 网易云自动匹配';
+    nameEl.title = info && info.title ? `${info.title}${info.artists ? ' - ' + info.artists : ''}` : `网易云 ID ${id}`;
+  }
+  chantPracticeSetDisc(true);
+  chantPracticeSetStatus('☁️ 已按「ONER + 歌名」匹配网易云伴奏，点播放器播放键即可当页开唱。', false);
+  return true;
+}
+
+async function chantFetchJsonWithTimeout(url, timeoutMs) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, {
+      headers: { 'Accept': 'application/json' },
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function runChantAutoNeteaseMatch(song, token) {
+  const title = String(song && song.title || '').trim();
+  const songId = String(song && song.id || '');
+  if (!title || !songId) return;
+  const started = Date.now();
+  for (const endpoint of CHANT_AUTO_SEARCH_ENDPOINTS) {
+    const remaining = CHANT_AUTO_SEARCH_TIMEOUT_MS - (Date.now() - started);
+    if (remaining < 300) break;
+    try {
+      const data = await chantFetchJsonWithTimeout(endpoint(title), remaining);
+      if (token !== chantPracticeState.autoMatchToken) return;
+      const id = String(data && data.data && data.data.id || '');
+      if (!/^\d+$/.test(id)) continue;
+      const info = data.data || {};
+      chantAutoNeteaseCacheWrite(songId, id, info);
+      showChantAutoNetease(id, info);
+      return;
+    } catch (e) {
+      // 主端点失败或超时后继续尝试备用端点。
+    }
+  }
+  if (token !== chantPracticeState.autoMatchToken) return;
+  chantPracticeSetStatus('⚠️ 未自动匹配到网易云伴奏，可展开下方「切换本地音频 / 平台打开」继续跟练。', true);
+  const details = document.getElementById('chant-practice-fallback');
+  if (details) details.open = true;
 }
 
 function chantPracticeWrap() {
@@ -1021,8 +1148,13 @@ function chantPracticeSetDisc(spinning) {
 
 function stopChantPracticeEmbed() {
   const frame = document.getElementById('chant-practice-netease-frame');
-  if (!frame) return;
-  try { frame.setAttribute('src', 'about:blank'); } catch (e) { /* ignore */ }
+  if (frame) {
+    try { frame.setAttribute('src', 'about:blank'); } catch (e) { /* ignore */ }
+    const box = frame.closest('.chant-practice-embed');
+    if (box) box.hidden = true;
+  }
+  stopChantAutoEmbed();
+  chantPracticeSetDisc(false);
 }
 
 function startChantPracticeEmbed() {
@@ -1030,6 +1162,8 @@ function startChantPracticeEmbed() {
   if (!frame) return;
   const src = frame.getAttribute('data-src') || chantPracticeState.embedUrl;
   if (!src) return;
+  const box = frame.closest('.chant-practice-embed');
+  if (box) box.hidden = false;
   const current = frame.getAttribute('src') || '';
   if (!current || current === 'about:blank') frame.setAttribute('src', src);
   chantPracticeSetDisc(true);
@@ -1079,6 +1213,7 @@ function chantPracticeReleaseMedia() {
 }
 
 function resetChantPractice(hide) {
+  chantPracticeState.autoMatchToken += 1;
   stopChantPracticeEmbed();
   chantPracticeSetDisc(false);
   chantPracticeReleaseMedia();
@@ -1108,6 +1243,10 @@ function initChantPracticeBar(song) {
   const directUrl = chantDirectAudioUrl(audioUrl);
   chantPracticeState.onlineUrl = directUrl;
   chantPracticeState.embedUrl = neteaseId ? chantNeteaseEmbedUrl(audioUrl) : '';
+  chantPracticeState.autoMode = !audioUrl;
+  chantPracticeState.autoSongId = String(song && song.id || '');
+  chantPracticeState.autoSongTitle = String(song && song.title || '');
+  chantPracticeState.autoNeteaseId = '';
 
   audio.addEventListener('loadedmetadata', () => {
     chantPracticeUpdateTime();
@@ -1164,6 +1303,19 @@ function initChantPracticeBar(song) {
     if (wrap) wrap.hidden = false;
     chantPracticeUpdateEntry(true);
     chantPracticeSetStatus('☁️ 云端伴奏已就绪，点「▶️ 播放」即可当页跟练。', false);
+    return;
+  }
+  if (chantPracticeState.autoMode) {
+    if (wrap) wrap.hidden = false;
+    chantPracticeUpdateEntry(true);
+    const cachedId = chantAutoNeteaseCacheRead(chantPracticeState.autoSongId);
+    if (cachedId) {
+      showChantAutoNetease(cachedId, { id: cachedId, title: chantPracticeState.autoSongTitle });
+      return;
+    }
+    chantPracticeSetStatus('🔎 正在按「ONER + 歌名」匹配网易云伴奏…', false);
+    const token = ++chantPracticeState.autoMatchToken;
+    runChantAutoNeteaseMatch(song, token);
   }
 }
 
@@ -1198,6 +1350,16 @@ function toggleChantPracticeBar() {
     chantPracticeSetStatus('☁️ 云端伴奏已就绪，点「▶️ 播放」即可当页跟练。', false);
     return;
   }
+  if (chantPracticeState.autoNeteaseId) {
+    showChantAutoNetease(chantPracticeState.autoNeteaseId, { id: chantPracticeState.autoNeteaseId });
+    return;
+  }
+  if (chantPracticeState.autoMode) {
+    chantPracticeSetStatus('🔎 正在按「ONER + 歌名」匹配网易云伴奏…', false);
+    const token = ++chantPracticeState.autoMatchToken;
+    runChantAutoNeteaseMatch({ id: chantPracticeState.autoSongId, title: chantPracticeState.autoSongTitle }, token);
+    return;
+  }
   chantPracticeSetStatus(
     chantPracticeState.objectUrl
       ? '✅ 本地音频保留中，可继续跟练。'
@@ -1222,6 +1384,7 @@ function handleChantPracticeFile(event) {
   }
   const audio = chantPracticeAudio();
   if (!audio) return;
+  chantPracticeState.autoMatchToken += 1;
   stopChantPracticeEmbed();
   chantPracticeReleaseMedia();
   try {
@@ -1329,32 +1492,19 @@ function chantPracticeBarHtml(song) {
   const neteaseId = chantNeteaseSongId(audioUrl);
   const embedUrl = neteaseId ? chantNeteaseEmbedUrl(audioUrl) : '';
   const directUrl = chantDirectAudioUrl(audioUrl);
-  const fileLabel = embedUrl ? '☁️ 网易云伴奏' : (directUrl ? '☁️ 云端伴奏' : '未选择音频');
+  const autoMode = !audioUrl;
+  const mode = embedUrl ? 'embed' : (directUrl ? 'online' : 'auto');
+  const fileLabel = embedUrl
+    ? '☁️ 网易云伴奏'
+    : (directUrl ? '☁️ 云端伴奏' : '🔎 自动匹配中');
   const audioSrc = directUrl ? ` src="${travelEsc(directUrl)}"` : '';
   const preload = directUrl ? 'auto' : 'metadata';
   const statusText = embedUrl
     ? '☁️ 网易云伴奏已就绪，点内嵌播放器播放键即可当页开唱。'
     : (directUrl
       ? '☁️ 云端伴奏已就绪，点「▶️ 播放」即可当页跟练。'
-      : '选择本地音频后即可播放；也可以直接点「▶️ 播放」唤起文件选择。');
-  return `
-    <div class="chant-practice-wrap" id="chant-practice-wrap" hidden>
-      <div class="chant-practice-bar" data-mode="${embedUrl ? 'embed' : (directUrl ? 'online' : 'local')}">
-        <div class="chant-practice-head">
-          <div class="chant-practice-title">
-            <span class="chant-practice-disc ${embedUrl ? 'is-spinning' : ''}" id="chant-practice-disc" aria-hidden="true">💿</span>
-            <span class="chant-practice-song">${travelEsc(song.title || '')}</span>
-            <span class="chant-practice-file" id="chant-practice-file">${fileLabel}</span>
-          </div>
-          <button type="button" class="chant-practice-close" onclick="closeChantPracticeBar()" aria-label="关闭跟练并释放音频">✕</button>
-        </div>
-        ${embedUrl ? `
-        <div class="chant-practice-embed">
-          <iframe id="chant-practice-netease-frame" class="chant-practice-embed-frame" height="66"
-            data-src="${travelEsc(embedUrl)}" src="${travelEsc(embedUrl)}"
-            frameborder="0" allow="autoplay" loading="eager"
-            title="网易云音乐内嵌播放器：${travelEsc(song.title || '')}"></iframe>
-        </div>` : `
+      : '🔎 正在按「ONER + 歌名」匹配网易云伴奏…');
+  const controlsHtml = `
         <div class="chant-practice-progress">
           <span id="chant-practice-current">--:--</span>
           <input id="chant-practice-range" type="range" min="0" max="0" step="0.1" value="0" aria-label="播放进度" oninput="seekChantPractice(this.value)" />
@@ -1369,17 +1519,46 @@ function chantPracticeBarHtml(song) {
           <button type="button" class="chant-practice-btn" onclick="rewindChantPractice()">↺ 回退 5 秒</button>
           <button type="button" class="chant-practice-btn" id="chant-practice-speed" onclick="toggleChantPracticeSpeed()">1.0x 原速</button>
           <button type="button" class="chant-practice-btn" id="chant-practice-loop" aria-pressed="false" onclick="toggleChantPracticeLoop()">🔁 单曲循环</button>
-        </div>`}
+        </div>
         <div class="chant-practice-links">
           <a href="https://music.163.com/#/search/m/?s=${query}" target="_blank" rel="noopener noreferrer">🎵 网易云搜此曲 ↗</a>
           <a href="https://y.qq.com/n/ryqq/search?w=${query}" target="_blank" rel="noopener noreferrer">🎶 QQ音乐搜此曲 ↗</a>
+        </div>`;
+  return `
+    <div class="chant-practice-wrap" id="chant-practice-wrap" hidden>
+      <div class="chant-practice-bar" data-mode="${mode}">
+        <div class="chant-practice-head">
+          <div class="chant-practice-title">
+            <span class="chant-practice-disc ${embedUrl ? 'is-spinning' : ''}" id="chant-practice-disc" aria-hidden="true">💿</span>
+            <span class="chant-practice-song">${travelEsc(song.title || '')}</span>
+            <span class="chant-practice-file" id="chant-practice-file">${fileLabel}</span>
+          </div>
+          <button type="button" class="chant-practice-close" onclick="closeChantPracticeBar()" aria-label="关闭跟练并释放音频">✕</button>
         </div>
+        ${embedUrl ? `
+        <div class="chant-practice-embed">
+          <iframe id="chant-practice-netease-frame" class="chant-practice-embed-frame" width="100%" height="86"
+            data-src="${travelEsc(embedUrl)}" src="${travelEsc(embedUrl)}"
+            frameborder="no" border="0" marginwidth="0" marginheight="0" allow="autoplay" loading="eager"
+            title="网易云音乐内嵌播放器：${travelEsc(song.title || '')}"></iframe>
+        </div>` : ''}
+        ${autoMode ? `
+        <div class="chant-practice-auto-embed" id="chant-practice-auto-embed" hidden>
+          <iframe id="chant-practice-auto-frame" class="chant-practice-embed-frame" width="100%" height="86"
+            data-src="" src="about:blank"
+            frameborder="no" border="0" marginwidth="0" marginheight="0" allow="autoplay" loading="eager"
+            title="网易云音乐自动匹配播放器：${travelEsc(song.title || '')}"></iframe>
+        </div>` : ''}
         <div class="chant-practice-status" id="chant-practice-status">${statusText}</div>
+        ${(autoMode || embedUrl) ? `
+        <details class="chant-practice-fallback" id="chant-practice-fallback">
+          <summary>⚙️ 切换本地音频 / 平台打开</summary>
+          ${controlsHtml}
+        </details>` : controlsHtml}
         <audio id="chant-practice-audio" preload="${preload}"${audioSrc}></audio>
       </div>
     </div>`;
 }
-
 function renderChantDetail(song) {
   resetChantPractice(true);
   const box = document.getElementById('chant-detail-view');
