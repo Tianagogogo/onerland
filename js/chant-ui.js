@@ -960,6 +960,32 @@ function chantVideoUrl(song) {
   return /^https?:\/\//i.test(url) ? url : '';
 }
 
+const CHANT_BVID_RE = /BV[0-9A-Za-z]{10}/;
+
+function chantBilibiliInfo(raw) {
+  const source = String(raw || '').trim();
+  if (!/^https?:\/\//i.test(source)) return null;
+  let host = '';
+  try {
+    host = new URL(source).hostname.toLowerCase();
+  } catch (e) {
+    return null;
+  }
+  const isBilibili = /(^|\.)bilibili\.com$/.test(host);
+  const isShort = /(^|\.)b23\.tv$/.test(host);
+  if (!isBilibili && !isShort) return null;
+  const match = source.match(CHANT_BVID_RE);
+  if (!isShort && !match) return null;
+  return { source, bvid: match ? match[0] : '' };
+}
+
+function chantBilibiliEmbedUrl(bvid) {
+  const id = String(bvid || '').match(CHANT_BVID_RE);
+  return id
+    ? `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(id[0])}&high_quality=1&danmaku=0&autoplay=0`
+    : '';
+}
+
 // ===== 🎧 单曲跟练：本地音频只在浏览器内播放，不上传服务器 =====
 const CHANT_AUTO_NETEASE_CACHE_KEY = 'onerland_chant_auto_netease_ids';
 const CHANT_AUTO_SEARCH_TIMEOUT_MS = 4000;
@@ -980,7 +1006,10 @@ const chantPracticeState = {
   autoSongId: '',
   autoSongTitle: '',
   autoNeteaseId: '',
-  autoMatchToken: 0
+  autoMatchToken: 0,
+  biliSource: '',
+  biliBvid: '',
+  biliEmbedUrl: ''
 };
 
 function chantNeteaseSongId(raw) {
@@ -1056,6 +1085,8 @@ function showChantAutoNetease(id, info) {
   frame.setAttribute('data-src', embedUrl);
   frame.setAttribute('src', embedUrl);
   box.hidden = false;
+  const notice = document.getElementById('chant-practice-copyright');
+  if (notice) notice.hidden = false;
   const bar = document.querySelector('.chant-practice-bar');
   if (bar) bar.dataset.mode = 'auto';
   const nameEl = document.getElementById('chant-practice-file');
@@ -1066,6 +1097,63 @@ function showChantAutoNetease(id, info) {
   chantPracticeSetDisc(true);
   chantPracticeSetStatus('☁️ 已按「ONER + 歌名」匹配网易云伴奏，点播放器播放键即可当页开唱。', false);
   return true;
+}
+
+function stopChantBilibiliEmbed() {
+  const box = document.getElementById('chant-practice-bili-embed');
+  const frame = document.getElementById('chant-practice-bili-frame');
+  if (frame) {
+    try { frame.setAttribute('src', 'about:blank'); } catch (e) { /* ignore */ }
+  }
+  if (box) box.hidden = true;
+}
+
+function showChantBilibiliEmbed(bvid) {
+  const embedUrl = chantBilibiliEmbedUrl(bvid);
+  const box = document.getElementById('chant-practice-bili-embed');
+  const frame = document.getElementById('chant-practice-bili-frame');
+  if (!embedUrl || !box || !frame) return false;
+  chantPracticeState.biliBvid = String(bvid);
+  chantPracticeState.biliEmbedUrl = embedUrl;
+  frame.setAttribute('data-src', embedUrl);
+  frame.setAttribute('src', embedUrl);
+  box.hidden = false;
+  const notice = document.getElementById('chant-practice-copyright');
+  if (notice) notice.hidden = true;
+  const bar = document.querySelector('.chant-practice-bar');
+  if (bar) bar.dataset.mode = 'bili';
+  const nameEl = document.getElementById('chant-practice-file');
+  if (nameEl) {
+    nameEl.textContent = '📺 B站官方应援视频';
+    nameEl.title = `B站 BV ${bvid}`;
+  }
+  chantPracticeSetDisc(true);
+  chantPracticeSetStatus('📺 B站官方应援视频已就绪，点视频播放键即可当页跟练。', false);
+  return true;
+}
+
+async function runChantBilibiliResolve(source, token) {
+  try {
+    const data = await chantFetchJsonWithTimeout(
+      `/api/chant-video?url=${encodeURIComponent(source)}`,
+      CHANT_AUTO_SEARCH_TIMEOUT_MS
+    );
+    if (token !== chantPracticeState.autoMatchToken) return;
+    const bvid = String(data && data.bvid || '');
+    if (!CHANT_BVID_RE.test(bvid)) throw new Error('B站视频未返回 BV 号');
+    if (showChantBilibiliEmbed(bvid)) return;
+    throw new Error('当前页面缺少 B站播放器容器');
+  } catch (e) {
+    if (token !== chantPracticeState.autoMatchToken) return;
+    if (chantPracticeState.embedUrl) {
+      startChantPracticeEmbed();
+      chantPracticeSetStatus('☁️ B站视频暂不可用，已切换到网易云外链播放器。', false);
+      return;
+    }
+    chantPracticeSetStatus('⚠️ B站应援视频解析失败，可展开下方切换本地音频或平台搜索。', true);
+    const details = document.getElementById('chant-practice-fallback');
+    if (details) details.open = true;
+  }
 }
 
 async function chantFetchJsonWithTimeout(url, timeoutMs) {
@@ -1154,6 +1242,7 @@ function stopChantPracticeEmbed() {
     if (box) box.hidden = true;
   }
   stopChantAutoEmbed();
+  stopChantBilibiliEmbed();
   chantPracticeSetDisc(false);
 }
 
@@ -1162,6 +1251,11 @@ function startChantPracticeEmbed() {
   if (!frame) return;
   const src = frame.getAttribute('data-src') || chantPracticeState.embedUrl;
   if (!src) return;
+  stopChantBilibiliEmbed();
+  const notice = document.getElementById('chant-practice-copyright');
+  if (notice) notice.hidden = false;
+  const bar = document.querySelector('.chant-practice-bar');
+  if (bar) bar.dataset.mode = 'embed';
   const box = frame.closest('.chant-practice-embed');
   if (box) box.hidden = false;
   const current = frame.getAttribute('src') || '';
@@ -1220,6 +1314,9 @@ function resetChantPractice(hide) {
   chantPracticeState.rate = 1;
   chantPracticeState.loop = false;
   chantPracticeState.autoPlayAfterPick = false;
+  chantPracticeState.biliSource = '';
+  chantPracticeState.biliBvid = '';
+  chantPracticeState.biliEmbedUrl = '';
   const wrap = chantPracticeWrap();
   if (wrap && hide !== false) wrap.hidden = true;
   const speedBtn = document.getElementById('chant-practice-speed');
@@ -1241,12 +1338,16 @@ function initChantPracticeBar(song) {
   const audioUrl = String(song && song.audio || '').trim();
   const neteaseId = chantNeteaseSongId(audioUrl);
   const directUrl = chantDirectAudioUrl(audioUrl);
+  const biliInfo = !directUrl ? chantBilibiliInfo(song && song.video) : null;
   chantPracticeState.onlineUrl = directUrl;
   chantPracticeState.embedUrl = neteaseId ? chantNeteaseEmbedUrl(audioUrl) : '';
-  chantPracticeState.autoMode = !audioUrl;
+  chantPracticeState.autoMode = !audioUrl && !biliInfo;
   chantPracticeState.autoSongId = String(song && song.id || '');
   chantPracticeState.autoSongTitle = String(song && song.title || '');
   chantPracticeState.autoNeteaseId = '';
+  chantPracticeState.biliSource = biliInfo ? biliInfo.source : '';
+  chantPracticeState.biliBvid = biliInfo && biliInfo.bvid ? biliInfo.bvid : '';
+  chantPracticeState.biliEmbedUrl = chantPracticeState.biliBvid ? chantBilibiliEmbedUrl(chantPracticeState.biliBvid) : '';
 
   audio.addEventListener('loadedmetadata', () => {
     chantPracticeUpdateTime();
@@ -1288,13 +1389,6 @@ function initChantPracticeBar(song) {
   audio.playbackRate = chantPracticeState.rate;
   audio.loop = chantPracticeState.loop;
 
-  if (chantPracticeState.embedUrl) {
-    if (wrap) wrap.hidden = false;
-    chantPracticeUpdateEntry(true);
-    startChantPracticeEmbed();
-    chantPracticeSetStatus('☁️ 网易云伴奏已就绪，点内嵌播放器播放键即可当页开唱。', false);
-    return;
-  }
   if (directUrl) {
     if (!audio.getAttribute('src')) {
       audio.src = directUrl;
@@ -1303,6 +1397,22 @@ function initChantPracticeBar(song) {
     if (wrap) wrap.hidden = false;
     chantPracticeUpdateEntry(true);
     chantPracticeSetStatus('☁️ 云端伴奏已就绪，点「▶️ 播放」即可当页跟练。', false);
+    return;
+  }
+  if (chantPracticeState.biliSource) {
+    if (wrap) wrap.hidden = false;
+    chantPracticeUpdateEntry(true);
+    if (chantPracticeState.biliBvid && showChantBilibiliEmbed(chantPracticeState.biliBvid)) return;
+    chantPracticeSetStatus('🔎 正在解析 B站官方应援视频…', false);
+    const token = ++chantPracticeState.autoMatchToken;
+    runChantBilibiliResolve(chantPracticeState.biliSource, token);
+    return;
+  }
+  if (chantPracticeState.embedUrl) {
+    if (wrap) wrap.hidden = false;
+    chantPracticeUpdateEntry(true);
+    startChantPracticeEmbed();
+    chantPracticeSetStatus('☁️ 网易云伴奏已就绪，点内嵌播放器播放键即可当页开唱。', false);
     return;
   }
   if (chantPracticeState.autoMode) {
@@ -1333,13 +1443,6 @@ function toggleChantPracticeBar() {
   }
   wrap.hidden = false;
   chantPracticeUpdateEntry(true);
-  if (chantPracticeState.embedUrl) {
-    const nameEl = document.getElementById('chant-practice-file');
-    if (nameEl) { nameEl.textContent = '☁️ 网易云伴奏'; nameEl.removeAttribute('title'); }
-    startChantPracticeEmbed();
-    chantPracticeSetStatus('☁️ 网易云伴奏已就绪，点内嵌播放器播放键即可当页开唱。', false);
-    return;
-  }
   if (chantPracticeState.onlineUrl) {
     const nameEl = document.getElementById('chant-practice-file');
     if (nameEl) { nameEl.textContent = '☁️ 云端伴奏'; nameEl.removeAttribute('title'); }
@@ -1348,6 +1451,23 @@ function toggleChantPracticeBar() {
       audio.load();
     }
     chantPracticeSetStatus('☁️ 云端伴奏已就绪，点「▶️ 播放」即可当页跟练。', false);
+    return;
+  }
+  if (chantPracticeState.biliBvid) {
+    showChantBilibiliEmbed(chantPracticeState.biliBvid);
+    return;
+  }
+  if (chantPracticeState.biliSource) {
+    chantPracticeSetStatus('🔎 正在解析 B站官方应援视频…', false);
+    const token = ++chantPracticeState.autoMatchToken;
+    runChantBilibiliResolve(chantPracticeState.biliSource, token);
+    return;
+  }
+  if (chantPracticeState.embedUrl) {
+    const nameEl = document.getElementById('chant-practice-file');
+    if (nameEl) { nameEl.textContent = '☁️ 网易云伴奏'; nameEl.removeAttribute('title'); }
+    startChantPracticeEmbed();
+    chantPracticeSetStatus('☁️ 网易云伴奏已就绪，点内嵌播放器播放键即可当页开唱。', false);
     return;
   }
   if (chantPracticeState.autoNeteaseId) {
@@ -1393,7 +1513,7 @@ function handleChantPracticeFile(event) {
     chantPracticeSetStatus('⚠️ 当前浏览器无法读取这个音频文件。', true);
     return;
   }
-  const shouldAutoplay = Boolean(chantPracticeState.autoPlayAfterPick);
+  const shouldAutoplay = true;
   chantPracticeState.autoPlayAfterPick = false;
   chantPracticeState.fileName = file.name || '本地音频';
   audio.src = chantPracticeState.objectUrl;
@@ -1492,18 +1612,27 @@ function chantPracticeBarHtml(song) {
   const neteaseId = chantNeteaseSongId(audioUrl);
   const embedUrl = neteaseId ? chantNeteaseEmbedUrl(audioUrl) : '';
   const directUrl = chantDirectAudioUrl(audioUrl);
-  const autoMode = !audioUrl;
-  const mode = embedUrl ? 'embed' : (directUrl ? 'online' : 'auto');
-  const fileLabel = embedUrl
-    ? '☁️ 网易云伴奏'
-    : (directUrl ? '☁️ 云端伴奏' : '🔎 自动匹配中');
+  const biliInfo = !directUrl ? chantBilibiliInfo(song && song.video) : null;
+  const biliReady = Boolean(biliInfo && biliInfo.bvid);
+  const biliEmbedUrl = biliReady ? chantBilibiliEmbedUrl(biliInfo.bvid) : '';
+  const autoMode = !audioUrl && !biliInfo;
+  const mode = directUrl ? 'online' : (biliInfo ? 'bili' : (embedUrl ? 'embed' : 'auto'));
+  const fileLabel = biliInfo
+    ? (biliReady ? '📺 B站官方视频' : '🔎 解析B站视频中')
+    : (embedUrl ? '☁️ 网易云伴奏' : (directUrl ? '☁️ 云端伴奏' : '🔎 自动匹配中'));
   const audioSrc = directUrl ? ` src="${travelEsc(directUrl)}"` : '';
   const preload = directUrl ? 'auto' : 'metadata';
-  const statusText = embedUrl
-    ? '☁️ 网易云伴奏已就绪，点内嵌播放器播放键即可当页开唱。'
-    : (directUrl
-      ? '☁️ 云端伴奏已就绪，点「▶️ 播放」即可当页跟练。'
-      : '🔎 正在按「ONER + 歌名」匹配网易云伴奏…');
+  const statusText = directUrl
+    ? '☁️ 云端伴奏已就绪，点「▶️ 播放」即可当页跟练。'
+    : (biliInfo
+      ? (biliReady ? '📺 B站官方应援视频已就绪，点视频播放键即可当页跟练。' : '🔎 正在解析 B站官方应援视频…')
+      : (embedUrl
+        ? '☁️ 网易云伴奏已就绪，点内嵌播放器播放键即可当页开唱。'
+        : '🔎 正在按「ONER + 歌名」匹配网易云伴奏…'));
+  const copyrightNotice = (embedUrl || autoMode) ? `
+        <div class="chant-practice-copyright" id="chant-practice-copyright"${biliInfo ? ' hidden' : ''}>
+          ⚠️ 若因网易云版权限制无法播放，请展开下方「切换本地音频 / 平台打开」，或由管理员上传音频 / 关联 B 站应援视频链接。
+        </div>` : '';
   const controlsHtml = `
         <div class="chant-practice-progress">
           <span id="chant-practice-current">--:--</span>
@@ -1529,14 +1658,22 @@ function chantPracticeBarHtml(song) {
       <div class="chant-practice-bar" data-mode="${mode}">
         <div class="chant-practice-head">
           <div class="chant-practice-title">
-            <span class="chant-practice-disc ${embedUrl ? 'is-spinning' : ''}" id="chant-practice-disc" aria-hidden="true">💿</span>
+            <span class="chant-practice-disc ${(biliReady || embedUrl) ? 'is-spinning' : ''}" id="chant-practice-disc" aria-hidden="true">💿</span>
             <span class="chant-practice-song">${travelEsc(song.title || '')}</span>
             <span class="chant-practice-file" id="chant-practice-file">${fileLabel}</span>
           </div>
           <button type="button" class="chant-practice-close" onclick="closeChantPracticeBar()" aria-label="关闭跟练并释放音频">✕</button>
         </div>
+        ${biliInfo ? `
+        <div class="chant-practice-video-embed" id="chant-practice-bili-embed"${biliReady ? '' : ' hidden'}>
+          <iframe id="chant-practice-bili-frame" class="chant-practice-video-frame" width="100%"
+            data-src="${travelEsc(biliEmbedUrl)}" src="${biliReady ? travelEsc(biliEmbedUrl) : 'about:blank'}"
+            frameborder="no" border="0" marginwidth="0" marginheight="0" scrolling="no"
+            allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="eager"
+            title="B站官方应援视频：${travelEsc(song.title || '')}"></iframe>
+        </div>` : ''}
         ${embedUrl ? `
-        <div class="chant-practice-embed">
+        <div class="chant-practice-embed"${biliInfo ? ' hidden' : ''}>
           <iframe id="chant-practice-netease-frame" class="chant-practice-embed-frame" width="100%" height="86"
             data-src="${travelEsc(embedUrl)}" src="${travelEsc(embedUrl)}"
             frameborder="no" border="0" marginwidth="0" marginheight="0" allow="autoplay" loading="eager"
@@ -1549,8 +1686,9 @@ function chantPracticeBarHtml(song) {
             frameborder="no" border="0" marginwidth="0" marginheight="0" allow="autoplay" loading="eager"
             title="网易云音乐自动匹配播放器：${travelEsc(song.title || '')}"></iframe>
         </div>` : ''}
+        ${copyrightNotice}
         <div class="chant-practice-status" id="chant-practice-status">${statusText}</div>
-        ${(autoMode || embedUrl) ? `
+        ${(autoMode || embedUrl || biliInfo) ? `
         <details class="chant-practice-fallback" id="chant-practice-fallback">
           <summary>⚙️ 切换本地音频 / 平台打开</summary>
           ${controlsHtml}

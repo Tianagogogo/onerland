@@ -5435,7 +5435,35 @@ body.feature-modal-open { overflow: hidden; }
   border: 1px solid rgba(148, 163, 184, 0.3);
   background: #ffffff;
 }
-.chant-practice-auto-embed[hidden] { display: none; }
+.chant-practice-auto-embed[hidden] { display: none !important; }
+.chant-practice-video-embed {
+  margin: 5px 0 6px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: #000000;
+}
+.chant-practice-video-embed[hidden] { display: none !important; }
+.chant-practice-video-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 230px;
+  border: 0;
+  background: #000000;
+}
+.chant-practice-embed[hidden] { display: none !important; }
+.chant-practice-copyright {
+  margin: 5px 0 3px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(251, 146, 60, 0.38);
+  background: rgba(255, 247, 237, 0.88);
+  color: #9a3412;
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+.chant-practice-copyright[hidden] { display: none !important; }
 .chant-practice-fallback {
   margin-top: 6px;
   border-radius: 9px;
@@ -5560,6 +5588,8 @@ body.feature-modal-open { overflow: hidden; }
   .chant-practice-btn { width: 100%; height: 34px; min-height: 34px; font-size: 11px; }
   .chant-practice-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chant-practice-links a { min-height: 30px; padding: 0 5px; font-size: 9.5px; }
+  .chant-practice-video-frame { max-height: 180px; }
+  .chant-practice-fallback { padding-left: 4px; padding-right: 4px; }
 }
 
 /* 行内应援高亮（[..] / 【..】） */

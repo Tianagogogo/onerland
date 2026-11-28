@@ -303,6 +303,16 @@ function chantAudioFileMeta(file) {
   return { ext, mime };
 }
 
+function chantAudioSafeName(fileName) {
+  const base = String(fileName || 'chant-audio')
+    .replace(/\.[a-z0-9]+$/i, '')
+    .normalize('NFKC')
+    .replace(/[^\w\u4e00-\u9fa5-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  return base || 'chant-audio';
+}
+
 async function handleChantAudioUpload(env, request) {
   let form;
   try {
@@ -328,8 +338,8 @@ async function handleChantAudioUpload(env, request) {
     return json({ error: e.message || '音频桶初始化失败' }, 500);
   }
 
-  const datePath = new Date().toISOString().slice(0, 10);
-  const objectPath = `${datePath}/${crypto.randomUUID()}.${meta.ext}`;
+  const safeName = chantAudioSafeName(file.name);
+  const objectPath = `chants/${Date.now()}_${safeName}.${meta.ext}`;
   const upload = await fetch(
     `${env.SUPABASE_URL}/storage/v1/object/${CHANT_AUDIO_BUCKET}/${objectPath}`,
     {
