@@ -1,5 +1,97 @@
 let adminScheduleImgs = [];
 
+// ================= 🛠️ 独立管理台分板块 Tab =================
+const ADMIN_CONSOLE_TAB_KEY = 'onerland_admin_console_tab_v1';
+const ADMIN_CONSOLE_TABS = ['shows', 'media', 'chant', 'system'];
+
+function getAdminConsoleTab() {
+  try {
+    const saved = String(sessionStorage.getItem(ADMIN_CONSOLE_TAB_KEY) || 'shows');
+    return ADMIN_CONSOLE_TABS.includes(saved) ? saved : 'shows';
+  } catch (e) { return 'shows'; }
+}
+
+function setAdminConsoleTab(tab, persist) {
+  const target = ADMIN_CONSOLE_TABS.includes(String(tab)) ? String(tab) : 'shows';
+  document.querySelectorAll('[data-admin-tab]').forEach(btn => {
+    const active = btn.getAttribute('data-admin-tab') === target;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-admin-panel]').forEach(panel => {
+    panel.classList.toggle('hidden', panel.getAttribute('data-admin-panel') !== target);
+  });
+  if (persist !== false) {
+    try { sessionStorage.setItem(ADMIN_CONSOLE_TAB_KEY, target); } catch (e) { /* ignore */ }
+  }
+}
+
+function restoreAdminConsoleTab() {
+  setAdminConsoleTab(getAdminConsoleTab(), false);
+}
+
+function initAdminConsoleTabs() {
+  restoreAdminConsoleTab();
+  const modal = document.getElementById('hidden-admin-modal');
+  if (!modal || modal.dataset.tabsObserved === '1') return;
+  modal.dataset.tabsObserved = '1';
+  let wasHidden = modal.classList.contains('hidden');
+  const observer = new MutationObserver(() => {
+    const hidden = modal.classList.contains('hidden');
+    if (wasHidden && !hidden) {
+      if (modal.dataset && modal.dataset.editingId) setAdminConsoleTab('shows');
+      else restoreAdminConsoleTab();
+    } else if (!wasHidden && hidden && modal.dataset) {
+      modal.dataset.editingId = '';
+    }
+    wasHidden = hidden;
+  });
+  observer.observe(modal, { attributes: true, attributeFilter: ['class'] });
+}
+
+function openChantAdminFromConsole(mode) {
+  const modal = document.getElementById('hidden-admin-modal');
+  if (modal) modal.classList.add('hidden');
+  if (typeof switchMainTab === 'function') switchMainTab('chant');
+  setTimeout(() => {
+    if (mode === 'new' && typeof openChantEditor === 'function') openChantEditor();
+    else if (mode === 'import' && typeof openChantEditor === 'function') {
+      openChantEditor();
+      setTimeout(() => {
+        const btn = document.getElementById('chant-import-btn');
+        if (btn) btn.focus();
+      }, 350);
+    } else if (mode === 'manage' && typeof renderChantPage === 'function') {
+      renderChantPage();
+    }
+  }, 320);
+}
+
+async function clearOnerlandAdminCaches() {
+  if (!confirm('确定清理本站缓存并刷新页面？不会删除云端内容与本地观看笔记。')) return;
+  const status = document.getElementById('admin-cache-clear-status');
+  if (status) status.textContent = '⏳ 正在清理缓存…';
+  try {
+    if (typeof window !== 'undefined' && 'caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(key => caches.delete(key)));
+    }
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(reg => reg.unregister()));
+    }
+    ['onerland_oner_daily_cache_v1', 'onerland_lite_rows_v1'].forEach(key => {
+      try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+    });
+    if (status) status.textContent = '✅ 已清理，正在刷新…';
+    setTimeout(() => window.location.reload(), 600);
+  } catch (e) {
+    if (status) status.textContent = `⚠️ 清理失败：${e && e.message ? e.message : '未知错误'}`;
+  }
+}
+
+
+
 function renderAdminScheduleThumbs() {
   const box = document.getElementById('adm-schedule-thumbs');
   if (!box) return;
@@ -1470,3 +1562,9 @@ async function manualRecognizeTimetableSlot() {
   }
 }
 window.manualRecognizeTimetableSlot = manualRecognizeTimetableSlot;
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initAdminConsoleTabs);
+} else {
+  initAdminConsoleTabs();
+}
