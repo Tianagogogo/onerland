@@ -10420,6 +10420,7 @@ body.feature-modal-open { overflow: hidden; }
 }
 .collection-export-fields { display: flex; gap: 6px; flex: 1 1 350px; min-width: 0; }
 .collection-export-fields input {
+  flex: 1 1 180px;
   width: 100%;
   min-width: 0;
   padding: 7px 10px;

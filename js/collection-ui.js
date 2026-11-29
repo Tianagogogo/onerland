@@ -33,7 +33,7 @@
   const LEDGER_CAT_MAP = Object.fromEntries(LEDGER_CATEGORIES.map(item => [item.id, item]));
 
   const state = {
-    data: { version: 1, items: [], meta: { exportTitle: '', exportContact: '' }, updatedAt: 0 },
+    data: { version: 1, items: [], meta: { exportTitle: '', exportContact: '', exportNote: '' }, updatedAt: 0 },
     filters: { status: 'all', category: 'all', member: 'all' },
     editingId: null,
     pendingImage: '',
@@ -139,7 +139,8 @@
       state.data.items = parsed.items.map(normalizeItem).filter(Boolean);
       state.data.meta = {
         exportTitle: String(parsed.meta && parsed.meta.exportTitle || '').slice(0, 80),
-        exportContact: String(parsed.meta && parsed.meta.exportContact || '').slice(0, 80)
+        exportContact: String(parsed.meta && parsed.meta.exportContact || '').slice(0, 80),
+        exportNote: String(parsed.meta && parsed.meta.exportNote || '').slice(0, 80)
       };
       state.data.updatedAt = int(parsed.updatedAt, 1, 9999999999999, Date.now());
     } catch (e) {
@@ -435,8 +436,10 @@
   function syncExportFields() {
     const title = $('collection-export-title');
     const contact = $('collection-export-contact');
+    const note = $('collection-export-note');
     if (title) title.value = state.data.meta.exportTitle || '';
     if (contact) contact.value = state.data.meta.exportContact || '';
+    if (note) note.value = state.data.meta.exportNote || '';
   }
 
   function renderLedgerStats() {
@@ -934,7 +937,8 @@
       state.data.items = items;
       state.data.meta = {
         exportTitle: String(collectionPayload.meta && collectionPayload.meta.exportTitle || '').slice(0, 80),
-        exportContact: String(collectionPayload.meta && collectionPayload.meta.exportContact || '').slice(0, 80)
+        exportContact: String(collectionPayload.meta && collectionPayload.meta.exportContact || '').slice(0, 80),
+        exportNote: String(collectionPayload.meta && collectionPayload.meta.exportNote || '').slice(0, 80)
       };
       if (entries) {
         ledgerState.data.entries = entries;
@@ -1129,8 +1133,10 @@
     }
     const titleInput = $('collection-export-title');
     const contactInput = $('collection-export-contact');
+    const noteInput = $('collection-export-note');
     state.data.meta.exportTitle = String(titleInput && titleInput.value || '').trim().slice(0, 80);
     state.data.meta.exportContact = String(contactInput && contactInput.value || '').trim().slice(0, 80);
+    state.data.meta.exportNote = String(noteInput && noteInput.value || '').trim().slice(0, 80);
     saveData(false);
 
     const images = await Promise.all(items.map(item => loadImage(item.image)));
@@ -1175,29 +1181,52 @@
     ctx.fillText('ONERLAND · COLLECTION ARCHIVE', pad, 42);
     ctx.fillStyle = '#0f172a';
     ctx.font = `900 40px "PingFang SC","Microsoft YaHei",sans-serif`;
-    const title = state.data.meta.exportTitle || '卡册与周边 · 盘点清单';
+    const title = state.filters.status === 'wanted'
+      ? '卡册与周边 · 求收清单'
+      : (state.filters.status === 'selling' ? '卡册与周边 · 出物清单' : '卡册与周边 · 精选图鉴');
     const titleLines = wrapLines(ctx, title, logicalW - pad * 2, 2);
     titleLines.forEach((line, index) => ctx.fillText(line, pad, 68 + index * 48));
     const titleBottom = 68 + titleLines.length * 48;
 
     ctx.fillStyle = '#64748b';
     ctx.font = `600 15px "PingFang SC","Microsoft YaHei",sans-serif`;
-    const stats = totals();
-    ctx.fillText(`${todayKey()} · 当前筛选 ${items.length} 件 · 已拥有 ${stats.owned} / 求收 ${stats.wanted} / 待出 ${stats.selling} · 净投入 ${yuan(stats.net)}`, pad, titleBottom + 8);
+    ctx.fillText(`${todayKey()} · 共 ${items.length} 件`, pad, titleBottom + 8);
 
-    const contact = state.data.meta.exportContact || '联系暗号：超话 / 闲鱼同名';
-    ctx.fillStyle = '#334155';
-    ctx.font = `700 16px "PingFang SC","Microsoft YaHei",sans-serif`;
-    const contactW = Math.min(logicalW - pad * 2, ctx.measureText(contact).width + 30);
-    roundRectPath(ctx, pad, titleBottom + 40, contactW, 36, 18);
-    ctx.fillStyle = 'rgba(255,255,255,0.86)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(203,213,225,0.9)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = '#334155';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(contact, pad + 15, titleBottom + 58, contactW - 30);
+    let metaY = titleBottom + 38;
+    const note = String(state.data.meta.exportNote || '').trim();
+    if (note) {
+      ctx.font = `700 15px "PingFang SC","Microsoft YaHei",sans-serif`;
+      const noteLine = wrapLines(ctx, `🏷️ ${note}`, logicalW - pad * 2 - 32, 1)[0] || '';
+      const noteW = Math.min(logicalW - pad * 2, ctx.measureText(noteLine).width + 32);
+      roundRectPath(ctx, pad, metaY, noteW, 34, 17);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(190,18,60,0.16)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#9f1239';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(noteLine, pad + 16, metaY + 17, noteW - 32);
+      metaY += 42;
+    }
+
+    const contact = String(state.data.meta.exportContact || '').trim();
+    if (contact) {
+      ctx.fillStyle = '#334155';
+      ctx.font = `700 16px "PingFang SC","Microsoft YaHei",sans-serif`;
+      const contactW = Math.min(logicalW - pad * 2, ctx.measureText(contact).width + 30);
+      roundRectPath(ctx, pad, metaY, contactW, 36, 18);
+      ctx.fillStyle = 'rgba(255,255,255,0.86)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(203,213,225,0.9)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#334155';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(contact, pad + 15, metaY + 18, contactW - 30);
+      metaY += 42;
+    }
+    ctx.textBaseline = 'top';
 
     items.forEach((item, index) => {
       const col = index % cols;
@@ -1259,8 +1288,10 @@
   function syncMetaFromInputs() {
     const title = $('collection-export-title');
     const contact = $('collection-export-contact');
+    const note = $('collection-export-note');
     state.data.meta.exportTitle = String(title && title.value || '').trim().slice(0, 80);
     state.data.meta.exportContact = String(contact && contact.value || '').trim().slice(0, 80);
+    state.data.meta.exportNote = String(note && note.value || '').trim().slice(0, 80);
   }
 
   function collectionTextList() {
@@ -1275,6 +1306,7 @@
       `🎒 ONERLAND 卡册与周边盘点 · ${todayKey()}`,
       state.data.meta.exportTitle ? `出物说明：${state.data.meta.exportTitle}` : '',
       state.data.meta.exportContact ? `联系暗号：${state.data.meta.exportContact}` : '',
+      state.data.meta.exportNote ? `交易备注：${state.data.meta.exportNote}` : '',
       `统计：已拥有 ${stats.owned} 件 / 求收 ${stats.wanted} 件 / 待出 ${stats.selling} 件 / 净投入 ${yuan(stats.net)}`,
       ''
     ].filter(Boolean);
@@ -1376,13 +1408,16 @@
 
     const exportTitle = $('collection-export-title');
     const exportContact = $('collection-export-contact');
+    const exportNote = $('collection-export-note');
     const saveMeta = () => {
       state.data.meta.exportTitle = String(exportTitle && exportTitle.value || '').slice(0, 80);
       state.data.meta.exportContact = String(exportContact && exportContact.value || '').slice(0, 80);
+      state.data.meta.exportNote = String(exportNote && exportNote.value || '').slice(0, 80);
       saveData(false);
     };
     if (exportTitle) exportTitle.addEventListener('change', saveMeta);
     if (exportContact) exportContact.addEventListener('change', saveMeta);
+    if (exportNote) exportNote.addEventListener('change', saveMeta);
 
     const binderTab = $('collection-tab-binder');
     const ledgerTab = $('collection-tab-ledger');
