@@ -6,11 +6,11 @@
   <title>ONERLAND · 时光典藏与观演实用工具站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261129_0155" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261129_0205" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261129_0155" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261129_0205" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261129_0155" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261129_0205" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -159,6 +159,7 @@
           <input id="chant-search-input" type="search" autocomplete="off" placeholder="🔍 搜索歌名、成员或应援词关键词..." oninput="setChantSearchQuery(this.value)" class="chant-search-input" />
           <button type="button" id="chant-search-clear" onclick="clearChantSearchQuery()" class="chant-search-clear hidden">清空</button>
         </div>
+        <div id="chant-batch-bar"></div>
         <div class="flex items-center gap-2 flex-wrap">
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="saveChantsForOffline()">⚡ 离线保存全部应援词</button>
           <span id="chant-offline-hint" class="text-[10px] text-slate-400">用于场馆断网时应急读取</span>
@@ -573,6 +574,7 @@
               <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openChantAdminFromConsole('import')">📄 导入 Word / PDF 自动识别</button>
               <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openChantAdminFromConsole('manage')">📚 管理全部应援曲目</button>
             </div>
+            <div id="admin-chant-batch-host" class="space-y-2"></div>
             <p class="text-[10.5px] text-slate-400">PDF 识别会自动按双栏拆分并列歌词；导入后可在应援词典内继续编辑。</p>
           </div>
         </div>
@@ -677,25 +679,25 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261129_0155"></script>
-  <script src="./js/poster-local.js?v=20261129_0155"></script>
-  <script src="./js/store.js?v=20261129_0155"></script>
-  <script src="./js/home-ui.js?v=20261129_0155"></script>
-  <script src="./js/shows-ui.js?v=20261129_0155"></script>
-  <script src="./js/daily-ui.js?v=20261129_0155"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261129_0155"></script>
-  <script src="./js/parser.js?v=20261129_0155"></script>
-  <script src="./js/china-map-data.js?v=20261129_0155"></script>
-  <script src="./js/footprint-ui.js?v=20261129_0155"></script>
-  <script src="./js/admin-ui.js?v=20261129_0155"></script>
-  <script src="./js/auth-ui.js?v=20261129_0155"></script>
-  <script src="./js/travel-helper.js?v=20261129_0155"></script>
-  <script src="./js/chant-ui.js?v=20261129_0155"></script>
-  <script src="./js/brand-ui.js?v=20261129_0155"></script>
-  <script src="./js/fandom-sync.js?v=20261129_0155"></script>
-  <script src="./js/feedback-ui.js?v=20261129_0155"></script>
-  <script src="./js/install-hint.js?v=20261129_0155"></script>
-  <script src="./js/onboarding-ui.js?v=20261129_0155"></script>
+  <script src="./js/config.js?v=20261129_0205"></script>
+  <script src="./js/poster-local.js?v=20261129_0205"></script>
+  <script src="./js/store.js?v=20261129_0205"></script>
+  <script src="./js/home-ui.js?v=20261129_0205"></script>
+  <script src="./js/shows-ui.js?v=20261129_0205"></script>
+  <script src="./js/daily-ui.js?v=20261129_0205"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261129_0205"></script>
+  <script src="./js/parser.js?v=20261129_0205"></script>
+  <script src="./js/china-map-data.js?v=20261129_0205"></script>
+  <script src="./js/footprint-ui.js?v=20261129_0205"></script>
+  <script src="./js/admin-ui.js?v=20261129_0205"></script>
+  <script src="./js/auth-ui.js?v=20261129_0205"></script>
+  <script src="./js/travel-helper.js?v=20261129_0205"></script>
+  <script src="./js/chant-ui.js?v=20261129_0205"></script>
+  <script src="./js/brand-ui.js?v=20261129_0205"></script>
+  <script src="./js/fandom-sync.js?v=20261129_0205"></script>
+  <script src="./js/feedback-ui.js?v=20261129_0205"></script>
+  <script src="./js/install-hint.js?v=20261129_0205"></script>
+  <script src="./js/onboarding-ui.js?v=20261129_0205"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

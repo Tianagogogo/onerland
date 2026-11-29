@@ -141,7 +141,11 @@ function syncAuthState() {
   // 📣 应援词典：解锁 / 锁定后立即刷新管理按钮（浮窗开着也能即时出现或收起）
   try {
     const chantModal = document.getElementById('chant-dict-modal');
-    if (chantModal && !chantModal.classList.contains('hidden') && typeof renderChantPage === 'function') renderChantPage();
+    const chantView = document.getElementById('view-chant-page');
+    const chantVisible = (chantModal && !chantModal.classList.contains('hidden'))
+      || (chantView && !chantView.classList.contains('hidden'));
+    if (chantVisible && typeof renderChantPage === 'function') renderChantPage();
+    if (typeof renderAdminChantBatchPanel === 'function') renderAdminChantBatchPanel();
   } catch (e) { /* ignore */ }
   // 💼 商务档案：解锁 / 锁定后立即刷新新增与卡片管理按钮
   try {
@@ -500,6 +504,8 @@ function openAdminConsole(targetTab, contextOptions) {
   if (target && typeof setAdminConsoleTab === 'function') setAdminConsoleTab(target);
   else if (typeof restoreAdminConsoleTab === 'function') restoreAdminConsoleTab();
   if (target === 'media') syncDailyAdminImportCategory(options);
+  if (target === 'chant' && typeof renderChantPage === 'function') renderChantPage();
+  if (typeof renderAdminChantBatchPanel === 'function') renderAdminChantBatchPanel();
   if (typeof renderAdminTodoQueue === 'function') renderAdminTodoQueue();
   if (typeof renderAdminScheduleThumbs === 'function') renderAdminScheduleThumbs();
   if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI();

@@ -131,6 +131,9 @@ const chantState = {
   filter: 'all',
   albumFilter: 'all',
   searchQuery: '',
+  selected: new Set(),
+  adminSelected: new Set(),
+  visibleIds: [],
   activeId: '',
   editorId: null,
   loading: false,
@@ -871,7 +874,10 @@ function chantSongCardHtml(song) {
   const admin = chantIsAdmin();
   const idAttr = travelEsc(song.id);
   return `
-    <div class="chant-song-card" data-chant-card="${idAttr}">
+    <div class="chant-song-card${admin ? ' is-selectable' : ''}" data-chant-card="${idAttr}">
+      ${admin ? `<label class="chant-batch-check" title="勾选后可批量删除" onclick="event.stopPropagation()">
+        <input type="checkbox" data-chant-select="${idAttr}" ${chantState.selected.has(String(song.id)) ? 'checked' : ''} onchange="toggleChantSelection('${idAttr}', this.checked)" />
+      </label>` : ''}
       <button type="button" class="chant-song-open" onclick="openChantSong('${idAttr}')">
         <span class="chant-song-main">
           <span class="chant-song-title">${travelEsc(song.title)}</span>
@@ -900,6 +906,119 @@ function chantToolbarHtml() {
   </div>`;
 }
 
+function chantSelectedCount(scope) {
+  return scope === 'admin' ? chantState.adminSelected.size : chantState.selected.size;
+}
+
+function chantBatchBarHtml(scope, count) {
+  const isAdminScope = scope === 'admin';
+  return `<div class="chant-batch-bar">
+    <span class="chant-batch-count">已选 ${count} 首</span>
+    <button type="button" class="chant-batch-btn" onclick="selectAllChantVisible('${scope}')">☑️ 全选当前列表</button>
+    <button type="button" class="chant-batch-btn" onclick="clearChantSelection('${scope}')">取消全选</button>
+    <button type="button" class="chant-batch-btn is-danger" ${count ? '' : 'disabled'} onclick="batchDeleteSelectedChants('${scope}')">🗑️ 批量删除选中（${count}）</button>
+    ${isAdminScope ? '' : '<span class="chant-batch-hint">仅本机管理员可见</span>'}
+  </div>`;
+}
+
+function renderChantBatchBar() {
+  const host = document.getElementById('chant-batch-bar');
+  if (!host) return;
+  if (!chantIsAdmin()) {
+    host.innerHTML = '';
+    chantState.selected.clear();
+    return;
+  }
+  host.innerHTML = chantBatchBarHtml('main', chantState.selected.size);
+}
+
+function renderAdminChantBatchPanel() {
+  const host = document.getElementById('admin-chant-batch-host');
+  if (!host) return;
+  if (!chantIsAdmin()) {
+    host.innerHTML = '';
+    chantState.adminSelected.clear();
+    return;
+  }
+  const songs = getChantSongs();
+  const valid = new Set(songs.map(song => String(song.id)));
+  chantState.adminSelected = new Set(Array.from(chantState.adminSelected).filter(id => valid.has(id)));
+  const selected = chantState.adminSelected;
+  host.innerHTML = `<div class="chant-admin-batch-panel">
+    <div class="chant-admin-batch-title">批量选择应援词</div>
+    ${chantBatchBarHtml('admin', selected.size)}
+    ${songs.length ? `<div class="chant-admin-batch-list">${songs.map(song => `
+      <label class="chant-admin-batch-item">
+        <input type="checkbox" ${selected.has(String(song.id)) ? 'checked' : ''} onchange="toggleChantSelection('${travelEsc(song.id)}', this.checked, 'admin')" />
+        <span>${travelEsc(song.title)}</span>
+      </label>`).join('')}</div>` : '<div class="chant-empty py-2">暂无应援词可批量管理</div>'}
+  </div>`;
+}
+
+function toggleChantSelection(songId, checked, scope) {
+  const id = String(songId || '');
+  if (!id || !chantIsAdmin()) return;
+  const target = scope === 'admin' ? chantState.adminSelected : chantState.selected;
+  if (checked) target.add(id); else target.delete(id);
+  if (scope === 'admin') renderAdminChantBatchPanel();
+  else renderChantBatchBar();
+}
+
+function selectAllChantVisible(scope) {
+  if (!chantIsAdmin()) return;
+  if (scope === 'admin') {
+    getChantSongs().forEach(song => chantState.adminSelected.add(String(song.id)));
+    renderAdminChantBatchPanel();
+    return;
+  }
+  (chantState.visibleIds || []).forEach(id => chantState.selected.add(String(id)));
+  renderChantPage();
+}
+
+function clearChantSelection(scope) {
+  if (scope === 'admin') {
+    chantState.adminSelected.clear();
+    renderAdminChantBatchPanel();
+    return;
+  }
+  chantState.selected.clear();
+  renderChantPage();
+}
+
+async function batchDeleteSelectedChants(scope) {
+  if (!chantIsAdmin()) {
+    if (typeof toastError === 'function') toastError('请先解锁管理员口令后再批量删除应援词');
+    return;
+  }
+  const target = scope === 'admin' ? chantState.adminSelected : chantState.selected;
+  const ids = Array.from(target).filter(Boolean);
+  if (!ids.length) {
+    if (typeof toastError === 'function') toastError('请先勾选要删除的应援词');
+    return;
+  }
+  if (!confirm(`确认批量删除选中的 ${ids.length} 首应援词？删除后无法恢复。`)) return;
+  let okCount = 0;
+  const failures = [];
+  for (const id of ids) {
+    const result = await deleteChantSong(id, { silent: true });
+    if (result && result.ok) okCount += 1;
+    else failures.push(`${id}：${result && result.error ? result.error : '删除失败'}`);
+  }
+  chantState.selected.clear();
+  chantState.adminSelected.clear();
+  chantState.activeId = '';
+  chantState.editorId = null;
+  chantState.searchQuery = '';
+  const input = document.getElementById('chant-search-input');
+  if (input) input.value = '';
+  const clearBtn = document.getElementById('chant-search-clear');
+  if (clearBtn) clearBtn.classList.add('hidden');
+  renderChantPage();
+  renderAdminChantBatchPanel();
+  if (okCount && typeof showToast === 'function') showToast(`已删除 ${okCount} 首应援词`);
+  if (failures.length && typeof toastError === 'function') toastError(`批量删除完成：成功 ${okCount} 首，失败 ${failures.length} 首。${failures[0]}`, 8000);
+}
+
 function renderChantPage() {
   const listView = document.getElementById('chant-list-view');
   const detailView = document.getElementById('chant-detail-view');
@@ -909,6 +1028,7 @@ function renderChantPage() {
   const toolbar = document.getElementById('chant-admin-toolbar');
   if (toolbar) toolbar.innerHTML = chantToolbarHtml();
   chantOfflineHint();
+  renderAdminChantBatchPanel();
 
   const syncStatus = document.getElementById('chant-sync-status');
   if (syncStatus) {
@@ -961,6 +1081,10 @@ function renderChantPage() {
     if (chantState.filter === 'hard') return rating >= 4;
     return true;
   });
+  chantState.visibleIds = filtered.map(song => String(song.id));
+  const visibleSet = new Set(chantState.visibleIds);
+  chantState.selected = new Set(Array.from(chantState.selected).filter(id => visibleSet.has(id)));
+  renderChantBatchBar();
   const grid = document.getElementById('chant-song-grid');
   if (!grid) return;
   if (chantState.loading && !songs.length) {
@@ -2786,33 +2910,49 @@ async function submitChantEditor() {
   renderChantPage();
 }
 
-async function deleteChantSong(songId) {
+async function deleteChantSong(songId, options) {
   const id = String(songId || '');
-  if (!id) return;
+  const silent = Boolean(options && options.silent);
+  if (!id) return { ok: false, error: '缺少应援词 ID' };
   if (!chantIsAdmin()) {
-    if (typeof toastError === 'function') toastError('请先解锁管理员口令后再删除应援词');
-    return;
+    if (!silent && typeof toastError === 'function') toastError('请先解锁管理员口令后再删除应援词');
+    return { ok: false, error: '请先解锁管理员口令' };
   }
   const song = getChantSong(id);
   const name = song ? song.title : '';
-  if (!confirm(`确认彻底删除「${name || '这首'}」的应援词？删除后无法恢复。`)) return;
+  if (!silent && !confirm(`确认彻底删除「${name || '这首'}」的应援词？删除后无法恢复。`)) {
+    return { ok: false, cancelled: true };
+  }
 
   if (!chantIsUuid(id)) {
     const store = readChantLocalStore();
     store.created = store.created.filter(r => String(r.id) !== id);
     delete store.overrides[id];
     writeChantLocalStore(store);
-    chantState.activeId = '';
-    chantState.editorId = null;
-    renderChantPage();
-    if (typeof showToast === 'function') showToast(`已删除本机草稿「${name}」（该记录从未上云）`);
-    return;
+    if (!silent) {
+      chantState.activeId = '';
+      chantState.editorId = null;
+      renderChantPage();
+      if (typeof showToast === 'function') showToast(`已删除本机草稿「${name}」（该记录从未上云）`);
+    }
+    return { ok: true, name, local: true };
   }
 
-  const remote = await chantAdminWrite('deleteChant', id, {});
+  let remote = { ok: false, error: '云端写入失败' };
+  try {
+    if (typeof adminApi === 'function') {
+      // 复用 /api/admin 持久化令牌，刷新后无需再次输入管理员口令
+      await adminApi('deleteChant', {}, id);
+      remote = { ok: true };
+    } else {
+      remote = await chantAdminWrite('deleteChant', id, {});
+    }
+  } catch (e) {
+    remote = { ok: false, error: e && e.message ? e.message : '云端写入失败' };
+  }
   if (!remote.ok) {
-    if (typeof toastError === 'function') toastError(`删除失败：${remote.error || '云端写入失败'}`, 7000);
-    return;
+    if (!silent && typeof toastError === 'function') toastError(`删除失败：${remote.error || '云端写入失败'}`, 7000);
+    return { ok: false, error: remote.error || '云端写入失败' };
   }
 
   const store = readChantLocalStore();
@@ -2829,10 +2969,13 @@ async function deleteChantSong(songId) {
     saveChantRatingMap(ratings);
   }
   delete chantRatingStats[id];
-  chantState.activeId = '';
-  chantState.editorId = null;
-  renderChantPage();
-  if (typeof showToast === 'function') showToast(`已从云端彻底删除「${name}」`);
+  if (!silent) {
+    chantState.activeId = '';
+    chantState.editorId = null;
+    renderChantPage();
+    if (typeof showToast === 'function') showToast(`已从云端彻底删除「${name}」`);
+  }
+  return { ok: true, name };
 }
 
 // ===== 复制 / 长图 / PDF =====
@@ -3505,6 +3648,10 @@ window.closeChantImageModal = closeChantImageModal;
 window.shareChantImage = shareChantImage;
 window.downloadChantImage = downloadChantImage;
 window.exportChantPdf = exportChantPdf;
+window.toggleChantSelection = toggleChantSelection;
+window.selectAllChantVisible = selectAllChantVisible;
+window.clearChantSelection = clearChantSelection;
+window.batchDeleteSelectedChants = batchDeleteSelectedChants;
 window.setChantSearchQuery = setChantSearchQuery;
 window.clearChantSearchQuery = clearChantSearchQuery;
 window.getChantRatingMap = getChantRatingMap;
