@@ -1548,101 +1548,6 @@ function exportOnerlandBackup(full) {
   if (typeof showToast === 'function') showToast(`✅ 已导出${full ? '全量含图' : '轻量结构'}备份`);
 }
 
-// ================= 🎒 线下看演自检清单 =================
-const SHOW_CHECKLIST_DEFAULT = ['身份证件', '充电宝 & 数据线', '官方应援棒/电池', '润喉糖 & 纸巾', '电子票夹核验'];
-const SHOW_CHECKLIST_CUSTOM_KEY = 'onerland_show_checklist_custom_v1';
-const SHOW_CHECKLIST_STATE_KEY = 'onerland_show_checklist_state_v1';
-
-function checklistReadJson(key, fallback) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) || 'null');
-    return parsed && typeof parsed === 'object' ? parsed : fallback;
-  } catch (e) { return fallback; }
-}
-
-function checklistCustomItems() {
-  return checklistReadJson(SHOW_CHECKLIST_CUSTOM_KEY, {});
-}
-
-function closeShowChecklist() {
-  const modal = document.getElementById('show-checklist-modal');
-  if (modal) modal.remove();
-}
-
-function openShowChecklist(showId, title) {
-  const id = String(showId || 'default');
-  let modal = document.getElementById('show-checklist-modal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'show-checklist-modal';
-    modal.className = 'fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4';
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.addEventListener('click', e => {
-      if (e.target === modal) closeShowChecklist();
-      if (e.target.closest && e.target.closest('[data-checklist-close]')) closeShowChecklist();
-    });
-    document.body.appendChild(modal);
-  }
-  modal.hidden = false;
-  modal.style.display = 'flex';
-  const custom = checklistCustomItems()[id] || [];
-  const items = SHOW_CHECKLIST_DEFAULT.concat(custom);
-  const state = checklistReadJson(SHOW_CHECKLIST_STATE_KEY, {})[id] || [];
-  modal.innerHTML = `<div class="chronicle-card rounded-2xl max-w-md w-full max-h-[86vh] overflow-y-auto p-5 space-y-3 bg-white">
-    <div class="flex items-center justify-between gap-2">
-      <h3 class="font-bold text-sm text-slate-900">🎒 观演清单 · ${dailyEsc(title || '本场演出')}</h3>
-      <button type="button" data-checklist-close aria-label="关闭观演清单" class="w-7 h-7 rounded-full text-slate-400 hover:text-slate-800 hover:bg-slate-100">✕</button>
-    </div>
-    <p class="text-[11px] text-slate-500">勾选状态只保存在本机，按场次分别记忆。</p>
-    <div class="space-y-1.5">
-      ${items.map((item, idx) => `<label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">
-        <input type="checkbox" ${state.includes(item) ? 'checked' : ''} onchange="toggleShowChecklistItem('${dailyEsc(id)}', ${idx})" />
-        <span>${dailyEsc(item)}</span>
-      </label>`).join('')}
-    </div>
-    <div class="flex gap-2">
-      <input id="show-checklist-new" type="text" maxlength="40" placeholder="追加自定义条目，如：应援手幅" class="flex-1 px-2.5 py-2 rounded-lg border border-slate-300 text-xs" />
-      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="addShowChecklistItem('${dailyEsc(id)}')">+ 添加</button>
-    </div>
-  </div>`;
-  modal.dataset.showId = id;
-  modal.dataset.showTitle = String(title || '本场演出');
-}
-
-if (!window.__showChecklistEscBound) {
-  window.__showChecklistEscBound = true;
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeShowChecklist();
-  });
-}
-
-function toggleShowChecklistItem(showId, index) {
-  const id = String(showId || 'default');
-  const custom = checklistCustomItems()[id] || [];
-  const items = SHOW_CHECKLIST_DEFAULT.concat(custom);
-  const item = items[index];
-  if (!item) return;
-  const all = checklistReadJson(SHOW_CHECKLIST_STATE_KEY, {});
-  const list = new Set(all[id] || []);
-  if (list.has(item)) list.delete(item); else list.add(item);
-  all[id] = Array.from(list);
-  try { localStorage.setItem(SHOW_CHECKLIST_STATE_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
-}
-
-function addShowChecklistItem(showId) {
-  const input = document.getElementById('show-checklist-new');
-  const text = String(input ? input.value : '').trim();
-  if (!text) return;
-  const id = String(showId || 'default');
-  const all = checklistCustomItems();
-  all[id] = Array.from(new Set([...(all[id] || []), text]));
-  try { localStorage.setItem(SHOW_CHECKLIST_CUSTOM_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
-  const modal = document.getElementById('show-checklist-modal');
-  const keepTitle = modal ? modal.dataset.showTitle : '';
-  openShowChecklist(id, keepTitle || '本场演出');
-}
-
 window.loadOnerDaily = loadOnerDaily;
 window.renderOnerDaily = renderOnerDaily;
 
@@ -2002,7 +1907,3 @@ window.importOnerDailyNotes = importOnerDailyNotes;
 window.copyOnerDailyExtractScript = copyOnerDailyExtractScript;
 window.scanOnerDailyIssues = scanOnerDailyIssues;
 window.exportOnerlandBackup = exportOnerlandBackup;
-window.openShowChecklist = openShowChecklist;
-window.toggleShowChecklistItem = toggleShowChecklistItem;
-window.addShowChecklistItem = addShowChecklistItem;
-window.closeShowChecklist = closeShowChecklist;
