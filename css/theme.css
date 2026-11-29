@@ -9676,3 +9676,312 @@ body.feature-modal-open { overflow: hidden; }
   .oracle-draw-card { min-height: 340px; padding: 20px 14px; }
   .oracle-lot-tips { grid-template-columns: 1fr; }
 }
+
+/* ================= 🪵 电子木鱼 ================= */
+.woodfish-fab {
+  position: fixed;
+  right: 28px;
+  bottom: 32px;
+  z-index: 900;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffffff 0%, #eef2f7 100%);
+  color: #475569;
+  box-shadow: 7px 7px 16px rgba(15, 23, 42, 0.13), -6px -6px 14px rgba(255, 255, 255, 0.96), inset 1px 1px 1px rgba(255, 255, 255, 0.98);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.woodfish-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 8px 10px 20px rgba(15, 23, 42, 0.16), -6px -6px 14px rgba(255, 255, 255, 0.98), inset 1px 1px 1px rgba(255, 255, 255, 0.98);
+}
+.woodfish-fab:active { transform: translateY(1px) scale(0.95); }
+.woodfish-fab svg { width: 28px; height: 28px; display: block; pointer-events: none; }
+.woodfish-fab::after {
+  content: '电子木鱼';
+  position: absolute;
+  right: 58px;
+  top: 50%;
+  transform: translateY(-50%) translateX(4px);
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  background: rgba(255, 255, 255, 0.96);
+  color: #475569;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.woodfish-fab:hover::after { opacity: 1; transform: translateY(-50%) translateX(0); }
+
+.woodfish-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100020;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(15, 23, 42, 0.55);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  backdrop-filter: blur(12px) saturate(120%);
+}
+.woodfish-modal.hidden { display: none; }
+.woodfish-dialog {
+  width: min(94vw, 460px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 18px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(221, 5, 20, 0.055), transparent 42%),
+    linear-gradient(145deg, #ffffff 0%, #f1f4f8 100%);
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.26), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+}
+.woodfish-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.woodfish-kicker {
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  color: #94a3b8;
+  font-weight: 800;
+}
+.woodfish-head h3 {
+  margin: 3px 0 0;
+  font-size: 18px;
+  line-height: 1.2;
+  color: #0f172a;
+  font-weight: 900;
+}
+.woodfish-close {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
+  color: #64748b;
+  font-size: 19px;
+  line-height: 1;
+  box-shadow: 2px 2px 5px rgba(15, 23, 42, 0.08), inset 1px 1px 1px #fff;
+}
+.woodfish-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.woodfish-theme {
+  flex: 1 1 112px;
+  padding: 7px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.05);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.woodfish-theme:hover { transform: translateY(-1px); }
+.woodfish-theme.is-active {
+  border-color: rgba(15, 23, 42, 0.08);
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  color: #fff;
+  box-shadow: 0 4px 11px rgba(15, 23, 42, 0.2);
+}
+.woodfish-custom-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: #f2f5f9;
+  box-shadow: inset 2px 2px 5px rgba(15, 23, 42, 0.07), inset -2px -2px 5px rgba(255, 255, 255, 0.95);
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.woodfish-custom-wrap.is-active {
+  border-color: rgba(244, 63, 94, 0.32);
+  box-shadow: inset 2px 2px 5px rgba(15, 23, 42, 0.07), inset -2px -2px 5px rgba(255, 255, 255, 0.95), 0 0 0 2px rgba(244, 63, 94, 0.07);
+}
+.woodfish-custom-wrap span { font-size: 12px; line-height: 1; }
+.woodfish-custom-wrap input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+}
+.woodfish-custom-wrap input::placeholder { color: #94a3b8; font-weight: 500; }
+.woodfish-stage {
+  position: relative;
+  min-height: 238px;
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background:
+    radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.98), transparent 34%),
+    linear-gradient(145deg, #f8fafc 0%, #e9edf3 100%);
+  box-shadow: inset 4px 4px 10px rgba(148, 163, 184, 0.18), inset -4px -4px 10px rgba(255, 255, 255, 0.95);
+  overflow: hidden;
+}
+.woodfish-hit {
+  position: relative;
+  z-index: 2;
+  width: 164px;
+  height: 164px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #475569;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.woodfish-hit svg { position: relative; z-index: 1; width: 144px; height: 144px; filter: drop-shadow(5px 8px 8px rgba(15, 23, 42, 0.13)); }
+.woodfish-halo {
+  position: absolute;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.3) 58%, transparent 72%);
+  filter: blur(1px);
+}
+.woodfish-hit.is-striking svg { animation: woodfish-press 0.18s ease-out; }
+@keyframes woodfish-press {
+  0% { transform: scale(1) rotate(0); }
+  35% { transform: scale(0.9) rotate(-1.4deg); }
+  70% { transform: scale(1.035) rotate(0.7deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+.woodfish-float-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.woodfish-float {
+  position: absolute;
+  bottom: 58%;
+  transform: translateX(-50%);
+  color: #be123c;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #fff, 0 3px 9px rgba(190, 18, 60, 0.12);
+  animation: woodfish-rise 1s cubic-bezier(0.22, 0.72, 0.28, 1) forwards;
+}
+@keyframes woodfish-rise {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.88); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--woodfish-drift, 0px)), -98px) scale(1.08); }
+}
+.woodfish-hit-hint {
+  position: relative;
+  z-index: 2;
+  margin-top: -8px;
+  font-size: 9.5px;
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+.woodfish-stats {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  background: linear-gradient(145deg, #ffffff, #f0f4f8);
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: 0 3px 9px rgba(15, 23, 42, 0.06), inset 1px 1px 1px #fff;
+}
+.woodfish-stats strong {
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.woodfish-controls {
+  display: flex;
+  gap: 7px;
+  margin-top: 8px;
+}
+.woodfish-toggle {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
+  color: #64748b;
+  font-size: 9.5px;
+  font-weight: 800;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.055);
+}
+.woodfish-toggle span {
+  display: inline-flex;
+  min-width: 24px;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: #64748b;
+  font-size: 8.5px;
+}
+.woodfish-toggle.is-on {
+  border-color: rgba(134, 239, 172, 0.65);
+  background: linear-gradient(145deg, #f7fff9, #e7f8ec);
+  color: #166534;
+}
+.woodfish-toggle.is-on span { background: rgba(22, 163, 74, 0.13); color: #166534; }
+
+@media (max-width: 640px) {
+  .woodfish-fab {
+    right: 16px;
+    bottom: 86px;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+  .woodfish-fab::after { display: none; }
+  .woodfish-modal { padding: 10px; }
+  .woodfish-dialog { width: min(94vw, 430px); max-height: 92vh; padding: 15px; border-radius: 21px; }
+  .woodfish-themes { gap: 5px; }
+  .woodfish-theme { flex: 1 1 30%; padding: 7px 5px; font-size: 9.5px; }
+  .woodfish-stage { min-height: 218px; }
+  .woodfish-hit { width: 148px; height: 148px; }
+  .woodfish-hit svg { width: 130px; height: 130px; }
+  .woodfish-halo { width: 106px; height: 106px; }
+}

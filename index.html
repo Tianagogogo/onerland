@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261130_3900" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261130_4300" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_3900" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_4300" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_3900" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_4300" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -334,6 +334,69 @@
       <div id="oracle-body" class="almanac-body oracle-body"></div>
     </div>
   </div>
+  <!-- 🪵 电子木鱼悬浮入口 -->
+  <button type="button" id="woodfish-fab" class="woodfish-fab" onclick="openWoodfish()" aria-label="打开电子木鱼" aria-controls="woodfish-modal" aria-expanded="false" title="电子木鱼">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M12 36c0-11.2 8.4-20 21-20 11.4 0 19.6 7.2 19.6 16.2 0 9.3-7.4 15.8-18.5 15.8H21.2C15.7 48 12 44 12 36Z" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M12.8 35.4c-4.1 1.2-7.2 4.3-8.3 8.3 4.1.2 7.6-1 10.5-3.4" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M39.5 17.2c2.3-3.2 5.3-4.4 8.4-3.5-.8 3.2-3 5.6-6.5 6.7" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M26.2 25.8c4.8-1.6 9.7-.7 13.1 2.4" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M37.8 36.5c3.9-.2 7 1 9.6 3.4-2.7 1.8-5.9 2.5-9.5 2" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="43.4" cy="27.2" r="2.1" fill="#475569"/>
+      <path d="M17.8 31.2c1.5-4.4 4.8-7.4 9.6-9.1" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </button>
+
+  <!-- 🪵 电子木鱼解压弹窗 -->
+  <div id="woodfish-modal" class="woodfish-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="woodfish-title" onclick="if(event.target===this)closeWoodfish()">
+    <div class="woodfish-dialog" onclick="event.stopPropagation()">
+      <div class="woodfish-head">
+        <div>
+          <div class="woodfish-kicker">ELECTRONIC WOODEN FISH</div>
+          <h3 id="woodfish-title">🪵 电子木鱼</h3>
+        </div>
+        <button type="button" class="woodfish-close" onclick="closeWoodfish()" aria-label="关闭电子木鱼">×</button>
+      </div>
+
+      <div class="woodfish-themes" role="group" aria-label="飘字主题">
+        <button type="button" class="woodfish-theme is-active" data-woodfish-theme="merit">🧘 功德 +1</button>
+        <button type="button" class="woodfish-theme" data-woodfish-theme="luck">🍀 好运 +1</button>
+        <button type="button" class="woodfish-theme" data-woodfish-theme="gacha">🎟️ 欧气 +1</button>
+      </div>
+      <div id="woodfish-custom-wrap" class="woodfish-custom-wrap">
+        <span aria-hidden="true">✍️</span>
+        <input id="woodfish-custom-text" type="text" maxlength="10" placeholder="自定义短句（如：抢票成功）" aria-label="自定义木鱼飘字">
+      </div>
+
+      <div class="woodfish-stage">
+        <button type="button" id="woodfish-hit" class="woodfish-hit" aria-label="敲一下电子木鱼">
+          <span class="woodfish-halo" aria-hidden="true"></span>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M12 36c0-11.2 8.4-20 21-20 11.4 0 19.6 7.2 19.6 16.2 0 9.3-7.4 15.8-18.5 15.8H21.2C15.7 48 12 44 12 36Z" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M12.8 35.4c-4.1 1.2-7.2 4.3-8.3 8.3 4.1.2 7.6-1 10.5-3.4" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M39.5 17.2c2.3-3.2 5.3-4.4 8.4-3.5-.8 3.2-3 5.6-6.5 6.7" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M26.2 25.8c4.8-1.6 9.7-.7 13.1 2.4" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M37.8 36.5c3.9-.2 7 1 9.6 3.4-2.7 1.8-5.9 2.5-9.5 2" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="43.4" cy="27.2" r="2.1" fill="#475569"/>
+            <path d="M17.8 31.2c1.5-4.4 4.8-7.4 9.6-9.1" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div id="woodfish-float-layer" class="woodfish-float-layer" aria-hidden="true"></div>
+        <div class="woodfish-hit-hint">轻点木鱼，或按空格</div>
+      </div>
+
+      <div class="woodfish-stats">
+        <span>累计敲击</span>
+        <strong id="woodfish-count" aria-live="polite">0</strong>
+        <span>次</span>
+      </div>
+      <div class="woodfish-controls">
+        <button type="button" id="woodfish-sound-toggle" class="woodfish-toggle is-on" aria-pressed="true">🔊 音效开关 <span id="woodfish-sound-state">开</span></button>
+        <button type="button" id="woodfish-auto-toggle" class="woodfish-toggle" aria-pressed="false">⚡ 自动连敲 <span id="woodfish-auto-state">关</span></button>
+      </div>
+    </div>
+  </div>
+
   <div id="external-jump-modal" onclick="if(event.target===this)this.classList.add('hidden')" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="chronicle-card rounded-2xl max-w-md w-full p-5 space-y-3 bg-white">
       <div class="flex items-center justify-between">
@@ -757,29 +820,30 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261130_3900"></script>
-  <script src="./js/poster-local.js?v=20261130_3900"></script>
-  <script src="./js/store.js?v=20261130_3900"></script>
-  <script src="./js/weather.js?v=20261130_3900"></script>
-  <script src="./js/home-ui.js?v=20261130_3900"></script>
-  <script src="./js/shows-ui.js?v=20261130_3900"></script>
-  <script src="./js/daily-ui.js?v=20261130_3900"></script>
+  <script src="./js/config.js?v=20261130_4300"></script>
+  <script src="./js/poster-local.js?v=20261130_4300"></script>
+  <script src="./js/store.js?v=20261130_4300"></script>
+  <script src="./js/weather.js?v=20261130_4300"></script>
+  <script src="./js/home-ui.js?v=20261130_4300"></script>
+  <script src="./js/shows-ui.js?v=20261130_4300"></script>
+  <script src="./js/daily-ui.js?v=20261130_4300"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261130_3900"></script>
-  <script src="./js/oracle-ui.js?v=20261130_3900"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261130_3900"></script>
-  <script src="./js/parser.js?v=20261130_3900"></script>
-  <script src="./js/china-map-data.js?v=20261130_3900"></script>
-  <script src="./js/footprint-ui.js?v=20261130_3900"></script>
-  <script src="./js/admin-ui.js?v=20261130_3900"></script>
-  <script src="./js/auth-ui.js?v=20261130_3900"></script>
-  <script src="./js/travel-helper.js?v=20261130_3900"></script>
-  <script src="./js/chant-ui.js?v=20261130_3900"></script>
-  <script src="./js/brand-ui.js?v=20261130_3900"></script>
-  <script src="./js/fandom-sync.js?v=20261130_3900"></script>
-  <script src="./js/feedback-ui.js?v=20261130_3900"></script>
-  <script src="./js/install-hint.js?v=20261130_3900"></script>
-  <script src="./js/onboarding-ui.js?v=20261130_3900"></script>
+  <script src="./js/almanac-ui.js?v=20261130_4300"></script>
+  <script src="./js/oracle-ui.js?v=20261130_4300"></script>
+  <script src="./js/woodfish-ui.js?v=20261130_4300"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261130_4300"></script>
+  <script src="./js/parser.js?v=20261130_4300"></script>
+  <script src="./js/china-map-data.js?v=20261130_4300"></script>
+  <script src="./js/footprint-ui.js?v=20261130_4300"></script>
+  <script src="./js/admin-ui.js?v=20261130_4300"></script>
+  <script src="./js/auth-ui.js?v=20261130_4300"></script>
+  <script src="./js/travel-helper.js?v=20261130_4300"></script>
+  <script src="./js/chant-ui.js?v=20261130_4300"></script>
+  <script src="./js/brand-ui.js?v=20261130_4300"></script>
+  <script src="./js/fandom-sync.js?v=20261130_4300"></script>
+  <script src="./js/feedback-ui.js?v=20261130_4300"></script>
+  <script src="./js/install-hint.js?v=20261130_4300"></script>
+  <script src="./js/onboarding-ui.js?v=20261130_4300"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）
