@@ -439,7 +439,7 @@ function dailyTagPanelHtml(row) {
   const id = String(row.id);
   const open = dailyState.tagOpenId === id;
   return `<div class="daily-tag-panel" id="daily-tag-panel-${dailyEsc(id)}"${open ? '' : ' hidden'}>
-    <span class="daily-tag-panel-tip">点一下，让全站看到这段的高光：</span>
+    <span class="daily-tag-panel-tip">点亮看点标签，帮大家快速发现高光（再点取消）：</span>
     <div class="daily-tag-options">
       ${ONER_MEDIA_TAGS.map(tag => `<button type="button" class="daily-tag-chip${mediaTagVoted(id, tag.key) ? ' is-active' : ''}" onclick="toggleMediaTagVote('${dailyEsc(id)}', '${tag.key}')">${dailyEsc(tag.label)}<span class="daily-tag-chip-count">${mediaTagCount(id, tag.key)}</span></button>`).join('')}
     </div>
@@ -657,7 +657,7 @@ function renderOnerDaily() {
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 小窗预览</button>
             <button type="button" id="daily-watch-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${watched ? '✅ 已看过' : '⬜ 标记已看'}</button>
             <button type="button" id="daily-note-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(row.id)}')">📝 ${noteContent ? '已记笔记' : '笔记'}</button>
-            <button type="button" class="tour-action-btn tour-action-btn--mini${tagOpen || hasTagVotes ? ' is-active' : ''}" onclick="toggleMediaTagPanel('${dailyEsc(row.id)}')">🏷️ 标签</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini${tagOpen || hasTagVotes ? ' is-active' : ''}" onclick="toggleMediaTagPanel('${dailyEsc(row.id)}')">${tagOpen || hasTagVotes ? '🔥 已标记看点' : '🔥 看点'}</button>
           </div>
           ${dailyTagPanelHtml(row)}
           <div id="daily-note-preview-${dailyEsc(row.id)}" class="daily-note-preview"${noteContent ? '' : ' hidden'}>${noteContent ? `📝 ${dailyEsc(noteContent.slice(0, 80))}${noteContent.length > 80 ? '…' : ''}` : ''}</div>
