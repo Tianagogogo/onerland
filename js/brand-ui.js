@@ -13,6 +13,14 @@ const BRAND_STATUSES = [
   { key: 'active', label: '🟢 正在合作中' },
   { key: 'ended', label: '⚪ 合作已结束' }
 ];
+const ENDORSEMENT_TITLE_ROLES = ['品牌代言人', '品牌大使', '品牌挚友', '商务推广/单品合作', '杂志/时尚合作'];
+const endorsementSubmissionState = {
+  pending: [],
+  loading: false,
+  loaded: false,
+  error: '',
+  reviewing: ''
+};
 
 const brandState = {
   status: 'all',
@@ -410,13 +418,17 @@ function renderBrandPage() {
         <span class="brand-toolbar-title">📌 代言与合作记录</span>
         <span class="brand-toolbar-sub">正在合作置顶 · 历史商务按官宣时间回顾</span>
       </div>
-      ${brandIsAdmin() ? `<div class="brand-admin-toolbar">
-        <button type="button" class="brand-add-btn" onclick="openBrandEditor()">+ 新增商务合作</button>
-        ${localDraftCount ? `<button type="button" class="brand-sync-btn" onclick="syncLocalBrandsToCloud()">☁️ 将本机商务记录一键同步到云端（${localDraftCount}）</button>` : ''}
-        <button type="button" class="brand-refresh-btn" onclick="loadBrands(true)">🔄 刷新云端</button>
-        <span class="brand-admin-hint">🔓 管理员已解锁</span>
-      </div>` : ''}
+      <div class="brand-toolbar-actions">
+        <button type="button" class="brand-submit-btn" onclick="openEndorsementSubmissionModal()">➕ 补充商务</button>
+        ${brandIsAdmin() ? `<div class="brand-admin-toolbar">
+          <button type="button" class="brand-add-btn" onclick="openBrandEditor()">+ 新增商务合作</button>
+          ${localDraftCount ? `<button type="button" class="brand-sync-btn" onclick="syncLocalBrandsToCloud()">☁️ 将本机商务记录一键同步到云端（${localDraftCount}）</button>` : ''}
+          <button type="button" class="brand-refresh-btn" onclick="loadBrands(true)">🔄 刷新云端</button>
+          <span class="brand-admin-hint">🔓 管理员已解锁</span>
+        </div>` : ''}
+      </div>
     </div>
+    ${brandIsAdmin() ? endorsementSubmissionPanelHtml() : ''}
     <div class="brand-filter-bar" id="brand-filter-bar"></div>
     ${brandState.loading && !all.length ? '<div class="brand-empty">⏳ 正在从 Supabase 读取商务档案…</div>' : (items.length
       ? `<div class="brand-grid">${items.map(brandCardHtml).join('')}</div>`
@@ -798,6 +810,7 @@ function openBrandModal(status) {
   renderBrandPage();
   // 打开弹窗必须以云端为准重新拉取；若已有请求在途则复用它，避免重复请求。
   loadBrands(!brandLoadPromise);
+  if (brandIsAdmin()) loadEndorsementSubmissions(true);
   const body = modal.querySelector('#brand-modal-body');
   if (body) body.scrollTop = 0;
 }
@@ -810,6 +823,287 @@ function closeBrandModal() {
     document.body.classList.remove('travel-modal-open');
   }
 }
+
+
+/* ================= 💼 商务档案访客投稿 ================= */
+function endorsementCleanTrackingUrl(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  try {
+    const url = new URL(text);
+    Array.from(url.searchParams.keys()).forEach(key => {
+      if (/^(utm_|spm$|share_|from$|source$|vd_source$|buvid|share_source$|share_medium$|share_plat$|share_tag$|timestamp$|unique_k$)/i.test(key)) {
+        url.searchParams.delete(key);
+      }
+    });
+    url.hash = '';
+    return url.toString();
+  } catch (e) {
+    return text;
+  }
+}
+
+function endorsementSubmissionEnsureModal() {
+  let modal = document.getElementById('endorsement-submission-modal');
+  if (modal) return modal;
+  const artists = BRAND_CATEGORIES.map(name => `<option value="${brandEsc(name)}">${brandEsc(name)}</option>`).join('');
+  const roles = ENDORSEMENT_TITLE_ROLES.map(name => `<option value="${brandEsc(name)}">${brandEsc(name)}</option>`).join('');
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="endorsement-submission-modal" class="endorsement-submit-overlay hidden" onclick="if(event.target===this)closeEndorsementSubmissionModal()">
+      <div class="endorsement-submit-card" role="dialog" aria-modal="true" aria-labelledby="endorsement-submit-heading">
+        <div class="endorsement-submit-head">
+          <div>
+            <h3 id="endorsement-submit-heading">💼 补充商务档案（固定格式）</h3>
+            <p>提交后进入静默审核队列，通过后自动更新到商务档案。</p>
+          </div>
+          <button type="button" class="endorsement-submit-close" onclick="closeEndorsementSubmissionModal()" aria-label="关闭商务投稿弹窗">✕</button>
+        </div>
+        <div class="endorsement-submit-body">
+          <label class="endorsement-submit-field">
+            <span>涉及艺人 <b>*</b></span>
+            <select id="endorsement-submit-artist">${artists}</select>
+          </label>
+          <label class="endorsement-submit-field">
+            <span>品牌名称 <b>*</b></span>
+            <input id="endorsement-submit-brand" type="text" maxlength="80" placeholder="例：某品牌" />
+          </label>
+          <label class="endorsement-submit-field">
+            <span>合作头衔 <b>*</b></span>
+            <select id="endorsement-submit-role">${roles}</select>
+          </label>
+          <label class="endorsement-submit-field">
+            <span>官宣日期 <b>*</b></span>
+            <input id="endorsement-submit-date" type="date" />
+          </label>
+          <label class="endorsement-submit-field">
+            <span>官宣链接</span>
+            <input id="endorsement-submit-url" type="url" placeholder="https://…（选填，自动去除追踪参数）" onblur="cleanEndorsementSubmissionUrl(this)" />
+          </label>
+          <label class="endorsement-submit-field">
+            <span>补充说明</span>
+            <input id="endorsement-submit-note" type="text" maxlength="40" placeholder="最多 40 字，选填" />
+          </label>
+          <div class="endorsement-submit-actions">
+            <button type="button" class="brand-mini-btn" onclick="closeEndorsementSubmissionModal()">取消</button>
+            <button type="button" id="endorsement-submit-submit" class="endorsement-submit-primary" onclick="submitEndorsementSubmission()">提交审核</button>
+          </div>
+        </div>
+      </div>
+    </div>`);
+  return document.getElementById('endorsement-submission-modal');
+}
+
+function openEndorsementSubmissionModal() {
+  const modal = endorsementSubmissionEnsureModal();
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  const brandInput = document.getElementById('endorsement-submit-brand');
+  if (brandInput) setTimeout(() => brandInput.focus(), 30);
+}
+
+function closeEndorsementSubmissionModal() {
+  const modal = document.getElementById('endorsement-submission-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function cleanEndorsementSubmissionUrl(input) {
+  if (!input) return;
+  input.value = endorsementCleanTrackingUrl(input.value);
+}
+
+function endorsementSubmissionResetForm() {
+  ['endorsement-submit-brand', 'endorsement-submit-date', 'endorsement-submit-url', 'endorsement-submit-note'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const artist = document.getElementById('endorsement-submit-artist');
+  if (artist) artist.value = BRAND_CATEGORIES[0];
+  const role = document.getElementById('endorsement-submit-role');
+  if (role) role.value = ENDORSEMENT_TITLE_ROLES[0];
+}
+
+async function submitEndorsementSubmission() {
+  const artistEl = document.getElementById('endorsement-submit-artist');
+  const brandEl = document.getElementById('endorsement-submit-brand');
+  const roleEl = document.getElementById('endorsement-submit-role');
+  const dateEl = document.getElementById('endorsement-submit-date');
+  const urlEl = document.getElementById('endorsement-submit-url');
+  const noteEl = document.getElementById('endorsement-submit-note');
+  const btn = document.getElementById('endorsement-submit-submit');
+
+  const artist = String(artistEl ? artistEl.value : '').trim();
+  if (!BRAND_CATEGORIES.includes(artist)) return alert('请选择涉及艺人');
+  const brand = String(brandEl ? brandEl.value : '').trim();
+  if (!brand) return alert('请填写品牌名称');
+  const titleRole = String(roleEl ? roleEl.value : '').trim();
+  if (!ENDORSEMENT_TITLE_ROLES.includes(titleRole)) return alert('请选择合作头衔');
+  const announceDate = String(dateEl ? dateEl.value : '').trim();
+  if (!announceDate) return alert('请选择官宣日期');
+  const refUrl = endorsementCleanTrackingUrl(urlEl ? urlEl.value : '');
+  if (refUrl && !/^https?:\/\//i.test(refUrl)) return alert('请填写有效的官宣链接（http/https）');
+  const submitNote = String(noteEl ? noteEl.value : '').trim().slice(0, 40);
+
+  if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/oner_endorsement_submissions`, {
+      method: 'POST',
+      headers: Object.assign({}, brandRestHeaders(), { Prefer: 'return=minimal' }),
+      body: JSON.stringify({
+        artist,
+        brand_name: brand.slice(0, 80),
+        title_role: titleRole,
+        announce_date: announceDate,
+        ref_url: refUrl || null,
+        submit_note: submitNote || null,
+        status: 'pending'
+      })
+    });
+    if (!res.ok) {
+      let message = `HTTP ${res.status}`;
+      try {
+        const data = await res.json();
+        message = data.message || data.hint || data.details || message;
+      } catch (e) { /* ignore */ }
+      throw new Error(message);
+    }
+    closeEndorsementSubmissionModal();
+    endorsementSubmissionResetForm();
+    if (typeof showToast === 'function') showToast('投稿成功！已进入管理员审核队列，审核通过后自动展示～');
+    if (brandIsAdmin()) loadEndorsementSubmissions(true);
+  } catch (e) {
+    if (typeof toastError === 'function') toastError(`投稿失败：${e && e.message ? e.message : '网络错误'}`);
+    else alert(`投稿失败：${e && e.message ? e.message : '网络错误'}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '提交审核'; }
+  }
+}
+
+function endorsementSubmissionPanelHtml() {
+  return `<div class="endorsement-submission-admin">
+    <div class="endorsement-submission-admin-head">
+      <div id="endorsement-submission-title">📬 待审核商务投稿（${endorsementSubmissionState.pending.length} 条）</div>
+      <button type="button" class="brand-mini-btn" onclick="loadEndorsementSubmissions(true)">🔄 刷新队列</button>
+    </div>
+    <div id="endorsement-submission-list" class="endorsement-submission-list">${endorsementSubmissionListHtml()}</div>
+  </div>`;
+}
+
+function endorsementSubmissionListHtml() {
+  const state = endorsementSubmissionState;
+  if (state.loading && !state.pending.length) return '<div class="endorsement-submission-empty">⏳ 正在加载待审核商务投稿…</div>';
+  if (state.error === 'no-key') return '<div class="endorsement-submission-empty">🔑 请先用管理员口令解锁，解锁后会自动加载待审队列。</div>';
+  if (state.error) return `<div class="endorsement-submission-empty">⚠️ 待审队列拉取失败：${brandEsc(state.error)}<br><button type="button" class="endorsement-link-btn" onclick="loadEndorsementSubmissions(true)">点此重试</button></div>`;
+  if (!state.pending.length) return '<div class="endorsement-submission-empty">✅ 暂无待审核商务投稿。</div>';
+  return state.pending.map(item => {
+    const id = String(item.id || '');
+    const rawUrl = String(item.ref_url || '').trim();
+    const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+    const busy = state.reviewing === id;
+    return `<article class="endorsement-submission-item">
+      <div class="endorsement-submission-meta"><span>${brandEsc(item.artist || 'ONER全员')}</span>${brandEsc(item.announce_date || '日期待补')}</div>
+      <div class="endorsement-submission-brand">${brandEsc(item.brand_name || '未命名品牌')}</div>
+      <div class="endorsement-submission-role">${brandEsc(item.title_role || '商务合作')}</div>
+      ${safeUrl ? `<a class="endorsement-submission-link" href="${brandEsc(safeUrl)}" target="_blank" rel="noopener noreferrer">🔗 官宣链接 ↗</a>` : ''}
+      ${item.submit_note ? `<p class="endorsement-submission-note">📝 ${brandEsc(item.submit_note)}</p>` : ''}
+      <div class="endorsement-submission-actions">
+        <button type="button" class="brand-mini-btn endorsement-submit-primary" ${busy ? 'disabled' : ''} onclick="reviewEndorsementSubmission('${brandEsc(id)}', 'approve')">✅ 通过并入库</button>
+        <button type="button" class="brand-mini-btn is-danger" ${busy ? 'disabled' : ''} onclick="reviewEndorsementSubmission('${brandEsc(id)}', 'reject')">🗑️ 驳回</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+function renderEndorsementSubmissions() {
+  const list = document.getElementById('endorsement-submission-list');
+  const title = document.getElementById('endorsement-submission-title');
+  if (title) title.textContent = `📬 待审核商务投稿（${endorsementSubmissionState.pending.length} 条）`;
+  if (list) list.innerHTML = endorsementSubmissionListHtml();
+}
+
+function endorsementAdminPasscode() {
+  try {
+    return typeof getSecurityAdminKey === 'function' ? String(getSecurityAdminKey() || '').trim() : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+async function endorsementSubmissionRpc(fnName, params) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+    method: 'POST',
+    headers: Object.assign({}, brandRestHeaders(), { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(params || {})
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data && (data.message || data.hint || data.details)) || `HTTP ${res.status}`);
+  return data;
+}
+
+async function loadEndorsementSubmissions(force) {
+  const state = endorsementSubmissionState;
+  if (state.loading) return;
+  if (!force && state.loaded) return;
+  const passcode = endorsementAdminPasscode();
+  if (!passcode) {
+    state.pending = [];
+    state.loaded = false;
+    state.error = 'no-key';
+    renderEndorsementSubmissions();
+    return;
+  }
+  state.loading = true;
+  state.error = '';
+  renderEndorsementSubmissions();
+  try {
+    const data = await endorsementSubmissionRpc('admin_get_pending_endorsement_submissions', { p_passcode: passcode });
+    state.pending = Array.isArray(data) ? data : [];
+    state.loaded = true;
+  } catch (e) {
+    state.pending = [];
+    state.loaded = false;
+    state.error = String(e && e.message ? e.message : '网络错误');
+  } finally {
+    state.loading = false;
+    renderEndorsementSubmissions();
+  }
+}
+
+async function reviewEndorsementSubmission(id, action) {
+  const passcode = endorsementAdminPasscode();
+  if (!passcode) return alert('请先用管理员口令解锁');
+  if (!['approve', 'reject'].includes(action)) return;
+  if (endorsementSubmissionState.reviewing) return;
+  endorsementSubmissionState.reviewing = String(id || '');
+  renderEndorsementSubmissions();
+  try {
+    await endorsementSubmissionRpc('admin_review_endorsement_submission', {
+      p_passcode: passcode,
+      p_id: id,
+      p_action: action
+    });
+    if (action === 'approve') {
+      if (typeof showToast === 'function') showToast('✅ 已通过并写入商务档案');
+      await loadBrands(true);
+    } else if (typeof showToast === 'function') {
+      showToast('🗑️ 已驳回该商务投稿');
+    }
+    await loadEndorsementSubmissions(true);
+    renderBrandPage();
+  } catch (e) {
+    if (typeof toastError === 'function') toastError(`审核失败：${e && e.message ? e.message : '网络错误'}`);
+    else alert(`审核失败：${e && e.message ? e.message : '网络错误'}`);
+  } finally {
+    endorsementSubmissionState.reviewing = '';
+    renderEndorsementSubmissions();
+  }
+}
+
+window.openEndorsementSubmissionModal = openEndorsementSubmissionModal;
+window.closeEndorsementSubmissionModal = closeEndorsementSubmissionModal;
+window.cleanEndorsementSubmissionUrl = cleanEndorsementSubmissionUrl;
+window.submitEndorsementSubmission = submitEndorsementSubmission;
+window.loadEndorsementSubmissions = loadEndorsementSubmissions;
+window.reviewEndorsementSubmission = reviewEndorsementSubmission;
 
 window.openBrandModal = openBrandModal;
 window.closeBrandModal = closeBrandModal;

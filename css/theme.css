@@ -7331,3 +7331,89 @@ body.feature-modal-open { overflow: hidden; }
   .media-submit-actions { justify-content: stretch; }
   .media-submit-actions .tour-action-btn { flex: 1 1 0; }
 }
+
+/* ================= 💼 商务投稿与待审队列 ================= */
+.brand-toolbar-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.brand-submit-btn {
+  padding: 8px 12px; border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: linear-gradient(145deg, #ffffff, #eef3f8);
+  color: #334155; font-size: 11px; font-weight: 800; cursor: pointer;
+  box-shadow: inset 0 1px 0 #ffffff, 0 6px 14px rgba(148,163,184,.16);
+  white-space: nowrap;
+}
+.brand-submit-btn:hover { border-color: #94a3b8; color: #0f172a; }
+.endorsement-submit-overlay {
+  position: fixed; inset: 0; z-index: 86;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(15,23,42,.48); backdrop-filter: blur(4px);
+}
+.endorsement-submit-overlay.hidden { display: none !important; }
+.endorsement-submit-card {
+  width: min(540px, 100%); max-height: 88vh; overflow-y: auto;
+  padding: 16px; border-radius: 20px;
+  border: 1px solid rgba(255,255,255,.94);
+  background: linear-gradient(150deg, #ffffff 0%, #f3f7fb 58%, #e9eff6 100%);
+  box-shadow: 0 24px 60px rgba(15,23,42,.24), inset 0 1px 0 #ffffff;
+}
+.endorsement-submit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.endorsement-submit-head h3 { margin: 0; font-size: 15px; font-weight: 800; color: #0f172a; }
+.endorsement-submit-head p { margin: 3px 0 0; font-size: 10.5px; color: #64748b; line-height: 1.5; }
+.endorsement-submit-close {
+  width: 28px; height: 28px; flex: 0 0 28px; border-radius: 999px;
+  border: 1px solid #dbe3eb; background: linear-gradient(180deg, #ffffff, #eef3f8);
+  color: #64748b; font-size: 15px; cursor: pointer;
+}
+.endorsement-submit-close:hover { color: #0f172a; border-color: #94a3b8; }
+.endorsement-submit-body { display: flex; flex-direction: column; gap: 9px; }
+.endorsement-submit-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.endorsement-submit-field > span { font-size: 10.5px; font-weight: 700; color: #475569; }
+.endorsement-submit-field > span b { color: #be123c; }
+.endorsement-submit-field input,
+.endorsement-submit-field select {
+  width: 100%; height: 34px; padding: 0 10px; border-radius: 9px;
+  border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; font-size: 11.5px;
+}
+.endorsement-submit-field input:focus,
+.endorsement-submit-field select:focus { outline: none; border-color: #94a3b8; box-shadow: 0 0 0 3px rgba(148,163,184,.14); }
+.endorsement-submit-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 4px; }
+.endorsement-submit-primary {
+  padding: 8px 13px; border-radius: 999px; border: 1px solid #9f1239;
+  background: linear-gradient(180deg, #be123c, #881337); color: #ffffff;
+  font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.endorsement-submit-primary:hover { filter: brightness(1.05); }
+.endorsement-submit-primary:disabled { opacity: .55; cursor: wait; }
+
+.endorsement-submission-admin {
+  margin-bottom: 10px; padding: 11px; border-radius: 15px;
+  border: 1px solid #e2e8f0;
+  background: linear-gradient(145deg, #ffffff, #f4f7fa 60%, #edf2f7);
+  box-shadow: inset 0 1px 0 #ffffff, 0 5px 14px rgba(15,23,42,.05);
+}
+.endorsement-submission-admin-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#endorsement-submission-title { font-size: 12px; font-weight: 800; color: #0f172a; }
+.endorsement-submission-list { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
+.endorsement-submission-empty { font-size: 10.5px; color: #94a3b8; padding: 8px 2px; line-height: 1.6; }
+.endorsement-submission-item {
+  padding: 9px 10px; border-radius: 11px; border: 1px solid #e2e8f0; background: rgba(255,255,255,.88);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.endorsement-submission-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 9.5px; color: #94a3b8; }
+.endorsement-submission-meta span {
+  padding: 1px 6px; border-radius: 999px; background: #eef2f6; color: #475569; font-weight: 700;
+}
+.endorsement-submission-brand { font-size: 12.5px; font-weight: 800; color: #0f172a; overflow-wrap: anywhere; }
+.endorsement-submission-role { font-size: 10.5px; color: #64748b; }
+.endorsement-submission-link { font-size: 10.5px; color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.endorsement-submission-note { margin: 0; font-size: 10.5px; color: #64748b; line-height: 1.5; overflow-wrap: anywhere; }
+.endorsement-submission-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.endorsement-link-btn { border: 0; background: transparent; padding: 0; color: #1d4ed8; font-size: 10.5px; text-decoration: underline; cursor: pointer; }
+@media (max-width: 640px) {
+  .brand-toolbar-actions { width: 100%; justify-content: flex-end; }
+  .brand-submit-btn { flex: 0 1 auto; }
+  .endorsement-submit-overlay { padding: 10px; }
+  .endorsement-submit-card { max-height: 92vh; padding: 13px; border-radius: 16px; }
+  .endorsement-submit-actions { justify-content: stretch; }
+  .endorsement-submit-actions button { flex: 1 1 0; }
+}
