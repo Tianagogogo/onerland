@@ -89,9 +89,9 @@ function listAllShowRecords() {
 
 function isFestivalShow(item) {
   if (!item) return false;
-  if (item.subType === 'festival') return true;
-  const label = item.city || item.title || '';
-  return /音乐节|嘉年华/.test(`${label} ${item.theme || ''}`);
+  if (item.subType === 'festival' || item.type === 'festival' || item.category === 'festival') return true;
+  const label = `${item.city || ''} ${item.title || ''} ${item.theme || ''}`;
+  return /音乐节|嘉年华|music\s*fest/i.test(label);
 }
 
 function isSameSeries(item, isArchive, seriesKey) {
@@ -2791,10 +2791,11 @@ function getArchiveCity(item) {
 
 // 年份与城市筛选选项都从现有往日演出数据中动态去重生成。
 function getArchiveYear(item) {
+  const dateText = String(item?.showDate || item?.show_date || item?.date || '');
+  const match = dateText.match(/\b(20\d{2})\b/);
+  if (match) return match[1];
   const explicit = String(item?.year || '').trim();
-  if (/^\d{4}$/.test(explicit)) return explicit;
-  const match = String(item?.showDate || item?.show_date || item?.date || '').match(/\d{4}/);
-  return match ? match[0] : '';
+  return /^20\d{2}$/.test(explicit) ? explicit : '';
 }
 
 // 往日演出回顾数据源：ARCHIVE 记录 + 已落幕的演出记录（统一用 isShowEnded 判定）
@@ -2835,7 +2836,7 @@ function updateArchiveFilterOptions() {
 
   if (yearSel) {
     const current = yearSel.value || AppState.activeArchiveYear || 'ALL';
-    const years = [...new Set(archiveSource.map(getArchiveYear).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+    const years = [...new Set(archiveSource.map(getArchiveYear).filter(Boolean))].sort((a, b) => Number(b) - Number(a));
     yearSel.innerHTML = `<option value="all">全部年份</option>` + years.map(y => `<option value="${y}">${y} 年</option>`).join('');
     yearSel.value = years.includes(current) ? current : 'all';
   }
@@ -2888,17 +2889,28 @@ function renderArchiveTimeline() {
   // 筛选默认值统一归一：'' / null / 'all' 一律视为「全部」，避免默认状态误过滤掉全部演出。
   const rawYear = document.getElementById('archive-year-filter')?.value;
   const rawCity = document.getElementById('archive-city-filter')?.value;
-  const year = (!rawYear || /^all$/i.test(String(rawYear).trim())) ? 'ALL' : String(rawYear).trim();
+  let year = (!rawYear || /^all$/i.test(String(rawYear).trim())) ? 'ALL' : String(rawYear).trim();
   const city = (!rawCity || /^all$/i.test(String(rawCity).trim())) ? 'ALL' : String(rawCity).trim();
   AppState.activeArchiveCity = city;
   const archiveType = !AppState.activeArchiveType || /^all$/i.test(String(AppState.activeArchiveType).trim())
     ? 'ALL'
     : AppState.activeArchiveType;
+  const source = filterVisibleShowRecords(getArchiveSourceList());
+  const inType = (a) => archiveType === 'ALL'
+    || (archiveType === 'festival' ? isFestivalShow(a) : !isFestivalShow(a));
+
+  // 切换分类后，如当前年份在新分类下无数据，自动回到「全部年份」
+  if (year !== 'ALL' && !source.some(a => inType(a) && getArchiveYear(a) === year)) {
+    year = 'ALL';
+    AppState.activeArchiveYear = 'ALL';
+    const yearEl = document.getElementById('archive-year-filter');
+    if (yearEl) yearEl.value = 'all';
+  }
 
   // 往日演出统一按演出日期时间正序排列，同日多场按开场时间、记录 ID 次级排序。
-  const filtered = filterVisibleShowRecords(getArchiveSourceList())
+  const filtered = source
     .filter(a => {
-      if (archiveType !== 'ALL' && a.subType !== archiveType) return false;
+      if (!inType(a)) return false;
       if (year !== 'ALL' && getArchiveYear(a) !== year) return false;
       if (city !== 'ALL' && getArchiveCity(a) !== city) return false;
       return true;
