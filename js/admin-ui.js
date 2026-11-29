@@ -366,6 +366,18 @@ function findShowForEdit(kind, cloudId, fallback) {
   return null;
 }
 
+function editableTourTitleOf(item, editKind) {
+  if (!item) return '';
+  const direct = String(item.title || item.displayTitle || item.name || '').trim();
+  if (direct) return direct;
+  const series = String(item.series_name || item.seriesName || '').trim();
+  if (series) {
+    const city = String(item.city || '').trim();
+    return city ? `${series} · ${city}` : series;
+  }
+  return String(editKind === 'archive' ? (item.city || '') : (item.city || item.title || '')).trim();
+}
+
 function startEditShow(kind, cloudId, fallback) {
   if (!canEditContent()) {
     if (typeof openAdminUnlockModal === 'function') openAdminUnlockModal();
@@ -392,7 +404,9 @@ function startEditShow(kind, cloudId, fallback) {
   document.getElementById('adm-artist').value = item.artist || 'ONER';
   const statusSelect = document.getElementById('adm-show-status');
   if (statusSelect) statusSelect.value = typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(item.status) : 'scheduled';
-  document.getElementById('adm-title').value = editKind === 'archive' ? (item.title || '') : (item.city || '');
+  const editTitle = editableTourTitleOf(item, editKind);
+  document.getElementById('adm-title').value = editTitle;
+  document.getElementById('adm-title').dataset.originalTitle = editTitle;
   document.getElementById('adm-date').value = editKind === 'archive' ? (item.showDate || '') : String(item.show_date || '').slice(0, 10);
   document.getElementById('adm-body').value = item.venue || '';
   document.getElementById('adm-poster').value = item.posterUrl || '';
@@ -457,6 +471,8 @@ function resetAdminForm() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  const admTitleEl = document.getElementById('adm-title');
+  if (admTitleEl && admTitleEl.dataset) delete admTitleEl.dataset.originalTitle;
   document.getElementById('adm-poster-preview')?.classList.add('hidden');
   document.getElementById('adm-seat-preview')?.classList.add('hidden');
   document.getElementById('adm-original-poster-preview')?.classList.add('hidden');
@@ -478,7 +494,16 @@ async function submitAdminQuickPost() {
   ).trim();
   const type = document.getElementById('adm-type').value;
   const artist = document.getElementById('adm-artist').value;
-  const titleOrPlat = document.getElementById('adm-title').value.trim();
+  const titleInputEl = document.getElementById('adm-title');
+  let titleOrPlat = String(titleInputEl ? titleInputEl.value : '').trim();
+  const editingKind = AppState.editingKind || type;
+  const originalEdit = editingId ? findShowForEdit(editingKind, editingId, null) : null;
+  const originalEditTitle = editableTourTitleOf(originalEdit && originalEdit.item, originalEdit ? originalEdit.editKind : editingKind)
+    || String(titleInputEl && titleInputEl.dataset ? (titleInputEl.dataset.originalTitle || '') : '').trim();
+  if (!titleOrPlat && originalEditTitle) {
+    titleOrPlat = originalEditTitle;
+    if (titleInputEl) titleInputEl.value = originalEditTitle;
+  }
   const dateOrTime = document.getElementById('adm-date').value.trim();
   const venueOrBody = document.getElementById('adm-body').value.trim();
   const posterUrl = document.getElementById('adm-poster').value.trim();
@@ -502,7 +527,7 @@ async function submitAdminQuickPost() {
     return typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(raw) : (raw || 'scheduled');
   })();
 
-  if (!titleOrPlat) return toastError('请填写标题后再同步');
+  if (!titleOrPlat) return toastError('请填写演出标题');
   if (url && !/^https?:\/\//i.test(url)) return toastError('原帖/购票链接格式不正确，请填写有效网址');
 
   let savedPatch = null;
