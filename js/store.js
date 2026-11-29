@@ -1113,11 +1113,12 @@ function buildTourStateFromRows(list) {
         if (rawTitle.startsWith('ARCHIVE|')) {
           const parts = rawTitle.split('|');
           let artist = parts[1] || 'ONER';
-          const title = parts[2] || '往日场次';
+          let title = parts[2] || '往日场次';
 
           // 统一修正「极尽声色」巡演艺人标签为 ONER
           if (title.includes('极尽声色')) artist = 'ONER';
           const showDate = parts[3] || (row.ticket_time || '').slice(0, 10) || '';
+          title = normalizeMirrorTour2022Title(title, showDate.slice(0, 4) || String(row.ticket_time || '').slice(0, 4));
           let meta = {};
           if (rawPlat.startsWith('ARCHIVE:')) {
             try { meta = JSON.parse(rawPlat.slice(8)); } catch (e) { meta = {}; }
@@ -1166,10 +1167,11 @@ function buildTourStateFromRows(list) {
         const parts = rawTitle.split('|');
         if (parts.length < 4) continue;
         let artist = parts[0] || 'ONER';
-        const city = parts[1] || '待定场次';
+        let city = parts[1] || '待定场次';
         const venue = parts[2] || '场馆待定';
         const showDateRaw = parts[3] || '';
         const showDate = getShowDateRange(showDateRaw).startDate || showDateRaw || (row.ticket_time || '').slice(0, 10);
+        city = normalizeMirrorTour2022Title(city, showDate.slice(0, 4) || String(row.ticket_time || '').slice(0, 4));
         const showDateFull = showDateRaw || showDate;
         const slotFromTitle = parts[4] || '';
 
@@ -1246,6 +1248,18 @@ function normalizeShowDateKey(value) {
   const str = String(value || '');
   const m = str.match(/\d{4}-\d{2}-\d{2}/);
   return m ? m[0] : '';
+}
+
+// 2022「镜象环游记 (ONER CIRCUS SHOW)」标题归一化：纯城市名 / 旧巡演名 / 错别字统一补全
+const MIRROR_TOUR_2022_NAME = '镜象环游记 (ONER CIRCUS SHOW)';
+function normalizeMirrorTour2022Title(value, year) {
+  const raw = String(value == null ? '' : value).trim();
+  if (String(year || '').slice(0, 4) !== '2022' || !raw) return raw;
+  const pureCity = raw.match(/^([\u4e00-\u9fa5]{2,6})站?$/);
+  if (pureCity) return `${MIRROR_TOUR_2022_NAME} · ${pureCity[1].replace(/站$/, '')}站`;
+  if (!/(镜像|镜象).*(寻游|巡游|环游)/.test(raw)) return raw;
+  const cityMatch = raw.match(/[·・]\s*([\u4e00-\u9fa5]{2,6})\s*站?\s*$/);
+  return cityMatch ? `${MIRROR_TOUR_2022_NAME} · ${cityMatch[1].replace(/站$/, '')}站` : raw;
 }
 
 // ================= 本地删除黑名单：内置 / 重复场次刷新后不再复活 =================
@@ -1385,6 +1399,7 @@ function mergeShowRecords(localRecords, cloudRecords, isArchive) {
   const completenessOf = item => {
     let score = 0;
     if (isRealCloudId(item)) score += 100;
+    if (String(item && (item.city || item.title) || '').includes(MIRROR_TOUR_2022_NAME)) score += 30;
     if (String(item && (item.slot || item.showTime || item.ticket_time) || '').trim()) score += 40;
     if (String(item && (item.venue || item.title) || '').trim()) score += 15;
     if (String(item && (item.posterUrl || item.seatUrl) || '').trim()) score += 5;
