@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1795962687944,
+  "updatedAt": 1795965363566,
   "failedSources": [
     "ONER-微博",
     "ONER-小红书",
@@ -24,7 +24,6 @@
     "灵超-微博",
     "灵超-小红书",
     "灵超-抖音",
-    "灵超-TikTok",
     "灵超-Instagram"
   ],
   "posts": [
@@ -38,6 +37,17 @@
       "imgs": [],
       "link": "https://www.youtube.com/watch?v=7TzBOM4SMUw",
       "timestamp": 1795320018000
+    },
+    {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "Dancing with 20 lbs load.#didi #dance #trend",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7710470470692343053",
+      "timestamp": 1795233802000
     },
     {
       "artistId": "qins",
@@ -84,6 +94,17 @@
       "timestamp": 1795152880000
     },
     {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "Bad Angel.😈#didi #angel #fyp",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7709936595918392590",
+      "timestamp": 1795109500000
+    },
+    {
       "artistId": "qins",
       "artistName": "坤音娱乐",
       "accountId": "qins_yt",
@@ -93,6 +114,94 @@
       "imgs": [],
       "link": "https://www.youtube.com/watch?v=bTOWDkZHCfc",
       "timestamp": 1795060808000
+    },
+    {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "Wild and unyielding. #didi #wukong #glowup",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7709526024496712991",
+      "timestamp": 1795013906000
+    },
+    {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "Singing on my walk.#singing #didi",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7701953493858405646",
+      "timestamp": 1793250789000
+    },
+    {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "Keep dancing. #didi #comeback #tiktokdance",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7699896985112907022",
+      "timestamp": 1792771971000
+    },
+    {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "✨✨✨ #dance #didi",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7699512226562051341",
+      "timestamp": 1792682387000
+    },
+    {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "Feeling the wind.#didi #feelings",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7698680627347918111",
+      "timestamp": 1792488765000
+    },
+    {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "So crazy #didi #trending #glow",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7697953358031736095",
+      "timestamp": 1792319435000
+    },
+    {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "I wanna hear your voice. #corecore #didi #feelings",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7697333324259298590",
+      "timestamp": 1792175072000
+    },
+    {
+      "artistId": "didi",
+      "artistName": "灵超",
+      "accountId": "lc_tt",
+      "platformName": "TikTok",
+      "platformColor": "#32B5E1",
+      "text": "Feel this moment.#didi #fyp",
+      "imgs": [],
+      "link": "https://www.tiktok.com/@didi_oner/video/7696561060031122702",
+      "timestamp": 1791995265000
     },
     {
       "artistId": "qins",
