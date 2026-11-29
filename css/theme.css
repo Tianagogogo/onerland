@@ -4872,7 +4872,7 @@ body.feature-modal-open { overflow: hidden; }
   font-size: 10.5px;
   font-weight: 600;
   line-height: 1.5;
-  color: #64748b;
+  color: #A41F24;
 }
 .chant-lyrics {
   display: flex;
@@ -5037,7 +5037,7 @@ body.feature-modal-open { overflow: hidden; }
     font-size: 10pt;
     font-weight: 700;
     line-height: 1.5;
-    color: #dc2626;
+    color: #A41F24;
   }
   .chant-print-line {
     margin: 0 0 2.6mm;
@@ -5543,8 +5543,8 @@ body.feature-modal-open { overflow: hidden; }
   background: none;
   -webkit-background-clip: border-box;
   background-clip: border-box;
-  color: #dc2626;
-  -webkit-text-fill-color: #dc2626;
+  color: #A41F24;
+  -webkit-text-fill-color: #A41F24;
   font-weight: 700;
   padding: 0;
 }
@@ -5710,8 +5710,8 @@ body.feature-modal-open { overflow: hidden; }
     background: none !important;
     -webkit-background-clip: border-box !important;
     background-clip: border-box !important;
-    color: #dc2626 !important;
-    -webkit-text-fill-color: #dc2626 !important;
+    color: #A41F24 !important;
+    -webkit-text-fill-color: #A41F24 !important;
     font-weight: 700;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;

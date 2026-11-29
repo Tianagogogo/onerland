@@ -3332,7 +3332,7 @@ function chantPaintChantImagePage(song, pageBlocks, pageIndex, pageCount, layout
   chantRoundRect(ctx, padX, legendY - 18, legendW, 30, 8);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#dc2626';
+  ctx.fillStyle = '#A41F24';
   ctx.fillText(legendText, padX + 12, legendY + 4);
 
   ctx.font = bodyFont;
@@ -3363,7 +3363,7 @@ function chantPaintChantImagePage(song, pageBlocks, pageIndex, pageCount, layout
         ctx.font = (run.chant || member) ? bodyBoldFont : bodyFont;
         const runW = ctx.measureText(run.text).width;
         if (run.chant) {
-          ctx.fillStyle = '#dc2626';
+          ctx.fillStyle = '#A41F24';
         } else if (member) {
           const key = String(run.type).replace('member_', '');
           ctx.fillStyle = CHANT_COLOR_TOKENS[key] || '#1e293b';
