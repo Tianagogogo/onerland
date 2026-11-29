@@ -620,9 +620,13 @@ async function dailyFetchBilibiliJson(targetUrl, sameOriginUrl) {
   for (let i = 0; i < proxies.length; i += 1) {
     try {
       const res = await fetch(proxies[i], { credentials: 'omit', cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
-      const data = JSON.parse(text);
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) { data = null; }
+      if (!res.ok) {
+        const detail = data && data.message ? ` code ${data.code || res.status}：${data.message}` : '';
+        throw new Error(`HTTP ${res.status}${detail}`);
+      }
       if (!data || typeof data !== 'object') throw new Error('返回内容不是 JSON');
       return data;
     } catch (e) {
@@ -630,6 +634,18 @@ async function dailyFetchBilibiliJson(targetUrl, sameOriginUrl) {
     }
   }
   throw new Error(`直连与公共 CORS 代理均失败：${lastError && lastError.message ? lastError.message : '网络错误'}`);
+}
+
+function dailyExplainBiliCode(code, message) {
+  const n = Number(code);
+  const raw = String(message || '').trim();
+  if ([-403, -404, 72010017].includes(n)) {
+    return `该收藏夹目前为私密状态或权限受限（code ${n}）。请先在 B 站把收藏夹设为公开，或点「📋 复制浏览器提取脚本」导入。`;
+  }
+  if ([-412, -352, -509].includes(n)) {
+    return `B 站接口触发风控/限流（code ${n}）。请稍后重试，或改用「📋 复制浏览器提取脚本」导入。`;
+  }
+  return `B 站接口返回错误（code ${n}${raw ? `：${raw}` : ''}）。`;
 }
 
 async function fetchOnerFavoritesRows(mediaId) {
@@ -643,7 +659,7 @@ async function fetchOnerFavoritesRows(mediaId) {
     const api = `https://api.bilibili.com/x/v3/fav/resource/list?media_id=${encodeURIComponent(fid)}&pn=${page}&ps=20&platform=web`;
     const proxyApi = `/api/bili-proxy?fid=${encodeURIComponent(fid)}&pn=${page}`;
     const data = await dailyFetchBilibiliJson(api, proxyApi);
-    if (Number(data && data.code) !== 0) throw new Error((data && data.message) || `接口返回 code ${data && data.code}`);
+    if (Number(data && data.code) !== 0) throw new Error(dailyExplainBiliCode(data && data.code, data && data.message));
     const info = (data && data.data) || {};
     const medias = Array.isArray(info.medias) ? info.medias : [];
     medias.forEach(item => {
@@ -677,6 +693,7 @@ async function fetchOnerCollectionRows(mid, seasonId) {
     const api = `https://api.bilibili.com/x/polymer/web-space/seasons_archives_list?mid=${encodeURIComponent(mid)}&season_id=${encodeURIComponent(seasonId)}&page_num=${page}&page_size=100`;
     const proxyApi = `/api/bili-proxy?mid=${encodeURIComponent(mid)}&season_id=${encodeURIComponent(seasonId)}&pn=${page}`;
     const data = await dailyFetchBilibiliJson(api, proxyApi);
+    if (Number(data && data.code) !== 0) throw new Error(dailyExplainBiliCode(data && data.code, data && data.message));
     const archives = data && data.data && data.data.archives;
     const list = Array.isArray(archives) ? archives : [];
     list.forEach(item => {
@@ -841,11 +858,12 @@ async function importOnerDailyCollection() {
     return true;
   });
   if (!merged.length) {
-    dailySetImportStatus(`链接解析失败（浏览器 CORS / 风控拦截或收藏夹私密）。请在收藏夹页面全选复制文字，粘贴到下方文本框后再次点击解析。${failed.length ? `已失败 ${failed.length} 个链接。` : ''}`, 'error');
+    const first = failed.length ? `首个失败原因：${failed[0]}` : '浏览器 CORS / 网络请求失败';
+    dailySetImportStatus(`链接解析失败：${first}。可在收藏夹页面点「📋 复制浏览器提取脚本」或全选复制文字后粘贴导入。`, 'error');
     return;
   }
   dailyRenderImportPreview(merged);
-  dailySetImportStatus(`已解析 ${links.length} 个链接，汇总 ${merged.length} 条${failed.length ? `，失败 ${failed.length} 个` : ''}，请确认入库。`, failed.length ? 'error' : 'ok');
+  dailySetImportStatus(`已解析 ${links.length} 个链接，汇总 ${merged.length} 条${failed.length ? `，失败 ${failed.length} 个（首个失败：${failed[0]}）` : ''}，请确认入库。`, failed.length ? 'error' : 'ok');
 }
 
 async function scanOnerDailyIssues() {

@@ -63,8 +63,8 @@ export async function onRequestGet(context) {
       signal: controller.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36',
-        'Referer': 'https://www.bilibili.com/',
-        'Accept': 'application/json, text/plain, */*',
+        'Referer': 'https://space.bilibili.com/',
+        'Accept': 'application/json',
       },
     });
     const text = await res.text();
