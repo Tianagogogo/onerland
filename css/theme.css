@@ -7453,3 +7453,35 @@ body.feature-modal-open { overflow: hidden; }
   .timeline-meta-head { gap: 4px; }
   .timeline-weather-badge { max-width: 56%; padding: 1px 6px; font-size: 9px; }
 }
+
+/* 曲目卡片：多版本顶部切换标签 */
+.chant-song-card { flex-wrap: wrap; }
+.chant-song-versions {
+  flex: 1 0 100%;
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  padding-bottom: 1px;
+}
+.chant-song-version {
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #dbe4ee;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.chant-song-version:hover {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+}
