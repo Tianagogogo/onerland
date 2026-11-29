@@ -551,7 +551,7 @@ export async function onRequest(context) {
       data = undefined;
       break;
 
-    // 📣 应援词典：云端应援词库（匿名只读，写操作仅管理员）
+    // 📣 应援宝典：云端应援词库（匿名只读，写操作仅管理员）
     case 'createChant':
       url = `${env.SUPABASE_URL}/rest/v1/fan_chants`;
       method = 'POST';

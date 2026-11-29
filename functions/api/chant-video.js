@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: /api/chant-video
-// 公开只读：把 B 站视频链接（含 b23.tv 短链）解析成 BV 号，供应援词典内嵌官方播放器。
+// 公开只读：把 B 站视频链接（含 b23.tv 短链）解析成 BV 号，供应援宝典内嵌官方播放器。
 // 仅允许 B 站域名，不代理视频内容。
 
 const BVID_RE = /BV[0-9A-Za-z]{10}/;

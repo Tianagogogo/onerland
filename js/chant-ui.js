@@ -1,4 +1,4 @@
-/* ================= 📣 应援词典：Supabase 云端应援词库 + 1～5 星难度评价 + 长图 / PDF 导出 =================
+/* ================= 📣 应援宝典：Supabase 云端应援词库 + 1～5 星难度评价 + 长图 / PDF 导出 =================
    规范：
    1) 曲目只以 Supabase fan_chants 为权威数据源（匿名 SELECT）；读取失败会明确报错，本机草稿仅作待同步副本；
    2) 管理员增删改必须调用 Supabase 管理员校验 RPC；失败直接提示原因，绝不静默写入本机伪装成功；
@@ -2252,7 +2252,7 @@ function chantCleanPdfLine(raw) {
   let line = chantNormalizePdfText(raw);
   if (!line) return '';
   if (/^[★☆✦✧✩✪✫✬✭✮✯✰·•●○◇◆\s]+$/.test(line)) return '';
-  if (/^(TO\s+THE\s+TOP|ONER|ONERLAND|ONER\s*LAND|应援词典|歌词本|歌单|目录)$/i.test(line)) return '';
+  if (/^(TO\s+THE\s+TOP|ONER|ONERLAND|ONER\s*LAND|应援宝典|歌词本|歌单|目录)$/i.test(line)) return '';
   const headerLetters = line.replace(/[^A-Za-z]/g, '').toUpperCase();
   if (!/[\u3400-\u9fff]/.test(line) && /^(ONER|ONERLAND|TOTHETOP){1,3}$/.test(headerLetters) && headerLetters.length >= 4) return '';
   if (/^\d{1,3}$/.test(line)) return '';
@@ -3716,7 +3716,7 @@ function buildChantPrintRoot(song) {
   root.className = 'chant-print-root';
   root.innerHTML = `
     <div class="chant-print-head">
-      <div class="chant-print-brand">ONERLAND · 应援词典</div>
+      <div class="chant-print-brand">ONERLAND · 应援宝典</div>
       <h1 class="chant-print-title">${travelEsc(song.title)}</h1>
       <p class="chant-print-meta">${travelEsc(chantAlbumMetaText(song))}</p>
     </div>
@@ -3759,7 +3759,7 @@ function exportChantPdf(songId) {
   }, 120);
 }
 
-// ===== 居中毛玻璃浮窗：把同一份应援词典区块搬进浮窗，关闭后原样归还 =====
+// ===== 居中毛玻璃浮窗：把同一份应援宝典区块搬进浮窗，关闭后原样归还 =====
 function ensureChantModal() {
   let modal = document.getElementById('chant-dict-modal');
   if (modal) return modal;
@@ -3767,10 +3767,10 @@ function ensureChantModal() {
   modal.id = 'chant-dict-modal';
   modal.className = 'travel-modal chant-dict-modal hidden';
   modal.innerHTML = `
-    <div class="travel-shell chant-dict-shell" role="dialog" aria-modal="true" aria-label="应援词典">
+    <div class="travel-shell chant-dict-shell" role="dialog" aria-modal="true" aria-label="应援宝典">
       <div class="travel-head">
         <div class="travel-title-wrap">
-          <div class="travel-title">📣 应援词典</div>
+          <div class="travel-title">📣 应援宝典</div>
           <div class="travel-sub">进场前速查 · 应援口令与跟喊节奏</div>
         </div>
         <button type="button" class="travel-close" data-chant-close aria-label="关闭">✕</button>
