@@ -625,7 +625,7 @@ function renderUpcomingMiniTimeline() {
         ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml(batchKind, item.cloudId) : '')}
         <div class="timeline-card-main flex items-start gap-3 min-w-0 w-full">
           <div class="w-12 poster-square-box shrink-0">
-            ${(() => { const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl; return ps ? `<img src="${ps}" alt="${safeTitle}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, '${safeTitle}')" class="cursor-zoom-in" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
+            ${(() => { const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl; return ps ? `<img src="${ps}" alt="${safeTitle}" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, '${safeTitle}', this.dataset.originalPoster)" class="cursor-zoom-in" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
           </div>
           <div class="timeline-card-body min-w-0 flex-1">
             <div class="timeline-title-row flex items-center gap-2">
@@ -639,6 +639,7 @@ function renderUpcomingMiniTimeline() {
                   ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
                   : ''}
                 <button type="button" onclick="openHomeTimelineDetail(${idx})" class="tour-action-btn tl-detail-btn">📄 详情</button>
+                ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
               </div>
             </div>
             <div class="timeline-card-title font-bold text-sm text-slate-900 leading-snug break-words">${safeTitle}</div>

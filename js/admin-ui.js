@@ -80,6 +80,25 @@ function clearAdminSeat() {
   if (prev) { prev.removeAttribute('src'); prev.classList.add('hidden'); }
 }
 
+async function handleAdminOriginalPosterFile(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  // 初版海报同样压到 640px / JPEG 0.72 / ≤60KB，避免拖慢灯箱
+  const dataUrl = await compressImageToDataURL(file, 640, 0.72, 60 * 1024);
+  const input = document.getElementById('adm-original-poster');
+  if (input) input.value = dataUrl;
+  const prev = document.getElementById('adm-original-poster-preview');
+  if (prev) { prev.src = dataUrl; prev.classList.remove('hidden'); }
+  event.target.value = '';
+}
+
+function clearAdminOriginalPoster() {
+  const input = document.getElementById('adm-original-poster');
+  if (input) input.value = '';
+  const prev = document.getElementById('adm-original-poster-preview');
+  if (prev) { prev.removeAttribute('src'); prev.classList.add('hidden'); }
+}
+
 let adminPosterBatchToken = 0;
 
 function resetAdminPosterBatchUI(hideStatus) {
@@ -311,6 +330,16 @@ function startEditShow(kind, cloudId, fallback) {
     else { seatPrev.removeAttribute('src'); seatPrev.classList.add('hidden'); }
   }
 
+  const rescheduleInput = document.getElementById('adm-reschedule-note');
+  if (rescheduleInput) rescheduleInput.value = item.rescheduleNote || '';
+  const originalPosterInput = document.getElementById('adm-original-poster');
+  if (originalPosterInput) originalPosterInput.value = item.originalPosterUrl || '';
+  const originalPosterPrev = document.getElementById('adm-original-poster-preview');
+  if (originalPosterPrev) {
+    if (item.originalPosterUrl) { originalPosterPrev.src = item.originalPosterUrl; originalPosterPrev.classList.remove('hidden'); }
+    else { originalPosterPrev.removeAttribute('src'); originalPosterPrev.classList.add('hidden'); }
+  }
+
   adminScheduleImgs = Array.isArray(item.scheduleImgs) ? [...item.scheduleImgs] : [];
   renderAdminScheduleThumbs();
   const delBtn = document.getElementById('adm-delete-btn');
@@ -327,12 +356,13 @@ function resetAdminForm() {
   adminScheduleImgs = [];
   renderAdminScheduleThumbs();
   resetAdminPosterBatchUI(true);
-  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-sale-time'].forEach(id => {
+  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-sale-time', 'adm-reschedule-note', 'adm-original-poster'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
   document.getElementById('adm-poster-preview')?.classList.add('hidden');
   document.getElementById('adm-seat-preview')?.classList.add('hidden');
+  document.getElementById('adm-original-poster-preview')?.classList.add('hidden');
   const statusSelect = document.getElementById('adm-show-status');
   if (statusSelect) statusSelect.value = 'scheduled';
   document.getElementById('adm-delete-btn')?.classList.add('hidden');
@@ -360,6 +390,8 @@ async function submitAdminQuickPost() {
   const slotText = (document.getElementById('adm-schedule-slot')?.value
     || document.getElementById('adm-slot')?.value || '').trim();
   const merchBooth = (document.getElementById('adm-merch-booth')?.value || '').trim();
+  const rescheduleNote = (document.getElementById('adm-reschedule-note')?.value || '').trim();
+  const originalPosterUrl = (document.getElementById('adm-original-poster')?.value || '').trim();
   const url = document.getElementById('adm-url').value.trim();
   const saleTimeRaw = document.getElementById('adm-sale-time').value;
   const salePlat = document.getElementById('adm-sale-plat').value.trim() || '大麦';
@@ -386,6 +418,8 @@ async function submitAdminQuickPost() {
           rounds,
           status: showStatus,
           posterUrl,
+          original_poster_url: originalPosterUrl,
+          reschedule_note: rescheduleNote,
           seatUrl,
           transport: transportText,
           slot: slotText,
@@ -415,6 +449,8 @@ async function submitAdminQuickPost() {
           status: showStatus,
           venue: venueOrBody || '演出现场',
           posterUrl,
+          original_poster_url: originalPosterUrl,
+          reschedule_note: rescheduleNote,
           prices: existing?.prices || '',
           seatUrl: seatUrl || existing?.seatUrl || '',
           transport: transportText || existing?.transport || '',

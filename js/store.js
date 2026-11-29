@@ -1144,6 +1144,8 @@ function buildTourStateFromRows(list) {
             subType: meta.subType || 'tour',
             venue: meta.venue || '演出现场',
             posterUrl: pickPosterUrl(meta, row),
+            originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
+            rescheduleNote: meta.reschedule_note || meta.rescheduleNote || '',
             transport: pickTransportText(meta, row),
             prices: meta.prices || '',
             hasSeatMap: Boolean(pickSeatMapUrl(meta, row)),
@@ -1187,6 +1189,8 @@ function buildTourStateFromRows(list) {
           status: normalizeShowLifecycleStatus(row.status != null ? row.status : meta.status),
           rounds,
           posterUrl: pickPosterUrl(meta, row),
+          originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
+          rescheduleNote: meta.reschedule_note || meta.rescheduleNote || '',
           hasSeatMap: Boolean(pickSeatMapUrl(meta, row)),
           seatUrl: pickSeatMapUrl(meta, row),
           prices: meta.prices || '',
@@ -3142,25 +3146,70 @@ function importLocalBackupFromFile(file) {
 }
 
 // ================= 海报预览灯箱 =================
-function openPosterLightbox(src, title) {
-  const box = document.getElementById('poster-hd-lightbox');
-  const img = document.getElementById('phd-img');
-  if (!box || !img || !src) return;
-  const loading = document.getElementById('phd-loading');
-  const titleEl = document.getElementById('phd-title');
-  if (titleEl) {
-    titleEl.textContent = String(title || '')
-      .replace(/\s*·\s*(海报|往日海报|演出海报)$/g, '')
-      .trim();
+let posterLightboxVersions = { official: '', original: '', current: 'official' };
+
+function renderPosterLightboxTabs() {
+  const tabs = document.getElementById('phd-version-tabs');
+  const hasBoth = Boolean(posterLightboxVersions.official && posterLightboxVersions.original);
+  if (tabs) {
+    tabs.classList.toggle('hidden', !hasBoth);
+    tabs.classList.toggle('flex', hasBoth);
   }
+  document.querySelectorAll('[data-phd-version]').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.phdVersion === posterLightboxVersions.current);
+  });
+}
+
+function setPosterLightboxImage(src) {
+  const img = document.getElementById('phd-img');
+  const loading = document.getElementById('phd-loading');
+  if (!img || !src) return;
   img.classList.remove('is-ready');
   if (loading) {
     loading.textContent = '海报加载中...';
     loading.style.display = 'flex';
   }
   img.setAttribute('src', src);
+}
+
+function openPosterLightbox(src, title, original, startVersion) {
+  const box = document.getElementById('poster-hd-lightbox');
+  const img = document.getElementById('phd-img');
+  if (!box || !img || !src) return;
+  const titleEl = document.getElementById('phd-title');
+  if (titleEl) {
+    titleEl.textContent = String(title || '')
+      .replace(/\s*·\s*(海报|往日海报|演出海报)$/g, '')
+      .trim();
+  }
+  posterLightboxVersions = {
+    official: String(src || ''),
+    original: String(original || ''),
+    current: startVersion === 'original' && original ? 'original' : 'official'
+  };
+  renderPosterLightboxTabs();
+  setPosterLightboxImage(posterLightboxVersions[posterLightboxVersions.current]);
   box.classList.remove('hidden');
   document.body.classList.add('phd-open');
+}
+
+function switchPosterLightboxVersion(version) {
+  const target = version === 'original' ? 'original' : 'official';
+  const src = posterLightboxVersions[target];
+  if (!src) return;
+  posterLightboxVersions.current = target;
+  renderPosterLightboxTabs();
+  setPosterLightboxImage(src);
+}
+
+function openPosterLightboxFromButton(btn) {
+  if (!btn) return;
+  openPosterLightbox(
+    btn.dataset.officialPoster || '',
+    btn.dataset.posterTitle || '',
+    btn.dataset.originalPoster || '',
+    btn.dataset.startVersion || 'official'
+  );
 }
 
 function onPosterLightboxLoaded(img) {
@@ -3194,6 +3243,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closePosterLightbox();
 });
 window.openPosterLightbox = openPosterLightbox;
+window.openPosterLightboxFromButton = openPosterLightboxFromButton;
+window.switchPosterLightboxVersion = switchPosterLightboxVersion;
 window.closePosterLightbox = closePosterLightbox;
 window.onPosterLightboxLoaded = onPosterLightboxLoaded;
 window.onPosterLightboxError = onPosterLightboxError;

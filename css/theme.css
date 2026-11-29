@@ -6486,3 +6486,12 @@ body.feature-modal-open { overflow: hidden; }
 }
 #admin-batch-bar select,
 #admin-batch-bar input { max-width: 150px; }
+
+/* 海报灯箱：改期正式版 / 初版官宣海报 Tab */
+#phd-version-tabs button { transition: background .18s ease, color .18s ease, border-color .18s ease; }
+#phd-version-tabs button.is-active {
+  background: #fff;
+  color: #0f172a;
+  border-color: #fff;
+  font-weight: 600;
+}

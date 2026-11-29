@@ -6,11 +6,11 @@
   <title>ONERLAND · 时光典藏与观演实用工具站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261128_dedup_btn" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261128_reschedule_copy" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_dedup_btn" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_reschedule_copy" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_dedup_btn" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_reschedule_copy" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -218,6 +218,10 @@
         <img id="phd-img" alt="演出海报" referrerpolicy="no-referrer"
           onload="if (typeof onPosterLightboxLoaded === 'function') onPosterLightboxLoaded(this)"
           onerror="if (typeof onPosterLightboxError === 'function') onPosterLightboxError(this)" />
+      </div>
+      <div id="phd-version-tabs" class="hidden items-center justify-center gap-2 pt-2 text-[11px]">
+        <button type="button" id="phd-tab-official" data-phd-version="official" onclick="switchPosterLightboxVersion('official')" class="px-2.5 py-1 rounded-full border border-white/30 bg-white/15 text-white/80">改期正式版</button>
+        <button type="button" id="phd-tab-original" data-phd-version="original" onclick="switchPosterLightboxVersion('original')" class="px-2.5 py-1 rounded-full border border-white/30 bg-white/15 text-white/80">初版官宣海报</button>
       </div>
       <div class="phd-meta">
         <div id="phd-title" class="phd-title"></div>
@@ -428,6 +432,24 @@
               </div>
               <img id="adm-seat-preview" class="hidden max-h-32 rounded-lg border border-slate-300 object-contain" />
             </div>
+            <div class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-700">🖼️ 初版官宣海报（选填）</span>
+                <button type="button" onclick="clearAdminOriginalPoster()" class="text-[11px] text-rose-600 hover:underline">清除初版海报</button>
+              </div>
+              <div class="flex gap-2 items-center">
+                <input id="adm-original-poster" type="text" placeholder="初版海报链接或 Base64（选填）" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0">
+                  📤 上传初版海报（选填）
+                  <input type="file" accept="image/*" class="hidden" onchange="handleAdminOriginalPosterFile(event)" />
+                </label>
+              </div>
+              <img id="adm-original-poster-preview" class="hidden max-h-32 rounded-lg border border-slate-300 object-contain" />
+            </div>
+            <div class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5">
+              <span class="font-semibold text-slate-700">📝 改期记录（选填）</span>
+              <textarea id="adm-reschedule-note" rows="2" placeholder="如：原定 2026-05-01，后改期举办" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white"></textarea>
+            </div>
             <input id="adm-url" type="text" placeholder="原帖/购票链接 https://..." class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
             <input id="adm-sale-time" type="datetime-local" title="开票时间（用于倒计时）" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
             <input id="adm-sale-plat" type="text" placeholder="购票平台（如:大麦）" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
@@ -550,24 +572,24 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261128_dedup_btn"></script>
-  <script src="./js/poster-local.js?v=20261128_dedup_btn"></script>
-  <script src="./js/store.js?v=20261128_dedup_btn"></script>
-  <script src="./js/home-ui.js?v=20261128_dedup_btn"></script>
-  <script src="./js/shows-ui.js?v=20261128_dedup_btn"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261128_dedup_btn"></script>
-  <script src="./js/parser.js?v=20261128_dedup_btn"></script>
-  <script src="./js/china-map-data.js?v=20261128_dedup_btn"></script>
-  <script src="./js/footprint-ui.js?v=20261128_dedup_btn"></script>
-  <script src="./js/admin-ui.js?v=20261128_dedup_btn"></script>
-  <script src="./js/auth-ui.js?v=20261128_dedup_btn"></script>
-  <script src="./js/travel-helper.js?v=20261128_dedup_btn"></script>
-  <script src="./js/chant-ui.js?v=20261128_dedup_btn"></script>
-  <script src="./js/brand-ui.js?v=20261128_dedup_btn"></script>
-  <script src="./js/fandom-sync.js?v=20261128_dedup_btn"></script>
-  <script src="./js/feedback-ui.js?v=20261128_dedup_btn"></script>
-  <script src="./js/install-hint.js?v=20261128_dedup_btn"></script>
-  <script src="./js/onboarding-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/config.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/poster-local.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/store.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/home-ui.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/shows-ui.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/parser.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/china-map-data.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/footprint-ui.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/admin-ui.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/auth-ui.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/travel-helper.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/chant-ui.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/brand-ui.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/fandom-sync.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/feedback-ui.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/install-hint.js?v=20261128_reschedule_copy"></script>
+  <script src="./js/onboarding-ui.js?v=20261128_reschedule_copy"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）
