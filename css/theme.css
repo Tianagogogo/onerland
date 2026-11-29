@@ -8792,11 +8792,22 @@ body.feature-modal-open { overflow: hidden; }
     width: auto !important;
     flex: 0 0 auto !important;
   }
-  .ticket-price-row,
-  .archive-price-row,
-  .home-price-row {
-    font-size: 14px !important;
-    font-weight: 500 !important;
-    line-height: 1.4 !important;
-  }
+}
+
+
+/* ================= 💰 日期 / 场馆 / 票价三行统一元信息排版 ================= */
+.show-card-date-row,
+.show-card-venue,
+.ticket-price-row,
+.archive-date-row,
+.archive-date-ics,
+.archive-venue-row,
+.archive-price-row,
+.timeline-card-meta .timeline-meta-line,
+.home-price-row {
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 1.55 !important;
+  color: #5b6777 !important;
+  letter-spacing: normal !important;
 }
