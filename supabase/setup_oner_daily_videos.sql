@@ -96,6 +96,29 @@ begin
 end;
 $$;
 
+-- 管理员批量修改分类：支持 p_category 参数；旧 admin_upsert_oner_daily 保持兼容。
+create or replace function public.admin_update_oner_daily_category(p_ids bigint[], p_category text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer := 0;
+  v_category text;
+begin
+  if p_ids is null or cardinality(p_ids) = 0 then
+    return 0;
+  end if;
+  v_category := coalesce(nullif(trim(p_category), ''), 'ONER小日常');
+  update public.oner_daily_videos
+     set category = v_category
+   where id = any(p_ids);
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
 -- 管理员删除（按 id 数组）
 create or replace function public.admin_delete_oner_daily(p_ids bigint[])
 returns integer
@@ -139,8 +162,10 @@ $$;
 
 -- 仅允许 service_role 调用管理 RPC，匿名/登录用户只能 SELECT。
 revoke all on function public.admin_upsert_oner_daily(jsonb) from public;
+revoke all on function public.admin_update_oner_daily_category(bigint[], text) from public;
 revoke all on function public.admin_delete_oner_daily(bigint[]) from public;
 revoke all on function public.admin_dedupe_oner_daily() from public;
 grant execute on function public.admin_upsert_oner_daily(jsonb) to service_role;
+grant execute on function public.admin_update_oner_daily_category(bigint[], text) to service_role;
 grant execute on function public.admin_delete_oner_daily(bigint[]) to service_role;
 grant execute on function public.admin_dedupe_oner_daily() to service_role;

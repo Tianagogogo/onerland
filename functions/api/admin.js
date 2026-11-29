@@ -29,7 +29,9 @@ const ALLOWED_ACTIONS = new Set([
   'updateBrand',
   'deleteBrand',
   'createOnerDaily',
+  'updateOnerDailyCategory',
   'deleteOnerDaily',
+  'deleteOnerDailyBatch',
 ]);
 
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -606,12 +608,35 @@ export async function onRequest(context) {
       break;
     }
 
+    case 'updateOnerDailyCategory': {
+      const ids = Array.isArray(payload && payload.ids)
+        ? payload.ids.map(v => String(v)).filter(v => /^\d+$/.test(v)).map(Number)
+        : [];
+      const category = String((payload && payload.category) || '').trim().slice(0, 40);
+      if (!ids.length || !category) return json({ error: 'invalid oner daily category payload' }, 400);
+      url = `${env.SUPABASE_URL}/rest/v1/rpc/admin_update_oner_daily_category`;
+      method = 'POST';
+      data = { p_ids: ids, p_category: category };
+      break;
+    }
+
     case 'deleteOnerDaily':
       if (!id) return json({ error: 'missing id' }, 400);
       url = `${env.SUPABASE_URL}/rest/v1/oner_daily_videos?id=eq.${encodeURIComponent(id)}`;
       method = 'DELETE';
       data = undefined;
       break;
+
+    case 'deleteOnerDailyBatch': {
+      const ids = Array.isArray(payload && payload.ids)
+        ? payload.ids.map(v => String(v)).filter(v => /^\d+$/.test(v)).map(Number)
+        : [];
+      if (!ids.length) return json({ error: 'missing ids' }, 400);
+      url = `${env.SUPABASE_URL}/rest/v1/rpc/admin_delete_oner_daily`;
+      method = 'POST';
+      data = { p_ids: ids };
+      break;
+    }
 
     // 票根复核：把 review_status 改成 approved / rejected / pending
     case 'reviewProof': {

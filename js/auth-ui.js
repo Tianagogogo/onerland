@@ -119,6 +119,11 @@ function syncAuthState() {
     deviceHint.textContent = `本机设备标识：${deviceId.slice(0, 8)}…（仅用于允许你撤销自己发布的搭子，不会公开展示）`;
   }
 
+  // 管理员解锁/锁定后，刷新物料列表以同步批量管理工具栏
+  if (typeof renderOnerDaily === 'function' && document.getElementById('oner-daily-root')?.childElementCount) {
+    renderOnerDaily();
+  }
+
   if (typeof renderTourCards === 'function') renderTourCards();
   if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
   if (typeof updateAuthButtonUI === 'function') updateAuthButtonUI();

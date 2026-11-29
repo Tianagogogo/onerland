@@ -16,7 +16,8 @@ const dailyState = {
   invalid: new Set(),
   previewId: '',
   notesOnly: false,
-  noteEditId: ''
+  noteEditId: '',
+  selected: new Set()
 };
 
 function dailyEsc(v) {
@@ -335,6 +336,10 @@ function renderOnerDaily() {
   const last = dailyLastWatched();
   const notes = dailyReadNotes();
   const noteCount = dailyNoteCount();
+  const isAdmin = typeof canEditContent === 'function' && canEditContent();
+  const rowIdSet = new Set(dailyState.rows.map(r => String(r.id)));
+  dailyState.selected.forEach(id => { if (!rowIdSet.has(String(id))) dailyState.selected.delete(id); });
+  const categories = Array.from(new Set(['ONER小日常'].concat(dailyState.rows.map(r => String(r.category || 'ONER小日常').trim()).filter(Boolean))));
   const lastRow = last && dailyState.rows.find(r => String(r.id) === String(last.id));
   const yearChips = [`<button type="button" class="daily-year-chip${dailyState.year === 'all' ? ' is-active' : ''}" onclick="setOnerDailyYear('all')">全部年份 (${dailyState.rows.length})</button>`]
     .concat(years.map(([year, count]) => `<button type="button" class="daily-year-chip${dailyState.year === year ? ' is-active' : ''}" onclick="setOnerDailyYear('${year}')">${year} (${count})</button>`))
@@ -359,22 +364,33 @@ function renderOnerDaily() {
       ${lastRow ? `<button type="button" class="daily-resume" onclick="resumeOnerDaily('${dailyEsc(lastRow.id)}')">⏯️ 上次看到：${dailyEsc(lastRow.episodeDate || '日期待补')} ${dailyEsc(lastRow.title)}（点击继续）</button>` : ''}
       ${dailyState.invalid.size ? `<p class="text-[11px] text-rose-500">⚠️ 有 ${dailyState.invalid.size} 条视频疑似失效，已标红。</p>` : ''}
     </div>
-    <div class="daily-grid">
+    ${isAdmin ? `<div class="daily-batch-bar">
+      <button type="button" id="daily-select-all" class="tour-action-btn tour-action-btn--mini" onclick="selectAllOnerDailyRows()">☑️ 全选当前列表</button>
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="clearOnerDailySelection()">取消全选</button>
+      <span id="daily-selected-count" class="text-[11px] font-semibold text-slate-600">已选 ${dailyState.selected.size} 条</span>
+      <select id="daily-batch-category" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px]">
+        ${categories.map(cat => `<option value="${dailyEsc(cat)}">${dailyEsc(cat)}</option>`).join('')}
+      </select>
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="moveSelectedOnerDailyCategory()">📂 批量移动到分类</button>
+      <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteSelectedOnerDailyRows()">🗑️ 批量删除选中</button>
+    </div>` : ''}
+    <div class="daily-list">
       ${dailyState.loading && !dailyState.rows.length ? `<div class="text-xs text-slate-400 py-6 text-center">⏳ 正在加载小日常…</div>` : ''}
       ${!dailyState.loading && !rows.length ? `<div class="text-xs text-slate-400 py-6 text-center">这个筛选下还没有视频，换个年份或关键词试试～</div>` : ''}
       ${rows.map(row => {
         const watched = Boolean(watch[String(row.id)]);
         const noteContent = String((notes[String(row.id)] || {}).content || '').trim();
         const invalid = dailyState.invalid.has(String(row.id));
-        return `<article class="daily-card${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}" data-daily-id="${dailyEsc(row.id)}">
-          <div class="daily-card-head">
+        const selected = dailyState.selected.has(String(row.id));
+        return `<article class="daily-row${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}" data-daily-id="${dailyEsc(row.id)}">
+          ${isAdmin ? `<input type="checkbox" class="daily-row-check" data-daily-select="${dailyEsc(row.id)}"${selected ? ' checked' : ''} onchange="toggleOnerDailySelection('${dailyEsc(row.id)}', this.checked)" aria-label="选择这条物料" />` : ''}
+          <div class="daily-row-main">
             <span class="daily-date">📅 ${dailyEsc(row.episodeDate || '日期待补')}</span>
-            ${watched ? '<span class="daily-watched">✓ 已看过</span>' : ''}
+            <h3 class="daily-title">${dailyEsc(row.title)}</h3>
           </div>
-          <h3 class="daily-title">${dailyEsc(row.title)}</h3>
-          <div class="daily-card-actions">
-            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 打开 B 站 App 观看</button>
-            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 当页小窗预览</button>
+          <div class="daily-row-actions">
+            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 B站App</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 小窗预览</button>
             <button type="button" id="daily-watch-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${watched ? '✅ 已看过' : '⬜ 标记已看'}</button>
             <button type="button" id="daily-note-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(row.id)}')">📝 ${noteContent ? '已记笔记' : '笔记'}</button>
           </div>
@@ -406,6 +422,76 @@ function toggleOnerDailySort() {
   dailyState.sort = dailyState.sort === 'desc' ? 'asc' : 'desc';
   renderOnerDaily();
 }
+
+function dailyUpdateSelectionUI() {
+  const count = dailyState.selected.size;
+  const countEl = document.getElementById('daily-selected-count');
+  if (countEl) countEl.textContent = `已选 ${count} 条`;
+  document.querySelectorAll('[data-daily-id]').forEach(article => {
+    article.classList.toggle('is-selected', dailyState.selected.has(String(article.getAttribute('data-daily-id'))));
+  });
+  const visible = dailyFilteredRows();
+  const allSelected = visible.length > 0 && visible.every(row => dailyState.selected.has(String(row.id)));
+  const allBtn = document.getElementById('daily-select-all');
+  if (allBtn) allBtn.classList.toggle('is-active', allSelected);
+}
+
+function toggleOnerDailySelection(id, checked) {
+  const key = String(id);
+  if (checked) dailyState.selected.add(key);
+  else dailyState.selected.delete(key);
+  dailyUpdateSelectionUI();
+}
+
+function selectAllOnerDailyRows() {
+  dailyState.selected = new Set(dailyFilteredRows().map(row => String(row.id)));
+  renderOnerDaily();
+}
+
+function clearOnerDailySelection() {
+  dailyState.selected.clear();
+  renderOnerDaily();
+}
+
+async function moveSelectedOnerDailyCategory() {
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  const ids = Array.from(dailyState.selected);
+  if (!ids.length) return alert('请先勾选要移动的物料');
+  const select = document.getElementById('daily-batch-category');
+  const category = String(select ? select.value : '').trim();
+  if (!category) return alert('请选择目标分类');
+  if (!confirm(`确认把选中的 ${ids.length} 条物料移动到「${category}」？`)) return;
+  dailySetImportStatus(`正在移动 ${ids.length} 条到「${category}」…`);
+  try {
+    await adminApi('updateOnerDailyCategory', { ids, category });
+    dailyState.selected.clear();
+    await loadOnerDaily(true);
+    dailySetImportStatus(`已移动 ${ids.length} 条到「${category}」`, 'ok');
+  } catch (e) {
+    dailySetImportStatus(`批量移动失败：${e && e.message ? e.message : '未知错误'}`, 'error');
+  }
+}
+
+async function deleteSelectedOnerDailyRows() {
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  const ids = Array.from(dailyState.selected);
+  if (!ids.length) return alert('请先勾选要删除的物料');
+  if (!confirm(`确认删除选中的 ${ids.length} 条物料？删除后不可恢复。`)) return;
+  dailySetImportStatus(`正在删除 ${ids.length} 条…`);
+  try {
+    await adminApi('deleteOnerDailyBatch', { ids });
+    dailyState.selected.clear();
+    await loadOnerDaily(true);
+    dailySetImportStatus(`已删除 ${ids.length} 条物料`, 'ok');
+  } catch (e) {
+    dailySetImportStatus(`批量删除失败：${e && e.message ? e.message : '未知错误'}`, 'error');
+  }
+}
+window.toggleOnerDailySelection = toggleOnerDailySelection;
+window.selectAllOnerDailyRows = selectAllOnerDailyRows;
+window.clearOnerDailySelection = clearOnerDailySelection;
+window.moveSelectedOnerDailyCategory = moveSelectedOnerDailyCategory;
+window.deleteSelectedOnerDailyRows = deleteSelectedOnerDailyRows;
 
 function dailyRowById(id) {
   return dailyState.rows.find(r => String(r.id) === String(id));
