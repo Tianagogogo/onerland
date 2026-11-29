@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261130_5700" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261130_5800" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_5700" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_5800" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_5700" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_5800" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -65,7 +65,7 @@
           <div class="flex items-center gap-1.5 flex-wrap">
             <button type="button" class="almanac-entry-pill" onclick="openAlmanacModal('almanac')">📅 今日黄历</button>
             <button type="button" class="almanac-entry-pill" onclick="openOracleModal('answer')">🔮 答案之书 / 抽签</button>
-            <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()">🎒 卡册与周边</button>
+            <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()">🎒 卡册与账本</button>
             <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
             <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
             <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
@@ -335,18 +335,24 @@
       <div id="oracle-body" class="almanac-body oracle-body"></div>
     </div>
   </div>
-  <!-- 🎒 卡册与周边（纯本地盘点） -->
+  <!-- 🎒 卡册与账本（纯本地盘点） -->
   <div id="collection-modal" class="collection-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="collection-title" onclick="if(event.target===this)closeCollectionModal()">
     <div class="collection-dialog" onclick="event.stopPropagation()">
       <div class="collection-head">
         <div>
-          <div class="collection-kicker">LOCAL COLLECTION BINDER</div>
-          <h3 id="collection-title">🎒 卡册与周边</h3>
-          <p>0 服务器存储 · 图片自动压缩 · 仅保存在当前浏览器</p>
+          <div class="collection-kicker">LOCAL COLLECTION &amp; LEDGER</div>
+          <h3 id="collection-title">🎒 卡册与账本</h3>
+          <p>0 服务器存储 · 卡册与流水自动联动 · 仅保存在当前浏览器</p>
         </div>
-        <button type="button" class="collection-close" onclick="closeCollectionModal()" aria-label="关闭卡册">×</button>
+        <button type="button" class="collection-close" onclick="closeCollectionModal()" aria-label="关闭卡册与账本">×</button>
       </div>
 
+      <div class="collection-tabs" role="tablist" aria-label="卡册与账本切换">
+        <button type="button" id="collection-tab-binder" class="collection-tab is-active" role="tab" aria-selected="true" aria-controls="collection-pane">🃏 卡册与周边</button>
+        <button type="button" id="collection-tab-ledger" class="collection-tab" role="tab" aria-selected="false" aria-controls="ledger-pane">💰 追星总账本</button>
+      </div>
+
+      <div id="collection-pane" class="collection-pane" role="tabpanel" aria-labelledby="collection-tab-binder">
       <div class="collection-stats" aria-label="盘点统计">
         <div><span>已拥有总件数</span><strong id="collection-stat-owned">0</strong></div>
         <div><span>求收缺物</span><strong id="collection-stat-wanted">0</strong></div>
@@ -381,7 +387,7 @@
         </div>
         <div class="collection-toolbar-actions">
           <button type="button" class="collection-primary-btn" onclick="openCollectionEditor()">＋ 新增条目</button>
-          <button type="button" id="collection-export-btn">📤 导出备份</button>
+          <button type="button" id="collection-export-btn">📤 导出完整 JSON</button>
           <button type="button" id="collection-import-btn">📥 导入恢复</button>
           <input type="file" id="collection-import-input" accept=".json,application/json" hidden>
         </div>
@@ -398,6 +404,60 @@
           <button type="button" id="collection-generate-btn" class="collection-primary-btn">🖼️ 生成九宫格盘点图</button>
           <button type="button" id="collection-copy-btn">📋 复制文字清单</button>
         </div>
+      </div>
+      </div>
+
+      <div id="ledger-pane" class="ledger-pane hidden" role="tabpanel" aria-labelledby="collection-tab-ledger">
+        <div class="ledger-stats" aria-label="追星账本汇总">
+          <div><span id="ledger-stat-year-label">本年度支出</span><strong id="ledger-stat-year">¥0</strong></div>
+          <div><span>累计总支出</span><strong id="ledger-stat-expense">¥0</strong></div>
+          <div><span>累计回血收入</span><strong id="ledger-stat-income">¥0</strong></div>
+          <div><span>真实净投入</span><strong id="ledger-stat-net">¥0</strong></div>
+          <div><span>观看场次均摊成本</span><strong id="ledger-stat-average">¥0</strong><small id="ledger-stat-ticket-count">0 场门票</small></div>
+        </div>
+
+        <div class="ledger-toolbar">
+          <div class="ledger-filters">
+            <select id="ledger-filter-year" aria-label="按年份筛选流水"><option value="all">全部年份</option></select>
+            <select id="ledger-filter-month" aria-label="按月份筛选流水">
+              <option value="all">全部月份</option>
+              <option value="1">1 月</option><option value="2">2 月</option><option value="3">3 月</option>
+              <option value="4">4 月</option><option value="5">5 月</option><option value="6">6 月</option>
+              <option value="7">7 月</option><option value="8">8 月</option><option value="9">9 月</option>
+              <option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option>
+            </select>
+          </div>
+          <div class="ledger-actions">
+            <button type="button" id="ledger-add-toggle" class="collection-primary-btn">＋ 记一笔</button>
+            <button type="button" id="ledger-export-btn">📤 导出完整 JSON</button>
+            <button type="button" id="ledger-import-btn">📥 导入恢复</button>
+            <input type="file" id="ledger-import-input" accept=".json,application/json" hidden>
+          </div>
+        </div>
+
+        <form id="ledger-form" class="ledger-form hidden" onsubmit="submitLedgerEntry(event)">
+          <div class="ledger-form-grid">
+            <label><span>分类</span><select id="ledger-category">
+              <option value="ticket">🎟️ 演出门票</option>
+              <option value="travel">✈️ 机酒交通</option>
+              <option value="support">💡 应援定制</option>
+              <option value="other">📦 周边/其他</option>
+              <option value="resale">💸 转票/回血收入</option>
+            </select></label>
+            <label><span>金额 ¥</span><input id="ledger-amount" type="number" min="0.01" step="0.01" placeholder="0" required></label>
+            <label><span>日期</span><input id="ledger-date" type="date" required></label>
+            <label class="is-wide"><span>关联演出 / 备注</span><input id="ledger-note" type="text" maxlength="120" placeholder="如：ONER 巡演上海站 / 代抢手续费"></label>
+          </div>
+          <div class="ledger-form-actions">
+            <span>门票记录会自动计入场均成本</span>
+            <button type="button" id="ledger-cancel">取消</button>
+            <button type="submit" class="collection-primary-btn">保存这笔</button>
+          </div>
+        </form>
+
+        <div id="ledger-bars" class="ledger-bars" aria-live="polite"></div>
+        <div id="ledger-list" class="ledger-list" aria-live="polite"></div>
+        <div class="ledger-footnote"><span>卡册买入与已售出回血自动同步 · 手动流水可删除 · 0 服务器</span><span id="ledger-filter-summary"></span></div>
       </div>
     </div>
   </div>
@@ -946,31 +1006,31 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261130_5700"></script>
-  <script src="./js/poster-local.js?v=20261130_5700"></script>
-  <script src="./js/store.js?v=20261130_5700"></script>
-  <script src="./js/weather.js?v=20261130_5700"></script>
-  <script src="./js/home-ui.js?v=20261130_5700"></script>
-  <script src="./js/shows-ui.js?v=20261130_5700"></script>
-  <script src="./js/daily-ui.js?v=20261130_5700"></script>
+  <script src="./js/config.js?v=20261130_5800"></script>
+  <script src="./js/poster-local.js?v=20261130_5800"></script>
+  <script src="./js/store.js?v=20261130_5800"></script>
+  <script src="./js/weather.js?v=20261130_5800"></script>
+  <script src="./js/home-ui.js?v=20261130_5800"></script>
+  <script src="./js/shows-ui.js?v=20261130_5800"></script>
+  <script src="./js/daily-ui.js?v=20261130_5800"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261130_5700"></script>
-  <script src="./js/oracle-ui.js?v=20261130_5700"></script>
-  <script src="./js/woodfish-ui.js?v=20261130_5700"></script>
-  <script src="./js/collection-ui.js?v=20261130_5700"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261130_5700"></script>
-  <script src="./js/parser.js?v=20261130_5700"></script>
-  <script src="./js/china-map-data.js?v=20261130_5700"></script>
-  <script src="./js/footprint-ui.js?v=20261130_5700"></script>
-  <script src="./js/admin-ui.js?v=20261130_5700"></script>
-  <script src="./js/auth-ui.js?v=20261130_5700"></script>
-  <script src="./js/travel-helper.js?v=20261130_5700"></script>
-  <script src="./js/chant-ui.js?v=20261130_5700"></script>
-  <script src="./js/brand-ui.js?v=20261130_5700"></script>
-  <script src="./js/fandom-sync.js?v=20261130_5700"></script>
-  <script src="./js/feedback-ui.js?v=20261130_5700"></script>
-  <script src="./js/install-hint.js?v=20261130_5700"></script>
-  <script src="./js/onboarding-ui.js?v=20261130_5700"></script>
+  <script src="./js/almanac-ui.js?v=20261130_5800"></script>
+  <script src="./js/oracle-ui.js?v=20261130_5800"></script>
+  <script src="./js/woodfish-ui.js?v=20261130_5800"></script>
+  <script src="./js/collection-ui.js?v=20261130_5800"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261130_5800"></script>
+  <script src="./js/parser.js?v=20261130_5800"></script>
+  <script src="./js/china-map-data.js?v=20261130_5800"></script>
+  <script src="./js/footprint-ui.js?v=20261130_5800"></script>
+  <script src="./js/admin-ui.js?v=20261130_5800"></script>
+  <script src="./js/auth-ui.js?v=20261130_5800"></script>
+  <script src="./js/travel-helper.js?v=20261130_5800"></script>
+  <script src="./js/chant-ui.js?v=20261130_5800"></script>
+  <script src="./js/brand-ui.js?v=20261130_5800"></script>
+  <script src="./js/fandom-sync.js?v=20261130_5800"></script>
+  <script src="./js/feedback-ui.js?v=20261130_5800"></script>
+  <script src="./js/install-hint.js?v=20261130_5800"></script>
+  <script src="./js/onboarding-ui.js?v=20261130_5800"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

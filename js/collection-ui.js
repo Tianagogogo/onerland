@@ -1,5 +1,6 @@
 (function () {
   const STORAGE_KEY = 'onerland_collection_v1';
+  const LEDGER_KEY = 'onerland_ledger_v1';
   const CATEGORIES = [
     { id: 'card', label: '🃏 小卡', short: '小卡', icon: '🃏' },
     { id: 'doll', label: '🧸 棉花娃', short: '棉花娃', icon: '🧸' },
@@ -19,9 +20,17 @@
     { id: 'selling', label: '🔄 待出回血', short: '待出' },
     { id: 'sold', label: '❌ 已售出', short: '已售出' }
   ];
+  const LEDGER_CATEGORIES = [
+    { id: 'ticket', label: '🎟️ 演出门票', type: 'expense', color: '#DD0514' },
+    { id: 'travel', label: '✈️ 机酒交通', type: 'expense', color: '#32B5E1' },
+    { id: 'support', label: '💡 应援定制', type: 'expense', color: '#9C73EF' },
+    { id: 'other', label: '📦 周边/其他', type: 'expense', color: '#64748B' },
+    { id: 'resale', label: '💸 转票/回血收入', type: 'income', color: '#10B981' }
+  ];
   const CAT_MAP = Object.fromEntries(CATEGORIES.map(item => [item.id, item]));
   const MEMBER_MAP = Object.fromEntries(MEMBERS.map(item => [item.id, item]));
   const STATUS_MAP = Object.fromEntries(STATUSES.map(item => [item.id, item]));
+  const LEDGER_CAT_MAP = Object.fromEntries(LEDGER_CATEGORIES.map(item => [item.id, item]));
 
   const state = {
     data: { version: 1, items: [], meta: { exportTitle: '', exportContact: '' }, updatedAt: 0 },
@@ -30,7 +39,12 @@
     pendingImage: '',
     imageBusy: false,
     imageToken: 0,
-    lastCanvasDataUrl: ''
+    lastCanvasDataUrl: '',
+    activeTab: 'binder'
+  };
+  const ledgerState = {
+    data: { version: 1, entries: [], updatedAt: 0 },
+    filters: { year: 'all', month: 'all' }
   };
 
   const $ = id => document.getElementById(id);
@@ -143,6 +157,155 @@
       if (showError !== false) toast('本地空间不足，建议先导出备份或删除部分带图片的条目', true);
       return false;
     }
+  }
+
+  function dateFromTimestamp(value) {
+    const d = new Date(num(value, Date.now()));
+    if (Number.isNaN(d.getTime())) return todayKey();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function normalizeDateKey(value) {
+    const key = String(value || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return todayKey();
+    const parsed = new Date(`${key}T12:00:00`);
+    return Number.isNaN(parsed.getTime()) ? todayKey() : key;
+  }
+
+  function normalizeLedgerEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const category = LEDGER_CAT_MAP[raw.category] ? raw.category : 'other';
+    const type = category === 'resale' || raw.type === 'income' ? 'income' : 'expense';
+    const amount = Math.min(99999999, Math.max(0, num(raw.amount, 0)));
+    const date = normalizeDateKey(raw.date);
+    const createdAt = int(raw.createdAt, 1, 9999999999999, Date.now());
+    const updatedAt = int(raw.updatedAt, 1, 9999999999999, createdAt);
+    const id = String(raw.id || `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    return {
+      id: id || `l${Date.now().toString(36)}`,
+      category,
+      type,
+      amount,
+      date,
+      note: String(raw.note || '').trim().slice(0, 120),
+      createdAt,
+      updatedAt
+    };
+  }
+
+  function loadLedgerData() {
+    try {
+      const raw = window.localStorage.getItem(LEDGER_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.entries)) return;
+      ledgerState.data.entries = parsed.entries.map(normalizeLedgerEntry).filter(Boolean);
+      ledgerState.data.updatedAt = int(parsed.updatedAt, 1, 9999999999999, Date.now());
+    } catch (e) {
+      console.warn('账本数据读取失败', e);
+    }
+  }
+
+  function saveLedgerData(showError) {
+    ledgerState.data.version = 1;
+    ledgerState.data.updatedAt = Date.now();
+    try {
+      window.localStorage.setItem(LEDGER_KEY, JSON.stringify(ledgerState.data));
+      return true;
+    } catch (e) {
+      if (showError !== false) toast('本地空间不足，账本保存失败，建议先导出备份', true);
+      return false;
+    }
+  }
+
+  function collectionLedgerEntries() {
+    const entries = [];
+    state.data.items.forEach(item => {
+      if (!item || item.status === 'wanted') return;
+      const acquired = Math.max(0, item.acquiredQty || item.qty || 0);
+      if (item.buyPrice > 0 && acquired > 0) {
+        entries.push({
+          id: `col-buy-${item.id}`,
+          category: 'other',
+          type: 'expense',
+          amount: item.buyPrice * acquired,
+          date: dateFromTimestamp(item.createdAt),
+          note: `卡册买入 · ${item.name} ×${acquired}`,
+          createdAt: item.createdAt || Date.now(),
+          updatedAt: item.updatedAt || item.createdAt || Date.now(),
+          source: 'collection',
+          sourceLabel: '卡册联动',
+          itemId: item.id,
+          locked: true
+        });
+      }
+      const sold = Math.max(0, item.soldQty || 0);
+      if (item.sellPrice > 0 && sold > 0) {
+        entries.push({
+          id: `col-sold-${item.id}`,
+          category: 'other',
+          type: 'income',
+          amount: item.sellPrice * sold,
+          date: dateFromTimestamp(item.updatedAt),
+          note: `卡册回血 · ${item.name} ×${sold}`,
+          createdAt: item.updatedAt || item.createdAt || Date.now(),
+          updatedAt: item.updatedAt || item.createdAt || Date.now(),
+          source: 'collection',
+          sourceLabel: '卡册联动',
+          itemId: item.id,
+          locked: true
+        });
+      }
+    });
+    return entries;
+  }
+
+  function manualLedgerEntries() {
+    return ledgerState.data.entries.map(entry => ({
+      ...entry,
+      source: 'manual',
+      sourceLabel: '手动记账',
+      locked: false
+    }));
+  }
+
+  function combinedLedgerEntries() {
+    return manualLedgerEntries().concat(collectionLedgerEntries());
+  }
+
+  function ledgerFilteredEntries() {
+    const year = ledgerState.filters.year;
+    const month = ledgerState.filters.month;
+    return combinedLedgerEntries()
+      .filter(entry => year === 'all' || entry.date.slice(0, 4) === year)
+      .filter(entry => month === 'all' || entry.date.slice(5, 7) === String(month).padStart(2, '0'))
+      .slice()
+      .sort((a, b) => {
+        if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+  }
+
+  function ledgerTotals(entries) {
+    let expense = 0;
+    let income = 0;
+    entries.forEach(entry => {
+      if (entry.type === 'income') income += entry.amount;
+      else expense += entry.amount;
+    });
+    return { expense, income, net: expense - income };
+  }
+
+  function ledgerCategoryLabel(entry) {
+    if (entry.source === 'collection') return entry.type === 'income' ? '🎒 卡册回血' : '📦 卡册买入';
+    const category = LEDGER_CAT_MAP[entry.category] || LEDGER_CAT_MAP.other;
+    return category.label;
+  }
+
+  function ledgerCategoryColor(entry) {
+    if (entry.source === 'collection') return entry.type === 'income' ? '#D97706' : '#64748B';
+    const category = LEDGER_CAT_MAP[entry.category] || LEDGER_CAT_MAP.other;
+    return category.color;
   }
 
   function memberColor(item) {
@@ -276,20 +439,230 @@
     if (contact) contact.value = state.data.meta.exportContact || '';
   }
 
+  function renderLedgerStats() {
+    const set = (id, value) => { const node = $(id); if (node) node.textContent = value; };
+    const allEntries = combinedLedgerEntries();
+    const allTotals = ledgerTotals(allEntries);
+    const currentYear = String(new Date().getFullYear());
+    const selectedYear = ledgerState.filters.year === 'all' ? currentYear : ledgerState.filters.year;
+    const annualTotals = ledgerTotals(allEntries.filter(entry => entry.date.slice(0, 4) === selectedYear));
+    const ticketCount = allEntries.filter(entry => entry.source === 'manual' && entry.category === 'ticket' && entry.type === 'expense').length;
+    set('ledger-stat-year-label', `${selectedYear} 年支出`);
+    set('ledger-stat-year', yuan(annualTotals.expense));
+    set('ledger-stat-expense', yuan(allTotals.expense));
+    set('ledger-stat-income', yuan(allTotals.income));
+    set('ledger-stat-net', yuan(allTotals.net));
+    set('ledger-stat-average', ticketCount ? yuan(allTotals.expense / ticketCount) : '¥0');
+    set('ledger-stat-ticket-count', `${ticketCount} 场门票`);
+  }
+
+  function renderLedgerBars(entries) {
+    const bars = $('ledger-bars');
+    if (!bars) return;
+    const expenseEntries = entries.filter(entry => entry.type === 'expense');
+    const total = expenseEntries.reduce((sum, entry) => sum + entry.amount, 0);
+    const rows = LEDGER_CATEGORIES.filter(category => category.type === 'expense').map(category => {
+      const amount = expenseEntries.filter(entry => entry.category === category.id).reduce((sum, entry) => sum + entry.amount, 0);
+      const percent = total > 0 ? Math.round((amount / total) * 100) : 0;
+      return `<div class="ledger-bar-row">
+        <span class="ledger-bar-label">${esc(category.label)}</span>
+        <div class="ledger-bar-track"><i style="width:${percent}%;background:${category.color}"></i></div>
+        <b>${yuan(amount)} · ${percent}%</b>
+      </div>`;
+    }).join('');
+    bars.innerHTML = `<div class="ledger-section-head"><span>分类支出占比</span><small>当前筛选 ${expenseEntries.length} 笔支出</small></div>
+      ${total > 0 ? rows : '<div class="ledger-empty-line">当前筛选暂无支出，卡册买入会自动归入「周边/其他」。</div>'}`;
+  }
+
+  function renderLedgerList(entries) {
+    const list = $('ledger-list');
+    if (!list) return;
+    const totals = ledgerTotals(entries);
+    if (!entries.length) {
+      const hasAny = combinedLedgerEntries().length > 0;
+      list.innerHTML = `<div class="ledger-empty">
+        <div class="ledger-empty-icon">${hasAny ? '🔎' : '💰'}</div>
+        <h4>${hasAny ? '当前筛选没有流水' : '账本还是空的'}</h4>
+        <p>${hasAny ? '换一个年份或月份看看，卡册联动流水也会按日期筛选。' : '在卡册录入买入或售出后会自动生成流水，也可以手动记录门票、机酒和应援开销。'}</p>
+        <button type="button" data-ledger-action="${hasAny ? 'reset' : 'add'}">${hasAny ? '清除筛选' : '＋ 记第一笔'}</button>
+      </div>`;
+      return;
+    }
+    const rows = entries.map(entry => {
+      const color = ledgerCategoryColor(entry);
+      const amount = `${entry.type === 'income' ? '+' : '-'}${yuan(entry.amount)}`;
+      const action = entry.locked
+        ? '<span class="ledger-lock" title="来自卡册，请到卡册中修改">🔒</span>'
+        : `<button type="button" class="ledger-delete" data-ledger-action="delete" data-id="${esc(entry.id)}" aria-label="删除这笔流水">×</button>`;
+      return `<article class="ledger-row is-${entry.type}">
+        <i class="ledger-row-dot" style="background:${color}"></i>
+        <div class="ledger-row-main">
+          <div class="ledger-row-title"><b>${esc(ledgerCategoryLabel(entry))}</b><span class="ledger-source ${entry.source === 'collection' ? 'is-collection' : ''}">${esc(entry.sourceLabel)}</span></div>
+          <p>${esc(entry.date)}${entry.note ? ` · ${esc(entry.note)}` : ''}</p>
+        </div>
+        <strong class="ledger-row-amount">${amount}</strong>
+        ${action}
+      </article>`;
+    }).join('');
+    list.innerHTML = `<div class="ledger-section-head"><span>账本流水</span><small>${entries.length} 笔 · 支出 ${yuan(totals.expense)} · 回血 ${yuan(totals.income)}</small></div>${rows}`;
+  }
+
+  function renderLedger() {
+    const list = $('ledger-list');
+    if (!list) return;
+    const entries = ledgerFilteredEntries();
+    renderLedgerStats();
+    renderLedgerBars(entries);
+    renderLedgerList(entries);
+    const summary = $('ledger-filter-summary');
+    if (summary) {
+      const totals = ledgerTotals(entries);
+      const period = ledgerState.filters.year === 'all' ? '全部年份' : `${ledgerState.filters.year} 年`;
+      const month = ledgerState.filters.month === 'all' ? '' : ` ${ledgerState.filters.month} 月`;
+      summary.textContent = `${period}${month} · ${entries.length} 笔 · 支出 ${yuan(totals.expense)} · 回血 ${yuan(totals.income)}`;
+    }
+  }
+
+  function syncLedgerFilters() {
+    const yearSelect = $('ledger-filter-year');
+    const monthSelect = $('ledger-filter-month');
+    const currentYear = String(new Date().getFullYear());
+    const years = Array.from(new Set(combinedLedgerEntries().map(entry => entry.date.slice(0, 4)).concat(currentYear)))
+      .filter(year => /^\d{4}$/.test(year))
+      .sort((a, b) => b.localeCompare(a));
+    if (ledgerState.filters.year !== 'all' && !years.includes(ledgerState.filters.year)) ledgerState.filters.year = 'all';
+    if (ledgerState.filters.month !== 'all' && !/^(?:[1-9]|1[0-2])$/.test(ledgerState.filters.month)) ledgerState.filters.month = 'all';
+    if (yearSelect) {
+      yearSelect.innerHTML = '<option value="all">全部年份</option>' + years.map(year => `<option value="${year}">${year} 年</option>`).join('');
+      yearSelect.value = ledgerState.filters.year;
+    }
+    if (monthSelect) monthSelect.value = ledgerState.filters.month;
+  }
+
+  function applyCollectionTab() {
+    const isLedger = state.activeTab === 'ledger';
+    const binderBtn = $('collection-tab-binder');
+    const ledgerBtn = $('collection-tab-ledger');
+    const binderPane = $('collection-pane');
+    const ledgerPane = $('ledger-pane');
+    if (binderBtn) {
+      binderBtn.classList.toggle('is-active', !isLedger);
+      binderBtn.setAttribute('aria-selected', String(!isLedger));
+    }
+    if (ledgerBtn) {
+      ledgerBtn.classList.toggle('is-active', isLedger);
+      ledgerBtn.setAttribute('aria-selected', String(isLedger));
+    }
+    if (binderPane) binderPane.classList.toggle('hidden', isLedger);
+    if (ledgerPane) ledgerPane.classList.toggle('hidden', !isLedger);
+  }
+
+  function switchCollectionTab(tab) {
+    state.activeTab = tab === 'ledger' ? 'ledger' : 'binder';
+    applyCollectionTab();
+    if (state.activeTab === 'ledger') {
+      syncLedgerFilters();
+      renderLedger();
+    } else {
+      renderStats();
+      renderGrid();
+    }
+  }
+
+  function openLedgerForm() {
+    const panel = $('ledger-form');
+    if (!panel) return;
+    panel.classList.remove('hidden');
+    const date = $('ledger-date');
+    if (date && !date.value) date.value = todayKey();
+    const toggle = $('ledger-add-toggle');
+    if (toggle) toggle.textContent = '收起记账';
+    const amount = $('ledger-amount');
+    if (amount) window.setTimeout(() => amount.focus(), 20);
+  }
+
+  function closeLedgerForm(reset) {
+    const panel = $('ledger-form');
+    if (panel) {
+      panel.classList.add('hidden');
+      if (reset && panel.reset) panel.reset();
+    }
+    const toggle = $('ledger-add-toggle');
+    if (toggle) toggle.textContent = '＋ 记一笔';
+  }
+
+  function submitLedgerEntry(event) {
+    event.preventDefault();
+    const category = LEDGER_CAT_MAP[$('ledger-category') && $('ledger-category').value] ? $('ledger-category').value : 'other';
+    const amount = Math.min(99999999, Math.max(0, num($('ledger-amount') && $('ledger-amount').value, 0)));
+    if (!(amount > 0)) {
+      toast('请填写大于 0 的金额', true);
+      const input = $('ledger-amount');
+      if (input) input.focus();
+      return;
+    }
+    const date = normalizeDateKey($('ledger-date') && $('ledger-date').value);
+    const note = String($('ledger-note') && $('ledger-note').value || '').trim().slice(0, 120);
+    const now = Date.now();
+    ledgerState.data.entries.push({
+      id: `l${now.toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+      category,
+      type: category === 'resale' ? 'income' : 'expense',
+      amount,
+      date,
+      note,
+      createdAt: now,
+      updatedAt: now
+    });
+    saveLedgerData();
+    closeLedgerForm(true);
+    syncLedgerFilters();
+    renderLedger();
+    toast(category === 'resale' ? '回血收入已记账' : '这笔开销已记账');
+  }
+
+  function deleteLedgerEntry(id) {
+    const entry = ledgerState.data.entries.find(item => item.id === id);
+    if (!entry) return;
+    if (!window.confirm('确认删除这笔手动流水？此操作不可撤销。')) return;
+    ledgerState.data.entries = ledgerState.data.entries.filter(item => item.id !== id);
+    saveLedgerData();
+    syncLedgerFilters();
+    renderLedger();
+    toast('流水已删除');
+  }
+
+  function handleLedgerListClick(event) {
+    const target = event.target && event.target.closest ? event.target.closest('[data-ledger-action]') : null;
+    if (!target) return;
+    const action = target.dataset.ledgerAction;
+    if (action === 'add') return openLedgerForm();
+    if (action === 'delete') return deleteLedgerEntry(target.dataset.id);
+    if (action === 'reset') {
+      ledgerState.filters = { year: 'all', month: 'all' };
+      syncLedgerFilters();
+      renderLedger();
+    }
+  }
+
   function renderAll() {
     renderStats();
     renderGrid();
+    renderLedger();
   }
 
   function openCollectionModal() {
     syncFilterControls();
     syncExportFields();
+    syncLedgerFilters();
     renderAll();
+    applyCollectionTab();
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
   }
 
   function closeCollectionModal() {
+    closeLedgerForm(true);
     modal.classList.add('hidden');
     modal.setAttribute('aria-hidden', 'true');
   }
@@ -522,9 +895,17 @@
   }
 
   function exportBackup() {
-    const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
-    downloadBlob(blob, `ONERLAND卡册备份_${todayKey()}.json`);
-    toast('备份 JSON 已导出');
+    syncMetaFromInputs();
+    const payload = {
+      format: 'onerland-local-backup',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      collection: state.data,
+      ledger: ledgerState.data
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    downloadBlob(blob, `ONERLAND卡册与账本完整备份_${todayKey()}.json`);
+    toast('卡册与账本完整 JSON 已导出');
   }
 
   function readTextFile(file) {
@@ -541,18 +922,29 @@
     try {
       const text = await readTextFile(file);
       const parsed = JSON.parse(text);
-      if (!parsed || !Array.isArray(parsed.items)) throw new Error('不是有效的卡册备份文件');
-      const items = parsed.items.map(normalizeItem).filter(Boolean);
-      if (!window.confirm(`导入将覆盖当前盘点箱，共 ${items.length} 条记录。确认继续？`)) return;
+      const collectionPayload = parsed && parsed.collection && Array.isArray(parsed.collection.items)
+        ? parsed.collection
+        : (parsed && Array.isArray(parsed.items) ? parsed : null);
+      if (!collectionPayload) throw new Error('不是有效的卡册与账本备份文件');
+      const items = collectionPayload.items.map(normalizeItem).filter(Boolean);
+      const ledgerPayload = parsed && parsed.ledger && Array.isArray(parsed.ledger.entries) ? parsed.ledger : null;
+      const entries = ledgerPayload ? ledgerPayload.entries.map(normalizeLedgerEntry).filter(Boolean) : null;
+      const ledgerNote = entries ? `账本 ${entries.length} 笔流水` : '账本保持现状';
+      if (!window.confirm(`导入将覆盖当前卡册（${items.length} 条）和${ledgerNote}。确认继续？`)) return;
       state.data.items = items;
       state.data.meta = {
-        exportTitle: String(parsed.meta && parsed.meta.exportTitle || '').slice(0, 80),
-        exportContact: String(parsed.meta && parsed.meta.exportContact || '').slice(0, 80)
+        exportTitle: String(collectionPayload.meta && collectionPayload.meta.exportTitle || '').slice(0, 80),
+        exportContact: String(collectionPayload.meta && collectionPayload.meta.exportContact || '').slice(0, 80)
       };
+      if (entries) {
+        ledgerState.data.entries = entries;
+        saveLedgerData();
+      }
       saveData();
       syncExportFields();
+      syncLedgerFilters();
       renderAll();
-      toast('备份已恢复');
+      toast('卡册与账本备份已恢复');
     } catch (e) {
       toast(e.message || '导入失败，请检查 JSON 文件', true);
     }
@@ -991,9 +1383,53 @@
     };
     if (exportTitle) exportTitle.addEventListener('change', saveMeta);
     if (exportContact) exportContact.addEventListener('change', saveMeta);
+
+    const binderTab = $('collection-tab-binder');
+    const ledgerTab = $('collection-tab-ledger');
+    if (binderTab) binderTab.addEventListener('click', () => switchCollectionTab('binder'));
+    if (ledgerTab) ledgerTab.addEventListener('click', () => switchCollectionTab('ledger'));
+
+    const ledgerYear = $('ledger-filter-year');
+    const ledgerMonth = $('ledger-filter-month');
+    if (ledgerYear) ledgerYear.addEventListener('change', () => {
+      ledgerState.filters.year = ledgerYear.value || 'all';
+      renderLedger();
+    });
+    if (ledgerMonth) ledgerMonth.addEventListener('change', () => {
+      ledgerState.filters.month = ledgerMonth.value || 'all';
+      renderLedger();
+    });
+
+    const ledgerList = $('ledger-list');
+    if (ledgerList) ledgerList.addEventListener('click', handleLedgerListClick);
+
+    const addToggle = $('ledger-add-toggle');
+    const ledgerForm = $('ledger-form');
+    if (addToggle && ledgerForm) {
+      addToggle.addEventListener('click', () => {
+        if (ledgerForm.classList.contains('hidden')) openLedgerForm();
+        else closeLedgerForm(true);
+      });
+    }
+    const ledgerCancel = $('ledger-cancel');
+    if (ledgerCancel) ledgerCancel.addEventListener('click', () => closeLedgerForm(true));
+
+    const ledgerExport = $('ledger-export-btn');
+    if (ledgerExport) ledgerExport.addEventListener('click', exportBackup);
+    const ledgerImportBtn = $('ledger-import-btn');
+    const ledgerImportInput = $('ledger-import-input');
+    if (ledgerImportBtn && ledgerImportInput) {
+      ledgerImportBtn.addEventListener('click', () => ledgerImportInput.click());
+      ledgerImportInput.addEventListener('change', () => {
+        const file = ledgerImportInput.files && ledgerImportInput.files[0];
+        ledgerImportInput.value = '';
+        if (file) importBackup(file);
+      });
+    }
   }
 
   loadData();
+  loadLedgerData();
   bind();
   window.openCollectionModal = openCollectionModal;
   window.closeCollectionModal = closeCollectionModal;
@@ -1005,4 +1441,6 @@
   window.closeCollectionPreview = closeCollectionPreview;
   window.generateCollectionCanvas = generateCollectionCanvas;
   window.copyCollectionText = copyCollectionText;
+  window.switchCollectionTab = switchCollectionTab;
+  window.submitLedgerEntry = submitLedgerEntry;
 })();
