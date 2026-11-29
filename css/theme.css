@@ -8143,9 +8143,9 @@ body.feature-modal-open { overflow: hidden; }
 
 /* ================= 档案页 / 首页微时间轴：计划前往 + 足迹统一胶囊 ================= */
 .plan-chip.tour-record-pill {
-  height: 30px !important;
-  min-height: 30px !important;
-  max-height: 30px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: 32px !important;
   padding: 0 12px !important;
   font-size: 12px !important;
   line-height: 1 !important;
@@ -8307,5 +8307,56 @@ body.feature-modal-open { overflow: hidden; }
     flex: 0 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+
+/* ================= 📱 档案及巡演卡：手机端操作胶囊统一 ================= */
+@media (max-width: 640px) {
+  .card-venue-quick-pair {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  .card-venue-quick-pair .tour-action-btn {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 10px !important;
+    border-radius: 999px !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+  .showtime-pill {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 12px !important;
+    font-size: 12px !important;
+    border-radius: 999px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    line-height: 1 !important;
+    box-sizing: border-box !important;
+  }
+  .show-card .countdown-glass:not(.space-y-1) {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-height: 36px !important;
+    padding: 6px 12px !important;
+    box-sizing: border-box !important;
+  }
+  .show-card .countdown-glass:not(.space-y-1) > span {
+    display: inline-flex !important;
+    align-items: center !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
   }
 }
