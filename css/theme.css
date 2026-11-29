@@ -3133,6 +3133,32 @@ body.phd-open { overflow: hidden; }
   }
 }
 
+/* ================= 🎪 系列专题档案弹窗：海报锁 3:4、顶栏可换行 ================= */
+#series-modal-body .series-poster-box {
+  width: 84px;
+  height: 112px;
+  flex: 0 0 84px;
+  align-self: flex-start;
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: auto;
+}
+#series-modal-body .series-poster-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#series-modal-body .series-card-top {
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+}
+#series-modal-body .series-card-top-actions {
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
 /* ================= 演出卡片统一顶栏：艺人标签左 / 计划+足迹右 / 标题另起一行 ================= */
 .show-card-top-row,
 .series-card-top {

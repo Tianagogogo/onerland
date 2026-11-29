@@ -1460,7 +1460,8 @@ function openSeriesModal(themeKey) {
       status: '待开演', title: u.city || u.title, date: u.show_date, cloudId: u.cloudId, venue: u.venue,
       posterUrl: u.posterUrl, posterVersions: u.posterVersions || [], archivePosters: u.archivePosters || [],
       rescheduleHistoryText: u.rescheduleHistoryText || '', artist: u.artist,
-      canceled: typeof isTourCancelled === 'function' && isTourCancelled(u)
+      canceled: typeof isTourCancelled === 'function' && isTourCancelled(u),
+      postponed: typeof isShowPostponed === 'function' && isShowPostponed(u)
     }));
   const past = sourceRecords
     .filter(({ item, isArchive }) => (isArchive || ended(item)) && matchFn(item, isArchive))
@@ -1468,7 +1469,8 @@ function openSeriesModal(themeKey) {
       status: '已落幕', title: p.title || p.city, date: p.showDate || p.show_date, showTime: p.showTime,
       cloudId: p.cloudId, venue: p.venue, posterUrl: p.posterUrl, posterVersions: p.posterVersions || [],
       archivePosters: p.archivePosters || [], rescheduleHistoryText: p.rescheduleHistoryText || '', artist: p.artist,
-      canceled: typeof isTourCancelled === 'function' && isTourCancelled(p)
+      canceled: typeof isTourCancelled === 'function' && isTourCancelled(p),
+      postponed: typeof isShowPostponed === 'function' && isShowPostponed(p)
     }));
   const stops = [...upcoming, ...past].sort(compareShowChronology);
 
@@ -1480,7 +1482,7 @@ function openSeriesModal(themeKey) {
         const safeTitle = String(s.title || '').replace(/['"<>]/g, '');
         return `
           <div class="p-3 rounded-xl bg-white border border-slate-200 flex gap-3 text-xs">
-            <div class="w-16 poster-square-box tour-poster-wrap shrink-0${s.canceled ? ' is-cancelled' : ''}">
+            <div class="series-poster-box poster-square-box tour-poster-wrap shrink-0${s.canceled ? ' is-cancelled' : ''}">
               ${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl) ? `<img src="${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl)}" alt="${safeTitle}" data-cap="${safeTitle} · 海报" ${(typeof posterAttrsFor === 'function' ? posterAttrsFor(s, s.posterUrl, stops.indexOf(s)) : posterImgAttrs(s.posterUrl, stops.indexOf(s)))} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap)" class="cursor-zoom-in" />` : `<div class="w-full h-full flex items-center justify-center text-[10px] text-slate-400">ONER</div>`}
               ${s.canceled ? '<span class="poster-cancelled-stamp">已取消</span>' : ''}
             </div>
@@ -1495,7 +1497,11 @@ function openSeriesModal(themeKey) {
                 return `<div class="series-card-top">
                   <span class="text-[10px] px-1.5 py-0.5 rounded text-white font-semibold shrink-0" style="background:${(ARTIST_COLORS[s.artist] || ARTIST_COLORS['ONER']).bg}">${String(s.artist || 'ONER')}</span>
                   <div class="series-card-top-actions">
-                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${s.status}</span>
+                    ${s.canceled
+                      ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`
+                      : (s.postponed
+                        ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
+                        : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${s.status}</span>`)}
                     <button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${s.date}', '${String(s.venue || '').replace(/['"<>]/g, '')}', '${String(s.artist || 'ONER').replace(/['"<>]/g, '')}')" class="plan-chip footprint-chip ${saved ? 'is-active' : ''}">${saved ? '✓ 已点亮' : '+ 足迹'}</button>
                     ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(s, safeTitle, 'plan-chip') : ''}
                   </div>
