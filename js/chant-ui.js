@@ -10,6 +10,38 @@
 
 const CHANT_TABLE = 'fan_chants';
 const CHANT_LIST_CACHE_KEY = 'chant:list';
+const CHANT_OFFLINE_KEY = 'onerland_chant_offline_v1';
+
+function chantOfflineRead() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CHANT_OFFLINE_KEY) || 'null');
+    return parsed && Array.isArray(parsed.rows) ? parsed : null;
+  } catch (e) { return null; }
+}
+
+function chantOfflineHint() {
+  const el = document.getElementById('chant-offline-hint');
+  const data = chantOfflineRead();
+  if (el) el.textContent = data && data.savedAt
+    ? `已离线缓存 ${data.rows.length} 首 · ${new Date(data.savedAt).toLocaleString()}`
+    : '用于场馆断网时应急读取';
+}
+
+function saveChantsForOffline() {
+  const rows = chantRemoteSongs.length ? chantRemoteSongs : getChantSongs();
+  if (!rows.length) {
+    if (typeof toastError === 'function') toastError('当前没有可缓存的应援词');
+    return;
+  }
+  try {
+    localStorage.setItem(CHANT_OFFLINE_KEY, JSON.stringify({ savedAt: Date.now(), rows }));
+    chantOfflineHint();
+    if (typeof showToast === 'function') showToast(`⚡ 已离线保存 ${rows.length} 首应援词`);
+  } catch (e) {
+    if (typeof toastError === 'function') toastError('本机存储空间不足，离线保存失败');
+  }
+}
+window.saveChantsForOffline = saveChantsForOffline;
 const CHANT_LOCAL_KEY = 'onerland_fan_chants_v1';
 const CHANT_ALBUM_TAG_KEY = 'onerland_chant_album_tags_v1';
 const CHANT_ALBUM_TAG_PRESETS = ['过敏', '舞会', '恶浪', '镜象马戏团', 'ONER', '单曲 / 舞台'];
@@ -411,10 +443,17 @@ async function loadChantSongs(force) {
     if (remote.ok) publicDataCacheWrite(CHANT_LIST_CACHE_KEY, remote.rows);
     chantState.loading = false;
     if (!remote.ok) {
-      chantState.error = `云端应援词库读取失败：${remote.error || '未知错误'}。当前只显示本机草稿，其他设备与访客看不到云端数据。`;
+      const offline = chantOfflineRead();
+      if (offline && offline.rows.length) {
+        chantRemoteSongs = offline.rows.map(normalizeChantRecord);
+        chantState.error = `云端应援词库读取失败，已自动切换到本机离线副本（${offline.rows.length} 首 · ${new Date(offline.savedAt).toLocaleString()}）。`;
+      } else {
+        chantState.error = `云端应援词库读取失败：${remote.error || '未知错误'}。当前只显示本机草稿，其他设备与访客看不到云端数据。`;
+      }
       if (typeof toastError === 'function') toastError(chantState.error, 5200);
     }
     renderChantPage();
+    chantOfflineHint();
     return getChantSongs();
   })();
   return chantLoadPromise;
@@ -812,6 +851,7 @@ function renderChantPage() {
 
   const toolbar = document.getElementById('chant-admin-toolbar');
   if (toolbar) toolbar.innerHTML = chantToolbarHtml();
+  chantOfflineHint();
 
   const syncStatus = document.getElementById('chant-sync-status');
   if (syncStatus) {

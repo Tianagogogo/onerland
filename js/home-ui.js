@@ -639,6 +639,7 @@ function renderUpcomingMiniTimeline() {
                   ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
                   : ''}
                 <button type="button" onclick="openHomeTimelineDetail(${idx})" class="tour-action-btn tl-detail-btn">📄 详情</button>
+                <button type="button" class="tour-action-btn tl-detail-btn" data-checklist-id="${String(item.cloudId || ('home-' + idx)).replace(/"/g, '&quot;')}" data-checklist-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openShowChecklist(this.dataset.checklistId, this.dataset.checklistTitle)">🎒 看演清单</button>
                 ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
               </div>
             </div>

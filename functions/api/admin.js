@@ -28,6 +28,8 @@ const ALLOWED_ACTIONS = new Set([
   'createBrand',
   'updateBrand',
   'deleteBrand',
+  'createOnerDaily',
+  'deleteOnerDaily',
 ]);
 
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -232,6 +234,26 @@ function sanitizeChantPayload(payload) {
 }
 
 const BRAND_CATEGORIES = new Set(['ONER全员', '岳岳', '木子洋', '灵超']);
+
+// 📺 ONER 小日常：只允许轻量字段，绝不接收 base64 图片
+function sanitizeOnerDailyPayload(payload) {
+  const p = payload || {};
+  const title = String(p.title || '').trim().slice(0, 200);
+  const bvid = String(p.bvid || '').match(/BV[0-9A-Za-z]{10}/);
+  const episodeDate = String(p.episode_date || '').trim().slice(0, 10);
+  if (!title || !bvid) return null;
+  if (episodeDate && !/^\d{4}-\d{2}-\d{2}$/.test(episodeDate)) return null;
+  return {
+    category: String(p.category || 'ONER小日常').trim().slice(0, 40) || 'ONER小日常',
+    title,
+    bvid: bvid[0],
+    page_num: Math.max(1, Number(p.page_num || 1) || 1),
+    start_sec: Math.max(0, Number(p.start_sec || 0) || 0),
+    episode_date: episodeDate || null,
+    episode_note: String(p.episode_note || '').trim().slice(0, 120) || null,
+    sort_order: Number(p.sort_order || 0) || 0,
+  };
+}
 
 function sanitizeBrandPayload(payload) {
   const p = payload || {};
@@ -613,6 +635,21 @@ export async function onRequest(context) {
     case 'deleteBrand':
       if (!id) return json({ error: 'missing id' }, 400);
       url = `${env.SUPABASE_URL}/rest/v1/brand_endorsements?id=eq.${encodeURIComponent(id)}`;
+      method = 'DELETE';
+      data = undefined;
+      break;
+
+    // 📺 ONER 小日常合集（匿名只读，写操作仅管理员）
+    case 'createOnerDaily':
+      url = `${env.SUPABASE_URL}/rest/v1/oner_daily_videos`;
+      method = 'POST';
+      data = sanitizeOnerDailyPayload(payload);
+      if (!data) return json({ error: 'invalid oner daily payload' }, 400);
+      break;
+
+    case 'deleteOnerDaily':
+      if (!id) return json({ error: 'missing id' }, 400);
+      url = `${env.SUPABASE_URL}/rest/v1/oner_daily_videos?id=eq.${encodeURIComponent(id)}`;
       method = 'DELETE';
       data = undefined;
       break;

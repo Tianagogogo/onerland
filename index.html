@@ -6,11 +6,11 @@
   <title>ONERLAND · 时光典藏与观演实用工具站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261128_multi_video_ts" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261128_2232" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_multi_video_ts" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_2232" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_multi_video_ts" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_2232" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -40,6 +40,7 @@
         <button type="button" id="top-tab-home" onclick="switchMainTab('home')" class="nav-pill nav-pill-active transition">🏠 首页</button>
         <button type="button" id="top-tab-shows" onclick="switchMainTab('shows')" class="nav-pill transition">🏛️ 档案</button>
         <button type="button" id="top-tab-chant" onclick="switchMainTab('chant')" class="nav-pill transition">📣 应援</button>
+        <button type="button" id="top-tab-daily" onclick="switchMainTab('daily')" class="nav-pill transition">📺 小日常</button>
         <button type="button" id="top-tab-footprint" onclick="switchMainTab('footprint')" class="nav-pill transition">🎫 足迹</button>
       </nav>
 
@@ -138,14 +139,17 @@
     </section>
 
     <div id="chant-page-home">
-    <section id="view-chant-page" class="hidden space-y-4">
-      <div id="chant-list-view" class="space-y-4">
+    <section id="view-chant-page" class="hidden space-y-4">      <div id="chant-list-view" class="space-y-4">
         <div class="flex items-center justify-between flex-wrap gap-2 chant-page-head">
           <div class="flex items-baseline gap-2 flex-wrap">
             <h2 class="text-base font-bold text-slate-900">📣 应援词典</h2>
             <span class="text-[11px] text-slate-400">进场前速查 · 应援口令与跟喊节奏</span>
           </div>
           <span class="text-[11px] text-slate-400">熟练度标记仅保存在本机</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="saveChantsForOffline()">⚡ 离线保存全部应援词</button>
+          <span id="chant-offline-hint" class="text-[10px] text-slate-400">用于场馆断网时应急读取</span>
         </div>
         <div id="chant-admin-toolbar"></div>
         <div id="chant-sync-status" class="hidden"></div>
@@ -154,6 +158,10 @@
       </div>
       <div id="chant-detail-view" class="hidden"></div>
       <div id="chant-editor-view" class="hidden"></div>
+    </section>
+
+    <section id="view-daily-page" class="hidden space-y-5">
+      <div id="oner-daily-root"></div>
     </section>
     </div>
 
@@ -174,6 +182,7 @@
     <button type="button" id="bottom-tab-home" onclick="switchMainTab('home')" class="nav-pill nav-pill-active w-full">🏠 首页</button>
     <button type="button" id="bottom-tab-shows" onclick="switchMainTab('shows')" class="nav-pill w-full">🏛️ 档案</button>
     <button type="button" id="bottom-tab-chant" onclick="switchMainTab('chant')" class="nav-pill w-full">📣 应援</button>
+    <button type="button" id="bottom-tab-daily" onclick="switchMainTab('daily')" class="nav-pill w-full">📺 日常</button>
     <button type="button" id="bottom-tab-footprint" onclick="switchMainTab('footprint')" class="nav-pill w-full">🎫 足迹</button>
     </div>
   </nav>
@@ -385,6 +394,25 @@
           </div>
           <div id="adm-ocr-status" class="hidden text-[11px] text-slate-600 font-medium"></div>
           <div id="adm-poster-shrink-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed"></div>
+          <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+            <div class="font-bold text-slate-800">📺 导入 B 站小日常合集</div>
+            <input id="daily-collection-url" type="text" placeholder="B站合集链接（含 mid 与 season_id，可留空改用下方文本）" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
+            <textarea id="daily-import-text" rows="3" placeholder="批量文本：一行一条，格式「标题 | B站链接」；链接可带 ?p=3&t=135" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-[11px]"></textarea>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="importOnerDailyCollection()">🔗 解析合集链接</button>
+              <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="importOnerDailyText()">📥 导入粘贴文本</button>
+              <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="scanOnerDailyIssues()">🧹 检测重复/失效视频</button>
+            </div>
+            <div id="daily-import-status" class="text-[11px] text-slate-500"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+            <div class="font-bold text-slate-800">📦 导出全站数据备份（JSON）</div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="exportOnerlandBackup(false)">轻量结构备份（不含图片，秒级下载）</button>
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="exportOnerlandBackup(true)">全量含图备份</button>
+            </div>
+            <p class="text-[10.5px] text-slate-400">优先复用内存与本地缓存，不额外拉取 Supabase 图片。</p>
+          </div>
           <div id="adm-ocr-batch-box" class="hidden p-2.5 rounded-lg bg-white border border-slate-200 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="font-bold text-slate-800">批量识别结果预览列表</span>
@@ -577,24 +605,25 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/poster-local.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/store.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/home-ui.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/shows-ui.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/parser.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/china-map-data.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/footprint-ui.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/admin-ui.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/auth-ui.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/travel-helper.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/chant-ui.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/brand-ui.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/fandom-sync.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/feedback-ui.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/install-hint.js?v=20261128_multi_video_ts"></script>
-  <script src="./js/onboarding-ui.js?v=20261128_multi_video_ts"></script>
+  <script src="./js/config.js?v=20261128_2232"></script>
+  <script src="./js/poster-local.js?v=20261128_2232"></script>
+  <script src="./js/store.js?v=20261128_2232"></script>
+  <script src="./js/home-ui.js?v=20261128_2232"></script>
+  <script src="./js/shows-ui.js?v=20261128_2232"></script>
+  <script src="./js/daily-ui.js?v=20261128_2232"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261128_2232"></script>
+  <script src="./js/parser.js?v=20261128_2232"></script>
+  <script src="./js/china-map-data.js?v=20261128_2232"></script>
+  <script src="./js/footprint-ui.js?v=20261128_2232"></script>
+  <script src="./js/admin-ui.js?v=20261128_2232"></script>
+  <script src="./js/auth-ui.js?v=20261128_2232"></script>
+  <script src="./js/travel-helper.js?v=20261128_2232"></script>
+  <script src="./js/chant-ui.js?v=20261128_2232"></script>
+  <script src="./js/brand-ui.js?v=20261128_2232"></script>
+  <script src="./js/fandom-sync.js?v=20261128_2232"></script>
+  <script src="./js/feedback-ui.js?v=20261128_2232"></script>
+  <script src="./js/install-hint.js?v=20261128_2232"></script>
+  <script src="./js/onboarding-ui.js?v=20261128_2232"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

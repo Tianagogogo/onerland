@@ -6540,3 +6540,45 @@ body.feature-modal-open { overflow: hidden; }
 }
 .chant-video-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .chant-video-tools .chant-video-time { max-width: 260px; }
+
+/* ================= 📺 ONER 小日常合集 ================= */
+.daily-hero {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 16px 18px; border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255,255,255,.92), rgba(226,232,240,.72));
+  border: 1px solid rgba(255,255,255,.9);
+  box-shadow: 0 12px 28px rgba(15,23,42,.08), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.daily-filter-bar { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; }
+.daily-year-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.daily-year-chip {
+  padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  border: 1px solid #e2e8f0; background: rgba(255,255,255,.85); color: #475569; cursor: pointer;
+}
+.daily-year-chip.is-active { background: #C8102E; border-color: #C8102E; color: #fff; }
+.daily-tool-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.daily-search {
+  flex: 1; min-width: 180px; padding: 7px 11px; border-radius: 10px;
+  border: 1px solid #cbd5e1; background: #fff; font-size: 12px;
+}
+.daily-resume {
+  text-align: left; padding: 8px 12px; border-radius: 12px; font-size: 11px; font-weight: 600;
+  color: #0f172a; background: rgba(255,255,255,.92); border: 1px dashed #94a3b8; cursor: pointer;
+}
+.daily-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.daily-card {
+  position: relative; padding: 14px; border-radius: 16px; display: flex; flex-direction: column; gap: 6px;
+  background: linear-gradient(150deg, rgba(255,255,255,.96), rgba(241,245,249,.9));
+  border: 1px solid #e2e8f0; box-shadow: 0 8px 20px rgba(15,23,42,.06);
+}
+.daily-card.is-watched { border-color: #86efac; }
+.daily-card.is-invalid { border-color: #fda4af; background: linear-gradient(150deg,#fff1f2,#ffe4e6); }
+.daily-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.daily-date { font-size: 11px; color: #64748b; font-weight: 600; }
+.daily-watched { font-size: 10px; color: #15803d; background: #dcfce7; border-radius: 999px; padding: 2px 7px; font-weight: 700; }
+.daily-title { font-size: 14px; font-weight: 700; color: #0f172a; line-height: 1.35; }
+.daily-note { font-size: 11px; color: #b45309; background: #fffbeb; border-radius: 6px; padding: 2px 6px; display: inline-block; }
+.daily-card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.daily-preview { margin-top: 6px; border-top: 1px dashed #cbd5e1; padding-top: 8px; }
+.daily-preview-head, .daily-preview-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: #475569; margin: 4px 0; }
+.daily-preview iframe { border-radius: 10px; background: #0f172a; display: block; }

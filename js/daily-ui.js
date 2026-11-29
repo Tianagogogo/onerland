@@ -1,0 +1,573 @@
+/* ================= 📺 ONER 小日常合集 =================
+   轻量 B 站视频索引：只存 bvid / 分P / 起始秒 / 日期 / 备注，前端 10 分钟本地缓存，零图片 Egress。 */
+const ONER_DAILY_TABLE = 'oner_daily_videos';
+const ONER_DAILY_CACHE_KEY = 'onerland_oner_daily_cache_v1';
+const ONER_DAILY_CACHE_TTL = 10 * 60 * 1000;
+const ONER_DAILY_WATCH_KEY = 'onerland_oner_daily_watch_v1';
+const ONER_DAILY_LAST_KEY = 'onerland_oner_daily_last_v1';
+
+const dailyState = {
+  rows: [],
+  year: 'all',
+  sort: 'desc',
+  query: '',
+  loading: false,
+  invalid: new Set(),
+  previewId: ''
+};
+
+function dailyEsc(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function dailyReadCache() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ONER_DAILY_CACHE_KEY) || 'null');
+    if (parsed && Array.isArray(parsed.rows) && Date.now() - Number(parsed.at || 0) < ONER_DAILY_CACHE_TTL) return parsed;
+  } catch (e) { /* ignore */ }
+  return null;
+}
+
+function dailyWriteCache(rows) {
+  try { localStorage.setItem(ONER_DAILY_CACHE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch (e) { /* ignore */ }
+}
+
+function dailyNormalizeRow(row) {
+  const title = String(row.title || '').trim();
+  let episodeDate = String(row.episode_date || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(episodeDate)) {
+    const m = title.match(/(20\d{2})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/);
+    episodeDate = m ? `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : '';
+  }
+  return {
+    id: row.id,
+    category: row.category || 'ONER小日常',
+    title,
+    bvid: String(row.bvid || '').match(/BV[0-9A-Za-z]{10}/)?.[0] || '',
+    pageNum: Math.max(1, Number(row.page_num || 1) || 1),
+    startSec: Math.max(0, Number(row.start_sec || 0) || 0),
+    episodeDate,
+    episodeNote: String(row.episode_note || '').trim(),
+    sortOrder: Number(row.sort_order || 0) || 0,
+    createdAt: row.created_at || ''
+  };
+}
+
+async function loadOnerDaily(force) {
+  if (!force) {
+    const cached = dailyReadCache();
+    if (cached) {
+      dailyState.rows = cached.rows.map(dailyNormalizeRow);
+      renderOnerDaily();
+      return;
+    }
+  }
+  dailyState.loading = true;
+  renderOnerDaily();
+  try {
+    if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) throw new Error('未配置数据库');
+    const url = `${SUPABASE_URL}/rest/v1/${ONER_DAILY_TABLE}?select=id,category,title,bvid,page_num,start_sec,episode_date,episode_note,sort_order,created_at&order=episode_date.desc.nullslast,id.desc`;
+    const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    dailyState.rows = (Array.isArray(rows) ? rows : []).map(dailyNormalizeRow);
+    dailyWriteCache(rows);
+  } catch (e) {
+    console.warn('加载 ONER 小日常失败:', e);
+    const cached = dailyReadCache();
+    dailyState.rows = cached ? cached.rows.map(dailyNormalizeRow) : [];
+  } finally {
+    dailyState.loading = false;
+    renderOnerDaily();
+  }
+}
+
+function dailyFilteredRows() {
+  let rows = dailyState.rows.slice();
+  const q = dailyState.query.trim().toLowerCase();
+  if (dailyState.year !== 'all') rows = rows.filter(r => String(r.episodeDate || '').slice(0, 4) === dailyState.year);
+  if (q) rows = rows.filter(r => `${r.title} ${r.episodeNote} ${r.episodeDate}`.toLowerCase().includes(q));
+  rows.sort((a, b) => {
+    const da = a.episodeDate || '0000-00-00';
+    const db = b.episodeDate || '0000-00-00';
+    const diff = da.localeCompare(db);
+    const finalDiff = diff !== 0 ? diff : (Number(a.id) - Number(b.id));
+    return dailyState.sort === 'asc' ? finalDiff : -finalDiff;
+  });
+  return rows;
+}
+
+function dailyYearCounts() {
+  const counts = new Map();
+  dailyState.rows.forEach(r => {
+    const y = String(r.episodeDate || '').slice(0, 4);
+    if (y) counts.set(y, (counts.get(y) || 0) + 1);
+  });
+  return Array.from(counts.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+}
+
+function dailyVideoUrl(row) {
+  return `https://www.bilibili.com/video/${row.bvid}?p=${row.pageNum}&t=${row.startSec}`;
+}
+
+function dailyEmbedUrl(row) {
+  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(row.bvid)}&p=${row.pageNum}&t=${row.startSec}&high_quality=1&danmaku=0&autoplay=0`;
+}
+
+function dailyReadWatch() {
+  try { return JSON.parse(localStorage.getItem(ONER_DAILY_WATCH_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+
+function dailyMarkWatched(id) {
+  const store = dailyReadWatch();
+  store[String(id)] = Date.now();
+  try { localStorage.setItem(ONER_DAILY_WATCH_KEY, JSON.stringify(store)); } catch (e) { /* ignore */ }
+  const row = dailyState.rows.find(r => String(r.id) === String(id));
+  if (row) {
+    try { localStorage.setItem(ONER_DAILY_LAST_KEY, JSON.stringify({ id: row.id, title: row.title, date: row.episodeDate, at: Date.now() })); } catch (e) { /* ignore */ }
+  }
+}
+
+function dailyLastWatched() {
+  try { return JSON.parse(localStorage.getItem(ONER_DAILY_LAST_KEY) || 'null'); } catch (e) { return null; }
+}
+
+function renderOnerDaily() {
+  const host = document.getElementById('oner-daily-root');
+  if (!host) return;
+  const rows = dailyFilteredRows();
+  const years = dailyYearCounts();
+  const watch = dailyReadWatch();
+  const last = dailyLastWatched();
+  const lastRow = last && dailyState.rows.find(r => String(r.id) === String(last.id));
+  const yearChips = [`<button type="button" class="daily-year-chip${dailyState.year === 'all' ? ' is-active' : ''}" onclick="setOnerDailyYear('all')">全部年份 (${dailyState.rows.length})</button>`]
+    .concat(years.map(([year, count]) => `<button type="button" class="daily-year-chip${dailyState.year === year ? ' is-active' : ''}" onclick="setOnerDailyYear('${year}')">${year} (${count})</button>`))
+    .join('');
+
+  host.innerHTML = `
+    <div class="daily-hero">
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">📺 ONER 小日常合集</h2>
+        <p class="text-[11px] text-slate-500 mt-1">按年份汇总全部小日常 · 点击即看 · 观看进度只存本机</p>
+      </div>
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="loadOnerDaily(true)">🔄 刷新合集</button>
+    </div>
+    <div class="daily-filter-bar">
+      <div class="daily-year-row">${yearChips}</div>
+      <div class="daily-tool-row">
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
+        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 期数备注 / 日期" oninput="setOnerDailyQuery(this.value)" class="daily-search" />
+      </div>
+      ${lastRow ? `<button type="button" class="daily-resume" onclick="resumeOnerDaily('${dailyEsc(lastRow.id)}')">⏯️ 上次看到：${dailyEsc(lastRow.episodeDate || '日期待补')} ${dailyEsc(lastRow.title)}（点击继续）</button>` : ''}
+      ${dailyState.invalid.size ? `<p class="text-[11px] text-rose-500">⚠️ 有 ${dailyState.invalid.size} 条视频疑似失效，已标红。</p>` : ''}
+    </div>
+    <div class="daily-grid">
+      ${dailyState.loading && !dailyState.rows.length ? `<div class="text-xs text-slate-400 py-6 text-center">⏳ 正在加载小日常…</div>` : ''}
+      ${!dailyState.loading && !rows.length ? `<div class="text-xs text-slate-400 py-6 text-center">这个筛选下还没有视频，换个年份或关键词试试～</div>` : ''}
+      ${rows.map(row => {
+        const watched = Boolean(watch[String(row.id)]);
+        const invalid = dailyState.invalid.has(String(row.id));
+        return `<article class="daily-card${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}" data-daily-id="${dailyEsc(row.id)}">
+          <div class="daily-card-head">
+            <span class="daily-date">📅 ${dailyEsc(row.episodeDate || '日期待补')}</span>
+            ${watched ? '<span class="daily-watched">✓ 已看过</span>' : ''}
+          </div>
+          <h3 class="daily-title">${dailyEsc(row.title)}</h3>
+          ${row.episodeNote ? `<p class="daily-note">🎤 ${dailyEsc(row.episodeNote)}</p>` : ''}
+          <div class="daily-card-actions">
+            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 打开 B 站 App 观看</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 当页小窗预览</button>
+          </div>
+          <div class="daily-preview" id="daily-preview-${dailyEsc(row.id)}" hidden></div>
+        </article>`;
+      }).join('')}
+    </div>`;
+}
+
+function setOnerDailyYear(year) {
+  dailyState.year = String(year || 'all');
+  renderOnerDaily();
+}
+
+function setOnerDailyQuery(q) {
+  dailyState.query = String(q || '');
+  const active = document.activeElement;
+  const pos = active && active.id === 'oner-daily-search' ? active.selectionStart : null;
+  renderOnerDaily();
+  if (pos != null) {
+    const input = document.getElementById('oner-daily-search');
+    if (input) { input.focus(); try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } }
+  }
+}
+
+function toggleOnerDailySort() {
+  dailyState.sort = dailyState.sort === 'desc' ? 'asc' : 'desc';
+  renderOnerDaily();
+}
+
+function dailyRowById(id) {
+  return dailyState.rows.find(r => String(r.id) === String(id));
+}
+
+function openOnerDailyApp(id) {
+  const row = dailyRowById(id);
+  if (!row || !row.bvid) return;
+  dailyMarkWatched(row.id);
+  const fallback = dailyVideoUrl(row);
+  const deep = `bilibili://video/${row.bvid}`;
+  let leaveTimer = null;
+  const onHide = () => {
+    if (leaveTimer) clearTimeout(leaveTimer);
+    document.removeEventListener('visibilitychange', onHide);
+  };
+  document.addEventListener('visibilitychange', onHide);
+  try { window.location.href = deep; } catch (e) { /* ignore */ }
+  leaveTimer = setTimeout(() => {
+    if (document.hidden) return;
+    window.open(fallback, '_blank', 'noopener');
+  }, 1500);
+  renderOnerDaily();
+}
+
+function dailyNextRow(id) {
+  const rows = dailyFilteredRows();
+  const idx = rows.findIndex(r => String(r.id) === String(id));
+  return idx >= 0 && idx < rows.length - 1 ? rows[idx + 1] : null;
+}
+
+function dailyPreviewHtml(row) {
+  return `<div class="daily-preview-head">
+      <span>正在播放：${dailyEsc(row.title)}</span>
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">✕ 收起</button>
+    </div>
+    <iframe src="${dailyEmbedUrl(row)}" width="100%" height="220" frameborder="no" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" title="${dailyEsc(row.title)}"></iframe>
+    <div class="daily-preview-foot">
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="playNextOnerDaily('${dailyEsc(row.id)}')">⏭️ 播放下一期</button>
+    </div>`;
+}
+
+function toggleOnerDailyPreview(id) {
+  const row = dailyRowById(id);
+  const box = document.getElementById(`daily-preview-${id}`);
+  if (!row || !box) return;
+  if (dailyState.previewId === String(id) && !box.hidden) {
+    box.hidden = true;
+    box.innerHTML = '';
+    dailyState.previewId = '';
+    return;
+  }
+  document.querySelectorAll('.daily-preview').forEach(el => { el.hidden = true; el.innerHTML = ''; });
+  dailyState.previewId = String(id);
+  dailyMarkWatched(row.id);
+  renderOnerDaily();
+  const newBox = document.getElementById(`daily-preview-${id}`);
+  if (newBox) {
+    newBox.hidden = false;
+    newBox.innerHTML = dailyPreviewHtml(row);
+    newBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function playNextOnerDaily(id) {
+  const next = dailyNextRow(id);
+  if (!next) {
+    if (typeof showToast === 'function') showToast('已经是当前筛选下的最后一期了');
+    return;
+  }
+  toggleOnerDailyPreview(next.id);
+}
+
+function resumeOnerDaily(id) {
+  const row = dailyRowById(id);
+  if (!row) return;
+  dailyState.year = 'all';
+  dailyState.query = '';
+  renderOnerDaily();
+  toggleOnerDailyPreview(row.id);
+}
+
+// ================= 管理台：B 站合集导入 / 去重检测 =================
+function dailyParseBvid(text) {
+  return String(text || '').match(/BV[0-9A-Za-z]{10}/)?.[0] || '';
+}
+
+function dailyExtractDate(text, fallbackTs) {
+  const m = String(text || '').match(/(20\d{2})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/);
+  if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+  if (fallbackTs) {
+    const d = new Date(Number(fallbackTs) * 1000);
+    if (!Number.isNaN(d.getTime())) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function dailyParsePastedText(text) {
+  return String(text || '')
+    .split(/\r?\n/)
+    .map(line => {
+      const raw = line.trim();
+      if (!raw) return null;
+      let label = raw;
+      let url = raw;
+      const idx = raw.lastIndexOf('|');
+      if (idx > 0) { label = raw.slice(0, idx).trim(); url = raw.slice(idx + 1).trim(); }
+      const bvid = dailyParseBvid(url);
+      if (!bvid) return null;
+      let page = 1;
+      let start = 0;
+      try {
+        const parsed = new URL(url);
+        page = Math.max(1, Number(parsed.searchParams.get('p') || 1) || 1);
+        const t = String(parsed.searchParams.get('t') || '');
+        start = /^\d+$/.test(t) ? Number(t) : (t.split(':').reduce((acc, n) => acc * 60 + Number(n || 0), 0) || 0);
+      } catch (e) { /* ignore */ }
+      return { title: label || `小日常 ${bvid}`, bvid, page_num: page, start_sec: start, episode_date: dailyExtractDate(label), episode_note: (label.match(/第?\s*(\d+)\s*期/) || [])[0] || '' };
+    })
+    .filter(Boolean);
+}
+
+function dailySetImportStatus(text, tone) {
+  const el = document.getElementById('daily-import-status');
+  if (!el) return;
+  el.textContent = String(text || '');
+  el.className = `text-[11px] ${tone === 'error' ? 'text-rose-600' : tone === 'ok' ? 'text-emerald-600' : 'text-slate-500'}`;
+}
+
+async function importOnerDailyText() {
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  const ta = document.getElementById('daily-import-text');
+  const rows = dailyParsePastedText(ta ? ta.value : '');
+  if (!rows.length) return alert('没有识别到有效的「标题 | B站链接」');
+  await dailyInsertRows(rows);
+}
+
+async function dailyInsertRows(rows) {
+  dailySetImportStatus(`正在导入 ${rows.length} 条…`);
+  let ok = 0;
+  const failed = [];
+  const existing = new Set(dailyState.rows.map(r => `${r.bvid}|${r.pageNum}|${r.startSec}`));
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const key = `${row.bvid}|${row.page_num || 1}|${row.start_sec || 0}`;
+    if (existing.has(key)) continue;
+    dailySetImportStatus(`正在导入第 ${i + 1} / ${rows.length} 条…`);
+    try {
+      await adminApi('createOnerDaily', row);
+      existing.add(key);
+      ok += 1;
+    } catch (e) {
+      failed.push(`${row.title}：${e && e.message ? e.message : '导入失败'}`);
+    }
+  }
+  dailySetImportStatus(`完成：新增 ${ok} 条${failed.length ? `，失败 ${failed.length} 条` : ''}`, failed.length ? 'error' : 'ok');
+  await loadOnerDaily(true);
+}
+
+async function importOnerDailyCollection() {
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  const input = document.getElementById('daily-collection-url');
+  const url = String(input ? input.value : '').trim();
+  if (!url) return alert('请填写 B 站合集链接');
+  let mid = '';
+  let seasonId = '';
+  try {
+    const parsed = new URL(url);
+    mid = parsed.searchParams.get('mid') || '';
+    seasonId = parsed.searchParams.get('season_id') || parsed.searchParams.get('sid') || '';
+    const m = parsed.pathname.match(/space\/(\d+)/);
+    if (!mid && m) mid = m[1];
+  } catch (e) { /* ignore */ }
+  if (!mid || !seasonId) {
+    dailySetImportStatus('合集链接需包含 mid 与 season_id；也可直接在下方粘贴「标题 | 链接」批量导入。', 'error');
+    return;
+  }
+  dailySetImportStatus('正在请求 B 站公开合集接口（可能被浏览器 CORS 拦截）…');
+  try {
+    const api = `https://api.bilibili.com/x/polymer/web-space/seasons_archives_list?mid=${encodeURIComponent(mid)}&season_id=${encodeURIComponent(seasonId)}&page_num=1&page_size=100`;
+    const res = await fetch(api, { credentials: 'omit' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const archives = data && data.data && data.data.archives;
+    if (!Array.isArray(archives) || !archives.length) throw new Error('接口未返回合集视频');
+    const rows = archives.map(item => ({
+      title: String(item.title || '').trim(),
+      bvid: dailyParseBvid(item.bvid),
+      page_num: 1,
+      start_sec: 0,
+      episode_date: dailyExtractDate(item.title, item.pubdate),
+      episode_note: ''
+    })).filter(r => r.bvid);
+    await dailyInsertRows(rows);
+  } catch (e) {
+    dailySetImportStatus(`合集接口被浏览器 CORS / 风控拦截：${e && e.message ? e.message : '请求失败'}。请改用下方「标题 | 链接」文本粘贴导入。`, 'error');
+  }
+}
+
+async function scanOnerDailyIssues() {
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (!dailyState.rows.length) return alert('当前没有可检查的视频');
+  const groups = new Map();
+  dailyState.rows.forEach(row => {
+    const key = `${row.bvid}|${row.pageNum}|${row.startSec}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  });
+  const dupIds = [];
+  groups.forEach(list => {
+    list.slice(1).forEach(row => dupIds.push(row.id));
+  });
+  if (dupIds.length && confirm(`发现 ${dupIds.length} 条重复视频，是否删除多余项（保留最早一条）？`)) {
+    for (const id of dupIds) {
+      try { await adminApi('deleteOnerDaily', {}, id); } catch (e) { /* ignore */ }
+    }
+    await loadOnerDaily(true);
+  }
+  dailySetImportStatus('正在串行检查稿件有效性（节流 700ms/条）…');
+  dailyState.invalid = new Set();
+  for (const row of dailyState.rows.slice(0, 60)) {
+    try {
+      const res = await fetch(`https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(row.bvid)}`, { credentials: 'omit' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Number(data.code) !== 0) dailyState.invalid.add(String(row.id));
+      }
+    } catch (e) {
+      dailySetImportStatus('B 站接口被 CORS 拦截，无法自动检查失效稿件；重复项已处理完毕。', 'error');
+      renderOnerDaily();
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 700));
+  }
+  dailySetImportStatus(`检查完成：${dailyState.invalid.size} 条疑似失效`, dailyState.invalid.size ? 'error' : 'ok');
+  renderOnerDaily();
+}
+
+// ================= 📦 全站数据备份 =================
+function exportOnerlandBackup(full) {
+  const data = { local: {}, cached: {} };
+  try {
+    Object.keys(localStorage).forEach(key => {
+      if (key.indexOf('onerland_') === 0) data.local[key] = localStorage.getItem(key);
+    });
+  } catch (e) { /* ignore */ }
+  const strip = row => {
+    if (full || !row || typeof row !== 'object') return row;
+    const copy = { ...row };
+    ['posterUrl', 'seatUrl', 'originalPosterUrl'].forEach(key => { if (key in copy) copy[key] = ''; });
+    ['scheduleImgs', 'viewImgs', 'setlist'].forEach(key => { if (key in copy) copy[key] = []; });
+    return copy;
+  };
+  data.cached.tickets = (AppState.cloudTickets || []).map(strip);
+  data.cached.archives = (AppState.cloudArchives || []).map(strip);
+  data.cached.onerDaily = dailyState.rows;
+  const payload = {
+    app: 'onerland',
+    mode: full ? 'full' : 'lite',
+    exportedAt: new Date().toISOString(),
+    data
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  a.href = url;
+  a.download = `onerland_backup_${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  if (typeof showToast === 'function') showToast(`✅ 已导出${full ? '全量含图' : '轻量结构'}备份`);
+}
+
+// ================= 🎒 线下看演自检清单 =================
+const SHOW_CHECKLIST_DEFAULT = ['身份证件', '充电宝 & 数据线', '官方应援棒/电池', '润喉糖 & 纸巾', '电子票夹核验'];
+const SHOW_CHECKLIST_CUSTOM_KEY = 'onerland_show_checklist_custom_v1';
+const SHOW_CHECKLIST_STATE_KEY = 'onerland_show_checklist_state_v1';
+
+function checklistReadJson(key, fallback) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch (e) { return fallback; }
+}
+
+function checklistCustomItems() {
+  return checklistReadJson(SHOW_CHECKLIST_CUSTOM_KEY, {});
+}
+
+function openShowChecklist(showId, title) {
+  const id = String(showId || 'default');
+  let modal = document.getElementById('show-checklist-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'show-checklist-modal';
+    modal.className = 'fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4';
+    modal.onclick = e => { if (e.target === modal) modal.remove(); };
+    document.body.appendChild(modal);
+  }
+  const custom = checklistCustomItems()[id] || [];
+  const items = SHOW_CHECKLIST_DEFAULT.concat(custom);
+  const state = checklistReadJson(SHOW_CHECKLIST_STATE_KEY, {})[id] || [];
+  modal.innerHTML = `<div class="chronicle-card rounded-2xl max-w-md w-full max-h-[86vh] overflow-y-auto p-5 space-y-3 bg-white" onclick="event.stopPropagation()">
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="font-bold text-sm text-slate-900">🎒 看演清单 · ${dailyEsc(title || '本场演出')}</h3>
+      <button type="button" class="text-slate-400" onclick="document.getElementById('show-checklist-modal').remove()">✕</button>
+    </div>
+    <p class="text-[11px] text-slate-500">勾选状态只保存在本机，按场次分别记忆。</p>
+    <div class="space-y-1.5">
+      ${items.map((item, idx) => `<label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+        <input type="checkbox" ${state.includes(item) ? 'checked' : ''} onchange="toggleShowChecklistItem('${dailyEsc(id)}', ${idx})" />
+        <span>${dailyEsc(item)}</span>
+      </label>`).join('')}
+    </div>
+    <div class="flex gap-2">
+      <input id="show-checklist-new" type="text" maxlength="40" placeholder="追加自定义条目，如：应援手幅" class="flex-1 px-2.5 py-2 rounded-lg border border-slate-300 text-xs" />
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="addShowChecklistItem('${dailyEsc(id)}')">+ 添加</button>
+    </div>
+  </div>`;
+  modal.dataset.showId = id;
+  modal.dataset.showTitle = String(title || '本场演出');
+}
+
+function toggleShowChecklistItem(showId, index) {
+  const id = String(showId || 'default');
+  const custom = checklistCustomItems()[id] || [];
+  const items = SHOW_CHECKLIST_DEFAULT.concat(custom);
+  const item = items[index];
+  if (!item) return;
+  const all = checklistReadJson(SHOW_CHECKLIST_STATE_KEY, {});
+  const list = new Set(all[id] || []);
+  if (list.has(item)) list.delete(item); else list.add(item);
+  all[id] = Array.from(list);
+  try { localStorage.setItem(SHOW_CHECKLIST_STATE_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
+}
+
+function addShowChecklistItem(showId) {
+  const input = document.getElementById('show-checklist-new');
+  const text = String(input ? input.value : '').trim();
+  if (!text) return;
+  const id = String(showId || 'default');
+  const all = checklistCustomItems();
+  all[id] = Array.from(new Set([...(all[id] || []), text]));
+  try { localStorage.setItem(SHOW_CHECKLIST_CUSTOM_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
+  const modal = document.getElementById('show-checklist-modal');
+  const keepTitle = modal ? modal.dataset.showTitle : '';
+  openShowChecklist(id, keepTitle || '本场演出');
+}
+
+window.loadOnerDaily = loadOnerDaily;
+window.renderOnerDaily = renderOnerDaily;
+window.setOnerDailyYear = setOnerDailyYear;
+window.setOnerDailyQuery = setOnerDailyQuery;
+window.toggleOnerDailySort = toggleOnerDailySort;
+window.openOnerDailyApp = openOnerDailyApp;
+window.toggleOnerDailyPreview = toggleOnerDailyPreview;
+window.playNextOnerDaily = playNextOnerDaily;
+window.resumeOnerDaily = resumeOnerDaily;
+window.importOnerDailyText = importOnerDailyText;
+window.importOnerDailyCollection = importOnerDailyCollection;
+window.scanOnerDailyIssues = scanOnerDailyIssues;
+window.exportOnerlandBackup = exportOnerlandBackup;
+window.openShowChecklist = openShowChecklist;
+window.toggleShowChecklistItem = toggleShowChecklistItem;
+window.addShowChecklistItem = addShowChecklistItem;
