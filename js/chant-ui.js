@@ -64,6 +64,7 @@ const CHANT_COLOR_TOKENS = (function () {
   const groupBg = String((c['ONER'] && c['ONER'].bg) || 'linear-gradient(135deg, #DD0514 0%, #8D0D0E 100%)');
   const hexes = groupBg.match(/#[0-9a-f]{6}/gi) || [];
   return {
+    group: (c['ONER'] && c['ONER'].hex) || '#DD0514',
     groupGradient: [hexes[0] || '#DD0514', hexes[1] || hexes[0] || '#8D0D0E'],
     yueyue: (c['岳岳'] && c['岳岳'].hex) || '#9C73EF',
     muziyang: (c['木子洋'] && c['木子洋'].hex) || '#F90092',
@@ -74,6 +75,15 @@ const CHANT_COLOR_TOKENS = (function () {
       member_lingchao: ['灵超鹅', '灵超', 'DIDI', '李英超']
     }
   };
+})();
+
+(function applyChantColorVars() {
+  if (typeof document === 'undefined' || !document.documentElement) return;
+  const root = document.documentElement;
+  root.style.setProperty('--chant-group-color', CHANT_COLOR_TOKENS.group);
+  root.style.setProperty('--chant-yueyue-color', CHANT_COLOR_TOKENS.yueyue);
+  root.style.setProperty('--chant-muziyang-color', CHANT_COLOR_TOKENS.muziyang);
+  root.style.setProperty('--chant-lingchao-color', CHANT_COLOR_TOKENS.lingchao);
 })();
 
 const CHANT_MEMBER_ALIASES = (function () {
@@ -1193,7 +1203,7 @@ function chantCommunityLineHtml(song) {
 
 function chantSegmentHtml(seg) {
   const type = String(seg && seg.type || '');
-  if (/^member_(yueyue|muziyang|lingchao)$/.test(type)) {
+  if (seg && seg.chant && /^member_(yueyue|muziyang|lingchao)$/.test(type)) {
     const key = type.replace('member_', '');
     return `<span class="chant-member chant-member-${key}">${travelEsc(seg.text)}</span>`;
   }
@@ -1913,7 +1923,7 @@ function renderChantDetail(song) {
       <p class="chant-level-hint" id="chant-rating-hint">${travelEsc(chantRatingHintHtml(song))}</p>
       <p class="chant-level-hint chant-community-hint" id="chant-rating-community">${travelEsc(chantCommunityLineHtml(song))}</p>
       ${chantPracticeBarHtml(song)}
-      <div class="chant-detail-legend">红色加粗文字为需要应援部分</div>
+      <div class="chant-detail-legend">红色加粗文字为需要应援部分（成员名字显示个人应援色）</div>
       <div class="chant-lyrics">${chantLinesHtml(song)}</div>
       <div class="chant-detail-actions">
         <button type="button" class="chant-action-btn" onclick="copyChantLyrics('${safeId}')">📋 复制本首应援词</button>
@@ -3167,8 +3177,8 @@ function buildChantLongImages(song) {
   const bodyFont = '450 28px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   const bodyBoldFont = '700 28px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   const singerFont = '700 20px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
-  const legendFont = '500 19px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
-  const fontFor = seg => ((seg && (seg.chant || /^member_/.test(String(seg.type || '')))) ? bodyBoldFont : bodyFont);
+  const legendFont = '700 19px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+  const fontFor = seg => ((seg && seg.chant) ? bodyBoldFont : bodyFont);
   const singerColor = type => {
     const key = String(type || '').replace('member_', '');
     return CHANT_COLOR_TOKENS[key] || CHANT_COLOR_TOKENS.groupGradient[1];
@@ -3324,15 +3334,15 @@ function chantPaintChantImagePage(song, pageBlocks, pageIndex, pageCount, layout
   ctx.fillText(chantAlbumMetaText(song), padX, metaY);
 
   ctx.font = legendFont;
-  const legendText = '红色加粗文字为需要应援部分';
-  const legendW = Math.min(ctx.measureText(legendText).width + 24, 520);
+  const legendText = '红色加粗文字为需要应援部分（成员名字显示个人应援色）';
+  const legendW = Math.min(ctx.measureText(legendText).width + 24, innerW);
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 1;
   chantRoundRect(ctx, padX, legendY - 18, legendW, 30, 8);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#A41F24';
+  ctx.fillStyle = CHANT_COLOR_TOKENS.group;
   ctx.fillText(legendText, padX + 12, legendY + 4);
 
   ctx.font = bodyFont;
@@ -3359,14 +3369,14 @@ function chantPaintChantImagePage(song, pageBlocks, pageIndex, pageCount, layout
       let x = padX;
       const baseline = y + Math.round(bodyLineH * 0.72);
       runs.forEach(run => {
-        const member = /^member_(yueyue|muziyang|lingchao)$/.test(String(run.type || ''));
-        ctx.font = (run.chant || member) ? bodyBoldFont : bodyFont;
+        const member = !!run.chant && /^member_(yueyue|muziyang|lingchao)$/.test(String(run.type || ''));
+        ctx.font = run.chant ? bodyBoldFont : bodyFont;
         const runW = ctx.measureText(run.text).width;
-        if (run.chant) {
-          ctx.fillStyle = '#A41F24';
-        } else if (member) {
+        if (member) {
           const key = String(run.type).replace('member_', '');
-          ctx.fillStyle = CHANT_COLOR_TOKENS[key] || '#1e293b';
+          ctx.fillStyle = CHANT_COLOR_TOKENS[key] || CHANT_COLOR_TOKENS.group;
+        } else if (run.chant) {
+          ctx.fillStyle = CHANT_COLOR_TOKENS.group;
         } else {
           ctx.fillStyle = '#1e293b';
         }
@@ -3537,7 +3547,7 @@ function chantPrintLineHtml(line) {
     if (seg.chant && !opened) { inner += '<span class="chant-print-hl">'; opened = true; }
     else if (!seg.chant && opened) { inner += '</span>'; opened = false; }
     const type = String(seg.type || '');
-    if (/^member_(yueyue|muziyang|lingchao)$/.test(type)) {
+    if (seg.chant && /^member_(yueyue|muziyang|lingchao)$/.test(type)) {
       inner += `<span class="chant-print-member chant-print-member-${type.replace('member_', '')}">${travelEsc(seg.text)}</span>`;
     } else {
       inner += travelEsc(seg.text);
@@ -3563,7 +3573,7 @@ function buildChantPrintRoot(song) {
       <h1 class="chant-print-title">${travelEsc(song.title)}</h1>
       <p class="chant-print-meta">${travelEsc(chantAlbumMetaText(song))}</p>
     </div>
-    <div class="chant-print-legend">红色加粗文字为需要应援部分</div>
+    <div class="chant-print-legend">红色加粗文字为需要应援部分（成员名字显示个人应援色）</div>
     <div class="chant-print-lines">${song.lines.map(chantPrintLineHtml).join('')}</div>
     <div class="chant-print-foot">ONERLAND · ONER时光典藏纪念册 · 本页仅供线下应援学习使用</div>
   `;

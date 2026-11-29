@@ -4870,9 +4870,9 @@ body.feature-modal-open { overflow: hidden; }
   background: linear-gradient(145deg, #ffffff, #f8fafc);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 #ffffff;
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.5;
-  color: #A41F24;
+  color: var(--chant-group-color);
 }
 .chant-lyrics {
   display: flex;
@@ -5037,7 +5037,7 @@ body.feature-modal-open { overflow: hidden; }
     font-size: 10pt;
     font-weight: 700;
     line-height: 1.5;
-    color: #A41F24;
+    color: var(--chant-group-color);
   }
   .chant-print-line {
     margin: 0 0 2.6mm;
@@ -5543,21 +5543,20 @@ body.feature-modal-open { overflow: hidden; }
   background: none;
   -webkit-background-clip: border-box;
   background-clip: border-box;
-  color: #A41F24;
-  -webkit-text-fill-color: #A41F24;
+  color: var(--chant-group-color);
+  -webkit-text-fill-color: var(--chant-group-color);
   font-weight: 700;
   padding: 0;
 }
 .chant-member {
-  font-weight: 800;
+  font-weight: 700;
   background: none;
   -webkit-background-clip: border-box;
   background-clip: border-box;
 }
-.chant-member-yueyue { color: #9C73EF; -webkit-text-fill-color: #9C73EF; }
-.chant-member-muziyang { color: #F90092; -webkit-text-fill-color: #F90092; }
-.chant-member-lingchao { color: #32B5E1; -webkit-text-fill-color: #32B5E1; }
-.chant-hl .chant-member { color: inherit; -webkit-text-fill-color: inherit; font-weight: inherit; }
+.chant-member-yueyue { color: var(--chant-yueyue-color); -webkit-text-fill-color: var(--chant-yueyue-color); }
+.chant-member-muziyang { color: var(--chant-muziyang-color); -webkit-text-fill-color: var(--chant-muziyang-color); }
+.chant-member-lingchao { color: var(--chant-lingchao-color); -webkit-text-fill-color: var(--chant-lingchao-color); }
 
 .chant-import-row {
   display: flex;
@@ -5710,28 +5709,23 @@ body.feature-modal-open { overflow: hidden; }
     background: none !important;
     -webkit-background-clip: border-box !important;
     background-clip: border-box !important;
-    color: #A41F24 !important;
-    -webkit-text-fill-color: #A41F24 !important;
+    color: var(--chant-group-color) !important;
+    -webkit-text-fill-color: var(--chant-group-color) !important;
     font-weight: 700;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-  }
-  .chant-print-hl .chant-print-member {
-    color: inherit !important;
-    -webkit-text-fill-color: inherit !important;
-    font-weight: inherit !important;
   }
   .chant-print-member {
     background: none !important;
     -webkit-background-clip: border-box !important;
     background-clip: border-box !important;
-    font-weight: 800;
+    font-weight: 700;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .chant-print-member-yueyue { color: #9C73EF !important; -webkit-text-fill-color: #9C73EF !important; }
-  .chant-print-member-muziyang { color: #F90092 !important; -webkit-text-fill-color: #F90092 !important; }
-  .chant-print-member-lingchao { color: #32B5E1 !important; -webkit-text-fill-color: #32B5E1 !important; }
+  .chant-print-member-yueyue { color: var(--chant-yueyue-color) !important; -webkit-text-fill-color: var(--chant-yueyue-color) !important; }
+  .chant-print-member-muziyang { color: var(--chant-muziyang-color) !important; -webkit-text-fill-color: var(--chant-muziyang-color) !important; }
+  .chant-print-member-lingchao { color: var(--chant-lingchao-color) !important; -webkit-text-fill-color: var(--chant-lingchao-color) !important; }
 }
 
 @media (max-width: 640px) {
