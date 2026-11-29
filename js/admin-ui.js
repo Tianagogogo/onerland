@@ -696,8 +696,14 @@ async function adminDeleteItem(table, id) {
   if (!canEditContent()) return alert('请先通过授权邮箱登录或管理员密码解锁。');
   if (!confirm('确认删除该条记录？')) return;
   const targetId = String(id == null ? '' : id).trim();
+  const localItem = [...(AppState.cloudTickets || []), ...(AppState.cloudArchives || []), ...(Array.isArray(AppState.shows) ? AppState.shows : [])]
+    .find(x => x && [x.cloudId, x.id].some(v => String(v == null ? '' : v) === targetId));
+  const localMatch = typeof adminDeleteMatch === 'function'
+    ? adminDeleteMatch(localItem && localItem.showDate ? 'archive' : 'ticket', targetId, localItem)
+    : { id: targetId, title: localItem ? (localItem.title || localItem.city || '') : '', date: localItem ? (localItem.showDate || localItem.show_date || '') : '' };
   if (!isCloudTicketId(targetId)) {
-    if (typeof removeTourShowLocalById === 'function') removeTourShowLocalById(targetId);
+    if (typeof removeTourRecordLocally === 'function') removeTourRecordLocally(localMatch);
+    else if (typeof removeTourShowLocalById === 'function') removeTourShowLocalById(targetId);
     else if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(targetId);
     showToast('已删除本地内置重复场次');
     renderAdminTodoQueue();
@@ -714,7 +720,16 @@ async function adminDeleteItem(table, id) {
       if (timeoutId) clearTimeout(timeoutId);
     }
   } catch (e) {
-    alert(`删除失败：${e.message}`);
+    const message = e && e.message ? e.message : '删除失败';
+    if (typeof isAdminDeleteNotFoundError === 'function' && isAdminDeleteNotFoundError(message)) {
+      if (typeof removeTourRecordLocally === 'function') removeTourRecordLocally(localMatch);
+      else if (typeof removeAdminShowRowLocal === 'function') removeAdminShowRowLocal(targetId);
+      showToast('云端已无该记录，已清理本地缓存');
+      await loadTourData(true);
+      renderAdminTodoQueue();
+      return;
+    }
+    alert(`删除失败：${message}`);
     return;
   }
   if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(targetId);
@@ -1605,8 +1620,9 @@ async function deleteEditingShow() {
   }
   const kind = AppState.editingKind === 'archive' ? 'archive' : 'ticket';
   const source = kind === 'archive' ? AppState.cloudArchives : AppState.cloudTickets;
-  const item = source.find(x => String(x.cloudId != null ? x.cloudId : x.id) === id)
-    || (Array.isArray(AppState.shows) ? AppState.shows.find(x => String(x.cloudId != null ? x.cloudId : x.id) === id) : null);
+  const idHit = x => x && [x.cloudId, x.id].some(v => String(v == null ? '' : v) === id);
+  const item = source.find(idHit)
+    || (Array.isArray(AppState.shows) ? AppState.shows.find(idHit) : null);
   const label = kind === 'archive'
     ? `${item?.title || ''} ${item?.showDate || ''}`.trim()
     : `${item?.city || ''} ${item?.show_date || ''}`.trim();

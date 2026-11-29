@@ -1208,7 +1208,10 @@ function buildTourStateFromRows(list) {
         console.warn('loadTourData: 跳过解析失败的记录', row && row.id, rowErr);
       }
     }
-  return { tickets, archives };
+  return {
+    tickets: tickets.filter(item => !isOcrPlaceholderTour(item)),
+    archives: archives.filter(item => !isOcrPlaceholderTour(item))
+  };
 }
 
 // 轻量抓取：不拉 platform（内含 base64 海报，响应体可达数 MB）
@@ -1492,21 +1495,22 @@ function removeLocalTourCacheRows(ids) {
 function removeTourShowLocalById(id) {
   const target = String(id == null ? '' : id).trim();
   if (!target) return false;
-  const hit = [...(AppState.cloudTickets || []), ...(AppState.cloudArchives || [])]
-    .find(x => String(x && (x.cloudId != null ? x.cloudId : x.id)) === target);
-  const ids = [target];
-  if (hit) {
-    if (hit.cloudId != null) ids.push(String(hit.cloudId));
-    if (hit.id != null) ids.push(String(hit.id));
+  const hit = [...(AppState.cloudTickets || []), ...(AppState.cloudArchives || []), ...(Array.isArray(AppState.shows) ? AppState.shows : [])]
+    .find(x => x && [x.cloudId, x.id].some(v => String(v == null ? '' : v) === target));
+  const match = {
+    id: target,
+    title: hit ? (hit.title || hit.city || '') : '',
+    date: hit ? (hit.showDate || hit.show_date || '') : ''
+  };
+  if (typeof removeTourRecordLocally === 'function') removeTourRecordLocally(match);
+  else {
+    rememberDeletedTourId(target);
+    const keep = list => (Array.isArray(list) ? list.filter(x => !x || ![x.cloudId, x.id].some(v => String(v == null ? '' : v) === target)) : list);
+    AppState.cloudTickets = keep(AppState.cloudTickets);
+    AppState.cloudArchives = keep(AppState.cloudArchives);
+    if (Array.isArray(AppState.shows)) AppState.shows = keep(AppState.shows);
+    removeLocalTourCacheRows([target]);
   }
-  ids.forEach(rememberDeletedTourId);
-  const blacklist = new Set(ids);
-  const itemIds = x => [x && x.cloudId, x && x.id].map(v => String(v == null ? '' : v)).filter(Boolean);
-  const keep = list => (Array.isArray(list) ? list.filter(x => !itemIds(x).some(v => blacklist.has(v))) : list);
-  AppState.cloudTickets = keep(AppState.cloudTickets);
-  AppState.cloudArchives = keep(AppState.cloudArchives);
-  if (Array.isArray(AppState.shows)) AppState.shows = keep(AppState.shows);
-  removeLocalTourCacheRows(ids);
   if (typeof renderLoadedTourData === 'function') renderLoadedTourData();
   return true;
 }
@@ -1514,6 +1518,7 @@ function removeTourShowLocalById(id) {
 // 云端已无该 ID 时：按 id 或 title + date 双保险，从内存与本地缓存物理剔除
 function removeTourRecordLocally(match) {
   const m = match && typeof match === 'object' ? match : { id: match };
+  if (typeof removeOCRBatchDraftsByMatch === 'function') removeOCRBatchDraftsByMatch(m);
   const targetId = String(m.id == null ? '' : m.id).trim();
   const targetDate = normalizeShowDateKey(m.date || m.show_date || m.showDate);
   const normText = value => String(value == null ? '' : value)
@@ -1719,6 +1724,19 @@ function pickTransportText(meta, row) {
   return m.transport || m.transport_guide || r.transport || r.transport_guide || '';
 }
 
+function isOcrPlaceholderTour(item) {
+  if (!item) return true;
+  const rawTitle = String(item.title || item.displayTitle || item.name || '').trim();
+  const title = rawTitle || String(item.city || '').trim();
+  const city = String(item.city || '').trim();
+  const venue = String(item.venue || '').trim();
+  const hasPlaceholderVenue = /场馆待补充|场馆待定|待补充场馆/.test(venue);
+  if (/^识别场次$/.test(title) || /^识别场次$/.test(city)) return true;
+  if (!rawTitle && hasPlaceholderVenue) return true;
+  if (/^(待定场次|场次\s*#\d+|未识别场次)$/.test(title) && hasPlaceholderVenue) return true;
+  return hasPlaceholderVenue && (!title || title === city && /识别|待定/.test(title));
+}
+
 function isHiddenMarkerItem(item) {
   if (!item) return true;
   const artist = String(item.artist || '').trim().toUpperCase();
@@ -1732,7 +1750,9 @@ function isHiddenMarkerItem(item) {
 }
 
 function filterVisibleShowRecords(list) {
-  return (Array.isArray(list) ? list : []).filter(item => !isHiddenMarkerItem(item) && !isDeletedTourItem(item));
+  return (Array.isArray(list) ? list : []).filter(item =>
+    !isHiddenMarkerItem(item) && !isDeletedTourItem(item) && !isOcrPlaceholderTour(item)
+  );
 }
 
 // 管理员保存后原地刷新：只改内存与缓存，整页重载 / 重新拉全表一律不做
@@ -1817,6 +1837,15 @@ window.removeTourRecordLocally = removeTourRecordLocally;
 function removeAdminShowRowLocal(id) {
   const target = String(id == null ? '' : id);
   if (!target) return;
+  const hit = [...(AppState.cloudTickets || []), ...(AppState.cloudArchives || [])]
+    .find(x => x && [x.cloudId, x.id].some(v => String(v == null ? '' : v) === target));
+  if (typeof removeOCRBatchDraftsByMatch === 'function') {
+    removeOCRBatchDraftsByMatch({
+      id: target,
+      title: hit ? (hit.title || hit.city || '') : '',
+      date: hit ? (hit.showDate || hit.show_date || '') : ''
+    });
+  }
   AppState.cloudTickets = (AppState.cloudTickets || []).filter(t => String(t.cloudId) !== target);
   AppState.cloudArchives = (AppState.cloudArchives || []).filter(a => String(a.cloudId) !== target);
   try {

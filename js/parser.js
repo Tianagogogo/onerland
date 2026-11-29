@@ -167,6 +167,33 @@ function isOCRPlaceholderDraft(item) {
   return title === '识别场次' || (!title && venue === '场馆待补充');
 }
 
+function removeOCRBatchDraftsByMatch(match) {
+  const m = match && typeof match === 'object' ? match : {};
+  const norm = value => String(value == null ? '' : value)
+    .toLowerCase()
+    .replace(/[\s·・\-—_|（）()\[\]【】]/g, '');
+  const targetTitle = norm(m.title || m.city || '');
+  const targetDate = String(m.date || m.show_date || m.showDate || '').slice(0, 10);
+  if (!targetTitle && !targetDate) return 0;
+  const before = ocrBatchDrafts.length;
+  ocrBatchDrafts = ocrBatchDrafts.filter(item => {
+    if (!item) return false;
+    const itemDate = String(item.date || '').slice(0, 10);
+    const itemTitle = norm(item.title || item.city || '');
+    const titleHit = targetTitle && itemTitle && (itemTitle === targetTitle || itemTitle.includes(targetTitle) || targetTitle.includes(itemTitle));
+    if (targetTitle && titleHit && (!targetDate || itemDate === targetDate)) return false;
+    if (targetDate && itemDate === targetDate && !targetTitle) return false;
+    return true;
+  });
+  const removed = before - ocrBatchDrafts.length;
+  if (removed) {
+    if (typeof renderOCRBatchRows === 'function') renderOCRBatchRows(true);
+    if (typeof updateOCRBatchSaveButton === 'function') updateOCRBatchSaveButton();
+  }
+  return removed;
+}
+window.removeOCRBatchDraftsByMatch = removeOCRBatchDraftsByMatch;
+
 function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
   return (Array.isArray(shows) ? shows : []).map((s, idx) => {
     const theme = String((s && s.theme) || '').trim();
