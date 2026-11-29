@@ -7,6 +7,25 @@ const ONER_DAILY_WATCH_KEY = 'onerland_oner_daily_watch_v1';
 const ONER_DAILY_LAST_KEY = 'onerland_oner_daily_last_v1';
 const ONER_DAILY_NOTES_KEY = 'onerland_media_notes_v1';
 
+const ONER_DAILY_CHANNELS = [
+  { key: 'all', label: '全部', value: '' },
+  { key: 'daily', label: '小日常', value: 'ONER小日常', aliases: ['ONER小日常', '小日常', '日常', 'daily'] },
+  { key: 'mv', label: 'MV', value: 'MV', aliases: ['MV', 'mv'] },
+  { key: 'practice', label: '练习室', value: '练习室', aliases: ['练习室', '练习', 'practice'] },
+  { key: 'stage', label: '舞台直拍', value: '舞台直拍', aliases: ['舞台直拍', '舞台', '直拍', 'stage'] },
+  { key: 'variety', label: '综艺访谈', value: '综艺访谈', aliases: ['综艺访谈', '综艺', '访谈', 'variety'] },
+  { key: 'aner', label: 'Aner专题', value: 'Aner专题', aliases: ['Aner专题', 'ANER专题', 'Aner 专题', '团体团综', '团综', 'Aner', 'aner'] }
+];
+
+function dailyCategoryKey(category) {
+  const text = String(category || '').trim();
+  if (!text) return 'daily';
+  const lower = text.toLowerCase();
+  const matched = ONER_DAILY_CHANNELS.find(item => item.key !== 'all'
+    && (lower === String(item.value).toLowerCase() || item.aliases.some(alias => lower === String(alias).toLowerCase())));
+  return matched ? matched.key : '';
+}
+
 const dailyState = {
   rows: [],
   year: 'all',
@@ -17,7 +36,8 @@ const dailyState = {
   previewId: '',
   notesOnly: false,
   noteEditId: '',
-  selected: new Set()
+  selected: new Set(),
+  channel: 'all'
 };
 
 function dailyEsc(v) {
@@ -99,6 +119,7 @@ async function loadOnerDaily(force) {
 function dailyFilteredRows() {
   let rows = dailyState.rows.slice();
   const q = dailyState.query.trim().toLowerCase();
+  if (dailyState.channel !== 'all') rows = rows.filter(r => dailyCategoryKey(r.category) === dailyState.channel);
   if (dailyState.year !== 'all') rows = rows.filter(r => String(r.episodeDate || '').slice(0, 4) === dailyState.year);
   if (q) rows = rows.filter(r => `${r.title} ${r.episodeNote} ${r.episodeDate}`.toLowerCase().includes(q));
   if (dailyState.notesOnly) {
@@ -117,7 +138,10 @@ function dailyFilteredRows() {
 
 function dailyYearCounts() {
   const counts = new Map();
-  dailyState.rows.forEach(r => {
+  const rows = dailyState.channel === 'all'
+    ? dailyState.rows
+    : dailyState.rows.filter(r => dailyCategoryKey(r.category) === dailyState.channel);
+  rows.forEach(r => {
     const y = String(r.episodeDate || '').slice(0, 4);
     if (y) counts.set(y, (counts.get(y) || 0) + 1);
   });
@@ -339,7 +363,12 @@ function renderOnerDaily() {
   const isAdmin = typeof canEditContent === 'function' && canEditContent();
   const rowIdSet = new Set(dailyState.rows.map(r => String(r.id)));
   dailyState.selected.forEach(id => { if (!rowIdSet.has(String(id))) dailyState.selected.delete(id); });
-  const categories = Array.from(new Set(['ONER小日常'].concat(dailyState.rows.map(r => String(r.category || 'ONER小日常').trim()).filter(Boolean))));
+  const channelChips = ONER_DAILY_CHANNELS.map(channel => {
+    const count = channel.key === 'all'
+      ? dailyState.rows.length
+      : dailyState.rows.filter(row => dailyCategoryKey(row.category) === channel.key).length;
+    return `<button type="button" class="daily-channel-chip${dailyState.channel === channel.key ? ' is-active' : ''}" onclick="setOnerDailyChannel('${channel.key}')">${dailyEsc(channel.label)} (${count})</button>`;
+  }).join('');
   const lastRow = last && dailyState.rows.find(r => String(r.id) === String(last.id));
   const yearChips = [`<button type="button" class="daily-year-chip${dailyState.year === 'all' ? ' is-active' : ''}" onclick="setOnerDailyYear('all')">全部年份 (${dailyState.rows.length})</button>`]
     .concat(years.map(([year, count]) => `<button type="button" class="daily-year-chip${dailyState.year === year ? ' is-active' : ''}" onclick="setOnerDailyYear('${year}')">${year} (${count})</button>`))
@@ -353,6 +382,7 @@ function renderOnerDaily() {
       </div>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="loadOnerDaily(true)">🔄 刷新合集</button>
     </div>
+    <div class="daily-channel-row">${channelChips}</div>
     <div class="daily-filter-bar">
       <div class="daily-year-row">${yearChips}</div>
       <div class="daily-tool-row">
@@ -369,7 +399,7 @@ function renderOnerDaily() {
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="clearOnerDailySelection()">取消全选</button>
       <span id="daily-selected-count" class="text-[11px] font-semibold text-slate-600">已选 ${dailyState.selected.size} 条</span>
       <select id="daily-batch-category" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px]">
-        ${categories.map(cat => `<option value="${dailyEsc(cat)}">${dailyEsc(cat)}</option>`).join('')}
+        ${ONER_DAILY_CHANNELS.filter(channel => channel.key !== 'all').map(channel => `<option value="${dailyEsc(channel.value)}">${dailyEsc(channel.label)}</option>`).join('')}
       </select>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="moveSelectedOnerDailyCategory()">📂 批量移动到分类</button>
       <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteSelectedOnerDailyRows()">🗑️ 批量删除选中</button>
@@ -400,6 +430,11 @@ function renderOnerDaily() {
         </article>`;
       }).join('')}
     </div>`;
+}
+
+function setOnerDailyChannel(key) {
+  dailyState.channel = ONER_DAILY_CHANNELS.some(channel => channel.key === key) ? key : 'all';
+  renderOnerDaily();
 }
 
 function setOnerDailyYear(year) {
@@ -680,6 +715,8 @@ async function importOnerDailyText() {
 
 async function dailyInsertRows(rows) {
   dailySetImportStatus(`正在导入 ${rows.length} 条…`);
+  const categoryEl = document.getElementById('daily-import-category');
+  const importCategory = String(categoryEl ? categoryEl.value : 'ONER小日常').trim() || 'ONER小日常';
   let ok = 0;
   const failed = [];
   const existing = new Set(dailyState.rows.map(r => `${r.bvid}|${r.pageNum}|${r.startSec}`));
@@ -689,7 +726,7 @@ async function dailyInsertRows(rows) {
     if (existing.has(key)) continue;
     dailySetImportStatus(`正在导入第 ${i + 1} / ${rows.length} 条…`);
     try {
-      await adminApi('createOnerDaily', row);
+      await adminApi('createOnerDaily', { ...row, category: row.category || importCategory });
       existing.add(key);
       ok += 1;
     } catch (e) {
