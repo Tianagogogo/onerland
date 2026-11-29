@@ -233,42 +233,16 @@
     }
   }
 
-  let fabPressTimer = null;
-  let fabLongPress = false;
-  function clearFabPressTimer() {
-    if (fabPressTimer) {
-      window.clearTimeout(fabPressTimer);
-      fabPressTimer = null;
-    }
-  }
-  fab.addEventListener('pointerdown', event => {
-    if (event.button != null && event.button !== 0) return;
-    fabLongPress = false;
-    clearFabPressTimer();
-    fabPressTimer = window.setTimeout(() => {
-      fabPressTimer = null;
-      fabLongPress = true;
-      openWoodfish();
-    }, 500);
+  fab.addEventListener('click', () => strike('fab'));
+  [fab, fabSettings].forEach(node => {
+    node.addEventListener('contextmenu', event => event.preventDefault());
   });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(name => {
-    fab.addEventListener(name, () => {
-      clearFabPressTimer();
-      if (name === 'pointercancel') fabLongPress = false;
-      else if (fabLongPress) window.setTimeout(() => { fabLongPress = false; }, 700);
-    });
+  fabSettings.addEventListener('click', event => {
+    event.stopPropagation();
+    openWoodfish();
   });
-  fab.addEventListener('click', event => {
-    if (fabLongPress) {
-      event.preventDefault();
-      fabLongPress = false;
-      return;
-    }
-    strike('fab');
-  });
-  fab.addEventListener('contextmenu', event => event.preventDefault());
-  fabSettings.addEventListener('click', openWoodfish);
   hit.addEventListener('click', () => strike('modal'));
+  hit.addEventListener('contextmenu', event => event.preventDefault());
   document.querySelectorAll('[data-woodfish-theme]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.theme = btn.dataset.woodfishTheme || 'merit';
