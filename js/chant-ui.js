@@ -264,7 +264,7 @@ function normalizeChantRecord(row) {
     title: String(r.title || '').trim(),
     category,
     album: String(r.album || r.note || '').trim(),
-    video: String(r.video_url || r.video || '').trim(),
+    video: String(r.video_url || r.official_video_url || r.officialVideoUrl || r.video || '').trim(),
     audio: String(r.audio_url || r.audio || '').trim(),
     audio_url: String(r.audio_url || r.audio || '').trim(),
     submitter_nickname: String(r.submitter_nickname || '').trim(),
@@ -363,7 +363,16 @@ function applyChantOverlay(baseList) {
   const deleted = new Set(store.deleted);
   const list = (Array.isArray(baseList) ? baseList : [])
     .filter(item => item && item.id && !deleted.has(item.id))
-    .map(item => (store.overrides[item.id] ? normalizeChantRecord(store.overrides[item.id]) : item));
+    .map(item => {
+      const override = store.overrides[item.id];
+      if (!override) return item;
+      const merged = { ...item, ...override };
+      // 旧版本地覆盖可能只存了标题/正文；视频与音频字段不能把云端有效值覆盖成空。
+      if (!merged.video_url && item.video_url) merged.video_url = item.video_url;
+      if (!merged.official_video_url && item.official_video_url) merged.official_video_url = item.official_video_url;
+      if (!merged.audio_url && item.audio_url) merged.audio_url = item.audio_url;
+      return normalizeChantRecord(merged);
+    });
   store.created.forEach(row => {
     const song = normalizeChantRecord(row);
     if (!song.id || deleted.has(song.id)) return;
@@ -1293,7 +1302,12 @@ function chantVideoUrl(song) {
   return entries.length ? entries[0].url : '';
 }
 
-const CHANT_BVID_RE = /BV[0-9A-Za-z]{10}/;
+const CHANT_BVID_RE = /BV[0-9A-Za-z]{10}/i;
+
+function chantNormalizeBvid(value) {
+  const match = String(value || '').match(CHANT_BVID_RE);
+  return match ? `BV${match[0].slice(2)}` : '';
+}
 
 // 统一时间解析：85 / 01:25 / 1：25 / 01:02:15 -> 纯秒数；非法返回 null
 function parseTimestampToSeconds(raw) {
@@ -1317,7 +1331,15 @@ function chantParseStartSeconds(raw) {
 }
 
 function chantBilibiliInfo(raw) {
-  const source = String(raw || '').trim();
+  let source = String(raw || '').trim();
+  if (!source) return null;
+  const bareBv = source.match(/^BV[0-9A-Za-z]{10}$/i);
+  if (bareBv) source = `https://www.bilibili.com/video/${chantNormalizeBvid(bareBv[0])}`;
+  else if (/^b23\.tv\//i.test(source)) source = `https://${source}`;
+  else {
+    const urlMatch = source.match(/https?:\/\/[^\s<>"']+/i);
+    if (urlMatch) source = urlMatch[0];
+  }
   if (!/^https?:\/\//i.test(source)) return null;
   let parsed = null;
   try {
@@ -1329,19 +1351,23 @@ function chantBilibiliInfo(raw) {
   const isBilibili = /(^|\.)bilibili\.com$/.test(host);
   const isShort = /(^|\.)b23\.tv$/.test(host);
   if (!isBilibili && !isShort) return null;
-  const match = source.match(CHANT_BVID_RE);
-  if (!isShort && !match) return null;
-  const p = Math.max(1, Number(parsed.searchParams.get('p') || 1) || 1);
-  const t = parseTimestampToSeconds(parsed.searchParams.get('t') || parsed.searchParams.get('start') || '0') ?? 0;
-  return { source, bvid: match ? match[0] : '', p, t };
+  const bvid = chantNormalizeBvid(source);
+  if (!isShort && !bvid) return null;
+  const hashParams = new URLSearchParams(String(parsed.hash || '').replace(/^#\??/, ''));
+  const pRaw = parsed.searchParams.get('p') || hashParams.get('p') || '1';
+  const tRaw = parsed.searchParams.get('t') || parsed.searchParams.get('start')
+    || hashParams.get('t') || hashParams.get('start') || '0';
+  const p = Math.max(1, Number(pRaw) || 1);
+  const t = parseTimestampToSeconds(tRaw) ?? 0;
+  return { source, bvid, p, t };
 }
 
 function chantBilibiliEmbedUrl(bvid, p, t) {
-  const id = String(bvid || '').match(CHANT_BVID_RE);
+  const id = chantNormalizeBvid(bvid);
   if (!id) return '';
   const page = Math.max(1, Number(p || 1) || 1);
   const start = Math.max(0, Number(t || 0) || 0);
-  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(id[0])}&p=${page}&t=${start}&high_quality=1&danmaku=0&autoplay=1`;
+  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(id)}&p=${page}&t=${start}&high_quality=1&danmaku=0&autoplay=1`;
 }
 
 // 把起始时间统一写回链接：去掉旧 t / start，保留分 P，只写纯秒数 t
@@ -2977,7 +3003,14 @@ async function submitChantEditor() {
   const category = categoryEl ? String(categoryEl.value || '') : '';
   const album = String(albumEl ? albumEl.value : '').trim();
   serializeChantVideoRows();
-  const rawVideo = String(videoEl ? videoEl.value : '').trim();
+  let rawVideo = String(videoEl ? videoEl.value : '').trim();
+  const editingIdForVideo = chantState.editorId ? String(chantState.editorId) : '';
+  const editingSongForVideo = editingIdForVideo ? getChantSong(editingIdForVideo) : null;
+  const originalVideo = String(editingSongForVideo && editingSongForVideo.video || '').trim();
+  const hasTypedVideoRow = Array.from(document.querySelectorAll('#chant-form-video-rows .chant-video-link'))
+    .some(input => String(input && input.value || '').trim());
+  // 只改秒数时绝不把原视频链接覆盖为空；用户主动清空所有视频行时仍允许清除。
+  if (!rawVideo && originalVideo && hasTypedVideoRow) rawVideo = originalVideo;
   const rawVideoStart = String(videoTimeEl ? videoTimeEl.value : '').trim();
   const videoStart = parseTimestampToSeconds(rawVideoStart);
   if (rawVideoStart && videoStart === null) {
@@ -3025,7 +3058,8 @@ async function submitChantEditor() {
   }
 
   const rows = Array.isArray(remote.data) ? remote.data : (remote.data ? [remote.data] : []);
-  const saved = rows.length ? normalizeChantRecord(rows[0]) : null;
+  let saved = rows.length ? normalizeChantRecord(rows[0]) : null;
+  if (saved && !saved.video && video) saved.video = video;
   let finalId = saved && saved.id ? saved.id : originalId;
   publicDataCacheClear(CHANT_LIST_CACHE_KEY);
   if (saved && saved.id) {
@@ -3047,6 +3081,8 @@ async function submitChantEditor() {
   chantState.activeId = finalId;
   chantImportDrafts = [];
   if (!saved || !saved.id) await loadChantSongs(true);
+  const detailView = document.getElementById('chant-detail-view');
+  if (detailView && detailView.dataset) delete detailView.dataset.song;
   renderChantPage();
 }
 
