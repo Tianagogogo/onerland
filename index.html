@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261130_5000" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261130_5700" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_5000" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_5700" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_5000" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_5700" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -65,6 +65,7 @@
           <div class="flex items-center gap-1.5 flex-wrap">
             <button type="button" class="almanac-entry-pill" onclick="openAlmanacModal('almanac')">📅 今日黄历</button>
             <button type="button" class="almanac-entry-pill" onclick="openOracleModal('answer')">🔮 答案之书 / 抽签</button>
+            <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()">🎒 卡册与周边</button>
             <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
             <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
             <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
@@ -334,6 +335,127 @@
       <div id="oracle-body" class="almanac-body oracle-body"></div>
     </div>
   </div>
+  <!-- 🎒 卡册与周边（纯本地盘点） -->
+  <div id="collection-modal" class="collection-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="collection-title" onclick="if(event.target===this)closeCollectionModal()">
+    <div class="collection-dialog" onclick="event.stopPropagation()">
+      <div class="collection-head">
+        <div>
+          <div class="collection-kicker">LOCAL COLLECTION BINDER</div>
+          <h3 id="collection-title">🎒 卡册与周边</h3>
+          <p>0 服务器存储 · 图片自动压缩 · 仅保存在当前浏览器</p>
+        </div>
+        <button type="button" class="collection-close" onclick="closeCollectionModal()" aria-label="关闭卡册">×</button>
+      </div>
+
+      <div class="collection-stats" aria-label="盘点统计">
+        <div><span>已拥有总件数</span><strong id="collection-stat-owned">0</strong></div>
+        <div><span>求收缺物</span><strong id="collection-stat-wanted">0</strong></div>
+        <div><span>待出件数</span><strong id="collection-stat-selling">0</strong></div>
+        <div><span>净投入</span><strong id="collection-stat-net">¥0</strong></div>
+      </div>
+
+      <div class="collection-toolbar">
+        <div class="collection-filters">
+          <select id="collection-filter-status" aria-label="按状态筛选">
+            <option value="all">全部状态</option>
+            <option value="owned">✅ 已拥有</option>
+            <option value="wanted">🔍 求收缺物</option>
+            <option value="selling">🔄 待出回血</option>
+            <option value="sold">❌ 已售出</option>
+          </select>
+          <select id="collection-filter-category" aria-label="按品类筛选">
+            <option value="all">全部品类</option>
+            <option value="card">🃏 小卡</option>
+            <option value="doll">🧸 棉花娃</option>
+            <option value="badge">📌 吧唧/立牌</option>
+            <option value="support">🧣 应援物</option>
+            <option value="other">📦 其他周边</option>
+          </select>
+          <select id="collection-filter-member" aria-label="按成员筛选">
+            <option value="all">全部成员</option>
+            <option value="yueyue">岳岳</option>
+            <option value="muziyang">木子洋</option>
+            <option value="lingchao">灵超</option>
+            <option value="group">团款</option>
+          </select>
+        </div>
+        <div class="collection-toolbar-actions">
+          <button type="button" class="collection-primary-btn" onclick="openCollectionEditor()">＋ 新增条目</button>
+          <button type="button" id="collection-export-btn">📤 导出备份</button>
+          <button type="button" id="collection-import-btn">📥 导入恢复</button>
+          <input type="file" id="collection-import-input" accept=".json,application/json" hidden>
+        </div>
+      </div>
+
+      <div id="collection-grid" class="collection-grid" aria-live="polite"></div>
+
+      <div class="collection-export-panel">
+        <div class="collection-export-fields">
+          <input id="collection-export-title" type="text" maxlength="80" placeholder="出物说明（如：ONER 巡演周边回血）" aria-label="出物说明">
+          <input id="collection-export-contact" type="text" maxlength="80" placeholder="联系暗号（如：超话 / 闲鱼同名）" aria-label="联系暗号">
+        </div>
+        <div class="collection-export-actions">
+          <button type="button" id="collection-generate-btn" class="collection-primary-btn">🖼️ 生成九宫格盘点图</button>
+          <button type="button" id="collection-copy-btn">📋 复制文字清单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🎒 卡册条目编辑器 -->
+  <div id="collection-editor-modal" class="collection-editor-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="collection-editor-title" onclick="if(event.target===this)closeCollectionEditor()">
+    <div class="collection-editor-dialog" onclick="event.stopPropagation()">
+      <form id="collection-form" onsubmit="submitCollectionForm(event)">
+        <div class="collection-editor-head">
+          <h3 id="collection-editor-title">新增藏品</h3>
+          <button type="button" class="collection-close" onclick="closeCollectionEditor()" aria-label="关闭编辑">×</button>
+        </div>
+        <div class="collection-form-grid">
+          <label class="is-wide"><span>物品名称</span><input id="collection-name" type="text" maxlength="60" placeholder="如：巡演限定小卡 / 20cm属性娃 / 亚克力立牌" required></label>
+          <label><span>品类</span><select id="collection-category"><option value="card">🃏 小卡</option><option value="doll">🧸 棉花娃</option><option value="badge">📌 吧唧/立牌</option><option value="support">🧣 应援物</option><option value="other">📦 其他周边</option></select></label>
+          <label><span>成员 / 属性</span><select id="collection-member"><option value="yueyue">岳岳</option><option value="muziyang">木子洋</option><option value="lingchao">灵超</option><option value="group">团款</option></select></label>
+          <label><span>状态</span><select id="collection-status"><option value="owned">✅ 已拥有</option><option value="wanted">🔍 求收缺物</option><option value="selling">🔄 待出回血</option><option value="sold">❌ 已售出</option></select></label>
+          <label><span>数量 / 已售数量</span><input id="collection-qty" type="number" min="1" max="9999" step="1" value="1"></label>
+          <label><span>买入单价 ¥</span><input id="collection-buy-price" type="number" min="0" step="0.01" placeholder="0"></label>
+          <label><span>卖出 / 期望出价 ¥</span><input id="collection-sell-price" type="number" min="0" step="0.01" placeholder="0"></label>
+          <label class="is-wide"><span>成色 / 交易备注</span><textarea id="collection-note" rows="2" maxlength="240" placeholder="仅拆检 / 不包邮 / 打包优先"></textarea></label>
+          <div class="collection-image-field is-wide">
+            <span>可选图片</span>
+            <div class="collection-image-row">
+              <label for="collection-image-input" class="collection-upload-btn">📷 从相册选择</label>
+              <input id="collection-image-input" type="file" accept="image/*" hidden>
+              <small id="collection-image-status">自动压缩至宽 280px · JPEG 0.7</small>
+            </div>
+            <div id="collection-image-preview-wrap" class="collection-image-preview-wrap hidden">
+              <img id="collection-image-preview" alt="藏品图片预览">
+              <button type="button" id="collection-image-clear">移除图片</button>
+            </div>
+          </div>
+        </div>
+        <div class="collection-editor-actions">
+          <button type="button" id="collection-delete-btn" class="collection-danger-btn hidden" onclick="deleteCollectionItem()">删除条目</button>
+          <span class="collection-editor-spacer"></span>
+          <button type="button" onclick="closeCollectionEditor()">取消</button>
+          <button type="submit" class="collection-primary-btn">保存条目</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 🎒 盘点长图预览 -->
+  <div id="collection-preview-modal" class="collection-preview-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-label="盘点长图预览" onclick="if(event.target===this)closeCollectionPreview()">
+    <div class="collection-preview-dialog" onclick="event.stopPropagation()">
+      <div class="collection-preview-head">
+        <div><strong>🖼️ 盘点长图预览</strong><span>手机端可长按图片保存，或点击下载</span></div>
+        <div>
+          <button type="button" class="collection-primary-btn" onclick="downloadCollectionCanvas()">⬇️ 下载图片</button>
+          <button type="button" class="collection-close" onclick="closeCollectionPreview()" aria-label="关闭预览">×</button>
+        </div>
+      </div>
+      <div class="collection-preview-scroll"><img id="collection-preview-img" alt="卡册与周边盘点长图"></div>
+    </div>
+  </div>
+
   <!-- 🪵 电子木鱼悬浮入口 -->
   <div class="woodfish-fab-wrap" role="group" aria-label="电子木鱼快捷入口">
     <button type="button" id="woodfish-fab" class="woodfish-fab" aria-label="敲一下电子木鱼" title="电子木鱼 · 点击敲击，长按打开设置">
@@ -824,30 +946,31 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261130_5000"></script>
-  <script src="./js/poster-local.js?v=20261130_5000"></script>
-  <script src="./js/store.js?v=20261130_5000"></script>
-  <script src="./js/weather.js?v=20261130_5000"></script>
-  <script src="./js/home-ui.js?v=20261130_5000"></script>
-  <script src="./js/shows-ui.js?v=20261130_5000"></script>
-  <script src="./js/daily-ui.js?v=20261130_5000"></script>
+  <script src="./js/config.js?v=20261130_5700"></script>
+  <script src="./js/poster-local.js?v=20261130_5700"></script>
+  <script src="./js/store.js?v=20261130_5700"></script>
+  <script src="./js/weather.js?v=20261130_5700"></script>
+  <script src="./js/home-ui.js?v=20261130_5700"></script>
+  <script src="./js/shows-ui.js?v=20261130_5700"></script>
+  <script src="./js/daily-ui.js?v=20261130_5700"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261130_5000"></script>
-  <script src="./js/oracle-ui.js?v=20261130_5000"></script>
-  <script src="./js/woodfish-ui.js?v=20261130_5000"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261130_5000"></script>
-  <script src="./js/parser.js?v=20261130_5000"></script>
-  <script src="./js/china-map-data.js?v=20261130_5000"></script>
-  <script src="./js/footprint-ui.js?v=20261130_5000"></script>
-  <script src="./js/admin-ui.js?v=20261130_5000"></script>
-  <script src="./js/auth-ui.js?v=20261130_5000"></script>
-  <script src="./js/travel-helper.js?v=20261130_5000"></script>
-  <script src="./js/chant-ui.js?v=20261130_5000"></script>
-  <script src="./js/brand-ui.js?v=20261130_5000"></script>
-  <script src="./js/fandom-sync.js?v=20261130_5000"></script>
-  <script src="./js/feedback-ui.js?v=20261130_5000"></script>
-  <script src="./js/install-hint.js?v=20261130_5000"></script>
-  <script src="./js/onboarding-ui.js?v=20261130_5000"></script>
+  <script src="./js/almanac-ui.js?v=20261130_5700"></script>
+  <script src="./js/oracle-ui.js?v=20261130_5700"></script>
+  <script src="./js/woodfish-ui.js?v=20261130_5700"></script>
+  <script src="./js/collection-ui.js?v=20261130_5700"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261130_5700"></script>
+  <script src="./js/parser.js?v=20261130_5700"></script>
+  <script src="./js/china-map-data.js?v=20261130_5700"></script>
+  <script src="./js/footprint-ui.js?v=20261130_5700"></script>
+  <script src="./js/admin-ui.js?v=20261130_5700"></script>
+  <script src="./js/auth-ui.js?v=20261130_5700"></script>
+  <script src="./js/travel-helper.js?v=20261130_5700"></script>
+  <script src="./js/chant-ui.js?v=20261130_5700"></script>
+  <script src="./js/brand-ui.js?v=20261130_5700"></script>
+  <script src="./js/fandom-sync.js?v=20261130_5700"></script>
+  <script src="./js/feedback-ui.js?v=20261130_5700"></script>
+  <script src="./js/install-hint.js?v=20261130_5700"></script>
+  <script src="./js/onboarding-ui.js?v=20261130_5700"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）
