@@ -84,7 +84,11 @@ const ALMANAC_INSPIRATIONS = [
 
 const almanacState = { date: new Date(), tab: 'almanac', auspiciousFilter: '出行' };
 const ALMANAC_AUSPICIOUS_FILTERS = [
-  { key: '出行', label: '宜出行', terms: ['出行'] },
+  { key: '出行', label: '🧭 宜出行', terms: ['出行'] },
+  { key: '抢票', label: '🎟️ 宜抢票', terms: ['纳财', '交易', '开市'] },
+  { key: '跨城', label: '✈️ 宜跨城奔现', terms: ['出行', '远行'] },
+  { key: '见面', label: '🎤 宜线下见面', terms: ['会友', '会亲友', '祈福'] },
+  { key: '周边', label: '📦 宜拆专收周边', terms: ['纳采', '开光', '开市'] },
   { key: '会友', label: '宜会友', terms: ['会友', '会亲友'] },
   { key: '开市', label: '宜开市', terms: ['开市'] }
 ];
@@ -348,9 +352,12 @@ function almanacAuspiciousFind(filterKey) {
     const data = almanacBuildData(date);
     const yi = data.yi || [];
     const ji = data.ji || [];
-    const hasYi = yi.some(word => config.terms.some(term => word === term || word.includes(term)));
+    const hits = [];
+    yi.forEach(word => {
+      if (config.terms.some(term => word === term || word.includes(term)) && !hits.includes(word)) hits.push(word);
+    });
     const hasJi = ji.some(word => config.terms.some(term => word === term || word.includes(term)));
-    if (hasYi && !hasJi) items.push(data);
+    if (hits.length && !hasJi) items.push({ data, hits });
   }
   return items;
 }
@@ -368,11 +375,12 @@ function renderAlmanacAuspicious() {
       </div>
     </div>
     <div class="almanac-auspicious-list">
-      ${items.length ? items.map(item => {
+      ${items.length ? items.map(({ data: item, hits }) => {
         const weekday = '周' + '日一二三四五六'[item.date.getDay()];
         const weekend = item.date.getDay() === 0 || item.date.getDay() === 6;
         return `<button type="button" class="almanac-auspicious-pill" onclick="almanacPickDate('${item.dateKey}')" title="查看 ${item.dateKey} 完整黄历">
-          <span>${almanacPad(item.date.getMonth() + 1)}-${almanacPad(item.date.getDate())} ${weekday} · 农历${almanacEscape(item.lunar.dayName)}</span>
+          <span class="almanac-auspicious-pill-date">${almanacPad(item.date.getMonth() + 1)}-${almanacPad(item.date.getDate())} ${weekday} · 农历${almanacEscape(item.lunar.dayName)}</span>
+          <span class="almanac-auspicious-hit">宜${almanacEscape(hits.slice(0, 2).join('·'))}</span>
           ${weekend ? '<span class="almanac-auspicious-dot" title="周末" aria-label="周末"></span>' : ''}
         </button>`;
       }).join('') : '<div class="almanac-auspicious-empty">未来 45 天内暂无匹配吉日，换个关键词看看。</div>'}

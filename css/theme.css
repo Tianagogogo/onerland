@@ -9303,6 +9303,7 @@ body.feature-modal-open { overflow: hidden; }
 }
 .almanac-auspicious-filters {
   display: flex;
+  justify-content: flex-end;
   gap: 4px;
   flex-wrap: wrap;
 }
@@ -9329,29 +9330,45 @@ body.feature-modal-open { overflow: hidden; }
   margin-top: 10px;
 }
 .almanac-auspicious-pill {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: 1 1 138px;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
-  padding: 6px 9px;
-  border-radius: 999px;
+  gap: 3px;
+  flex: 1 1 160px;
+  padding: 7px 10px;
+  border-radius: 13px;
   border: 1px solid rgba(226, 232, 240, 0.96);
   background: linear-gradient(145deg, #ffffff, #f4f7fa);
   color: #334155;
   font-size: 10px;
   font-weight: 800;
-  white-space: nowrap;
+  line-height: 1.3;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.055);
+}
+.almanac-auspicious-pill-date { white-space: nowrap; }
+.almanac-auspicious-hit {
+  display: inline-flex;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(187, 247, 208, 0.95);
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 8.5px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 .almanac-auspicious-pill:hover {
   border-color: rgba(148, 163, 184, 0.55);
   color: #0f172a;
 }
 .almanac-auspicious-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
   width: 5px;
   height: 5px;
-  flex: 0 0 5px;
   border-radius: 50%;
   background: #f43f5e;
   box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.1);
