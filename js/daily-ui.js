@@ -586,12 +586,13 @@ function dailyParseFavMediaId(url) {
   return m ? m[1] : '';
 }
 
-async function dailyFetchBilibiliJson(targetUrl) {
+async function dailyFetchBilibiliJson(targetUrl, sameOriginUrl) {
   const proxies = [
+    sameOriginUrl,
     targetUrl,
     `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
     `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
-  ];
+  ].filter(Boolean);
   let lastError = null;
   for (let i = 0; i < proxies.length; i += 1) {
     try {
@@ -617,7 +618,8 @@ async function fetchOnerFavoritesRows(mediaId) {
   while (hasMore && page <= 50) {
     dailySetImportStatus(`收藏夹 ${fid}：正在拉取第 ${page} 页…`);
     const api = `https://api.bilibili.com/x/v3/fav/resource/list?media_id=${encodeURIComponent(fid)}&pn=${page}&ps=20&platform=web`;
-    const data = await dailyFetchBilibiliJson(api);
+    const proxyApi = `/api/bili-proxy?fid=${encodeURIComponent(fid)}&pn=${page}`;
+    const data = await dailyFetchBilibiliJson(api, proxyApi);
     if (Number(data && data.code) !== 0) throw new Error((data && data.message) || `接口返回 code ${data && data.code}`);
     const info = (data && data.data) || {};
     const medias = Array.isArray(info.medias) ? info.medias : [];
@@ -645,18 +647,75 @@ async function fetchOnerFavoritesRows(mediaId) {
 }
 
 async function fetchOnerCollectionRows(mid, seasonId) {
-  const api = `https://api.bilibili.com/x/polymer/web-space/seasons_archives_list?mid=${encodeURIComponent(mid)}&season_id=${encodeURIComponent(seasonId)}&page_num=1&page_size=100`;
-  const data = await dailyFetchBilibiliJson(api);
-  const archives = data && data.data && data.data.archives;
-  if (!Array.isArray(archives) || !archives.length) throw new Error('接口未返回合集视频');
-  return archives.map(item => ({
-    title: String(item.title || '').trim(),
-    bvid: dailyParseBvid(item.bvid),
-    page_num: 1,
-    start_sec: 0,
-    episode_date: dailyExtractDate(item.title, item.pubdate),
-    episode_note: ''
-  })).filter(r => r.bvid);
+  const rows = [];
+  let page = 1;
+  while (page <= 50) {
+    dailySetImportStatus(`合集 ${seasonId}：正在拉取第 ${page} 页…`);
+    const api = `https://api.bilibili.com/x/polymer/web-space/seasons_archives_list?mid=${encodeURIComponent(mid)}&season_id=${encodeURIComponent(seasonId)}&page_num=${page}&page_size=100`;
+    const proxyApi = `/api/bili-proxy?mid=${encodeURIComponent(mid)}&season_id=${encodeURIComponent(seasonId)}&pn=${page}`;
+    const data = await dailyFetchBilibiliJson(api, proxyApi);
+    const archives = data && data.data && data.data.archives;
+    const list = Array.isArray(archives) ? archives : [];
+    list.forEach(item => {
+      const bvid = dailyParseBvid(item && item.bvid);
+      if (!bvid) return;
+      rows.push({
+        title: String(item.title || '').trim(),
+        bvid,
+        page_num: 1,
+        start_sec: 0,
+        episode_date: dailyExtractDate(item.title, item.pubdate),
+        episode_note: ''
+      });
+    });
+    if (list.length < 100) break;
+    page += 1;
+    await new Promise(resolve => setTimeout(resolve, 260));
+  }
+  if (!rows.length) throw new Error('接口未返回合集视频');
+  return rows;
+}
+
+function copyOnerDailyExtractScript() {
+  const lines = [
+    '(async () => {',
+    '  const m = location.search.match(/[?&]fid=([0-9]+)/) || location.pathname.match(/ml([0-9]+)/);',
+    '  const fid = m && m[1];',
+    '  if (!fid) { alert("请先打开 B 站收藏夹页面"); return; }',
+    '  const rows = [];',
+    '  for (let pn = 1; pn <= 50; pn++) {',
+    '    const res = await fetch("https://api.bilibili.com/x/v3/fav/resource/list?media_id=" + fid + "&pn=" + pn + "&ps=20&platform=web", { credentials: "omit" });',
+    '    const data = await res.json();',
+    '    const list = (data.data && data.data.medias) || [];',
+    '    list.forEach(x => { if (x.bvid && !x.attr) rows.push({ title: x.title, bvid: x.bvid }); });',
+    '    if (!data.data || !data.data.has_more) break;',
+    '    await new Promise(r => setTimeout(r, 500));',
+    '  }',
+    '  const text = rows.map(x => x.title + " | https://www.bilibili.com/video/" + x.bvid).join(String.fromCharCode(10));',
+    '  if (navigator.clipboard) await navigator.clipboard.writeText(text);',
+    '  console.log(text);',
+    '  alert("已提取 " + rows.length + " 条，并复制到剪贴板；回到管理台粘贴导入即可。");',
+    '})();'
+  ];
+  const script = lines.join(String.fromCharCode(10));
+  const done = () => dailySetImportStatus('✓ 提取脚本已复制，请到 B 站收藏夹页面 F12 Console 粘贴运行。', 'ok');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(script).then(done).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = script;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { dailySetImportStatus('复制失败，请手动复制控制台脚本。', 'error'); }
+      ta.remove();
+    });
+    return;
+  }
+  const ta = document.createElement('textarea');
+  ta.value = script;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { dailySetImportStatus('复制失败，请手动复制控制台脚本。', 'error'); }
+  ta.remove();
 }
 
 function dailyParseImportLinks(text) {
@@ -939,6 +998,7 @@ window.openOnerDailyNotesTool = openOnerDailyNotesTool;
 window.closeOnerDailyNotesTool = closeOnerDailyNotesTool;
 window.exportOnerDailyNotes = exportOnerDailyNotes;
 window.importOnerDailyNotes = importOnerDailyNotes;
+window.copyOnerDailyExtractScript = copyOnerDailyExtractScript;
 window.scanOnerDailyIssues = scanOnerDailyIssues;
 window.exportOnerlandBackup = exportOnerlandBackup;
 window.openShowChecklist = openShowChecklist;
