@@ -7088,3 +7088,145 @@ body.feature-modal-open { overflow: hidden; }
   .chant-batch-bar { padding: 6px 7px; }
   .chant-batch-btn { height: 26px; font-size: 10px; }
 }
+
+/* 🏷️ 物料全站看点标签 */
+.daily-tag-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 11px;
+  border: 1px solid #dbe3eb;
+  background: linear-gradient(145deg, #ffffff 0%, #f4f7fa 55%, #eaf0f6 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 7px rgba(15, 23, 42, 0.04);
+}
+.daily-tag-filter-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #64748b;
+  margin-right: 1px;
+}
+.daily-tag-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid #d6dee7;
+  background: linear-gradient(180deg, #ffffff, #eef3f8);
+  color: #475569;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.daily-tag-filter span {
+  min-width: 16px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #64748b;
+  font-size: 9px;
+  text-align: center;
+}
+.daily-tag-filter:hover { border-color: #94a3b8; color: #0f172a; }
+.daily-tag-filter.is-active {
+  border-color: #9f1239;
+  background: linear-gradient(180deg, #be123c, #881337);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(159, 18, 57, 0.2);
+}
+.daily-tag-filter.is-active span { background: rgba(255, 255, 255, 0.22); color: #ffffff; }
+.daily-tag-filter-clear {
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 9.5px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.daily-title-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.daily-title-line .daily-title { flex: 0 1 auto; }
+.daily-hot-tags { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.daily-hot-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid #fde68a;
+  background: linear-gradient(180deg, #fffbeb, #fef3c7);
+  color: #92400e;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.daily-row > .daily-tag-panel {
+  flex: 0 0 100%;
+  width: 100%;
+}
+.daily-tag-panel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.daily-tag-panel[hidden] { display: none !important; }
+.daily-tag-panel-tip { font-size: 10px; color: #94a3b8; }
+.daily-tag-options { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.daily-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid #d6dee7;
+  background: #ffffff;
+  color: #475569;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.daily-tag-chip:hover { border-color: #94a3b8; }
+.daily-tag-chip.is-active {
+  border-color: #fca5a5;
+  background: linear-gradient(180deg, #fff1f2, #ffe4e6);
+  color: #9f1239;
+  box-shadow: inset 0 1px 0 #ffffff, 0 1px 5px rgba(159, 18, 57, 0.1);
+}
+.daily-tag-chip-count {
+  min-width: 16px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #eef2f6;
+  color: #64748b;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+}
+.daily-tag-chip.is-active .daily-tag-chip-count { background: #fecdd3; color: #9f1239; }
+@media (max-width: 720px) {
+  .daily-tag-filter-row { padding: 6px 7px; gap: 4px; }
+  .daily-tag-filter { height: 24px; padding: 0 7px; font-size: 10px; }
+  .daily-title-line { width: 100%; }
+  .daily-tag-panel { padding: 6px 7px; gap: 5px; }
+  .daily-tag-panel-tip { width: 100%; }
+}

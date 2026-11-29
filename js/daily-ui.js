@@ -6,6 +6,17 @@ const ONER_DAILY_CACHE_TTL = 10 * 60 * 1000;
 const ONER_DAILY_WATCH_KEY = 'onerland_oner_daily_watch_v1';
 const ONER_DAILY_LAST_KEY = 'onerland_oner_daily_last_v1';
 const ONER_DAILY_NOTES_KEY = 'onerland_media_notes_v1';
+const ONER_MEDIA_TAG_VOTES_KEY = 'onerland_media_tag_votes_v1';
+const ONER_MEDIA_VOTER_KEY = 'onerland_fanchant_voter_hash_v1';
+const ONER_MEDIA_TAG_STATS_TTL = 5 * 60 * 1000;
+
+const ONER_MEDIA_TAGS = [
+  { key: 'highlight', label: '❗ 名场面' },
+  { key: 'funny', label: '💥 爆笑' },
+  { key: 'dining', label: '🍚 下饭' },
+  { key: 'behind', label: '🎬 幕后' },
+  { key: 'heart', label: '💖 暖心' }
+];
 
 const ONER_DAILY_CHANNELS = [
   { key: 'all', label: '全部', value: '' },
@@ -37,7 +48,10 @@ const dailyState = {
   notesOnly: false,
   noteEditId: '',
   selected: new Set(),
-  channel: 'all'
+  channel: 'all',
+  tagFilter: '',
+  tagOpenId: '',
+  tagStats: {}
 };
 
 function dailyEsc(v) {
@@ -93,6 +107,7 @@ async function loadOnerDaily(force) {
     if (cached) {
       dailyState.rows = cached.rows.map(dailyNormalizeRow);
       renderOnerDaily();
+      loadMediaTagStats(false);
       return;
     }
   }
@@ -113,6 +128,7 @@ async function loadOnerDaily(force) {
   } finally {
     dailyState.loading = false;
     renderOnerDaily();
+    loadMediaTagStats(false);
   }
 }
 
@@ -121,6 +137,9 @@ function dailyFilteredRows() {
   const q = dailyState.query.trim().toLowerCase();
   if (dailyState.channel !== 'all') rows = rows.filter(r => dailyCategoryKey(r.category) === dailyState.channel);
   if (dailyState.year !== 'all') rows = rows.filter(r => String(r.episodeDate || '').slice(0, 4) === dailyState.year);
+  if (dailyState.tagFilter) {
+    rows = rows.filter(r => mediaTagCount(r.id, dailyState.tagFilter) > 0);
+  }
   if (q) {
     const notes = dailyReadNotes();
     rows = rows.filter(r => {
@@ -141,6 +160,10 @@ function dailyFilteredRows() {
     const db = b.episodeDate || '0000-00-00';
     const diff = da.localeCompare(db);
     const finalDiff = diff !== 0 ? diff : (Number(a.id) - Number(b.id));
+    if (dailyState.tagFilter) {
+      const tagDiff = mediaTagCount(b.id, dailyState.tagFilter) - mediaTagCount(a.id, dailyState.tagFilter);
+      if (tagDiff !== 0) return tagDiff;
+    }
     return dailyState.sort === 'asc' ? finalDiff : -finalDiff;
   });
   return rows;
@@ -231,6 +254,196 @@ function dailyNoteCount() {
 
 function dailyWriteNotes(notes) {
   try { localStorage.setItem(ONER_DAILY_NOTES_KEY, JSON.stringify(notes)); return true; } catch (e) { return false; }
+}
+
+let mediaTagStatsPromise = null;
+let mediaTagStatsAt = 0;
+
+function mediaTagConfig(tagKey) {
+  return ONER_MEDIA_TAGS.find(tag => tag.key === String(tagKey)) || null;
+}
+
+function mediaTagCount(videoId, tagKey) {
+  const bucket = dailyState.tagStats[String(videoId)];
+  return Number(bucket && bucket[String(tagKey)] || 0);
+}
+
+function mediaTagTotal(tagKey) {
+  return Object.keys(dailyState.tagStats).reduce((sum, videoId) => sum + mediaTagCount(videoId, tagKey), 0);
+}
+
+function mediaTagHot(videoId, limit) {
+  return ONER_MEDIA_TAGS
+    .map((tag, index) => ({ ...tag, count: mediaTagCount(videoId, tag.key), index }))
+    .filter(tag => tag.count > 0)
+    .sort((a, b) => (b.count - a.count) || (a.index - b.index))
+    .slice(0, Math.max(1, Number(limit) || 2));
+}
+
+function mediaTagUserVotes() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ONER_MEDIA_TAG_VOTES_KEY) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (e) { return {}; }
+}
+
+function mediaTagVoted(videoId, tagKey) {
+  const bucket = mediaTagUserVotes()[String(videoId)];
+  if (!bucket) return false;
+  if (Array.isArray(bucket)) return bucket.includes(String(tagKey));
+  return Boolean(bucket[String(tagKey)]);
+}
+
+function mediaTagSetVoted(videoId, tagKey, voted) {
+  const id = String(videoId);
+  const key = String(tagKey);
+  const all = mediaTagUserVotes();
+  const current = all[id];
+  const bucket = current && typeof current === 'object' && !Array.isArray(current) ? { ...current } : {};
+  if (voted) bucket[key] = true;
+  else delete bucket[key];
+  if (Object.keys(bucket).length) all[id] = bucket;
+  else delete all[id];
+  try { localStorage.setItem(ONER_MEDIA_TAG_VOTES_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
+}
+
+function mediaTagVoterHash() {
+  try {
+    const saved = String(localStorage.getItem(ONER_MEDIA_VOTER_KEY) || '').trim();
+    if (/^[a-f0-9]{32,64}$/i.test(saved)) return saved;
+    let hash = '';
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      hash = Array.from(bytes).map(byte => byte.toString(16).padStart(2, '0')).join('');
+    } else {
+      hash = `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.padEnd(32, '0').slice(0, 32);
+    }
+    localStorage.setItem(ONER_MEDIA_VOTER_KEY, hash);
+    return hash;
+  } catch (e) {
+    return `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.padEnd(32, '0').slice(0, 32);
+  }
+}
+
+async function mediaTagRpc(fnName, params) {
+  if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) throw new Error('未配置数据库');
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+    method: 'POST',
+    headers: { ...SB_HEADERS, 'Content-Type': 'application/json' },
+    body: JSON.stringify(params || {})
+  });
+  const raw = await res.text().catch(() => '');
+  if (!res.ok) throw new Error(`HTTP ${res.status}${raw ? `：${raw.slice(0, 160)}` : ''}`);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return raw; }
+}
+
+async function loadMediaTagStats(force) {
+  if (!force && mediaTagStatsAt && Date.now() - mediaTagStatsAt < ONER_MEDIA_TAG_STATS_TTL) return dailyState.tagStats;
+  if (mediaTagStatsPromise && !force) return mediaTagStatsPromise;
+  if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return null;
+  mediaTagStatsPromise = (async () => {
+    try {
+      const rows = await mediaTagRpc('get_media_tag_stats', {});
+      const next = {};
+      (Array.isArray(rows) ? rows : []).forEach(row => {
+        const videoId = String(row && row.video_id || '');
+        const tagKey = String(row && row.tag_key || '');
+        const count = Number(row && row.vote_count);
+        if (!videoId || !mediaTagConfig(tagKey) || !isFinite(count) || count <= 0) return;
+        if (!next[videoId]) next[videoId] = {};
+        next[videoId][tagKey] = count;
+      });
+      dailyState.tagStats = next;
+      mediaTagStatsAt = Date.now();
+      mediaTagStatsPromise = null;
+      renderOnerDaily();
+      return dailyState.tagStats;
+    } catch (e) {
+      mediaTagStatsPromise = null;
+      return null;
+    }
+  })();
+  return mediaTagStatsPromise;
+}
+
+async function toggleMediaTagVote(videoId, tagKey) {
+  const id = String(videoId || '');
+  const key = String(tagKey || '');
+  if (!id || !mediaTagConfig(key)) return;
+  const wasVoted = mediaTagVoted(id, key);
+  const snapshot = { ...(dailyState.tagStats[id] || {}) };
+  const bucket = { ...snapshot };
+  const nextCount = Math.max(0, mediaTagCount(id, key) + (wasVoted ? -1 : 1));
+  if (nextCount > 0) bucket[key] = nextCount;
+  else delete bucket[key];
+  if (Object.keys(bucket).length) dailyState.tagStats[id] = bucket;
+  else delete dailyState.tagStats[id];
+  mediaTagSetVoted(id, key, !wasVoted);
+  renderOnerDaily();
+  try {
+    const rows = await mediaTagRpc('toggle_media_tag_vote', {
+      p_video_id: id,
+      p_tag_key: key,
+      p_voter_hash: mediaTagVoterHash()
+    });
+    const fresh = {};
+    (Array.isArray(rows) ? rows : []).forEach(row => {
+      const tag = String(row && row.tag_key || '');
+      const count = Number(row && row.vote_count);
+      if (!mediaTagConfig(tag) || !isFinite(count) || count <= 0) return;
+      fresh[tag] = count;
+    });
+    if (Object.keys(fresh).length) dailyState.tagStats[id] = fresh;
+    else delete dailyState.tagStats[id];
+    mediaTagStatsAt = Date.now();
+    renderOnerDaily();
+  } catch (e) {
+    if (Object.keys(snapshot).length) dailyState.tagStats[id] = snapshot;
+    else delete dailyState.tagStats[id];
+    mediaTagSetVoted(id, key, wasVoted);
+    renderOnerDaily();
+    if (typeof toastError === 'function') toastError(`标签同步失败：${e && e.message ? e.message : '未知错误'}`, 5200);
+  }
+}
+
+function setMediaTagFilter(tagKey) {
+  const key = String(tagKey || '');
+  dailyState.tagFilter = dailyState.tagFilter === key ? '' : key;
+  renderOnerDaily();
+}
+
+function toggleMediaTagPanel(videoId) {
+  const id = String(videoId || '');
+  dailyState.tagOpenId = dailyState.tagOpenId === id ? '' : id;
+  renderOnerDaily();
+}
+
+function dailyTagFilterHtml() {
+  const active = dailyState.tagFilter;
+  return `<div class="daily-tag-filter-row">
+    <span class="daily-tag-filter-label">热门看点</span>
+    ${ONER_MEDIA_TAGS.map(tag => `<button type="button" class="daily-tag-filter${active === tag.key ? ' is-active' : ''}" onclick="setMediaTagFilter('${tag.key}')">${dailyEsc(tag.label)}<span>${mediaTagTotal(tag.key)}</span></button>`).join('')}
+    ${active ? `<button type="button" class="daily-tag-filter-clear" onclick="setMediaTagFilter('')">清除</button>` : ''}
+  </div>`;
+}
+
+function dailyHotTagsHtml(videoId) {
+  const tags = mediaTagHot(videoId, 2);
+  if (!tags.length) return '';
+  return `<span class="daily-hot-tags">${tags.map(tag => `<span class="daily-hot-tag">${dailyEsc(tag.label)} · ${tag.count}</span>`).join('')}</span>`;
+}
+
+function dailyTagPanelHtml(row) {
+  const id = String(row.id);
+  const open = dailyState.tagOpenId === id;
+  return `<div class="daily-tag-panel" id="daily-tag-panel-${dailyEsc(id)}"${open ? '' : ' hidden'}>
+    <span class="daily-tag-panel-tip">点一下，让全站看到这段的高光：</span>
+    <div class="daily-tag-options">
+      ${ONER_MEDIA_TAGS.map(tag => `<button type="button" class="daily-tag-chip${mediaTagVoted(id, tag.key) ? ' is-active' : ''}" onclick="toggleMediaTagVote('${dailyEsc(id)}', '${tag.key}')">${dailyEsc(tag.label)}<span class="daily-tag-chip-count">${mediaTagCount(id, tag.key)}</span></button>`).join('')}
+    </div>
+  </div>`;
 }
 
 function dailySaveNoteInput(id, value, scope) {
@@ -400,6 +613,7 @@ function renderOnerDaily() {
     <div class="daily-channel-row">${channelChips}</div>
     <div class="daily-filter-bar">
       <div class="daily-year-row">${yearChips}</div>
+      ${dailyTagFilterHtml()}
       <div class="daily-tool-row">
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
         <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="setOnerDailyQuery(this.value)" class="daily-search" />
@@ -427,18 +641,25 @@ function renderOnerDaily() {
         const noteContent = String((notes[String(row.id)] || {}).content || '').trim();
         const invalid = dailyState.invalid.has(String(row.id));
         const selected = dailyState.selected.has(String(row.id));
+        const tagOpen = dailyState.tagOpenId === String(row.id);
+        const hasTagVotes = ONER_MEDIA_TAGS.some(tag => mediaTagVoted(row.id, tag.key));
         return `<article class="daily-row${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}" data-daily-id="${dailyEsc(row.id)}">
           ${isAdmin ? `<input type="checkbox" class="daily-row-check" data-daily-select="${dailyEsc(row.id)}"${selected ? ' checked' : ''} onchange="toggleOnerDailySelection('${dailyEsc(row.id)}', this.checked)" aria-label="选择这条物料" />` : ''}
           <div class="daily-row-main">
             <span class="daily-date">📅 ${dailyEsc(row.episodeDate || '日期待补')}</span>
-            <h3 class="daily-title">${dailyEsc(row.title)}</h3>
+            <div class="daily-title-line">
+              <h3 class="daily-title">${dailyEsc(row.title)}</h3>
+              ${dailyHotTagsHtml(row.id)}
+            </div>
           </div>
           <div class="daily-row-actions">
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 直达B站</button>
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 小窗预览</button>
             <button type="button" id="daily-watch-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${watched ? '✅ 已看过' : '⬜ 标记已看'}</button>
             <button type="button" id="daily-note-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(row.id)}')">📝 ${noteContent ? '已记笔记' : '笔记'}</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini${tagOpen || hasTagVotes ? ' is-active' : ''}" onclick="toggleMediaTagPanel('${dailyEsc(row.id)}')">🏷️ 标签</button>
           </div>
+          ${dailyTagPanelHtml(row)}
           <div id="daily-note-preview-${dailyEsc(row.id)}" class="daily-note-preview"${noteContent ? '' : ' hidden'}>${noteContent ? `📝 ${dailyEsc(noteContent.slice(0, 80))}${noteContent.length > 80 ? '…' : ''}` : ''}</div>
           ${dailyNoteEditorHtml(row, 'card')}
           <div class="daily-preview" id="daily-preview-${dailyEsc(row.id)}" hidden></div>
@@ -1294,6 +1515,9 @@ window.setOnerDailyYear = setOnerDailyYear;
 window.setOnerDailyQuery = setOnerDailyQuery;
 window.toggleOnerDailySort = toggleOnerDailySort;
 window.openOnerDailyApp = openOnerDailyApp;
+window.toggleMediaTagPanel = toggleMediaTagPanel;
+window.toggleMediaTagVote = toggleMediaTagVote;
+window.setMediaTagFilter = setMediaTagFilter;
 window.toggleOnerDailyPreview = toggleOnerDailyPreview;
 window.playNextOnerDaily = playNextOnerDaily;
 window.resumeOnerDaily = resumeOnerDaily;
