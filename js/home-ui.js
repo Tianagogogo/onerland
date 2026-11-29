@@ -614,6 +614,9 @@ function buildHomeTimelineList() {
     archivePosters: Array.isArray(item.archivePosters) ? item.archivePosters : [],
     rescheduleHistoryText: item.rescheduleHistoryText || '',
     slot: item.slot || item.timeSlot || item.time_slot || item.schedule_time || item.stage_time || item.performance_time || '',
+    prices: item.prices || item.price || '',
+    seatUrl: item.seatMapUrl || item.seat_url || item.seatUrl || '',
+    hasSeatMap: Boolean(item.hasSeatMap),
     scheduleImgs: Array.isArray(item.scheduleImgs) ? item.scheduleImgs
       : (Array.isArray(item.timetables) ? item.timetables
       : (Array.isArray(item.timetable_urls) ? item.timetable_urls
@@ -711,6 +714,14 @@ function renderUpcomingMiniTimeline() {
               : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : '待开演'}</span>`;
     const showtimePillHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}`, title: safeTitle });
     const showtimeRowHtml = showtimePillHtml ? `<div class="showtime-meta-row">${showtimePillHtml}</div>` : '';
+    const homePriceText = String(item.prices || '').trim();
+    const homePriceHtml = homePriceText ? `<p class="home-price-row desktop-meta-only meta-expandable text-[11px] text-slate-600" data-full-text="${escapeContributorText(homePriceText)}" title="${escapeContributorText(homePriceText)}">💰 ${homePriceText}</p>` : '';
+    const homeSeatUrl = String(item.seatUrl || '').trim();
+    const homeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
+    const homeVenueName = String(item.venue || '场馆待定');
+    const homeVenueArg = homeVenueName.replace(/['"<>]/g, '');
+    const homeLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(homeVenueName)}`;
+    const homeVenueActionsHtml = isCanceled ? '' : `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${(homeSeatUrl || item.hasSeatMap) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${escapeContributorText(homeSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : ''}<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${homeLiveUrl}', '视野 live（非官方座位视野工具站）', '${homeVenueArg}')" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button></div></div>`;
     const planPillHtml = (isUpcomingShow && !isCanceled)
       ? `<button type="button" class="plan-chip tour-top-badge tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 想去' : '+ 想去'}</button>`
       : '';
@@ -751,7 +762,9 @@ function renderUpcomingMiniTimeline() {
               </div>
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
               <div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue || '场馆待定')}" title="${escapeContributorText(item.venue || '场馆待定')}">📍 ${item.venue || '场馆待定'}</div>
+              ${homePriceHtml}
               ${showtimeRowHtml}
+              ${homeVenueActionsHtml}
               </div>
             </div>
           </div>

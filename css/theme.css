@@ -8556,3 +8556,81 @@ body.feature-modal-open { overflow: hidden; }
     color: #1e293b;
   }
 }
+
+/* ================= 🖥️ 桌面端卡片：场馆下方票价 / 座位视野 + 海报 3:4 ================= */
+.desktop-meta-only,
+.card-venue-actions--desktop {
+  display: none;
+}
+@media (min-width: 641px) {
+  .desktop-meta-only {
+    display: block !important;
+  }
+  .card-venue-actions--desktop {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    margin-top: 4px !important;
+    width: 100% !important;
+  }
+  .card-venue-actions--desktop .card-venue-quick-pair {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    width: auto !important;
+    margin: 0 !important;
+  }
+  .card-venue-actions--desktop .tour-action-btn {
+    height: 24px !important;
+    min-height: 24px !important;
+    padding: 0 9px !important;
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+  }
+  .ticket-price-row--desktop,
+  .archive-price-row--desktop,
+  .home-price-row {
+    margin-top: 2px !important;
+    max-width: 100% !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .show-card-main > .poster-square-box,
+  .archive-card-main > .poster-square-box,
+  #home-upcoming-timeline .timeline-card .poster-square-box {
+    width: 118px !important;
+    min-width: 118px !important;
+    max-width: 118px !important;
+    height: 158px !important;
+    min-height: 0 !important;
+    max-height: 158px !important;
+    flex: 0 0 118px !important;
+    border-radius: 10px !important;
+    object-fit: cover !important;
+    align-self: flex-start !important;
+  }
+  .show-card-main > .poster-square-box img,
+  .archive-card-main > .poster-square-box img,
+  #home-upcoming-timeline .timeline-card .poster-square-box img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center 18% !important;
+  }
+}
+@media (min-width: 641px) {
+  .ticket-price-row,
+  .archive-price-row {
+    max-width: 100% !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+}

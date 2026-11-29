@@ -2478,7 +2478,10 @@ function renderTourCards() {
     const ticketMetaRowHtml = ticketShowtimePillHtml ? `<div class="showtime-meta-row">${ticketShowtimePillHtml}</div>` : '';
     const ticketSeatBtnHtml = (seatUrl || item.hasSeatMap) ? `<button type="button" onclick="openSeatMapForShow('${item.cloudId || ''}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${seatUrl}" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">💺 查看座位图</button>` : '';
     const ticketLiveBtnHtml = `<button type="button" onclick="requestExternalToolJump('${shiyeLiveUrl}', '视野 live（非官方座位视野工具站）', '${cleanVenue || safeCity}')" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">🔭 视野 live ↗</button>`;
-    const ticketMobileVenueActionsHtml = `<div class="card-venue-actions--mobile"><div class="card-venue-quick-pair">${ticketSeatBtnHtml}${ticketLiveBtnHtml}</div></div>`;
+    const ticketMobileVenueActionsHtml = `<div class="card-venue-actions--mobile card-venue-actions--desktop"><div class="card-venue-quick-pair">${ticketSeatBtnHtml}${ticketLiveBtnHtml}</div></div>`;
+    const ticketPriceText = String(item.prices || '').trim();
+    const ticketPriceInline = (ticketPriceText && !ticketShowtimePillHtml && !(seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
+    const ticketPriceDesktopExtra = (ticketPriceText && (ticketShowtimePillHtml || seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row ticket-price-row--desktop desktop-meta-only meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
     const ticketTopTagsHtml = (ticketPlanPillHtml || ticketFootprintPillHtml) ? `<div class="tour-top-tags">${ticketPlanPillHtml}${ticketFootprintPillHtml}</div>` : '';
 
     // 距离演出的天数（向上取整，仅精确到天）
@@ -2566,15 +2569,14 @@ function renderTourCards() {
                 ${ticketMetaRowHtml}
               </div>
             </div>
-            ${(item.prices && !ticketShowtimePillHtml && !(seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(item.prices)}" title="${attrEsc(item.prices)}">💰 ${item.prices}</p>` : ''}
+            ${ticketPriceInline}
+            ${ticketPriceDesktopExtra}
             ${safeBooth ? `<p class="text-[11px] text-slate-500 truncate" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
             ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
             ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
             <div class="flex items-center gap-1.5 flex-wrap">
               ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-official-poster="${attrEsc((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || ''))}" data-original-poster="${attrEsc(item.originalPosterUrl)}" data-poster-title="${attrEsc(safeCity)} · 演出海报" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 对比初版海报</button>` : ''}
               ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeCity) : ''}
-              ${(seatUrl || item.hasSeatMap) ? `<button type="button" onclick="openSeatMapForShow('${item.cloudId || ''}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${seatUrl}" class="tour-action-btn tour-action-btn--mini card-venue-quick-original">💺 查看座位图</button>` : ''}
-              <button type="button" onclick="requestExternalToolJump('${shiyeLiveUrl}', '视野 live（非官方座位视野工具站）', '${cleanVenue || safeCity}')" class="tour-action-btn tour-action-btn--mini card-venue-quick-original">🔭 视野 live ↗</button>
             </div>
           </div>
         </div>
@@ -2964,6 +2966,11 @@ function renderArchiveTimeline() {
     const archiveActionsClass = archiveActionCount === 4 ? ' is-four-actions' : '';
     const archivePrice = String(item.prices || item.price || '').trim();
     const archivePriceHtml = (archivePrice && !archiveShowtimePillHtml) ? `<p class="archive-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
+    const archivePriceDesktopExtra = (archivePrice && archiveShowtimePillHtml) ? `<p class="archive-price-row archive-price-row--desktop desktop-meta-only meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
+    const archiveSeatUrl = String(item.seatMapUrl || item.seat_url || item.seatUrl || '').trim();
+    const archiveCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
+    const archiveLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(item.venue || safeTitle)}`;
+    const archiveVenueActionsHtml = isCanceled ? '' : `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${(archiveSeatUrl || item.hasSeatMap) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${archiveCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${attrEsc(archiveSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : ''}<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${archiveLiveUrl}', '视野 live（非官方座位视野工具站）', '${attrEsc(item.venue)}')" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button></div></div>`;
 
     return `
       <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
@@ -2988,7 +2995,9 @@ function renderArchiveTimeline() {
                     : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</button>`}</p>
                   <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}</p>
                   ${archivePriceHtml}
+                  ${archivePriceDesktopExtra}
                   ${archiveMetaRowHtml}
+                  ${archiveVenueActionsHtml}
                 </div>
               </div>
               ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
