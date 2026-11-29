@@ -12,6 +12,9 @@
     { id: 'yueyue', label: '岳岳', color: '#9C73EF' },
     { id: 'muziyang', label: '木子洋', color: '#F90092' },
     { id: 'lingchao', label: '灵超', color: '#32B5E1' },
+    { id: 'yueyang', label: '岳洋', color: '#9C73EF', colors: ['#9C73EF', '#F90092'] },
+    { id: 'yueling', label: '岳灵', color: '#9C73EF', colors: ['#9C73EF', '#32B5E1'] },
+    { id: 'yangling', label: '洋灵', color: '#F90092', colors: ['#F90092', '#32B5E1'] },
     { id: 'group', label: '团款', color: '#DD0514' }
   ];
   const STATUSES = [
@@ -309,6 +312,11 @@
     return category.color;
   }
 
+  function memberColors(item) {
+    const member = MEMBER_MAP[item.member] || MEMBER_MAP.group;
+    return Array.isArray(member.colors) && member.colors.length > 1 ? member.colors : null;
+  }
+
   function memberColor(item) {
     const member = MEMBER_MAP[item.member] || MEMBER_MAP.group;
     if (member.id === 'group') {
@@ -373,6 +381,10 @@
     const member = MEMBER_MAP[item.member] || MEMBER_MAP.group;
     const status = STATUS_MAP[item.status] || STATUS_MAP.owned;
     const color = memberColor(item);
+    const colors = memberColors(item);
+    const memberStyle = colors
+      ? `color:#fff;background:linear-gradient(135deg, ${colors[0]}, ${colors[1]});border-color:rgba(255,255,255,0.72);box-shadow:0 2px 6px ${colors[0]}55`
+      : `color:${color};background:${color}18;border-color:${color}55`;
     const qty = itemQty(item);
     const price = cardPrice(item);
     const sold = item.status === 'sold';
@@ -383,7 +395,7 @@
         ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy">` : `<div class="collection-placeholder">${category.icon}</div>`}
         <div class="collection-card-badges">
           <span class="collection-badge is-category">${esc(category.short)}</span>
-          <span class="collection-badge is-member" style="color:${color};background:${color}18;border-color:${color}55">${esc(member.label)}</span>
+          <span class="collection-badge is-member${colors ? ' is-duo' : ''}" style="${memberStyle}">${esc(member.label)}</span>
         </div>
         ${price ? `<span class="collection-price-tag">${esc(price)}</span>` : ''}
         ${sold ? '<span class="collection-sold-stamp"><b>已出</b><small>SOLD</small></span>' : ''}
@@ -1014,7 +1026,14 @@
     ctx.font = `700 13px "PingFang SC","Microsoft YaHei",sans-serif`;
     const width = Math.min(maxWidth, ctx.measureText(text).width + 18);
     roundRectPath(ctx, x, y, width, 28, 14);
-    ctx.fillStyle = style.fill || 'rgba(255,255,255,0.92)';
+    if (Array.isArray(style.gradient) && style.gradient.length > 1) {
+      const gradient = ctx.createLinearGradient(x, y, x + width, y + 28);
+      gradient.addColorStop(0, style.gradient[0]);
+      gradient.addColorStop(1, style.gradient[style.gradient.length - 1]);
+      ctx.fillStyle = gradient;
+    } else {
+      ctx.fillStyle = style.fill || 'rgba(255,255,255,0.92)';
+    }
     ctx.fill();
     ctx.strokeStyle = style.stroke || 'rgba(203,213,225,0.9)';
     ctx.lineWidth = 1;
@@ -1053,6 +1072,7 @@
     const member = MEMBER_MAP[item.member] || MEMBER_MAP.group;
     const status = STATUS_MAP[item.status] || STATUS_MAP.owned;
     const color = memberColor(item);
+    const colors = memberColors(item);
     const mediaH = 292;
     const qty = itemQty(item);
     ctx.save();
@@ -1083,7 +1103,11 @@
     ctx.restore();
 
     const firstW = drawBadge(ctx, category.short, x + 14, y + 14, w * 0.45, { color: '#475569' });
-    drawBadge(ctx, member.label, x + 20 + firstW, y + 14, w - firstW - 34, {
+    drawBadge(ctx, member.label, x + 20 + firstW, y + 14, w - firstW - 34, colors ? {
+      color: '#ffffff',
+      gradient: colors,
+      stroke: 'rgba(255,255,255,0.72)'
+    } : {
       color,
       fill: 'rgba(255,255,255,0.94)',
       stroke: `${color}55`
