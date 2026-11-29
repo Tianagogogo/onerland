@@ -61,7 +61,15 @@ async function loadContributorCredits(force) {
       cache: 'no-store',
       body: '{}'
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const raw = await res.text().catch(() => '');
+      console.error('[Credits RPC Error]', {
+        status: res.status,
+        statusText: res.statusText,
+        body: raw
+      });
+      throw new Error(`HTTP ${res.status}${raw ? ` · ${raw.slice(0, 300)}` : ''}`);
+    }
     const data = await res.json();
     contributorCreditsState.rows = (Array.isArray(data) ? data : [])
       .map(item => ({
@@ -71,6 +79,7 @@ async function loadContributorCredits(force) {
       .filter(item => item.nickname);
     contributorCreditsState.loadedAt = Date.now();
   } catch (e) {
+    console.error('[Credits RPC Error]', e);
     contributorCreditsState.error = true;
   } finally {
     contributorCreditsState.loading = false;

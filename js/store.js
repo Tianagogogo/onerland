@@ -1514,6 +1514,7 @@ async function loadTourData(force) {
   if (force) {
     publicDataCacheClearAll();
     try { localStorage.removeItem(LITE_ROWS_CACHE_KEY); } catch (e) { /* ignore */ }
+    if (typeof loadContributorCredits === 'function') loadContributorCredits(true);
   }
 
   // 不再合并任何本地预置数据：仅渲染 Supabase 查询到的真实记录
