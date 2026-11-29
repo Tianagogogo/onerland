@@ -6,11 +6,11 @@
   <title>ONERLAND · 时光典藏与观演实用工具站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261128_shrink" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261128_poster_label" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_shrink" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_poster_label" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_shrink" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_poster_label" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -163,20 +163,20 @@
     </div>
   </nav>
 
-  <!-- 高清海报预览灯箱：列表只加载缩略图，点开才拉高清原图 -->
-  <div id="poster-hd-lightbox" class="hidden" role="dialog" aria-modal="true" aria-label="高清海报预览"
+  <!-- 海报预览灯箱：列表只加载缩略图，点开才加载完整海报 -->
+  <div id="poster-hd-lightbox" class="hidden" role="dialog" aria-modal="true" aria-label="海报预览"
     onclick="if (event.target === this) closePosterLightbox()">
     <div class="phd-panel" onclick="event.stopPropagation()">
       <button type="button" class="phd-close" onclick="closePosterLightbox()" aria-label="关闭">×</button>
       <div class="phd-stage">
-        <div class="phd-loading" id="phd-loading">高清原图加载中...</div>
-        <img id="phd-img" alt="高清海报" referrerpolicy="no-referrer"
+        <div class="phd-loading" id="phd-loading">海报加载中...</div>
+        <img id="phd-img" alt="演出海报" referrerpolicy="no-referrer"
           onload="if (typeof onPosterLightboxLoaded === 'function') onPosterLightboxLoaded(this)"
           onerror="if (typeof onPosterLightboxError === 'function') onPosterLightboxError(this)" />
       </div>
       <div class="phd-meta">
         <div id="phd-title" class="phd-title"></div>
-        <div class="phd-tip">手机端可长按保存高清海报 · 点击空白处关闭</div>
+        <div class="phd-tip">手机端可长按保存海报 · 点击空白处关闭</div>
       </div>
     </div>
   </div>
@@ -194,7 +194,7 @@
           <button type="button" onclick="event.stopPropagation(); stepLightboxGallery(1)" class="px-2.5 py-1 rounded bg-white/20 hover:bg-white/30 text-white">下一张 ›</button>
         </span>
         <button type="button" onclick="resetLightboxZoom()" class="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white">↺ 重置缩放</button>
-        <button type="button" onclick="openLightboxInNewTab()" class="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white">↗ 新窗口查看原图</button>
+        <button type="button" onclick="openLightboxInNewTab()" class="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white">↗ 新窗口查看海报</button>
         <button type="button" onclick="document.getElementById('image-lightbox').classList.add('hidden')" class="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white">关闭预览</button>
       </div>
     </div>
@@ -501,24 +501,24 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261128_shrink"></script>
-  <script src="./js/poster-local.js?v=20261128_shrink"></script>
-  <script src="./js/store.js?v=20261128_shrink"></script>
-  <script src="./js/home-ui.js?v=20261128_shrink"></script>
-  <script src="./js/shows-ui.js?v=20261128_shrink"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261128_shrink"></script>
-  <script src="./js/parser.js?v=20261128_shrink"></script>
-  <script src="./js/china-map-data.js?v=20261128_shrink"></script>
-  <script src="./js/footprint-ui.js?v=20261128_shrink"></script>
-  <script src="./js/admin-ui.js?v=20261128_shrink"></script>
-  <script src="./js/auth-ui.js?v=20261128_shrink"></script>
-  <script src="./js/travel-helper.js?v=20261128_shrink"></script>
-  <script src="./js/chant-ui.js?v=20261128_shrink"></script>
-  <script src="./js/brand-ui.js?v=20261128_shrink"></script>
-  <script src="./js/fandom-sync.js?v=20261128_shrink"></script>
-  <script src="./js/feedback-ui.js?v=20261128_shrink"></script>
-  <script src="./js/install-hint.js?v=20261128_shrink"></script>
-  <script src="./js/onboarding-ui.js?v=20261128_shrink"></script>
+  <script src="./js/config.js?v=20261128_poster_label"></script>
+  <script src="./js/poster-local.js?v=20261128_poster_label"></script>
+  <script src="./js/store.js?v=20261128_poster_label"></script>
+  <script src="./js/home-ui.js?v=20261128_poster_label"></script>
+  <script src="./js/shows-ui.js?v=20261128_poster_label"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261128_poster_label"></script>
+  <script src="./js/parser.js?v=20261128_poster_label"></script>
+  <script src="./js/china-map-data.js?v=20261128_poster_label"></script>
+  <script src="./js/footprint-ui.js?v=20261128_poster_label"></script>
+  <script src="./js/admin-ui.js?v=20261128_poster_label"></script>
+  <script src="./js/auth-ui.js?v=20261128_poster_label"></script>
+  <script src="./js/travel-helper.js?v=20261128_poster_label"></script>
+  <script src="./js/chant-ui.js?v=20261128_poster_label"></script>
+  <script src="./js/brand-ui.js?v=20261128_poster_label"></script>
+  <script src="./js/fandom-sync.js?v=20261128_poster_label"></script>
+  <script src="./js/feedback-ui.js?v=20261128_poster_label"></script>
+  <script src="./js/install-hint.js?v=20261128_poster_label"></script>
+  <script src="./js/onboarding-ui.js?v=20261128_poster_label"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

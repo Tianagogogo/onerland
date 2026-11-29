@@ -705,16 +705,16 @@ function localPosterFor(item) {
   return '';
 }
 
-// 列表页只加载 320px 轻量缩略图；高清原图留给灯箱按需加载
+// 列表页只加载 320px 轻量缩略图；完整海报留给灯箱按需加载
 function posterThumbFor(src) {
   const s = String(src || '');
   if (!/^assets\/posters\/[^/]+\.(jpe?g|png|webp)$/i.test(s)) return '';
   return s.replace(/^assets\/posters\//, 'assets/posters/thumb/');
 }
 
-// 列表兜底：历史超大 Base64 不直接塞进 DOM，避免一次渲染拖慢主线程与白屏；
-// 管理员可通过「🗜️ 压缩云端历史大图」批量瘦身后再正常显示。
-const POSTER_INLINE_DATA_MAX_CHARS = 90000;
+// 列表渲染：云端海报均已压缩至 640px 轻量版，正常海报直接进 DOM；
+// 仅对极端异常的 Base64（>500K 字符）保留兜底，避免个别脏数据拖垮首屏。
+const POSTER_INLINE_DATA_MAX_CHARS = 500000;
 function isOversizedInlinePoster(src) {
   const s = String(src || '');
   return /^data:image\//i.test(s) && s.length > POSTER_INLINE_DATA_MAX_CHARS;
@@ -741,7 +741,7 @@ function escapeAttrValue(v) {
 function posterAttrsFor(item, rawUrl, index) {
   const hd = posterHdSrcFor(item, rawUrl);
   const src = posterSrcFor(item, rawUrl);
-  // 列表图秒开：eager + sync 解码，避免半截加载；高清地址挂在 data-hd-src
+  // 列表图秒开：eager + sync 解码，避免半截加载；完整海报地址挂在 data-hd-src
   let attrs = 'loading="eager" fetchpriority="high" decoding="sync"';
   if (hd && hd !== src) attrs += ` data-hd-src="${escapeAttrValue(hd)}"`;
   const remoteRaw = String(rawUrl || '');
@@ -772,7 +772,7 @@ function degradePosterImage(img) {
     return;
   }
   if (img.dataset.degraded === '1') return;
-  // 缩略图失效 → 先换本地高清原图，再回落原始外链，最后才降级
+  // 缩略图失效 → 先换本地海报，再回落原始外链，最后才降级
   const hd = String(img.dataset.hdSrc || '').trim();
   if (hd && img.dataset.hdTried !== '1') {
     img.dataset.hdTried = '1';
@@ -3073,7 +3073,7 @@ function importLocalBackupFromFile(file) {
   reader.readAsText(file);
 }
 
-// ================= 高清海报灯箱 =================
+// ================= 海报预览灯箱 =================
 function openPosterLightbox(src, title) {
   const box = document.getElementById('poster-hd-lightbox');
   const img = document.getElementById('phd-img');
@@ -3082,12 +3082,12 @@ function openPosterLightbox(src, title) {
   const titleEl = document.getElementById('phd-title');
   if (titleEl) {
     titleEl.textContent = String(title || '')
-      .replace(/\s*·\s*(海报|往日海报|演出海报|高清海报)$/g, '')
+      .replace(/\s*·\s*(海报|往日海报|演出海报)$/g, '')
       .trim();
   }
   img.classList.remove('is-ready');
   if (loading) {
-    loading.textContent = '高清原图加载中...';
+    loading.textContent = '海报加载中...';
     loading.style.display = 'flex';
   }
   img.setAttribute('src', src);
@@ -3105,7 +3105,7 @@ function onPosterLightboxError(img) {
   const loading = document.getElementById('phd-loading');
   if (loading) {
     loading.style.display = 'flex';
-    loading.textContent = '高清原图加载失败，可稍后重试';
+    loading.textContent = '海报加载失败，可稍后重试';
   }
   if (img) img.classList.remove('is-ready');
 }

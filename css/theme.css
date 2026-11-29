@@ -749,7 +749,7 @@ select::-moz-focus-inner { border: 0; }
   }
 }
 
-/* ================= 高清长图预览：支持双指缩放 / 拖动 ================= */
+/* ================= 长图预览：支持双指缩放 / 拖动 ================= */
 .lightbox-stage {
   touch-action: pinch-zoom pan-x pan-y;
   overscroll-behavior: contain;
@@ -2902,7 +2902,7 @@ body {
   color: transparent;
 }
 
-/* ================= 高清海报灯箱（列表缩略图 → 点开高清） ================= */
+/* ================= 海报预览灯箱（列表缩略图 → 点开完整海报） ================= */
 #poster-hd-lightbox {
   position: fixed;
   inset: 0;
