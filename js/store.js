@@ -164,12 +164,63 @@ function clearPlannedShows() {
   try { localStorage.removeItem(PLANNED_SHOWS_KEY); } catch (e) { /* ignore */ }
 }
 
-// 今天（本地时区的 YYYY-MM-DD）
+// 统一按北京时间（UTC+8）取当天 YYYY-MM-DD 与当天分钟数，避免海外时区偏差
+function getBeijingNow(now = new Date()) {
+  const d = now instanceof Date ? now : new Date(now);
+  if (isNaN(d.getTime())) return { ymd: '', minutes: 0, hour: 0, minute: 0 };
+  const shifted = new Date(d.getTime() + 8 * 60 * 60 * 1000);
+  const y = shifted.getUTCFullYear();
+  const mo = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  const hour = shifted.getUTCHours();
+  const minute = shifted.getUTCMinutes();
+  return { ymd: `${y}-${mo}-${day}`, minutes: hour * 60 + minute, hour, minute };
+}
+
+// 解析演出时段：18:20-19:00 / 19：30 / 19:30～21:00 / 19:30 开演
+function parseShowSlotMinutes(rawSlot) {
+  const text = String(rawSlot == null ? '' : rawSlot)
+    .replace(/[：]/g, ':')
+    .replace(/[－—–~～至到]/g, '-')
+    .replace(/\s+/g, ' ');
+  const hits = [];
+  const re = /(\d{1,2})\s*:\s*(\d{2})/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const h = Number(m[1]);
+    const mi = Number(m[2]);
+    if (h >= 0 && h <= 23 && mi >= 0 && mi <= 59) hits.push(h * 60 + mi);
+  }
+  if (!hits.length) return null;
+  const startMin = hits[0];
+  let endMin = hits.length > 1 ? hits[1] : startMin + 120;
+  if (endMin <= startMin) endMin = startMin + 120;
+  return { startMin, endMin, startText: `${String(Math.floor(startMin / 60)).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`, endText: `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}` };
+}
+
+// 基于北京时间与具体时段判断当天状态：LIVE / TODAY / ENDED_TODAY / UPCOMING / ENDED
+function getShowSlotState(show, now = new Date()) {
+  const item = show && typeof show === 'object' ? show : { show_date: show };
+  const rawDate = item.end_date || item.endDate || item.show_date || item.showDate || item.date || '';
+  const range = getShowDateRange(rawDate);
+  const cn = getBeijingNow(now);
+  if (!range.startDate || !cn.ymd) return { state: 'UNKNOWN', isToday: false, cn, range };
+  const endDate = range.endDate || range.startDate;
+  const isToday = cn.ymd >= range.startDate && cn.ymd <= endDate;
+  if (cn.ymd > endDate) return { state: 'ENDED', isToday: false, cn, range, endDate };
+  if (cn.ymd < range.startDate) return { state: 'UPCOMING', isToday: false, cn, range, endDate };
+  const slotRaw = item.slot || item.time_slot || item.showTime || item.show_time || item.time || '';
+  const slot = parseShowSlotMinutes(slotRaw);
+  if (!isToday) return { state: 'UPCOMING', isToday: false, cn, range, endDate, slot };
+  if (!slot) return { state: 'TODAY', isToday: true, cn, range, endDate, slot: null };
+  if (cn.minutes < slot.startMin) return { state: 'TODAY', isToday: true, cn, range, endDate, slot };
+  if (cn.minutes > slot.endMin) return { state: 'ENDED_TODAY', isToday: true, cn, range, endDate, slot };
+  return { state: 'LIVE', isToday: true, cn, range, endDate, slot };
+}
+
+// 今天（统一按北京时间 UTC+8 的 YYYY-MM-DD）
 function todayYmd() {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${m}-${day}`;
+  return getBeijingNow().ymd;
 }
 
 // 演出日期 >= 今天 → 未来未开演场次（含今天）
@@ -2738,12 +2789,10 @@ function getShowEndDay(rawDate) {
 // 演出当天（含连演最后一天）全天保持未落幕，避免晚间场次提前掉出近期队列。
 function isShowEnded(show) {
   if (!show) return false;
-  const endDay = getShowEndDay(
-    show.end_date || show.endDate || show.show_date || show.showDate || show.date || ''
-  );
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-  if (endDay) return endDay.getTime() < todayStart.getTime();
+  const rawDate = show.end_date || show.endDate || show.show_date || show.showDate || show.date || '';
+  const range = getShowDateRange(rawDate);
+  const cnToday = getBeijingNow().ymd;
+  if (range.endDate && cnToday) return cnToday > range.endDate;
   const statusRaw = String(
     show.status || (show.showState && show.showState.status) || ''
   ).toLowerCase();
@@ -2751,9 +2800,7 @@ function isShowEnded(show) {
 }
 
 function getLocalTodayIso(now = new Date()) {
-  const d = now instanceof Date ? now : new Date(now);
-  if (isNaN(d.getTime())) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return getBeijingNow(now).ymd;
 }
 
 // 演出尚未结束（含当天与连开期间）→ true：卡片显示「安检体验」
@@ -2814,6 +2861,9 @@ function saveSecurityExperience(showKey, patch = {}) {
 }
 
 window.getShowDateRange = getShowDateRange;
+window.getBeijingNow = getBeijingNow;
+window.parseShowSlotMinutes = parseShowSlotMinutes;
+window.getShowSlotState = getShowSlotState;
 window.getLocalTodayIso = getLocalTodayIso;
 window.isShowStillRunning = isShowStillRunning;
 window.isShowEnded = isShowEnded;

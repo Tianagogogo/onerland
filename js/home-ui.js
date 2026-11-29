@@ -648,9 +648,8 @@ function renderUpcomingMiniTimeline() {
   if (!box) return;
   // 排序规则：按「距今（今天）由近到远」——未开演/进行中按日期升序在前，已落幕历史场次按日期降序紧随其后
   const all = buildHomeTimelineList().slice();
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-  const todayTs = todayStart.getTime();
+  const todayCN = typeof getBeijingNow === 'function' ? getBeijingNow().ymd : todayYmd();
+  const todayTs = new Date(todayCN + 'T00:00:00').getTime();
   const tsOf = item => {
     const raw = String(item.date || '').slice(0, 10);
     const t = new Date(raw + 'T00:00:00').getTime();
@@ -688,16 +687,28 @@ function renderUpcomingMiniTimeline() {
     const weekday = isNaN(item.ts) ? '' : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(item.ts).getDay()];
     const itemDayTs = tsOf(item);
     const isEnded = !isNaN(itemDayTs) && itemDayTs < todayTs;
-    const isToday = !isNaN(itemDayTs) && itemDayTs === todayTs;
+    const isToday = String(item.date || '').slice(0, 10) === todayCN;
     const isFuture = !isEnded && !isToday;
+    const slotState = typeof getShowSlotState === 'function' ? getShowSlotState(item) : null;
+    const isLiveToday = Boolean(slotState && slotState.isToday && slotState.state === 'LIVE');
+    const isEndedToday = Boolean(slotState && slotState.isToday && slotState.state === 'ENDED_TODAY');
+    const isTodayShow = Boolean(slotState ? slotState.isToday : isToday);
     const isUpcomingShow = typeof isShowUpcomingOrToday === 'function' && isShowUpcomingOrToday(item.date);
     const planKey = (typeof planShowKeyOf === 'function')
       ? planShowKeyOf(item.cloudId, item.venue || item.city, item.city, item.date)
       : '';
     const plannedShow = isUpcomingShow && typeof isShowPlanned === 'function' && isShowPlanned(planKey);
-    const statusChip = (item === pinned && !isCanceled)
-      ? `<span class="timeline-next-badge tl-state-chip">⚡ 下一场</span>`
-      : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : (isToday ? '🔥 今日开演' : '待开演')}</span>`;
+    const statusChip = (isCanceled || isPostponed)
+      ? ''
+      : isLiveToday
+        ? `<span class="timeline-live-badge tl-state-chip">🎤 正在开演</span>`
+        : isEndedToday
+          ? `<span class="tl-state-chip bg-white border border-slate-300 text-slate-600">✨ 今日已演</span>`
+          : isTodayShow
+            ? `<span class="tl-state-chip bg-white border border-slate-300 text-slate-700">🔥 今日开演</span>`
+            : (item === pinned)
+              ? `<span class="timeline-next-badge tl-state-chip">⚡ 下一场</span>`
+              : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : '待开演'}</span>`;
     return `
       <div class="p-3.5 rounded-xl metal-card timeline-card relative flex flex-col gap-2.5 ${item === pinned ? 'timeline-card-next' : ''} ${isCanceled ? 'timeline-card--canceled' : ''} ${isPostponed ? 'timeline-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass(batchKind, item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
         ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml(batchKind, item.cloudId) : '')}

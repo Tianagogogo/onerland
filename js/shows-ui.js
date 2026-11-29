@@ -217,8 +217,9 @@ function getEventStatus(item, now = Date.now()) {
 
   const showDateRaw = item.show_date || (item.ticket_time || '').slice(0, 10);
   const showTs = parseLocalTime(showDateRaw);
+  const slotInfo = typeof getShowSlotState === 'function' ? getShowSlotState(item, new Date(now)) : null;
 
-  // 只有进入演出结束日的后一天 00:00 才算 ENDED；演出当天全天保持 ONGOING/待开演。
+  // 只有进入演出结束日的后一天 00:00（北京时间）才算 ENDED；演出当天全天保持未落幕。
   const endDay = typeof getShowEndDay === 'function'
     ? getShowEndDay(showDateRaw)
     : (isNaN(showTs) ? null : new Date(new Date(showTs).setHours(0, 0, 0, 0)));
@@ -227,7 +228,11 @@ function getEventStatus(item, now = Date.now()) {
     : NaN;
 
   let status;
-  if (!isNaN(showEndTs) && now >= showEndTs) {
+  if (slotInfo && slotInfo.state === 'ENDED') {
+    status = SHOW_STATUS.ENDED;
+  } else if (slotInfo && (slotInfo.state === 'LIVE' || slotInfo.state === 'ENDED_TODAY')) {
+    status = SHOW_STATUS.ONGOING;
+  } else if (!isNaN(showEndTs) && now >= showEndTs) {
     status = SHOW_STATUS.ENDED;
   } else if (!isNaN(showTs) && now >= showTs) {
     status = SHOW_STATUS.ONGOING;
@@ -2505,6 +2510,13 @@ function renderTourCards() {
     const isSale = st.status === SHOW_STATUS.UPCOMING_SALE;
     const isCanceled = typeof isShowCanceled === 'function' && isShowCanceled(item);
     const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
+    const slotInfo = typeof getShowSlotState === 'function' ? getShowSlotState(item) : null;
+    const isLiveNow = Boolean(slotInfo && slotInfo.isToday && slotInfo.state === 'LIVE');
+    const isEndedToday = Boolean(slotInfo && slotInfo.isToday && slotInfo.state === 'ENDED_TODAY');
+    const isTodayShow = Boolean(slotInfo && slotInfo.isToday);
+    const slotRangeText = slotInfo && slotInfo.slot
+      ? `${slotInfo.slot.startText}-${slotInfo.slot.endText}`
+      : '';
     const lifecycleChip = isCanceled
       ? `<span class="show-status-chip show-status-chip--canceled">🚫 已取消</span>`
       : isPostponed
@@ -2526,20 +2538,31 @@ function renderTourCards() {
       ? null
       : Math.max(0, Math.ceil((st.showTs - now) / 86400000));
 
-    // 顶部状态徽章：仅保留抢票预警 / Live 进行中，已开票待演出的小胶囊不再重复展示
+    // 顶部状态徽章：当天时段优先于抢票/下一场，正在开演带脉冲高亮
     const statusBadge = isCanceled
       ? ''
-      : isSale
-      ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold text-white" style="background:var(--fan-theme-solid,#C8102E)">🔥 抢票预警</span>`
-      : st.status === SHOW_STATUS.ONGOING
-        ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-700 animate-pulse">🎤 Live 进行中</span>`
-        : '';
+      : isLiveNow
+        ? `<span class="timeline-live-badge text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/90 border border-slate-300 text-slate-800">🎤 正在开演</span>`
+        : isEndedToday
+          ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-600">✨ 今日已演</span>`
+          : isTodayShow
+            ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-700">🔥 今日开演</span>`
+            : isSale
+              ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold text-white" style="background:var(--fan-theme-solid,#C8102E)">🔥 抢票预警</span>`
+              : st.status === SHOW_STATUS.ONGOING
+                ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-700 animate-pulse">🎤 Live 进行中</span>`
+                : '';
 
     // 通透冷银灰玻璃条：倒计时数字用应援色
     const timePanel = isCanceled
       ? `<div class="countdown-glass px-3 py-2 flex items-center justify-between gap-2 text-xs">
             <span class="text-slate-600 font-medium">🚫 本场演出已取消</span>
             <span class="text-slate-500">开票与提醒已停止</span>
+          </div>`
+      : isTodayShow
+      ? `<div class="countdown-glass px-3 py-2 flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-700 font-medium">${isLiveNow ? '🎤 正在开演' : (isEndedToday ? '✨ 今日已演' : '🔥 今日开演')}${slotRangeText ? ` · ${slotRangeText}` : ''}</span>
+            <span class="text-slate-500">${isLiveNow ? '现场进行中' : (isEndedToday ? '今日演出已结束' : '等待开场')}</span>
           </div>`
       : isSale
       ? `
@@ -2553,7 +2576,7 @@ function renderTourCards() {
       </div>`
       : st.status === SHOW_STATUS.ONGOING
         ? `<div class="countdown-glass px-3 py-2 flex items-center justify-between gap-2 text-xs">
-            <span class="text-slate-700 font-medium">🎤 今日开演 · Live 进行中</span>
+            <span class="text-slate-700 font-medium">🎤 正在开演 · Live 进行中</span>
             <span class="countdown-value font-mono font-bold">${String(item.show_date || '').slice(11) || '进行中'}</span>
           </div>`
         : `<div class="countdown-glass px-3 py-2 flex items-center justify-between gap-2 text-xs">
