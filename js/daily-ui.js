@@ -121,7 +121,17 @@ function dailyFilteredRows() {
   const q = dailyState.query.trim().toLowerCase();
   if (dailyState.channel !== 'all') rows = rows.filter(r => dailyCategoryKey(r.category) === dailyState.channel);
   if (dailyState.year !== 'all') rows = rows.filter(r => String(r.episodeDate || '').slice(0, 4) === dailyState.year);
-  if (q) rows = rows.filter(r => `${r.title} ${r.episodeNote} ${r.episodeDate}`.toLowerCase().includes(q));
+  if (q) {
+    const notes = dailyReadNotes();
+    rows = rows.filter(r => {
+      const noteText = dailyNoteText(notes[String(r.id)]);
+      return [r.title, r.episodeNote, r.episodeDate, noteText]
+        .filter(value => value != null && value !== '')
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }
   if (dailyState.notesOnly) {
     const notes = dailyReadNotes();
     rows = rows.filter(r => String((notes[String(r.id)] || {}).content || '').trim());
@@ -204,9 +214,14 @@ function dailyReadNotes() {
   } catch (e) { return {}; }
 }
 
+function dailyNoteText(note) {
+  if (typeof note === 'string') return note;
+  if (!note || typeof note !== 'object') return '';
+  return String(note.text != null ? note.text : (note.content != null ? note.content : (note.note != null ? note.note : '')));
+}
+
 function dailyNoteContent(id) {
-  const note = dailyReadNotes()[String(id)];
-  return String((note && note.content) || '');
+  return dailyNoteText(dailyReadNotes()[String(id)]);
 }
 
 function dailyNoteCount() {
@@ -387,7 +402,7 @@ function renderOnerDaily() {
       <div class="daily-year-row">${yearChips}</div>
       <div class="daily-tool-row">
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
-        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 期数备注 / 日期" oninput="setOnerDailyQuery(this.value)" class="daily-search" />
+        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="setOnerDailyQuery(this.value)" class="daily-search" />
         <button type="button" class="tour-action-btn tour-action-btn--mini${dailyState.notesOnly ? ' is-active' : ''}" onclick="toggleOnerDailyNotesOnly()">📝 仅看有笔记 (<span id="daily-notes-filter-count">${noteCount}</span>)</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyNotesTool()">📤 导出/恢复我的笔记</button>
       </div>
