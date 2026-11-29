@@ -586,6 +586,28 @@ function dailyParseFavMediaId(url) {
   return m ? m[1] : '';
 }
 
+async function dailyFetchBilibiliJson(targetUrl) {
+  const proxies = [
+    targetUrl,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+    `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
+  ];
+  let lastError = null;
+  for (let i = 0; i < proxies.length; i += 1) {
+    try {
+      const res = await fetch(proxies[i], { credentials: 'omit', cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      const data = JSON.parse(text);
+      if (!data || typeof data !== 'object') throw new Error('返回内容不是 JSON');
+      return data;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw new Error(`直连与公共 CORS 代理均失败：${lastError && lastError.message ? lastError.message : '网络错误'}`);
+}
+
 async function fetchOnerFavoritesRows(mediaId) {
   const fid = String(mediaId || '').trim();
   if (!/^\d+$/.test(fid)) throw new Error('收藏夹 ID 无效');
@@ -595,9 +617,7 @@ async function fetchOnerFavoritesRows(mediaId) {
   while (hasMore && page <= 50) {
     dailySetImportStatus(`收藏夹 ${fid}：正在拉取第 ${page} 页…`);
     const api = `https://api.bilibili.com/x/v3/fav/resource/list?media_id=${encodeURIComponent(fid)}&pn=${page}&ps=20&platform=web`;
-    const res = await fetch(api, { credentials: 'omit' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const data = await dailyFetchBilibiliJson(api);
     if (Number(data && data.code) !== 0) throw new Error((data && data.message) || `接口返回 code ${data && data.code}`);
     const info = (data && data.data) || {};
     const medias = Array.isArray(info.medias) ? info.medias : [];
@@ -626,9 +646,7 @@ async function fetchOnerFavoritesRows(mediaId) {
 
 async function fetchOnerCollectionRows(mid, seasonId) {
   const api = `https://api.bilibili.com/x/polymer/web-space/seasons_archives_list?mid=${encodeURIComponent(mid)}&season_id=${encodeURIComponent(seasonId)}&page_num=1&page_size=100`;
-  const res = await fetch(api, { credentials: 'omit' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await dailyFetchBilibiliJson(api);
   const archives = data && data.data && data.data.archives;
   if (!Array.isArray(archives) || !archives.length) throw new Error('接口未返回合集视频');
   return archives.map(item => ({
