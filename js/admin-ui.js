@@ -24,6 +24,9 @@ function setAdminConsoleTab(tab, persist) {
   if (persist !== false) {
     try { sessionStorage.setItem(ADMIN_CONSOLE_TAB_KEY, target); } catch (e) { /* ignore */ }
   }
+  if (target === 'media' && typeof loadMediaSubmissions === 'function') {
+    try { loadMediaSubmissions(true); } catch (e) { /* ignore */ }
+  }
 }
 
 function restoreAdminConsoleTab() {

@@ -703,7 +703,10 @@ function renderOnerDaily() {
         <h2 class="text-lg font-bold text-slate-900">📺 ONER 物料</h2>
         <p class="text-[11px] text-slate-500 mt-1">按年份汇总全部物料 · 点击即看 · 观看进度只存本机</p>
       </div>
-      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="loadOnerDaily(true)">🔄 刷新合集</button>
+      <div class="daily-hero-actions">
+        <button type="button" class="tour-action-btn tour-action-btn--mini daily-submit-entry" onclick="openMediaSubmissionModal()">➕ 投稿物料</button>
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="loadOnerDaily(true)">🔄 刷新合集</button>
+      </div>
     </div>
     <div class="daily-channel-row">${channelChips}</div>
     <div class="daily-filter-bar">
@@ -1642,6 +1645,314 @@ function addShowChecklistItem(showId) {
 
 window.loadOnerDaily = loadOnerDaily;
 window.renderOnerDaily = renderOnerDaily;
+
+/* ================= ➕ 物料访客投稿 ================= */
+function mediaSubmissionExtractBvid(text) {
+  const matched = String(text || '').match(/BV[0-9A-Za-z]{10}/);
+  return matched ? matched[0] : '';
+}
+
+function mediaSubmissionUrl(bvid) {
+  return `https://www.bilibili.com/video/${String(bvid || '').trim()}`;
+}
+
+function mediaSubmissionEnsureModal() {
+  let modal = document.getElementById('media-submission-modal');
+  if (modal) return modal;
+  const categoryOptions = ONER_MEDIA_CATEGORY_OPTIONS
+    .map(item => `<option value="${dailyEsc(item.value)}">${dailyEsc(item.label)}</option>`)
+    .join('');
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="media-submission-modal" class="media-submit-overlay hidden" onclick="if(event.target===this)closeMediaSubmissionModal()">
+      <div class="media-submit-card" role="dialog" aria-modal="true" aria-labelledby="media-submit-heading">
+        <div class="media-submit-head">
+          <div>
+            <h3 id="media-submit-heading">🎬 补充物料投稿（固定格式）</h3>
+            <p>提交后进入静默审核队列，通过后自动出现在物料列表。</p>
+          </div>
+          <button type="button" class="media-submit-close" onclick="closeMediaSubmissionModal()" aria-label="关闭投稿弹窗">✕</button>
+        </div>
+        <div class="media-submit-body">
+          <label class="media-submit-field">
+            <span>目标分类 <b>*</b></span>
+            <select id="media-submit-category">${categoryOptions}</select>
+          </label>
+          <label class="media-submit-field">
+            <span>B站链接 / BV号 <b>*</b></span>
+            <input id="media-submit-link" type="text" autocomplete="off" placeholder="粘贴完整链接、手机分享短文或 BV 号" oninput="handleMediaSubmissionLinkInput(this, false)" onblur="handleMediaSubmissionLinkInput(this, true)" />
+            <small id="media-submit-link-hint" class="media-submit-hint">支持分享短文中自动提取 BV 号。</small>
+          </label>
+          <label class="media-submit-field">
+            <span>视频标题 <b>*</b></span>
+            <input id="media-submit-title" type="text" maxlength="200" placeholder="例：251101 ONER《如果没有你》舞台直拍" />
+          </label>
+          <div class="media-submit-row">
+            <label class="media-submit-field">
+              <span>发布日期</span>
+              <input id="media-submit-date" type="date" />
+            </label>
+            <label class="media-submit-field">
+              <span>补充说明</span>
+              <input id="media-submit-note" type="text" maxlength="40" placeholder="最多 40 字，选填" />
+            </label>
+          </div>
+          <div class="media-submit-actions">
+            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeMediaSubmissionModal()">取消</button>
+            <button type="button" id="media-submit-submit" class="tour-action-btn tour-action-btn--mini media-submit-primary" onclick="submitMediaSubmission()">提交审核</button>
+          </div>
+        </div>
+      </div>
+    </div>`);
+  return document.getElementById('media-submission-modal');
+}
+
+function openMediaSubmissionModal() {
+  const modal = mediaSubmissionEnsureModal();
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  const link = document.getElementById('media-submit-link');
+  if (link) setTimeout(() => link.focus(), 30);
+}
+
+function closeMediaSubmissionModal() {
+  const modal = document.getElementById('media-submission-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function mediaSubmissionSetHint(text, tone) {
+  const hint = document.getElementById('media-submit-link-hint');
+  if (!hint) return;
+  hint.textContent = String(text || '');
+  hint.dataset.tone = tone || '';
+}
+
+function handleMediaSubmissionLinkInput(input, normalize) {
+  if (!input) return;
+  const bvid = mediaSubmissionExtractBvid(input.value);
+  input.dataset.bvid = bvid;
+  if (!bvid) {
+    mediaSubmissionSetHint('暂未识别到 BV 号，可粘贴完整链接或手机分享短文。', 'warn');
+    return;
+  }
+  if (normalize) input.value = mediaSubmissionUrl(bvid);
+  const exists = dailyState.rows.some(row => getMediaDedupKey(row) === `bv:${bvid.toUpperCase()}`);
+  if (exists) {
+    mediaSubmissionSetHint('库里已有该视频，通过审核后将自动更新至所选新分类。', 'warn');
+  } else {
+    mediaSubmissionSetHint(`已识别 ${bvid}，提交后将生成标准 B 站链接。`, 'ok');
+  }
+}
+
+function mediaSubmissionResetForm() {
+  ['media-submit-link', 'media-submit-title', 'media-submit-date', 'media-submit-note'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const category = document.getElementById('media-submit-category');
+  if (category) category.value = ONER_MEDIA_CATEGORY_OPTIONS[0].value;
+  mediaSubmissionSetHint('支持分享短文中自动提取 BV 号。', '');
+}
+
+async function submitMediaSubmission() {
+  const categoryEl = document.getElementById('media-submit-category');
+  const linkEl = document.getElementById('media-submit-link');
+  const titleEl = document.getElementById('media-submit-title');
+  const dateEl = document.getElementById('media-submit-date');
+  const noteEl = document.getElementById('media-submit-note');
+  const btn = document.getElementById('media-submit-submit');
+
+  const category = String(categoryEl ? categoryEl.value : '').trim();
+  if (!ONER_MEDIA_CATEGORY_OPTIONS.some(item => item.value === category)) return alert('请选择目标分类');
+  const bvid = mediaSubmissionExtractBvid(linkEl ? linkEl.value : '');
+  if (!bvid) return alert('请粘贴含 BV 号的 B 站链接或 BV 号');
+  const title = String(titleEl ? titleEl.value : '').trim();
+  if (!title) return alert('请填写视频标题');
+  const submitNote = String(noteEl ? noteEl.value : '').trim().slice(0, 40);
+
+  if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+  try {
+    const payload = {
+      category,
+      title: title.slice(0, 200),
+      video_url: mediaSubmissionUrl(bvid),
+      bv_id: bvid,
+      episode_date: dateEl && dateEl.value ? dateEl.value : null,
+      submit_note: submitNote || null,
+      status: 'pending'
+    };
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/oner_media_submissions`, {
+      method: 'POST',
+      headers: { ...SB_HEADERS, Prefer: 'return=minimal' },
+      cache: 'no-store',
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      let message = `HTTP ${res.status}`;
+      try {
+        const data = await res.json();
+        message = data.message || data.hint || data.details || message;
+      } catch (e) { /* ignore */ }
+      throw new Error(message);
+    }
+    closeMediaSubmissionModal();
+    mediaSubmissionResetForm();
+    if (typeof showToast === 'function') showToast('投稿成功！已进入管理员审核队列，审核通过后自动展示～');
+    if (typeof AppState !== 'undefined' && AppState.isAdminPasswordVerified && typeof loadMediaSubmissions === 'function') loadMediaSubmissions(true);
+  } catch (e) {
+    if (typeof toastError === 'function') toastError(`投稿失败：${e && e.message ? e.message : '网络错误'}`);
+    else alert(`投稿失败：${e && e.message ? e.message : '网络错误'}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '提交审核'; }
+  }
+}
+
+
+const mediaSubmissionAdminState = {
+  pending: [],
+  loading: false,
+  loaded: false,
+  error: '',
+  reviewing: ''
+};
+
+function mediaSubmissionAdminKey() {
+  try {
+    return typeof getSecurityAdminKey === 'function' ? String(getSecurityAdminKey() || '').trim() : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function renderMediaSubmissions() {
+  const list = document.getElementById('admin-media-submissions-list');
+  const title = document.getElementById('admin-media-submissions-title');
+  if (!list) return;
+  const state = mediaSubmissionAdminState;
+  if (title) title.textContent = `📬 待审核物料投稿（${state.pending.length} 条）`;
+
+  if (state.loading && !state.pending.length) {
+    list.innerHTML = '<div class="media-submission-admin-empty">⏳ 正在加载待审核投稿…</div>';
+    return;
+  }
+  if (state.error === 'no-key') {
+    list.innerHTML = '<div class="media-submission-admin-empty">🔑 请先用管理员口令解锁，解锁后会自动加载待审队列。</div>';
+    return;
+  }
+  if (state.error) {
+    list.innerHTML = `<div class="media-submission-admin-empty">⚠️ 待审核队列拉取失败：${dailyEsc(state.error)}<br><button type="button" class="media-submission-link-btn" onclick="loadMediaSubmissions(true)">点此重试</button></div>`;
+    return;
+  }
+  if (!state.pending.length) {
+    list.innerHTML = '<div class="media-submission-admin-empty">✅ 暂无待审核物料投稿。</div>';
+    return;
+  }
+
+  list.innerHTML = state.pending.map(item => {
+    const id = String(item.id || '');
+    const raw = String(item.bv_id || item.video_url || '');
+    const bvid = (raw.match(/BV[0-9A-Za-z]{10}/) || [''])[0];
+    const url = bvid ? mediaSubmissionUrl(bvid) : String(item.video_url || '');
+    const category = mediaCategoryLabel(item.category);
+    const date = item.episode_date ? `${dailyEsc(item.episode_date)} · ` : '';
+    const note = String(item.submit_note || '').trim();
+    const busy = state.reviewing === id;
+    return `<article class="media-submission-admin-item">
+      <div class="media-submission-admin-meta"><span>${dailyEsc(category)}</span>${date}${dailyEsc(item.created_at ? String(item.created_at).slice(0, 10) : '')}</div>
+      <div class="media-submission-admin-title">${dailyEsc(item.title || '未命名物料')}</div>
+      <div class="media-submission-admin-link">${bvid ? `<a href="${dailyEsc(url)}" target="_blank" rel="noopener">🔗 ${dailyEsc(bvid)} 直达核验</a>` : '<span class="text-slate-400">未识别 BV 号</span>'}</div>
+      ${note ? `<p class="media-submission-admin-note">📝 ${dailyEsc(note)}</p>` : ''}
+      <div class="media-submission-admin-actions">
+        <button type="button" class="tour-action-btn tour-action-btn--mini media-submit-primary" ${busy ? 'disabled' : ''} onclick="reviewMediaSubmission('${dailyEsc(id)}', 'approve')">✅ 通过并入库</button>
+        <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" ${busy ? 'disabled' : ''} onclick="reviewMediaSubmission('${dailyEsc(id)}', 'reject')">🗑️ 驳回</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+async function loadMediaSubmissions(force) {
+  const list = document.getElementById('admin-media-submissions-list');
+  if (!list) return;
+  const state = mediaSubmissionAdminState;
+  if (state.loading) return;
+  if (!force && state.loaded) return;
+
+  const passcode = mediaSubmissionAdminKey();
+  if (!passcode) {
+    state.pending = [];
+    state.loaded = false;
+    state.error = 'no-key';
+    renderMediaSubmissions();
+    return;
+  }
+
+  state.loading = true;
+  state.error = '';
+  renderMediaSubmissions();
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_get_pending_media_submissions`, {
+      method: 'POST',
+      headers: SB_HEADERS,
+      cache: 'no-store',
+      body: JSON.stringify({ p_passcode: passcode })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error((data && (data.message || data.hint || data.details)) || `HTTP ${res.status}`);
+    }
+    state.pending = Array.isArray(data) ? data : [];
+    state.loaded = true;
+  } catch (e) {
+    state.pending = [];
+    state.loaded = false;
+    state.error = String(e && e.message ? e.message : '网络错误');
+  } finally {
+    state.loading = false;
+    renderMediaSubmissions();
+  }
+}
+
+async function reviewMediaSubmission(id, action) {
+  const passcode = mediaSubmissionAdminKey();
+  if (!passcode) return alert('请先用管理员口令解锁');
+  if (!['approve', 'reject'].includes(action)) return;
+  if (mediaSubmissionAdminState.reviewing) return;
+  mediaSubmissionAdminState.reviewing = String(id || '');
+  renderMediaSubmissions();
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_review_media_submission`, {
+      method: 'POST',
+      headers: SB_HEADERS,
+      cache: 'no-store',
+      body: JSON.stringify({ p_passcode: passcode, p_id: id, p_action: action })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error((data && (data.message || data.hint || data.details)) || `HTTP ${res.status}`);
+    }
+    if (action === 'approve') {
+      if (typeof showToast === 'function') showToast('✅ 已通过并写入物料列表');
+      await loadOnerDaily(true);
+    } else if (typeof showToast === 'function') {
+      showToast('🗑️ 已驳回该投稿');
+    }
+    await loadMediaSubmissions(true);
+  } catch (e) {
+    if (typeof toastError === 'function') toastError(`审核失败：${e && e.message ? e.message : '网络错误'}`);
+    else alert(`审核失败：${e && e.message ? e.message : '网络错误'}`);
+  } finally {
+    mediaSubmissionAdminState.reviewing = '';
+    renderMediaSubmissions();
+  }
+}
+
+window.loadMediaSubmissions = loadMediaSubmissions;
+window.reviewMediaSubmission = reviewMediaSubmission;
+
+window.openMediaSubmissionModal = openMediaSubmissionModal;
+window.closeMediaSubmissionModal = closeMediaSubmissionModal;
+window.handleMediaSubmissionLinkInput = handleMediaSubmissionLinkInput;
+window.submitMediaSubmission = submitMediaSubmission;
+
 window.getMediaDedupKey = getMediaDedupKey;
 window.setOnerDailyYear = setOnerDailyYear;
 window.setOnerDailyMonth = setOnerDailyMonth;
