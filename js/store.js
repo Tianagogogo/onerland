@@ -1248,6 +1248,76 @@ function normalizeShowDateKey(value) {
   return m ? m[0] : '';
 }
 
+// ================= 本地删除黑名单：内置 / 重复场次刷新后不再复活 =================
+const DELETED_TOUR_IDS_KEY = 'oner_deleted_tour_ids';
+
+function getDeletedTourIds() {
+  try {
+    const list = JSON.parse(localStorage.getItem(DELETED_TOUR_IDS_KEY) || '[]');
+    return Array.isArray(list) ? list.map(v => String(v)).filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+
+function isDeletedTourId(id) {
+  const target = String(id == null ? '' : id).trim();
+  return Boolean(target) && getDeletedTourIds().includes(target);
+}
+
+function isDeletedTourItem(item) {
+  if (!item) return false;
+  return isDeletedTourId(item.cloudId) || isDeletedTourId(item.id);
+}
+
+function rememberDeletedTourId(id) {
+  const target = String(id == null ? '' : id).trim();
+  if (!target) return false;
+  const list = getDeletedTourIds();
+  if (!list.includes(target)) {
+    list.push(target);
+    try { localStorage.setItem(DELETED_TOUR_IDS_KEY, JSON.stringify(list.slice(-500))); } catch (e) { /* ignore */ }
+  }
+  return true;
+}
+
+function removeLocalTourCacheRows(ids) {
+  const blacklist = new Set((Array.isArray(ids) ? ids : [ids]).map(v => String(v == null ? '' : v)).filter(Boolean));
+  if (!blacklist.size) return;
+  const keepRows = rows => (Array.isArray(rows) ? rows.filter(r => !blacklist.has(String(r && r.id))) : rows);
+  try {
+    if (typeof publicDataCacheRead === 'function' && typeof publicDataCacheWrite === 'function') {
+      const lite = publicDataCacheRead('tour:lite');
+      if (Array.isArray(lite)) publicDataCacheWrite('tour:lite', keepRows(lite));
+      const full = publicDataCacheRead('tour:full');
+      if (Array.isArray(full)) publicDataCacheWrite('tour:full', keepRows(full));
+    }
+    const rawLite = JSON.parse(localStorage.getItem(LITE_ROWS_CACHE_KEY) || 'null');
+    if (Array.isArray(rawLite)) localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(keepRows(rawLite)));
+  } catch (e) { /* 缓存失败不影响删除 */ }
+}
+
+// 本地内置 / 非云端 ID：只从内存、缓存和后续合并中移除，不请求云端
+function removeTourShowLocalById(id) {
+  const target = String(id == null ? '' : id).trim();
+  if (!target) return false;
+  const hit = [...(AppState.cloudTickets || []), ...(AppState.cloudArchives || [])]
+    .find(x => String(x && (x.cloudId != null ? x.cloudId : x.id)) === target);
+  const ids = [target];
+  if (hit) {
+    if (hit.cloudId != null) ids.push(String(hit.cloudId));
+    if (hit.id != null) ids.push(String(hit.id));
+  }
+  ids.forEach(rememberDeletedTourId);
+  const blacklist = new Set(ids);
+  const itemIds = x => [x && x.cloudId, x && x.id].map(v => String(v == null ? '' : v)).filter(Boolean);
+  const keep = list => (Array.isArray(list) ? list.filter(x => !itemIds(x).some(v => blacklist.has(v))) : list);
+  AppState.cloudTickets = keep(AppState.cloudTickets);
+  AppState.cloudArchives = keep(AppState.cloudArchives);
+  if (Array.isArray(AppState.shows)) AppState.shows = keep(AppState.shows);
+  removeLocalTourCacheRows(ids);
+  if (typeof renderLoadedTourData === 'function') renderLoadedTourData();
+  return true;
+}
+
 function mergeShowRecords(localRecords, cloudRecords, isArchive) {
   const keyOf = item => isArchive
     ? `${item.artist || ''}|${item.title || ''}|${item.showDate || ''}`
@@ -1307,16 +1377,25 @@ function mergeShowRecords(localRecords, cloudRecords, isArchive) {
     merged.set(targetKey, combined);
   });
 
-  // 二次兜底：仍存在同日期 + 同城/同场馆的重复时，优先保留带 cloudId 的云端记录
+  // 二次兜底：同日期 + 同城/同场馆重复时，优先保留「云端真实 ID + 具体演出时间 + 场馆」更完整的一条
+  const isRealCloudId = item => {
+    const id = String(item && item.cloudId == null ? '' : item.cloudId).trim();
+    return /^\d+$/.test(id) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  };
+  const completenessOf = item => {
+    let score = 0;
+    if (isRealCloudId(item)) score += 100;
+    if (String(item && (item.slot || item.showTime || item.ticket_time) || '').trim()) score += 40;
+    if (String(item && (item.venue || item.title) || '').trim()) score += 15;
+    if (String(item && (item.posterUrl || item.seatUrl) || '').trim()) score += 5;
+    return score;
+  };
   const result = [...merged.values()];
   const seen = [];
   result.forEach(item => {
     const dupIdx = seen.findIndex(prev => isSameShow(prev, item));
     if (dupIdx === -1) { seen.push(item); return; }
-    const prev = seen[dupIdx];
-    const itemIsCloud = item.cloudId != null && !String(item.cloudId).startsWith('local');
-    const prevIsCloud = prev.cloudId != null && !String(prev.cloudId).startsWith('local');
-    if (itemIsCloud && !prevIsCloud) seen[dupIdx] = item;
+    if (completenessOf(item) > completenessOf(seen[dupIdx])) seen[dupIdx] = item;
   });
 
   // 覆盖式去重：同城市已有「带海报 / 连场区间」的完整条目时，过滤掉被其日期覆盖的孤立简写条目
@@ -1399,7 +1478,7 @@ function isHiddenMarkerItem(item) {
 }
 
 function filterVisibleShowRecords(list) {
-  return (Array.isArray(list) ? list : []).filter(item => !isHiddenMarkerItem(item));
+  return (Array.isArray(list) ? list : []).filter(item => !isHiddenMarkerItem(item) && !isDeletedTourItem(item));
 }
 
 // 管理员保存后原地刷新：只改内存与缓存，整页重载 / 重新拉全表一律不做
@@ -1475,6 +1554,10 @@ function renderShowViewsPreservingScroll() {
 
 window.applyAdminShowRowPatch = applyAdminShowRowPatch;
 window.renderShowViewsPreservingScroll = renderShowViewsPreservingScroll;
+window.getDeletedTourIds = getDeletedTourIds;
+window.rememberDeletedTourId = rememberDeletedTourId;
+window.isDeletedTourItem = isDeletedTourItem;
+window.removeTourShowLocalById = removeTourShowLocalById;
 
 function removeAdminShowRowLocal(id) {
   const target = String(id == null ? '' : id);

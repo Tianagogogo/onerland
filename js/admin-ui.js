@@ -626,12 +626,30 @@ function renderAdminTodoQueue() {
 async function adminDeleteItem(table, id) {
   if (!canEditContent()) return alert('请先通过授权邮箱登录或管理员密码解锁。');
   if (!confirm('确认删除该条记录？')) return;
+  const targetId = String(id == null ? '' : id).trim();
+  if (!isCloudTicketId(targetId)) {
+    if (typeof removeTourShowLocalById === 'function') removeTourShowLocalById(targetId);
+    else if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(targetId);
+    showToast('已删除本地内置重复场次');
+    renderAdminTodoQueue();
+    return;
+  }
   try {
-    await adminApi('deleteTicket', {}, id);
+    let timeoutId = null;
+    const timeout = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error('请求超时，请检查网络或关联数据')), 12000);
+    });
+    try {
+      await Promise.race([adminApi('deleteTicket', {}, targetId), timeout]);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
   } catch (e) {
     alert(`删除失败：${e.message}`);
     return;
   }
+  if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(targetId);
+  if (typeof removeAdminShowRowLocal === 'function') removeAdminShowRowLocal(targetId);
   await loadTourData(true);
   renderAdminTodoQueue();
 }
@@ -1481,17 +1499,29 @@ async function deleteEditingShow() {
     alert('请先通过管理员密码解锁后再删除场次。');
     return;
   }
-  if (id.startsWith('local')) {
-    alert('该场次不是云端记录，无法删除，请刷新同步后重试。');
-    return;
-  }
   const kind = AppState.editingKind === 'archive' ? 'archive' : 'ticket';
   const source = kind === 'archive' ? AppState.cloudArchives : AppState.cloudTickets;
-  const item = source.find(x => String(x.cloudId) === id);
+  const item = source.find(x => String(x.cloudId != null ? x.cloudId : x.id) === id);
   const label = kind === 'archive'
     ? `${item?.title || ''} ${item?.showDate || ''}`.trim()
     : `${item?.city || ''} ${item?.show_date || ''}`.trim();
   if (!confirm(`确认删除该场次${label ? `：${label}` : ''}？\n删除后不可恢复。`)) return;
+
+  // 非 UUID / 本地内置 ID：直接从内存、缓存和刷新合并黑名单剔除，绝不发云端 RPC 空转
+  if (!isCloudTicketId(id)) {
+    try {
+      if (typeof removeTourShowLocalById === 'function') removeTourShowLocalById(id);
+      else if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(id);
+      showToast('已删除本地内置重复场次');
+      resetAdminForm();
+      document.getElementById('hidden-admin-modal')?.classList.add('hidden');
+      if (typeof renderLoadedTourData === 'function') renderLoadedTourData();
+    } catch (e) {
+      if (typeof toastError === 'function') toastError(`删除失败：${e.message || '本地缓存清理失败'}`, 6000);
+      else alert(`删除失败：${e.message || '本地缓存清理失败'}`);
+    }
+    return;
+  }
 
   const delBtn = document.getElementById('adm-delete-btn');
   if (delBtn) { delBtn.disabled = true; delBtn.textContent = '⏳ 正在删除…'; }
@@ -1505,6 +1535,8 @@ async function deleteEditingShow() {
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
     }
+    if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(id);
+    if (typeof removeAdminShowRowLocal === 'function') removeAdminShowRowLocal(id);
     showToast('已从云端删除该场次');
     resetAdminForm();
     document.getElementById('hidden-admin-modal')?.classList.add('hidden');
