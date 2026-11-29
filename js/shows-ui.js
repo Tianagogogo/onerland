@@ -2532,6 +2532,14 @@ function renderTourCards() {
     const isUpcomingShow = typeof isShowUpcomingOrToday === 'function' ? isShowUpcomingOrToday(item.show_date) : false;
     const planKey = planShowKeyOf(item.cloudId, cleanVenue || safeCity, safeCity, item.show_date);
     const plannedShow = isUpcomingShow && isShowPlanned(planKey);
+    const ticketSlotPillDesktopHtml = buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, `${slotPopoverId}-desktop`, safeCity, { cloudId: item.cloudId });
+    const ticketSlotPillMobileHtml = buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, slotPopoverId, safeCity, { cloudId: item.cloudId });
+    const ticketPlanPillHtml = (isUpcomingShow && !isCanceled)
+      ? `<button type="button" class="plan-chip ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); togglePlannedShowFromCard(this, '${planKey.replace(/['"<>]/g, '')}')">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
+      : '';
+    const ticketFootprintPillHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeCity}', '${item.show_date}', '${cleanVenue}', '${item.artist}')" class="plan-chip footprint-chip ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 已点亮' : '+ 足迹'}</button>`;
+    const ticketHeadActionsHtml = `<div class="card-head-actions card-head-actions--desktop">${ticketSlotPillDesktopHtml}${ticketPlanPillHtml}${ticketFootprintPillHtml}</div>`;
+    const ticketMobileActionsHtml = `<div class="tour-meta-actions show-card-meta-actions card-head-actions--mobile">${ticketSlotPillMobileHtml}${ticketPlanPillHtml}${ticketFootprintPillHtml}</div>`;
 
     // 距离演出的天数（向上取整，仅精确到天）
     const daysToShow = isNaN(st.showTs)
@@ -2597,7 +2605,10 @@ function renderTourCards() {
                 ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('ticket', item.cloudId) : '')}
                 <span class="show-card-artist-badge text-[11px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
                 ${lifecycleChip}
-                ${statusBadge ? `<span class="show-card-status-wrap">${statusBadge}</span>` : ''}
+                <div class="card-head-right">
+                  ${statusBadge ? `<span class="show-card-status-wrap">${statusBadge}</span>` : ''}
+                  ${ticketHeadActionsHtml}
+                </div>
               </div>
               <h3 class="show-card-title font-bold text-base text-slate-900 leading-snug break-words">${safeCity}</h3>
             </div>
@@ -2621,13 +2632,7 @@ function renderTourCards() {
           </div>
         </div>
 
-        <div class="tour-meta-actions show-card-meta-actions">
-          ${buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, slotPopoverId, safeCity, { cloudId: item.cloudId })}
-          ${(isUpcomingShow && !isCanceled)
-            ? `<button type="button" class="plan-chip ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); togglePlannedShowFromCard(this, '${planKey.replace(/['"<>]/g, '')}')">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
-            : ''}
-          ${isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeCity}', '${item.show_date}', '${cleanVenue}', '${item.artist}')" class="plan-chip footprint-chip ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 已点亮' : '+ 足迹'}</button>`}
-        </div>
+        ${ticketMobileActionsHtml}
 
         ${timePanel}
 
@@ -2996,6 +3001,10 @@ function renderArchiveTimeline() {
         })()
       : '';
     const footprintChipHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${item.showDate}', '${item.venue}', '${item.artist}')" class="plan-chip footprint-chip ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 已点亮' : '+ 足迹'}</button>`;
+    const archiveSlotPillDesktopHtml = buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, `${slotPopoverId}-desktop`, safeTitle, { cloudId: item.cloudId });
+    const archiveSlotPillMobileHtml = buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, slotPopoverId, safeTitle, { cloudId: item.cloudId });
+    const archiveHeadActionsHtml = `<div class="card-head-actions card-head-actions--desktop">${archiveSlotPillDesktopHtml}${planChipHtml}${footprintChipHtml}</div>`;
+    const archiveMobileActionsHtml = `<div class="tour-meta-actions archive-meta-actions card-head-actions--mobile">${archiveSlotPillMobileHtml}${planChipHtml}${footprintChipHtml}</div>`;
 
     return `
       <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
@@ -3009,6 +3018,7 @@ function renderArchiveTimeline() {
                 ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('archive', item.cloudId) : '')}
                 <span class="archive-artist-badge text-[10px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
                 ${lifecycleChip}
+                <div class="card-head-right">${archiveHeadActionsHtml}</div>
               </div>
               <span class="archive-strip-title font-bold text-sm text-slate-900 leading-snug">${safeTitle}</span>
               ${safeBooth ? `<p class="archive-booth-row text-[10px] text-slate-500" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
@@ -3030,11 +3040,7 @@ function renderArchiveTimeline() {
           </div>
         </div>
 
-        <div class="tour-meta-actions archive-meta-actions">
-          ${buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, slotPopoverId, safeTitle, { cloudId: item.cloudId })}
-          ${planChipHtml}
-          ${footprintChipHtml}
-        </div>
+        ${archiveMobileActionsHtml}
 
         ${buildVenueExperienceDrawerHTML(item.venue, `vexp-arc-drawer-${idx}`, `vexp-arc-${item.cloudId || idx}`, safeTitle, 'archive', { showDate: item.showDate, artist: item.artist, city: getArchiveCity(item) })}
       </div>
