@@ -3149,14 +3149,37 @@ body.phd-open { overflow: hidden; }
   object-fit: cover;
 }
 #series-modal-body .series-card-top {
+  width: 100%;
+  max-width: 100%;
   flex-wrap: wrap !important;
-  gap: 5px !important;
+  gap: 4px !important;
+  box-sizing: border-box;
 }
 #series-modal-body .series-card-top-actions {
+  width: auto;
+  max-width: 100%;
   flex-wrap: wrap !important;
-  gap: 5px !important;
+  gap: 4px !important;
   min-width: 0;
   justify-content: flex-start;
+}
+#series-modal-body .series-artist-badge,
+#series-modal-body .series-status-chip,
+#series-modal-body .series-card-top-actions .plan-chip,
+#series-modal-body .series-card-top-actions .tour-status-badge,
+#series-modal-body .series-card-top-actions .show-status-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 7px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 /* ================= 演出卡片统一顶栏：艺人标签左 / 计划+足迹右 / 标题另起一行 ================= */

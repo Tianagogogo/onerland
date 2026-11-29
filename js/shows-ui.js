@@ -1495,13 +1495,13 @@ function openSeriesModal(themeKey) {
                   venue: s.venue
                 }) >= 0;
                 return `<div class="series-card-top">
-                  <span class="text-[10px] px-1.5 py-0.5 rounded text-white font-semibold shrink-0" style="background:${(ARTIST_COLORS[s.artist] || ARTIST_COLORS['ONER']).bg}">${String(s.artist || 'ONER')}</span>
+                  <span class="series-artist-badge text-[10px] px-1.5 py-0.5 rounded text-white font-semibold shrink-0" style="background:${(ARTIST_COLORS[s.artist] || ARTIST_COLORS['ONER']).bg}">${String(s.artist || 'ONER')}</span>
                   <div class="series-card-top-actions">
                     ${s.canceled
                       ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`
                       : (s.postponed
                         ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
-                        : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${s.status}</span>`)}
+                        : `<span class="series-status-chip text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${s.status}</span>`)}
                     <button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${s.date}', '${String(s.venue || '').replace(/['"<>]/g, '')}', '${String(s.artist || 'ONER').replace(/['"<>]/g, '')}')" class="plan-chip footprint-chip ${saved ? 'is-active' : ''}">${saved ? '✓ 已点亮' : '+ 足迹'}</button>
                     ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(s, safeTitle, 'plan-chip') : ''}
                   </div>
@@ -2821,7 +2821,9 @@ function getArchiveSourceList() {
       showDate: String(t.show_date || t.showDate || t.date || '').slice(0, 10),
       showTime: t.show_time || t.showTime || '',
       city: t.city || '',
-      status: '已落幕',
+      status: typeof isTourCancelled === 'function' && isTourCancelled(t)
+        ? 'canceled'
+        : (typeof isShowPostponed === 'function' && isShowPostponed(t) ? 'postponed' : '已落幕'),
       archivedFromTicket: true
     }));
   const merged = typeof mergeTourStopRecords === 'function'
