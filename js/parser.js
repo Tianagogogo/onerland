@@ -19,8 +19,14 @@ function preprocessImageForLocalOCR(dataUrl) {
   });
 }
 
+function inferShowCategoryFromText(text) {
+  return /音乐节|嘉年华|music\s*fest(?:ival)?|festival/i.test(String(text || '')) ? 'festival' : 'tour';
+}
+window.inferShowCategoryFromText = inferShowCategoryFromText;
+
 function parseShowsFromOCRText(rawText) {
   const year = new Date().getFullYear();
+  const inferredCategory = inferShowCategoryFromText(rawText);
   let artist = 'ONER';
   if (rawText.includes('岳岳') || /PINKRAY/i.test(rawText)) artist = '岳岳';
   else if (rawText.includes('木子洋') || /KWIN/i.test(rawText)) artist = '木子洋';
@@ -43,7 +49,8 @@ function parseShowsFromOCRText(rawText) {
         theme,
         city_or_title: c[1].endsWith('站') ? c[1] : `${c[1]}站`,
         date: `${y}-${m}-${day}`,
-        venue: line.replace(c[0], '').trim().slice(0, 24)
+        venue: line.replace(c[0], '').trim().slice(0, 24),
+        category: inferredCategory
       });
     }
   });
@@ -57,7 +64,8 @@ function parseShowsFromOCRText(rawText) {
     theme,
     city_or_title: theme || '识别场次',
     date: dateStr,
-    venue: ''
+    venue: '',
+    category: inferredCategory
   }];
 }
 
@@ -65,7 +73,7 @@ async function recognizePosterShows(posterUrl, onStatus) {
   const status = typeof onStatus === 'function' ? onStatus : () => {};
   const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
   const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
-  const promptText = '识别海报或排期表中的演出场次，仅返回JSON数组：[{"artist":"","theme":"","city_or_title":"","date":"YYYY-MM-DD","venue":""}]';
+  const promptText = '识别海报或排期表中的演出场次，仅返回JSON数组：[{"artist":"","theme":"","city_or_title":"","date":"YYYY-MM-DD","venue":"","category":"tour|festival"}]；音乐节/Festival/嘉年华填 festival，其余填 tour';
   let shows = [];
   let aiSucceeded = false;
   let aiError = null;
@@ -113,7 +121,9 @@ async function recognizePosterShows(posterUrl, onStatus) {
     shows = parseShowsFromOCRText((res.data?.text || '').trim());
   }
 
-  return Array.isArray(shows) ? shows : [];
+  return (Array.isArray(shows) ? shows : []).map(item => Object.assign({}, item, {
+    category: inferShowCategoryFromText(`${item && item.category || ''} ${item && item.theme || ''} ${item && item.city_or_title || ''}`)
+  }));
 }
 
 async function runPosterOCRRecognition() {
@@ -141,6 +151,7 @@ async function runPosterOCRRecognition() {
       : (first.city_or_title || first.theme || '');
     if (first.date) document.getElementById('adm-date').value = first.date.slice(0, 10);
     if (first.venue) document.getElementById('adm-body').value = first.venue;
+    if (typeof setAdminShowCategory === 'function') setAdminShowCategory(first.category || 'tour');
 
     renderOCRBatchList(shows, { posterUrl, sourceName: '当前海报' });
     statusEl.textContent = `✅ 识别完成（共 ${shows.length} 场），请核对后保存。`;
@@ -193,7 +204,6 @@ function removeOCRBatchDraftsByMatch(match) {
   return removed;
 }
 window.removeOCRBatchDraftsByMatch = removeOCRBatchDraftsByMatch;
-
 function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
   return (Array.isArray(shows) ? shows : []).map((s, idx) => {
     const theme = String((s && s.theme) || '').trim();
@@ -203,6 +213,9 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
       : (rawCity || theme || `场次 #${idx + 1}`);
     const venue = String((s && s.venue) || '').trim() || '场馆待补充';
     const placeholder = title === '识别场次';
+    const category = s && s.category === 'festival'
+      ? 'festival'
+      : (s && s.category === 'tour' ? 'tour' : inferShowCategoryFromText(`${theme} ${title}`));
     return {
       checked: !placeholder,
       fatal: false,
@@ -212,6 +225,7 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
       city: rawCity || '待定城市',
       date: String((s && s.date) || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
       venue,
+      category,
       posterUrl: String(posterUrl || ''),
       sourceName: String(sourceName || '海报')
     };
@@ -268,6 +282,10 @@ function renderOCRBatchRows(force) {
               <select onchange="ocrBatchDrafts[${i}].artist = this.value" class="select-clean w-full text-[10.5px]">
                 ${['ONER', '岳岳', '木子洋', '灵超', '坤音娱乐'].map(a => `<option value="${a}" ${item.artist === a ? 'selected' : ''}>${a}</option>`).join('')}
               </select>
+              <select onchange="ocrBatchDrafts[${i}].category = this.value" class="select-clean w-full text-[10.5px]">
+                <option value="tour" ${item.category !== 'festival' ? 'selected' : ''}>🎤 巡演</option>
+                <option value="festival" ${item.category === 'festival' ? 'selected' : ''}>🎪 音乐节</option>
+              </select>
             </div>
             <div class="text-[9.5px] ${item.error ? 'text-rose-600' : 'text-slate-400'} truncate">
               ${item.error ? `⚠️ ${ocrBatchEsc(item.error)}` : `来源：${ocrBatchEsc(item.sourceName)}`}
@@ -293,11 +311,12 @@ function buildOCRBatchPayload(item, type, posterUrlOverride) {
   const venue = String(item.venue || '').trim() || '场馆待补充';
   const posterUrl = String(posterUrlOverride || item.posterUrl || '');
   const seriesName = normalizeSeriesKey(item.title);
+  const category = item.category === 'festival' ? 'festival' : 'tour';
   if (type === 'archive') {
     return {
       title: `ARCHIVE|${item.artist}|${item.title}|${date}`,
       ticket_time: `${date}T19:30`,
-      platform: `ARCHIVE:${JSON.stringify({ subType: 'tour', venue, posterUrl, theme: seriesName })}`,
+      platform: `ARCHIVE:${JSON.stringify({ subType: category, category, venue, posterUrl, theme: seriesName })}`,
       poster_url: posterUrl,
       series_name: seriesName,
       show_date: date,
@@ -309,7 +328,7 @@ function buildOCRBatchPayload(item, type, posterUrlOverride) {
   return {
     title: `${item.artist}|${city}|${venue}|${date}|`,
     ticket_time: `${date}T19:30`,
-    platform: `META:${JSON.stringify({ rounds: [], posterUrl, theme: seriesName, slot: '', time_slot: '' })}`,
+    platform: `META:${JSON.stringify({ rounds: [], subType: category, category, posterUrl, theme: seriesName, slot: '', time_slot: '' })}`,
     poster_url: posterUrl,
     series_name: seriesName,
     show_date: date,

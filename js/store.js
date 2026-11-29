@@ -1256,7 +1256,8 @@ function buildTourStateFromRows(list) {
             showTime,
             status: resolveRowLifecycleStatus(row, meta),
             year: showDate.slice(0, 4) || '',
-            subType: meta.subType || 'tour',
+            subType: meta.subType === 'festival' || meta.category === 'festival' ? 'festival' : 'tour',
+            category: meta.category === 'festival' || meta.subType === 'festival' ? 'festival' : 'tour',
             venue: meta.venue || '演出现场',
             posterUrl: pickPosterUrl(meta, row),
             originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
@@ -1295,6 +1296,9 @@ function buildTourStateFromRows(list) {
 
         const rounds = Array.isArray(meta.rounds) ? meta.rounds : [];
         if (String(city).includes('极尽声色')) artist = 'ONER';
+        const metaCategory = meta.subType === 'festival' || meta.category === 'festival'
+          ? 'festival'
+          : (meta.subType === 'tour' || meta.category === 'tour' ? 'tour' : '');
 
         tickets.push({
           cloudId: row.id,
@@ -1303,6 +1307,8 @@ function buildTourStateFromRows(list) {
           venue,
           show_date: showDateFull,
           status: resolveRowLifecycleStatus(row, meta),
+          subType: metaCategory,
+          category: metaCategory,
           rounds,
           posterUrl: pickPosterUrl(meta, row),
           originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
@@ -1912,6 +1918,13 @@ function applyAdminShowRowPatch(id, patch) {
         item.hasSeatMap = Boolean(item.seatUrl);
       }
       if (typeof pickTransportText === 'function') item.transport = pickTransportText(meta, { title: patch.title || '', platform: raw });
+      const category = meta.subType === 'festival' || meta.category === 'festival'
+        ? 'festival'
+        : (meta.subType === 'tour' || meta.category === 'tour' ? 'tour' : '');
+      if (category) {
+        item.subType = category;
+        item.category = category;
+      }
     }
   };
   (AppState.cloudTickets || []).forEach(item => applyItem(item, false));
