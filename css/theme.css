@@ -4859,22 +4859,21 @@ body.feature-modal-open { overflow: hidden; }
 }
 .chant-level-hint { margin-top: 6px; font-size: 10.5px; color: #94a3b8; }
 .chant-detail-legend {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
   margin: 12px 0 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  background: linear-gradient(145deg, #ffffff, #f8fafc);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 #ffffff;
   font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
   color: #64748b;
 }
-.chant-legend-swatch {
-  width: 16px;
-  height: 10px;
-  border-radius: 3px;
-  background: linear-gradient(100deg, #DD0514 0%, #8D0D0E 100%);
-  border: 1px solid rgba(141, 13, 14, 0.35);
-}
-.chant-legend-tip { color: #94a3b8; }
 .chant-lyrics {
   display: flex;
   flex-direction: column;
@@ -4894,21 +4893,6 @@ body.feature-modal-open { overflow: hidden; }
   color: #1e293b;
   font-weight: 450;
   overflow-wrap: anywhere;
-}
-.chant-line.is-chant {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  width: fit-content;
-  max-width: 100%;
-  align-self: flex-start;
-  box-sizing: border-box;
-  padding: 5px 9px;
-  border-radius: 9px;
-  background: linear-gradient(100deg, rgba(221, 5, 20, 0.07), rgba(141, 13, 14, 0.05));
-  border-left: 3px solid #DD0514;
-  color: #7f1d1d;
-  font-weight: 600;
 }
 .chant-line-body {
   display: block;
@@ -4950,19 +4934,6 @@ body.feature-modal-open { overflow: hidden; }
   border-color: rgba(50, 181, 225, 0.4);
   background: rgba(50, 181, 225, 0.13);
   color: #32B5E1;
-}
-.chant-line-mark {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  margin-right: 6px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: rgba(192, 57, 43, 0.14);
-  color: #9a3412;
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1.6;
 }
 .chant-detail-actions {
   display: flex;
@@ -5054,17 +5025,19 @@ body.feature-modal-open { overflow: hidden; }
   .chant-print-brand { font-size: 10pt; letter-spacing: 0.12em; color: #6b7280; }
   .chant-print-title { font-size: 22pt; font-weight: 800; margin: 4mm 0 2mm; }
   .chant-print-meta { font-size: 10.5pt; color: #4b5563; }
-  .chant-print-legend { margin: 6mm 0 4mm; font-size: 10pt; color: #4b5563; }
-  .chant-print-swatch {
+  .chant-print-legend {
     display: inline-block;
-    width: 9mm;
-    height: 4mm;
-    margin-right: 2mm;
-    border-radius: 1mm;
-    background: linear-gradient(100deg, #DD0514 0%, #8D0D0E 100%);
-    vertical-align: -0.5mm;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    width: fit-content;
+    max-width: 100%;
+    margin: 6mm 0 4mm;
+    padding: 1.2mm 3mm;
+    border: 0.3mm solid #e2e8f0;
+    border-radius: 999px;
+    background: #ffffff;
+    font-size: 10pt;
+    font-weight: 700;
+    line-height: 1.5;
+    color: #dc2626;
   }
   .chant-print-line {
     margin: 0 0 2.6mm;
@@ -5074,38 +5047,11 @@ body.feature-modal-open { overflow: hidden; }
     color: #1e293b;
     page-break-inside: avoid;
   }
-  .chant-print-line.is-chant {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    width: fit-content;
-    max-width: 100%;
-    box-sizing: border-box;
-    padding: 1.6mm 2.4mm;
-    border-left: 1.2mm solid #DD0514;
-    border-radius: 1.4mm;
-    background: linear-gradient(100deg, rgba(221, 5, 20, 0.08), rgba(141, 13, 14, 0.05));
-    color: #7f1d1d;
-    font-weight: 600;
-  }
   .chant-print-body {
     display: block;
     min-width: 0;
     max-width: 100%;
     overflow-wrap: anywhere;
-  }
-  .chant-print-mark {
-    display: inline-flex;
-    align-items: center;
-    flex: 0 0 auto;
-    margin-right: 1.6mm;
-    padding: 0.2mm 1.4mm;
-    border-radius: 1mm;
-    background: rgba(192, 57, 43, 0.14);
-    color: #9a3412;
-    font-size: 7.5pt;
-    font-weight: 700;
-    line-height: 1.5;
   }
   .chant-print-singer {
     display: flex;
@@ -5592,19 +5538,15 @@ body.feature-modal-open { overflow: hidden; }
   .chant-practice-fallback { padding-left: 4px; padding-right: 4px; }
 }
 
-/* 行内应援高亮（[..] / 【..】） */
+/* 行内应援高亮（[..] / 【..】 / **..**） */
 .chant-hl {
-  /* 团红渐变：色值取自 js/config.js 的 ARTIST_COLORS.ONER */
-  background: linear-gradient(100deg, #DD0514 0%, #8D0D0E 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  font-weight: 800;
-  border-radius: 4px;
-  padding: 0 2px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: #dc2626;
+  -webkit-text-fill-color: #dc2626;
+  font-weight: 700;
+  padding: 0;
 }
 .chant-member {
   font-weight: 800;
@@ -5615,9 +5557,7 @@ body.feature-modal-open { overflow: hidden; }
 .chant-member-yueyue { color: #9C73EF; -webkit-text-fill-color: #9C73EF; }
 .chant-member-muziyang { color: #F90092; -webkit-text-fill-color: #F90092; }
 .chant-member-lingchao { color: #32B5E1; -webkit-text-fill-color: #32B5E1; }
-@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
-  .chant-hl { background: none; color: #B00814; -webkit-text-fill-color: #B00814; }
-}
+.chant-hl .chant-member { color: inherit; -webkit-text-fill-color: inherit; font-weight: inherit; }
 
 .chant-import-row {
   display: flex;
@@ -5767,14 +5707,19 @@ body.feature-modal-open { overflow: hidden; }
 /* 打印：行内应援高亮 */
 @media print {
   .chant-print-hl {
-    background: linear-gradient(100deg, #DD0514 0%, #8D0D0E 100%) !important;
-    -webkit-background-clip: text !important;
-    background-clip: text !important;
-    color: transparent !important;
-    -webkit-text-fill-color: transparent !important;
-    font-weight: 800;
+    background: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    color: #dc2626 !important;
+    -webkit-text-fill-color: #dc2626 !important;
+    font-weight: 700;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  .chant-print-hl .chant-print-member {
+    color: inherit !important;
+    -webkit-text-fill-color: inherit !important;
+    font-weight: inherit !important;
   }
   .chant-print-member {
     background: none !important;
@@ -5787,9 +5732,6 @@ body.feature-modal-open { overflow: hidden; }
   .chant-print-member-yueyue { color: #9C73EF !important; -webkit-text-fill-color: #9C73EF !important; }
   .chant-print-member-muziyang { color: #F90092 !important; -webkit-text-fill-color: #F90092 !important; }
   .chant-print-member-lingchao { color: #32B5E1 !important; -webkit-text-fill-color: #32B5E1 !important; }
-  @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
-    .chant-print-hl { background: none !important; color: #B00814 !important; -webkit-text-fill-color: #B00814 !important; }
-  }
 }
 
 @media (max-width: 640px) {
@@ -6271,7 +6213,6 @@ body.feature-modal-open { overflow: hidden; }
 @media (max-width: 640px) {
   .chant-singer { margin-top: 12px; }
   .chant-singer-tag { font-size: 12px; padding: 3px 8px; }
-  .chant-line.is-chant { padding: 4px 8px; }
 }
 
 /* ================= 💿 应援词典：专辑 Tag 筛选 / 选择 / 徽标 ================= */
