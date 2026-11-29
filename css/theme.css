@@ -8778,14 +8778,14 @@ body.feature-modal-open { overflow: hidden; }
 @media (min-width: 641px) {
   .card-venue-actions--desktop .tour-action-btn,
   .showtime-meta-row .showtime-pill {
-    height: 34px !important;
-    min-height: 34px !important;
-    padding: 0 15px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 12px !important;
     border-radius: 999px !important;
-    font-size: 13px !important;
+    font-size: 12px !important;
     font-weight: 500 !important;
     line-height: 1 !important;
-    gap: 6px !important;
+    gap: 5px !important;
     box-sizing: border-box !important;
   }
   .card-venue-actions--desktop .tour-action-btn {
