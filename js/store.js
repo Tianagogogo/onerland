@@ -1171,19 +1171,46 @@ function normalizeShowLifecycleStatus(value) {
   const v = String(value == null ? '' : value).trim().toLowerCase();
   if (v === 'canceled' || v === 'cancelled' || v === '已取消' || v === '取消') return SHOW_LIFECYCLE_STATUS.CANCELED;
   if (v === 'postponed' || v === 'delayed' || v === '已延期' || v === '延期') return SHOW_LIFECYCLE_STATUS.POSTPONED;
+  if (v.includes('已取消')) return SHOW_LIFECYCLE_STATUS.CANCELED;
+  if (v.includes('已延期')) return SHOW_LIFECYCLE_STATUS.POSTPONED;
+  if (/(^|[\s|,;·/])cancel(l)?ed([\s|,;·/]|$)/.test(v)) return SHOW_LIFECYCLE_STATUS.CANCELED;
+  if (/(^|[\s|,;·/])postponed([\s|,;·/]|$)/.test(v)) return SHOW_LIFECYCLE_STATUS.POSTPONED;
+  return SHOW_LIFECYCLE_STATUS.SCHEDULED;
+}
+
+// 兼容云端旧字段、批量标签与本地缓存里的 status / ticket_status / tag(s)
+function showLifecycleStatusOf(show) {
+  if (!show) return SHOW_LIFECYCLE_STATUS.SCHEDULED;
+  const keys = ['status', 'show_status', 'showStatus', 'ticket_status', 'ticketStatus', 'lifecycle_status', 'lifecycleStatus', 'tag', 'tags'];
+  for (const key of keys) {
+    const value = show[key];
+    if (value == null || value === '') continue;
+    const raw = Array.isArray(value) ? value.join('|') : value;
+    const status = normalizeShowLifecycleStatus(raw);
+    if (status !== SHOW_LIFECYCLE_STATUS.SCHEDULED) return status;
+  }
   return SHOW_LIFECYCLE_STATUS.SCHEDULED;
 }
 
 function isShowCanceled(show) {
-  if (!show) return false;
-  const raw = show.status != null ? show.status : (show.show_status != null ? show.show_status : show.showStatus);
-  return normalizeShowLifecycleStatus(raw) === SHOW_LIFECYCLE_STATUS.CANCELED;
+  return showLifecycleStatusOf(show) === SHOW_LIFECYCLE_STATUS.CANCELED;
 }
 
 function isShowPostponed(show) {
-  if (!show) return false;
-  const raw = show.status != null ? show.status : (show.show_status != null ? show.show_status : show.showStatus);
-  return normalizeShowLifecycleStatus(raw) === SHOW_LIFECYCLE_STATUS.POSTPONED;
+  return showLifecycleStatusOf(show) === SHOW_LIFECYCLE_STATUS.POSTPONED;
+}
+
+// 优先读取行级 status / ticket_status / tags，再回退到 platform 内的 meta.status
+function resolveRowLifecycleStatus(row, meta) {
+  const fromRow = showLifecycleStatusOf({
+    status: row && row.status,
+    show_status: row && row.show_status,
+    ticket_status: row && row.ticket_status,
+    tag: row && row.tag,
+    tags: row && row.tags
+  });
+  if (fromRow !== SHOW_LIFECYCLE_STATUS.SCHEDULED) return fromRow;
+  return normalizeShowLifecycleStatus(meta && meta.status);
 }
 
 // 将 Supabase 行解析为站点状态：轻量首屏与完整数据共用同一套解析，避免字段漂移
@@ -1230,7 +1257,7 @@ function buildTourStateFromRows(list) {
             title,
             showDate,
             showTime,
-            status: normalizeShowLifecycleStatus(row.status != null ? row.status : meta.status),
+            status: resolveRowLifecycleStatus(row, meta),
             year: showDate.slice(0, 4) || '',
             subType: meta.subType || 'tour',
             venue: meta.venue || '演出现场',
@@ -1278,7 +1305,7 @@ function buildTourStateFromRows(list) {
           city,
           venue,
           show_date: showDateFull,
-          status: normalizeShowLifecycleStatus(row.status != null ? row.status : meta.status),
+          status: resolveRowLifecycleStatus(row, meta),
           rounds,
           posterUrl: pickPosterUrl(meta, row),
           originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',

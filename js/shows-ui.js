@@ -2482,7 +2482,7 @@ function renderTourCards() {
     const ticketPriceText = String(item.prices || '').trim();
     const ticketPriceInline = (ticketPriceText && !ticketShowtimePillHtml && !(seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
     const ticketPriceDesktopExtra = (ticketPriceText && (ticketShowtimePillHtml || seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row ticket-price-row--desktop desktop-meta-only meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
-    const ticketTopTagsHtml = (ticketPlanPillHtml || ticketFootprintPillHtml) ? `<div class="tour-top-tags">${ticketPlanPillHtml}${ticketFootprintPillHtml}</div>` : '';
+    const ticketTopTagsHtml = (lifecycleChip || ticketPlanPillHtml || ticketFootprintPillHtml) ? `<div class="tour-top-tags">${lifecycleChip}${ticketPlanPillHtml}${ticketFootprintPillHtml}</div>` : '';
 
     // 距离演出的天数（向上取整，仅精确到天）
     const daysToShow = isNaN(st.showTs)
@@ -2547,7 +2547,6 @@ function renderTourCards() {
               <div class="show-card-top-row">
                 ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('ticket', item.cloudId) : '')}
                 <span class="show-card-artist-badge text-[11px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
-                ${lifecycleChip}
                 ${ticketTopTagsHtml}
                 <div class="card-head-right">
                   ${statusBadge ? `<span class="show-card-status-wrap">${statusBadge}</span>` : ''}
@@ -2952,7 +2951,7 @@ function renderArchiveTimeline() {
     const archiveCanEdit = canEditContent();
     const archiveEditTopHtml = archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn card-head-edit--desktop">✏️ 编辑</button>` : '';
     const archiveMetaRowHtml = archiveShowtimePillHtml ? `<div class="showtime-meta-row">${archiveShowtimePillHtml}</div>` : '';
-    const archiveTopTagsHtml = (planChipHtml || footprintChipHtml) ? `<div class="tour-top-tags">${planChipHtml}${footprintChipHtml}</div>` : '';
+    const archiveTopTagsHtml = (lifecycleChip || planChipHtml || footprintChipHtml) ? `<div class="tour-top-tags">${lifecycleChip}${planChipHtml}${footprintChipHtml}</div>` : '';
     const archivePosterHistoryHtml = typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle) : '';
     const archiveActionCount = [
       item.originalPosterUrl,
@@ -2983,7 +2982,6 @@ function renderArchiveTimeline() {
               <div class="archive-title-row">
                 ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('archive', item.cloudId) : '')}
                 <span class="archive-artist-badge text-[10px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
-                ${lifecycleChip}
                 ${archiveTopTagsHtml}
                 <div class="card-head-right">${archiveEditTopHtml}</div>
               </div>

@@ -6428,12 +6428,14 @@ body.feature-modal-open { overflow: hidden; }
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 10px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 1;
   white-space: nowrap;
+  box-sizing: border-box;
 }
 .show-status-chip--canceled {
   background: #e2e8f0;
