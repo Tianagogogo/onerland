@@ -709,15 +709,13 @@ function renderUpcomingMiniTimeline() {
             : (item === pinned)
               ? `<span class="timeline-next-badge tl-state-chip">⚡ 下一场</span>`
               : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : '待开演'}</span>`;
-    const slotPillHtml = item.slot ? (isCanceled
-      ? `<span class="timeline-slot-badge">⏰ ${String(item.slot).replace(/[<>"']/g, '')}</span>`
-      : `<button type="button" class="timeline-slot-badge is-calendar-link" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">⏰ ${String(item.slot).replace(/[<>"']/g, '')}</button>`) : '';
+    const showtimePillDesktopHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}-desktop`, title: safeTitle });
+    const showtimePillMobileHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}-mobile`, title: safeTitle });
     const planPillHtml = (isUpcomingShow && !isCanceled)
       ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
       : '';
-    const schedulePillHtml = (item.scheduleImgs && item.scheduleImgs.length) ? `<button type="button" data-sched="${idx}" class="timeline-table-btn tl-detail-btn" title="查看音乐节时间表大图">🗓️ 时间表${item.scheduleImgs.length > 1 ? ` ×${item.scheduleImgs.length}` : ''}</button>` : '';
-    const headActionsHtml = `<div class="card-head-actions card-head-actions--desktop">${slotPillHtml}${planPillHtml}${schedulePillHtml}</div>`;
-    const mobileActionsHtml = `<div class="tour-meta-actions timeline-meta-actions card-head-actions--mobile">${slotPillHtml}${planPillHtml}${schedulePillHtml}${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle, 'tour-action-btn tl-detail-btn') : ''}${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}</div>`;
+    const headActionsHtml = `<div class="card-head-actions card-head-actions--desktop">${showtimePillDesktopHtml}${planPillHtml}</div>`;
+    const mobileActionsHtml = `<div class="tour-meta-actions timeline-meta-actions card-head-actions--mobile">${showtimePillMobileHtml}${planPillHtml}${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle, 'tour-action-btn tl-detail-btn') : ''}${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}</div>`;
     return `
       <div class="p-3.5 rounded-xl metal-card timeline-card relative flex flex-col gap-2.5 ${item === pinned ? 'timeline-card-next' : ''} ${isCanceled ? 'timeline-card--canceled' : ''} ${isPostponed ? 'timeline-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass(batchKind, item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
         ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml(batchKind, item.cloudId) : '')}
@@ -760,11 +758,6 @@ function renderUpcomingMiniTimeline() {
     `;
   }).join('');
 
-  // 首页卡片直接开时间表大图：复用站内灯箱（支持多图上一张/下一张、缩放）
-  const schedPool = list.map(item => ({
-    imgs: Array.isArray(item.scheduleImgs) ? item.scheduleImgs : [],
-    title: String(item.city || item.title || '音乐节').replace(/['"<>]/g, '')
-  }));
   homeTimelineRecords = list;
   // 开屏期间就并发预加载首屏海报（前 6 张），撤遮罩即可见
   if (typeof preloadPosterImages === 'function') {
@@ -779,20 +772,6 @@ function renderUpcomingMiniTimeline() {
       ev.stopPropagation();
       ev.preventDefault();
       handleHomeTimelineAction(btn.dataset.tlAction, Number(btn.dataset.tlIdx), btn);
-    });
-  });
-
-  box.querySelectorAll('[data-sched]').forEach(btn => {
-    btn.addEventListener('click', ev => {
-      ev.stopPropagation();
-      ev.preventDefault();
-      const entry = schedPool[Number(btn.dataset.sched)];
-      if (!entry || !entry.imgs.length) return;
-      if (typeof openLightboxGallery === 'function') {
-        openLightboxGallery(entry.imgs, 0, `${entry.title} · 音乐节时间表`);
-      } else if (typeof openLightbox === 'function') {
-        openLightbox(entry.imgs[0], `${entry.title} · 音乐节时间表`);
-      }
     });
   });
 

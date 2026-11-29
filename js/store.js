@@ -33,6 +33,45 @@ function showToast(message, type = 'success', duration = 2400) {
 }
 
 function toastError(message, duration = 3200) { return showToast(message, 'error', duration); }
+
+// ================= 🗓️ 音乐节演出时间 + 时间表合并胶囊 =================
+let __showtimeGallerySeq = 0;
+
+function __showtimeEsc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function buildShowtimePillHtml(slotText, scheduleImgs, options = {}) {
+  const slot = String(slotText == null ? '' : slotText).trim();
+  const imgs = Array.isArray(scheduleImgs) ? scheduleImgs.filter(Boolean) : [];
+  if (!slot && !imgs.length) return '';
+  if (!imgs.length) {
+    return `<span class="slot-hover-badge showtime-pill showtime-pill--static">⏰ ${__showtimeEsc(slot)}</span>`;
+  }
+  const galleryId = String(options.galleryId || `showtime-gallery-${++__showtimeGallerySeq}`).replace(/[^\w-]/g, '_');
+  const title = `${String(options.title || '演出')} · 音乐节时间表`;
+  const label = slot ? `⏰ ${__showtimeEsc(slot)} · 时间表 ↗` : '🗓️ 演出时间表 ↗';
+  return `<button type="button" class="slot-hover-badge showtime-pill showtime-pill--interactive" onclick="event.stopPropagation(); openShowtimeGallery('${galleryId}')" title="查看音乐节时间表">${label}</button>
+    <div id="${galleryId}" class="hidden" data-gallery-title="${__showtimeEsc(title)}">${imgs.map(src => `<img src="${__showtimeEsc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`).join('')}</div>`;
+}
+
+function openShowtimeGallery(galleryId) {
+  const box = document.getElementById(galleryId);
+  if (!box) return;
+  const imgs = Array.from(box.querySelectorAll('img'))
+    .map(img => img.getAttribute('src'))
+    .filter(Boolean);
+  if (!imgs.length) return;
+  const title = box.dataset.galleryTitle || '音乐节时间表';
+  if (typeof openLightboxGallery === 'function') {
+    openLightboxGallery(imgs, 0, title);
+  } else if (typeof openPosterLightbox === 'function') {
+    openPosterLightbox(imgs[0], title);
+  }
+}
+
 function toastInfo(message) { return showToast(message, 'info'); }
 
 // ================= 公开数据本地缓存：10 分钟内秒开，手动刷新 / 管理员写操作后失效 =================
@@ -3954,6 +3993,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closePosterLightbox();
 });
 window.openPosterLightbox = openPosterLightbox;
+window.openShowtimeGallery = openShowtimeGallery;
+window.buildShowtimePillHtml = buildShowtimePillHtml;
 window.openPosterLightboxFromButton = openPosterLightboxFromButton;
 window.switchPosterLightboxVersion = switchPosterLightboxVersion;
 window.closePosterLightbox = closePosterLightbox;

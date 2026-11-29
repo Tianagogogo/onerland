@@ -718,69 +718,6 @@ function exportShowICS(cloudId, options) {
   return 'downloaded';
 }
 
-const slotTimers = {};
-function openSlotPopover(id) {
-  if (slotTimers[id]) { clearTimeout(slotTimers[id]); delete slotTimers[id]; }
-  document.querySelectorAll('.slot-hover-popover').forEach(el => { if (el.id !== id) el.classList.add('hidden'); });
-  document.getElementById(id)?.classList.remove('hidden');
-}
-function scheduleCloseSlotPopover(id) {
-  slotTimers[id] = setTimeout(() => { document.getElementById(id)?.classList.add('hidden'); }, 220);
-}
-function toggleSlotPopover(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  if (el.classList.contains('hidden')) openSlotPopover(id);
-  else el.classList.add('hidden');
-}
-
-function buildSlotHoverBadgeHTML(slotText, scheduleImgs, popoverId, titleLabel, calendarOpts) {
-  const imgs = Array.isArray(scheduleImgs) ? scheduleImgs : [];
-  if (!slotText && !imgs.length) return '';
-  const hasImgs = imgs.length > 0;
-  const safeTitle = String(titleLabel || '').replace(/['"<>]/g, '');
-  const calendar = calendarOpts || {};
-  const calId = String(calendar.cloudId == null ? '' : calendar.cloudId).replace(/['"<>]/g, '');
-  const canCalendar = Boolean(calId);
-  const badgeClick = canCalendar
-    ? `event.stopPropagation(); handleShowCalendarClick('${calId}')`
-    : (hasImgs ? `event.stopPropagation(); toggleSlotPopover('${popoverId}')` : '');
-
-  const popoverHtml = hasImgs ? `
-    <div id="${popoverId}"
-      onmouseenter="openSlotPopover('${popoverId}')"
-      onmouseleave="scheduleCloseSlotPopover('${popoverId}')"
-      class="slot-hover-popover hidden absolute left-0 bottom-full pb-2 z-50 w-72 sm:w-80">
-      <div class="p-3 rounded-xl bg-white border border-slate-300 shadow-2xl">
-        <div class="flex items-center justify-between text-[11px] text-slate-800 font-semibold mb-2">
-          <span>🗓️ ${safeTitle} · 时间表（点击看大图）</span>
-          <button type="button" onclick="event.stopPropagation(); document.getElementById('${popoverId}').classList.add('hidden')" class="text-slate-400 hover:text-slate-800 px-1">✕</button>
-        </div>
-        <div class="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto no-scrollbar">
-          ${imgs.map((src, i) => `
-            <img src="${src}" data-cap="${safeTitle} · 时间表 #${i + 1}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)"
-              onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap)"
-              class="w-full h-24 object-cover rounded-lg border border-slate-200 cursor-zoom-in hover:opacity-90 bg-slate-50" />
-          `).join('')}
-        </div>
-      </div>
-    </div>
-  ` : '';
-
-  return `
-    <div class="relative inline-block"
-      ${hasImgs ? `onmouseenter="openSlotPopover('${popoverId}')" onmouseleave="scheduleCloseSlotPopover('${popoverId}')"` : ''}>
-      <span ${badgeClick ? `onclick="${badgeClick}"` : ''}
-        ${canCalendar ? `title="点击添加到日历提醒${hasImgs ? '；点 ×N 查看时间表' : ''}"` : (hasImgs ? 'title="点击查看音乐节时间表"' : '')}
-        class="slot-hover-badge inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-slate-800 font-medium ${badgeClick ? 'cursor-pointer hover:bg-slate-200' : ''} ${canCalendar ? 'is-calendar-link' : ''}">
-        <span>${slotText ? '⏰' : '🗓️'} ${slotText || '音乐节时间表'}</span>
-        ${hasImgs ? `<button type="button" onclick="event.stopPropagation(); toggleSlotPopover('${popoverId}')" class="text-[10px] px-1 rounded bg-white border border-slate-300" title="查看音乐节时间表">×${imgs.length}</button>` : ''}
-      </span>
-      ${popoverHtml}
-    </div>
-  `;
-}
-
 // ================= 1. 提交本机私人评语（默认仅自己可见） =================
 function submitPrivateNoteForm(showKey, formPrefix, rerenderScope, venue, title, date, artist) {
   const input = document.getElementById(`${formPrefix}-priv-note`);
@@ -2532,8 +2469,8 @@ function renderTourCards() {
     const isUpcomingShow = typeof isShowUpcomingOrToday === 'function' ? isShowUpcomingOrToday(item.show_date) : false;
     const planKey = planShowKeyOf(item.cloudId, cleanVenue || safeCity, safeCity, item.show_date);
     const plannedShow = isUpcomingShow && isShowPlanned(planKey);
-    const ticketSlotPillDesktopHtml = buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, `${slotPopoverId}-desktop`, safeCity, { cloudId: item.cloudId });
-    const ticketSlotPillMobileHtml = buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, slotPopoverId, safeCity, { cloudId: item.cloudId });
+    const ticketSlotPillDesktopHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `ticket-showtime-${idx}-desktop`, title: safeCity });
+    const ticketSlotPillMobileHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `ticket-showtime-${idx}-mobile`, title: safeCity });
     const ticketPlanPillHtml = (isUpcomingShow && !isCanceled)
       ? `<button type="button" class="plan-chip ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); togglePlannedShowFromCard(this, '${planKey.replace(/['"<>]/g, '')}')">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
       : '';
@@ -3001,8 +2938,8 @@ function renderArchiveTimeline() {
         })()
       : '';
     const footprintChipHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${item.showDate}', '${item.venue}', '${item.artist}')" class="plan-chip footprint-chip ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 已点亮' : '+ 足迹'}</button>`;
-    const archiveSlotPillDesktopHtml = buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, `${slotPopoverId}-desktop`, safeTitle, { cloudId: item.cloudId });
-    const archiveSlotPillMobileHtml = buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, slotPopoverId, safeTitle, { cloudId: item.cloudId });
+    const archiveSlotPillDesktopHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `archive-showtime-${idx}-desktop`, title: safeTitle });
+    const archiveSlotPillMobileHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `archive-showtime-${idx}-mobile`, title: safeTitle });
     const archiveHeadActionsHtml = `<div class="card-head-actions card-head-actions--desktop">${archiveSlotPillDesktopHtml}${planChipHtml}${footprintChipHtml}</div>`;
     const archiveMobileActionsHtml = `<div class="tour-meta-actions archive-meta-actions card-head-actions--mobile">${archiveSlotPillMobileHtml}${planChipHtml}${footprintChipHtml}</div>`;
 
