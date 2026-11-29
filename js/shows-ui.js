@@ -2568,11 +2568,11 @@ function renderTourCards() {
           <div class="w-24 poster-square-box shrink-0">
             ${(() => { const raw = item.posterUrl || item.poster_url || item.poster || item.cover || item.image || ''; const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, raw) : raw; return ps ? `<img src="${ps}" alt="${safeCity}" data-cap="${safeCity} · 演出海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, raw, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeCity) : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
           </div>
-          <div class="flex-1 min-w-0 space-y-1.5">
+          <div class="show-card-body flex-1 min-w-0 space-y-1.5">
             <div class="show-card-head">
               <div class="show-card-top-row">
                 ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('ticket', item.cloudId) : '')}
-                <span class="text-[11px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
+                <span class="show-card-artist-badge text-[11px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
                 ${lifecycleChip}
                 <div class="show-card-top-actions">
                   ${(isUpcomingShow && !isCanceled)
@@ -2981,7 +2981,7 @@ function renderArchiveTimeline() {
             <div class="min-w-0 flex-1 space-y-1 archive-strip-body">
               <div class="archive-title-row">
                 ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('archive', item.cloudId) : '')}
-                <span class="text-[10px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
+                <span class="archive-artist-badge text-[10px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
                 ${lifecycleChip}
                 <div class="archive-top-actions">
                   ${planChipHtml}

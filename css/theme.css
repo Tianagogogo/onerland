@@ -7681,3 +7681,235 @@ body.feature-modal-open { overflow: hidden; }
     border-radius: 8px;
   }
 }
+
+/* ============================================================
+   📱 手机端演出卡片标签解压 + 底部导航单行 5 列（≤640px）
+   1) 卡片顶部只留艺人 + 状态；计划前往/观演清单下移为独立操作行
+   2) 卡片底部 5 个快捷入口统一双列网格
+   3) 底部导航彻底禁止折行
+   ============================================================ */
+.tl-state-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  /* ---------- 首页微时间轴：顶部只留艺人 + 状态，操作行下移 ---------- */
+  #home-upcoming-timeline .timeline-title-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  #home-upcoming-timeline .timeline-title-row > .tl-state-chip {
+    margin-left: auto;
+  }
+  #home-upcoming-timeline .timeline-card-body > .timeline-card-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 8px 0 0 !important;
+    padding-top: 8px !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
+  }
+  #home-upcoming-timeline .timeline-card-actions .plan-chip,
+  #home-upcoming-timeline .timeline-card-actions [data-checklist-id] {
+    flex: 1 1 calc(50% - 4px) !important;
+    justify-content: center !important;
+    height: auto !important;
+    min-height: 30px !important;
+    max-height: none !important;
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+  #home-upcoming-timeline .timeline-card-actions .tl-detail-btn {
+    height: auto !important;
+    min-height: 30px !important;
+    max-height: none !important;
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* ---------- 卡片底部快捷入口：统一双列网格 ---------- */
+  #home-upcoming-timeline .timeline-card .tl-quick-bar,
+  .show-card .tour-actions-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+    margin-top: 8px !important;
+    padding: 8px 0 0 !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
+  }
+  #home-upcoming-timeline .timeline-card .tl-quick-btn,
+  .show-card .tour-actions-row .tour-action-btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 34px !important;
+    max-height: none !important;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+    line-height: 1.2 !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+  }
+  #home-upcoming-timeline .timeline-card .tl-quick-btn:nth-child(5),
+  .show-card .tour-actions-row .tour-action-btn:last-child:nth-child(odd) {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* ---------- 档案演出卡：艺人 + 状态在顶部，计划前往/观演清单下移 ---------- */
+  .show-card .show-card-body {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  .show-card .show-card-body > * {
+    order: 30;
+    margin-top: 0 !important;
+  }
+  .show-card .show-card-body .show-card-head,
+  .show-card .show-card-body .show-card-top-row {
+    display: contents !important;
+  }
+  .show-card .show-card-top-row > .show-card-artist-badge { order: 0; }
+  .show-card .show-card-top-row > .show-status-chip { order: 1; }
+  .show-card .show-card-head > .show-card-title {
+    order: 10;
+    width: 100%;
+    margin-top: 0 !important;
+  }
+  .show-card .show-card-body > .show-card-meta {
+    order: 20;
+    width: 100%;
+    margin-top: 0 !important;
+  }
+  .show-card .show-card-body .show-card-top-actions {
+    order: 40;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+    margin-top: 2px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
+  }
+  .show-card .show-card-top-actions .plan-chip {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 30px;
+    height: auto;
+    justify-content: center;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .show-card .show-card-body > .show-card-quick-row {
+    order: 50;
+    width: 100%;
+    margin-top: 0 !important;
+  }
+
+  /* ---------- 底部导航：单行 5 等分，禁止第二行 ---------- */
+  nav.fixed.bottom-0 {
+    padding: 0 !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    width: 100% !important;
+    padding: 6px 8px !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    padding: 6px 2px !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media (max-width: 640px) {
+  /* 档案横条卡：顶部只留艺人 + 状态，计划前往/足迹下移 */
+  .archive-strip .archive-strip-body {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  .archive-strip .archive-strip-body > * {
+    order: 30;
+    margin-top: 0 !important;
+  }
+  .archive-strip .archive-title-row {
+    display: contents !important;
+  }
+  .archive-strip .archive-title-row > .archive-artist-badge { order: 0; }
+  .archive-strip .archive-title-row > .show-status-chip { order: 1; }
+  .archive-strip .archive-strip-body > .archive-strip-title {
+    order: 10;
+    width: 100%;
+    margin-top: 0 !important;
+  }
+  .archive-strip .archive-strip-body > .archive-date-row {
+    order: 20;
+    width: 100%;
+    margin-top: 0 !important;
+  }
+  .archive-strip .archive-strip-body > .archive-badge-row {
+    order: 30;
+    width: 100%;
+  }
+  .archive-strip .archive-title-row > .archive-top-actions {
+    order: 40;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+    margin-top: 2px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
+  }
+  .archive-strip .archive-top-actions .plan-chip {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 30px;
+    height: auto;
+    justify-content: center;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+}
