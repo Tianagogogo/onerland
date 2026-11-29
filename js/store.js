@@ -1070,6 +1070,32 @@ function updateAiKeyStatusUI() {
 }
 // 演出全量数据（含 base64 海报）响应体较大，网络抖动时可能超时或被截断。
 // 失败时自动重试一次，避免偶发失败直接导致整页演出为空。
+// 演出状态：scheduled 正常举行 / canceled 已取消 / postponed 已延期；缺省一律视为正常
+const SHOW_LIFECYCLE_STATUS = {
+  SCHEDULED: 'scheduled',
+  CANCELED: 'canceled',
+  POSTPONED: 'postponed'
+};
+
+function normalizeShowLifecycleStatus(value) {
+  const v = String(value == null ? '' : value).trim().toLowerCase();
+  if (v === 'canceled' || v === 'cancelled' || v === '已取消' || v === '取消') return SHOW_LIFECYCLE_STATUS.CANCELED;
+  if (v === 'postponed' || v === 'delayed' || v === '已延期' || v === '延期') return SHOW_LIFECYCLE_STATUS.POSTPONED;
+  return SHOW_LIFECYCLE_STATUS.SCHEDULED;
+}
+
+function isShowCanceled(show) {
+  if (!show) return false;
+  const raw = show.status != null ? show.status : (show.show_status != null ? show.show_status : show.showStatus);
+  return normalizeShowLifecycleStatus(raw) === SHOW_LIFECYCLE_STATUS.CANCELED;
+}
+
+function isShowPostponed(show) {
+  if (!show) return false;
+  const raw = show.status != null ? show.status : (show.show_status != null ? show.show_status : show.showStatus);
+  return normalizeShowLifecycleStatus(raw) === SHOW_LIFECYCLE_STATUS.POSTPONED;
+}
+
 // 将 Supabase 行解析为站点状态：轻量首屏与完整数据共用同一套解析，避免字段漂移
 function buildTourStateFromRows(list) {
     const tickets = [];
@@ -1113,6 +1139,7 @@ function buildTourStateFromRows(list) {
             title,
             showDate,
             showTime,
+            status: normalizeShowLifecycleStatus(row.status != null ? row.status : meta.status),
             year: showDate.slice(0, 4) || '',
             subType: meta.subType || 'tour',
             venue: meta.venue || '演出现场',
@@ -1157,6 +1184,7 @@ function buildTourStateFromRows(list) {
           city,
           venue,
           show_date: showDateFull,
+          status: normalizeShowLifecycleStatus(row.status != null ? row.status : meta.status),
           rounds,
           posterUrl: pickPosterUrl(meta, row),
           hasSeatMap: Boolean(pickSeatMapUrl(meta, row)),
@@ -2633,6 +2661,46 @@ window.getDeviceSignature = getDeviceSignature;
 window.getSecurityHwHash = getSecurityHwHash;
 
 // ================= 足迹归档（演出 + 场馆体验共用，同场次覆盖更新） =================
+// 已取消场次不计入「已点亮」与城市 / 艺人统计，但本机原始记录不删除，便于恢复
+function normalizeFootprintMatchText(value) {
+  return String(value == null ? '' : value)
+    .toLowerCase()
+    .replace(/[\s·•\-—_/\\()（）【】\[\]「」]/g, '');
+}
+
+function getCanceledShowRecords() {
+  const pool = []
+    .concat(Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [])
+    .concat(Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : []);
+  return pool.filter(item => isShowCanceled(item));
+}
+
+function isFootprintCanceled(footprint) {
+  const f = footprint || {};
+  const fDate = String(f.date || '').slice(0, 10);
+  if (!fDate) return false;
+  const fTitle = normalizeFootprintMatchText(f.title);
+  const fVenue = normalizeFootprintMatchText(f.venue);
+  const fShowKey = normalizeFootprintMatchText(f.showKey);
+  return getCanceledShowRecords().some(show => {
+    const sDate = String(show.show_date || show.showDate || '').slice(0, 10);
+    if (!sDate || sDate !== fDate) return false;
+    const sTitle = normalizeFootprintMatchText(show.city || show.title);
+    const sVenue = normalizeFootprintMatchText(show.venue);
+    const sCity = normalizeFootprintMatchText(show.city);
+    if (fShowKey && sVenue && fShowKey.indexOf(`${sVenue}::`) === 0) return true;
+    if (fVenue && sVenue && (fVenue === sVenue || fVenue.includes(sVenue) || sVenue.includes(fVenue))) return true;
+    if (fTitle && sTitle && (fTitle === sTitle || (sTitle.length >= 2 && fTitle.includes(sTitle)) || (fTitle.length >= 2 && sTitle.includes(fTitle)))) return true;
+    if (sCity && sCity.length >= 2 && (fTitle.includes(sCity) || fVenue.includes(sCity))) return true;
+    return false;
+  });
+}
+
+function getActiveFootprints() {
+  const list = Array.isArray(AppState.footprints) ? AppState.footprints : [];
+  return list.filter(item => !isFootprintCanceled(item));
+}
+
 function buildShowKey(venueName, showTitle) {
   return `${normalizeVenueKey(venueName) || '未命名场馆'}::${String(showTitle || '').trim()}`;
 }

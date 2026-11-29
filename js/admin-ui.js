@@ -274,6 +274,8 @@ function startEditShow(kind, cloudId, fallback) {
   resetAdminPosterBatchUI(true);
   document.getElementById('adm-type').value = editKind;
   document.getElementById('adm-artist').value = item.artist || 'ONER';
+  const statusSelect = document.getElementById('adm-show-status');
+  if (statusSelect) statusSelect.value = typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(item.status) : 'scheduled';
   document.getElementById('adm-title').value = editKind === 'archive' ? (item.title || '') : (item.city || '');
   document.getElementById('adm-date').value = editKind === 'archive' ? (item.showDate || '') : String(item.show_date || '').slice(0, 10);
   document.getElementById('adm-body').value = item.venue || '';
@@ -331,6 +333,8 @@ function resetAdminForm() {
   });
   document.getElementById('adm-poster-preview')?.classList.add('hidden');
   document.getElementById('adm-seat-preview')?.classList.add('hidden');
+  const statusSelect = document.getElementById('adm-show-status');
+  if (statusSelect) statusSelect.value = 'scheduled';
   document.getElementById('adm-delete-btn')?.classList.add('hidden');
   document.getElementById('adm-submit-btn').textContent = '☁️ 同步发布';
 }
@@ -359,6 +363,11 @@ async function submitAdminQuickPost() {
   const url = document.getElementById('adm-url').value.trim();
   const saleTimeRaw = document.getElementById('adm-sale-time').value;
   const salePlat = document.getElementById('adm-sale-plat').value.trim() || '大麦';
+  const showStatus = (() => {
+    const el = document.getElementById('adm-show-status');
+    const raw = el ? el.value : 'scheduled';
+    return typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(raw) : (raw || 'scheduled');
+  })();
 
   if (!titleOrPlat) return toastError('请填写标题后再同步');
 
@@ -369,8 +378,10 @@ async function submitAdminQuickPost() {
       const payload = {
         title: `${artist}|${titleOrPlat}|${venueOrBody || '场馆待补充'}|${showDate}|${slotText}`,
         ticket_time: saleTimeRaw || `${showDate}T19:30`,
+        status: showStatus,
         platform: `META:${JSON.stringify({
           rounds,
+          status: showStatus,
           posterUrl,
           seatUrl,
           transport: transportText,
@@ -395,8 +406,10 @@ async function submitAdminQuickPost() {
       const payload = {
         title: `ARCHIVE|${artist}|${titleOrPlat}|${showDate}`,
         ticket_time: `${showDate}T19:30`,
+        status: showStatus,
         platform: `ARCHIVE:${JSON.stringify({
           subType: isFest ? 'festival' : (existing?.subType || 'tour'),
+          status: showStatus,
           venue: venueOrBody || '演出现场',
           posterUrl,
           prices: existing?.prices || '',

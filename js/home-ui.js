@@ -186,7 +186,7 @@ function renderAnniversaryCard() {
               style="${gradientTextStyle || `color:${accent.solid}`}"
               title="点击查看我的线下足迹，快速点亮或补录观演记录"
               aria-label="打开我的线下足迹"
-              onclick="switchMainTab('footprint')">${AppState.footprints.length}</button> 面
+              onclick="switchMainTab('footprint')">${(typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints).length}</button> 面
           </div>
           <p class="anniv-meet-line text-xs text-slate-600">${meetText}</p>
         </div>
@@ -529,6 +529,7 @@ function buildHomeTimelineList() {
       : (Array.isArray(item.timetable_urls) ? item.timetable_urls
       : (Array.isArray(item.schedule_images) ? item.schedule_images : []))),
     transport: pickTransportTextOf(item),
+    status: item.status || '',
     cloudId: item.cloudId
   }));
 
@@ -549,6 +550,7 @@ function buildHomeTimelineList() {
       : (Array.isArray(item.timetable_urls) ? item.timetable_urls
       : (Array.isArray(item.schedule_images) ? item.schedule_images : []))),
     transport: pickTransportTextOf(item),
+    status: item.status || '',
     cloudId: item.cloudId,
     isArchive: true
   }));
@@ -602,6 +604,13 @@ function renderUpcomingMiniTimeline() {
   box.innerHTML = list.map((item, idx) => {
     const displayArtist = item.artist === 'ONER' || String(item.city).includes('极尽声色') ? 'ONER' : item.artist;
     const badge = (ARTIST_COLORS[displayArtist] || ARTIST_COLORS['ONER']).bg;
+    const isCanceled = typeof isShowCanceled === 'function' && isShowCanceled(item);
+    const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
+    const lifecycleChip = isCanceled
+      ? `<span class="show-status-chip show-status-chip--canceled">🚫 已取消</span>`
+      : isPostponed
+        ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
+        : '';
     const safeTitle = String(item.city || '').replace(/['"<>]/g, '');
     const weekday = isNaN(item.ts) ? '' : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(item.ts).getDay()];
     const isFuture = item.ts + 3 * 3600 * 1000 > Date.now();
@@ -611,7 +620,7 @@ function renderUpcomingMiniTimeline() {
       : '';
     const plannedShow = isUpcomingShow && typeof isShowPlanned === 'function' && isShowPlanned(planKey);
     return `
-      <div class="p-3.5 rounded-xl metal-card timeline-card flex flex-col gap-2.5 ${item === pinned ? 'timeline-card-next' : ''}">
+      <div class="p-3.5 rounded-xl metal-card timeline-card flex flex-col gap-2.5 ${item === pinned ? 'timeline-card-next' : ''} ${isCanceled ? 'timeline-card--canceled' : ''} ${isPostponed ? 'timeline-card--postponed' : ''}">
         <div class="timeline-card-main flex items-start gap-3 min-w-0 w-full">
           <div class="w-12 poster-square-box shrink-0">
             ${(() => { const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl; return ps ? `<img src="${ps}" alt="${safeTitle}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, '${safeTitle}')" class="cursor-zoom-in" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
@@ -619,11 +628,12 @@ function renderUpcomingMiniTimeline() {
           <div class="timeline-card-body min-w-0 flex-1">
             <div class="timeline-title-row flex items-center gap-2">
               <span class="text-[10px] px-1.5 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${displayArtist}</span>
+              ${lifecycleChip}
               <div class="timeline-card-actions flex items-center gap-1.5 justify-end">
-                ${item === pinned
+                ${(item === pinned && !isCanceled)
                   ? `<span class="timeline-next-badge tl-state-chip">⚡ 下一场</span>`
                   : `<span class="tl-state-chip ${isFuture ? 'bg-white border border-slate-300 text-slate-600' : 'bg-slate-100 text-slate-500'}">${isFuture ? '待开演' : '已落幕'}</span>`}
-                ${isUpcomingShow
+                ${(isUpcomingShow && !isCanceled)
                   ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
                   : ''}
                 <button type="button" onclick="openHomeTimelineDetail(${idx})" class="tour-action-btn tl-detail-btn">📄 详情</button>
@@ -631,19 +641,23 @@ function renderUpcomingMiniTimeline() {
             </div>
             <div class="timeline-card-title font-bold text-sm text-slate-900 leading-snug break-words">${safeTitle}</div>
             <div class="timeline-card-meta text-xs text-slate-500 mt-1">
-              <button type="button" class="timeline-meta-line timeline-meta-date meta-date-ics" title="点击添加到日历提醒"
-                onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">📅 ${item.date} ${weekday}</button>
+              ${isCanceled
+                ? `<span class="timeline-meta-line timeline-meta-date show-canceled-date">📅 ${item.date} ${weekday}</span>`
+                : `<button type="button" class="timeline-meta-line timeline-meta-date meta-date-ics" title="点击添加到日历提醒"
+                onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">📅 ${item.date} ${weekday}</button>`}
               <div class="timeline-meta-line timeline-meta-venue" title="${String(item.venue || '场馆待定').replace(/["<>]/g, '')}">📍 ${item.venue || '场馆待定'}</div>
             </div>
             ${(item.slot || (item.scheduleImgs && item.scheduleImgs.length)) ? `<div class="timeline-slot-row">
-              ${item.slot ? `<button type="button" class="timeline-slot-badge is-calendar-link" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">⏰ ${String(item.slot).replace(/[<>"']/g, '')}</button>` : ''}
+              ${item.slot ? (isCanceled
+                ? `<span class="timeline-slot-badge">⏰ ${String(item.slot).replace(/[<>"']/g, '')}</span>`
+                : `<button type="button" class="timeline-slot-badge is-calendar-link" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">⏰ ${String(item.slot).replace(/[<>"']/g, '')}</button>`) : ''}
               ${(item.scheduleImgs && item.scheduleImgs.length) ? `<button type="button" data-sched="${idx}" class="timeline-table-btn" title="查看音乐节时间表大图">🗓️ 时间表${item.scheduleImgs.length > 1 ? ` ×${item.scheduleImgs.length}` : ''}</button>` : ''}
             </div>` : ''}
           </div>
         </div>
         <div class="tl-quick-bar" data-tl-bar="${idx}">
           <button type="button" class="tl-quick-btn" data-tl-action="traffic" data-tl-idx="${idx}" aria-expanded="false">🚇 交通</button>
-          <button type="button" class="tl-quick-btn" data-tl-action="travel" data-tl-idx="${idx}">🚄 出行比价</button>
+          <button type="button" class="tl-quick-btn" data-tl-action="travel" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🚄 出行比价</button>
           <button type="button" class="tl-quick-btn" data-tl-action="checkin" data-tl-idx="${idx}">🍜 同款打卡</button>
           <button type="button" class="tl-quick-btn" data-tl-action="security" data-tl-idx="${idx}" aria-expanded="false">🛡️ 安检体验</button>
           <button type="button" class="tl-quick-btn" data-tl-action="buddy" data-tl-idx="${idx}">🤝 找搭子</button>

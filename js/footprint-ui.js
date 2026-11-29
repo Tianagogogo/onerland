@@ -426,7 +426,7 @@ function removeFootprint(id) {
 function renderFootprintMapAndList() {
   const box = document.getElementById('footprint-map-box');
   if (!box) return;
-  const list = AppState.footprints;
+  const list = typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints;
 
   const themeSolid = getComputedStyle(document.documentElement).getPropertyValue('--footprint-theme-solid').trim() || '#C8102E';
 
@@ -604,7 +604,7 @@ function paintSouvenirTicket(canvas, ctx) {
   const start = new Date(String(AppState.anniversary.firstMeetDate || '2018-08-30').replace(/-/g, '/'));
   const showTs = new Date(showDate.replace(/-/g, '/')).getTime();
   const meetDays = isNaN(start) || isNaN(showTs) ? 1 : Math.max(1, Math.floor((showTs - start.getTime()) / 86400000));
-  const faceCount = Math.max(1, AppState.footprints.length);
+  const faceCount = Math.max(1, (typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints).length);
   const dateCode = showDate.replace(/-/g, '');
   const serial = `NO. ${dateCode}-ONER`;
 

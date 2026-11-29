@@ -31,7 +31,21 @@ const ALLOWED_ACTIONS = new Set([
 ]);
 
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
+const SHOW_STATUS_VALUES = new Set(['scheduled', 'canceled', 'postponed']);
 const ADMIN_TOKEN_TTL_SECONDS = 12 * 60 * 60;
+
+// 演出状态白名单：缺省视为正常举行，非法值一律回落 scheduled，避免写入脏数据
+function sanitizeShowStatus(value) {
+  const v = String(value == null ? '' : value).trim().toLowerCase();
+  if (v === 'cancelled') return 'canceled';
+  return SHOW_STATUS_VALUES.has(v) ? v : 'scheduled';
+}
+
+function sanitizeTicketPayload(payload) {
+  const out = { ...(payload && typeof payload === 'object' ? payload : {}) };
+  if (Object.prototype.hasOwnProperty.call(out, 'status')) out.status = sanitizeShowStatus(out.status);
+  return out;
+}
 
 // 应援词云端伴奏：公开桶只读，写入统一走 service_role。
 const CHANT_AUDIO_BUCKET = 'chant-audio';
@@ -540,14 +554,14 @@ export async function onRequest(context) {
     case 'createTicket':
       url = `${env.SUPABASE_URL}/rest/v1/tickets`;
       method = 'POST';
-      data = payload;
+      data = sanitizeTicketPayload(payload);
       break;
 
     case 'updateTicket':
       if (!id) return json({ error: 'missing id' }, 400);
       url = `${env.SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(id)}`;
       method = 'PATCH';
-      data = payload;
+      data = sanitizeTicketPayload(payload);
       break;
 
     case 'deleteTicket':

@@ -6411,3 +6411,42 @@ body.feature-modal-open { overflow: hidden; }
   background: #fff1f2;
   box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.16);
 }
+
+/* ================= 演出状态：已取消 / 已延期 ================= */
+.show-status-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.show-status-chip--canceled {
+  background: #e2e8f0;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+}
+.show-status-chip--postponed {
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #b45309;
+}
+.show-card--canceled .show-card-title,
+.show-card--canceled .archive-strip-title,
+.timeline-card--canceled .timeline-card-title {
+  text-decoration: line-through;
+  color: #94a3b8;
+}
+.show-card--canceled .poster-square-box img,
+.timeline-card--canceled .poster-square-box img {
+  filter: grayscale(70%);
+  opacity: 0.8;
+}
+.show-canceled-date {
+  color: #94a3b8;
+  text-decoration: line-through;
+}
