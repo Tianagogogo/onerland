@@ -696,7 +696,7 @@ function buildCheckinFormHtml(isAdmin, city) {
       <input id="ci-note" class="checkin-input" type="text" maxlength="60" placeholder="备注说明（选填，60 字内，如：必点菜 / 拍照机位）" />
       <div class="checkin-proof-box">
         <label class="checkin-upload-btn">
-          📷 上传同款截图（自动压缩）
+          📷 上传同款出处截图（自动压缩）
           <input type="file" accept="image/*" class="hidden" onchange="handleCheckinImage(this)" />
         </label>
         ${checkinState.proofKb ? `<span class="checkin-proof-tip">✅ 已自动压缩至 ${checkinState.proofKb} KB <button type="button" class="checkin-link-btn" onclick="clearCheckinProof()">移除</button></span>` : ''}
