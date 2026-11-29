@@ -6423,7 +6423,8 @@ body.feature-modal-open { overflow: hidden; }
 }
 
 /* ================= 演出状态：已取消 / 已延期 ================= */
-.show-status-chip {
+.show-status-chip,
+.tour-status-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -6446,7 +6447,8 @@ body.feature-modal-open { overflow: hidden; }
   align-items: center;
   justify-content: center;
 }
-.show-status-chip--canceled {
+.show-status-chip--canceled,
+.tour-status-badge.is-cancelled {
   background: #fff1f2;
   border: 1px solid #fecdd3;
   color: #9f1239;

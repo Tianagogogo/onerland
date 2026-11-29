@@ -2455,7 +2455,7 @@ function renderTourCards() {
       ? `${slotInfo.slot.startText}-${slotInfo.slot.endText}`
       : '';
     const lifecycleChip = isCanceled
-      ? `<span class="show-status-chip show-status-chip--canceled">🚫 已取消</span>`
+      ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`
       : isPostponed
         ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
         : '';
@@ -2934,7 +2934,7 @@ function renderArchiveTimeline() {
     const isCanceled = typeof isShowCanceled === 'function' && isShowCanceled(item);
     const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
     const lifecycleChip = isCanceled
-      ? `<span class="show-status-chip show-status-chip--canceled">🚫 已取消</span>`
+      ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`
       : isPostponed
         ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
         : '';

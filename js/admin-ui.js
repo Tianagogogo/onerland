@@ -444,7 +444,11 @@ function startEditShow(kind, cloudId, fallback) {
   document.getElementById('adm-artist').value = item.artist || 'ONER';
   setAdminShowCategory(adminCategoryForShow(item));
   const statusSelect = document.getElementById('adm-show-status');
-  if (statusSelect) statusSelect.value = typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(item.status) : 'scheduled';
+  if (statusSelect) {
+    statusSelect.value = typeof showLifecycleStatusOf === 'function'
+      ? showLifecycleStatusOf(item)
+      : (typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(item.status) : 'scheduled');
+  }
   const editTitle = editableTourTitleOf(item, editKind);
   document.getElementById('adm-title').value = editTitle;
   document.getElementById('adm-title').dataset.originalTitle = editTitle;
