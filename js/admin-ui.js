@@ -460,6 +460,9 @@ function startEditShow(kind, cloudId, fallback) {
   if (document.getElementById('adm-transport')) {
     document.getElementById('adm-transport').value = item.transport || '';
   }
+  if (document.getElementById('adm-exit-guide')) {
+    document.getElementById('adm-exit-guide').value = item.exitGuide || item.exit_guide || '';
+  }
   if (document.getElementById('adm-seat')) {
     document.getElementById('adm-seat').value = item.seatUrl || '';
   }
@@ -537,7 +540,7 @@ function resetAdminForm() {
   adminScheduleImgs = [];
   renderAdminScheduleThumbs();
   resetAdminPosterBatchUI(true);
-  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-sale-time', 'adm-reschedule-note', 'adm-original-poster'].forEach(id => {
+  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-sale-time', 'adm-reschedule-note', 'adm-original-poster'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -583,6 +586,7 @@ async function submitAdminQuickPost() {
   const posterUrl = document.getElementById('adm-poster').value.trim();
   const seatUrl = (document.getElementById('adm-seat')?.value || '').trim();
   const transportText = (document.getElementById('adm-transport')?.value || '').trim();
+  const exitGuideText = (document.getElementById('adm-exit-guide')?.value || '').trim();
   const slotText = (document.getElementById('adm-schedule-slot')?.value
     || document.getElementById('adm-slot')?.value || '').trim();
   const merchBooth = (document.getElementById('adm-merch-booth')?.value || '').trim();
@@ -628,6 +632,7 @@ async function submitAdminQuickPost() {
           reschedule_note: rescheduleNote,
           seatUrl,
           transport: transportText,
+          exit_guide: exitGuideText,
           slot: slotText,
           time_slot: slotText,
           merchBooth,
@@ -663,6 +668,7 @@ async function submitAdminQuickPost() {
           prices: existing?.prices || '',
           seatUrl: seatUrl || existing?.seatUrl || '',
           transport: transportText || existing?.transport || '',
+          exit_guide: exitGuideText,
           slot: slotText,
           time_slot: slotText,
           merchBooth,

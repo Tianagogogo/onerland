@@ -78,6 +78,8 @@ function toastInfo(message) { return showToast(message, 'info'); }
 const PUBLIC_DATA_CACHE_TTL_MS = 10 * 60 * 1000;
 const PUBLIC_DATA_CACHE_PREFIX = 'onerland_public_cache_v1:';
 const PUBLIC_DATA_CACHE_MAX_CHARS = 4.2 * 1024 * 1024;
+const OFFLINE_TOUR_SNAPSHOT_KEY = 'onerland_offline_tour_v1';
+const OFFLINE_TOUR_SNAPSHOT_MAX_CHARS = 3.4 * 1024 * 1024;
 
 function publicDataCacheKey(key) {
   return `${PUBLIC_DATA_CACHE_PREFIX}${String(key || '')}`;
@@ -92,6 +94,68 @@ function publicDataCacheRead(key, ttlMs = PUBLIC_DATA_CACHE_TTL_MS) {
     if (!entry || !Object.prototype.hasOwnProperty.call(entry, 'data') || !Number.isFinite(ts)) return null;
     if (Date.now() - ts > Math.max(0, Number(ttlMs) || 0)) return null;
     return entry.data;
+  } catch (e) {
+    return null;
+  }
+}
+
+function publicDataCacheReadStale(key) {
+  try {
+    const raw = localStorage.getItem(publicDataCacheKey(key));
+    if (!raw) return null;
+    const entry = JSON.parse(raw);
+    if (!entry || !Object.prototype.hasOwnProperty.call(entry, 'data')) return null;
+    return entry.data;
+  } catch (e) {
+    return null;
+  }
+}
+
+function compactOfflineTourRow(row) {
+  const source = row || {};
+  const raw = String(source.platform || '');
+  const prefix = raw.startsWith('ARCHIVE:') ? 'ARCHIVE:' : (raw.startsWith('META:') ? 'META:' : '');
+  let meta = {};
+  if (prefix) {
+    try { meta = JSON.parse(raw.slice(prefix.length)); } catch (e) { meta = {}; }
+  } else if (raw.trim().startsWith('{')) {
+    try { meta = JSON.parse(raw); } catch (e) { meta = {}; }
+  }
+  if (!meta || typeof meta !== 'object') meta = {};
+  const kept = {};
+  ['venue', 'transport', 'exit_guide', 'exitGuide', 'subType', 'category', 'status', 'prices', 'seatUrl', 'slot', 'merchBooth', 'reschedule_note', 'theme'].forEach(key => {
+    if (meta[key] != null && meta[key] !== '') kept[key] = meta[key];
+  });
+  if (meta.posterUrl && /^https?:\/\//i.test(String(meta.posterUrl))) kept.posterUrl = meta.posterUrl;
+  return {
+    id: source.id,
+    title: source.title,
+    ticket_time: source.ticket_time,
+    status: source.status,
+    url: source.url,
+    platform: `${prefix || (/^ARCHIVE\|/.test(String(source.title || '')) ? 'ARCHIVE:' : 'META:')}${JSON.stringify(kept)}`
+  };
+}
+
+function writeOfflineTourSnapshot(rows) {
+  if (!Array.isArray(rows) || !rows.length) return false;
+  try {
+    const compact = rows.map(compactOfflineTourRow).filter(row => row && row.title);
+    const payload = JSON.stringify({ version: 1, savedAt: Date.now(), rows: compact });
+    if (payload.length > OFFLINE_TOUR_SNAPSHOT_MAX_CHARS) return false;
+    localStorage.setItem(OFFLINE_TOUR_SNAPSHOT_KEY, payload);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function readOfflineTourSnapshot() {
+  try {
+    const raw = localStorage.getItem(OFFLINE_TOUR_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && Array.isArray(parsed.rows) && parsed.rows.length ? parsed.rows : null;
   } catch (e) {
     return null;
   }
@@ -1288,6 +1352,7 @@ function buildTourStateFromRows(list) {
             originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
             rescheduleNote: meta.reschedule_note || meta.rescheduleNote || '',
             transport: pickTransportText(meta, row),
+            exitGuide: pickExitGuideText(meta, row),
             prices: meta.prices || '',
             hasSeatMap: Boolean(pickSeatMapUrl(meta, row)),
             seatUrl: pickSeatMapUrl(meta, row),
@@ -1342,6 +1407,7 @@ function buildTourStateFromRows(list) {
           seatUrl: pickSeatMapUrl(meta, row),
           prices: meta.prices || '',
           transport: pickTransportText(meta, row),
+          exitGuide: pickExitGuideText(meta, row),
           slot: pickSlotText(meta, row) || slotFromTitle || '',
           merchBooth: meta.merchBooth || '',
           scheduleImgs: Array.isArray(meta.scheduleImgs) ? meta.scheduleImgs : [],
@@ -1871,6 +1937,12 @@ function pickTransportText(meta, row) {
   return m.transport || m.transport_guide || r.transport || r.transport_guide || '';
 }
 
+function pickExitGuideText(meta, row) {
+  const m = meta || {};
+  const r = row || {};
+  return m.exit_guide || m.exitGuide || r.exit_guide || r.exitGuide || '';
+}
+
 function isOcrPlaceholderTour(item) {
   if (!item) return true;
   const rawTitle = String(item.title || item.displayTitle || item.name || '').trim();
@@ -1945,6 +2017,7 @@ function applyAdminShowRowPatch(id, patch) {
         item.hasSeatMap = Boolean(item.seatUrl);
       }
       if (typeof pickTransportText === 'function') item.transport = pickTransportText(meta, { title: patch.title || '', platform: raw });
+      if (typeof pickExitGuideText === 'function') item.exitGuide = pickExitGuideText(meta, { title: patch.title || '', platform: raw });
       const category = meta.subType === 'festival' || meta.category === 'festival'
         ? 'festival'
         : (meta.subType === 'tour' || meta.category === 'tour' ? 'tour' : '');
@@ -2057,6 +2130,7 @@ async function loadTourData(force) {
     AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], cachedState.archives, true));
     AppState.showLoadError = '';
     renderLoadedTourData();
+    writeOfflineTourSnapshot(cachedFull);
     return;
   }
 
@@ -2069,6 +2143,40 @@ async function loadTourData(force) {
     AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], cachedState.archives, true));
     liteOk = true;
     renderLoadedTourData();
+  }
+
+  // ===== 离线优先：断网且本机有快照时直接秒开，绝不等待请求超时 =====
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const offlineRows = readOfflineTourSnapshot()
+      || publicDataCacheReadStale('tour:full')
+      || publicDataCacheReadStale('tour:lite');
+    if (Array.isArray(offlineRows) && offlineRows.length) {
+      const offlineState = buildTourStateFromRows(offlineRows);
+      AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], offlineState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], offlineState.archives, true));
+      AppState.showLoadError = '';
+      renderLoadedTourData();
+      return;
+    }
+    if (liteOk) return;
+    AppState.showLoadError = '当前处于离线状态，且本机暂无演出缓存';
+    renderLoadedTourData();
+    return;
+  }
+
+  // ===== 首屏兜底：即使在线但网络很慢，也先用本机快照秒开，再由网络结果覆盖 =====
+  if (!liteOk) {
+    const staleRows = readOfflineTourSnapshot()
+      || publicDataCacheReadStale('tour:full')
+      || publicDataCacheReadStale('tour:lite');
+    if (Array.isArray(staleRows) && staleRows.length) {
+      const staleState = buildTourStateFromRows(staleRows);
+      AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], staleState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], staleState.archives, true));
+      AppState.showLoadError = '';
+      liteOk = true;
+      renderLoadedTourData();
+    }
   }
 
   // ===== 阶段二：只取轻量字段（id/title/时间），先把文字与功能渲染出来 =====
@@ -2085,6 +2193,15 @@ async function loadTourData(force) {
     renderLoadedTourData();
   } catch (e) {
     console.warn('loadTourData lite failed:', e);
+    const offlineRows = readOfflineTourSnapshot();
+    if (offlineRows) {
+      const offlineState = buildTourStateFromRows(offlineRows);
+      AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], offlineState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], offlineState.archives, true));
+      AppState.showLoadError = '';
+      liteOk = true;
+      renderLoadedTourData();
+    }
   }
 
   // ===== 阶段三：后台补全海报/交通/座位等重字段，到了再就地刷新 =====
@@ -2095,7 +2212,18 @@ async function loadTourData(force) {
     AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], fullState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], fullState.archives, true));
     AppState.showLoadError = '';
+    writeOfflineTourSnapshot(list);
   } catch (err) {
+    const fallbackRows = readOfflineTourSnapshot() || publicDataCacheReadStale('tour:full');
+    if (Array.isArray(fallbackRows) && fallbackRows.length) {
+      const fallbackState = buildTourStateFromRows(fallbackRows);
+      AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], fallbackState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], fallbackState.archives, true));
+      AppState.showLoadError = '';
+      console.warn('loadTourData full failed, 已回退本地离线快照:', err);
+      renderLoadedTourData();
+      return;
+    }
     if (!liteOk) {
       AppState.cloudTickets = [];
       AppState.cloudArchives = [];

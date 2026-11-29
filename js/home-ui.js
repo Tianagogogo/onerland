@@ -622,6 +622,7 @@ function buildHomeTimelineList() {
       : (Array.isArray(item.timetable_urls) ? item.timetable_urls
       : (Array.isArray(item.schedule_images) ? item.schedule_images : []))),
     transport: pickTransportTextOf(item),
+    exitGuide: item.exitGuide || item.exit_guide || '',
     status: item.status || '',
     cloudId: item.cloudId,
     isArchive
@@ -926,13 +927,17 @@ function handleHomeTimelineAction(action, idx, btn) {
   const esc = v => String(v == null ? '' : v).replace(/['"<>]/g, '');
 
   if (action === 'traffic') {
-    const text = String(rec.transport || '暂无该场次的交通指南，可在「档案」中补充。').replace(/[<>]/g, '');
+    const text = String((typeof getShowTransport === 'function' ? getShowTransport(rec) : rec.transport) || '暂无该场次的交通指南，可在「档案」中补充。').replace(/[<>]/g, '');
+    const exitCard = typeof buildExitGuideCard === 'function' ? buildExitGuideCard(rec) : '';
     closeHomeTimelinePanels();
     if (typeof openShowFeatureModal === 'function') {
       openShowFeatureModal({
-        title: `🚇 场馆交通指南${safeVenue ? ` · ${safeVenue}` : ''}`,
+        title: `🚇 场馆交通与散场指南${safeVenue ? ` · ${safeVenue}` : ''}`,
         sub: [safeTitle, String(rec.date || '')].filter(Boolean).join(' · '),
-        html: `<div class="feature-text">${text.replace(/\n/g, '<br />')}</div>`
+        html: `<div class="exit-guide-stack">
+          <div class="exit-guide-transport"><div class="exit-guide-transport-title">🚇 场馆交通与入场</div><div class="feature-text">${text.replace(/\n/g, '<br />')}</div></div>
+          ${exitCard}
+        </div>`
       });
     }
     return;

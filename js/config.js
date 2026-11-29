@@ -67,6 +67,118 @@ const VENUE_TRANSPORT_DB = [
 
 const GENERIC_TRANSPORT_GUIDE = '🚇 优先地铁前往，出站后跟随场馆指引步行至安检口\n🚄 高铁抵达后建议预留 60 分钟市内通勤时间\n🛡️ 入场提示：提前 60–90 分钟到场核验身份证；禁止携带打火机、专业长焦相机及超尺寸灯牌\n📍 场馆信息待公布，具体路线以主办方最新公告为准';
 
+// ===== 🚇 散场离线避堵指南：单文本按标签拆分，缺项自动回退通用建议 =====
+const EXIT_GUIDE_FALLBACK = {
+  metro: '优先跟随场馆指引前往最近地铁口；末班车与延时运营以当地地铁官方公告为准。',
+  taxi: '步行约 500 米至外围主干道叫车，避开主出口人流与临时封路路段。',
+  note: '提前约定同行集合点；大件行李寄存以场馆当日指引为准，散场勿在主出口停留。'
+};
+
+function exitGuideEsc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function parseExitGuideSections(rawText) {
+  const result = { metro: '', taxi: '', note: '' };
+  let current = '';
+  String(rawText || '').split(/\r?\n/).forEach(line => {
+    const text = line.trim();
+    if (!text) return;
+    let match = text.match(/^(?:🚇\s*)?(?:地铁最优入口|地铁入口|地铁建议|地铁)\s*[：:]?\s*(.*)$/);
+    if (match) {
+      current = 'metro';
+      if (match[1]) result.metro = [result.metro, match[1]].filter(Boolean).join(' ');
+      return;
+    }
+    match = text.match(/^(?:🚕\s*)?(?:外围叫车|网约车|打车|叫车|出租)\s*[：:]?\s*(.*)$/);
+    if (match) {
+      current = 'taxi';
+      if (match[1]) result.taxi = [result.taxi, match[1]].filter(Boolean).join(' ');
+      return;
+    }
+    match = text.match(/^(?:⚠️?\s*)?(?:注意事项|防走散|注意|提醒|寄存)\s*[：:]?\s*(.*)$/);
+    if (match) {
+      current = 'note';
+      if (match[1]) result.note = [result.note, match[1]].filter(Boolean).join(' ');
+      return;
+    }
+    if (!current) current = 'metro';
+    result[current] = [result[current], text].filter(Boolean).join(' ');
+  });
+  return result;
+}
+
+function resolveExitGuide(show) {
+  const item = show || {};
+  const customText = String(item.exitGuide || item.exit_guide || '').trim();
+  const parsed = parseExitGuideSections(customText);
+  return {
+    hasCustom: Boolean(customText),
+    metro: parsed.metro || EXIT_GUIDE_FALLBACK.metro,
+    taxi: parsed.taxi || EXIT_GUIDE_FALLBACK.taxi,
+    note: parsed.note || EXIT_GUIDE_FALLBACK.note
+  };
+}
+
+function buildExitGuideCard(show) {
+  const item = show || {};
+  const guide = resolveExitGuide(item);
+  const taxiAttr = exitGuideEsc(guide.taxi);
+  return `<section class="exit-guide-card" data-exit-guide>
+    <div class="exit-guide-top">
+      <div class="exit-guide-heading">
+        <span class="exit-guide-kicker">POST-SHOW ESCAPE PLAN</span>
+        <h4>🚇 散场离线避堵指南</h4>
+        <span class="exit-guide-source">${guide.hasCustom ? '专属贴士' : '通用参考'}</span>
+      </div>
+      <span class="exit-guide-offline">⚡ 支持断网离线查看</span>
+    </div>
+    <div class="exit-guide-list">
+      <div class="exit-guide-item">
+        <span class="exit-guide-icon">🚇</span>
+        <div><b>地铁最优入口 / 延时提醒</b><p>${exitGuideEsc(guide.metro)}</p></div>
+      </div>
+      <div class="exit-guide-item">
+        <span class="exit-guide-icon">🚕</span>
+        <div class="exit-guide-main"><b>外围推荐叫车定位点</b><p>${exitGuideEsc(guide.taxi)}</p></div>
+        <button type="button" class="exit-guide-copy" data-exit-taxi="${taxiAttr}" onclick="copyExitTaxiPoint(this)">📋 复制定位名</button>
+      </div>
+      <div class="exit-guide-item">
+        <span class="exit-guide-icon">⚠️</span>
+        <div><b>散场防走散 / 寄存提示</b><p>${exitGuideEsc(guide.note)}</p></div>
+      </div>
+    </div>
+  </section>`;
+}
+
+function copyExitTaxiPoint(button) {
+  const text = String(button && button.getAttribute ? (button.getAttribute('data-exit-taxi') || '') : '').trim();
+  if (!text) return;
+  const done = () => { if (typeof showToast === 'function') showToast('叫车定位名已复制，可粘贴到打车软件'); };
+  const fallback = () => {
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+      done();
+    } catch (e) {
+      if (typeof toastError === 'function') toastError('复制失败，请手动选择定位名');
+    }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(fallback);
+  } else {
+    fallback();
+  }
+}
+
+window.copyExitTaxiPoint = copyExitTaxiPoint;
+
 // 场馆模糊匹配：合并场馆名与城市名，剔除「市/省」等干扰词后按关键词 includes 命中
 function normalizeVenueText(...values) {
   return values
