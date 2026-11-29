@@ -8476,3 +8476,44 @@ body.feature-modal-open { overflow: hidden; }
   color: #9f1239 !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
+
+/* ================= 🧱 卡片文本限高与 4 按钮 2×2 网格 ================= */
+.show-card-title,
+.archive-strip-title,
+.timeline-card-title {
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+.show-card-venue,
+.archive-venue-row,
+.timeline-meta-venue,
+.archive-price-row {
+  display: block !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.archive-actions-row.is-four-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 320px !important;
+  margin-left: auto !important;
+}
+.archive-actions-row.is-four-actions > .tour-action-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+@media (max-width: 640px) {
+  .archive-actions-row.is-four-actions {
+    max-width: 100% !important;
+    margin-left: 0 !important;
+  }
+}
