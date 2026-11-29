@@ -141,7 +141,9 @@ async function handleAdminScheduleFiles(event) {
 
 function addAdminScheduleUrl() {
   const inp = document.getElementById('adm-schedule-url');
-  const val = (inp?.value || '').trim();
+  const raw = (inp?.value || '').trim();
+  const val = typeof normalizeMediaUrl === 'function' ? normalizeMediaUrl(raw) : raw;
+  if (inp && val !== raw) inp.value = val;
   if (!val) return;
   adminScheduleImgs.push(val);
   inp.value = '';
@@ -487,7 +489,11 @@ async function submitAdminQuickPost() {
   const merchBooth = (document.getElementById('adm-merch-booth')?.value || '').trim();
   const rescheduleNote = (document.getElementById('adm-reschedule-note')?.value || '').trim();
   const originalPosterUrl = (document.getElementById('adm-original-poster')?.value || '').trim();
-  const url = document.getElementById('adm-url').value.trim();
+  const urlEl = document.getElementById('adm-url');
+  const url = typeof normalizeMediaUrl === 'function'
+    ? normalizeMediaUrl(urlEl ? urlEl.value : '')
+    : String(urlEl ? urlEl.value : '').trim();
+  if (urlEl && url && urlEl.value !== url) urlEl.value = url;
   const saleTimeRaw = document.getElementById('adm-sale-time').value;
   const salePlat = document.getElementById('adm-sale-plat').value.trim() || '大麦';
   const showStatus = (() => {
@@ -497,6 +503,7 @@ async function submitAdminQuickPost() {
   })();
 
   if (!titleOrPlat) return toastError('请填写标题后再同步');
+  if (url && !/^https?:\/\//i.test(url)) return toastError('原帖/购票链接格式不正确，请填写有效网址');
 
   let savedPatch = null;
   let savedIsPatch = false;

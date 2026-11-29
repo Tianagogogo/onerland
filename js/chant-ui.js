@@ -2183,10 +2183,17 @@ window.splitChantFormParallelLines = splitChantFormParallelLines;
 function chantVideoEditorRowHtml(label, url) {
   return `<div class="chant-video-edit-row" data-chant-video-row>
     <input class="chant-form-input chant-video-name" type="text" maxlength="24" placeholder="按钮名称（如：教学版 / 现场版）" value="${travelEsc(label || '')}" />
-    <input class="chant-form-input chant-video-link" type="text" placeholder="B 站视频链接（支持 ?p= 或 ?t=）" value="${travelEsc(url || '')}" />
+    <input class="chant-form-input chant-video-link" type="text" placeholder="B 站视频链接（支持 ?p= 或 ?t=）" value="${travelEsc(url || '')}" onblur="normalizeChantVideoInput(this)" />
     <button type="button" class="chant-video-remove" title="删除这一行" onclick="removeChantVideoRow(this)">✕</button>
   </div>`;
 }
+
+function normalizeChantVideoInput(input) {
+  if (!input || typeof normalizeMediaUrl !== 'function') return;
+  const normalized = normalizeMediaUrl(input.value);
+  if (normalized && normalized !== input.value) input.value = normalized;
+}
+window.normalizeChantVideoInput = normalizeChantVideoInput;
 
 function chantVideoEditorRowsHtml(raw) {
   const entries = chantVideoEntries(raw);
@@ -2224,7 +2231,10 @@ function serializeChantVideoRows() {
     const labelEl = row.querySelector('.chant-video-name');
     const urlEl = row.querySelector('.chant-video-link');
     const label = String(labelEl ? labelEl.value : '').trim().replace(/[|｜]/g, '').slice(0, 24);
-    const url = String(urlEl ? urlEl.value : '').trim();
+    const url = typeof normalizeMediaUrl === 'function'
+      ? normalizeMediaUrl(urlEl ? urlEl.value : '')
+      : String(urlEl ? urlEl.value : '').trim();
+    if (urlEl && url && urlEl.value !== url) urlEl.value = url;
     if (!url) return;
     lines.push(label ? `${label}|${url}` : url);
   });
@@ -2898,8 +2908,9 @@ async function submitChantEditor() {
     if (contentEl) contentEl.focus();
     return;
   }
-  if (video && !/^https?:\/\//i.test(video)) {
-    if (typeof toastError === 'function') toastError('视频链接需以 http:// 或 https:// 开头');
+  const videoEntries = chantVideoEntries(video);
+  if (videoEntries.some(entry => entry.url && !/^https?:\/\//i.test(entry.url))) {
+    if (typeof toastError === 'function') toastError('视频链接格式不正确，请填写有效网址');
     return;
   }
   const isEdit = Boolean(chantState.editorId);

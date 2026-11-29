@@ -522,7 +522,7 @@ function renderBrandEditor(itemId) {
       </div>
       <div class="brand-form-row">
         <label class="brand-form-label" for="brand-form-url">官方链接 URL</label>
-        <input id="brand-form-url" class="brand-form-input" type="url" maxlength="400"
+        <input id="brand-form-url" class="brand-form-input" type="url" maxlength="400" onblur="normalizeMediaUrlInput(this)"
           placeholder="选填，官方旗舰店 / 官宣微博 / 活动页（无返佣，纯官方入口）" value="${brandEsc(url)}" />
       </div>
       <div class="brand-form-actions">
@@ -612,7 +612,10 @@ async function submitBrandEditor() {
   const announceDate = String(dateEl ? dateEl.value : '').trim().slice(0, 10);
   const period = String(periodEl ? periodEl.value : '').trim();
   const note = String(noteEl ? noteEl.value : '').trim();
-  const url = String(urlEl ? urlEl.value : '').trim();
+  const url = typeof normalizeMediaUrl === 'function'
+    ? normalizeMediaUrl(urlEl ? urlEl.value : '')
+    : String(urlEl ? urlEl.value : '').trim();
+  if (urlEl && url && urlEl.value !== url) urlEl.value = url;
 
   if (!brand) {
     if (typeof toastError === 'function') toastError('请填写品牌名称');
@@ -914,7 +917,8 @@ function closeEndorsementSubmissionModal() {
 
 function cleanEndorsementSubmissionUrl(input) {
   if (!input) return;
-  input.value = endorsementCleanTrackingUrl(input.value);
+  const normalized = typeof normalizeMediaUrl === 'function' ? normalizeMediaUrl(input.value) : input.value;
+  input.value = endorsementCleanTrackingUrl(normalized);
 }
 
 function endorsementSubmissionResetForm() {
@@ -948,7 +952,10 @@ async function submitEndorsementSubmission() {
   if (!ENDORSEMENT_TITLE_ROLES.includes(titleRole)) return alert('请选择合作头衔');
   const announceDate = String(dateEl ? dateEl.value : '').trim();
   if (!announceDate) return alert('请选择官宣日期');
-  const refUrl = endorsementCleanTrackingUrl(urlEl ? urlEl.value : '');
+  const refUrl = endorsementCleanTrackingUrl(typeof normalizeMediaUrl === 'function'
+    ? normalizeMediaUrl(urlEl ? urlEl.value : '')
+    : String(urlEl ? urlEl.value : '').trim());
+  if (urlEl && refUrl && urlEl.value !== refUrl) urlEl.value = refUrl;
   if (refUrl && !/^https?:\/\//i.test(refUrl)) return alert('请填写有效的官宣链接（http/https）');
   const submitNote = String(noteEl ? noteEl.value : '').trim().slice(0, 40);
   const submitter = typeof validateSubmitterNickname === 'function'

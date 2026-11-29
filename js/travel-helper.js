@@ -484,14 +484,17 @@ async function submitCheckinSpot() {
   const city = String((cityEl && cityEl.value) || checkinState.city || '').trim();
   const name = String((nameEl && nameEl.value) || '').trim();
   const note = String((noteEl && noteEl.value) || '').trim();
-  const link = String((linkEl && linkEl.value) || '').trim();
+  const link = typeof normalizeMediaUrl === 'function'
+    ? normalizeMediaUrl(linkEl && linkEl.value || '')
+    : String((linkEl && linkEl.value) || '').trim();
+  if (linkEl && link && linkEl.value !== link) linkEl.value = link;
   if (!city) return toastError('请填写所属城市');
   if (!name) return toastError('请填写餐厅 / 地标名称');
   if (name.length > 30) return toastError('名称请控制在 30 字以内');
   if (note.length > 60) return toastError('备注请控制在 60 字以内');
   let proof = checkinState.proofData;
   if (!proof && isAdmin && link) {
-    if (!checkinProofIsLink(link)) return toastError('出处链接需以 http(s):// 开头');
+    if (!checkinProofIsLink(link)) return toastError('出处链接格式不正确，请填写有效网址');
     proof = link;
   }
   if (proof && !checkinProofIsImage(proof) && !checkinProofIsLink(proof)) return toastError('出处格式不正确');
@@ -678,7 +681,7 @@ function buildCheckinFormHtml(isAdmin, city) {
         ${checkinState.proofKb ? `<span class="checkin-proof-tip">✅ 已自动压缩至 ${checkinState.proofKb} KB <button type="button" class="checkin-link-btn" onclick="clearCheckinProof()">移除</button></span>` : ''}
         ${proof && checkinProofIsImage(proof) ? `<img src="${proof}" alt="同款截图预览" class="checkin-proof-thumb" onclick="openCheckinProofPreview()" />` : ''}
       </div>
-      ${isAdmin ? `<input id="ci-link" class="checkin-input" type="url" maxlength="300" placeholder="或填写外部视频出处链接（选填，https:// 开头）" />` : ''}
+      ${isAdmin ? `<input id="ci-link" class="checkin-input" type="url" maxlength="300" placeholder="或填写外部视频出处链接（选填，https:// 开头）" onblur="normalizeMediaUrlInput(this)" />` : ''}
       <div class="checkin-form-actions">
         <button type="button" id="ci-submit-btn" class="checkin-submit" onclick="submitCheckinSpot()">${isAdmin ? '➕ 免审发布' : '📮 提交审核'}</button>
       </div>

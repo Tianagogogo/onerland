@@ -1738,6 +1738,75 @@ async function claimVisitorNickname(name, visitorHash) {
   return data || { ok: false, message: '昵称云端校验失败，请稍后重试' };
 }
 
+// 全站媒体 / 参考链接归一化：B 站分享短文、独立 BV、裸域名统一清洗
+function normalizeMediaUrl(raw) {
+  let text = String(raw || '').trim();
+  if (!text) return '';
+  text = text.replace(/&amp;/gi, '&');
+
+  const cleanToken = token => String(token || '')
+    .trim()
+    .replace(/[，。！？；：、）》】」』,.!?;:)\]}]+$/g, '');
+
+  const isBilibiliUrl = url => {
+    try {
+      const host = new URL(url).hostname.toLowerCase();
+      return host === 'b23.tv' || host.endsWith('.b23.tv') || host === 'bilibili.com' || host.endsWith('.bilibili.com');
+    } catch (e) {
+      return false;
+    }
+  };
+
+  const withBilibiliQuery = (url, bv) => {
+    try {
+      const parsed = new URL(url);
+      const page = parsed.searchParams.get('p');
+      const start = parsed.searchParams.get('t');
+      let out = `https://www.bilibili.com/video/${bv}`;
+      const params = [];
+      if (page) params.push(`p=${encodeURIComponent(page)}`);
+      if (start) params.push(`t=${encodeURIComponent(start)}`);
+      if (params.length) out += `?${params.join('&')}`;
+      return out;
+    } catch (e) {
+      return `https://www.bilibili.com/video/${bv}`;
+    }
+  };
+
+  const urlMatch = text.match(/https?:\/\/[^\s<>"'，。！？；：、）》】」』]+/i);
+  if (urlMatch) {
+    let url = cleanToken(urlMatch[0]);
+    if (/^https?:\/\//i.test(url)) {
+      const bv = url.match(/BV[0-9A-Za-z]{10}/);
+      if (bv && isBilibiliUrl(url)) return withBilibiliQuery(url, bv[0]);
+      return url;
+    }
+  }
+
+  const bvMatch = text.match(/BV[0-9A-Za-z]{10}/);
+  if (bvMatch) return `https://www.bilibili.com/video/${bvMatch[0]}`;
+
+  if (/^\/\//.test(text)) return `https:${cleanToken(text)}`;
+
+  const domainMatch = text.match(/(?:www\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"']*)?/i);
+  if (domainMatch) {
+    let candidate = cleanToken(domainMatch[0]);
+    candidate = `https://${candidate.replace(/^https?:\/\//i, '')}`;
+    const bv = candidate.match(/BV[0-9A-Za-z]{10}/);
+    if (bv && isBilibiliUrl(candidate)) return withBilibiliQuery(candidate, bv[0]);
+    return candidate;
+  }
+
+  return text;
+}
+
+function normalizeMediaUrlInput(input) {
+  if (!input) return '';
+  const normalized = normalizeMediaUrl(input.value);
+  if (normalized && normalized !== input.value) input.value = normalized;
+  return normalized;
+}
+
 // 投稿 / 反馈署名：选填，填写时复用昵称敏感词与官方保留词规则
 function validateSubmitterNickname(rawName) {
   const name = String(rawName || '').trim().slice(0, 16);
