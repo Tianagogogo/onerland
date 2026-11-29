@@ -8442,3 +8442,37 @@ body.feature-modal-open { overflow: hidden; }
   .card-venue-quick-pair { margin-top: 0 !important; }
   .card-venue-meta-main .showtime-meta-row { margin-top: 6px !important; }
 }
+
+/* ================= 🏷️ 卡片顶部：想去 / 足迹 微徽章 ================= */
+.tour-top-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.plan-chip.tour-top-badge {
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 7px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  flex-shrink: 0 !important;
+  vertical-align: middle !important;
+}
+.plan-chip.tour-top-badge.is-active {
+  border-color: rgba(200, 16, 46, 0.28) !important;
+  background: linear-gradient(135deg, #fff5f6 0%, #ffe4e8 100%) !important;
+  color: #9f1239 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
