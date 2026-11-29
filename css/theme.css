@@ -8372,3 +8372,46 @@ body.feature-modal-open { overflow: hidden; }
     gap: 4px !important;
   }
 }
+
+/* ================= 🖼️ 演出卡片：海报随右侧信息栏等高拉伸 ================= */
+.show-card-main,
+.archive-card-main {
+  display: flex !important;
+  align-items: stretch !important;
+  gap: 14px !important;
+}
+.show-card-main > .poster-square-box,
+.archive-card-main > .poster-square-box {
+  width: 144px !important;
+  min-width: 144px !important;
+  max-width: 144px !important;
+  height: auto !important;
+  min-height: 192px !important;
+  aspect-ratio: auto !important;
+  align-self: stretch !important;
+  flex: 0 0 144px !important;
+  border-radius: 12px !important;
+  object-fit: cover !important;
+}
+.show-card-main > .poster-square-box img,
+.archive-card-main > .poster-square-box img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center 18% !important;
+}
+@media (max-width: 640px) {
+  .show-card-main,
+  .archive-card-main {
+    gap: 12px !important;
+  }
+  .show-card-main > .poster-square-box,
+  .archive-card-main > .poster-square-box {
+    width: 120px !important;
+    min-width: 120px !important;
+    max-width: 120px !important;
+    min-height: 164px !important;
+    flex: 0 0 120px !important;
+    border-radius: 12px !important;
+  }
+}
