@@ -212,18 +212,49 @@ function parseLocalTime(raw) {
   ).getTime();
 }
 
+const SALE_ROUND_NAMES = ['一开', '二开', '三开'];
+
+function normalizeSaleRoundStatus(raw) {
+  const value = String(raw || '').trim().toLowerCase();
+  if (['soldout', 'sold_out', 'sold-out', 'sold', '已售罄'].includes(value)) return 'soldout';
+  if (['pending', 'tba', 'tbd', '待官宣', '未官宣'].includes(value)) return 'pending';
+  if (['upcoming', 'not_started', '未开票', '待开票'].includes(value)) return 'upcoming';
+  return '';
+}
+
+function saleRoundDisplayName(round, index) {
+  const name = String(round && round.round_name || '').trim();
+  if (SALE_ROUND_NAMES.includes(name)) return name;
+  return SALE_ROUND_NAMES[index] || name || '开票';
+}
+
+function getSaleRoundView(round, nextRound, now) {
+  const status = normalizeSaleRoundStatus(round && round.status);
+  if (status === 'soldout') return { label: '已售罄', tone: 'soldout', active: false };
+  if (status === 'pending') return { label: '待官宣', tone: 'pending', active: false };
+  if (isNaN(round && round.ts)) return { label: '待官宣', tone: 'pending', active: false };
+  if (round.ts <= now) return { label: '已开票', tone: 'past', active: false };
+  if (nextRound && nextRound.index === round.index) return { label: '倒计时中', tone: 'active', active: true };
+  return { label: '未开票', tone: 'upcoming', active: false };
+}
+
 function getEventStatus(item, now = Date.now()) {
   const rounds = Array.isArray(item.rounds) ? item.rounds : [];
+  const allRounds = rounds.map((round, index) => ({
+    ...round,
+    index,
+    ts: parseLocalTime(round.sale_time),
+    status: normalizeSaleRoundStatus(round.status),
+    displayName: saleRoundDisplayName(round, index)
+  }));
 
-  // 只保留合法且晚于当前时间的开票轮次
-  const futureRounds = rounds
-    .map(r => ({ ...r, ts: parseLocalTime(r.sale_time) }))
-    .filter(r => !isNaN(r.ts) && r.ts > now)
+  // 只保留合法且晚于当前时间、且未售罄 / 未待官宣的开票轮次
+  const futureRounds = allRounds
+    .filter(r => !isNaN(r.ts) && r.ts > now && r.status !== 'soldout' && r.status !== 'pending')
     .sort((a, b) => a.ts - b.ts);
 
   // 最近一次已发生的开票时间（用于判断"是否已开票"）
-  const pastRounds = rounds
-    .map(r => ({ ...r, ts: parseLocalTime(r.sale_time) }))
+  const pastRounds = allRounds
     .filter(r => !isNaN(r.ts) && r.ts <= now)
     .sort((a, b) => b.ts - a.ts);
 
@@ -265,6 +296,7 @@ function getEventStatus(item, now = Date.now()) {
     showTs,
     showEndTs,
     futureRounds,
+    allRounds,
     nextRound: futureRounds.length ? futureRounds[0] : null
   };
 }
@@ -625,6 +657,105 @@ function buildShowICS(item, state, label, start, end) {
     'END:VCALENDAR'
   ];
   return lines.join('\r\n') + '\r\n';
+}
+
+function buildSaleRoundICS(item, round) {
+  const start = new Date(round.ts);
+  const end = new Date(start.getTime() + 15 * 60000);
+  const roundName = round.displayName || round.round_name || '开票';
+  const platform = round.platform || '大麦';
+  const summary = `🎫 ONERLAND开票提醒：${item.city || ''} - ${roundName}`;
+  const description = [
+    `轮次：${roundName}`,
+    `开票时间：${round.sale_time || ''}`,
+    `购票平台：${platform}`,
+    `地点：${item.venue || item.city || ''}`,
+    '',
+    '已设置开票前 15 分钟、开票前 3 分钟两次系统提醒。',
+    '记得提前登录、核对实名信息并准备支付方式。'
+  ].join('\n');
+  const uidBase = String(`${item.cloudId || item.city || 'onerland'}-${roundName}-${round.sale_time || ''}`)
+    .replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'onerland-sale-round';
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//ONERLAND//Sale Round//CN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uidBase}@onerland.pages.dev`,
+    `DTSTAMP:${calIcsStamp(new Date())}`,
+    `DTSTART:${calIcsStamp(start)}`,
+    `DTEND:${calIcsStamp(end)}`,
+    `SUMMARY:${calIcsEsc(summary)}`,
+    `LOCATION:${calIcsEsc(item.venue || item.city || '')}`,
+    `DESCRIPTION:${calIcsEsc(description)}`,
+    'STATUS:CONFIRMED',
+    'SEQUENCE:0',
+    'BEGIN:VALARM',
+    'TRIGGER:-PT15M',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${calIcsEsc(`${roundName}还有 15 分钟开票，准备刷新`)}`,
+    'END:VALARM',
+    'BEGIN:VALARM',
+    'TRIGGER:-PT3M',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${calIcsEsc(`${roundName}还有 3 分钟开票，马上开抢`)}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ];
+  return lines.join('\r\n') + '\r\n';
+}
+
+function exportSaleRoundICS(cloudId, saleTime) {
+  try {
+    const item = findShowRecordById(cloudId);
+    if (!item) return toastError('未找到该场次，无法生成开票提醒');
+    const state = getEventStatus(item);
+    const targetTs = parseLocalTime(saleTime);
+    const round = state.allRounds.find(r => !isNaN(targetTs) && r.ts === targetTs)
+      || (state.nextRound && String(state.nextRound.sale_time) === String(saleTime) ? state.nextRound : null);
+    if (!round || isNaN(round.ts)) return toastError('该轮开票时间无效，无法生成提醒');
+    if (round.status === 'soldout') return toastError('该轮已售罄，无需设置开票提醒');
+    if (round.status === 'pending') return toastError('该轮开票时间待官宣，官宣后再来设置提醒吧');
+
+    const ics = buildSaleRoundICS(item, round);
+    const label = `开票-${round.displayName || round.round_name || '提醒'}`;
+    const ua = navigator.userAgent || '';
+    if (/MicroMessenger|Weibo/i.test(ua)) {
+      showToast('📱 当前为微信/微博内置浏览器，无法直接唤起系统日历。请点击右上角「⋯」选择「在默认浏览器 / Safari 打开」，再点「存日历提醒」');
+      return 'inline-browser';
+    }
+
+    const safeBase = String(`${item.city || item.title || 'ONERLAND'}-${label}`)
+      .replace(/[\\/:*?"<>|\r\n]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'ONERLAND-开票提醒';
+    const fileName = `${safeBase}.ics`;
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (isIOS) {
+      window.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showToast(`📅 正在打开系统日历：${round.displayName || '开票'}提醒（提前 15 / 3 分钟），请确认添加`);
+      return 'system-calendar';
+    }
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showToast(`📅 已生成 ${round.displayName || '开票'}提醒 .ics（开票前 15 / 3 分钟），打开导入系统日历`);
+    return 'downloaded';
+  } catch (e) {
+    return toastError(`开票提醒生成失败：${e.message || '未知错误'}`);
+  }
 }
 
 function findShowRecordById(cloudId) {
@@ -2526,6 +2657,37 @@ function renderTourCards() {
                 ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-700 animate-pulse">🎤 Live 进行中</span>`
                 : '';
 
+    // 多轮开票：永久展示一开 / 二开 / 三开全量状态，当前最近未开始轮次高亮倒计时
+    const safeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '');
+    const allSaleRounds = Array.isArray(st.allRounds) ? st.allRounds : [];
+    const saleRoundRowsHtml = allSaleRounds.map(r => {
+      const view = getSaleRoundView(r, st.nextRound, now);
+      const whenText = r.sale_time ? String(r.sale_time) : '时间待官宣';
+      const platformText = String(r.platform || '大麦');
+      const canCalendar = view.active && !isNaN(r.ts);
+      return `
+        <div class="countdown-round sale-round-row${view.active ? ' is-active' : ''}">
+          <div class="sale-round-main">
+            <span class="sale-round-name">${attrEsc(r.displayName)}</span>
+            <span class="sale-round-time">${attrEsc(whenText)}</span>
+            <span class="sale-round-platform">${attrEsc(platformText)}</span>
+          </div>
+          <div class="sale-round-side">
+            <span class="sale-round-status is-${view.tone}">${view.label}</span>
+            ${canCalendar ? `<button type="button" class="sale-round-ics" data-sale-time="${attrEsc(r.sale_time)}" onclick="event.stopPropagation(); exportSaleRoundICS('${safeCloudId}', this.getAttribute('data-sale-time'))">📅 存日历提醒</button>` : ''}
+            ${view.active ? `<span class="countdown-badge countdown-value sale-round-countdown font-mono font-bold" data-time="${attrEsc(r.sale_time)}"></span>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+    const saleRoundsFooter = st.status === SHOW_STATUS.ONGOING
+      ? `<div class="sale-round-footer">🎤 正在开演 · Live 进行中</div>`
+      : st.status === SHOW_STATUS.WAITING_SHOW
+        ? `<div class="sale-round-footer">🎫 已开票 · 距开演还有 <strong class="countdown-value font-mono">${daysToShow === null ? '待定' : daysToShow}</strong> 天</div>`
+        : '';
+    const saleRoundsPanelHtml = allSaleRounds.length
+      ? `<div class="countdown-glass sale-rounds-panel p-2 space-y-1">${saleRoundRowsHtml}${saleRoundsFooter}</div>`
+      : '';
+
     // 通透冷银灰玻璃条：倒计时数字用应援色
     const timePanel = isCanceled
       ? `<div class="countdown-glass px-3 py-2 flex items-center justify-between gap-2 text-xs">
@@ -2537,16 +2699,8 @@ function renderTourCards() {
             <span class="text-slate-700 font-medium">${isLiveNow ? '🎤 正在开演' : (isEndedToday ? '✨ 今日已演' : '🔥 今日开演')}${slotRangeText ? ` · ${slotRangeText}` : ''}</span>
             <span class="text-slate-500">${isLiveNow ? '现场进行中' : (isEndedToday ? '今日演出已结束' : '等待开场')}</span>
           </div>`
-      : isSale
-      ? `
-      <div class="countdown-glass p-2 space-y-1">
-        ${item.activeRounds.map(r => `
-          <div class="countdown-round flex items-center justify-between gap-2 px-2 py-1 text-[11px]">
-            <span class="truncate text-slate-700">🔥 <strong>${r.round_name || '开票'}</strong> · ${r.sale_time} <span class="text-slate-500">(${r.platform || '大麦'})</span></span>
-            <span class="countdown-badge countdown-value font-mono font-bold shrink-0" data-time="${r.sale_time}"></span>
-          </div>
-        `).join('')}
-      </div>`
+      : saleRoundsPanelHtml
+      ? saleRoundsPanelHtml
       : st.status === SHOW_STATUS.ONGOING
         ? `<div class="countdown-glass px-3 py-2 flex items-center justify-between gap-2 text-xs">
             <span class="text-slate-700 font-medium">🎤 正在开演 · Live 进行中</span>
@@ -3070,6 +3224,7 @@ window.openShowFeatureModal = openShowFeatureModal;
 window.closeShowFeatureModal = closeShowFeatureModal;
 window.openCardFeatureModal = openCardFeatureModal;
 window.exportShowICS = exportShowICS;
+window.exportSaleRoundICS = exportSaleRoundICS;
 window.handleShowCalendarClick = handleShowCalendarClick;
 
 // ================= 💬 场馆地址 / 票价完整信息浮层 =================

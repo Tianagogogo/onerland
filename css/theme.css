@@ -208,6 +208,121 @@ body {
   border-radius: 7px;
 }
 
+/* ===== 一开 / 二开 / 三开：全量轮次状态 + 最近轮次倒计时 ===== */
+.sale-rounds-panel { display: flex; flex-direction: column; gap: 4px; }
+.sale-round-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 7px;
+  font-size: 11px;
+  border: 1px solid transparent;
+}
+.sale-round-row.is-active {
+  border-color: rgba(203, 213, 225, 0.9);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(241, 245, 249, 0.7) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 5px rgba(100, 116, 139, 0.08);
+}
+.sale-round-main {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.sale-round-name { flex: 0 0 auto; font-weight: 700; color: #334155; font-size: 11px; }
+.sale-round-time {
+  min-width: 0;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sale-round-platform { flex: 0 0 auto; color: #64748b; font-size: 10px; }
+.sale-round-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sale-round-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(255, 255, 255, 0.68);
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.sale-round-status.is-soldout { color: #b91c1c; border-color: rgba(252, 165, 165, 0.75); background: rgba(254, 242, 242, 0.9); }
+.sale-round-status.is-pending { color: #64748b; border-color: rgba(203, 213, 225, 0.85); background: rgba(248, 250, 252, 0.9); }
+.sale-round-status.is-active {
+  color: #b91c1c;
+  border-color: rgba(252, 165, 165, 0.85);
+  background: linear-gradient(135deg, #fff 0%, #fff1f2 100%);
+  box-shadow: 0 1px 4px rgba(190, 18, 60, 0.08);
+}
+.sale-round-status.is-upcoming { color: #475569; border-color: rgba(203, 213, 225, 0.85); background: rgba(255, 255, 255, 0.8); }
+.sale-round-status.is-past { color: #64748b; border-color: rgba(203, 213, 225, 0.75); background: rgba(248, 250, 252, 0.78); }
+.sale-round-ics {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(135deg, #ffffff 0%, #eef2f7 52%, #e2e8f0 100%);
+  color: #334155;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 1px 3px rgba(100, 116, 139, 0.1);
+  cursor: pointer;
+}
+.sale-round-ics:hover { border-color: #94a3b8; color: #0f172a; }
+.sale-round-countdown {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(203, 213, 225, 0.6);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.sale-round-footer { padding: 1px 4px 0; font-size: 10.5px; color: #475569; }
+.adm-sale-round-grid { display: flex; flex-direction: column; gap: 5px; }
+.adm-sale-round-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.adm-sale-round-row > strong { flex: 0 0 34px; font-size: 11px; color: #334155; }
+.adm-sale-round-row > input[type="datetime-local"] { flex: 1 1 155px; min-width: 0; font-size: 11px; }
+.adm-sale-round-row > select { flex: 0 0 78px; font-size: 11px; }
+.adm-sale-round-row > input[type="text"] { flex: 1 1 84px; min-width: 0; font-size: 11px; }
+@media (max-width: 520px) {
+  .adm-sale-round-row > input[type="datetime-local"] { flex-basis: calc(100% - 39px); }
+  .adm-sale-round-row > select { flex: 1 1 78px; }
+  .adm-sale-round-row > input[type="text"] { flex: 1 1 100px; }
+}
+@media (max-width: 640px) {
+  .sale-round-row { flex-wrap: wrap; align-items: flex-start; padding: 5px 7px; }
+  .sale-round-main { flex: 1 1 100%; flex-wrap: wrap; gap: 3px 5px; }
+  .sale-round-time { flex: 1 1 auto; }
+  .sale-round-side { flex: 1 1 100%; justify-content: flex-start; }
+  .sale-round-countdown { margin-left: auto; }
+}
+
 /* 店招小胶囊（仅在需要强调时使用粉籍色） */
 .theme-pill {
   display: inline-flex;

@@ -476,9 +476,16 @@ function startEditShow(kind, cloudId, fallback) {
     document.getElementById('adm-merch-booth').value = item.merchBooth || '';
   }
   document.getElementById('adm-url').value = (item.url && item.url !== '#') ? item.url : ((item.source_url && item.source_url !== '#') ? item.source_url : '');
-  const firstRound = Array.isArray(item.rounds) && item.rounds[0] ? item.rounds[0] : {};
-  document.getElementById('adm-sale-time').value = String(firstRound.sale_time || '').replace(' ', 'T').slice(0, 16);
-  document.getElementById('adm-sale-plat').value = firstRound.platform || '大麦';
+  const adminRounds = Array.isArray(item.rounds) ? item.rounds : [];
+  [1, 2, 3].forEach(slot => {
+    const round = adminRounds[slot - 1] || {};
+    const timeEl = document.getElementById(`adm-sale-time-${slot}`);
+    const statusEl = document.getElementById(`adm-sale-status-${slot}`);
+    const platEl = document.getElementById(`adm-sale-plat-${slot}`);
+    if (timeEl) timeEl.value = String(round.sale_time || '').replace(' ', 'T').slice(0, 16);
+    if (statusEl) statusEl.value = normalizeAdminSaleRoundStatus(round.status);
+    if (platEl) platEl.value = round.platform || '';
+  });
 
   const posterPrev = document.getElementById('adm-poster-preview');
   if (posterPrev) {
@@ -507,6 +514,31 @@ function startEditShow(kind, cloudId, fallback) {
   if (delBtn) delBtn.classList.remove('hidden');
   document.getElementById('adm-submit-btn').textContent = '💾 保存修改';
   renderAdminMergedTourSiblings(item, editKind);
+}
+
+function normalizeAdminSaleRoundStatus(raw) {
+  const value = String(raw || '').trim().toLowerCase();
+  if (['soldout', 'sold_out', 'sold-out', 'sold', '已售罄'].includes(value)) return 'soldout';
+  if (['pending', 'tba', 'tbd', '待官宣', '未官宣'].includes(value)) return 'pending';
+  return 'upcoming';
+}
+
+function readAdminSaleRounds() {
+  return [1, 2, 3].map((slot, index) => {
+    const timeEl = document.getElementById(`adm-sale-time-${slot}`);
+    const statusEl = document.getElementById(`adm-sale-status-${slot}`);
+    const platEl = document.getElementById(`adm-sale-plat-${slot}`);
+    const rawTime = String(timeEl ? timeEl.value : '').trim();
+    const status = normalizeAdminSaleRoundStatus(statusEl ? statusEl.value : 'upcoming');
+    const platform = String(platEl ? platEl.value : '').trim();
+    if (!rawTime && status === 'upcoming' && !platform) return null;
+    return {
+      round_name: ['一开', '二开', '三开'][index],
+      sale_time: rawTime ? rawTime.replace('T', ' ') : '',
+      platform: platform || '大麦',
+      status
+    };
+  }).filter(Boolean);
 }
 
 function adminCategoryForShow(item) {
@@ -540,9 +572,13 @@ function resetAdminForm() {
   adminScheduleImgs = [];
   renderAdminScheduleThumbs();
   resetAdminPosterBatchUI(true);
-  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-sale-time', 'adm-reschedule-note', 'adm-original-poster'].forEach(id => {
+  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-sale-time-1', 'adm-sale-time-2', 'adm-sale-time-3', 'adm-sale-plat-1', 'adm-sale-plat-2', 'adm-sale-plat-3', 'adm-reschedule-note', 'adm-original-poster'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
+  });
+  [1, 2, 3].forEach(slot => {
+    const statusEl = document.getElementById(`adm-sale-status-${slot}`);
+    if (statusEl) statusEl.value = 'upcoming';
   });
   const admTitleEl = document.getElementById('adm-title');
   if (admTitleEl && admTitleEl.dataset) delete admTitleEl.dataset.originalTitle;
@@ -597,8 +633,8 @@ async function submitAdminQuickPost() {
     ? normalizeMediaUrl(urlEl ? urlEl.value : '')
     : String(urlEl ? urlEl.value : '').trim();
   if (urlEl && url && urlEl.value !== url) urlEl.value = url;
-  const saleTimeRaw = document.getElementById('adm-sale-time').value;
-  const salePlat = document.getElementById('adm-sale-plat').value.trim() || '大麦';
+  const saleRounds = readAdminSaleRounds();
+  const firstSaleRound = saleRounds.find(round => round.sale_time) || null;
   const showStatus = (() => {
     const el = document.getElementById('adm-show-status');
     const raw = el ? el.value : 'scheduled';
@@ -617,10 +653,10 @@ async function submitAdminQuickPost() {
     }
     if (type === 'ticket') {
       const showDate = dateOrTime || new Date().toISOString().slice(0, 10);
-      const rounds = saleTimeRaw ? [{ round_name: '正式开票', sale_time: saleTimeRaw.replace('T', ' '), platform: salePlat }] : [];
+      const rounds = saleRounds;
       const payload = {
         title: `${artist}|${titleOrPlat}|${venueOrBody || '场馆待补充'}|${showDate}|${slotText}`,
-        ticket_time: saleTimeRaw || `${showDate}T19:30`,
+        ticket_time: firstSaleRound ? firstSaleRound.sale_time.replace(' ', 'T') : `${showDate}T19:30`,
         status: showStatus,
         platform: `META:${JSON.stringify({
           rounds,
