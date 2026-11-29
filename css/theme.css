@@ -6863,3 +6863,32 @@ body.feature-modal-open { overflow: hidden; }
   background: linear-gradient(150deg, #fff7f8, #ffe9ec);
   box-shadow: 0 2px 8px rgba(159, 18, 57, .1), inset 0 1px 0 rgba(255, 255, 255, .9);
 }
+
+/* 📱 应援词跟练视频吸顶层：手机端固定视频层，歌词从其下方干净滑过 */
+@media (max-width: 768px) {
+  .chant-practice-wrap {
+    top: 0;
+    z-index: 30;
+    isolation: isolate;
+    background: #f8fafc;
+    padding: 0 0 6px;
+    margin-bottom: 10px;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 12px 20px -16px rgba(15, 23, 42, 0.55);
+  }
+  .chant-practice-bar {
+    background: #f8fafc;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: #cbd5e1;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12), inset 0 1px 0 #ffffff;
+  }
+  .chant-detail-card,
+  .chant-lyrics,
+  .chant-line,
+  .chant-line-body,
+  .chant-hl,
+  .chant-detail-actions {
+    z-index: auto;
+  }
+}
