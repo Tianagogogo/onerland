@@ -8298,15 +8298,28 @@ body.feature-modal-open { overflow: hidden; }
 
 /* 桌面端：日期完整展示，天气紧随其后同排 */
 @media (min-width: 641px) {
+  .timeline-meta-head {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    flex-wrap: nowrap !important;
+    overflow: visible !important;
+  }
   .timeline-meta-head .timeline-meta-date {
-    flex: 0 0 auto;
-    overflow: visible;
-    text-overflow: clip;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: nowrap !important;
   }
   .timeline-weather-badge {
-    flex: 0 1 auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: nowrap !important;
   }
 }
 
