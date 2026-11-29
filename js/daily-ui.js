@@ -908,45 +908,97 @@ async function importOnerDailyCollection() {
   dailySetImportStatus(`已解析 ${links.length} 个链接，汇总 ${merged.length} 条${failed.length ? `，失败 ${failed.length} 个（首个失败：${failed[0]}）` : ''}，请确认入库。`, failed.length ? 'error' : 'ok');
 }
 
+let dailyCleanupPlan = { ids: [], duplicateIds: [], dirtyIds: [] };
+
+function dailyIsDirtyMediaTitle(raw) {
+  const title = String(raw || '').trim();
+  if (!title) return false;
+  if (/\|\s*https?:\/\//i.test(title)) return true;
+  if (/https?:\/\//i.test(title) && /BV[0-9A-Za-z]{10}/i.test(title)) return true;
+  return /^[\d.]+万?\s+[\d.]+万?\s+\d{1,2}:\d{2}$/.test(title);
+}
+
+function dailyRenderCleanupPanel() {
+  const box = document.getElementById('daily-cleanup-panel');
+  if (!box) return;
+  const dupCount = dailyCleanupPlan.duplicateIds.length;
+  const dirtyCount = dailyCleanupPlan.dirtyIds.length;
+  const total = dailyCleanupPlan.ids.length;
+  if (!total) {
+    box.hidden = false;
+    box.className = 'p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-700';
+    box.innerHTML = '✅ 未发现重复 BV 或播放量/网址脏标题记录。';
+    return;
+  }
+  box.hidden = false;
+  box.className = 'p-2.5 rounded-lg bg-rose-50 border border-rose-200 space-y-1.5';
+  box.innerHTML = `<div class="font-bold text-rose-700">待清理 ${total} 条：重复 BV ${dupCount} 条 · 脏标题 ${dirtyCount} 条</div>
+    <div class="text-[10.5px] text-rose-600 leading-relaxed">重复项会保留标题更完整或带播出日期的一条；播放量/时长标题与粘连网址标题将直接删除。</div>
+    <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-700 font-semibold" onclick="cleanOnerDailyIssues()">🗑️ 一键清理全部重复与脏数据</button>`;
+}
+
+async function cleanOnerDailyIssues() {
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  const ids = dailyCleanupPlan.ids.slice();
+  if (!ids.length) return;
+  if (!confirm(`确认清理 ${ids.length} 条重复/脏数据？删除后不可恢复。`)) return;
+  dailySetImportStatus(`正在清理 ${ids.length} 条…`);
+  let ok = 0;
+  let failed = 0;
+  for (const id of ids) {
+    try {
+      await adminApi('deleteOnerDaily', {}, id);
+      ok += 1;
+    } catch (e) { failed += 1; }
+  }
+  dailyCleanupPlan = { ids: [], duplicateIds: [], dirtyIds: [] };
+  const box = document.getElementById('daily-cleanup-panel');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  await loadOnerDaily(true);
+  dailySetImportStatus(`清理完成：删除 ${ok} 条${failed ? `，失败 ${failed} 条` : ''}`, failed ? 'error' : 'ok');
+}
+window.cleanOnerDailyIssues = cleanOnerDailyIssues;
+
 async function scanOnerDailyIssues() {
   if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
   if (!dailyState.rows.length) return alert('当前没有可检查的视频');
-  const dirtyRows = dailyState.rows.filter(row => dailyCleanTitle(row.rawTitle) !== String(row.rawTitle || '').trim());
-  if (dirtyRows.length && confirm(`发现 ${dirtyRows.length} 条标题粘连网址或 BV 号，是否立即清洗并覆盖云端标题？`)) {
-    dailySetImportStatus(`正在清洗 ${dirtyRows.length} 条脏标题…`);
-    for (const row of dirtyRows) {
-      try {
-        await adminApi('createOnerDaily', {
-          category: row.category || 'ONER小日常',
-          title: dailyCleanTitle(row.rawTitle),
-          bvid: row.bvid,
-          page_num: row.pageNum,
-          start_sec: row.startSec,
-          episode_date: row.episodeDate,
-          episode_note: row.episodeNote,
-          sort_order: row.sortOrder
-        });
-      } catch (e) { /* 继续处理其余记录 */ }
-    }
-    await loadOnerDaily(true);
-  }
+  dailyCleanupPlan = { ids: [], duplicateIds: [], dirtyIds: [] };
+
   const groups = new Map();
   dailyState.rows.forEach(row => {
     const key = `${row.bvid}|${row.pageNum}|${row.startSec}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);
   });
-  const dupIds = [];
   groups.forEach(list => {
-    list.slice(1).forEach(row => dupIds.push(row.id));
+    if (list.length < 2) return;
+    const keeper = list.slice().sort((a, b) => {
+      const aDate = a.episodeDate ? 1 : 0;
+      const bDate = b.episodeDate ? 1 : 0;
+      if (aDate !== bDate) return bDate - aDate;
+      const aLen = String(dailyCleanTitle(a.rawTitle) || a.title || '').length;
+      const bLen = String(dailyCleanTitle(b.rawTitle) || b.title || '').length;
+      if (aLen !== bLen) return bLen - aLen;
+      return Number(a.id) - Number(b.id);
+    })[0];
+    list.forEach(row => {
+      if (String(row.id) !== String(keeper.id)) dailyCleanupPlan.duplicateIds.push(row.id);
+    });
   });
-  if (dupIds.length && confirm(`发现 ${dupIds.length} 条重复视频，是否删除多余项（保留最早一条）？`)) {
-    for (const id of dupIds) {
-      try { await adminApi('deleteOnerDaily', {}, id); } catch (e) { /* ignore */ }
-    }
-    await loadOnerDaily(true);
+
+  dailyState.rows.forEach(row => {
+    if (dailyIsDirtyMediaTitle(row.rawTitle)) dailyCleanupPlan.dirtyIds.push(row.id);
+  });
+
+  dailyCleanupPlan.ids = Array.from(new Set([...dailyCleanupPlan.duplicateIds, ...dailyCleanupPlan.dirtyIds]));
+  dailyRenderCleanupPanel();
+
+  if (dailyCleanupPlan.ids.length) {
+    dailySetImportStatus(`扫描完成：重复 BV ${dailyCleanupPlan.duplicateIds.length} 条，脏标题 ${dailyCleanupPlan.dirtyIds.length} 条，请一键清理。`, 'error');
+    return;
   }
-  dailySetImportStatus('正在串行检查稿件有效性（节流 700ms/条）…');
+
+  dailySetImportStatus('未发现重复/脏标题，正在串行检查稿件有效性（节流 700ms/条）…');
   dailyState.invalid = new Set();
   for (const row of dailyState.rows.slice(0, 60)) {
     try {
@@ -956,7 +1008,7 @@ async function scanOnerDailyIssues() {
         if (data && Number(data.code) !== 0) dailyState.invalid.add(String(row.id));
       }
     } catch (e) {
-      dailySetImportStatus('B 站接口被 CORS 拦截，无法自动检查失效稿件；重复项已处理完毕。', 'error');
+      dailySetImportStatus('B 站接口被 CORS 拦截，无法自动检查失效稿件；重复/脏标题扫描已完成。', 'error');
       renderOnerDaily();
       return;
     }
