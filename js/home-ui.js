@@ -734,21 +734,19 @@ function renderUpcomingMiniTimeline() {
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
               <div class="timeline-meta-line timeline-meta-venue" title="${String(item.venue || '场馆待定').replace(/["<>]/g, '')}">📍 ${item.venue || '场馆待定'}</div>
             </div>
-            ${item.slot ? `<div class="timeline-slot-row">
-              ${isCanceled
-                ? `<span class="timeline-slot-badge">⏰ ${String(item.slot).replace(/[<>"']/g, '')}</span>`
-                : `<button type="button" class="timeline-slot-badge is-calendar-link" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">⏰ ${String(item.slot).replace(/[<>"']/g, '')}</button>`}
-            </div>` : ''}
-            <div class="timeline-card-actions flex items-center gap-1.5 justify-end">
-              ${(isUpcomingShow && !isCanceled)
-                ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
-                : ''}
-              <button type="button" class="tour-action-btn tl-detail-btn" data-checklist-id="${String(item.cloudId || ('home-' + idx)).replace(/"/g, '&quot;')}" data-checklist-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openShowChecklist(this.dataset.checklistId, this.dataset.checklistTitle)">🎒 观演清单</button>
-              ${(item.scheduleImgs && item.scheduleImgs.length) ? `<button type="button" data-sched="${idx}" class="timeline-table-btn tl-detail-btn" title="查看音乐节时间表大图">🗓️ 时间表${item.scheduleImgs.length > 1 ? ` ×${item.scheduleImgs.length}` : ''}</button>` : ''}
-              ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle, 'tour-action-btn tl-detail-btn') : ''}
-              ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
-            </div>
           </div>
+        </div>
+        <div class="tour-meta-actions timeline-meta-actions">
+          ${item.slot ? (isCanceled
+            ? `<span class="timeline-slot-badge">⏰ ${String(item.slot).replace(/[<>"']/g, '')}</span>`
+            : `<button type="button" class="timeline-slot-badge is-calendar-link" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">⏰ ${String(item.slot).replace(/[<>"']/g, '')}</button>`) : ''}
+          ${(isUpcomingShow && !isCanceled)
+            ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
+            : ''}
+          <button type="button" class="tour-action-btn tl-detail-btn" data-checklist-id="${String(item.cloudId || ('home-' + idx)).replace(/"/g, '&quot;')}" data-checklist-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openShowChecklist(this.dataset.checklistId, this.dataset.checklistTitle)">🎒 观演清单</button>
+          ${(item.scheduleImgs && item.scheduleImgs.length) ? `<button type="button" data-sched="${idx}" class="timeline-table-btn tl-detail-btn" title="查看音乐节时间表大图">🗓️ 时间表${item.scheduleImgs.length > 1 ? ` ×${item.scheduleImgs.length}` : ''}</button>` : ''}
+          ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle, 'tour-action-btn tl-detail-btn') : ''}
+          ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
         </div>
         <div class="tl-quick-bar" data-tl-bar="${idx}">
           <button type="button" class="tl-quick-btn" data-tl-action="traffic" data-tl-idx="${idx}" aria-expanded="false">🚇 交通</button>
