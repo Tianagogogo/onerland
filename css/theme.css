@@ -7417,3 +7417,14 @@ body.feature-modal-open { overflow: hidden; }
   .endorsement-submit-actions { justify-content: stretch; }
   .endorsement-submit-actions button { flex: 1 1 0; }
 }
+
+/* 👤 访客昵称本地校验提示 */
+.guest-nickname-hint {
+  min-height: 15px;
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #94a3b8;
+  overflow-wrap: anywhere;
+}
+.guest-nickname-hint[data-tone="error"] { color: #be123c; font-weight: 600; }

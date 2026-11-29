@@ -1667,6 +1667,77 @@ function saveGuestNickname(name) {
   return clean;
 }
 
+// 全站统一匿名访客 hash：优先复用既有点赞 / 投票 hash，避免生成第二套身份
+const VISITOR_HASH_KEY = 'onerland_visitor_hash_v1';
+const VISITOR_HASH_LEGACY_KEYS = ['onerland_fanchant_voter_hash_v1'];
+
+function getVisitorHash() {
+  try {
+    const saved = String(localStorage.getItem(VISITOR_HASH_KEY) || '').trim();
+    if (/^[a-z0-9-]{8,64}$/i.test(saved)) return saved;
+
+    for (const key of VISITOR_HASH_LEGACY_KEYS) {
+      const legacy = String(localStorage.getItem(key) || '').trim();
+      if (/^[a-z0-9-]{8,64}$/i.test(legacy)) {
+        localStorage.setItem(VISITOR_HASH_KEY, legacy);
+        return legacy;
+      }
+    }
+
+    let hash = '';
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      hash = Array.from(bytes).map(byte => byte.toString(16).padStart(2, '0')).join('');
+    } else {
+      hash = `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.padEnd(32, '0').slice(0, 32);
+    }
+    localStorage.setItem(VISITOR_HASH_KEY, hash);
+    return hash;
+  } catch (e) {
+    return `device-${getDeviceId()}`;
+  }
+}
+
+// 前端本地预校验：长度 + 官方/艺人保留词 + 敏感词归一化拦截
+function validateVisitorNicknameLocal(rawName) {
+  const name = String(rawName || '').trim();
+  if (!name) return { ok: false, message: '昵称需为 1～16 个字符' };
+  if (/[\u0000-\u001f\u007f]/.test(name)) {
+    return { ok: false, message: '昵称需为 1～16 个字符，请勿输入换行或控制符号' };
+  }
+  if (Array.from(name).length > 16) return { ok: false, message: '昵称最多 16 个字符' };
+
+  const compact = name.toLowerCase().replace(/[\s\u3000.·•_\-—－]+/g, '');
+  const sensitivePattern = /(官方|管理员|客服|版主|超话主持|工作室|官微|admin|administrator|oner|坤音|岳岳|木子洋|灵超|岳明辉|李振洋|李英超|pinkray|kwin|didi)/i;
+  const adPattern = /(加微信|加v|vx|代购|出售|收购|私聊|扫码|二维码|兼职|返利|博彩|赌博|贷款|发票|办证|刷单|推广|广告|加群|qq群|点击链接)/i;
+  const insultPattern = /(傻逼|煞笔|智障|脑残|贱人|婊子|去死|死全家|色情|约炮|裸聊|操你|滚蛋)/i;
+  const illegalPattern = /(反动|颠覆国家|分裂国家|恐怖主义|邪教|政治敏感)/i;
+
+  if (sensitivePattern.test(compact) || adPattern.test(compact) || insultPattern.test(compact) || illegalPattern.test(compact)) {
+    return { ok: false, message: '昵称包含敏感词或官方/艺人保留词，请修改后再试' };
+  }
+  return { ok: true, message: '', nickname: name };
+}
+
+async function claimVisitorNickname(name, visitorHash) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/claim_visitor_nickname`, {
+    method: 'POST',
+    headers: SB_HEADERS,
+    body: JSON.stringify({
+      p_nickname: String(name || '').trim(),
+      p_visitor_hash: String(visitorHash || getVisitorHash()).trim()
+    })
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok) {
+    const message = (data && (data.message || data.hint || data.msg)) || '昵称云端校验失败，请稍后重试';
+    throw new Error(message);
+  }
+  return data || { ok: false, message: '昵称云端校验失败，请稍后重试' };
+}
+
 // 静默匿名会话：等价 supabase.auth.signInAnonymously()（GoTrue 匿名注册），失败自动降级 device_id
 async function ensureGuestIdentity() {
   if (AppState.guestOwnerId) return AppState.guestOwnerId;

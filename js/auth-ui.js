@@ -104,7 +104,7 @@ function syncAuthState() {
   if (statusEl) {
     statusEl.textContent = AppState.isAdminPasswordVerified
       ? '管理员密码已解锁：当前可编辑演出与档案。前台搭子等功能无需登录即可使用。'
-      : '免注册即可浏览与发布搭子。这里的昵称只保存在本机，用于搭子卡片署名。';
+      : '免注册即可浏览与发布搭子。昵称会做全站唯一性与敏感词校验，用于搭子卡片署名。';
   }
 
   // 管理员的批量瘦身工具：仅在管理弹窗内部、解锁后可见
@@ -163,19 +163,77 @@ function syncContextAdminButtons() {
   });
 }
 
-function saveGuestNicknameFromModal() {
+function setGuestNicknameHint(message, tone) {
+  const hint = document.getElementById('guest-nickname-hint');
+  if (!hint) return;
+  hint.textContent = message || '1～16 字，不能占用官方或艺人保留词。';
+  hint.dataset.tone = tone || 'muted';
+}
+
+function handleGuestNicknameInput(input) {
+  const raw = input ? input.value : '';
+  if (!raw.trim()) {
+    setGuestNicknameHint('', 'muted');
+    return;
+  }
+  const check = typeof validateVisitorNicknameLocal === 'function'
+    ? validateVisitorNicknameLocal(raw)
+    : { ok: true };
+  setGuestNicknameHint(check.ok ? '' : check.message, check.ok ? 'muted' : 'error');
+}
+
+async function saveGuestNicknameFromModal() {
   const input = document.getElementById('guest-nickname-input');
-  const name = saveGuestNickname(input ? input.value : '');
-  if (input) input.value = name;
-  syncAuthState();
-  // 保存成功 → 立即收起弹窗 + 轻量提示（不再用 alert 打断浏览）
-  closeModalWithToast('user-auth-modal', name ? `昵称已保存：${name}` : '已清空昵称，将以匿名访客身份展示');
+  const btn = document.getElementById('guest-nickname-save-btn');
+  const raw = input ? input.value : '';
+
+  // 清空昵称仍保留原有匿名访客能力，不走云端占坑
+  if (!String(raw || '').trim()) {
+    const cleared = saveGuestNickname('');
+    if (input) input.value = cleared;
+    setGuestNicknameHint('', 'muted');
+    syncAuthState();
+    closeModalWithToast('user-auth-modal', '已清空昵称，将以匿名访客身份展示');
+    return;
+  }
+
+  const check = typeof validateVisitorNicknameLocal === 'function'
+    ? validateVisitorNicknameLocal(raw)
+    : { ok: false, message: '昵称校验暂不可用，请刷新页面后重试' };
+  if (!check.ok) {
+    setGuestNicknameHint(check.message, 'error');
+    if (input) input.focus();
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = '校验中…'; }
+  setGuestNicknameHint('正在确认全站唯一性…', 'muted');
+  try {
+    const data = await claimVisitorNickname(check.nickname, getVisitorHash());
+    if (!data || data.ok !== true) {
+      const message = (data && data.message) || '昵称保存失败，请稍后重试';
+      setGuestNicknameHint(message, 'error');
+      if (input) input.focus();
+      return;
+    }
+    const savedName = saveGuestNickname(data.nickname || check.nickname);
+    if (input) input.value = savedName;
+    setGuestNicknameHint('', 'muted');
+    syncAuthState();
+    closeModalWithToast('user-auth-modal', `昵称已保存：${savedName}`);
+  } catch (e) {
+    setGuestNicknameHint((e && e.message) || '昵称云端校验失败，请稍后重试', 'error');
+    if (input) input.focus();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '保存昵称'; }
+  }
 }
 
 function openUserAuthModal() {
   const modal = document.getElementById('user-auth-modal');
   if (!modal) return;
   syncAuthState();
+  setGuestNicknameHint('', 'muted');
   document.getElementById('admin-unlock-modal')?.classList.add('hidden');
   modal.classList.remove('hidden');
 }
