@@ -6425,7 +6425,7 @@ body.feature-modal-open { overflow: hidden; }
 /* ================= 演出状态：已取消 / 已延期 ================= */
 .show-status-chip,
 .tour-status-badge {
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
@@ -6468,8 +6468,10 @@ body.feature-modal-open { overflow: hidden; }
 .tour-poster-wrap.is-cancelled img {
   filter: grayscale(45%) brightness(0.9);
 }
-.tour-poster-wrap.is-cancelled::after {
-  content: '已取消';
+.poster-cancelled-stamp {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
   position: absolute;
   left: 50%;
   top: 50%;
@@ -6480,7 +6482,7 @@ body.feature-modal-open { overflow: hidden; }
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 3px;
   background: rgba(71, 85, 105, 0.76);
-  color: #fff;
+  color: #fff !important;
   font-size: 9.5px;
   font-weight: 800;
   line-height: 1.2;

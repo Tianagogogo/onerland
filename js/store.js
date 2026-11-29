@@ -1194,7 +1194,18 @@ function showLifecycleStatusOf(show) {
 
 // 编辑弹窗真实字段：#adm-show-status -> tickets.status / platform JSON status，存值为 canceled
 function isTourCancelled(item) {
-  return showLifecycleStatusOf(item) === SHOW_LIFECYCLE_STATUS.CANCELED;
+  if (!item) return false;
+  if (showLifecycleStatusOf(item) === SHOW_LIFECYCLE_STATUS.CANCELED) return true;
+  try {
+    const clone = Object.assign({}, item);
+    ['posterUrl', 'poster_url', 'poster', 'cover', 'image', 'originalPosterUrl', 'original_poster_url',
+      'platform', 'scheduleImgs', 'viewImgs', 'posterVersions', 'archivePosters', 'mergedRecords',
+      'remark', 'remarks', 'note', 'notes', 'rescheduleNote', 'reschedule_note'].forEach(key => delete clone[key]);
+    const text = JSON.stringify(clone).toLowerCase();
+    return text.includes('cancel') || text.includes('取消');
+  } catch (e) {
+    return false;
+  }
 }
 window.isTourCancelled = isTourCancelled;
 

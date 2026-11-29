@@ -1482,6 +1482,7 @@ function openSeriesModal(themeKey) {
           <div class="p-3 rounded-xl bg-white border border-slate-200 flex gap-3 text-xs">
             <div class="w-16 poster-square-box tour-poster-wrap shrink-0${s.canceled ? ' is-cancelled' : ''}">
               ${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl) ? `<img src="${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl)}" alt="${safeTitle}" data-cap="${safeTitle} · 海报" ${(typeof posterAttrsFor === 'function' ? posterAttrsFor(s, s.posterUrl, stops.indexOf(s)) : posterImgAttrs(s.posterUrl, stops.indexOf(s)))} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap)" class="cursor-zoom-in" />` : `<div class="w-full h-full flex items-center justify-center text-[10px] text-slate-400">ONER</div>`}
+              ${s.canceled ? '<span class="poster-cancelled-stamp">已取消</span>' : ''}
             </div>
             <div class="min-w-0 flex-1 space-y-1">
               ${(() => {
@@ -2544,6 +2545,7 @@ function renderTourCards() {
         <div class="show-card-main flex gap-3.5">
           <div class="w-24 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
             ${(() => { const raw = item.posterUrl || item.poster_url || item.poster || item.cover || item.image || ''; const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, raw) : raw; return ps ? `<img src="${ps}" alt="${safeCity}" data-cap="${safeCity} · 演出海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, raw, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeCity) : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
+            ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : ''}
           </div>
           <div class="show-card-body flex-1 min-w-0 space-y-1.5">
             <div class="show-card-head">
@@ -2995,6 +2997,7 @@ function renderArchiveTimeline() {
           <div class="archive-card-main flex items-center gap-3.5 min-w-0 w-full sm:w-auto sm:flex-1">
             <div class="w-16 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
               ${(() => { const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl; return ps ? `<img src="${ps}" alt="${safeTitle}" data-cap="${safeTitle} · 往日海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">ONER</div>`); })()}
+              ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : ''}
             </div>
             <div class="min-w-0 flex-1 space-y-1 archive-strip-body">
               <div class="archive-title-row">
