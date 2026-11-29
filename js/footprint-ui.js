@@ -695,6 +695,125 @@ function handleTicketFieldInput() {
   renderTicketCanvasPreview();
 }
 
+let ticketMode = 'classic';
+let journalPhotos = [];
+const journalSelectedStickers = new Set();
+const TICKET_STICKER_COLORS = {
+  '✨ 全开麦神级现场': '#DD0514',
+  '😭 哭到隐形眼镜移位': '#9C73EF',
+  '🔥 宇宙蹦迪现场': '#F90092',
+  '💫 双向奔赴': '#32B5E1',
+  '🎫 圆满解锁': '#10B981'
+};
+
+function switchTicketMode(mode) {
+  ticketMode = mode === 'journal' ? 'journal' : 'classic';
+  document.querySelectorAll('[data-ticket-mode]').forEach(btn => {
+    const active = btn.dataset.ticketMode === ticketMode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const fields = document.getElementById('ticket-journal-fields');
+  if (fields) fields.classList.toggle('hidden', ticketMode !== 'journal');
+  const saveBtn = document.getElementById('ticket-save-btn');
+  if (saveBtn) saveBtn.textContent = ticketMode === 'journal' ? '⬇️ 保存手帐长图 PNG' : '⬇️ 保存纪念票根 PNG';
+  const canvas = document.getElementById('souvenir-ticket-canvas');
+  if (canvas) canvas.setAttribute('aria-label', ticketMode === 'journal' ? '观演手帐拼贴长图预览' : '经典纪念票根预览');
+  renderTicketJournalPhotos();
+  renderTicketCanvasPreview();
+}
+
+function toggleTicketSticker(button) {
+  if (!button) return;
+  const label = button.dataset.sticker || '';
+  if (!label) return;
+  if (journalSelectedStickers.has(label)) journalSelectedStickers.delete(label);
+  else journalSelectedStickers.add(label);
+  const active = journalSelectedStickers.has(label);
+  button.classList.toggle('is-active', active);
+  button.setAttribute('aria-pressed', active ? 'true' : 'false');
+  renderTicketCanvasPreview();
+}
+
+function renderTicketJournalPhotos() {
+  const box = document.getElementById('tk-journal-photo-preview');
+  if (!box) return;
+  if (!journalPhotos.length) {
+    box.innerHTML = `<div class="ticket-photo-empty"><strong>📷 现场神图待补</strong><span>上传 1～2 张，长图会自动做胶带拼贴</span></div>`;
+    return;
+  }
+  box.innerHTML = journalPhotos.map((photo, index) => `
+    <figure class="ticket-photo-item">
+      <img src="${escapeTicketHtml(photo.src)}" alt="现场神图 ${index + 1}">
+      <button type="button" class="ticket-photo-remove" onclick="removeTicketJournalPhoto(${index})" aria-label="移除现场神图 ${index + 1}">✕</button>
+    </figure>
+  `).join('');
+}
+
+function prepareTicketJournalPhoto(file) {
+  return new Promise(resolve => {
+    if (!file || !/^image\//i.test(String(file.type || ''))) return resolve(null);
+    const reader = new FileReader();
+    reader.onerror = () => resolve(null);
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      if (!raw) return resolve(null);
+      const image = new Image();
+      image.onerror = () => resolve(null);
+      image.onload = () => {
+        const maxSide = 1400;
+        const iw = image.naturalWidth || image.width;
+        const ih = image.naturalHeight || image.height;
+        const scale = Math.min(1, maxSide / Math.max(iw || 1, ih || 1));
+        if (scale >= 1) return resolve({ src: raw, img: image });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(iw * scale));
+        canvas.height = Math.max(1, Math.round(ih * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve({ src: raw, img: image });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        let compressed = raw;
+        try { compressed = canvas.toDataURL('image/jpeg', 0.86); } catch (e) { compressed = raw; }
+        const out = new Image();
+        out.onload = () => resolve({ src: compressed, img: out });
+        out.onerror = () => resolve({ src: raw, img: image });
+        out.src = compressed;
+      };
+      image.src = raw;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleTicketPhotoFiles(input) {
+  if (!input) return;
+  const files = Array.from(input.files || []).filter(file => /^image\//i.test(String(file.type || '')));
+  input.value = '';
+  if (!files.length) return;
+  const slots = Math.max(0, 2 - journalPhotos.length);
+  if (!slots) {
+    toastError('最多上传 2 张现场神图，可先移除一张再选');
+    return;
+  }
+  if (files.length > slots) toastError(`最多 2 张，本次仅保留前 ${slots} 张`);
+  for (const file of files.slice(0, slots)) {
+    const photo = await prepareTicketJournalPhoto(file);
+    if (photo) journalPhotos.push(photo);
+  }
+  renderTicketJournalPhotos();
+  renderTicketCanvasPreview();
+}
+
+function removeTicketJournalPhoto(index) {
+  const i = Number(index);
+  if (!Number.isInteger(i) || i < 0 || i >= journalPhotos.length) return;
+  journalPhotos.splice(i, 1);
+  renderTicketJournalPhotos();
+  renderTicketCanvasPreview();
+}
+
 // ---- 复古液态银白灰拟物质感（固定配色，不随海报 / 属性变化） ----
 const TICKET_SILVER = {
   top: '#F8FAFC',
@@ -734,6 +853,10 @@ function renderTicketCanvasPreview() {
 }
 
 function paintSouvenirTicket(canvas, ctx) {
+  if (ticketMode === 'journal') {
+    paintTicketJournal(canvas, ctx);
+    return;
+  }
   // 逻辑坐标 760×384，实际按 2 倍像素绘制，保证导出 PNG 高清
   const W = 760;
   const H = 384;
@@ -991,6 +1114,441 @@ function paintSouvenirTicket(canvas, ctx) {
   ctx.textAlign = 'left';
 }
 
+function ticketHexToRgba(hex, alpha) {
+  const raw = String(hex || '').replace('#', '');
+  const full = raw.length === 3 ? raw.split('').map(ch => ch + ch).join('') : raw;
+  const value = parseInt(full, 16);
+  if (!Number.isFinite(value) || full.length !== 6) return `rgba(100,116,139,${alpha})`;
+  return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+}
+
+function wrapJournalText(ctx, text, maxWidth, maxLines) {
+  const chars = Array.from(String(text || '').replace(/\s+/g, ' ').trim());
+  const lines = [];
+  let index = 0;
+  while (index < chars.length && lines.length < maxLines) {
+    let line = '';
+    while (index < chars.length) {
+      const next = line + chars[index];
+      if (line && ctx.measureText(next).width > maxWidth) break;
+      line = next;
+      index += 1;
+    }
+    lines.push(line);
+  }
+  if (index < chars.length && lines.length) {
+    let last = lines[lines.length - 1];
+    while (last && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+    lines[lines.length - 1] = `${last}…`;
+  }
+  return lines;
+}
+
+function drawJournalImageCover(ctx, image, x, y, w, h) {
+  const iw = image.naturalWidth || image.width;
+  const ih = image.naturalHeight || image.height;
+  if (!iw || !ih) return;
+  const scale = Math.max(w / iw, h / ih);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (iw - sw) / 2;
+  const sy = (ih - sh) / 2;
+  ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h);
+}
+
+function drawJournalBarcode(ctx, text, x, y, w, h) {
+  let seed = String(text || 'ONERLAND').split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0) || 7;
+  let cursor = x;
+  ctx.save();
+  ctx.fillStyle = 'rgba(15,23,42,0.78)';
+  while (cursor < x + w) {
+    seed = (seed * 9301 + 49297) % 233280;
+    const barW = 1 + (seed % 3);
+    ctx.fillRect(cursor, y, barW, h);
+    cursor += barW + 1 + (seed % 2);
+  }
+  ctx.restore();
+}
+
+function drawJournalPhotoCard(ctx, photo, x, y, w, h, index) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(15,23,42,0.16)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 8;
+  drawRoundRectPath(ctx, x, y, w, h, 22);
+  ctx.fillStyle = 'rgba(255,255,255,0.94)';
+  ctx.fill();
+  ctx.restore();
+
+  const innerX = x + 9;
+  const innerY = y + 9;
+  const innerW = w - 18;
+  const innerH = h - 18;
+  ctx.save();
+  drawRoundRectPath(ctx, innerX, innerY, innerW, innerH, 17);
+  ctx.clip();
+  if (photo && photo.img) {
+    drawJournalImageCover(ctx, photo.img, innerX, innerY, innerW, innerH);
+  } else {
+    const empty = ctx.createLinearGradient(innerX, innerY, innerX + innerW, innerY + innerH);
+    empty.addColorStop(0, '#f8fafc');
+    empty.addColorStop(1, '#e5ebf3');
+    ctx.fillStyle = empty;
+    ctx.fillRect(innerX, innerY, innerW, innerH);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '34px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText('📷', innerX + innerW / 2, innerY + innerH / 2 - 14);
+    ctx.fillStyle = 'rgba(100,116,139,0.62)';
+    ctx.font = '700 12px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(`现场神图 0${index + 1} 待补`, innerX + innerW / 2, innerY + innerH / 2 + 24);
+  }
+  ctx.restore();
+
+  ctx.save();
+  drawRoundRectPath(ctx, x, y, w, h, 22);
+  ctx.strokeStyle = 'rgba(255,255,255,0.98)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.58)';
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 1;
+  [[x + 26, y + 5, -0.18], [x + w - 26, y + 5, 0.18]].forEach(([cx, cy, rot]) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.fillRect(-34, -8, 68, 19);
+    ctx.strokeRect(-34, -8, 68, 19);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+function drawJournalStickerChips(ctx, labels, x, y, maxWidth) {
+  const items = Array.isArray(labels) ? labels : [];
+  if (!items.length) {
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(100,116,139,0.55)';
+    ctx.font = '700 12px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText('尚未选择情绪印章 · 可在上方点选', x, y + 16);
+    ctx.restore();
+    return y + 34;
+  }
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 13px "PingFang SC","Microsoft YaHei",sans-serif';
+  let cx = x;
+  let cy = y;
+  const chipH = 34;
+  items.forEach(label => {
+    const textW = ctx.measureText(label).width;
+    const chipW = Math.min(maxWidth, textW + 40);
+    if (cx > x && cx + chipW > x + maxWidth) {
+      cx = x;
+      cy += chipH + 8;
+    }
+    const color = TICKET_STICKER_COLORS[label] || '#64748B';
+    drawRoundRectPath(ctx, cx, cy, chipW, chipH, chipH / 2);
+    ctx.fillStyle = ticketHexToRgba(color, 0.12);
+    ctx.fill();
+    ctx.strokeStyle = ticketHexToRgba(color, 0.55);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 14, cy + chipH / 2, 4, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = '#334155';
+    ctx.fillText(label, cx + 24, cy + chipH / 2 + 0.5, chipW - 30);
+    cx += chipW + 8;
+  });
+  ctx.restore();
+  return cy + chipH;
+}
+
+function paintTicketJournal(canvas, ctx) {
+  const W = 760;
+  const H = 1180;
+  const DPR = 2;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  if (ctx.setTransform) ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  else if (ctx.scale) ctx.scale(DPR, DPR);
+
+  const showName = document.getElementById('tk-show-name')?.value.trim() || 'ONER「极尽声色」巡回演唱会';
+  const showDate = document.getElementById('tk-show-date')?.value || new Date().toISOString().slice(0, 10);
+  const seatInfo = document.getElementById('tk-seat-info')?.value.trim() || '内场 · 黄金记忆区';
+  const venueText = document.getElementById('tk-venue-info')?.value.trim() || '场馆待补';
+  const mood = document.getElementById('tk-journal-mood')?.value.trim() || '灯亮起的那一秒，终于和耳机里的人站在同一片星海里。';
+  const dateCode = String(showDate).replace(/-/g, '');
+  const dateLabel = String(showDate).replace(/-/g, '.') || '日期待补';
+  const photos = journalPhotos.slice(0, 2);
+  const stickers = Array.from(journalSelectedStickers).slice(0, 5);
+
+  ctx.clearRect(0, 0, W, H);
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#f8fafc');
+  bg.addColorStop(0.55, '#e6edf5');
+  bg.addColorStop(1, '#cbd5e1');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(118, 22, 0, 118, 22, 520);
+  glow.addColorStop(0, 'rgba(255,255,255,0.95)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, 580);
+
+  const px = 20, py = 20, pw = W - 40, ph = H - 40;
+  ctx.save();
+  ctx.shadowColor = 'rgba(15,23,42,0.2)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 12;
+  drawRoundRectPath(ctx, px, py, pw, ph, 30);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  drawRoundRectPath(ctx, px, py, pw, ph, 30);
+  ctx.clip();
+  const paper = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  paper.addColorStop(0, '#ffffff');
+  paper.addColorStop(0.42, '#eef3f8');
+  paper.addColorStop(1, '#d9e2ec');
+  ctx.fillStyle = paper;
+  ctx.fillRect(px, py, pw, ph);
+  const sheen = ctx.createLinearGradient(px, py, px, py + 340);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.96)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(px, py, pw, 340);
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 30; i++) {
+    const y = py + 16 + i * 7.2;
+    ctx.beginPath();
+    ctx.moveTo(px + 8, y);
+    ctx.lineTo(px + pw - 8, y + 1.2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.06;
+  ctx.fillStyle = '#64748B';
+  for (let gx = px + 12; gx < px + pw - 12; gx += 11) {
+    for (let gy = py + 12; gy < py + ph - 12; gy += 11) {
+      if ((gx + gy) % 29 === 0) ctx.fillRect(gx, gy, 1.1, 1.1);
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  ctx.save();
+  drawRoundRectPath(ctx, px + 1, py + 1, pw - 2, ph - 2, 29);
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  drawRoundRectPath(ctx, px + 0.5, py + 0.5, pw - 1, ph - 1, 30);
+  ctx.strokeStyle = 'rgba(148,163,184,0.34)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  const left = 56;
+  const contentW = 648;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(15,23,42,0.42)';
+  ctx.font = '700 12px "SFMono-Regular",Menlo,Consolas,monospace';
+  ctx.fillText('ONERLAND · LIVE JOURNAL / 观演手帐', left, 62);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '900 34px "PingFang SC","Noto Sans SC","Source Han Sans SC",sans-serif';
+  const titleLines = wrapJournalText(ctx, showName, contentW, 2);
+  titleLines.forEach((line, index) => ctx.fillText(line, left, 96 + index * 44));
+  const titleBottom = 96 + titleLines.length * 44;
+
+  const capsuleY = titleBottom + 10;
+  const capsuleText = `${dateLabel} · 观演纪念`;
+  ctx.font = '800 15px "PingFang SC","Microsoft YaHei",sans-serif';
+  const capsuleW = Math.min(470, ctx.measureText(capsuleText).width + 36);
+  drawRoundRectPath(ctx, left, capsuleY, capsuleW, 36, 18);
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#334155';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(capsuleText, left + 18, capsuleY + 18);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(15,23,42,0.4)';
+  ctx.font = '600 10px "SFMono-Regular",Menlo,Consolas,monospace';
+  ctx.fillText(`NO. ${dateCode}-JOURNAL`, left + contentW, capsuleY + 18);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  const photoY = Math.max(232, titleBottom + 86);
+  const photoH = 330;
+  if (!photos.length) {
+    drawRoundRectPath(ctx, left, photoY, contentW, photoH, 22);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fill();
+    ctx.setLineDash([9, 8]);
+    ctx.strokeStyle = 'rgba(148,163,184,0.62)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(100,116,139,0.7)';
+    ctx.font = '36px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText('📷', left + contentW / 2, photoY + photoH / 2 - 30);
+    ctx.font = '800 15px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText('现场神图待补', left + contentW / 2, photoY + photoH / 2 + 24);
+    ctx.font = '600 11px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = 'rgba(100,116,139,0.55)';
+    ctx.fillText('上传 1～2 张照片后，这里会自动生成胶带拼贴', left + contentW / 2, photoY + photoH / 2 + 50);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  } else if (photos.length === 1) {
+    drawJournalPhotoCard(ctx, photos[0], left, photoY, contentW, photoH, 0);
+  } else {
+    const gap = 16;
+    const cardW = (contentW - gap) / 2;
+    drawJournalPhotoCard(ctx, photos[0], left, photoY, cardW, photoH, 0);
+    drawJournalPhotoCard(ctx, photos[1], left + cardW + gap, photoY, cardW, photoH, 1);
+  }
+
+  const stickerY = photoY + photoH + 26;
+  ctx.fillStyle = 'rgba(15,23,42,0.38)';
+  ctx.font = '700 10px "SFMono-Regular",Menlo,Consolas,monospace';
+  ctx.fillText('MOOD STAMPS / 情绪印章', left, stickerY);
+  const stickerEnd = drawJournalStickerChips(ctx, stickers, left, stickerY + 12, contentW);
+
+  const ticketY = Math.min(760, Math.max(718, stickerEnd + 20));
+  const tx = 44;
+  const tw = 672;
+  const th = 336;
+  ctx.save();
+  ctx.shadowColor = 'rgba(15,23,42,0.18)';
+  ctx.shadowBlur = 20;
+  ctx.shadowOffsetY = 9;
+  drawRoundRectPath(ctx, tx, ticketY, tw, th, 22);
+  ctx.fillStyle = '#edf2f7';
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  drawRoundRectPath(ctx, tx, ticketY, tw, th, 22);
+  ctx.clip();
+  const stubBg = ctx.createLinearGradient(tx, ticketY, tx + tw, ticketY + th);
+  stubBg.addColorStop(0, '#fbfdff');
+  stubBg.addColorStop(0.55, '#e7edf4');
+  stubBg.addColorStop(1, '#d2dce7');
+  ctx.fillStyle = stubBg;
+  ctx.fillRect(tx, ticketY, tw, th);
+  ctx.strokeStyle = 'rgba(255,255,255,0.26)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 17; i++) {
+    const y = ticketY + 10 + i * 19;
+    ctx.beginPath();
+    ctx.moveTo(tx + 6, y);
+    ctx.lineTo(tx + tw - 6, y + 1);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.save();
+  drawRoundRectPath(ctx, tx, ticketY, tw, th, 22);
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  drawRoundRectPath(ctx, tx + 0.5, ticketY + 0.5, tw - 1, th - 1, 22);
+  ctx.strokeStyle = 'rgba(148,163,184,0.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  const cutX = tx + 176;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(100,116,139,0.52)';
+  ctx.setLineDash([7, 7]);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(cutX, ticketY + 14);
+  ctx.lineTo(cutX, ticketY + th - 14);
+  ctx.stroke();
+  ctx.restore();
+
+  const stubCx = tx + 88;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(15,23,42,0.44)';
+  ctx.font = '700 9px "SFMono-Regular",Menlo,Consolas,monospace';
+  ctx.fillText('ONERLAND', stubCx, ticketY + 34);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '900 17px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('ADMIT ONE', stubCx, ticketY + 62);
+  ctx.fillStyle = 'rgba(15,23,42,0.58)';
+  ctx.font = '700 10px "SFMono-Regular",Menlo,Consolas,monospace';
+  ctx.fillText('观演存根 / STUB', stubCx, ticketY + 82);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 24px "SFMono-Regular",Menlo,Consolas,monospace';
+  ctx.fillText(dateCode.slice(2), stubCx, ticketY + 124);
+  drawJournalBarcode(ctx, dateCode, tx + 24, ticketY + 238, 128, 30);
+  ctx.fillStyle = 'rgba(15,23,42,0.42)';
+  ctx.font = '600 8.5px "SFMono-Regular",Menlo,Consolas,monospace';
+  ctx.fillText(`NO. ${dateCode}-ONER`, stubCx, ticketY + 288);
+
+  const rx = cutX + 30;
+  const rightW = tx + tw - rx - 26;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(15,23,42,0.42)';
+  ctx.font = '700 9.5px "SFMono-Regular",Menlo,Consolas,monospace';
+  ctx.fillText('VENUE / 场馆存根', rx, ticketY + 34);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '900 20px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText(wrapJournalText(ctx, venueText, rightW, 1)[0] || '场馆待补', rx, ticketY + 62);
+  ctx.fillStyle = '#475569';
+  ctx.font = '700 12.5px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText(`座位 / 位置：${seatInfo}`.slice(0, 42), rx, ticketY + 86);
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(15,23,42,0.13)';
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(rx, ticketY + 104);
+  ctx.lineTo(rx + rightW, ticketY + 104);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = 'rgba(15,23,42,0.42)';
+  ctx.font = '700 9.5px "SFMono-Regular",Menlo,Consolas,monospace';
+  ctx.fillText('HANDWRITTEN NOTE / 观演手帐', rx, ticketY + 126);
+  ctx.fillStyle = '#334155';
+  ctx.font = '700 18px "Kaiti SC","STKaiti","KaiTi","PingFang SC",sans-serif';
+  const moodLines = wrapJournalText(ctx, mood, rightW, 3);
+  moodLines.forEach((line, index) => ctx.fillText(line, rx, ticketY + 158 + index * 29));
+
+  ctx.fillStyle = 'rgba(15,23,42,0.32)';
+  ctx.font = '600 9px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('非商业粉丝个人观演手帐 · 仅供留念严禁售卖', rx, ticketY + th - 16);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(15,23,42,0.34)';
+  ctx.font = '700 10.5px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('把这一晚，贴进永远 · ONERLAND LIVE JOURNAL', W / 2, H - 30);
+  ctx.textAlign = 'left';
+}
+
 function ticketCanvasDataUrl() {
   const canvas = document.getElementById('souvenir-ticket-canvas');
   if (!canvas) return '';
@@ -1030,6 +1588,8 @@ function closeTicketSaveModal() {
 
 function openTicketSaveModal(dataUrl) {
   document.getElementById('ticket-save-modal')?.remove();
+  const isJournal = ticketMode === 'journal';
+  window.__ticketSaveMode = isJournal ? 'journal' : 'classic';
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const canShareFiles = typeof navigator.canShare === 'function' && typeof File === 'function';
@@ -1037,14 +1597,14 @@ function openTicketSaveModal(dataUrl) {
   modal.id = 'ticket-save-modal';
   modal.className = 'ticket-save-overlay';
   modal.innerHTML = `
-    <div class="ticket-save-card" role="dialog" aria-modal="true" aria-label="纪念票根已生成">
+    <div class="ticket-save-card" role="dialog" aria-modal="true" aria-label="${isJournal ? '观演手帐长图已生成' : '纪念票根已生成'}">
       <button type="button" class="ticket-save-close" aria-label="关闭" onclick="closeTicketSaveModal()">✕</button>
-      <div class="ticket-save-title">🎟️ 专属纪念票根已生成</div>
+      <div class="ticket-save-title">${isJournal ? '📖 观演手帐长图已生成' : '🎟️ 专属纪念票根已生成'}</div>
       <div class="ticket-save-imgbox">
-        <img src="${dataUrl}" alt="ONERLAND 纪念票根" style="width:100%;border-radius:14px;-webkit-touch-callout:default;display:block" />
+        <img src="${dataUrl}" alt="${isJournal ? 'ONERLAND 观演手帐长图' : 'ONERLAND 纪念票根'}" style="width:100%;border-radius:14px;-webkit-touch-callout:default;display:block" />
       </div>
       ${isIOS
-        ? `<p class="ticket-save-hint">📱 Safari 存图提示：长按上方票根图片，点击「存储到“照片”」即可高清保存至手机相册</p>`
+        ? `<p class="ticket-save-hint">📱 Safari 存图提示：长按上方${isJournal ? '手帐长图' : '票根图片'}，点击「存储到“照片”」即可高清保存至手机相册</p>`
         : `<p class="ticket-save-hint">💻 若未自动下载，可在图片上右键「将图像存储为…」，或直接拖拽到桌面保存</p>`}
       <div class="ticket-save-actions">
         ${canShareFiles ? `<button type="button" class="ticket-save-share" onclick="shareTicketImage()">📤 唤起系统分享 / 存相册</button>` : ''}
@@ -1060,7 +1620,8 @@ function openTicketSaveModal(dataUrl) {
 async function shareTicketImage() {
   const dataUrl = window.__ticketSaveDataUrl;
   if (!dataUrl) return;
-  const fileName = `ONERLAND-纪念票根-${Date.now()}.png`;
+  const isJournal = window.__ticketSaveMode === 'journal';
+  const fileName = `ONERLAND-${isJournal ? '观演手帐' : '纪念票根'}-${Date.now()}.png`;
   const file = dataUrlToFile(dataUrl, fileName);
   if (!file || typeof navigator.share !== 'function') {
     return toastError('当前浏览器不支持直接分享，请长按图片保存');
@@ -1069,7 +1630,7 @@ async function shareTicketImage() {
     if (typeof navigator.canShare === 'function' && !navigator.canShare({ files: [file] })) {
       return toastError('当前浏览器不支持分享图片，请长按图片保存');
     }
-    await navigator.share({ files: [file], title: 'ONERLAND 纪念票根' });
+    await navigator.share({ files: [file], title: isJournal ? 'ONERLAND 观演手帐' : 'ONERLAND 纪念票根' });
   } catch (e) {
     if (e && e.name === 'AbortError') return;
     toastError('分享未完成，可长按图片保存');
@@ -1081,14 +1642,15 @@ function downloadSouvenirTicket() {
   if (!canvas) return;
   const dataUrl = ticketCanvasDataUrl();
   if (!dataUrl) {
-    toastError('票根生成失败，请刷新页面后重试');
+    toastError('生成失败，请刷新页面后重试');
     return;
   }
   // 1) 常规浏览器：尝试 <a download>（Safari 可能忽略 download 属性，故必须保留弹窗兜底）
+  const isJournal = ticketMode === 'journal';
   try {
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = `ONERLAND-纪念票根-${Date.now()}.png`;
+    a.download = `ONERLAND-${isJournal ? '观演手帐' : '纪念票根'}-${Date.now()}.png`;
     a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
@@ -1103,3 +1665,7 @@ window.downloadSouvenirTicket = downloadSouvenirTicket;
 window.openTicketSaveModal = openTicketSaveModal;
 window.closeTicketSaveModal = closeTicketSaveModal;
 window.shareTicketImage = shareTicketImage;
+window.switchTicketMode = switchTicketMode;
+window.toggleTicketSticker = toggleTicketSticker;
+window.handleTicketPhotoFiles = handleTicketPhotoFiles;
+window.removeTicketJournalPhoto = removeTicketJournalPhoto;
