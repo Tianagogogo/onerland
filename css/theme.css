@@ -9306,3 +9306,225 @@ body.feature-modal-open { overflow: hidden; }
   .almanac-info-grid, .almanac-yiji-grid { grid-template-columns: 1fr; }
   .almanac-tab { min-width: 96px; font-size: 10.5px; padding: 8px; }
 }
+
+/* ================= 🔮 ONER 答案之书 & 灵感签筒 ================= */
+.oracle-dialog {
+  width: min(96vw, 620px);
+  perspective: 1200px;
+}
+.oracle-tabs { justify-content: center; }
+.oracle-tabs .almanac-tab { flex: 1 1 50%; text-align: center; }
+.oracle-body { min-height: 360px; }
+.oracle-draw-card {
+  position: relative;
+  overflow: hidden;
+  min-height: 360px;
+}
+.oracle-prompt {
+  margin: 18px auto 0;
+  max-width: 430px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #64748b;
+}
+.oracle-book-visual {
+  position: relative;
+  width: 150px;
+  height: 190px;
+  margin: 22px auto 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px 20px 20px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background:
+    linear-gradient(90deg, rgba(148, 163, 184, 0.22) 0 6px, transparent 6px),
+    radial-gradient(circle at 50% 0%, rgba(221, 5, 20, 0.14), transparent 52%),
+    linear-gradient(145deg, #ffffff, #e9edf3);
+  box-shadow: 8px 10px 24px rgba(15, 23, 42, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+  transform: rotate(-4deg);
+}
+.oracle-book-visual::after {
+  content: '✦';
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  color: rgba(221, 5, 20, 0.45);
+  font-size: 18px;
+}
+.oracle-book-visual span {
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: #94a3b8;
+  font-weight: 800;
+}
+.oracle-book-visual strong {
+  font-size: 21px;
+  color: #1e293b;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.oracle-primary-btn,
+.oracle-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.oracle-primary-btn {
+  color: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  box-shadow: 0 7px 18px rgba(15, 23, 42, 0.22);
+}
+.oracle-primary-btn:hover { transform: translateY(-1px); }
+.oracle-ghost-btn {
+  color: #475569;
+  border: 1px solid #dbe3ec;
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
+  box-shadow: 0 3px 9px rgba(15, 23, 42, 0.07), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+.oracle-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+.oracle-answer-card {
+  animation: oracleFlipIn 0.58s cubic-bezier(0.22, 0.75, 0.25, 1) both;
+  transform-style: preserve-3d;
+}
+.oracle-answer-text { margin-top: 24px; }
+@keyframes oracleFlipIn {
+  0% { opacity: 0; transform: rotateY(-92deg) scale(0.96); }
+  55% { opacity: 1; transform: rotateY(8deg) scale(1.01); }
+  100% { opacity: 1; transform: rotateY(0deg) scale(1); }
+}
+.oracle-tube {
+  position: relative;
+  width: 104px;
+  height: 150px;
+  margin: 20px auto 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 16px;
+  border-radius: 14px 14px 20px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(145deg, #ffffff, #e5eaf1);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.98), 0 10px 22px rgba(15, 23, 42, 0.13);
+  transform-origin: 50% 100%;
+  animation: oracleTubeSway 2.4s ease-in-out infinite;
+}
+.oracle-tube span {
+  width: 44px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: #9f1239;
+  font-size: 20px;
+  font-weight: 900;
+  background: linear-gradient(145deg, #fff7fa, #fce7f3);
+  border: 1px solid rgba(244, 114, 182, 0.36);
+  box-shadow: 0 4px 10px rgba(159, 18, 57, 0.1);
+}
+.oracle-tube i {
+  position: absolute;
+  color: rgba(221, 5, 20, 0.48);
+  font-style: normal;
+  animation: oracleStar 2.2s ease-in-out infinite;
+}
+.oracle-tube i:nth-of-type(1) { top: 22px; left: 16px; animation-delay: 0.2s; }
+.oracle-tube i:nth-of-type(2) { top: 54px; right: 14px; animation-delay: 0.8s; }
+.oracle-tube i:nth-of-type(3) { bottom: 24px; left: 28px; animation-delay: 1.4s; }
+@keyframes oracleTubeSway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes oracleStar {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.oracle-lot-card { animation: oracleLotIn 0.45s ease both; }
+@keyframes oracleLotIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.oracle-lot-rank {
+  display: inline-flex;
+  align-self: center;
+  padding: 7px 18px;
+  border-radius: 999px;
+  color: #9f1239;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: linear-gradient(145deg, #fff7fa, #fce7f3);
+  border: 1px solid rgba(244, 114, 182, 0.34);
+  box-shadow: 0 5px 14px rgba(159, 18, 57, 0.1);
+}
+.oracle-lot-verse {
+  font-size: 19px !important;
+  color: #1e293b !important;
+  font-weight: 900 !important;
+}
+.oracle-lot-tips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 430px;
+  margin: 20px auto 0;
+}
+.oracle-lot-tips > div {
+  padding: 10px;
+  border-radius: 12px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid #e2e8f0;
+}
+.oracle-lot-tips span {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 900;
+}
+.oracle-lot-tips > div:first-child span { color: #166534; background: #dcfce7; }
+.oracle-lot-tips > div:last-child span { color: #9f1239; background: #ffe4e6; }
+.oracle-lot-tips strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #475569;
+}
+.oracle-song {
+  margin-top: 13px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  font-size: 11px;
+  color: #475569;
+  background: rgba(241, 245, 249, 0.82);
+  border: 1px solid #e2e8f0;
+}
+.oracle-song strong { color: #0f172a; }
+@media (max-width: 640px) {
+  .oracle-body { min-height: 340px; }
+  .oracle-draw-card { min-height: 340px; padding: 20px 14px; }
+  .oracle-lot-tips { grid-template-columns: 1fr; }
+}
