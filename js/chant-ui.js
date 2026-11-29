@@ -2042,7 +2042,7 @@ function renderChantDetail(song) {
       <p class="chant-level-hint" id="chant-rating-hint">${travelEsc(chantRatingHintHtml(song))}</p>
       <p class="chant-level-hint chant-community-hint" id="chant-rating-community">${travelEsc(chantCommunityLineHtml(song))}</p>
       ${chantPracticeBarHtml(song)}
-      <div class="chant-detail-legend">红色加粗文字为需要应援部分（成员名字显示个人应援色）</div>
+      <div class="chant-detail-legend">红色加粗文字为需要应援部分</div>
       <div class="chant-lyrics">${chantLinesHtml(song)}</div>
       <div class="chant-detail-actions">
         <button type="button" class="chant-action-btn" onclick="copyChantLyrics('${safeId}')">📋 复制本首应援词</button>
@@ -3481,7 +3481,7 @@ function chantPaintChantImagePage(song, pageBlocks, pageIndex, pageCount, layout
   ctx.fillText(chantAlbumMetaText(song), padX, metaY);
 
   ctx.font = legendFont;
-  const legendText = '红色加粗文字为需要应援部分（成员名字显示个人应援色）';
+  const legendText = '红色加粗文字为需要应援部分';
   const legendW = Math.min(ctx.measureText(legendText).width + 24, innerW);
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#e2e8f0';
@@ -3720,7 +3720,7 @@ function buildChantPrintRoot(song) {
       <h1 class="chant-print-title">${travelEsc(song.title)}</h1>
       <p class="chant-print-meta">${travelEsc(chantAlbumMetaText(song))}</p>
     </div>
-    <div class="chant-print-legend">红色加粗文字为需要应援部分（成员名字显示个人应援色）</div>
+    <div class="chant-print-legend">红色加粗文字为需要应援部分</div>
     <div class="chant-print-lines">${song.lines.map(chantPrintLineHtml).join('')}</div>
     <div class="chant-print-foot">ONERLAND · ONER时光典藏纪念册 · 本页仅供线下应援学习使用</div>
   `;
