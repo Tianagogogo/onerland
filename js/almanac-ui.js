@@ -215,7 +215,60 @@ function almanacClash(dayGanzhi) {
 function almanacDayNumber(date) {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
 }
+function almanacOfficialData(date) {
+  const root = typeof window !== 'undefined' ? window : globalThis;
+  if (!root.Solar || typeof root.Solar.fromYmd !== 'function') return null;
+  try {
+    const solar = root.Solar.fromYmd(date.getFullYear(), date.getMonth() + 1, date.getDate());
+    const lunar = solar.getLunar();
+    const festivals = [];
+    [lunar.getFestivals(), lunar.getOtherFestivals(), solar.getFestivals()].forEach(list => {
+      (list || []).forEach(name => { if (name && !festivals.includes(name)) festivals.push(name); });
+    });
+    const chongDesc = lunar.getDayChongDesc() || '';
+    const chongMatch = chongDesc.match(/([\u4e00-\u9fa5])$/);
+    const chong = chongMatch ? chongMatch[1] : (lunar.getDayChongShengXiao() || '');
+    const sha = lunar.getDaySha() || '';
+    const monthName = `${lunar.getMonthInChinese()}月`;
+    return {
+      date,
+      dateKey: almanacKeyOf(date),
+      weekday: ALMANAC_WEEKDAYS[date.getDay()],
+      official: true,
+      lunar: {
+        year: lunar.getYear(),
+        yearName: lunar.getYearInGanZhi(),
+        zodiac: lunar.getYearShengXiao(),
+        month: lunar.getMonth(),
+        monthName,
+        day: lunar.getDay(),
+        dayName: lunar.getDayInChinese(),
+        text: `${monthName}${lunar.getDayInChinese()}`
+      },
+      term: lunar.getJieQi() || '',
+      festivals,
+      dayGanzhi: lunar.getDayInGanZhi(),
+      monthGanzhi: lunar.getMonthInGanZhi(),
+      yearGanzhi: lunar.getYearInGanZhi(),
+      zodiac: lunar.getYearShengXiao(),
+      nayin: lunar.getDayNaYin(),
+      buildName: lunar.getZhiXing(),
+      yi: lunar.getDayYi() || [],
+      ji: lunar.getDayJi() || [],
+      wealth: lunar.getDayPositionCaiDesc(),
+      joy: lunar.getDayPositionXiDesc(),
+      fortune: lunar.getDayPositionFuDesc(),
+      clash: `冲${chong} 煞${sha}`,
+      chongDesc,
+      pengzu: [lunar.getPengZuGan(), lunar.getPengZuZhi()].filter(Boolean).join(' · ')
+    };
+  } catch (e) {
+    return null;
+  }
+}
 function almanacBuildData(date) {
+  const official = almanacOfficialData(date);
+  if (official) return official;
   const lunar = almanacLunarInfo(date);
   const dayGanzhi = almanacDayGanzhi(date);
   const dayIndex = ((almanacDayNumber(date) % 60) + 60) % 60;
@@ -229,6 +282,8 @@ function almanacBuildData(date) {
     weekday: ALMANAC_WEEKDAYS[date.getDay()],
     lunar,
     term: almanacSolarTermOn(date),
+    festivals: [],
+    official: false,
     dayGanzhi,
     monthGanzhi: monthInfo.ganzhi,
     yearGanzhi: lunar.yearName || almanacGanzhiFromIndex(lunar.year - 4),
@@ -240,19 +295,21 @@ function almanacBuildData(date) {
     wealth: ALMANAC_FORTUNE_DIRECTIONS.wealth[stem] || '正南',
     joy: ALMANAC_FORTUNE_DIRECTIONS.joy[stem] || '东南',
     fortune: ALMANAC_FORTUNE_DIRECTIONS.fortune[stem] || '正东',
-    clash: almanacClash(dayGanzhi)
+    clash: almanacClash(dayGanzhi),
+    pengzu: ''
   };
 }
 function almanacCopyText(data) {
   return [
     `📅 ${data.date.getFullYear()}年${data.date.getMonth() + 1}月${data.date.getDate()}日 ${data.weekday}`,
-    `农历：${data.yearGanzhi}年（${data.zodiac}） ${data.lunar.text}${data.term ? ` · ${data.term}` : ''}`,
+    `农历：${data.yearGanzhi}年（${data.zodiac}） ${data.lunar.text}${data.term ? ` · ${data.term}` : ''}${data.festivals && data.festivals.length ? ` · ${data.festivals.join('、')}` : ''}`,
     `干支：${data.yearGanzhi}年 ${data.monthGanzhi}月 ${data.dayGanzhi}日`,
     `纳音：${data.nayin}`,
     `宜：${data.yi.join('、')}`,
     `忌：${data.ji.join('、')}`,
     `吉神方位：财神 ${data.wealth} · 喜神 ${data.joy} · 福神 ${data.fortune}`,
-    `今日冲煞：${data.clash}`
+    `今日冲煞：${data.clash}`,
+    ...(data.pengzu ? [`彭祖百忌：${data.pengzu}`] : [])
   ].join('\n');
 }
 function almanacTabButton(tab, label) {
@@ -284,25 +341,31 @@ function renderAlmanacCalendar() {
       <button type="button" class="almanac-nav-btn" onclick="almanacShift(-1)">‹ 前一天</button>
       <button type="button" class="almanac-nav-btn is-today" onclick="almanacToday()">今天</button>
       <button type="button" class="almanac-nav-btn" onclick="almanacShift(1)">后一天 ›</button>
+      <input type="date" class="almanac-date-input" aria-label="选择黄历日期" min="1900-01-01" max="2100-12-31" value="${data.dateKey}" onchange="almanacPickDate(this.value)">
     </div>
     <div class="almanac-head">
       <div class="almanac-solar-date">${data.date.getFullYear()}年${data.date.getMonth() + 1}月${data.date.getDate()}日</div>
       <div class="almanac-weekday">${data.weekday}</div>
       <div class="almanac-lunar-date">农历 ${almanacEscape(data.yearGanzhi)}年（${almanacEscape(data.zodiac)}）${almanacEscape(data.lunar.text)}</div>
       <div class="almanac-ganzhi">${almanacEscape(data.yearGanzhi)}年 · ${almanacEscape(data.monthGanzhi)}月 · ${almanacEscape(data.dayGanzhi)}日</div>
-      ${data.term ? `<div class="almanac-term-pill">🌿 今日节气 · ${almanacEscape(data.term)}</div>` : ''}
+      <div class="almanac-badges">
+        ${data.term ? `<div class="almanac-term-pill">🌿 今日节气 · ${almanacEscape(data.term)}</div>` : ''}
+        ${data.festivals && data.festivals.length ? data.festivals.map(name => `<div class="almanac-festival-pill">🏮 ${almanacEscape(name)}</div>`).join('') : ''}
+      </div>
     </div>
     <div class="almanac-info-grid">
       <div><span>日五行纳音</span><strong>${almanacEscape(data.nayin)}</strong></div>
       <div><span>建除十二神</span><strong>${almanacEscape(data.buildName)}日</strong></div>
       <div><span>今日冲煞</span><strong>${almanacEscape(data.clash)}</strong></div>
       <div><span>吉神方位</span><strong>财神 ${almanacEscape(data.wealth)} · 喜神 ${almanacEscape(data.joy)} · 福神 ${almanacEscape(data.fortune)}</strong></div>
+      ${data.pengzu ? `<div class="is-wide"><span>彭祖百忌</span><strong>${almanacEscape(data.pengzu)}</strong></div>` : ''}
     </div>
     <div class="almanac-yiji-grid">
       <div class="almanac-yiji-card is-yi"><div class="almanac-yiji-title">宜</div><div class="almanac-yiji-tags">${data.yi.map(v => `<span>${almanacEscape(v)}</span>`).join('')}</div></div>
       <div class="almanac-yiji-card is-ji"><div class="almanac-yiji-title">忌</div><div class="almanac-yiji-tags">${data.ji.map(v => `<span>${almanacEscape(v)}</span>`).join('')}</div></div>
     </div>
     <button type="button" class="almanac-copy-btn" onclick="copyAlmanacToday()">📋 复制今日黄历</button>
+    <div class="almanac-source-note">${data.official ? '权威历法数据 · lunar-javascript' : '离线兼容历法 · 本地降级'}</div>
   </div>`;
 }
 function renderAlmanacBody() {
@@ -350,6 +413,11 @@ function almanacShift(days) {
 function almanacToday() {
   almanacSetDate(new Date());
 }
+function almanacPickDate(value) {
+  const parts = String(value || '').split('-').map(Number);
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return;
+  almanacSetDate(new Date(parts[0], parts[1] - 1, parts[2], 12));
+}
 async function copyAlmanacToday() {
   const text = almanacCopyText(almanacBuildData(almanacState.date));
   try {
@@ -377,4 +445,5 @@ window.closeAlmanacModal = closeAlmanacModal;
 window.switchAlmanacTab = switchAlmanacTab;
 window.almanacShift = almanacShift;
 window.almanacToday = almanacToday;
+window.almanacPickDate = almanacPickDate;
 window.copyAlmanacToday = copyAlmanacToday;
