@@ -156,6 +156,11 @@ const CHECKIN_MEMBERS = ['ONER全员', '岳岳', '木子洋', '灵超'];
 const CHECKIN_CATEGORIES = ['🍜 餐厅美食', '☕ 咖啡甜品', '📸 拍照地标'];
 const CHECKIN_PAGE_SIZE_LIMIT = 60;
 const CHECKIN_SPOTS_CACHE_PREFIX = 'checkin:spots:';
+const CHECKIN_BASE_FLAVORS = ['🔥 闭眼冲', '👍 值得打卡', '🌶️ 偏辣重口', '🍬 偏甜清爽', '😐 中规中矩'];
+const CHECKIN_FLAVOR_MARK_RE = /\s*\[\[fav:([^\]]*)\]\]\s*/;
+const CHECKIN_FLAVOR_LOCAL_KEY = 'onerland_checkin_flavor_votes_v1';
+const checkinFlavorCache = new Map();
+const checkinFlavorOptions = new Map();
 
 const checkinState = {
   city: '',
@@ -169,6 +174,7 @@ const checkinState = {
   members: ['ONER全员'],
   proofData: '',
   proofKb: 0,
+  flavorText: '',
   pendingOpen: false,
   memberFilter: 'ONER全员',
   adminKeyStale: false,
@@ -349,8 +355,13 @@ function toggleCheckinForm() {
     checkinState.category = CHECKIN_CATEGORIES[0];
     checkinState.proofData = '';
     checkinState.proofKb = 0;
+    checkinState.flavorText = '';
   }
   renderCheckinSection();
+}
+
+function updateCheckinFlavorDraft(value) {
+  checkinState.flavorText = String(value || '').slice(0, 60);
 }
 
 function setCheckinCategory(category) {
@@ -501,6 +512,7 @@ async function submitCheckinSpot() {
   const cityEl = document.getElementById('ci-city');
   const nameEl = document.getElementById('ci-name');
   const noteEl = document.getElementById('ci-note');
+  const flavorEl = document.getElementById('ci-flavors');
   const linkEl = document.getElementById('ci-link');
   const city = String((cityEl && cityEl.value) || checkinState.city || '').trim();
   const name = String((nameEl && nameEl.value) || '').trim();
@@ -513,6 +525,10 @@ async function submitCheckinSpot() {
   if (!name) return toastError('请填写餐厅 / 地标名称');
   if (name.length > 30) return toastError('名称请控制在 30 字以内');
   if (note.length > 60) return toastError('备注请控制在 60 字以内');
+  const flavors = checkinCategorySupportsFlavors(checkinState.category)
+    ? checkinCleanFlavorTokens(flavorEl ? flavorEl.value : checkinState.flavorText)
+    : [];
+  const notePayload = [note, flavors.length ? `[[fav:${flavors.join('|')}]]` : ''].filter(Boolean).join(' ');
   let proof = checkinState.proofData;
   if (!proof && isAdmin && link) {
     if (!checkinProofIsLink(link)) return toastError('出处链接格式不正确，请填写有效网址');
@@ -530,7 +546,7 @@ async function submitCheckinSpot() {
         p_members: checkinState.members,
         p_category: checkinState.category,
         p_spot_name: name,
-        p_note: note,
+        p_note: notePayload,
         p_proof_data: proof,
         p_device_id: deviceId
       });
@@ -541,7 +557,7 @@ async function submitCheckinSpot() {
         p_members: checkinState.members,
         p_category: checkinState.category,
         p_spot_name: name,
-        p_note: note,
+        p_note: notePayload,
         p_proof_data: proof,
         p_device_id: deviceId
       });
@@ -552,6 +568,7 @@ async function submitCheckinSpot() {
     checkinState.proofKb = 0;
     checkinState.members = ['ONER全员'];
     checkinState.category = CHECKIN_CATEGORIES[0];
+    checkinState.flavorText = '';
     await loadCheckinSpots(city, true);
   } catch (e) {
     const msg = String(e && e.message || '');
@@ -639,6 +656,169 @@ function checkinShopSearchKeyword(city, shopName) {
   return `${c} ${name}`;
 }
 
+function checkinCategorySupportsFlavors(category) {
+  return /^🍜|^☕/.test(String(category || '').trim());
+}
+
+function checkinCleanFlavorTokens(raw) {
+  return String(raw || '')
+    .split(/[,，、|\n]/)
+    .map(v => v.replace(/[\r\n\t]/g, ' ').replace(/['"<>]/g, '').trim())
+    .filter(Boolean)
+    .map(v => v.slice(0, 12))
+    .filter((v, i, arr) => arr.indexOf(v) === i)
+    .slice(0, 3);
+}
+
+function checkinFlavorsFromSpot(sp) {
+  const custom = [];
+  const rawList = Array.isArray(sp && sp.flavor_tags) ? sp.flavor_tags : (Array.isArray(sp && sp.flavors) ? sp.flavors : []);
+  rawList.forEach(v => custom.push(...checkinCleanFlavorTokens(v)));
+  const note = String((sp && sp.note) || '');
+  const marker = note.match(CHECKIN_FLAVOR_MARK_RE);
+  if (marker && marker[1]) custom.push(...checkinCleanFlavorTokens(marker[1]));
+  return CHECKIN_BASE_FLAVORS.concat(custom.filter(v => !CHECKIN_BASE_FLAVORS.includes(v)));
+}
+
+function checkinNoteText(sp) {
+  return String((sp && sp.note) || '').replace(CHECKIN_FLAVOR_MARK_RE, ' ').trim();
+}
+
+function checkinFlavorLocalMap() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHECKIN_FLAVOR_LOCAL_KEY) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch (e) { return {}; }
+}
+
+function checkinFlavorLocalState(spotId) {
+  const entry = checkinFlavorLocalMap()[String(spotId)] || {};
+  return {
+    counts: entry.counts && typeof entry.counts === 'object' ? entry.counts : {},
+    myTags: Array.isArray(entry.myTags) ? entry.myTags : []
+  };
+}
+
+function checkinFlavorStats(spotId) {
+  const cached = checkinFlavorCache.get(String(spotId));
+  if (cached) return cached;
+  return checkinFlavorLocalState(spotId);
+}
+
+function checkinFlavorBlockInner(spotId, flavors) {
+  const stats = checkinFlavorStats(spotId);
+  const counts = stats.counts || {};
+  const myTags = Array.isArray(stats.myTags) ? stats.myTags : [];
+  const total = flavors.reduce((sum, f) => sum + Math.max(0, Number(counts[f] || 0)), 0);
+  const safeId = String(spotId).replace(/['"<>]/g, '');
+  return `
+    <div class="checkin-flavor-title"><span>🍽️ 同款口味投票</span><span>点选，再点取消 · 同一设备限 1 票</span></div>
+    <div class="checkin-flavor-list">
+      ${flavors.map(flavor => {
+        const count = Math.max(0, Number(counts[flavor] || 0));
+        const pct = total ? Math.round(count / total * 100) : 0;
+        const active = myTags.includes(flavor);
+        const safeFlavor = String(flavor).replace(/['"<>]/g, '');
+        return `<button type="button" class="checkin-flavor-pill ${active ? 'is-active' : ''}" aria-pressed="${active}" onclick="toggleCheckinFlavorVote('${safeId}','${safeFlavor}')">
+          <span>${travelEsc(flavor)}</span><b>${count}</b><i style="--flavor-pct:${pct}%"></i>
+        </button>`;
+      }).join('')}
+    </div>`;
+}
+
+function checkinFlavorBlockHtml(spotId, flavors) {
+  checkinFlavorOptions.set(String(spotId), flavors);
+  return `<div class="checkin-flavor-block" data-checkin-flavor-block="${travelEsc(spotId)}">${checkinFlavorBlockInner(spotId, flavors)}</div>`;
+}
+
+async function hydrateCheckinFlavors(root) {
+  if (!root) return;
+  const blocks = Array.from(root.querySelectorAll('[data-checkin-flavor-block]'));
+  await Promise.all(blocks.map(async block => {
+    const spotId = String(block.dataset.checkinFlavorBlock || '');
+    const flavors = checkinFlavorOptions.get(spotId);
+    if (!spotId || !flavors) return;
+    if (typeof securityRpc !== 'function' || typeof getDeviceSignature !== 'function') return;
+    try {
+      const data = await securityRpc('get_security_votes', {
+        p_show_id: `checkin-flavor:${spotId}`,
+        p_hw_hash: getDeviceSignature(),
+        p_venue: ''
+      });
+      const raw = data && (data.counts || data.tags) || {};
+      const counts = {};
+      Object.keys(raw).forEach(k => { counts[k] = Math.max(0, Number(raw[k] || 0)); });
+      const myTags = Array.isArray(data && data.my_tags) ? data.my_tags.map(String) : [];
+      checkinFlavorCache.set(spotId, { counts, myTags });
+      if (block.isConnected) block.innerHTML = checkinFlavorBlockInner(spotId, flavors);
+    } catch (e) { /* 保持本机轻量投票状态 */ }
+  }));
+}
+
+function refreshCheckinFlavorBlock(spotId) {
+  const box = document.getElementById('checkin-spots-box');
+  if (!box) return;
+  const block = Array.from(box.querySelectorAll('[data-checkin-flavor-block]'))
+    .find(el => String(el.dataset.checkinFlavorBlock || '') === String(spotId));
+  const flavors = checkinFlavorOptions.get(String(spotId));
+  if (block && flavors) block.innerHTML = checkinFlavorBlockInner(spotId, flavors);
+}
+
+async function toggleCheckinFlavorVote(spotId, flavor) {
+  const id = String(spotId || '');
+  const label = String(flavor || '').replace(/['"<>]/g, '').trim();
+  if (!id || !label) return;
+  const current = checkinFlavorStats(id);
+  const previous = Array.isArray(current.myTags) ? current.myTags.slice() : [];
+  const active = previous.includes(label);
+  const removed = active ? [label] : previous.filter(v => v !== label);
+  const myTags = active ? [] : [label];
+  const counts = Object.assign({}, current.counts || {});
+  removed.forEach(tag => { counts[tag] = Math.max(0, Number(counts[tag] || 0) - 1); });
+  if (!active) counts[label] = Math.max(0, Number(counts[label] || 0) + 1);
+  checkinFlavorCache.set(id, { counts, myTags });
+  try {
+    const map = checkinFlavorLocalMap();
+    map[id] = { counts, myTags };
+    localStorage.setItem(CHECKIN_FLAVOR_LOCAL_KEY, JSON.stringify(map));
+  } catch (e) { /* ignore */ }
+  refreshCheckinFlavorBlock(id);
+  if (typeof securityRpc !== 'function' || typeof getDeviceSignature !== 'function') return;
+  try {
+    for (const tag of removed) {
+      await securityRpc('submit_security_vote', {
+        p_show_id: `checkin-flavor:${id}`,
+        p_tag: tag,
+        p_hw_hash: getDeviceSignature(),
+        p_venue: ''
+      });
+    }
+    if (!active) {
+      await securityRpc('submit_security_vote', {
+        p_show_id: `checkin-flavor:${id}`,
+        p_tag: label,
+        p_hw_hash: getDeviceSignature(),
+        p_venue: ''
+      });
+    }
+    const data = await securityRpc('get_security_votes', {
+      p_show_id: `checkin-flavor:${id}`,
+      p_hw_hash: getDeviceSignature(),
+      p_venue: ''
+    });
+    const raw = data && (data.counts || data.tags) || null;
+    if (raw) {
+      const serverCounts = {};
+      Object.keys(raw).forEach(k => { serverCounts[k] = Math.max(0, Number(raw[k] || 0)); });
+      const serverMy = Array.isArray(data.my_tags) ? data.my_tags.map(String) : myTags;
+      checkinFlavorCache.set(id, { counts: serverCounts, myTags: serverMy });
+      refreshCheckinFlavorBlock(id);
+    }
+  } catch (e) {
+    if (typeof showToast === 'function') showToast('本机已记录这一票；云端同步稍后重试');
+  }
+}
+
 function checkinRowsHtml(list, adminSide, city) {
   if (!list.length) return '';
   return list.map(sp => {
@@ -647,6 +827,10 @@ function checkinRowsHtml(list, adminSide, city) {
     const members = checkinMembersText(sp.members);
     const cleanShopName = cleanCheckinShopName(sp);
     const shopKeyword = checkinShopSearchKeyword(city, cleanShopName);
+    const noteText = checkinNoteText(sp);
+    const flavorHtml = (sp.category && checkinCategorySupportsFlavors(sp.category))
+      ? checkinFlavorBlockHtml(sp.id, checkinFlavorsFromSpot(sp))
+      : '';
     const dianpingUrl = `https://m.dianping.com/shoplist/search?keyword=${encodeURIComponent(shopKeyword)}`;
     const amapUrl = `https://uri.amap.com/search?keyword=${encodeURIComponent(shopKeyword)}&amp;city=${encodeURIComponent(String(city || '').trim())}&amp;src=onerland&amp;callnative=1`;
     const actionButtons = [
@@ -664,7 +848,8 @@ function checkinRowsHtml(list, adminSide, city) {
           <span class="checkin-tag is-member">${travelEsc(members)}</span>
           <span class="checkin-tag">${travelEsc(sp.category || '🍜 餐厅美食')}</span>
         </div>
-        ${sp.note ? `<div class="checkin-note">${travelEsc(sp.note)}</div>` : ''}
+        ${noteText ? `<div class="checkin-note">${travelEsc(noteText)}</div>` : ''}
+        ${flavorHtml}
         ${actionButtons ? `<div class="checkin-card-actions">${actionButtons}</div>` : ''}
       </div>`;
   }).join('');
@@ -694,6 +879,7 @@ function buildCheckinFormHtml(isAdmin, city) {
         <div class="checkin-chip-row">${cats}</div>
       </div>
       <input id="ci-note" class="checkin-input" type="text" maxlength="60" placeholder="备注说明（选填，60 字内，如：必点菜 / 拍照机位）" />
+      ${checkinCategorySupportsFlavors(checkinState.category) ? `<input id="ci-flavors" class="checkin-input" type="text" maxlength="60" value="${travelEsc(checkinState.flavorText)}" oninput="updateCheckinFlavorDraft(this.value)" placeholder="推荐口味/单品投票项（选填，用逗号分隔，如：牛油微辣, 现炸酥肉）" />` : ''}
       <div class="checkin-proof-box">
         <label class="checkin-upload-btn">
           📷 上传同款出处截图（自动压缩）
@@ -763,7 +949,7 @@ function renderCheckinSection() {
                     <span class="checkin-tag">${travelEsc(sp.city || '')}</span>
                     <span class="checkin-tag">${travelEsc(sp.category || '')}</span>
                   </div>
-                  ${sp.note ? `<div class="checkin-note">${travelEsc(sp.note)}</div>` : ''}
+                  ${checkinNoteText(sp) ? `<div class="checkin-note">${travelEsc(checkinNoteText(sp))}</div>` : ''}
                   ${checkinProofIsImage(String(sp.proof_data || '')) ? `<img src="${sp.proof_data}" class="checkin-proof-thumb" alt="待审核截图" onclick="openCheckinProof('${travelEsc(sp.id)}')" />` : ''}
                 </div>
                 <div class="checkin-side">
@@ -775,6 +961,7 @@ function renderCheckinSection() {
           : `<div class="checkin-empty">暂无待审核投稿</div>`) : ''}
       </div>` : ''}
   `;
+  void hydrateCheckinFlavors(box);
 }
 
 // 🍜 同款打卡独立弹窗：顶部三张官方/站外入口卡
@@ -1607,3 +1794,5 @@ window.retryCheckinAdminKey = retryCheckinAdminKey;
 window.loadCheckinPending = loadCheckinPending;
 window.refreshCheckinAdminState = refreshCheckinAdminState;
 window.getCheckinAdminKey = getCheckinAdminKey;
+window.toggleCheckinFlavorVote = toggleCheckinFlavorVote;
+window.updateCheckinFlavorDraft = updateCheckinFlavorDraft;

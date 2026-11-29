@@ -8811,3 +8811,90 @@ body.feature-modal-open { overflow: hidden; }
   color: #5b6777 !important;
   letter-spacing: normal !important;
 }
+
+/* ================= 🍽️ 同款口味投票：预设 + 审核心自定义 ================= */
+.checkin-flavor-block {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed #dbe3ec;
+}
+.checkin-flavor-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.checkin-flavor-title > span:last-child {
+  color: #94a3b8;
+  font-weight: 500;
+  text-align: right;
+}
+.checkin-flavor-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.checkin-flavor-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 9px;
+  overflow: hidden;
+  border: 1px solid #dbe3ec;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #ffffff, #eef3f8);
+  color: #475569;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.checkin-flavor-pill > span,
+.checkin-flavor-pill > b {
+  position: relative;
+  z-index: 1;
+}
+.checkin-flavor-pill > b {
+  color: #94a3b8;
+  font-size: 9px;
+  font-weight: 700;
+}
+.checkin-flavor-pill > i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--flavor-pct, 0%);
+  height: 2px;
+  background: linear-gradient(90deg, #fecdd3, #be123c);
+  opacity: 0.65;
+  transition: width 0.24s ease;
+}
+.checkin-flavor-pill.is-active {
+  border-color: #fecdd3;
+  background: linear-gradient(145deg, #fff, #fff1f2);
+  color: #9f1239;
+}
+.checkin-flavor-pill.is-active > b {
+  color: #be123c;
+}
+.checkin-flavor-pill:hover {
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+.checkin-flavor-pill.is-active:hover {
+  border-color: #fda4af;
+  color: #881337;
+}
