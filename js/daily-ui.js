@@ -29,6 +29,12 @@ const ONER_DAILY_CHANNELS = [
   { key: 'aner', label: 'Aner专题', value: 'Aner专题', aliases: ['Aner专题', 'ANER专题', 'Aner 专题', '团体团综', '团综', 'Aner', 'aner'] }
 ];
 
+const ONER_MEDIA_CATEGORY_OPTIONS = Object.freeze(
+  ONER_DAILY_CHANNELS
+    .filter(channel => channel.key !== 'all')
+    .map(channel => ({ key: channel.key, label: channel.label, value: channel.value }))
+);
+
 function dailyCategoryKey(category) {
   const text = String(category || '').trim();
   if (!text) return 'daily';
@@ -51,6 +57,7 @@ const dailyState = {
   notesOnly: false,
   noteEditId: '',
   selected: new Set(),
+  batchCategory: 'ONER小日常',
   channel: 'all',
   tagFilter: '',
   tagOpenId: '',
@@ -716,8 +723,8 @@ function renderOnerDaily() {
       <button type="button" id="daily-select-all" class="tour-action-btn tour-action-btn--mini" onclick="selectAllOnerDailyRows()">☑️ 全选当前列表</button>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="clearOnerDailySelection()">取消全选</button>
       <span id="daily-selected-count" class="text-[11px] font-semibold text-slate-600">已选 ${dailyState.selected.size} 条</span>
-      <select id="daily-batch-category" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px]">
-        ${ONER_DAILY_CHANNELS.filter(channel => channel.key !== 'all').map(channel => `<option value="${dailyEsc(channel.value)}">${dailyEsc(channel.label)}</option>`).join('')}
+      <select id="daily-batch-category" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px]" onchange="setOnerDailyBatchCategory(this.value)">
+        ${ONER_MEDIA_CATEGORY_OPTIONS.map(channel => `<option value="${dailyEsc(channel.value)}"${dailyState.batchCategory === channel.value ? ' selected' : ''}>${dailyEsc(channel.label)}</option>`).join('')}
       </select>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="moveSelectedOnerDailyCategory()">📂 批量移动到分类</button>
       <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteSelectedOnerDailyRows()">🗑️ 批量删除选中</button>
@@ -835,20 +842,32 @@ function clearOnerDailySelection() {
   renderOnerDaily();
 }
 
+function setOnerDailyBatchCategory(value) {
+  const next = String(value || '').trim();
+  if (ONER_MEDIA_CATEGORY_OPTIONS.some(item => item.value === next)) dailyState.batchCategory = next;
+}
+
+function mediaCategoryLabel(value) {
+  const matched = ONER_MEDIA_CATEGORY_OPTIONS.find(item => item.value === String(value || '').trim());
+  return matched ? matched.label : String(value || '').trim();
+}
+
 async function moveSelectedOnerDailyCategory() {
   if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
   const ids = Array.from(dailyState.selected);
   if (!ids.length) return alert('请先勾选要移动的物料');
   const select = document.getElementById('daily-batch-category');
-  const category = String(select ? select.value : '').trim();
-  if (!category) return alert('请选择目标分类');
-  if (!confirm(`确认把选中的 ${ids.length} 条物料移动到「${category}」？`)) return;
-  dailySetImportStatus(`正在移动 ${ids.length} 条到「${category}」…`);
+  const category = String(select ? select.value : dailyState.batchCategory).trim();
+  if (!ONER_MEDIA_CATEGORY_OPTIONS.some(item => item.value === category)) return alert('请选择有效的目标分类');
+  dailyState.batchCategory = category;
+  const categoryLabel = mediaCategoryLabel(category);
+  if (!confirm(`确认把选中的 ${ids.length} 条物料移动到「${categoryLabel}」？`)) return;
+  dailySetImportStatus(`正在移动 ${ids.length} 条到「${categoryLabel}」…`);
   try {
     await adminApi('updateOnerDailyCategory', { ids, category });
     dailyState.selected.clear();
     await loadOnerDaily(true);
-    dailySetImportStatus(`已移动 ${ids.length} 条到「${category}」`, 'ok');
+    dailySetImportStatus(`已移动 ${ids.length} 条到「${categoryLabel}」`, 'ok');
   } catch (e) {
     dailySetImportStatus(`批量移动失败：${e && e.message ? e.message : '未知错误'}`, 'error');
   }
@@ -872,6 +891,7 @@ async function deleteSelectedOnerDailyRows() {
 window.toggleOnerDailySelection = toggleOnerDailySelection;
 window.selectAllOnerDailyRows = selectAllOnerDailyRows;
 window.clearOnerDailySelection = clearOnerDailySelection;
+window.setOnerDailyBatchCategory = setOnerDailyBatchCategory;
 window.moveSelectedOnerDailyCategory = moveSelectedOnerDailyCategory;
 window.deleteSelectedOnerDailyRows = deleteSelectedOnerDailyRows;
 
