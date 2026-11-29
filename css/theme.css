@@ -7643,3 +7643,41 @@ body.feature-modal-open { overflow: hidden; }
     white-space: nowrap !important;
   }
 }
+
+/* ================= ⏳ 同主题同城市多版本场次：延期轨迹银白微胶囊 ================= */
+.tour-reschedule-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 100%;
+  margin: 3px 0 0;
+  min-width: 0;
+}
+.tour-reschedule-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #475569;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+@media (max-width: 640px) {
+  .tour-reschedule-row { margin-top: 2px; }
+  .tour-reschedule-pill {
+    padding: 3px 7px;
+    font-size: 9.5px;
+    border-radius: 8px;
+  }
+}

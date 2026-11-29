@@ -378,6 +378,46 @@ function editableTourTitleOf(item, editKind) {
   return String(editKind === 'archive' ? (item.city || '') : (item.city || item.title || '')).trim();
 }
 
+function renderAdminMergedTourSiblings(item, editKind) {
+  const box = document.getElementById('adm-merged-records');
+  const list = document.getElementById('adm-merged-record-list');
+  if (!box || !list) return;
+  const siblings = typeof findTourStopSiblings === 'function'
+    ? findTourStopSiblings(item, editKind === 'archive')
+    : [];
+  const esc = value => String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const archiveIds = new Set((AppState.cloudArchives || []).map(row => String(row.cloudId)));
+  const rows = siblings.map(row => {
+    const id = String(row.cloudId == null ? '' : row.cloudId).replace(/[^0-9A-Za-z_-]/g, '');
+    if (!id) return '';
+    const siblingKind = archiveIds.has(id) ? 'archive' : 'ticket';
+    const title = editableTourTitleOf(row, siblingKind) || (siblingKind === 'archive' ? row.title : row.city) || '未命名场次';
+    const date = String((siblingKind === 'archive' ? row.showDate : row.show_date) || '').slice(0, 10);
+    const status = typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(row.status) : (row.status || '');
+    const statusText = status === 'canceled' ? '已取消' : (status === 'postponed' ? '已延期' : '正常');
+    return `<div class="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-white border border-slate-200 text-[11px]">
+      <div class="min-w-0">
+        <div class="font-semibold text-slate-800 truncate">${esc(title)}</div>
+        <div class="text-slate-500">${esc(date || '日期待补')} · ${esc(statusText)}</div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" data-edit-show="${id}" data-edit-kind="${siblingKind}" data-edit-title="${esc(title)}" data-edit-date="${esc(date)}" class="px-2 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium">编辑</button>
+        <button type="button" data-merged-del-id="${id}" onclick="deleteAdminMergedSibling(this)" class="px-2 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 font-medium">删除</button>
+      </div>
+    </div>`;
+  }).filter(Boolean);
+  box.classList.toggle('hidden', !rows.length);
+  list.innerHTML = rows.join('');
+}
+
+function deleteAdminMergedSibling(btn) {
+  const id = btn && btn.dataset ? btn.dataset.mergedDelId : '';
+  if (!id) return;
+  return adminDeleteItem('tickets', id);
+}
+window.deleteAdminMergedSibling = deleteAdminMergedSibling;
+
 function startEditShow(kind, cloudId, fallback) {
   if (!canEditContent()) {
     if (typeof openAdminUnlockModal === 'function') openAdminUnlockModal();
@@ -456,6 +496,7 @@ function startEditShow(kind, cloudId, fallback) {
   const delBtn = document.getElementById('adm-delete-btn');
   if (delBtn) delBtn.classList.remove('hidden');
   document.getElementById('adm-submit-btn').textContent = '💾 保存修改';
+  renderAdminMergedTourSiblings(item, editKind);
 }
 
 function resetAdminForm() {
@@ -473,6 +514,9 @@ function resetAdminForm() {
   });
   const admTitleEl = document.getElementById('adm-title');
   if (admTitleEl && admTitleEl.dataset) delete admTitleEl.dataset.originalTitle;
+  document.getElementById('adm-merged-records')?.classList.add('hidden');
+  const mergedListEl = document.getElementById('adm-merged-record-list');
+  if (mergedListEl) mergedListEl.innerHTML = '';
   document.getElementById('adm-poster-preview')?.classList.add('hidden');
   document.getElementById('adm-seat-preview')?.classList.add('hidden');
   document.getElementById('adm-original-poster-preview')?.classList.add('hidden');

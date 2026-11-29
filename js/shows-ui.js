@@ -40,12 +40,45 @@ function resolveShowSeriesKey(item, isArchive) {
   const label = getShowSeriesLabel(item, isArchive);
   const theme = String(item.theme || '').trim();
   return normalizeSeriesKey(label, theme) ||
-    String(item.seriesKey || '').trim() ||
     normalizeSeriesKey(label, '') ||
-    normalizeSeriesKey(theme, '');
+    String(item.seriesKey || '').trim() ||
+    normalizeSeriesKey('', theme) ||
+    String(theme || '').trim();
 }
 
+function tourReschedulePillHtml(item) {
+  const text = String(item && item.rescheduleHistoryText || '').replace(/[<>]/g, '').trim();
+  if (!text) return '';
+  return `<div class="tour-reschedule-row"><span class="tour-reschedule-pill" title="${text}">${text}</span></div>`;
+}
+
+function tourPosterHistoryButtonHtml(item, title, extraClass) {
+  const versions = (Array.isArray(item && item.posterVersions) ? item.posterVersions : [])
+    .filter(v => v && v.url)
+    .map(v => ({ url: v.url, date: v.date || '', label: v.label || '' }));
+  if (versions.length < 2) return '';
+  const safeTitle = String(title || '').replace(/"/g, '&quot;').replace(/[<>]/g, '');
+  const payload = encodeURIComponent(JSON.stringify(versions));
+  const cls = extraClass || 'tour-action-btn tour-action-btn--mini';
+  return `<button type="button" class="${cls}" data-poster-history="${payload}" data-poster-history-title="${safeTitle}" onclick="event.stopPropagation(); openTourPosterHistory(this)">🖼️ 历次海报 (${versions.length})</button>`;
+}
+
+function openTourPosterHistory(btn) {
+  try {
+    const raw = btn && btn.dataset ? btn.dataset.posterHistory : '';
+    const versions = JSON.parse(decodeURIComponent(raw || ''));
+    const urls = (Array.isArray(versions) ? versions : []).map(v => v && v.url).filter(Boolean);
+    if (!urls.length) return;
+    const title = String(btn.dataset.posterHistoryTitle || '该场演出').trim();
+    if (typeof openLightboxGallery === 'function') openLightboxGallery(urls, 0, `${title} · 历次海报`);
+  } catch (e) {
+    if (typeof showToast === 'function') showToast('历次海报数据异常，请刷新后重试');
+  }
+}
+window.openTourPosterHistory = openTourPosterHistory;
+
 function listAllShowRecords() {
+  if (typeof getMergedShowRecords === 'function') return getMergedShowRecords();
   const records = [];
   const visibleTickets = typeof filterVisibleShowRecords === 'function' ? filterVisibleShowRecords(AppState.cloudTickets) : (AppState.cloudTickets || []);
   const visibleArchives = typeof filterVisibleShowRecords === 'function' ? filterVisibleShowRecords(AppState.cloudArchives) : (AppState.cloudArchives || []);
@@ -1472,18 +1505,31 @@ function openSeriesModal(themeKey) {
     ? isFestivalShow(item)
     : isSameSeries(item, isArchive, themeKey);
 
-  const upcoming = AppState.cloudTickets
-    .filter(item => matchFn(item, false) && !(typeof isShowEnded === 'function' && isShowEnded(item)))
-    .map(u => ({
-      status: '待开演', title: u.city, date: u.show_date, cloudId: u.cloudId, venue: u.venue, posterUrl: u.posterUrl, artist: u.artist
+  const sourceRecords = typeof getMergedShowRecords === 'function'
+    ? getMergedShowRecords()
+    : [
+        ...AppState.cloudTickets.map(item => ({ item, isArchive: false })),
+        ...AppState.cloudArchives.map(item => ({ item, isArchive: true }))
+      ];
+  const ended = item => typeof isShowEnded === 'function' && isShowEnded(item);
+  const upcoming = sourceRecords
+    .filter(({ item, isArchive }) => !isArchive && !ended(item) && matchFn(item, false))
+    .map(({ item: u }) => ({
+      status: '待开演', title: u.city || u.title, date: u.show_date, cloudId: u.cloudId, venue: u.venue,
+      posterUrl: u.posterUrl, posterVersions: u.posterVersions || [], archivePosters: u.archivePosters || [],
+      rescheduleHistoryText: u.rescheduleHistoryText || '', artist: u.artist
     }));
-  const past = getArchiveSourceList().filter(item => matchFn(item, true)).map(p => ({
-    status: '已落幕', title: p.title || p.city, date: p.showDate, showTime: p.showTime, cloudId: p.cloudId, venue: p.venue, posterUrl: p.posterUrl, artist: p.artist
-  }));
+  const past = sourceRecords
+    .filter(({ item, isArchive }) => (isArchive || ended(item)) && matchFn(item, isArchive))
+    .map(({ item: p }) => ({
+      status: '已落幕', title: p.title || p.city, date: p.showDate || p.show_date, showTime: p.showTime,
+      cloudId: p.cloudId, venue: p.venue, posterUrl: p.posterUrl, posterVersions: p.posterVersions || [],
+      archivePosters: p.archivePosters || [], rescheduleHistoryText: p.rescheduleHistoryText || '', artist: p.artist
+    }));
   const stops = [...upcoming, ...past].sort(compareShowChronology);
 
   document.getElementById('series-modal-title').textContent = isAllFest ? '全部音乐节时光纪念册' : `${themeKey} · 系列专题档案`;
-  document.getElementById('series-modal-sub').textContent = `共自动聚合 ${stops.length} 场演出记录（点击海报可查看大图）`;
+  document.getElementById('series-modal-sub').textContent = `共自动聚合 ${stops.length} 场演出记录（同主题同城市多版海报已合并，点击海报可查看大图）`;
   document.getElementById('series-modal-body').innerHTML = `
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
       ${stops.map(s => {
@@ -1506,11 +1552,13 @@ function openSeriesModal(themeKey) {
                   <div class="series-card-top-actions">
                     <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${s.status}</span>
                     <button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${s.date}', '${String(s.venue || '').replace(/['"<>]/g, '')}', '${String(s.artist || 'ONER').replace(/['"<>]/g, '')}')" class="plan-chip footprint-chip ${saved ? 'is-active' : ''}">${saved ? '✓ 已点亮' : '+ 足迹'}</button>
+                    ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(s, safeTitle, 'plan-chip') : ''}
                   </div>
                 </div>`;
               })()}
               <span class="font-bold text-slate-900 block">${safeTitle}</span>
               <p class="text-slate-500">🗓️ ${s.date}${s.showTime ? ` ${s.showTime}` : ''}</p>
+              ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(s) : ''}
               <p class="text-slate-500 truncate">📍 ${s.venue}</p>
             </div>
           </div>
@@ -2401,7 +2449,10 @@ function renderTourCards() {
   const pref = getFanPrefState();
   const { autoFilterShows, biasType, biasMembers } = pref;
 
-  const list = filterVisibleShowRecords(AppState.cloudTickets)
+  const rawTicketList = typeof getMergedShowRecords === 'function'
+    ? getMergedShowRecords().filter(entry => !entry.isArchive).map(entry => entry.item)
+    : filterVisibleShowRecords(AppState.cloudTickets);
+  const list = rawTicketList
     .filter(t => {
       if (AppState.activeArtistId !== 'ALL') {
         const meta = ARTIST_COLORS[t.artist];
@@ -2541,8 +2592,10 @@ function renderTourCards() {
             ${item.prices ? `<p class="text-[11px] text-slate-600">💰 ${item.prices}</p>` : ''}
             ${safeBooth ? `<p class="text-[11px] text-slate-500 truncate" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
             ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
+            ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
             <div class="flex items-center gap-1.5 flex-wrap">
               ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-official-poster="${attrEsc((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || ''))}" data-original-poster="${attrEsc(item.originalPosterUrl)}" data-poster-title="${attrEsc(safeCity)} · 演出海报" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 对比初版海报</button>` : ''}
+              ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeCity) : ''}
               ${(seatUrl || item.hasSeatMap) ? `<button type="button" onclick="openSeatMapForShow('${item.cloudId || ''}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${seatUrl}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : ''}
               <button type="button" onclick="requestExternalToolJump('${shiyeLiveUrl}', '视野 live（非官方座位视野工具站）', '${cleanVenue || safeCity}')" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button>
               ${buildSlotHoverBadgeHTML(item.slot, item.scheduleImgs, slotPopoverId, safeCity, { cloudId: item.cloudId })}
@@ -2782,8 +2835,11 @@ function getArchiveSourceList() {
       status: '已落幕',
       archivedFromTicket: true
     }));
+  const merged = typeof mergeTourStopRecords === 'function'
+    ? mergeTourStopRecords(archives.concat(endedTickets), true)
+    : archives.concat(endedTickets);
   const seen = new Set();
-  return archives.concat(endedTickets).filter(item => {
+  return merged.filter(item => {
     const datePart = String(item.showDate || item.show_date || item.date || '').slice(0, 10);
     const venueKey = typeof buildShowKey === 'function'
       ? buildShowKey(item.venue || '', item.title || '')
@@ -2940,10 +2996,12 @@ function renderArchiveTimeline() {
               <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</span>`
                 : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</button>`} ｜ 📍 ${item.venue}</p>
               ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
+              ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
             </div>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap justify-start sm:justify-end w-full sm:w-auto sm:shrink-0">
             ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-official-poster="${attrEsc((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || ''))}" data-original-poster="${attrEsc(item.originalPosterUrl)}" data-poster-title="${attrEsc(safeTitle)} · 往日海报" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
+            ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle) : ''}
             ${hasSeries ? `<button type="button" data-theme="${safeJumpTheme}" onclick="openSeriesModal(this.dataset.theme)" class="tour-action-btn tour-action-btn--mini font-medium">${isFest ? '🎪 音乐节合集' : `🏛️ 专题页${seriesCount > 1 ? ` (${seriesCount}场)` : ''}`} ↗</button>` : ''}
             ${isCanceled ? '' : `<button type="button" class="tour-action-btn tour-action-btn--mini" data-travel-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>`}
             <button type="button" class="tour-action-btn tour-action-btn--mini" data-checkin-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>

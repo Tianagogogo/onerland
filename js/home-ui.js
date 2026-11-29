@@ -598,36 +598,21 @@ function buildHomeTimelineList() {
     });
   };
 
-  const visibleTickets = typeof filterVisibleShowRecords === 'function'
-    ? filterVisibleShowRecords(AppState.cloudTickets)
-    : (Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : []).filter(item => String(item && item.artist || '').toUpperCase() !== 'HIDDEN');
-  visibleTickets.forEach(item => push({
+  const mergedShowRecords = typeof getMergedShowRecords === 'function'
+    ? getMergedShowRecords()
+    : [
+        ...(Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : []).map(item => ({ item, isArchive: false })),
+        ...(Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : []).map(item => ({ item, isArchive: true }))
+      ];
+  mergedShowRecords.forEach(({ item, isArchive }) => push({
     artist: item.artist || 'ONER',
-    city: item.city || item.title || '待定场次',
+    city: (isArchive ? (item.title || item.city) : (item.city || item.title)) || (isArchive ? '往日场次' : '待定场次'),
     venue: item.venue || '',
-    date: String(item.show_date || '').slice(0, 10),
+    date: String((isArchive ? item.showDate : item.show_date) || '').slice(0, 10),
     posterUrl: item.posterUrl || item.poster_url || item.poster || item.cover || item.cover_url || item.image || '',
-    slot: item.slot || item.timeSlot || item.time_slot || item.schedule_time || item.stage_time || item.performance_time || '',
-    scheduleImgs: Array.isArray(item.scheduleImgs) ? item.scheduleImgs
-      : (Array.isArray(item.timetables) ? item.timetables
-      : (Array.isArray(item.timetable_urls) ? item.timetable_urls
-      : (Array.isArray(item.schedule_images) ? item.schedule_images : []))),
-    transport: pickTransportTextOf(item),
-    status: item.status || '',
-    cloudId: item.cloudId
-  }));
-
-  // 往日档案（Supabase tickets 中的 ARCHIVE 记录）同样参与时间轴排序，
-  // 否则 2022 年的足迹会顶到最前，而 2023–2025 的已落幕巡演完全不出现。
-  const visibleArchives = typeof filterVisibleShowRecords === 'function'
-    ? filterVisibleShowRecords(AppState.cloudArchives)
-    : (Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : []);
-  visibleArchives.forEach(item => push({
-    artist: item.artist || 'ONER',
-    city: item.title || item.city || '往日场次',
-    venue: item.venue || '',
-    date: String(item.showDate || '').slice(0, 10),
-    posterUrl: item.posterUrl || item.poster_url || item.poster || item.cover || item.cover_url || item.image || '',
+    posterVersions: Array.isArray(item.posterVersions) ? item.posterVersions : [],
+    archivePosters: Array.isArray(item.archivePosters) ? item.archivePosters : [],
+    rescheduleHistoryText: item.rescheduleHistoryText || '',
     slot: item.slot || item.timeSlot || item.time_slot || item.schedule_time || item.stage_time || item.performance_time || '',
     scheduleImgs: Array.isArray(item.scheduleImgs) ? item.scheduleImgs
       : (Array.isArray(item.timetables) ? item.timetables
@@ -636,7 +621,7 @@ function buildHomeTimelineList() {
     transport: pickTransportTextOf(item),
     status: item.status || '',
     cloudId: item.cloudId,
-    isArchive: true
+    isArchive
   }));
 
   (Array.isArray(AppState.footprints) ? AppState.footprints : []).forEach(f => push({
@@ -729,6 +714,7 @@ function renderUpcomingMiniTimeline() {
                   ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
                   : ''}
                 <button type="button" class="tour-action-btn tl-detail-btn" data-checklist-id="${String(item.cloudId || ('home-' + idx)).replace(/"/g, '&quot;')}" data-checklist-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openShowChecklist(this.dataset.checklistId, this.dataset.checklistTitle)">🎒 观演清单</button>
+                ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle, 'tour-action-btn tl-detail-btn') : ''}
                 ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
               </div>
             </div>
@@ -741,6 +727,7 @@ function renderUpcomingMiniTimeline() {
                   onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">📅 ${item.date} ${weekday}</button>`}
                 <span class="timeline-weather-badge" data-weather-badge data-weather-city="${weatherCity}" data-weather-date="${item.date}" hidden></span>
               </div>
+              ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
               <div class="timeline-meta-line timeline-meta-venue" title="${String(item.venue || '场馆待定').replace(/["<>]/g, '')}">📍 ${item.venue || '场馆待定'}</div>
             </div>
             ${(item.slot || (item.scheduleImgs && item.scheduleImgs.length)) ? `<div class="timeline-slot-row">

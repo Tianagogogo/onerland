@@ -1262,6 +1262,185 @@ function normalizeMirrorTour2022Title(value, year) {
   return cityMatch ? `${MIRROR_TOUR_2022_NAME} · ${cityMatch[1].replace(/站$/, '')}站` : raw;
 }
 
+// ================= 同巡演主题 + 同城市站：多版本场次合并 / 延期轨迹 =================
+function tourStopIsArchiveRecord(item, force) {
+  if (!item) return false;
+  if (force === true || force === false) return force;
+  if (item.__tourArchive != null) return Boolean(item.__tourArchive);
+  return Boolean(item.archivedFromTicket || item.showDate || (item.title && !item.show_date));
+}
+
+function tourStopSeriesKeyOf(item, isArchive) {
+  if (!item) return '';
+  if (typeof resolveShowSeriesKey === 'function') {
+    try {
+      const resolved = String(resolveShowSeriesKey(item, isArchive) || '').trim();
+      if (resolved) return resolved;
+    } catch (e) { /* fall through */ }
+  }
+  const raw = String((isArchive ? (item.title || item.city) : (item.city || item.title)) || '').trim();
+  const theme = String(item.theme || item.seriesKey || item.series_name || '').trim();
+  if (typeof normalizeSeriesKey === 'function') {
+    try { return String(normalizeSeriesKey(raw, theme) || theme || raw).trim(); } catch (e) { /* ignore */ }
+  }
+  return theme || raw;
+}
+
+function canonicalTourStopSeriesKey(value) {
+  if (typeof canonicalSeriesKey === 'function') return canonicalSeriesKey(value);
+  return String(value || '').normalize('NFKC').toLowerCase().replace(/[\s+＋·\-—_|/\\「」《》]/g, '');
+}
+
+function tourStopCityKeyOf(item, isArchive) {
+  if (!item) return '';
+  const raw = String((isArchive ? (item.title || item.city) : (item.city || item.title)) || '').normalize('NFKC');
+  const tail = String(raw.split(/[·・|｜]/).pop() || '').replace(/\s+/g, '');
+  const m = tail.match(/([\u4e00-\u9fa5]{2,8})(?:市)?站?$/);
+  if (!m) return '';
+  const core = m[1].replace(/站$/, '').replace(/市$/, '');
+  if (!core || /待定|未知|场次|演出|巡演/.test(core)) return '';
+  return core;
+}
+
+function tourStopDateOf(item, isArchive) {
+  if (!item) return '';
+  const raw = isArchive
+    ? (item.showDate || item.show_date || item.date || '')
+    : (item.show_date || item.showDate || item.date || '');
+  return String(raw || '').slice(0, 10);
+}
+
+function tourStopTimestampOf(item, isArchive) {
+  const date = tourStopDateOf(item, isArchive);
+  const time = String(item && (item.showTime || item.show_time || item.time) || '');
+  if (typeof getShowSortTimestamp === 'function') {
+    const ts = getShowSortTimestamp(date, time);
+    if (!isNaN(ts)) return ts;
+  }
+  const ts = new Date(`${date}T00:00:00`).getTime();
+  return isNaN(ts) ? 0 : ts;
+}
+
+function mergeTourStopRecords(records, forceIsArchive) {
+  const groups = new Map();
+  (Array.isArray(records) ? records : []).forEach((raw, index) => {
+    if (!raw) return;
+    const isArchive = tourStopIsArchiveRecord(raw, forceIsArchive);
+    const item = Object.assign({}, raw, { __tourArchive: isArchive });
+    const series = canonicalTourStopSeriesKey(tourStopSeriesKeyOf(item, isArchive));
+    const city = tourStopCityKeyOf(item, isArchive);
+    const mergeable = Boolean(series && city);
+    const key = mergeable ? `${series}|${city}` : `__single__|${String(item.cloudId != null ? item.cloudId : index)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ item, isArchive });
+  });
+
+  const merged = [];
+  groups.forEach(group => {
+    if (group.length === 1) {
+      merged.push(group[0].item);
+      return;
+    }
+    const statusRank = item => {
+      const status = typeof normalizeShowLifecycleStatus === 'function'
+        ? normalizeShowLifecycleStatus(item.status)
+        : String(item.status || '');
+      return status === 'scheduled' ? 3 : (status === 'postponed' ? 2 : 1);
+    };
+    const sorted = group.slice().sort((a, b) => {
+      const ta = tourStopTimestampOf(a.item, a.isArchive);
+      const tb = tourStopTimestampOf(b.item, b.isArchive);
+      if (ta !== tb) return ta - tb;
+      const ra = statusRank(a.item);
+      const rb = statusRank(b.item);
+      if (ra !== rb) return ra - rb;
+      return String(a.item.cloudId == null ? '' : a.item.cloudId).localeCompare(String(b.item.cloudId == null ? '' : b.item.cloudId));
+    });
+    const latest = sorted[sorted.length - 1];
+    const primary = Object.assign({}, latest.item);
+    primary.__tourArchive = latest.isArchive;
+    const primaryDate = tourStopDateOf(primary, latest.isArchive);
+    const primaryPoster = String(primary.posterUrl || primary.poster_url || primary.poster || '').trim();
+
+    const posterVersions = [];
+    const seenPosterUrls = new Set();
+    sorted.forEach((entry, idx) => {
+      const rec = entry.item;
+      const url = String(rec.posterUrl || rec.poster_url || rec.poster || '').trim();
+      if (!url || seenPosterUrls.has(url)) return;
+      seenPosterUrls.add(url);
+      const date = tourStopDateOf(rec, entry.isArchive);
+      posterVersions.push({
+        url,
+        date,
+        cloudId: rec.cloudId,
+        label: idx === sorted.length - 1 ? '当前海报' : '原定日期海报'
+      });
+    });
+    primary.posterVersions = posterVersions;
+    primary.archivePosters = posterVersions.filter(v => v.url !== primaryPoster);
+
+    const history = [];
+    const seenFrom = new Set();
+    sorted.slice(0, -1).forEach(entry => {
+      const from = tourStopDateOf(entry.item, entry.isArchive);
+      if (!from || !primaryDate || from === primaryDate || seenFrom.has(from)) return;
+      seenFrom.add(from);
+      history.push({ from, to: primaryDate, cloudId: entry.item.cloudId });
+    });
+    primary.rescheduleHistory = history;
+    primary.rescheduleHistoryText = history.length
+      ? history.map(h => `⏳ 延期变更：原定 ${h.from} → 改期至 ${h.to}`).join(' · ')
+      : (typeof normalizeShowLifecycleStatus === 'function' && normalizeShowLifecycleStatus(primary.status) === 'postponed'
+        ? '⏳ 延期状态：新日期待公布'
+        : '');
+    primary.mergedRecords = sorted.map(entry => entry.item);
+    primary.mergedCount = sorted.length;
+    merged.push(primary);
+  });
+  return merged;
+}
+
+function getMergedShowRecords() {
+  const visibleTickets = typeof filterVisibleShowRecords === 'function'
+    ? filterVisibleShowRecords(AppState.cloudTickets)
+    : (AppState.cloudTickets || []);
+  const visibleArchives = typeof filterVisibleShowRecords === 'function'
+    ? filterVisibleShowRecords(AppState.cloudArchives)
+    : (AppState.cloudArchives || []);
+  const tagged = [
+    ...visibleTickets.map(item => Object.assign({}, item, { __tourArchive: false })),
+    ...visibleArchives.map(item => Object.assign({}, item, { __tourArchive: true }))
+  ];
+  return mergeTourStopRecords(tagged).map(item => ({
+    item,
+    isArchive: Boolean(item && item.__tourArchive)
+  }));
+}
+
+function findTourStopSiblings(item, isArchive) {
+  if (!item) return [];
+  const series = canonicalTourStopSeriesKey(tourStopSeriesKeyOf(item, isArchive));
+  const city = tourStopCityKeyOf(item, isArchive);
+  if (!series || !city) return [];
+  const selfId = String(item.cloudId == null ? '' : item.cloudId);
+  const records = [
+    ...(AppState.cloudTickets || []).map(row => ({ item: row, isArchive: false })),
+    ...(AppState.cloudArchives || []).map(row => ({ item: row, isArchive: true }))
+  ];
+  return records
+    .filter(({ item: row, isArchive: archive }) => {
+      if (String(row.cloudId == null ? '' : row.cloudId) === selfId) return false;
+      return canonicalTourStopSeriesKey(tourStopSeriesKeyOf(row, archive)) === series
+        && tourStopCityKeyOf(row, archive) === city;
+    })
+    .sort((a, b) => tourStopTimestampOf(a.item, a.isArchive) - tourStopTimestampOf(b.item, b.isArchive))
+    .map(entry => entry.item);
+}
+window.mergeTourStopRecords = mergeTourStopRecords;
+window.getMergedShowRecords = getMergedShowRecords;
+window.findTourStopSiblings = findTourStopSiblings;
+
 // ================= 本地删除黑名单：内置 / 重复场次刷新后不再复活 =================
 const DELETED_TOUR_IDS_KEY = 'oner_deleted_tour_ids';
 
