@@ -37,6 +37,12 @@ function isAdminEmail(email) {
 // 管理员密码解锁态独立于邮箱会话：只保存服务端签发的短期令牌，不保存明文密码。
 function getStoredAdminToken() {
   try {
+    // 兼容旧版会话级缓存：命中一次后迁移到 localStorage，之后刷新/重开浏览器免重复输入。
+    const legacy = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    if (legacy && !localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY)) {
+      localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, legacy);
+    }
+    if (legacy) sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
     const raw = localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
     if (!raw) return '';
     const token = JSON.parse(raw);
@@ -208,13 +214,14 @@ async function verifyAdminPassword() {
   }
 }
 
-function lockAdminPassword() {
+function lockAdminPassword(skipConfirm) {
   if (!getStoredAdminToken()) {
     alert('当前没有已解锁的管理员密码状态。');
     return;
   }
-  if (!confirm('确认锁定管理员密码解锁态？授权邮箱登录态不会受影响。')) return;
+  if (!skipConfirm && !confirm('确认锁定管理员密码解锁态？授权邮箱登录态不会受影响。')) return;
   clearAdminToken();
+  try { if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey(''); } catch (e) { /* ignore */ }
   document.getElementById('hidden-admin-modal')?.classList.add('hidden');
   document.getElementById('admin-unlock-modal')?.classList.add('hidden');
   syncAuthState();

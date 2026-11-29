@@ -1247,6 +1247,8 @@ async function adminApi(action, payload = {}, id) {
     if (headers['X-Admin-Token']) {
       clearAdminToken();
       syncAuthState();
+      // 仅当服务端明确拒绝已保存的本机口令时清除缓存并重新弹出密码框。
+      if (typeof openAdminUnlockModal === 'function') setTimeout(openAdminUnlockModal, 0);
     }
     throw new Error(extractAdminApiErrorMessage(data, res.status) || '编辑权限已失效，请重新验证');
   }
