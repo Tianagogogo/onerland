@@ -2561,12 +2561,12 @@ function renderTourCards() {
                 <p class="show-card-meta show-card-date-row text-xs text-slate-500">${isCanceled
                   ? `<span class="show-canceled-date">📅 ${item.show_date}</span>`
                   : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${item.show_date}</button>`}</p>
-                <p class="show-card-venue text-xs text-slate-500">📍 ${item.venue}</p>
+                <p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}</p>
                 ${ticketMobileVenueActionsHtml}
                 ${ticketMetaRowHtml}
               </div>
             </div>
-            ${(item.prices && !ticketShowtimePillHtml && !(seatUrl || item.hasSeatMap)) ? `<p class="text-[11px] text-slate-600">💰 ${item.prices}</p>` : ''}
+            ${(item.prices && !ticketShowtimePillHtml && !(seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(item.prices)}" title="${attrEsc(item.prices)}">💰 ${item.prices}</p>` : ''}
             ${safeBooth ? `<p class="text-[11px] text-slate-500 truncate" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
             ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
             ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
@@ -2963,7 +2963,7 @@ function renderArchiveTimeline() {
     ].filter(Boolean).length;
     const archiveActionsClass = archiveActionCount === 4 ? ' is-four-actions' : '';
     const archivePrice = String(item.prices || item.price || '').trim();
-    const archivePriceHtml = (archivePrice && !archiveShowtimePillHtml) ? `<p class="archive-price-row text-[11px] text-slate-600">💰 ${archivePrice}</p>` : '';
+    const archivePriceHtml = (archivePrice && !archiveShowtimePillHtml) ? `<p class="archive-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
 
     return `
       <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
@@ -2986,7 +2986,7 @@ function renderArchiveTimeline() {
                 <div class="card-venue-meta-main">
                   <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</span>`
                     : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</button>`}</p>
-                  <p class="archive-venue-row text-xs text-slate-500">📍 ${item.venue}</p>
+                  <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}</p>
                   ${archivePriceHtml}
                   ${archiveMetaRowHtml}
                 </div>
@@ -3022,3 +3022,88 @@ window.closeShowFeatureModal = closeShowFeatureModal;
 window.openCardFeatureModal = openCardFeatureModal;
 window.exportShowICS = exportShowICS;
 window.handleShowCalendarClick = handleShowCalendarClick;
+
+// ================= 💬 场馆地址 / 票价完整信息浮层 =================
+(function initMetaFullTextPopover() {
+  let popover = null;
+  let activeEl = null;
+  let hideTimer = 0;
+
+  function ensurePopover() {
+    if (popover && popover.isConnected) return popover;
+    popover = document.createElement('div');
+    popover.className = 'meta-popover';
+    popover.setAttribute('role', 'tooltip');
+    document.body.appendChild(popover);
+    return popover;
+  }
+
+  function hidePopover() {
+    window.clearTimeout(hideTimer);
+    hideTimer = 0;
+    activeEl = null;
+    if (popover) popover.classList.remove('is-visible');
+  }
+
+  function scheduleHide() {
+    window.clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(hidePopover, 110);
+  }
+
+  function showPopover(el) {
+    if (!el || !el.isConnected) return;
+    const fullText = String(el.dataset.fullText || '').trim();
+    if (!fullText) return;
+    window.clearTimeout(hideTimer);
+    hideTimer = 0;
+    activeEl = el;
+    const tip = ensurePopover();
+    tip.textContent = fullText;
+    tip.classList.add('is-visible');
+
+    const rect = el.getBoundingClientRect();
+    const gap = 8;
+    const edge = 12;
+    const tipWidth = tip.offsetWidth;
+    const tipHeight = tip.offsetHeight;
+    let left = rect.left + rect.width / 2 - tipWidth / 2;
+    left = Math.max(edge, Math.min(left, window.innerWidth - tipWidth - edge));
+    let top = rect.top - tipHeight - gap;
+    if (top < edge) top = rect.bottom + gap;
+    if (top + tipHeight > window.innerHeight - edge) {
+      top = Math.max(edge, window.innerHeight - tipHeight - edge);
+    }
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+  }
+
+  document.addEventListener('click', function (event) {
+    const target = event.target && event.target.closest ? event.target.closest('[data-full-text]') : null;
+    if (target) {
+      event.preventDefault();
+      event.stopPropagation();
+      showPopover(target);
+      return;
+    }
+    hidePopover();
+  }, true);
+
+  document.addEventListener('mouseover', function (event) {
+    if (!window.matchMedia || !window.matchMedia('(hover: hover)').matches) return;
+    const target = event.target && event.target.closest ? event.target.closest('[data-full-text]') : null;
+    if (!target || target.contains(event.relatedTarget)) return;
+    showPopover(target);
+  });
+  document.addEventListener('mouseout', function (event) {
+    if (!window.matchMedia || !window.matchMedia('(hover: hover)').matches) return;
+    const target = event.target && event.target.closest ? event.target.closest('[data-full-text]') : null;
+    if (!target || target.contains(event.relatedTarget)) return;
+    scheduleHide();
+  });
+
+  window.addEventListener('scroll', hidePopover, true);
+  window.addEventListener('resize', hidePopover);
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') hidePopover();
+  });
+})();

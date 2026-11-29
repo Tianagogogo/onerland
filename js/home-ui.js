@@ -750,7 +750,7 @@ function renderUpcomingMiniTimeline() {
                 <span class="timeline-weather-badge" data-weather-badge data-weather-city="${weatherCity}" data-weather-date="${item.date}" hidden></span>
               </div>
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
-              <div class="timeline-meta-line timeline-meta-venue" title="${String(item.venue || '场馆待定').replace(/["<>]/g, '')}">📍 ${item.venue || '场馆待定'}</div>
+              <div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue || '场馆待定')}" title="${escapeContributorText(item.venue || '场馆待定')}">📍 ${item.venue || '场馆待定'}</div>
               ${showtimeRowHtml}
               </div>
             </div>
