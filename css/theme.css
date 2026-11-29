@@ -6513,3 +6513,30 @@ body.feature-modal-open { overflow: hidden; }
   margin: 6px 0 4px;
 }
 .chant-content-toolbar-tip { font-size: 11px; color: #94a3b8; }
+
+/* 单曲多个官方应援视频：胶囊切换栏 */
+.chant-video-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0 2px;
+}
+.chant-video-switch-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.chant-video-switch-btn.is-active {
+  background: #C8102E;
+  border-color: #C8102E;
+  color: #fff;
+}
+.chant-video-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.chant-video-tools .chant-video-time { max-width: 260px; }

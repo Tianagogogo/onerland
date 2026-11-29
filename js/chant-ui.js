@@ -968,35 +968,83 @@ function chantLinesHtml(song) {
   return song.lines.map(chantLineHtml).join('');
 }
 
+function chantVideoEntries(raw) {
+  return String(raw || '')
+    .split(/\r?\n/)
+    .map(line => {
+      const text = String(line || '').trim();
+      if (!text) return null;
+      let label = '';
+      let url = text;
+      const idx = text.lastIndexOf('|');
+      if (idx > 0) {
+        label = text.slice(0, idx).trim().replace(/^[|｜\s]+|[|｜\s]+$/g, '');
+        url = text.slice(idx + 1).trim();
+      }
+      if (!/^https?:\/\//i.test(url)) return null;
+      return { label, url };
+    })
+    .filter(Boolean);
+}
+
 function chantVideoUrl(song) {
-  const url = String(song && song.video || '').trim();
-  return /^https?:\/\//i.test(url) ? url : '';
+  const entries = chantVideoEntries(song && song.video);
+  return entries.length ? entries[0].url : '';
 }
 
 const CHANT_BVID_RE = /BV[0-9A-Za-z]{10}/;
 
+// 支持 135 / 02:15 / 01:02:15 三种写法，统一换算成秒
+function chantParseStartSeconds(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  if (!text) return 0;
+  if (/^\d+$/.test(text)) return Number(text);
+  const parts = text.split(':').map(part => Number(part));
+  if (parts.some(n => !Number.isFinite(n) || n < 0)) return 0;
+  if (parts.length === 2) return Math.round(parts[0] * 60 + parts[1]);
+  if (parts.length === 3) return Math.round(parts[0] * 3600 + parts[1] * 60 + parts[2]);
+  return 0;
+}
+
 function chantBilibiliInfo(raw) {
   const source = String(raw || '').trim();
   if (!/^https?:\/\//i.test(source)) return null;
-  let host = '';
+  let parsed = null;
   try {
-    host = new URL(source).hostname.toLowerCase();
+    parsed = new URL(source);
   } catch (e) {
     return null;
   }
+  const host = String(parsed.hostname || '').toLowerCase();
   const isBilibili = /(^|\.)bilibili\.com$/.test(host);
   const isShort = /(^|\.)b23\.tv$/.test(host);
   if (!isBilibili && !isShort) return null;
   const match = source.match(CHANT_BVID_RE);
   if (!isShort && !match) return null;
-  return { source, bvid: match ? match[0] : '' };
+  const p = Math.max(1, Number(parsed.searchParams.get('p') || 1) || 1);
+  const t = chantParseStartSeconds(parsed.searchParams.get('t') || '0');
+  return { source, bvid: match ? match[0] : '', p, t };
 }
 
-function chantBilibiliEmbedUrl(bvid) {
+function chantBilibiliEmbedUrl(bvid, p, t) {
   const id = String(bvid || '').match(CHANT_BVID_RE);
-  return id
-    ? `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(id[0])}&high_quality=1&danmaku=0&autoplay=0`
-    : '';
+  if (!id) return '';
+  const page = Math.max(1, Number(p || 1) || 1);
+  const start = Math.max(0, Number(t || 0) || 0);
+  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(id[0])}&p=${page}&t=${start}&high_quality=1&danmaku=0&autoplay=0`;
+}
+
+// 把选填起始时间写回链接的 t= 参数
+function chantApplyStartTimeToUrl(url, seconds) {
+  const start = Math.max(0, Number(seconds || 0) || 0);
+  if (!start) return String(url || '').trim();
+  try {
+    const parsed = new URL(String(url || '').trim());
+    parsed.searchParams.set('t', String(start));
+    return parsed.href;
+  } catch (e) {
+    return String(url || '').trim();
+  }
 }
 
 // ===== 🎧 单曲跟练：本地音频只在浏览器内播放，不上传服务器 =====
@@ -1022,7 +1070,11 @@ const chantPracticeState = {
   autoMatchToken: 0,
   biliSource: '',
   biliBvid: '',
-  biliEmbedUrl: ''
+  biliP: 1,
+  biliT: 0,
+  biliEmbedUrl: '',
+  videoEntries: [],
+  videoIndex: 0
 };
 
 function chantNeteaseSongId(raw) {
@@ -1128,12 +1180,18 @@ function stopChantBilibiliEmbed() {
   if (box) box.hidden = true;
 }
 
-function showChantBilibiliEmbed(bvid) {
-  const embedUrl = chantBilibiliEmbedUrl(bvid);
+function showChantBilibiliEmbed(info) {
+  const parsed = typeof info === 'string' ? { bvid: info, p: 1, t: 0 } : (info || {});
+  const bvid = String(parsed.bvid || '');
+  const page = Math.max(1, Number(parsed.p || 1) || 1);
+  const start = Math.max(0, Number(parsed.t || 0) || 0);
+  const embedUrl = chantBilibiliEmbedUrl(bvid, page, start);
   const box = document.getElementById('chant-practice-bili-embed');
   const frame = document.getElementById('chant-practice-bili-frame');
   if (!embedUrl || !box || !frame) return false;
-  chantPracticeState.biliBvid = String(bvid);
+  chantPracticeState.biliBvid = bvid;
+  chantPracticeState.biliP = page;
+  chantPracticeState.biliT = start;
   chantPracticeState.biliEmbedUrl = embedUrl;
   frame.setAttribute('data-src', embedUrl);
   frame.setAttribute('src', embedUrl);
@@ -1145,12 +1203,39 @@ function showChantBilibiliEmbed(bvid) {
   const nameEl = document.getElementById('chant-practice-file');
   if (nameEl) {
     nameEl.textContent = '📺 B站官方应援视频';
-    nameEl.title = `B站 BV ${bvid}`;
+    nameEl.title = `B站 BV ${bvid}${page > 1 ? ` · P${page}` : ''}${start ? ` · 从 ${start}s 开始` : ''}`;
   }
   chantPracticeSetDisc(true);
   chantPracticeSetStatus('📺 B站官方应援视频已就绪，点视频播放键即可当页跟练。', false);
   return true;
 }
+
+function syncChantVideoSwitchButtons() {
+  document.querySelectorAll('#chant-video-switch [data-video-index]').forEach(btn => {
+    btn.classList.toggle('is-active', Number(btn.dataset.videoIndex) === Number(chantPracticeState.videoIndex));
+  });
+}
+
+async function switchChantVideo(index) {
+  const entries = chantPracticeState.videoEntries || [];
+  const entry = entries[Number(index)];
+  if (!entry) return;
+  chantPracticeState.videoIndex = Number(index);
+  syncChantVideoSwitchButtons();
+  const info = chantBilibiliInfo(entry.url);
+  if (info && info.bvid) {
+    showChantBilibiliEmbed(info);
+    return;
+  }
+  if (info && !info.bvid) {
+    const token = ++chantPracticeState.autoMatchToken;
+    chantPracticeSetStatus('🔎 正在解析 B站备用视频…', false);
+    await runChantBilibiliResolve(entry.url, token);
+    return;
+  }
+  if (typeof showToast === 'function') showToast('该视频不是 B 站链接，可在详情页外链打开');
+}
+window.switchChantVideo = switchChantVideo;
 
 async function runChantBilibiliResolve(source, token) {
   try {
@@ -1161,7 +1246,8 @@ async function runChantBilibiliResolve(source, token) {
     if (token !== chantPracticeState.autoMatchToken) return;
     const bvid = String(data && data.bvid || '');
     if (!CHANT_BVID_RE.test(bvid)) throw new Error('B站视频未返回 BV 号');
-    if (showChantBilibiliEmbed(bvid)) return;
+    const parsed = chantBilibiliInfo(source) || { p: 1, t: 0 };
+    if (showChantBilibiliEmbed({ bvid, p: parsed.p, t: parsed.t })) return;
     throw new Error('当前页面缺少 B站播放器容器');
   } catch (e) {
     if (token !== chantPracticeState.autoMatchToken) return;
@@ -1336,7 +1422,11 @@ function resetChantPractice(hide) {
   chantPracticeState.autoPlayAfterPick = false;
   chantPracticeState.biliSource = '';
   chantPracticeState.biliBvid = '';
+  chantPracticeState.biliP = 1;
+  chantPracticeState.biliT = 0;
   chantPracticeState.biliEmbedUrl = '';
+  chantPracticeState.videoEntries = [];
+  chantPracticeState.videoIndex = 0;
   const wrap = chantPracticeWrap();
   if (wrap && hide !== false) wrap.hidden = true;
   const speedBtn = document.getElementById('chant-practice-speed');
@@ -1358,16 +1448,27 @@ function initChantPracticeBar(song) {
   const audioUrl = String(song && song.audio || '').trim();
   const neteaseId = chantNeteaseSongId(audioUrl);
   const directUrl = chantDirectAudioUrl(audioUrl);
-  const biliInfo = chantBilibiliInfo(song && song.video);
+  const videoEntries = chantVideoEntries(song && song.video);
+  const initialVideoIndex = Math.max(0, videoEntries.findIndex(entry => {
+    const info = chantBilibiliInfo(entry.url);
+    return Boolean(info && info.bvid);
+  }));
+  const firstVideoInfo = chantBilibiliInfo(videoEntries[initialVideoIndex] && videoEntries[initialVideoIndex].url);
   chantPracticeState.onlineUrl = directUrl;
   chantPracticeState.embedUrl = neteaseId ? chantNeteaseEmbedUrl(audioUrl) : '';
-  chantPracticeState.autoMode = !biliInfo && !neteaseId && !directUrl;
+  chantPracticeState.autoMode = !firstVideoInfo && !neteaseId && !directUrl;
   chantPracticeState.autoSongId = String(song && song.id || '');
   chantPracticeState.autoSongTitle = String(song && song.title || '');
   chantPracticeState.autoNeteaseId = '';
-  chantPracticeState.biliSource = biliInfo ? biliInfo.source : '';
-  chantPracticeState.biliBvid = biliInfo && biliInfo.bvid ? biliInfo.bvid : '';
-  chantPracticeState.biliEmbedUrl = chantPracticeState.biliBvid ? chantBilibiliEmbedUrl(chantPracticeState.biliBvid) : '';
+  chantPracticeState.videoEntries = videoEntries;
+  chantPracticeState.videoIndex = initialVideoIndex;
+  chantPracticeState.biliSource = firstVideoInfo ? firstVideoInfo.source : '';
+  chantPracticeState.biliBvid = firstVideoInfo && firstVideoInfo.bvid ? firstVideoInfo.bvid : '';
+  chantPracticeState.biliP = firstVideoInfo ? firstVideoInfo.p : 1;
+  chantPracticeState.biliT = firstVideoInfo ? firstVideoInfo.t : 0;
+  chantPracticeState.biliEmbedUrl = chantPracticeState.biliBvid
+    ? chantBilibiliEmbedUrl(chantPracticeState.biliBvid, chantPracticeState.biliP, chantPracticeState.biliT)
+    : '';
 
   audio.addEventListener('loadedmetadata', () => {
     chantPracticeUpdateTime();
@@ -1412,7 +1513,7 @@ function initChantPracticeBar(song) {
   if (chantPracticeState.biliSource) {
     if (wrap) wrap.hidden = false;
     chantPracticeUpdateEntry(true);
-    if (chantPracticeState.biliBvid && showChantBilibiliEmbed(chantPracticeState.biliBvid)) return;
+    if (chantPracticeState.biliBvid && showChantBilibiliEmbed({ bvid: chantPracticeState.biliBvid, p: chantPracticeState.biliP, t: chantPracticeState.biliT })) return;
     chantPracticeSetStatus('🔎 正在解析 B站官方应援视频…', false);
     const token = ++chantPracticeState.autoMatchToken;
     runChantBilibiliResolve(chantPracticeState.biliSource, token);
@@ -1464,7 +1565,7 @@ function toggleChantPracticeBar() {
   wrap.hidden = false;
   chantPracticeUpdateEntry(true);
   if (chantPracticeState.biliBvid) {
-    showChantBilibiliEmbed(chantPracticeState.biliBvid);
+    showChantBilibiliEmbed({ bvid: chantPracticeState.biliBvid, p: chantPracticeState.biliP, t: chantPracticeState.biliT });
     return;
   }
   if (chantPracticeState.biliSource) {
@@ -1632,9 +1733,14 @@ function chantPracticeBarHtml(song) {
   const neteaseId = chantNeteaseSongId(audioUrl);
   const embedUrl = neteaseId ? chantNeteaseEmbedUrl(audioUrl) : '';
   const directUrl = chantDirectAudioUrl(audioUrl);
-  const biliInfo = chantBilibiliInfo(song && song.video);
+  const videoEntries = chantVideoEntries(song && song.video);
+  const defaultVideoIndex = Math.max(0, videoEntries.findIndex(entry => {
+    const info = chantBilibiliInfo(entry.url);
+    return Boolean(info && info.bvid);
+  }));
+  const biliInfo = chantBilibiliInfo(videoEntries[defaultVideoIndex] && videoEntries[defaultVideoIndex].url);
   const biliReady = Boolean(biliInfo && biliInfo.bvid);
-  const biliEmbedUrl = biliReady ? chantBilibiliEmbedUrl(biliInfo.bvid) : '';
+  const biliEmbedUrl = biliReady ? chantBilibiliEmbedUrl(biliInfo.bvid, biliInfo.p, biliInfo.t) : '';
   const autoMode = !biliInfo && !neteaseId && !directUrl;
   const mode = biliInfo ? 'bili' : (embedUrl ? 'embed' : (directUrl ? 'online' : 'auto'));
   const fileLabel = biliInfo
@@ -1684,6 +1790,9 @@ function chantPracticeBarHtml(song) {
           </div>
           <button type="button" class="chant-practice-close" onclick="closeChantPracticeBar()" aria-label="关闭跟练并释放音频">✕</button>
         </div>
+        ${videoEntries.length > 1 ? `<div class="chant-video-switch" id="chant-video-switch">
+          ${videoEntries.map((entry, idx) => `<button type="button" class="chant-video-switch-btn${idx === defaultVideoIndex ? ' is-active' : ''}" data-video-index="${idx}" onclick="switchChantVideo(${idx})">🎬 ${travelEsc(entry.label || `视频 ${idx + 1}`)}</button>`).join('')}
+        </div>` : ''}
         ${biliInfo ? `
         <div class="chant-practice-video-embed" id="chant-practice-bili-embed"${biliReady ? '' : ' hidden'}>
           <iframe id="chant-practice-bili-frame" class="chant-practice-video-frame" width="100%"
@@ -2013,6 +2122,34 @@ function splitChantFormParallelLines() {
   if (typeof showToast === 'function') showToast(`✅ 已拆分并列行：${beforeLines} 行 → ${afterLines} 行`);
 }
 window.splitChantFormParallelLines = splitChantFormParallelLines;
+
+function appendChantVideoRow() {
+  const ta = document.getElementById('chant-form-video');
+  if (!ta) return;
+  const value = String(ta.value || '');
+  ta.value = value && !/\n$/.test(value) ? `${value}\n` : value;
+  ta.focus();
+  try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { /* ignore */ }
+}
+window.appendChantVideoRow = appendChantVideoRow;
+
+function chantApplyStartTimeToVideoText(text, seconds) {
+  const start = Math.max(0, Number(seconds || 0) || 0);
+  const raw = String(text || '');
+  if (!start) return raw;
+  const first = chantVideoEntries(raw)[0];
+  if (!first) return raw;
+  const nextUrl = chantApplyStartTimeToUrl(first.url, start);
+  let replaced = false;
+  return raw.split(/\r?\n/).map(line => {
+    if (!replaced && line.includes(first.url)) {
+      replaced = true;
+      return line.replace(first.url, nextUrl);
+    }
+    return line;
+  }).join('\n');
+}
+window.chantApplyStartTimeToVideoText = chantApplyStartTimeToVideoText;
 
 // PDF 双栏检测：文本项 X 跨度中间存在明显纵向空白带时，返回左右分栏的切割点
 function chantDetectPdfColumnSplit(items) {
@@ -2516,6 +2653,9 @@ function renderChantEditor(songId) {
     return;
   }
   const category = song ? song.category : CHANT_CATEGORIES[0];
+  const firstVideoEntry = chantVideoEntries(song && song.video)[0];
+  const firstVideoBili = firstVideoEntry ? chantBilibiliInfo(firstVideoEntry.url) : null;
+  const existingStart = firstVideoBili && firstVideoBili.t ? String(firstVideoBili.t) : '';
   box.innerHTML = `${chantImportPreviewHtml()}
     <form class="chant-editor-card" onsubmit="event.preventDefault(); submitChantEditor();">
       <div class="chant-detail-head">
@@ -2547,8 +2687,13 @@ function renderChantEditor(songId) {
       </div>
       <div class="chant-form-row">
         <label class="chant-form-label" for="chant-form-video">官方应援视频链接</label>
-        <input id="chant-form-video" class="chant-form-input" type="url" maxlength="400"
-          placeholder="选填，粘贴 B站 / 微博 / 小红书 / 抖音 视频链接" value="${song ? travelEsc(song.video) : ''}" />
+        <textarea id="chant-form-video" class="chant-form-textarea" rows="2" maxlength="1200"
+          placeholder="选填，可一行一条；格式：标签|链接，例如 教学版|https://www.bilibili.com/video/BV...?p=3&t=135">${song ? travelEsc(song.video) : ''}</textarea>
+        <div class="chant-video-tools">
+          <button type="button" class="chant-audio-tool" onclick="appendChantVideoRow()">+ 添加备用/第二版视频</button>
+          <input id="chant-form-video-time" class="chant-form-input chant-video-time" type="text" inputmode="numeric"
+            placeholder="⏱️ 起始时间（选填，如 02:15 或 135）" value="${travelEsc(existingStart)}" />
+        </div>
       </div>
       <div class="chant-form-row">
         <label class="chant-form-label" for="chant-form-audio">🎵 网易云练习音源（选填）</label>
@@ -2662,6 +2807,7 @@ async function submitChantEditor() {
   const titleEl = document.getElementById('chant-form-title');
   const albumEl = document.getElementById('chant-form-album');
   const videoEl = document.getElementById('chant-form-video');
+  const videoTimeEl = document.getElementById('chant-form-video-time');
   const audioEl = document.getElementById('chant-form-audio');
   const contentEl = document.getElementById('chant-form-content');
   const categoryEl = document.querySelector('input[name="chant-category"]:checked');
@@ -2669,7 +2815,9 @@ async function submitChantEditor() {
   const content = String(contentEl ? contentEl.value : '').trim();
   const category = categoryEl ? String(categoryEl.value || '') : '';
   const album = String(albumEl ? albumEl.value : '').trim();
-  const video = String(videoEl ? videoEl.value : '').trim();
+  const rawVideo = String(videoEl ? videoEl.value : '').trim();
+  const videoStart = chantParseStartSeconds(videoTimeEl ? videoTimeEl.value : '');
+  const video = chantApplyStartTimeToVideoText(rawVideo, videoStart);
   const rawAudio = String(audioEl ? audioEl.value : '').trim();
   const audio = chantIsSupabaseStorageAudio(rawAudio) ? '' : rawAudio;
   const neteaseAudioId = chantNeteaseSongId(audio);
