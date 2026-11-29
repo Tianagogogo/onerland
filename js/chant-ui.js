@@ -1376,7 +1376,8 @@ const chantPracticeState = {
   biliT: 0,
   biliEmbedUrl: '',
   videoEntries: [],
-  videoIndex: 0
+  videoIndex: 0,
+  audioOnly: false
 };
 
 function chantIsSupabaseStorageAudio(raw) {
@@ -1401,6 +1402,32 @@ function stopChantBilibiliEmbed() {
   }
   if (box) box.hidden = true;
 }
+
+function setChantPracticeAudioOnly(on) {
+  const wrap = chantPracticeWrap();
+  const bar = document.querySelector('.chant-practice-bar');
+  const embed = document.getElementById('chant-practice-bili-embed');
+  const note = document.getElementById('chant-audio-only-note');
+  const btn = document.getElementById('chant-practice-audio-toggle');
+  if (on && (!embed || embed.hidden)) return false;
+  const enabled = Boolean(on) && Boolean(embed);
+  chantPracticeState.audioOnly = enabled;
+  if (wrap) wrap.classList.toggle('is-audio-only', enabled);
+  if (bar) bar.classList.toggle('is-audio-only', enabled);
+  if (embed) embed.classList.toggle('player-audio-only', enabled);
+  if (note) note.hidden = !enabled;
+  if (btn) {
+    btn.textContent = enabled ? '📺 展开画面' : '🎧 仅听音频';
+    btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+  }
+  return enabled;
+}
+
+function toggleChantPracticeAudioOnly() {
+  return setChantPracticeAudioOnly(!chantPracticeState.audioOnly);
+}
+window.toggleChantPracticeAudioOnly = toggleChantPracticeAudioOnly;
+window.setChantPracticeAudioOnly = setChantPracticeAudioOnly;
 
 function showChantBilibiliEmbed(info) {
   const parsed = typeof info === 'string' ? { bvid: info, p: 1, t: 0 } : (info || {});
@@ -1594,6 +1621,7 @@ function resetChantPractice(hide) {
   chantPracticeState.biliEmbedUrl = '';
   chantPracticeState.videoEntries = [];
   chantPracticeState.videoIndex = 0;
+  chantPracticeState.audioOnly = false;
   const wrap = chantPracticeWrap();
   if (wrap && hide !== false) wrap.hidden = true;
   const speedBtn = document.getElementById('chant-practice-speed');
@@ -1907,7 +1935,10 @@ function chantPracticeBarHtml(song) {
             <span class="chant-practice-song">${travelEsc(song.title || '')}</span>
             <span class="chant-practice-file" id="chant-practice-file">${fileLabel}</span>
           </div>
-          <button type="button" class="chant-practice-close" onclick="closeChantPracticeBar()" aria-label="关闭跟练并释放音频">✕</button>
+          <div class="chant-practice-head-actions">
+            ${biliInfo ? `<button type="button" class="chant-practice-audio-toggle" id="chant-practice-audio-toggle" aria-pressed="false" onclick="toggleChantPracticeAudioOnly()">🎧 仅听音频</button>` : ''}
+            <button type="button" class="chant-practice-close" onclick="closeChantPracticeBar()" aria-label="关闭跟练并释放音频">✕</button>
+          </div>
         </div>
         ${videoEntries.length > 1 ? `<div class="chant-video-switch" id="chant-video-switch">
           ${videoEntries.map((entry, idx) => `<button type="button" class="chant-video-switch-btn${idx === defaultVideoIndex ? ' is-active' : ''}" data-video-index="${idx}" onclick="switchChantVideo(${idx})">🎬 ${travelEsc(entry.label || chantVideoDefaultLabel(idx))}</button>`).join('')}
@@ -1920,6 +1951,7 @@ function chantPracticeBarHtml(song) {
             allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="eager"
             title="B站官方应援视频：${travelEsc(song.title || '')}"></iframe>
         </div>` : ''}
+        <div class="chant-audio-only-note" id="chant-audio-only-note" hidden>🎧 正在后台播放应援音频 · 点击右侧可随时展开视频画面</div>
         <div class="chant-practice-status" id="chant-practice-status">${statusText}</div>
         ${biliInfo ? `
         <details class="chant-practice-fallback" id="chant-practice-fallback">
