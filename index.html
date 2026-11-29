@@ -6,11 +6,11 @@
   <title>ONERLAND · 时光典藏与观演实用工具站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261128_fix400" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261128_batch_edit_shows" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_fix400" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_batch_edit_shows" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_fix400" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_batch_edit_shows" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -60,7 +60,12 @@
             <h2 class="text-sm font-bold text-slate-900">🗓️ 近期演出微时间轴</h2>
             <span class="text-[11px] text-slate-400">按距今时间由近到远排列</span>
           </div>
-          <button type="button" onclick="switchMainTab('shows')" class="tour-action-btn tour-action-btn--mini">全部档案 ↗</button>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
+            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
+            <button type="button" onclick="switchMainTab('shows')" class="tour-action-btn tour-action-btn--mini">全部档案 ↗</button>
+          </div>
         </div>
         <div id="home-upcoming-timeline" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </div>
@@ -70,7 +75,12 @@
       <div class="space-y-3">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <h2 class="text-base font-bold text-slate-900">🎫 近期演出与参演指南</h2>
-          <div id="tour-themes-bar" class="flex items-center gap-1.5 flex-wrap"></div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
+            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
+            <div id="tour-themes-bar" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
         </div>
         <div id="tour-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"></div>
       </div>
@@ -78,6 +88,10 @@
       <div class="space-y-3">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <h2 class="text-base font-bold text-slate-900">🏛️ 往日演出回顾档案</h2>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
+            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
           <div class="archive-filter-bar flex items-center gap-2 text-xs flex-wrap">
             <div class="seg-group">
               <button type="button" onclick="setArchiveTypeFilter('ALL')" id="arc-filter-ALL" class="seg-btn is-active">全部</button>
@@ -88,6 +102,7 @@
               <select id="archive-year-filter" onchange="renderArchiveTimeline()" class="select-clean"><option value="all">全部年份</option></select>
               <select id="archive-city-filter" onchange="renderArchiveTimeline()" class="select-clean"><option value="all">全部城市</option></select>
             </div>
+          </div>
           </div>
         </div>
         <div id="archive-timeline-list" class="space-y-3"></div>
@@ -162,6 +177,36 @@
     <button type="button" id="bottom-tab-footprint" onclick="switchMainTab('footprint')" class="nav-pill w-full">🎫 足迹</button>
     </div>
   </nav>
+
+  <!-- 管理员批量管理演出：底部悬浮操作条（仅解锁后出现） -->
+  <div id="admin-batch-bar" class="hidden fixed left-1/2 -translate-x-1/2 bottom-3 z-40 w-[min(96vw,980px)] rounded-2xl border border-white/70 bg-white/85 backdrop-blur-xl shadow-2xl p-3 space-y-2 text-xs">
+    <div class="flex items-center gap-2 flex-wrap">
+      <span id="admin-batch-count" class="font-bold text-slate-900 shrink-0">已选 0 场</span>
+      <select id="admin-batch-artist" class="select-clean min-w-0">
+        <option value="">保持原样（艺人）</option>
+        <option value="ONER">ONER</option>
+        <option value="岳岳">岳岳</option>
+        <option value="木子洋">木子洋</option>
+        <option value="灵超">灵超</option>
+        <option value="坤音娱乐">坤音娱乐</option>
+      </select>
+      <select id="admin-batch-status" class="select-clean min-w-0">
+        <option value="">保持原样（状态）</option>
+        <option value="scheduled">✅ 正常举行</option>
+        <option value="postponed">⏳ 已延期</option>
+        <option value="canceled">🚫 已取消</option>
+      </select>
+      <input id="admin-batch-find" type="text" placeholder="查找词（选填）" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white min-w-0 w-28" />
+      <input id="admin-batch-replace" type="text" placeholder="替换为" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white min-w-0 w-28" />
+      <div class="flex items-center gap-1.5 flex-wrap ml-auto">
+        <button type="button" onclick="selectAllAdminBatch()" class="tour-action-btn tour-action-btn--mini">全选当前列表</button>
+        <button type="button" onclick="clearAdminBatchSelection()" class="tour-action-btn tour-action-btn--mini">取消全选</button>
+        <button type="button" id="admin-batch-save-btn" onclick="confirmAdminBatchSave()" class="tour-action-btn tour-action-btn--mini font-semibold">✅ 确认批量保存</button>
+        <button type="button" id="admin-batch-delete-btn" onclick="confirmAdminBatchDelete()" class="tour-action-btn tour-action-btn--mini text-rose-600">🗑️ 批量删除</button>
+      </div>
+    </div>
+    <div id="admin-batch-progress" class="text-[11px] text-slate-500 min-h-[14px]"></div>
+  </div>
 
   <!-- 海报预览灯箱：列表只加载缩略图，点开才加载完整海报 -->
   <div id="poster-hd-lightbox" class="hidden" role="dialog" aria-modal="true" aria-label="海报预览"
@@ -326,6 +371,7 @@
             <button type="button" id="adm-ocr-btn" onclick="runPosterOCRRecognition()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold">🔍 识别海报场次</button>
             <button type="button" onclick="configGeminiKey()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600">🔑 AI密钥 (<span id="ai-key-status">未配置</span>)</button>
             <button type="button" onclick="resetAdminForm()" class="px-2.5 py-1.5 rounded-lg text-slate-500 hover:text-slate-900">重置</button>
+            <button type="button" class="admin-batch-toggle hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
             <button type="button" id="adm-compress-btn" onclick="bulkCompressLegacyImages()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">⚡ 一键瘦身历史大图</button>
             <button type="button" id="adm-poster-shrink-btn" onclick="compressLegacyCloudPosters()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">🗜️ 压缩云端历史大图</button>
           </div>
@@ -506,24 +552,24 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261128_fix400"></script>
-  <script src="./js/poster-local.js?v=20261128_fix400"></script>
-  <script src="./js/store.js?v=20261128_fix400"></script>
-  <script src="./js/home-ui.js?v=20261128_fix400"></script>
-  <script src="./js/shows-ui.js?v=20261128_fix400"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261128_fix400"></script>
-  <script src="./js/parser.js?v=20261128_fix400"></script>
-  <script src="./js/china-map-data.js?v=20261128_fix400"></script>
-  <script src="./js/footprint-ui.js?v=20261128_fix400"></script>
-  <script src="./js/admin-ui.js?v=20261128_fix400"></script>
-  <script src="./js/auth-ui.js?v=20261128_fix400"></script>
-  <script src="./js/travel-helper.js?v=20261128_fix400"></script>
-  <script src="./js/chant-ui.js?v=20261128_fix400"></script>
-  <script src="./js/brand-ui.js?v=20261128_fix400"></script>
-  <script src="./js/fandom-sync.js?v=20261128_fix400"></script>
-  <script src="./js/feedback-ui.js?v=20261128_fix400"></script>
-  <script src="./js/install-hint.js?v=20261128_fix400"></script>
-  <script src="./js/onboarding-ui.js?v=20261128_fix400"></script>
+  <script src="./js/config.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/poster-local.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/store.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/home-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/shows-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/parser.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/china-map-data.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/footprint-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/admin-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/auth-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/travel-helper.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/chant-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/brand-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/fandom-sync.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/feedback-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/install-hint.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/onboarding-ui.js?v=20261128_batch_edit_shows"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

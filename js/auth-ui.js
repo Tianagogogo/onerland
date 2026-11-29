@@ -107,6 +107,8 @@ function syncAuthState() {
   const canUseAdminTools = Boolean(AppState.isAdminPasswordVerified || AppState.isAdmin);
   if (compressBtn) compressBtn.classList.toggle('hidden', !canUseAdminTools);
   if (posterShrinkBtn) posterShrinkBtn.classList.toggle('hidden', !canUseAdminTools);
+  // ☑️ 批量管理演出：仅解锁后显示，锁定后自动退出并清除选择
+  if (typeof updateAdminBatchVisibility === 'function') updateAdminBatchVisibility();
 
   // 本机昵称与设备标识（不依赖邮箱，不阻塞任何前台功能）
   const nicknameInput = document.getElementById('guest-nickname-input');

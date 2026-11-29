@@ -567,6 +567,302 @@ async function reviewTicketProof(id, status) {
   showToast(label);
 }
 
+// ================= ☑️ 管理员批量管理演出 =================
+function adminBatchSelection() {
+  if (!(AppState.adminBatchSelection instanceof Map)) AppState.adminBatchSelection = new Map();
+  return AppState.adminBatchSelection;
+}
+
+function isAdminBatchMode() {
+  return Boolean(AppState.adminBatchMode);
+}
+
+function adminBatchKey(kind, id) {
+  return `${kind === 'archive' ? 'archive' : 'ticket'}:${String(id == null ? '' : id)}`;
+}
+
+function isAdminBatchSelected(kind, id) {
+  return adminBatchSelection().has(adminBatchKey(kind, id));
+}
+
+function adminBatchCheckboxHtml(kind, id) {
+  if (!isAdminBatchMode()) return '';
+  const safeKind = kind === 'archive' ? 'archive' : 'ticket';
+  const rawId = String(id == null ? '' : id);
+  // 本机足迹（fp-*）或临时 ID 不属于云端演出，不提供勾选，避免批量写入 400
+  if (!rawId || !isCloudTicketId(rawId)) return '';
+  const safeId = rawId.replace(/"/g, '&quot;');
+  const checked = isAdminBatchSelected(safeKind, safeId) ? 'checked' : '';
+  return `<label class="adm-batch-check" title="勾选该场演出" onclick="event.stopPropagation()"><input type="checkbox" class="adm-batch-checkbox" data-batch-kind="${safeKind}" data-batch-id="${safeId}" ${checked} onchange="handleAdminBatchCheckbox(this)"><span>选择</span></label>`;
+}
+
+function adminBatchCardClass(kind, id) {
+  return isAdminBatchSelected(kind, id) ? ' is-batch-selected' : '';
+}
+
+function handleAdminBatchCheckbox(el) {
+  if (!el) return;
+  const kind = el.dataset.batchKind === 'archive' ? 'archive' : 'ticket';
+  const id = String(el.dataset.batchId || '');
+  if (!id) return;
+  const map = adminBatchSelection();
+  const key = adminBatchKey(kind, id);
+  if (el.checked) map.set(key, { kind, id });
+  else map.delete(key);
+  syncAdminBatchDom();
+}
+
+function syncAdminBatchDom() {
+  document.querySelectorAll('.adm-batch-checkbox').forEach(cb => {
+    const kind = cb.dataset.batchKind === 'archive' ? 'archive' : 'ticket';
+    const id = String(cb.dataset.batchId || '');
+    const selected = isAdminBatchSelected(kind, id);
+    cb.checked = selected;
+    const card = cb.closest('[data-batch-card]');
+    if (card) card.classList.toggle('is-batch-selected', selected);
+  });
+  updateAdminBatchBar();
+}
+
+function updateAdminBatchBar() {
+  const bar = document.getElementById('admin-batch-bar');
+  const count = adminBatchSelection().size;
+  const active = isAdminBatchMode() && count > 0;
+  if (bar) bar.classList.toggle('hidden', !active);
+  const countEl = document.getElementById('admin-batch-count');
+  if (countEl) countEl.textContent = `已选 ${count} 场`;
+  const saveBtn = document.getElementById('admin-batch-save-btn');
+  const delBtn = document.getElementById('admin-batch-delete-btn');
+  if (saveBtn) saveBtn.disabled = Boolean(AppState.adminBatchSaving);
+  if (delBtn) delBtn.disabled = Boolean(AppState.adminBatchSaving);
+}
+
+function updateAdminBatchVisibility() {
+  const canUse = typeof canEditContent === 'function' && canEditContent();
+  const wasMode = isAdminBatchMode();
+  if (!canUse && wasMode) {
+    AppState.adminBatchMode = false;
+    adminBatchSelection().clear();
+  }
+  document.querySelectorAll('.admin-batch-toggle').forEach(btn => {
+    btn.classList.toggle('hidden', !canUse);
+    btn.textContent = isAdminBatchMode() ? '☑️ 退出批量管理' : '☑️ 批量管理演出';
+  });
+  document.querySelectorAll('.admin-batch-only').forEach(btn => {
+    btn.classList.toggle('hidden', !canUse || !isAdminBatchMode());
+  });
+  if (wasMode && !isAdminBatchMode()) rerenderAdminBatchLists();
+  updateAdminBatchBar();
+}
+
+function rerenderAdminBatchLists() {
+  if (typeof renderUpcomingMiniTimeline === 'function') renderUpcomingMiniTimeline();
+  if (typeof renderTourCards === 'function') renderTourCards();
+  if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+}
+
+function toggleAdminBatchMode() {
+  if (typeof canEditContent === 'function' && !canEditContent()) {
+    alert('请先通过授权邮箱登录或管理员密码解锁。');
+    return;
+  }
+  AppState.adminBatchMode = !isAdminBatchMode();
+  if (!AppState.adminBatchMode) adminBatchSelection().clear();
+  rerenderAdminBatchLists();
+  updateAdminBatchVisibility();
+}
+
+function adminBatchScopeRoot() {
+  const home = document.getElementById('view-home-page');
+  const shows = document.getElementById('view-shows-page');
+  if (home && !home.classList.contains('hidden')) return home;
+  if (shows && !shows.classList.contains('hidden')) return shows;
+  return document;
+}
+
+function selectAllAdminBatch() {
+  if (!isAdminBatchMode()) return;
+  const root = adminBatchScopeRoot();
+  const map = adminBatchSelection();
+  root.querySelectorAll('.adm-batch-checkbox').forEach(cb => {
+    const kind = cb.dataset.batchKind === 'archive' ? 'archive' : 'ticket';
+    const id = String(cb.dataset.batchId || '');
+    if (!id) return;
+    map.set(adminBatchKey(kind, id), { kind, id });
+  });
+  syncAdminBatchDom();
+}
+
+function clearAdminBatchSelection() {
+  adminBatchSelection().clear();
+  syncAdminBatchDom();
+  const progress = document.getElementById('admin-batch-progress');
+  if (progress) progress.textContent = '';
+}
+
+function adminBatchSetProgress(text) {
+  const el = document.getElementById('admin-batch-progress');
+  if (el) el.textContent = text || '';
+}
+
+function adminBatchParsePlatform(platform) {
+  const raw = String(platform || '');
+  let prefix = '';
+  let json = raw;
+  if (raw.startsWith('ARCHIVE:')) { prefix = 'ARCHIVE:'; json = raw.slice(8); }
+  else if (raw.startsWith('META:')) { prefix = 'META:'; json = raw.slice(5); }
+  let meta = {};
+  try { meta = json ? JSON.parse(json) : {}; } catch (e) { meta = {}; }
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) meta = {};
+  return { prefix, meta };
+}
+
+function adminBatchStatusOfRow(row) {
+  const parsed = adminBatchParsePlatform(row && row.platform);
+  const raw = row && row.status != null ? row.status : parsed.meta.status;
+  return typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(raw) : (raw || 'scheduled');
+}
+
+function adminBatchBuildTitle(raw, kind, artist, find, replace) {
+  const parts = String(raw || '').split('|');
+  if (kind === 'archive') {
+    if (parts[0] !== 'ARCHIVE' || parts.length < 4) return raw;
+    if (artist) parts[1] = artist;
+    if (find) parts[2] = String(parts[2] || '').split(find).join(replace);
+  } else {
+    if (parts.length < 4) return raw;
+    if (artist) parts[0] = artist;
+    if (find) parts[1] = String(parts[1] || '').split(find).join(replace);
+  }
+  return parts.join('|');
+}
+
+async function fetchAdminBatchShowRow(id) {
+  const url = `${SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(id)}&select=id,title,ticket_time,platform,url&limit=1`;
+  const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`读取场次失败 HTTP ${res.status} ${String(text).slice(0, 160)}`);
+  }
+  const rows = await res.json();
+  return Array.isArray(rows) && rows[0] ? rows[0] : null;
+}
+
+async function refreshAfterAdminBatch() {
+  try { localStorage.removeItem('onerland_lite_rows_v1'); } catch (e) { /* ignore */ }
+  if (typeof publicDataCacheClearAll === 'function') {
+    try { publicDataCacheClearAll(); } catch (e) { /* ignore */ }
+  }
+  if (typeof loadTourData === 'function') await loadTourData(true);
+}
+
+async function confirmAdminBatchSave() {
+  if (!isAdminBatchMode()) return;
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('管理员权限已失效，请重新解锁。');
+  if (AppState.adminBatchSaving) return;
+  const selected = Array.from(adminBatchSelection().values());
+  if (!selected.length) return alert('请先勾选要修改的演出。');
+
+  const artist = document.getElementById('admin-batch-artist')?.value || '';
+  const statusRaw = document.getElementById('admin-batch-status')?.value || '';
+  const find = document.getElementById('admin-batch-find')?.value || '';
+  const replace = document.getElementById('admin-batch-replace')?.value || '';
+  const status = statusRaw
+    ? (typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(statusRaw) : statusRaw)
+    : '';
+  if (!artist && !status && !find) return alert('请至少选择一个批量修改项（艺人 / 状态 / 关键词）。');
+  if (find && find === replace) return alert('查找词与替换为完全相同，无需保存。');
+
+  AppState.adminBatchSaving = true;
+  updateAdminBatchBar();
+  let updated = 0;
+  let skipped = 0;
+  const failed = [];
+  const total = selected.length;
+  try {
+    for (let i = 0; i < selected.length; i++) {
+      const { kind, id } = selected[i];
+      adminBatchSetProgress(`正在更新第 ${i + 1} / ${total} 场…`);
+      try {
+        const row = await fetchAdminBatchShowRow(id);
+        if (!row) throw new Error('云端记录不存在');
+        const payload = {};
+        const nextTitle = adminBatchBuildTitle(row.title, kind, artist, find, replace);
+        if (nextTitle && nextTitle !== row.title) payload.title = nextTitle;
+        if (status && status !== adminBatchStatusOfRow(row)) {
+          const parsed = adminBatchParsePlatform(row.platform);
+          parsed.meta.status = status;
+          payload.status = status;
+          payload.platform = `${parsed.prefix || 'META:'}${JSON.stringify(parsed.meta)}`;
+        }
+        if (!Object.keys(payload).length) {
+          skipped += 1;
+          continue;
+        }
+        await adminApi('updateTicket', payload, id);
+        updated += 1;
+      } catch (err) {
+        failed.push(`#${id}：${err && err.message ? err.message : '更新失败'}`);
+      }
+    }
+    adminBatchSetProgress(`完成：更新 ${updated} 场，跳过 ${skipped} 场${failed.length ? `，失败 ${failed.length} 场` : ''}`);
+    adminBatchSelection().clear();
+    syncAdminBatchDom();
+    await refreshAfterAdminBatch();
+    if (failed.length) {
+      alert(`批量保存完成：更新 ${updated} 场，跳过 ${skipped} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`);
+    } else if (typeof showToast === 'function') {
+      showToast(`✅ 批量保存完成：更新 ${updated} 场${skipped ? `，跳过 ${skipped} 场` : ''}`);
+    }
+  } finally {
+    AppState.adminBatchSaving = false;
+    updateAdminBatchBar();
+  }
+}
+
+async function confirmAdminBatchDelete() {
+  if (!isAdminBatchMode()) return;
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('管理员权限已失效，请重新解锁。');
+  if (AppState.adminBatchSaving) return;
+  const selected = Array.from(adminBatchSelection().values());
+  if (!selected.length) return alert('请先勾选要删除的演出。');
+  if (!confirm(`⚠️ 确认删除选中的 ${selected.length} 场演出？删除后无法恢复。`)) return;
+
+  AppState.adminBatchSaving = true;
+  updateAdminBatchBar();
+  let deleted = 0;
+  const failed = [];
+  const total = selected.length;
+  try {
+    for (let i = 0; i < selected.length; i++) {
+      const { id } = selected[i];
+      adminBatchSetProgress(`正在删除第 ${i + 1} / ${total} 场…`);
+      try {
+        await adminApi('deleteTicket', {}, id);
+        deleted += 1;
+      } catch (err) {
+        failed.push(`#${id}：${err && err.message ? err.message : '删除失败'}`);
+      }
+    }
+    adminBatchSetProgress(`完成：删除 ${deleted} 场${failed.length ? `，失败 ${failed.length} 场` : ''}`);
+    adminBatchSelection().clear();
+    syncAdminBatchDom();
+    await refreshAfterAdminBatch();
+    if (failed.length) alert(`批量删除完成：删除 ${deleted} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`);
+    else if (typeof showToast === 'function') showToast(`✅ 已删除 ${deleted} 场演出`);
+  } finally {
+    AppState.adminBatchSaving = false;
+    updateAdminBatchBar();
+  }
+}
+
+window.toggleAdminBatchMode = toggleAdminBatchMode;
+window.handleAdminBatchCheckbox = handleAdminBatchCheckbox;
+window.selectAllAdminBatch = selectAllAdminBatch;
+window.clearAdminBatchSelection = clearAdminBatchSelection;
+window.confirmAdminBatchSave = confirmAdminBatchSave;
+window.confirmAdminBatchDelete = confirmAdminBatchDelete;
+
 // 统一调用服务端写接口（functions/api/admin.js），由服务端校验授权邮箱或管理员密码令牌。
 function isCloudTicketId(value) {
   const s = String(value == null ? '' : value).trim();
