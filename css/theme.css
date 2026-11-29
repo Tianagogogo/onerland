@@ -7719,6 +7719,29 @@ body.feature-modal-open { overflow: hidden; }
 .card-head-actions--desktop .plan-chip {
   margin-left: 0;
 }
+.card-venue-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.card-venue-meta-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.card-venue-actions--desktop {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.card-head-edit--desktop {
+  display: none;
+}
 .show-card-status-wrap {
   display: inline-flex;
   align-items: center;
@@ -7820,6 +7843,22 @@ body.feature-modal-open { overflow: hidden; }
   .card-head-right .showtime-status-pill {
     min-height: 24px !important;
     padding: 3px 8px !important;
+  }
+  .card-venue-actions--desktop {
+    display: flex;
+  }
+  .card-head-edit--desktop {
+    display: inline-flex;
+  }
+  .show-card-quick-row--mobile,
+  .archive-edit-mobile {
+    display: none !important;
+  }
+  .timeline-card-meta {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
   }
 }
 

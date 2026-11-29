@@ -2474,9 +2474,10 @@ function renderTourCards() {
       ? `<button type="button" class="plan-chip ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); togglePlannedShowFromCard(this, '${planKey.replace(/['"<>]/g, '')}')">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
       : '';
     const ticketFootprintPillHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeCity}', '${item.show_date}', '${cleanVenue}', '${item.artist}')" class="plan-chip footprint-chip ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 已点亮' : '+ 足迹'}</button>`;
-    const ticketHeadActionsHtml = `<div class="card-head-actions card-head-actions--desktop">${ticketPlanPillHtml}</div>`;
-    const ticketMobileActionsHtml = `<div class="tour-meta-actions show-card-meta-actions card-head-actions--mobile">${ticketPlanPillHtml}</div>`;
-    const ticketMetaRowHtml = (ticketShowtimePillHtml || ticketFootprintPillHtml) ? `<div class="showtime-meta-row">${ticketShowtimePillHtml}${ticketFootprintPillHtml}</div>` : '';
+    const ticketEditTopHtml = canEditContent() ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="ticket" data-edit-title="${safeCity.replace(/"/g, '&quot;')}" data-edit-date="${String(item.show_date || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn card-head-edit--desktop">✏️ 编辑</button>` : '';
+    const ticketMobileActionsHtml = `<div class="tour-meta-actions show-card-meta-actions card-head-actions--mobile">${ticketPlanPillHtml}${ticketFootprintPillHtml}</div>`;
+    const ticketMetaRowHtml = ticketShowtimePillHtml ? `<div class="showtime-meta-row">${ticketShowtimePillHtml}</div>` : '';
+    const ticketVenueActionsHtml = `<div class="card-venue-actions--desktop">${ticketPlanPillHtml}${ticketFootprintPillHtml}</div>`;
 
     // 距离演出的天数（向上取整，仅精确到天）
     const daysToShow = isNaN(st.showTs)
@@ -2544,19 +2545,24 @@ function renderTourCards() {
                 ${lifecycleChip}
                 <div class="card-head-right">
                   ${statusBadge ? `<span class="show-card-status-wrap">${statusBadge}</span>` : ''}
-                  ${ticketHeadActionsHtml}
+                  ${ticketEditTopHtml}
                 </div>
               </div>
               <h3 class="show-card-title font-bold text-base text-slate-900 leading-snug break-words">${safeCity}</h3>
             </div>
-            ${canEditContent() ? `<div class="show-card-quick-row">
+            ${canEditContent() ? `<div class="show-card-quick-row show-card-quick-row--mobile">
               <button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="ticket" data-edit-title="${safeCity.replace(/"/g, '&quot;')}" data-edit-date="${String(item.show_date || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn">✏️ 编辑</button>
             </div>` : ''}
-            <p class="show-card-meta show-card-date-row text-xs text-slate-500">${isCanceled
-              ? `<span class="show-canceled-date">📅 ${item.show_date}</span>`
-              : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${item.show_date}</button>`}</p>
-            <p class="show-card-venue text-xs text-slate-500">📍 ${item.venue}</p>
-            ${ticketMetaRowHtml}
+            <div class="card-venue-meta">
+              <div class="card-venue-meta-main">
+                <p class="show-card-meta show-card-date-row text-xs text-slate-500">${isCanceled
+                  ? `<span class="show-canceled-date">📅 ${item.show_date}</span>`
+                  : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${item.show_date}</button>`}</p>
+                <p class="show-card-venue text-xs text-slate-500">📍 ${item.venue}</p>
+                ${ticketMetaRowHtml}
+              </div>
+              ${ticketVenueActionsHtml}
+            </div>
             ${item.prices ? `<p class="text-[11px] text-slate-600">💰 ${item.prices}</p>` : ''}
             ${safeBooth ? `<p class="text-[11px] text-slate-500 truncate" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
             ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
@@ -2940,9 +2946,10 @@ function renderArchiveTimeline() {
       : '';
     const footprintChipHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${item.showDate}', '${item.venue}', '${item.artist}')" class="plan-chip footprint-chip ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 已点亮' : '+ 足迹'}</button>`;
     const archiveShowtimePillHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `archive-showtime-${idx}`, title: safeTitle });
-    const archiveHeadActionsHtml = `<div class="card-head-actions card-head-actions--desktop">${planChipHtml}</div>`;
-    const archiveMobileActionsHtml = `<div class="tour-meta-actions archive-meta-actions card-head-actions--mobile">${planChipHtml}</div>`;
-    const archiveMetaRowHtml = (archiveShowtimePillHtml || footprintChipHtml) ? `<div class="showtime-meta-row">${archiveShowtimePillHtml}${footprintChipHtml}</div>` : '';
+    const archiveEditTopHtml = canEditContent() ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn card-head-edit--desktop">✏️ 编辑</button>` : '';
+    const archiveMobileActionsHtml = `<div class="tour-meta-actions archive-meta-actions card-head-actions--mobile">${planChipHtml}${footprintChipHtml}</div>`;
+    const archiveMetaRowHtml = archiveShowtimePillHtml ? `<div class="showtime-meta-row">${archiveShowtimePillHtml}</div>` : '';
+    const archiveVenueActionsHtml = `<div class="card-venue-actions--desktop">${planChipHtml}${footprintChipHtml}</div>`;
 
     return `
       <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
@@ -2956,14 +2963,19 @@ function renderArchiveTimeline() {
                 ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('archive', item.cloudId) : '')}
                 <span class="archive-artist-badge text-[10px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
                 ${lifecycleChip}
-                <div class="card-head-right">${archiveHeadActionsHtml}</div>
+                <div class="card-head-right">${archiveEditTopHtml}</div>
               </div>
               <span class="archive-strip-title font-bold text-sm text-slate-900 leading-snug">${safeTitle}</span>
               ${safeBooth ? `<p class="archive-booth-row text-[10px] text-slate-500" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
-              <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</span>`
-                : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</button>`}</p>
-              <p class="archive-venue-row text-xs text-slate-500">📍 ${item.venue}</p>
-              ${archiveMetaRowHtml}
+              <div class="card-venue-meta">
+                <div class="card-venue-meta-main">
+                  <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</span>`
+                    : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</button>`}</p>
+                  <p class="archive-venue-row text-xs text-slate-500">📍 ${item.venue}</p>
+                  ${archiveMetaRowHtml}
+                </div>
+                ${archiveVenueActionsHtml}
+              </div>
               ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
             </div>
@@ -2975,7 +2987,7 @@ function renderArchiveTimeline() {
             ${isCanceled ? '' : `<button type="button" class="tour-action-btn tour-action-btn--mini" data-travel-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>`}
             <button type="button" class="tour-action-btn tour-action-btn--mini" data-checkin-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>
             <button type="button" data-tour-toggle="vexp-arc-drawer-${idx}" class="tour-action-btn tour-action-btn--mini">📊 场馆体验<span class="hidden sm:inline text-[10px] opacity-70 ml-1">${venueStats.total}${venueStats.unlocked ? '' : '/5'}</span></button>
-            ${canEditContent() ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn">✏️ 编辑</button>` : ''}
+            ${canEditContent() ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn archive-edit-mobile">✏️ 编辑</button>` : ''}
           </div>
         </div>
 

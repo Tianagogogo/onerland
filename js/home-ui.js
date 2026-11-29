@@ -714,7 +714,6 @@ function renderUpcomingMiniTimeline() {
     const planPillHtml = (isUpcomingShow && !isCanceled)
       ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
       : '';
-    const headActionsHtml = `<div class="card-head-actions card-head-actions--desktop">${planPillHtml}</div>`;
     const mobileActionsHtml = `<div class="tour-meta-actions timeline-meta-actions card-head-actions--mobile">${planPillHtml}${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle, 'tour-action-btn tl-detail-btn') : ''}${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}</div>`;
     return `
       <div class="p-3.5 rounded-xl metal-card timeline-card relative flex flex-col gap-2.5 ${item === pinned ? 'timeline-card-next' : ''} ${isCanceled ? 'timeline-card--canceled' : ''} ${isPostponed ? 'timeline-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass(batchKind, item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
@@ -729,11 +728,11 @@ function renderUpcomingMiniTimeline() {
               ${lifecycleChip}
               <div class="card-head-right">
                 ${statusChip}
-                ${headActionsHtml}
               </div>
             </div>
             <div class="timeline-card-title font-bold text-sm text-slate-900 leading-snug break-words">${safeTitle}</div>
             <div class="timeline-card-meta text-xs text-slate-500 mt-1">
+              <div class="card-venue-meta-main">
               <div class="timeline-meta-head">
                 ${isCanceled
                   ? `<span class="timeline-meta-line timeline-meta-date show-canceled-date">📅 ${item.date} ${weekday}</span>`
@@ -744,6 +743,8 @@ function renderUpcomingMiniTimeline() {
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
               <div class="timeline-meta-line timeline-meta-venue" title="${String(item.venue || '场馆待定').replace(/["<>]/g, '')}">📍 ${item.venue || '场馆待定'}</div>
               ${showtimeRowHtml}
+              </div>
+              <div class="card-venue-actions--desktop">${planPillHtml}</div>
             </div>
           </div>
         </div>
