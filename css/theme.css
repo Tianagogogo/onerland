@@ -6667,3 +6667,44 @@ body.feature-modal-open { overflow: hidden; }
   font-weight: 700;
   box-shadow: 0 1px 5px rgba(15,23,42,.12), inset 0 0 0 1px rgba(255,255,255,.8);
 }
+
+/* 🎬 应援词视频：按钮名称 + 链接双列编辑行 */
+.chant-video-edit-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chant-video-edit-row {
+  display: grid;
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr) 26px;
+  align-items: center;
+  gap: 6px;
+}
+.chant-video-edit-row .chant-form-input {
+  min-width: 0;
+}
+.chant-video-remove {
+  width: 26px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #94a3b8;
+  font-size: 11px;
+  cursor: pointer;
+}
+.chant-video-remove:hover {
+  background: #ffe4e6;
+  color: #e11d48;
+}
+@media (max-width: 420px) {
+  .chant-video-edit-row {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr) 24px;
+    gap: 4px;
+  }
+  .chant-video-edit-row .chant-form-input {
+    font-size: 11px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}

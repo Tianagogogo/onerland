@@ -1014,17 +1014,18 @@ function chantVideoEntries(raw) {
     .map(line => {
       const text = String(line || '').trim();
       if (!text) return null;
-      let label = '';
-      let url = text;
-      const idx = text.lastIndexOf('|');
-      if (idx > 0) {
-        label = text.slice(0, idx).trim().replace(/^[|｜\s]+|[|｜\s]+$/g, '');
-        url = text.slice(idx + 1).trim();
-      }
-      if (!/^https?:\/\//i.test(url)) return null;
+      const match = text.match(/https?:\/\/\S+/i);
+      if (!match) return null;
+      const url = match[0].trim();
+      let label = text.slice(0, match.index).trim().replace(/[|｜\s]+$/g, '').replace(/^[|｜\s]+/g, '');
       return { label, url };
     })
     .filter(Boolean);
+}
+
+function chantVideoDefaultLabel(index) {
+  const numerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  return `视频${numerals[index] || String(index + 1)}`;
 }
 
 function chantVideoUrl(song) {
@@ -1632,7 +1633,7 @@ function chantPracticeBarHtml(song) {
           <button type="button" class="chant-practice-close" onclick="closeChantPracticeBar()" aria-label="关闭跟练并释放音频">✕</button>
         </div>
         ${videoEntries.length > 1 ? `<div class="chant-video-switch" id="chant-video-switch">
-          ${videoEntries.map((entry, idx) => `<button type="button" class="chant-video-switch-btn${idx === defaultVideoIndex ? ' is-active' : ''}" data-video-index="${idx}" onclick="switchChantVideo(${idx})">🎬 ${travelEsc(entry.label || `视频 ${idx + 1}`)}</button>`).join('')}
+          ${videoEntries.map((entry, idx) => `<button type="button" class="chant-video-switch-btn${idx === defaultVideoIndex ? ' is-active' : ''}" data-video-index="${idx}" onclick="switchChantVideo(${idx})">🎬 ${travelEsc(entry.label || chantVideoDefaultLabel(idx))}</button>`).join('')}
         </div>` : ''}
         ${biliInfo ? `
         <div class="chant-practice-video-embed" id="chant-practice-bili-embed"${biliReady ? '' : ' hidden'}>
@@ -1949,15 +1950,59 @@ function splitChantFormParallelLines() {
 }
 window.splitChantFormParallelLines = splitChantFormParallelLines;
 
+function chantVideoEditorRowHtml(label, url) {
+  return `<div class="chant-video-edit-row" data-chant-video-row>
+    <input class="chant-form-input chant-video-name" type="text" maxlength="24" placeholder="按钮名称（如：教学版 / 现场版）" value="${travelEsc(label || '')}" />
+    <input class="chant-form-input chant-video-link" type="text" placeholder="B 站视频链接（支持 ?p= 或 ?t=）" value="${travelEsc(url || '')}" />
+    <button type="button" class="chant-video-remove" title="删除这一行" onclick="removeChantVideoRow(this)">✕</button>
+  </div>`;
+}
+
+function chantVideoEditorRowsHtml(raw) {
+  const entries = chantVideoEntries(raw);
+  const rows = entries.length ? entries : [{ label: '', url: '' }];
+  return rows.map(entry => chantVideoEditorRowHtml(entry.label, entry.url)).join('');
+}
+
 function appendChantVideoRow() {
-  const ta = document.getElementById('chant-form-video');
-  if (!ta) return;
-  const value = String(ta.value || '');
-  ta.value = value && !/\n$/.test(value) ? `${value}\n` : value;
-  ta.focus();
-  try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { /* ignore */ }
+  const box = document.getElementById('chant-form-video-rows');
+  if (!box) return;
+  box.insertAdjacentHTML('beforeend', chantVideoEditorRowHtml('', ''));
+  const rows = box.querySelectorAll('[data-chant-video-row]');
+  const last = rows[rows.length - 1];
+  const input = last ? last.querySelector('.chant-video-name') : null;
+  if (input) input.focus();
 }
 window.appendChantVideoRow = appendChantVideoRow;
+
+function removeChantVideoRow(btn) {
+  const row = btn && btn.closest ? btn.closest('[data-chant-video-row]') : null;
+  if (row) row.remove();
+  const box = document.getElementById('chant-form-video-rows');
+  if (box && !box.querySelector('[data-chant-video-row]')) {
+    box.insertAdjacentHTML('beforeend', chantVideoEditorRowHtml('', ''));
+  }
+}
+window.removeChantVideoRow = removeChantVideoRow;
+
+function serializeChantVideoRows() {
+  const box = document.getElementById('chant-form-video-rows');
+  const hidden = document.getElementById('chant-form-video');
+  if (!box) return hidden ? String(hidden.value || '') : '';
+  const lines = [];
+  box.querySelectorAll('[data-chant-video-row]').forEach(row => {
+    const labelEl = row.querySelector('.chant-video-name');
+    const urlEl = row.querySelector('.chant-video-link');
+    const label = String(labelEl ? labelEl.value : '').trim().replace(/[|｜]/g, '').slice(0, 24);
+    const url = String(urlEl ? urlEl.value : '').trim();
+    if (!url) return;
+    lines.push(label ? `${label}|${url}` : url);
+  });
+  const text = lines.join('\n');
+  if (hidden) hidden.value = text;
+  return text;
+}
+window.serializeChantVideoRows = serializeChantVideoRows;
 
 function chantApplyStartTimeToVideoText(text, seconds) {
   const start = Math.max(0, Number(seconds || 0) || 0);
@@ -2512,14 +2557,15 @@ function renderChantEditor(songId) {
         ${chantAlbumTagPickerHtml('editor', song ? song.album : '')}
       </div>
       <div class="chant-form-row">
-        <label class="chant-form-label" for="chant-form-video">官方应援视频链接</label>
-        <textarea id="chant-form-video" class="chant-form-textarea" rows="2" maxlength="1200"
-          placeholder="选填，可一行一条；格式：标签|链接，例如 教学版|https://www.bilibili.com/video/BV...?p=3&t=135">${song ? travelEsc(song.video) : ''}</textarea>
+        <span class="chant-form-label">官方应援视频</span>
+        <div id="chant-form-video-rows" class="chant-video-edit-rows">${chantVideoEditorRowsHtml(song ? song.video : '')}</div>
+        <textarea id="chant-form-video" class="hidden" aria-hidden="true">${song ? travelEsc(song.video) : ''}</textarea>
         <div class="chant-video-tools">
-          <button type="button" class="chant-audio-tool" onclick="appendChantVideoRow()">+ 添加备用/第二版视频</button>
+          <button type="button" class="chant-audio-tool" onclick="appendChantVideoRow()">+ 添加备用视频</button>
           <input id="chant-form-video-time" class="chant-form-input chant-video-time" type="text" inputmode="numeric"
             placeholder="⏱️ 起始时间（选填，如 02:15 或 135）" value="${travelEsc(existingStart)}" />
         </div>
+        <p class="chant-form-tip">每行左侧填按钮名称（如：教学版 / 现场版），留空则显示「视频一」「视频二」；右侧填 B 站链接，支持 ?p= 与 ?t=。</p>
       </div>
       <div class="chant-form-row">
         <label class="chant-form-label" for="chant-form-content">应援词正文 <span class="chant-req">*</span>
@@ -2590,6 +2636,7 @@ async function submitChantEditor() {
   const content = String(contentEl ? contentEl.value : '').trim();
   const category = categoryEl ? String(categoryEl.value || '') : '';
   const album = String(albumEl ? albumEl.value : '').trim();
+  serializeChantVideoRows();
   const rawVideo = String(videoEl ? videoEl.value : '').trim();
   const videoStart = chantParseStartSeconds(videoTimeEl ? videoTimeEl.value : '');
   const video = chantApplyStartTimeToVideoText(rawVideo, videoStart);
