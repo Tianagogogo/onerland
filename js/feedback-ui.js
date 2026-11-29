@@ -15,6 +15,12 @@ const FEEDBACK_MAX_LEN = 500;
 
 let feedbackState = { category: 'bug', submitting: false, inboxLoading: false, items: [], inboxTab: 'open' };
 
+// 管理员处理反馈后，同时刷新旧版感谢墙与首页「💖 特别鸣谢」聚合卡片
+function refreshFeedbackCreditsSurfaces() {
+  if (typeof loadPublicThanksList === 'function') loadPublicThanksList();
+  if (typeof loadContributorCredits === 'function') loadContributorCredits(true);
+}
+
 // 管理员两项预设回复（与后端白名单保持完全一致，改文案需同步 SQL 白名单）
 const FEEDBACK_REPLY_PRESETS = [
   { key: 'done', icon: '✅', text: '已实现，感谢你的反馈🌸' },
@@ -520,7 +526,7 @@ async function replyFeedbackAsAdmin(id, replyText) {
     });
     showToast(text ? '已回复并标记为已处理' : '已退回未处理');
     await loadAdminFeedbacks();
-    loadPublicThanksList();
+    refreshFeedbackCreditsSurfaces();
   } catch (e) {
     toastError(`操作失败：${e && e.message ? e.message : '网络异常'}`);
   }
@@ -531,7 +537,7 @@ async function markFeedbackRead(id) {
     await feedbackAdminRpc('admin_mark_feedback_read', { p_id: String(id) });
     showToast('已标记为处理完成');
     await loadAdminFeedbacks();
-    loadPublicThanksList();
+    refreshFeedbackCreditsSurfaces();
   } catch (e) {
     toastError(`操作失败：${e && e.message ? e.message : '网络异常'}`);
   }
@@ -543,7 +549,7 @@ async function deleteFeedbackAsAdmin(id) {
     await feedbackAdminRpc('admin_delete_feedback', { p_id: String(id) });
     showToast('已删除该条反馈');
     await loadAdminFeedbacks();
-    loadPublicThanksList();
+    refreshFeedbackCreditsSurfaces();
   } catch (e) {
     toastError(`删除失败：${e && e.message ? e.message : '网络异常'}`);
   }
@@ -745,7 +751,7 @@ async function toggleFeedbackPublic(id, isPublic) {
     });
     showToast(isPublic ? '已恢复公开鸣谢' : '已移出公开鸣谢名单');
     await loadAdminFeedbacks();
-    loadPublicThanksList();
+    refreshFeedbackCreditsSurfaces();
   } catch (e) {
     toastError(`操作失败：${e && e.message ? e.message : '网络异常'}`);
   }
