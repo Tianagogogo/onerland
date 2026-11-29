@@ -7430,7 +7430,7 @@ body.feature-modal-open { overflow: hidden; }
 .guest-nickname-hint[data-tone="error"] { color: #be123c; font-weight: 600; }
 
 
-/* 💖 首页万能人共建鸣谢榜 */
+/* 💖 首页特别鸣谢 */
 .contributor-credits-card {
   border: 1px solid rgba(255,255,255,.88);
   border-radius: 20px;

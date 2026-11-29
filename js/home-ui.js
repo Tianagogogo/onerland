@@ -5,7 +5,7 @@ function renderHomeDashboard() {
   loadContributorCredits();
 }
 
-// ================= 💖 万能人共建鸣谢榜 =================
+// ================= 💖 特别鸣谢 =================
 const CONTRIBUTOR_CREDITS_TTL_MS = 5 * 60 * 1000;
 const contributorCreditsState = { rows: [], loadedAt: 0, loading: false, error: false };
 
@@ -173,7 +173,7 @@ function renderAnniversaryCard() {
   const box = document.getElementById('home-anniversary-box');
   if (!box) return;
   const ann = AppState.anniversary;
-  const nickname = ann.fanNickname || '万能人';
+  const nickname = ann.fanNickname || '小伙伴';
   const actionWord = ann.actionWord || '相识';
   const targets = Array.isArray(ann.targets) && ann.targets.length ? ann.targets : ['ONER'];
   const targetLabel = getAnniversaryTargetsLabel(targets);
@@ -458,7 +458,7 @@ function renderAnniversaryManager() {
         <input type="date" value="${escapeAnnivAttr(ann.firstMeetDate || '2018-08-30')}"
           class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
           onchange="saveAnniversaryState({firstMeetDate:this.value})" />
-        <span class="text-[11px] text-slate-500">当前昵称：${escapeAnnivText(ann.fanNickname || '万能人')} · 动作词：${escapeAnnivText(ann.actionWord || '相识')}</span>
+        <span class="text-[11px] text-slate-500">当前昵称：${escapeAnnivText(ann.fanNickname || '小伙伴')} · 动作词：${escapeAnnivText(ann.actionWord || '相识')}</span>
       </div>
     </div>
 
