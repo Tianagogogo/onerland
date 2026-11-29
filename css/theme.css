@@ -8773,3 +8773,30 @@ body.feature-modal-open { overflow: hidden; }
     flex-basis: 78px;
   }
 }
+
+/* ================= 🖥️ 桌面端：座位 / 视野 / 时间表胶囊与票价放大 ================= */
+@media (min-width: 641px) {
+  .card-venue-actions--desktop .tour-action-btn,
+  .showtime-meta-row .showtime-pill {
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 15px !important;
+    border-radius: 999px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+    gap: 6px !important;
+    box-sizing: border-box !important;
+  }
+  .card-venue-actions--desktop .tour-action-btn {
+    width: auto !important;
+    flex: 0 0 auto !important;
+  }
+  .ticket-price-row,
+  .archive-price-row,
+  .home-price-row {
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+  }
+}
