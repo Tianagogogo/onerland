@@ -675,7 +675,7 @@ function renderUpcomingMiniTimeline() {
   box.innerHTML = list.map((item, idx) => {
     const displayArtist = item.artist === 'ONER' || String(item.city).includes('极尽声色') ? 'ONER' : item.artist;
     const badge = (ARTIST_COLORS[displayArtist] || ARTIST_COLORS['ONER']).bg;
-    const isCanceled = typeof isShowCanceled === 'function' && isShowCanceled(item);
+    const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));
     const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
     const lifecycleChip = isCanceled
       ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`

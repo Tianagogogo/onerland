@@ -445,9 +445,11 @@ function startEditShow(kind, cloudId, fallback) {
   setAdminShowCategory(adminCategoryForShow(item));
   const statusSelect = document.getElementById('adm-show-status');
   if (statusSelect) {
-    statusSelect.value = typeof showLifecycleStatusOf === 'function'
-      ? showLifecycleStatusOf(item)
-      : (typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(item.status) : 'scheduled');
+    statusSelect.value = typeof isTourCancelled === 'function' && isTourCancelled(item)
+      ? 'canceled'
+      : (typeof isShowPostponed === 'function' && isShowPostponed(item)
+        ? 'postponed'
+        : (typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(item.status) : 'scheduled'));
   }
   const editTitle = editableTourTitleOf(item, editKind);
   document.getElementById('adm-title').value = editTitle;

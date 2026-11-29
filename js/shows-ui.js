@@ -1460,7 +1460,7 @@ function openSeriesModal(themeKey) {
       status: '待开演', title: u.city || u.title, date: u.show_date, cloudId: u.cloudId, venue: u.venue,
       posterUrl: u.posterUrl, posterVersions: u.posterVersions || [], archivePosters: u.archivePosters || [],
       rescheduleHistoryText: u.rescheduleHistoryText || '', artist: u.artist,
-      canceled: typeof isShowCanceled === 'function' && isShowCanceled(u)
+      canceled: typeof isTourCancelled === 'function' && isTourCancelled(u)
     }));
   const past = sourceRecords
     .filter(({ item, isArchive }) => (isArchive || ended(item)) && matchFn(item, isArchive))
@@ -1468,7 +1468,7 @@ function openSeriesModal(themeKey) {
       status: '已落幕', title: p.title || p.city, date: p.showDate || p.show_date, showTime: p.showTime,
       cloudId: p.cloudId, venue: p.venue, posterUrl: p.posterUrl, posterVersions: p.posterVersions || [],
       archivePosters: p.archivePosters || [], rescheduleHistoryText: p.rescheduleHistoryText || '', artist: p.artist,
-      canceled: typeof isShowCanceled === 'function' && isShowCanceled(p)
+      canceled: typeof isTourCancelled === 'function' && isTourCancelled(p)
     }));
   const stops = [...upcoming, ...past].sort(compareShowChronology);
 
@@ -2447,7 +2447,7 @@ function renderTourCards() {
     const seatUrl = String(item.seatUrl || '').replace(/['"<>']/g, '');
     const st = item.showState;
     const isSale = st.status === SHOW_STATUS.UPCOMING_SALE;
-    const isCanceled = typeof isShowCanceled === 'function' && isShowCanceled(item);
+    const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));
     const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
     const slotInfo = typeof getShowSlotState === 'function' ? getShowSlotState(item) : null;
     const isLiveNow = Boolean(slotInfo && slotInfo.isToday && slotInfo.state === 'LIVE');
@@ -2933,7 +2933,7 @@ function renderArchiveTimeline() {
     const safeTitle = String(item.title || '').replace(/['"<>]/g, '');
     const slotPopoverId = `arc-slot-pop-${item.cloudId || idx}`;
     const safeBooth = String(item.merchBooth || '').replace(/['"<>]/g, '');
-    const isCanceled = typeof isShowCanceled === 'function' && isShowCanceled(item);
+    const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));
     const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
     const lifecycleChip = isCanceled
       ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`

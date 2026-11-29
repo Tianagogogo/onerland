@@ -1177,10 +1177,14 @@ function normalizeShowLifecycleStatus(value) {
 // 兼容云端旧字段、批量标签与本地缓存里的 status / ticket_status / tag(s)
 function showLifecycleStatusOf(show) {
   if (!show) return SHOW_LIFECYCLE_STATUS.SCHEDULED;
-  const keys = ['status', 'show_status', 'showStatus', 'ticket_status', 'ticketStatus', 'state', 'lifecycle_status', 'lifecycleStatus', 'tag', 'tags'];
+  const keys = ['status', 'show_status', 'showStatus', 'ticket_status', 'ticketStatus', 'state', 'event_status', 'eventStatus', 'cancel_status', 'cancelStatus', 'is_cancelled', 'isCancelled', 'cancelled', 'lifecycle_status', 'lifecycleStatus', 'tag', 'tags'];
   for (const key of keys) {
     const value = show[key];
     if (value == null || value === '') continue;
+    if (typeof value === 'boolean' && /cancel/i.test(key)) {
+      if (value) return SHOW_LIFECYCLE_STATUS.CANCELED;
+      continue;
+    }
     const raw = Array.isArray(value) ? value.join('|') : value;
     const status = normalizeShowLifecycleStatus(raw);
     if (status !== SHOW_LIFECYCLE_STATUS.SCHEDULED) return status;
@@ -1188,8 +1192,14 @@ function showLifecycleStatusOf(show) {
   return SHOW_LIFECYCLE_STATUS.SCHEDULED;
 }
 
+// 编辑弹窗真实字段：#adm-show-status -> tickets.status / platform JSON status，存值为 canceled
+function isTourCancelled(item) {
+  return showLifecycleStatusOf(item) === SHOW_LIFECYCLE_STATUS.CANCELED;
+}
+window.isTourCancelled = isTourCancelled;
+
 function isShowCanceled(show) {
-  return showLifecycleStatusOf(show) === SHOW_LIFECYCLE_STATUS.CANCELED;
+  return isTourCancelled(show);
 }
 
 function isShowPostponed(show) {
@@ -1203,6 +1213,10 @@ function resolveRowLifecycleStatus(row, meta) {
     show_status: row && row.show_status,
     ticket_status: row && row.ticket_status,
     state: row && row.state,
+    event_status: row && row.event_status,
+    cancel_status: row && row.cancel_status,
+    is_cancelled: row && row.is_cancelled,
+    cancelled: row && row.cancelled,
     tag: row && row.tag,
     tags: row && row.tags
   });
