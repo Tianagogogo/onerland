@@ -151,7 +151,17 @@ function chantIsAdmin() {
     : (typeof AppState !== 'undefined' && Boolean(AppState.isAdmin || AppState.isAdminPasswordVerified));
 }
 
-// ===== 正文解析：[..] / 【..】 为粉丝应援词 =====
+// 判断一行去掉应援标记后是否仍有普通歌词；只有没有普通歌词时才整行套应援框
+function chantHasPlainLyricText(segments) {
+  return (segments || []).some(seg => !seg.chant
+    && String(seg.text || '').replace(/[\s!！?？、,，.。~～…·・\-—_]+/g, ''));
+}
+
+function chantIsWholeLineChant(segments) {
+  return (segments || []).some(seg => seg.chant) && !chantHasPlainLyricText(segments);
+}
+
+// ===== 正文解析：[..] / 【..】 / **..** 为粉丝应援词 =====
 function parseChantContent(text) {
   const rawLines = String(text == null ? '' : text).split(/\r?\n/);
   const lines = [];
@@ -159,25 +169,27 @@ function parseChantContent(text) {
     const rawLine = String(raw || '').trim();
     if (!rawLine) return;
     const singer = chantExtractSingerHeader(rawLine);
-    const lineText = singer ? singer.rest.trim() : rawLine;
+    let lineText = singer ? singer.rest.trim() : rawLine;
+    const prefix = lineText.match(/^(?:[\[【]\s*(?:应援|喊|口号|跟唱)\s*[\]】]\s*|(?:应援|喊|口号|跟唱)\s*[:：]\s*)/i);
+    if (prefix) lineText = lineText.slice(prefix[0].length).trim();
     const segments = [];
-    const re = /\[([^\]]+)\]|【([^】]+)】/g;
+    const re = /\[([^\]]+)\]|【([^】]+)】|\*\*([^*]+)\*\*/g;
     let last = 0;
     let m;
     while ((m = re.exec(lineText))) {
       if (m.index > last) {
         const plain = lineText.slice(last, m.index);
-        if (plain) segments.push(...chantExpandSegment(plain, false));
+        if (plain) segments.push(...chantExpandSegment(plain, !!prefix));
       }
-      const marked = m[1] || m[2] || '';
+      const marked = (m[1] || m[2] || m[3] || '').replace(/^\*\*|\*\*$/g, '');
       if (marked) segments.push(...chantExpandSegment(marked, true));
       last = m.index + m[0].length;
     }
     if (last < lineText.length) {
       const tail = lineText.slice(last);
-      if (tail) segments.push(...chantExpandSegment(tail, false));
+      if (tail) segments.push(...chantExpandSegment(tail, !!prefix));
     }
-    if (!segments.length && lineText) segments.push({ text: lineText, chant: false, type: 'normal' });
+    if (!segments.length && lineText) segments.push({ text: lineText, chant: !!prefix, type: prefix ? 'chant' : 'normal' });
     let plainText = '';
     let opened = false;
     segments.forEach(seg => {
@@ -188,7 +200,7 @@ function parseChantContent(text) {
     if (opened) plainText += '】';
     lines.push({
       segments,
-      chant: segments.some(s => s.chant),
+      chant: chantIsWholeLineChant(segments),
       text: plainText,
       singer: singer ? singer.label : '',
       singerType: singer ? singer.type : ''
@@ -219,7 +231,7 @@ function normalizeChantLine(line) {
       else segments.push(...chantExpandSegment(txt, chant));
     });
     if (!segments.length) segments.push({ text: '', chant: false, type: 'normal' });
-    return { segments, chant: segments.some(s => s.chant), text: chantLinePlain({ segments }), singer, singerType };
+    return { segments, chant: chantIsWholeLineChant(segments), text: chantLinePlain({ segments }), singer, singerType };
   }
   const plain = chantLinePlain(line);
   const forced = !!(line && line.chant);
@@ -885,7 +897,7 @@ function chantSongCardHtml(song) {
   const badgeTitle = mine
     ? `我的难度评价：${chantStarText(mine)}（${mine}星 · ${chantStarDesc(mine)}）`
     : (stats ? `全站综合难度：★ ${stats.avg.toFixed(1)}（${stats.count}人评价）` : '');
-  const chantCount = song.lines.filter(l => l.chant).length;
+  const chantCount = song.lines.filter(l => l.chant || (l.segments || []).some(seg => seg.chant)).length;
   const admin = chantIsAdmin();
   const idAttr = travelEsc(song.id);
   return `
@@ -1189,12 +1201,14 @@ function chantSegmentHtml(seg) {
 }
 
 // 团红渐变 mark 内再嵌套成员专属色 span；相邻应援片段合并到同一个 mark，避免断色
-function chantSegmentsHtml(segments) {
+function chantSegmentsHtml(segments, wholeLine) {
   let html = '';
   let opened = false;
   (segments || []).forEach(seg => {
-    if (seg.chant && !opened) { html += '<mark class="chant-hl">'; opened = true; }
-    else if (!seg.chant && opened) { html += '</mark>'; opened = false; }
+    if (seg.chant && !opened) {
+      html += `<mark class="chant-hl${wholeLine ? '' : ' fanchant-inline'}">`;
+      opened = true;
+    } else if (!seg.chant && opened) { html += '</mark>'; opened = false; }
     html += chantSegmentHtml(seg);
   });
   if (opened) html += '</mark>';
@@ -1214,7 +1228,7 @@ function chantSingerTagHtml(line) {
 
 function chantLineHtml(line) {
   const segs = Array.isArray(line.segments) ? line.segments : [{ text: chantLinePlain(line), chant: !!line.chant, type: line.chant ? 'chant' : 'normal' }];
-  const inner = chantSegmentsHtml(segs);
+  const inner = chantSegmentsHtml(segs, !!line.chant);
   const singer = chantSingerTagHtml(line);
   const hasBody = segs.some(seg => String(seg && seg.text || '').trim());
   if (!hasBody) return singer;
