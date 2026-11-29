@@ -657,8 +657,8 @@ function renderOnerDaily() {
   host.innerHTML = `
     <div class="daily-hero">
       <div>
-        <h2 class="text-lg font-bold text-slate-900">📺 ONER 小日常合集</h2>
-        <p class="text-[11px] text-slate-500 mt-1">按年份汇总全部小日常 · 点击即看 · 观看进度只存本机</p>
+        <h2 class="text-lg font-bold text-slate-900">📺 ONER 物料</h2>
+        <p class="text-[11px] text-slate-500 mt-1">按年份汇总全部物料 · 点击即看 · 观看进度只存本机</p>
       </div>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="loadOnerDaily(true)">🔄 刷新合集</button>
     </div>
