@@ -316,18 +316,39 @@ async function submitSiteFeedback() {
 
 // ---------- 管理员：反馈收件箱 ----------
 function getFeedbackAdminKeyFromMemory() {
+  if (typeof getStoredAdminPasscode === 'function') return getStoredAdminPasscode();
   return typeof getSecurityAdminKey === 'function' ? String(getSecurityAdminKey() || '').trim() : '';
 }
 
-function askFeedbackAdminKey() {
-  const cached = getFeedbackAdminKeyFromMemory();
-  if (cached) return cached;
-  let typed = '';
-  try { typed = window.prompt('请输入管理员密码以查看反馈箱：') || ''; } catch (e) { typed = ''; }
-  return String(typed).trim();
+function rememberFeedbackAdminKey(key) {
+  if (typeof setStoredAdminPasscode === 'function') setStoredAdminPasscode(key);
+  else if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey(key);
 }
 
-async function feedbackAdminRpc(fnName, params) {
+function clearFeedbackAdminKey() {
+  if (typeof clearStoredAdminPasscode === 'function') clearStoredAdminPasscode();
+  else if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey('');
+}
+
+function askFeedbackAdminKey(force) {
+  const cached = force ? '' : getFeedbackAdminKeyFromMemory();
+  if (cached) return cached;
+  let typed = '';
+  try { typed = window.prompt(force ? '管理员口令已失效，请重新输入：' : '请输入管理员密码以查看反馈箱：') || ''; } catch (e) { typed = ''; }
+  typed = String(typed).trim();
+  if (typed) rememberFeedbackAdminKey(typed);
+  return typed;
+}
+
+function isFeedbackAdminAuthError(err) {
+  const status = Number((err && err.status) || 0);
+  const code = String((err && (err.code || (err.detail && err.detail.code))) || '');
+  const message = String((err && err.message) || '');
+  return status === 401 || status === 403 || code === '28000'
+    || /28000|unauthorized|invalid admin|admin key/i.test(message);
+}
+
+async function feedbackAdminRpcOnce(fnName, params) {
   if (typeof securityRpc === 'function') return securityRpc(fnName, params);
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
     method: 'POST',
@@ -339,10 +360,36 @@ async function feedbackAdminRpc(fnName, params) {
     try { raw = await res.text(); } catch (e) { raw = ''; }
     let info = null;
     try { info = raw ? JSON.parse(raw) : null; } catch (e) { info = null; }
-    const detail = info && (info.message || info.details || info.hint);
-    throw new Error('服务暂时开小差，请稍后再试');
+    const parts = [];
+    if (info && info.message) parts.push(String(info.message).trim());
+    if (info && info.details && String(info.details) !== String(info.message)) parts.push(String(info.details).trim());
+    if (info && info.hint) parts.push(`hint: ${String(info.hint).trim()}`);
+    if (info && info.code) parts.push(`code: ${info.code}`);
+    const detail = parts.length ? parts.join(' | ') : (raw ? raw.slice(0, 240) : '请检查网络或数据库函数');
+    const err = new Error(`操作失败：${detail}`);
+    err.status = res.status;
+    err.code = info && info.code;
+    err.detail = info;
+    throw err;
   }
   return res.json().catch(() => null);
+}
+
+// 反馈箱所有管理员操作统一在这里注入口令；口令失效时清空旧值并自动要求重输一次
+async function feedbackAdminRpc(fnName, params) {
+  let adminKey = getFeedbackAdminKeyFromMemory();
+  if (!adminKey) adminKey = askFeedbackAdminKey(false);
+  if (!adminKey) throw new Error('未填写管理员口令，已取消操作');
+  const run = key => feedbackAdminRpcOnce(fnName, { ...(params || {}), p_admin_key: key });
+  try {
+    return await run(adminKey);
+  } catch (err) {
+    if (!isFeedbackAdminAuthError(err)) throw err;
+    clearFeedbackAdminKey();
+    const retyped = askFeedbackAdminKey(true);
+    if (!retyped) throw new Error('管理员口令已失效，请重新输入后再试');
+    return run(retyped);
+  }
 }
 
 function escapeFeedbackText(v) {
@@ -371,19 +418,12 @@ async function loadAdminFeedbacks() {
   if (!box) return;
   if (feedbackState.inboxLoading) return;
 
-  const adminKey = askFeedbackAdminKey();
-  if (!adminKey) {
-    box.innerHTML = `<div class="text-xs text-slate-400 py-4 text-center">未输入管理员密码，已取消读取。</div>`;
-    return;
-  }
-
   feedbackState.inboxLoading = true;
   box.innerHTML = `<div class="text-xs text-slate-400 py-4 text-center">正在读取…</div>`;
   try {
-    const data = await feedbackAdminRpc('admin_get_feedbacks', { p_admin_key: adminKey });
+    const data = await feedbackAdminRpc('admin_get_feedbacks', {});
     const items = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
     feedbackState.items = items;
-    if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey(adminKey);
     setFeedbackUnreadCache(items.filter(it => String(it.status || 'new') === 'new').length);
     renderAdminFeedbackList(items);
   } catch (e) {
@@ -471,14 +511,11 @@ function renderAdminFeedbackList(items) {
 
 // 管理员：写入预设回复（传空字符串 = 退回未处理）
 async function replyFeedbackAsAdmin(id, replyText) {
-  const adminKey = getFeedbackAdminKeyFromMemory();
-  if (!adminKey) return toastError('管理员口令已过期，请重新打开反馈箱');
   const text = String(replyText || '').trim();
   if (text && !FEEDBACK_REPLY_PRESETS.some(p => p.text === text)) return toastError('只能使用预设回复模板');
   try {
     await feedbackAdminRpc('admin_reply_feedback', {
       p_id: String(id),
-      p_admin_key: adminKey,
       p_reply: text
     });
     showToast(text ? '已回复并标记为已处理' : '已退回未处理');
@@ -490,12 +527,11 @@ async function replyFeedbackAsAdmin(id, replyText) {
 }
 
 async function markFeedbackRead(id) {
-  const adminKey = getFeedbackAdminKeyFromMemory();
-  if (!adminKey) return toastError('管理员口令已过期，请重新打开反馈箱');
   try {
-    await feedbackAdminRpc('admin_mark_feedback_read', { p_id: String(id), p_admin_key: adminKey });
+    await feedbackAdminRpc('admin_mark_feedback_read', { p_id: String(id) });
     showToast('已标记为处理完成');
     await loadAdminFeedbacks();
+    loadPublicThanksList();
   } catch (e) {
     toastError(`操作失败：${e && e.message ? e.message : '网络异常'}`);
   }
@@ -503,12 +539,11 @@ async function markFeedbackRead(id) {
 
 async function deleteFeedbackAsAdmin(id) {
   if (!window.confirm('确定要删除这条反馈吗？此操作不可恢复。')) return;
-  const adminKey = getFeedbackAdminKeyFromMemory();
-  if (!adminKey) return toastError('管理员口令已过期，请重新打开反馈箱');
   try {
-    await feedbackAdminRpc('admin_delete_feedback', { p_id: String(id), p_admin_key: adminKey });
+    await feedbackAdminRpc('admin_delete_feedback', { p_id: String(id) });
     showToast('已删除该条反馈');
     await loadAdminFeedbacks();
+    loadPublicThanksList();
   } catch (e) {
     toastError(`删除失败：${e && e.message ? e.message : '网络异常'}`);
   }
@@ -703,12 +738,9 @@ async function loadPublicThanksList() {
 
 // 管理员：把某条反馈的昵称移出 / 恢复公开鸣谢
 async function toggleFeedbackPublic(id, isPublic) {
-  const adminKey = getFeedbackAdminKeyFromMemory();
-  if (!adminKey) return toastError('管理员口令已过期，请重新打开反馈箱');
   try {
     await feedbackAdminRpc('admin_toggle_feedback_public', {
       p_id: String(id),
-      p_admin_key: adminKey,
       p_is_public: Boolean(isPublic)
     });
     showToast(isPublic ? '已恢复公开鸣谢' : '已移出公开鸣谢名单');

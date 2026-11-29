@@ -2497,6 +2497,10 @@ const securityVoteCache = new Map();
 let __securityAdminKey = '';
 function setSecurityAdminKey(k) { __securityAdminKey = String(k || ''); }
 function getSecurityAdminKey() { return __securityAdminKey; }
+// 全站统一管理员口令入口：反馈箱 / 安检 / 打卡等 RPC 共用同一份当前会话口令
+function setStoredAdminPasscode(k) { setSecurityAdminKey(k); }
+function getStoredAdminPasscode() { return String(getSecurityAdminKey() || '').trim(); }
+function clearStoredAdminPasscode() { setSecurityAdminKey(''); }
 
 // 🗑️ 管理员清空：tag 为空 → 删整场；传入具体标签 → 只清零该标签
 async function adminClearSecurityVotes(showKey, tag) {
@@ -2700,9 +2704,10 @@ async function securityRpc(fnName, params) {
     if (info && info.details && String(info.details) !== String(detail)) parts.push(String(info.details).trim());
     if (info && info.hint) parts.push(`hint: ${String(info.hint).trim()}`);
     if (info && info.code) parts.push(`code: ${info.code}`);
-    const suffix = parts.length ? `：${parts.join(' | ')}` : (raw ? `：${raw.slice(0, 240)}` : '');
-    const err = new Error('服务暂时开小差，请稍后再试');
+    const suffix = parts.length ? parts.join(' | ') : (raw ? raw.slice(0, 240) : '请检查网络或数据库函数');
+    const err = new Error(`操作失败：${suffix}`);
     err.status = res.status;
+    err.code = info && info.code;
     err.detail = info;
     throw err;
   }
