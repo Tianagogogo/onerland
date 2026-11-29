@@ -692,7 +692,10 @@ function renderUpcomingMiniTimeline() {
       : item.city || '').replace(/['"<>]/g, '');
     const batchKind = item.isArchive ? 'archive' : 'ticket';
     const weekday = isNaN(item.ts) ? '' : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(item.ts).getDay()];
-    const isFuture = item.ts + 3 * 3600 * 1000 > Date.now();
+    const itemDayTs = tsOf(item);
+    const isEnded = !isNaN(itemDayTs) && itemDayTs < todayTs;
+    const isToday = !isNaN(itemDayTs) && itemDayTs === todayTs;
+    const isFuture = !isEnded && !isToday;
     const isUpcomingShow = typeof isShowUpcomingOrToday === 'function' && isShowUpcomingOrToday(item.date);
     const planKey = (typeof planShowKeyOf === 'function')
       ? planShowKeyOf(item.cloudId, item.venue || item.city, item.city, item.date)
@@ -712,7 +715,7 @@ function renderUpcomingMiniTimeline() {
               <div class="timeline-card-actions flex items-center gap-1.5 justify-end">
                 ${(item === pinned && !isCanceled)
                   ? `<span class="timeline-next-badge tl-state-chip">⚡ 下一场</span>`
-                  : `<span class="tl-state-chip ${isFuture ? 'bg-white border border-slate-300 text-slate-600' : 'bg-slate-100 text-slate-500'}">${isFuture ? '待开演' : '已落幕'}</span>`}
+                  : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : (isToday ? '🔥 今日开演' : '待开演')}</span>`}
                 ${(isUpcomingShow && !isCanceled)
                   ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
                   : ''}

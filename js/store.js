@@ -2366,20 +2366,20 @@ function getShowEndDay(rawDate) {
   return new Date(Math.max.apply(null, stamps));
 }
 
-// 全站唯一的「是否已落幕」判定：结束日早于本地今天零点即已落幕
+// 全站唯一的「是否已落幕」判定：只有进入演出结束日的后一天 00:00 才算落幕。
+// 演出当天（含连演最后一天）全天保持未落幕，避免晚间场次提前掉出近期队列。
 function isShowEnded(show) {
   if (!show) return false;
-  const statusRaw = String(
-    show.status || (show.showState && show.showState.status) || ''
-  ).toLowerCase();
-  if (/(ended|已落幕|已结束|已收官|past|finished)/.test(statusRaw)) return true;
   const endDay = getShowEndDay(
     show.end_date || show.endDate || show.show_date || show.showDate || show.date || ''
   );
-  if (!endDay) return false;
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
-  return endDay.getTime() < todayStart.getTime();
+  if (endDay) return endDay.getTime() < todayStart.getTime();
+  const statusRaw = String(
+    show.status || (show.showState && show.showState.status) || ''
+  ).toLowerCase();
+  return /(ended|已落幕|已结束|已收官|past|finished)/.test(statusRaw);
 }
 
 function getLocalTodayIso(now = new Date()) {

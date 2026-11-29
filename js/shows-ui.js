@@ -182,14 +182,19 @@ function getEventStatus(item, now = Date.now()) {
     .filter(r => !isNaN(r.ts) && r.ts <= now)
     .sort((a, b) => b.ts - a.ts);
 
-  const showTs = parseLocalTime(item.show_date || (item.ticket_time || '').slice(0, 10));
+  const showDateRaw = item.show_date || (item.ticket_time || '').slice(0, 10);
+  const showTs = parseLocalTime(showDateRaw);
 
-  // 演出时长按 3 小时估算结束时间
-  const SHOW_DURATION = 3 * 3600 * 1000;
-  const showEndTs = isNaN(showTs) ? NaN : showTs + SHOW_DURATION;
+  // 只有进入演出结束日的后一天 00:00 才算 ENDED；演出当天全天保持 ONGOING/待开演。
+  const endDay = typeof getShowEndDay === 'function'
+    ? getShowEndDay(showDateRaw)
+    : (isNaN(showTs) ? null : new Date(new Date(showTs).setHours(0, 0, 0, 0)));
+  const showEndTs = endDay
+    ? new Date(endDay.getFullYear(), endDay.getMonth(), endDay.getDate() + 1).getTime()
+    : NaN;
 
   let status;
-  if (!isNaN(showEndTs) && now > showEndTs) {
+  if (!isNaN(showEndTs) && now >= showEndTs) {
     status = SHOW_STATUS.ENDED;
   } else if (!isNaN(showTs) && now >= showTs) {
     status = SHOW_STATUS.ONGOING;
