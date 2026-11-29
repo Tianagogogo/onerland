@@ -1,6 +1,81 @@
 function renderHomeDashboard() {
   renderAnniversaryCard();
   renderUpcomingMiniTimeline();
+  renderContributorCredits();
+  loadContributorCredits();
+}
+
+// ================= 💖 万能人共建鸣谢榜 =================
+const CONTRIBUTOR_CREDITS_TTL_MS = 5 * 60 * 1000;
+const contributorCreditsState = { rows: [], loadedAt: 0, loading: false, error: false };
+
+function escapeContributorText(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function renderContributorCredits() {
+  const box = document.getElementById('home-contributor-badges');
+  const countEl = document.getElementById('home-contributor-count');
+  if (!box) return;
+
+  if (contributorCreditsState.loading && !contributorCreditsState.rows.length) {
+    box.innerHTML = '<span class="contributor-credits-empty">正在整理鸣谢名单…</span>';
+    if (countEl) countEl.textContent = '整理中';
+    return;
+  }
+
+  const rows = Array.isArray(contributorCreditsState.rows) ? contributorCreditsState.rows : [];
+  if (!rows.length) {
+    box.innerHTML = '<span class="contributor-credits-empty">虚位以待，欢迎投喂物料或反馈建议一起共建 ONERLAND～</span>';
+    if (countEl) countEl.textContent = contributorCreditsState.error ? '稍后再来' : '待点亮';
+    return;
+  }
+
+  box.innerHTML = rows.map(item => {
+    const nickname = String(item && item.nickname || '').trim();
+    if (!nickname) return '';
+    const count = Math.max(0, Number(item && item.contrib_count || 0) || 0);
+    const countText = count > 1 ? `<span class="contributor-credits-times"> · ${count}次</span>` : '';
+    return `<span class="contributor-credits-badge">✨ ${escapeContributorText(nickname)}${countText}</span>`;
+  }).join('');
+  if (countEl) countEl.textContent = `已收录 ${rows.length} 位`;
+}
+
+async function loadContributorCredits(force) {
+  const now = Date.now();
+  if (!force && contributorCreditsState.rows.length && now - contributorCreditsState.loadedAt < CONTRIBUTOR_CREDITS_TTL_MS) {
+    renderContributorCredits();
+    return;
+  }
+  if (contributorCreditsState.loading) return;
+
+  contributorCreditsState.loading = true;
+  contributorCreditsState.error = false;
+  renderContributorCredits();
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_approved_contributor_credits`, {
+      method: 'POST',
+      headers: SB_HEADERS,
+      cache: 'no-store',
+      body: '{}'
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    contributorCreditsState.rows = (Array.isArray(data) ? data : [])
+      .map(item => ({
+        nickname: String(item && item.nickname || '').trim(),
+        contrib_count: Math.max(0, Number(item && item.contrib_count || 0) || 0)
+      }))
+      .filter(item => item.nickname);
+    contributorCreditsState.loadedAt = Date.now();
+  } catch (e) {
+    contributorCreditsState.error = true;
+  } finally {
+    contributorCreditsState.loading = false;
+    renderContributorCredits();
+  }
 }
 
 // 时光提醒的内联编辑态：一次只编辑一项

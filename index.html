@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261129_0610" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261129_0630" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261129_0610" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261129_0630" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261129_0610" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261129_0630" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -70,6 +70,19 @@
         </div>
         <div id="home-upcoming-timeline" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </div>
+
+      <section id="home-contributor-credits" class="contributor-credits-card" aria-labelledby="home-contributor-title">
+        <div class="contributor-credits-head">
+          <div>
+            <h2 id="home-contributor-title">💖 万能人共建鸣谢榜</h2>
+            <p>感谢以下万能人投喂巡演、应援词、物料、商务归档与宝贵建议</p>
+          </div>
+          <span id="home-contributor-count" class="contributor-credits-count">整理中</span>
+        </div>
+        <div id="home-contributor-badges" class="contributor-credits-badges" aria-live="polite">
+          <span class="contributor-credits-empty">正在整理鸣谢名单…</span>
+        </div>
+      </section>
     </section>
 
     <section id="view-shows-page" class="hidden space-y-6">
@@ -659,11 +672,11 @@
           <div class="flex justify-end"><span id="feedback-counter" class="feedback-counter">0/500</span></div>
         </div>
         <div class="space-y-1">
-          <label for="feedback-nick" class="text-[11px] font-semibold text-slate-700">称呼 / 备注（选填）</label>
-          <input id="feedback-nick" type="text" maxlength="30" autocomplete="off" placeholder="怎么称呼你（仅管理员可见）"
+          <label for="feedback-nick" class="text-[11px] font-semibold text-slate-700">署名昵称（选填，审核通过后登上首页感谢名单）</label>
+          <input id="feedback-nick" type="text" maxlength="16" autocomplete="nickname" placeholder="不填则匿名，最多 16 字"
             class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
         </div>
-        <p class="text-[10.5px] text-slate-500 leading-relaxed">匿名提交，不上传账号信息；留言仅管理员可见，站内不会公开展示。</p>
+        <p class="text-[10.5px] text-slate-500 leading-relaxed">匿名提交，不上传账号信息；留言正文仅管理员可见，署名昵称仅在审核通过后进入首页感谢名单。</p>
         <button type="button" id="feedback-submit-btn" onclick="submitSiteFeedback()" class="tour-action-btn w-full font-semibold">提交反馈</button>
       </section>
     </div>
@@ -689,25 +702,25 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261129_0610"></script>
-  <script src="./js/poster-local.js?v=20261129_0610"></script>
-  <script src="./js/store.js?v=20261129_0610"></script>
-  <script src="./js/home-ui.js?v=20261129_0610"></script>
-  <script src="./js/shows-ui.js?v=20261129_0610"></script>
-  <script src="./js/daily-ui.js?v=20261129_0610"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261129_0610"></script>
-  <script src="./js/parser.js?v=20261129_0610"></script>
-  <script src="./js/china-map-data.js?v=20261129_0610"></script>
-  <script src="./js/footprint-ui.js?v=20261129_0610"></script>
-  <script src="./js/admin-ui.js?v=20261129_0610"></script>
-  <script src="./js/auth-ui.js?v=20261129_0610"></script>
-  <script src="./js/travel-helper.js?v=20261129_0610"></script>
-  <script src="./js/chant-ui.js?v=20261129_0610"></script>
-  <script src="./js/brand-ui.js?v=20261129_0610"></script>
-  <script src="./js/fandom-sync.js?v=20261129_0610"></script>
-  <script src="./js/feedback-ui.js?v=20261129_0610"></script>
-  <script src="./js/install-hint.js?v=20261129_0610"></script>
-  <script src="./js/onboarding-ui.js?v=20261129_0610"></script>
+  <script src="./js/config.js?v=20261129_0630"></script>
+  <script src="./js/poster-local.js?v=20261129_0630"></script>
+  <script src="./js/store.js?v=20261129_0630"></script>
+  <script src="./js/home-ui.js?v=20261129_0630"></script>
+  <script src="./js/shows-ui.js?v=20261129_0630"></script>
+  <script src="./js/daily-ui.js?v=20261129_0630"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261129_0630"></script>
+  <script src="./js/parser.js?v=20261129_0630"></script>
+  <script src="./js/china-map-data.js?v=20261129_0630"></script>
+  <script src="./js/footprint-ui.js?v=20261129_0630"></script>
+  <script src="./js/admin-ui.js?v=20261129_0630"></script>
+  <script src="./js/auth-ui.js?v=20261129_0630"></script>
+  <script src="./js/travel-helper.js?v=20261129_0630"></script>
+  <script src="./js/chant-ui.js?v=20261129_0630"></script>
+  <script src="./js/brand-ui.js?v=20261129_0630"></script>
+  <script src="./js/fandom-sync.js?v=20261129_0630"></script>
+  <script src="./js/feedback-ui.js?v=20261129_0630"></script>
+  <script src="./js/install-hint.js?v=20261129_0630"></script>
+  <script src="./js/onboarding-ui.js?v=20261129_0630"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

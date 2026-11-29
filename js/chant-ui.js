@@ -243,6 +243,7 @@ function normalizeChantRecord(row) {
     video: String(r.video_url || r.video || '').trim(),
     audio: String(r.audio_url || r.audio || '').trim(),
     audio_url: String(r.audio_url || r.audio || '').trim(),
+    submitter_nickname: String(r.submitter_nickname || '').trim(),
     content,
     lines
   };
@@ -524,7 +525,8 @@ async function chantAdminWrite(action, id, payload) {
     p_content: String(p.content || ''),
     p_album: String(p.album || '') || null,
     p_video_url: String(p.video_url || '') || null,
-    p_audio_url: audioUrl || null
+    p_audio_url: audioUrl || null,
+    p_submitter_nickname: String(p.submitter_nickname || '') || null
   };
 
   const runWrite = async params => {
@@ -542,10 +544,23 @@ async function chantAdminWrite(action, id, payload) {
     throw new Error(`未知的应援词操作：${action}`);
   };
 
+  const runWriteWithSubmitterFallback = async params => {
+    try {
+      return await runWrite(params);
+    } catch (e) {
+      const msg = String(e && e.message || '');
+      const missingSubmitter = /submitter_nickname|submitter/i.test(msg) && /(function|parameter|column|schema cache|does not exist)/i.test(msg);
+      if (!missingSubmitter) throw e;
+      const fallback = { ...params };
+      delete fallback.p_submitter_nickname;
+      return runWrite(fallback);
+    }
+  };
+
   try {
     let data = null;
     try {
-      data = await runWrite(common);
+      data = await runWriteWithSubmitterFallback(common);
     } catch (e) {
       const msg = String(e && e.message || '');
       const missingAudioParam = /p_audio_url|audio_url|schema cache/i.test(msg) && /(function|parameter|column|does not exist)/i.test(msg);
@@ -553,7 +568,7 @@ async function chantAdminWrite(action, id, payload) {
       if (audioUrl) throw new Error('云端应援词表尚未升级 audio_url 字段，请先在 Supabase 执行 supabase/fan_chants_audio_url.sql');
       const fallback = { ...common };
       delete fallback.p_audio_url;
-      data = await runWrite(fallback);
+      data = await runWriteWithSubmitterFallback(fallback);
     }
     return { ok: true, data: data || null };
   } catch (e) {
@@ -2793,6 +2808,11 @@ function renderChantEditor(songId) {
         <textarea id="chant-form-content" class="chant-form-textarea" rows="9" required
           placeholder="示例：黑夜降临 [ONER! ONER!] 冲破迷雾 [岳岳! 木子洋! 灵超!]">${song ? travelEsc(song.content) : ''}</textarea>
       </div>
+      <div class="chant-form-row">
+        <label class="chant-form-label" for="chant-form-submitter">署名昵称（选填，审核通过后登上首页感谢名单）</label>
+        <input id="chant-form-submitter" class="chant-form-input" type="text" maxlength="16" autocomplete="nickname"
+          placeholder="不填则匿名，最多 16 字" value="${travelEsc(song && song.submitter_nickname ? song.submitter_nickname : (typeof getGuestNickname === 'function' ? getGuestNickname() : ''))}" />
+      </div>
       <div class="chant-form-actions">
         <button type="submit" class="chant-action-btn is-primary">💾 保存应援词</button>
         <button type="button" class="chant-action-btn" onclick="closeChantEditor()">取消</button>
@@ -2846,6 +2866,7 @@ async function submitChantEditor() {
   const videoEl = document.getElementById('chant-form-video');
   const videoTimeEl = document.getElementById('chant-form-video-time');
   const contentEl = document.getElementById('chant-form-content');
+  const submitterEl = document.getElementById('chant-form-submitter');
   const categoryEl = document.querySelector('input[name="chant-category"]:checked');
   const title = String(titleEl ? titleEl.value : '').trim();
   const content = String(contentEl ? contentEl.value : '').trim();
@@ -2855,6 +2876,14 @@ async function submitChantEditor() {
   const rawVideo = String(videoEl ? videoEl.value : '').trim();
   const videoStart = chantParseStartSeconds(videoTimeEl ? videoTimeEl.value : '');
   const video = chantApplyStartTimeToVideoText(rawVideo, videoStart);
+  const submitter = typeof validateSubmitterNickname === 'function'
+    ? validateSubmitterNickname(submitterEl ? submitterEl.value : '')
+    : { ok: true, nickname: '' };
+  if (!submitter.ok) {
+    if (typeof toastError === 'function') toastError(submitter.message);
+    if (submitterEl) submitterEl.focus();
+    return;
+  }
   if (!title) {
     if (typeof toastError === 'function') toastError('请填写歌曲名称');
     if (titleEl) titleEl.focus();
@@ -2876,7 +2905,7 @@ async function submitChantEditor() {
   const isEdit = Boolean(chantState.editorId);
   const originalId = isEdit ? String(chantState.editorId) : '';
   const isRemoteEdit = isEdit && chantIsUuid(originalId);
-  const payload = { title, category, album, video_url: video, audio_url: null, content };
+  const payload = { title, category, album, video_url: video, audio_url: null, content, submitter_nickname: submitter.nickname || null };
 
   const remote = await chantAdminWrite(isRemoteEdit ? 'updateChant' : 'createChant', originalId, payload);
   if (!remote.ok) {

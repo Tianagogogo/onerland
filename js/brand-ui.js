@@ -883,6 +883,10 @@ function endorsementSubmissionEnsureModal() {
             <span>补充说明</span>
             <input id="endorsement-submit-note" type="text" maxlength="40" placeholder="最多 40 字，选填" />
           </label>
+          <label class="endorsement-submit-field">
+            <span>署名昵称（选填，审核通过后登上首页感谢名单）</span>
+            <input id="endorsement-submit-nickname" type="text" maxlength="16" autocomplete="nickname" placeholder="不填则匿名，最多 16 字" />
+          </label>
           <div class="endorsement-submit-actions">
             <button type="button" class="brand-mini-btn" onclick="closeEndorsementSubmissionModal()">取消</button>
             <button type="button" id="endorsement-submit-submit" class="endorsement-submit-primary" onclick="submitEndorsementSubmission()">提交审核</button>
@@ -897,6 +901,8 @@ function openEndorsementSubmissionModal() {
   const modal = endorsementSubmissionEnsureModal();
   if (!modal) return;
   modal.classList.remove('hidden');
+  const nick = document.getElementById('endorsement-submit-nickname');
+  if (nick && !nick.value) nick.value = typeof getGuestNickname === 'function' ? getGuestNickname() : '';
   const brandInput = document.getElementById('endorsement-submit-brand');
   if (brandInput) setTimeout(() => brandInput.focus(), 30);
 }
@@ -916,6 +922,8 @@ function endorsementSubmissionResetForm() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  const nick = document.getElementById('endorsement-submit-nickname');
+  if (nick) nick.value = typeof getGuestNickname === 'function' ? getGuestNickname() : '';
   const artist = document.getElementById('endorsement-submit-artist');
   if (artist) artist.value = BRAND_CATEGORIES[0];
   const role = document.getElementById('endorsement-submit-role');
@@ -929,6 +937,7 @@ async function submitEndorsementSubmission() {
   const dateEl = document.getElementById('endorsement-submit-date');
   const urlEl = document.getElementById('endorsement-submit-url');
   const noteEl = document.getElementById('endorsement-submit-note');
+  const nickEl = document.getElementById('endorsement-submit-nickname');
   const btn = document.getElementById('endorsement-submit-submit');
 
   const artist = String(artistEl ? artistEl.value : '').trim();
@@ -942,6 +951,15 @@ async function submitEndorsementSubmission() {
   const refUrl = endorsementCleanTrackingUrl(urlEl ? urlEl.value : '');
   if (refUrl && !/^https?:\/\//i.test(refUrl)) return alert('请填写有效的官宣链接（http/https）');
   const submitNote = String(noteEl ? noteEl.value : '').trim().slice(0, 40);
+  const submitter = typeof validateSubmitterNickname === 'function'
+    ? validateSubmitterNickname(nickEl ? nickEl.value : '')
+    : { ok: true, nickname: '' };
+  if (!submitter.ok) {
+    if (typeof toastError === 'function') toastError(submitter.message);
+    else alert(submitter.message);
+    if (nickEl) nickEl.focus();
+    return;
+  }
 
   if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
   try {
@@ -955,6 +973,7 @@ async function submitEndorsementSubmission() {
         announce_date: announceDate,
         ref_url: refUrl || null,
         submit_note: submitNote || null,
+        submitter_nickname: submitter.nickname || null,
         status: 'pending'
       })
     });

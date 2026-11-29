@@ -1686,6 +1686,10 @@ function mediaSubmissionEnsureModal() {
             <span>视频标题 <b>*</b></span>
             <input id="media-submit-title" type="text" maxlength="200" placeholder="例：251101 ONER《如果没有你》舞台直拍" />
           </label>
+          <label class="media-submit-field">
+            <span>署名昵称（选填，审核通过后登上首页感谢名单）</span>
+            <input id="media-submit-nickname" type="text" maxlength="16" autocomplete="nickname" placeholder="不填则匿名，最多 16 字" />
+          </label>
           <div class="media-submit-row">
             <label class="media-submit-field">
               <span>发布日期</span>
@@ -1710,6 +1714,8 @@ function openMediaSubmissionModal() {
   const modal = mediaSubmissionEnsureModal();
   if (!modal) return;
   modal.classList.remove('hidden');
+  const nick = document.getElementById('media-submit-nickname');
+  if (nick && !nick.value) nick.value = typeof getGuestNickname === 'function' ? getGuestNickname() : '';
   const link = document.getElementById('media-submit-link');
   if (link) setTimeout(() => link.focus(), 30);
 }
@@ -1748,6 +1754,8 @@ function mediaSubmissionResetForm() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  const nick = document.getElementById('media-submit-nickname');
+  if (nick) nick.value = typeof getGuestNickname === 'function' ? getGuestNickname() : '';
   const category = document.getElementById('media-submit-category');
   if (category) category.value = ONER_MEDIA_CATEGORY_OPTIONS[0].value;
   mediaSubmissionSetHint('支持分享短文中自动提取 BV 号。', '');
@@ -1759,6 +1767,7 @@ async function submitMediaSubmission() {
   const titleEl = document.getElementById('media-submit-title');
   const dateEl = document.getElementById('media-submit-date');
   const noteEl = document.getElementById('media-submit-note');
+  const nickEl = document.getElementById('media-submit-nickname');
   const btn = document.getElementById('media-submit-submit');
 
   const category = String(categoryEl ? categoryEl.value : '').trim();
@@ -1768,6 +1777,15 @@ async function submitMediaSubmission() {
   const title = String(titleEl ? titleEl.value : '').trim();
   if (!title) return alert('请填写视频标题');
   const submitNote = String(noteEl ? noteEl.value : '').trim().slice(0, 40);
+  const submitter = typeof validateSubmitterNickname === 'function'
+    ? validateSubmitterNickname(nickEl ? nickEl.value : '')
+    : { ok: true, nickname: '' };
+  if (!submitter.ok) {
+    if (typeof toastError === 'function') toastError(submitter.message);
+    else alert(submitter.message);
+    if (nickEl) nickEl.focus();
+    return;
+  }
 
   if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
   try {
@@ -1778,6 +1796,7 @@ async function submitMediaSubmission() {
       bv_id: bvid,
       episode_date: dateEl && dateEl.value ? dateEl.value : null,
       submit_note: submitNote || null,
+      submitter_nickname: submitter.nickname || null,
       status: 'pending'
     };
     const res = await fetch(`${SUPABASE_URL}/rest/v1/oner_media_submissions`, {

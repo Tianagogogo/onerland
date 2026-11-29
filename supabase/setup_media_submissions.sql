@@ -11,6 +11,7 @@ create table if not exists public.oner_media_submissions (
   bv_id text not null,
   episode_date date,
   submit_note text,
+  submitter_nickname text,
   status text not null default 'pending',
   created_at timestamptz not null default now()
 );
@@ -21,6 +22,7 @@ alter table public.oner_media_submissions add column if not exists video_url tex
 alter table public.oner_media_submissions add column if not exists bv_id text;
 alter table public.oner_media_submissions add column if not exists episode_date date;
 alter table public.oner_media_submissions add column if not exists submit_note text;
+alter table public.oner_media_submissions add column if not exists submitter_nickname text;
 alter table public.oner_media_submissions add column if not exists status text default 'pending';
 alter table public.oner_media_submissions add column if not exists created_at timestamptz default now();
 
@@ -53,7 +55,7 @@ create policy "oner_media_submissions_public_insert"
   with check (status = 'pending');
 
 revoke all on table public.oner_media_submissions from anon, authenticated;
-grant insert (category, title, video_url, bv_id, episode_date, submit_note, status)
+grant insert (category, title, video_url, bv_id, episode_date, submit_note, submitter_nickname, status)
   on public.oner_media_submissions to anon, authenticated;
 
 create or replace function public._media_submission_admin_ok(p_passcode text)

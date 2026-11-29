@@ -11,6 +11,7 @@ create table if not exists public.site_feedback (
   category text not null default 'bug',
   content text not null,
   nickname text,
+  submitter_nickname text,
   page_url text,
   status text not null default 'new',
   created_at timestamptz not null default now()
@@ -48,6 +49,7 @@ create policy site_feedback_insert_only on public.site_feedback
     char_length(btrim(content)) between 1 and 500
     and category in ('bug', 'idea', 'info')
     and coalesce(char_length(nickname), 0) <= 30
+    and coalesce(char_length(submitter_nickname), 0) <= 16
     and coalesce(char_length(page_url), 0) <= 200
     and status = 'new'
   );

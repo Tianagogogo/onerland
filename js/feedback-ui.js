@@ -124,7 +124,7 @@ function getSavedFeedbackNick() {
 
 function saveFeedbackNick(nick) {
   try {
-    const v = String(nick || '').trim().slice(0, 30);
+    const v = String(nick || '').trim().slice(0, 16);
     if (v) localStorage.setItem(FEEDBACK_NICK_KEY, v);
     else localStorage.removeItem(FEEDBACK_NICK_KEY);
   } catch (e) { /* ignore */ }
@@ -184,7 +184,7 @@ function openFeedbackModal() {
   const ta = document.getElementById('feedback-content');
   if (ta) ta.value = '';
   const nick = document.getElementById('feedback-nick');
-  if (nick) nick.value = getSavedFeedbackNick();
+  if (nick) nick.value = (typeof getGuestNickname === 'function' ? getGuestNickname() : '') || getSavedFeedbackNick();
   renderHelpGuide();
   setFeedbackCategory(feedbackState.category);
   updateFeedbackCounter();
@@ -229,7 +229,14 @@ async function submitSiteFeedback() {
   const ta = document.getElementById('feedback-content');
   const nickEl = document.getElementById('feedback-nick');
   const content = String(ta && ta.value || '').trim();
-  const nickname = String(nickEl && nickEl.value || '').trim().slice(0, 30);
+  const submitter = typeof validateSubmitterNickname === 'function'
+    ? validateSubmitterNickname(nickEl && nickEl.value || '')
+    : { ok: true, nickname: String(nickEl && nickEl.value || '').trim().slice(0, 16) };
+  if (!submitter.ok) {
+    if (nickEl) nickEl.focus();
+    return toastError(submitter.message);
+  }
+  const nickname = submitter.nickname;
 
   if (!content) return toastError('请先写点留言内容');
   if (content.length > FEEDBACK_MAX_LEN) return toastError(`留言最多 ${FEEDBACK_MAX_LEN} 字，请精简后再提交`);
@@ -250,6 +257,7 @@ async function submitSiteFeedback() {
       category: feedbackState.category,
       content,
       nickname: nickname || null,
+      submitter_nickname: nickname || null,
       page_url: String(location.pathname + location.hash).slice(0, 200),
       status: 'new'
     };

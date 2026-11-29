@@ -1738,6 +1738,15 @@ async function claimVisitorNickname(name, visitorHash) {
   return data || { ok: false, message: '昵称云端校验失败，请稍后重试' };
 }
 
+// 投稿 / 反馈署名：选填，填写时复用昵称敏感词与官方保留词规则
+function validateSubmitterNickname(rawName) {
+  const name = String(rawName || '').trim().slice(0, 16);
+  if (!name) return { ok: true, nickname: '' };
+  const check = validateVisitorNicknameLocal(name);
+  if (!check.ok) return { ok: false, nickname: '', message: check.message };
+  return { ok: true, nickname: name };
+}
+
 // 静默匿名会话：等价 supabase.auth.signInAnonymously()（GoTrue 匿名注册），失败自动降级 device_id
 async function ensureGuestIdentity() {
   if (AppState.guestOwnerId) return AppState.guestOwnerId;
@@ -3016,7 +3025,7 @@ function setProofCloudStatus(showKey, status, extra) {
 }
 
 // 上传脱敏票根到云端，settle 后返回结果但不阻塞本地解锁
-async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatArea, file }) {
+async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatArea, file, submitterNickname }) {
   if (!file) return null;
 
   // 脱敏票根需保留可读性，单独允许 150KB；与海报/打卡的 60KB 入库压缩区分。
@@ -3053,6 +3062,7 @@ async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatA
       show_date: showDate || null,
       seat_area: seatArea || null,
       image_url: path,
+      submitter_nickname: String(submitterNickname || '').trim().slice(0, 16) || null,
       review_status: 'pending'
     })
   });

@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS public.ticket_proofs (
                   CHECK (review_status IN ('pending', 'approved', 'rejected')),
   reviewer_note   text,
   submitter_hash  text,
+  submitter_nickname text,
   created_at      timestamptz NOT NULL DEFAULT now(),
   reviewed_at     timestamptz
 );

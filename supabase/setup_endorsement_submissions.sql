@@ -11,6 +11,7 @@ create table if not exists public.oner_endorsement_submissions (
   announce_date date not null,
   ref_url text,
   submit_note text,
+  submitter_nickname text,
   status text not null default 'pending',
   created_at timestamptz not null default now()
 );
@@ -21,6 +22,7 @@ alter table public.oner_endorsement_submissions add column if not exists title_r
 alter table public.oner_endorsement_submissions add column if not exists announce_date date;
 alter table public.oner_endorsement_submissions add column if not exists ref_url text;
 alter table public.oner_endorsement_submissions add column if not exists submit_note text;
+alter table public.oner_endorsement_submissions add column if not exists submitter_nickname text;
 alter table public.oner_endorsement_submissions add column if not exists status text default 'pending';
 alter table public.oner_endorsement_submissions add column if not exists created_at timestamptz default now();
 
@@ -62,7 +64,7 @@ create policy "oner_endorsement_submissions_public_insert"
   with check (status = 'pending');
 
 revoke all on table public.oner_endorsement_submissions from anon, authenticated;
-grant insert (artist, brand_name, title_role, announce_date, ref_url, submit_note, status)
+grant insert (artist, brand_name, title_role, announce_date, ref_url, submit_note, submitter_nickname, status)
   on public.oner_endorsement_submissions to anon, authenticated;
 
 create or replace function public._endorsement_submission_admin_ok(p_passcode text)

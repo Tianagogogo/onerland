@@ -780,6 +780,14 @@ async function handleTicketProofVerify(event, showKey, formPrefix, rerenderScope
   if (event?.target) event.target.value = ''; // 允许重复选择同一张图
   if (!file) return;
   if (!/^image\//i.test(file.type || '')) return toastError('请上传图片格式的脱敏票根');
+  const nickEl = document.getElementById(`${formPrefix}-proof-nickname`);
+  const submitter = typeof validateSubmitterNickname === 'function'
+    ? validateSubmitterNickname(nickEl ? nickEl.value : '')
+    : { ok: true, nickname: String(nickEl ? nickEl.value : '').trim().slice(0, 16) };
+  if (!submitter.ok) {
+    if (nickEl) nickEl.focus();
+    return toastError(submitter.message);
+  }
 
   // 先写入「上传中」锁定态，避免等待期间被误认为已解锁
   markTicketProofSubmitted(showKey, { cloudStatus: 'uploading', fileName: file.name });
@@ -792,7 +800,8 @@ async function handleTicketProofVerify(event, showKey, formPrefix, rerenderScope
       city: ctx.city || ctx.venue || null,
       showDate: ctx.showDate || null,
       seatArea: null,
-      file
+      file,
+      submitterNickname: submitter.nickname
     });
     setProofCloudStatus(showKey, 'pending', {
       ...(info || {}),
@@ -1246,6 +1255,11 @@ function buildVenueExperienceDrawerHTML(venueName, drawerId, formPrefix, showTit
         🔒 公开发布客观体验评分需先上传脱敏票根并通过审核
       </div>
       <p class="text-[11px] text-slate-500 leading-relaxed">请先涂抹掉票根/订单截图上的<strong>订单号、条形码、二维码、姓名与身份证号</strong>，仅保留场次信息。提交后进入「等待审核通过」锁定状态，审核通过前不开放任何评分入口。</p>
+      <label class="block text-[11px] text-slate-500">署名昵称（选填，审核通过后登上首页感谢名单）
+        <input id="${formPrefix}-proof-nickname" type="text" maxlength="16" autocomplete="nickname" placeholder="不填则匿名，最多 16 字"
+          value="${escapeSecurityText(typeof getGuestNickname === 'function' ? getGuestNickname() : '')}"
+          class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" />
+      </label>
       <div class="flex justify-start">
         ${buildProofUploadButtonHTML(showKey, formPrefix, rerenderScope, drawerId, ctx, cloudStatus ? '重新上传脱敏票根' : '核验票根并解锁评分')}
       </div>

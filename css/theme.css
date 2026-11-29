@@ -7428,3 +7428,50 @@ body.feature-modal-open { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 .guest-nickname-hint[data-tone="error"] { color: #be123c; font-weight: 600; }
+
+
+/* 💖 首页万能人共建鸣谢榜 */
+.contributor-credits-card {
+  border: 1px solid rgba(255,255,255,.88);
+  border-radius: 20px;
+  padding: 15px 16px;
+  background: linear-gradient(145deg, #f7f9fc, #e9edf4);
+  box-shadow: 8px 8px 18px rgba(163,177,198,.28), -8px -8px 18px rgba(255,255,255,.92);
+}
+.contributor-credits-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.contributor-credits-head h2 {
+  margin: 0; font-size: 14px; font-weight: 800; color: #0f172a; letter-spacing: .01em;
+}
+.contributor-credits-head p {
+  margin: 4px 0 0; font-size: 10.5px; line-height: 1.55; color: #64748b;
+}
+.contributor-credits-count {
+  flex: 0 0 auto; padding: 3px 9px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; color: #64748b;
+  background: #eef2f7; box-shadow: inset 2px 2px 4px rgba(163,177,198,.22), inset -2px -2px 4px rgba(255,255,255,.9);
+}
+.contributor-credits-badges {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.contributor-credits-badge {
+  display: inline-flex; align-items: center; max-width: 100%;
+  padding: 5px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; color: #334155;
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
+  border: 1px solid rgba(255,255,255,.9);
+  box-shadow: 3px 3px 7px rgba(163,177,198,.24), -3px -3px 7px rgba(255,255,255,.95);
+  overflow-wrap: anywhere;
+}
+.contributor-credits-times { color: #be123c; font-size: 9.5px; font-weight: 800; }
+.contributor-credits-empty {
+  font-size: 11px; line-height: 1.6; color: #94a3b8;
+  padding: 7px 10px; border-radius: 12px; background: rgba(255,255,255,.55);
+}
+@media (max-width: 640px) {
+  .contributor-credits-card { padding: 13px; border-radius: 16px; }
+  .contributor-credits-head h2 { font-size: 13px; }
+  .contributor-credits-badge { font-size: 10.5px; padding: 4px 9px; }
+}
