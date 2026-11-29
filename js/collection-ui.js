@@ -383,7 +383,7 @@
     const color = memberColor(item);
     const colors = memberColors(item);
     const memberStyle = colors
-      ? `color:#fff;background:linear-gradient(135deg, ${colors[0]}, ${colors[1]});border-color:rgba(255,255,255,0.72);box-shadow:0 2px 6px ${colors[0]}55`
+      ? `color:#fff;background:linear-gradient(135deg, ${colors[0]} 0%, ${colors[0]} 48%, ${colors[1]} 52%, ${colors[1]} 100%);border-color:rgba(255,255,255,0.72);box-shadow:0 2px 6px ${colors[0]}55`
       : `color:${color};background:${color}18;border-color:${color}55`;
     const qty = itemQty(item);
     const price = cardPrice(item);
@@ -1029,6 +1029,8 @@
     if (Array.isArray(style.gradient) && style.gradient.length > 1) {
       const gradient = ctx.createLinearGradient(x, y, x + width, y + 28);
       gradient.addColorStop(0, style.gradient[0]);
+      gradient.addColorStop(0.48, style.gradient[0]);
+      gradient.addColorStop(0.52, style.gradient[style.gradient.length - 1]);
       gradient.addColorStop(1, style.gradient[style.gradient.length - 1]);
       ctx.fillStyle = gradient;
     } else {
@@ -1040,6 +1042,11 @@
     ctx.stroke();
     ctx.fillStyle = style.color || '#475569';
     ctx.textBaseline = 'middle';
+    if (Array.isArray(style.gradient) && style.gradient.length > 1) {
+      ctx.shadowColor = 'rgba(15,23,42,0.42)';
+      ctx.shadowBlur = 3;
+      ctx.shadowOffsetY = 1;
+    }
     ctx.fillText(text, x + 9, y + 14, width - 18);
     ctx.restore();
     return width;
