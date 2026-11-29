@@ -238,7 +238,12 @@ const BRAND_CATEGORIES = new Set(['ONER全员', '岳岳', '木子洋', '灵超']
 // 📺 ONER 小日常：只允许轻量字段，绝不接收 base64 图片
 function sanitizeOnerDailyPayload(payload) {
   const p = payload || {};
-  const title = String(p.title || '').trim().slice(0, 200);
+  const title = String(p.title || '')
+    .replace(/\s*[|｜]\s*https?:\/\/\S+.*$/i, '')
+    .replace(/\s*https?:\/\/\S+.*$/i, '')
+    .replace(/\s*BV[0-9A-Za-z]{10}.*$/i, '')
+    .trim()
+    .slice(0, 200);
   const bvid = String(p.bvid || '').match(/BV[0-9A-Za-z]{10}/);
   const episodeDate = String(p.episode_date || '').trim().slice(0, 10);
   if (!title || !bvid) return null;

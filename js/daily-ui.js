@@ -35,8 +35,17 @@ function dailyWriteCache(rows) {
   try { localStorage.setItem(ONER_DAILY_CACHE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch (e) { /* ignore */ }
 }
 
+function dailyCleanTitle(raw) {
+  return String(raw || '')
+    .replace(/\s*[|｜]\s*https?:\/\/\S+.*$/i, '')
+    .replace(/\s*https?:\/\/\S+.*$/i, '')
+    .replace(/\s*BV[0-9A-Za-z]{10}.*$/i, '')
+    .replace(/\s*[|｜]\s*$/g, '')
+    .trim();
+}
+
 function dailyNormalizeRow(row) {
-  const title = String(row.title || '').trim();
+  const title = dailyCleanTitle(row.title).slice(0, 200);
   let episodeDate = String(row.episode_date || '').trim().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(episodeDate)) {
     const m = title.match(/(20\d{2})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/);
@@ -46,6 +55,7 @@ function dailyNormalizeRow(row) {
     id: row.id,
     category: row.category || 'ONER小日常',
     title,
+    rawTitle: String(row.title || '').trim(),
     bvid: String(row.bvid || '').match(/BV[0-9A-Za-z]{10}/)?.[0] || '',
     pageNum: Math.max(1, Number(row.page_num || 1) || 1),
     startSec: Math.max(0, Number(row.start_sec || 0) || 0),
@@ -501,12 +511,19 @@ function dailyParsePastedText(text) {
     .map(line => {
       const raw = line.trim();
       if (!raw) return null;
-      let label = raw;
-      let url = raw;
-      const idx = raw.lastIndexOf('|');
-      if (idx > 0) { label = raw.slice(0, idx).trim(); url = raw.slice(idx + 1).trim(); }
+      const parts = raw.split('|').map(part => part.trim());
+      let title = parts[0] || '';
+      let url = '';
+      let dateRaw = '';
+      parts.slice(1).forEach(part => {
+        if (!url && /https?:\/\/|BV[0-9A-Za-z]{10}/i.test(part)) url = part;
+        else if (!dateRaw && /^20\d{2}[-/.年]\d{1,2}[-/.月]\d{1,2}/.test(part)) dateRaw = part;
+      });
+      if (!url) url = (raw.match(/https?:\/\/\S+|BV[0-9A-Za-z]{10}/i) || [])[0] || '';
       const bvid = dailyParseBvid(url) || dailyParseBvid(raw);
       if (!bvid) return null;
+      title = dailyCleanTitle(title);
+      if (!title || /^https?:/i.test(title) || /^BV[0-9A-Za-z]{10}$/i.test(title)) title = `小日常 ${bvid}`;
       let page = 1;
       let start = 0;
       try {
@@ -515,7 +532,7 @@ function dailyParsePastedText(text) {
         const t = String(parsed.searchParams.get('t') || '');
         start = /^\d+$/.test(t) ? Number(t) : (t.split(':').reduce((acc, n) => acc * 60 + Number(n || 0), 0) || 0);
       } catch (e) { /* ignore */ }
-      return { title: label || `小日常 ${bvid}`, bvid, page_num: page, start_sec: start, episode_date: dailyExtractDate(label), episode_note: (label.match(/第?\s*(\d+)\s*期/) || [])[0] || '' };
+      return { title, bvid, page_num: page, start_sec: start, episode_date: dailyExtractDate(dateRaw || raw), episode_note: (title.match(/第?\s*(\d+)\s*期/) || [])[0] || '' };
     })
     .filter(Boolean);
   if (rows.length) return rows;
@@ -732,9 +749,34 @@ function copyOnerDailyExtractScript() {
     '    await new Promise(r => setTimeout(r, 500));',
     '  }',
     '  const text = rows.map(x => x.title + " | https://www.bilibili.com/video/" + x.bvid).join(String.fromCharCode(10));',
-    '  if (navigator.clipboard) await navigator.clipboard.writeText(text);',
     '  console.log(text);',
-    '  alert("已提取 " + rows.length + " 条，并复制到剪贴板；回到管理台粘贴导入即可。");',
+    '  const oldBar = document.getElementById("__oner_copy_bar"); if (oldBar) oldBar.remove();',
+    '  const bar = document.createElement("div");',
+    '  bar.id = "__oner_copy_bar";',
+    '  bar.style.cssText = "position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2147483647;padding:10px 14px;border-radius:14px;background:rgba(15,23,42,.93);box-shadow:0 8px 30px rgba(0,0,0,.35);font-family:-apple-system,BlinkMacSystemFont,sans-serif;";',
+    '  const btn = document.createElement("button");',
+    '  btn.type = "button";',
+    '  btn.textContent = "📋 点我一键复制全部 " + rows.length + " 条视频";',
+    '  btn.style.cssText = "border:0;border-radius:10px;padding:10px 16px;background:#fff;color:#0f172a;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;";',
+    '  btn.onclick = async () => {',
+    '    try {',
+    '      await navigator.clipboard.writeText(text);',
+    '      btn.textContent = "✅ 已复制 " + rows.length + " 条，可回管理台粘贴";',
+    '      setTimeout(() => bar.remove(), 1200);',
+    '    } catch (err) {',
+    '      const ta = document.createElement("textarea");',
+    '      ta.value = text;',
+    '      ta.style.cssText = "position:fixed;left:-9999px;top:0;";',
+    '      document.body.appendChild(ta);',
+    '      ta.select();',
+    '      const ok = document.execCommand("copy");',
+    '      ta.remove();',
+    '      if (ok) { btn.textContent = "✅ 已复制 " + rows.length + " 条"; setTimeout(() => bar.remove(), 1200); }',
+    '      else { btn.textContent = "⚠️ 复制失败，请手动复制"; }',
+    '    }',
+    '  };',
+    '  bar.appendChild(btn);',
+    '  document.body.appendChild(bar);',
     '})();'
   ];
   const script = lines.join(String.fromCharCode(10));
@@ -869,6 +911,25 @@ async function importOnerDailyCollection() {
 async function scanOnerDailyIssues() {
   if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
   if (!dailyState.rows.length) return alert('当前没有可检查的视频');
+  const dirtyRows = dailyState.rows.filter(row => dailyCleanTitle(row.rawTitle) !== String(row.rawTitle || '').trim());
+  if (dirtyRows.length && confirm(`发现 ${dirtyRows.length} 条标题粘连网址或 BV 号，是否立即清洗并覆盖云端标题？`)) {
+    dailySetImportStatus(`正在清洗 ${dirtyRows.length} 条脏标题…`);
+    for (const row of dirtyRows) {
+      try {
+        await adminApi('createOnerDaily', {
+          category: row.category || 'ONER小日常',
+          title: dailyCleanTitle(row.rawTitle),
+          bvid: row.bvid,
+          page_num: row.pageNum,
+          start_sec: row.startSec,
+          episode_date: row.episodeDate,
+          episode_note: row.episodeNote,
+          sort_order: row.sortOrder
+        });
+      } catch (e) { /* 继续处理其余记录 */ }
+    }
+    await loadOnerDaily(true);
+  }
   const groups = new Map();
   dailyState.rows.forEach(row => {
     const key = `${row.bvid}|${row.pageNum}|${row.startSec}`;
