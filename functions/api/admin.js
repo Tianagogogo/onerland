@@ -636,10 +636,19 @@ export async function onRequest(context) {
   }
 
   const init = { method, headers: svcHeaders };
-  if (data !== undefined) init.body = JSON.stringify(data);
+  const send = async bodyData => fetch(url, bodyData === undefined ? init : { ...init, body: JSON.stringify(bodyData) });
 
-  const res = await fetch(url, init);
-  const text = await res.text();
+  let res = await send(data);
+  let text = await res.text();
+
+  // 兼容尚未执行 status 列迁移的库：列不存在时自动去掉 status 重试，状态仍保留在 platform JSON 内
+  if (!res.ok && res.status === 400 && data && Object.prototype.hasOwnProperty.call(data, 'status')
+      && /PGRST204|Could not find the 'status' column|column "status"|schema cache/i.test(text)) {
+    const retryData = { ...data };
+    delete retryData.status;
+    res = await send(retryData);
+    text = await res.text();
+  }
 
   if (!res.ok) {
     return json({ error: `supabase ${res.status}`, detail: text.slice(0, 500) }, res.status);

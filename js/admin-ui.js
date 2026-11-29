@@ -372,6 +372,9 @@ async function submitAdminQuickPost() {
   if (!titleOrPlat) return toastError('请填写标题后再同步');
 
   try {
+    if (editingId && !/^local/i.test(editingId) && !isCloudTicketId(editingId)) {
+      throw new Error(`该场次尚未同步云端真实 ID（${editingId}），已阻止更新以避免 Supabase 400。请点击「刷新同步」后重试。`);
+    }
     if (type === 'ticket') {
       const showDate = dateOrTime || new Date().toISOString().slice(0, 10);
       const rounds = saleTimeRaw ? [{ round_name: '正式开票', sale_time: saleTimeRaw.replace('T', ' '), platform: salePlat }] : [];
@@ -393,7 +396,7 @@ async function submitAdminQuickPost() {
         })}`,
         url
       };
-      const isPatch = Boolean(editingId) && !editingId.startsWith('local');
+      const isPatch = Boolean(editingId) && !/^local/i.test(editingId) && isCloudTicketId(editingId);
       if (isPatch) {
         await adminApi('updateTicket', payload, editingId);
       } else {
@@ -425,7 +428,7 @@ async function submitAdminQuickPost() {
         })}`,
         url
       };
-      const isPatch = Boolean(editingId) && !editingId.startsWith('local');
+      const isPatch = Boolean(editingId) && !/^local/i.test(editingId) && isCloudTicketId(editingId);
       if (isPatch) {
         await adminApi('updateTicket', payload, editingId);
       } else {
@@ -565,15 +568,69 @@ async function reviewTicketProof(id, status) {
 }
 
 // 统一调用服务端写接口（functions/api/admin.js），由服务端校验授权邮箱或管理员密码令牌。
+function isCloudTicketId(value) {
+  const s = String(value == null ? '' : value).trim();
+  if (!s) return false;
+  if (/^\d+$/.test(s)) return true;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+}
+
+// 写入 Supabase 前统一清洗：空日期 / 可选字符串一律转 null，避免 PostgreSQL 类型转换 400
+function normalizeTicketWritePayload(payload) {
+  const out = { ...(payload && typeof payload === 'object' ? payload : {}) };
+  ['title', 'ticket_time', 'platform', 'url', 'status'].forEach(key => {
+    if (typeof out[key] === 'string') out[key] = out[key].trim();
+  });
+  ['ticket_time', 'url'].forEach(key => {
+    if (out[key] === '') out[key] = null;
+  });
+  if (out.status === '') out.status = 'scheduled';
+  Object.keys(out).forEach(key => {
+    if (out[key] === undefined) delete out[key];
+  });
+  return out;
+}
+
+// 解析 Supabase / PostgREST 的 400 明细，优先展示 message + details + hint + code
+function extractAdminApiErrorMessage(data, status) {
+  const base = data && data.error ? String(data.error) : `HTTP ${status}`;
+  const rawDetail = data && data.detail != null ? String(data.detail) : '';
+  let detail = null;
+  if (rawDetail) {
+    try { detail = JSON.parse(rawDetail); } catch (e) { detail = null; }
+  }
+  const parts = [];
+  if (base) parts.push(base);
+  if (detail && typeof detail === 'object') {
+    if (detail.message) parts.push(detail.message);
+    if (detail.details) parts.push(detail.details);
+    if (detail.hint) parts.push(`hint: ${detail.hint}`);
+    if (detail.code) parts.push(`code: ${detail.code}`);
+  } else if (rawDetail) {
+    parts.push(rawDetail.slice(0, 300));
+  }
+  return parts.filter(Boolean).join(' · ') || '未知错误';
+}
+
 async function adminApi(action, payload = {}, id) {
   const headers = getAdminRequestHeaders();
   if (!headers.Authorization && !headers['X-Admin-Token']) {
     throw new Error('请先通过授权邮箱登录或管理员密码解锁');
   }
+  let safeId = id;
+  if (action === 'updateTicket') {
+    safeId = String(id == null ? '' : id).trim();
+    if (!isCloudTicketId(safeId)) {
+      throw new Error(`该场次缺少云端真实 ID（${safeId || '空'}），已阻止更新以避免 Supabase 400。请点击「刷新同步」后重试。`);
+    }
+  }
+  const safePayload = (action === 'createTicket' || action === 'updateTicket')
+    ? normalizeTicketWritePayload(payload)
+    : payload;
   const res = await fetch('/api/admin', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ action, payload, id })
+    body: JSON.stringify({ action, payload: safePayload, id: safeId })
   });
   let data = null;
   try { data = await res.json(); } catch (e) { data = null; }
@@ -582,11 +639,10 @@ async function adminApi(action, payload = {}, id) {
       clearAdminToken();
       syncAuthState();
     }
-    throw new Error((data && (data.error || data.detail)) || '编辑权限已失效，请重新验证');
+    throw new Error(extractAdminApiErrorMessage(data, res.status) || '编辑权限已失效，请重新验证');
   }
   if (!res.ok || !data || !data.ok) {
-    const msg = (data && (data.error || data.detail)) || `HTTP ${res.status}`;
-    throw new Error(msg);
+    throw new Error(extractAdminApiErrorMessage(data, res.status));
   }
   return data.data;
 }

@@ -288,7 +288,10 @@ async function importOCRBatchShows() {
   const failed = [];
   for (const item of chosen) {
     try {
-      await adminApi('createTicket', buildOCRBatchPayload(item, type));
+      const created = await adminApi('createTicket', buildOCRBatchPayload(item, type));
+      // PostgREST 返回 representation（数组或对象），优先记录数据库真实 id，避免后续编辑用临时 ID 触发 400
+      const createdRow = Array.isArray(created) ? created[0] : created;
+      if (createdRow && createdRow.id != null) item._cloudId = createdRow.id;
       item._saved = true;
       okCount += 1;
     } catch (e) {
@@ -301,7 +304,12 @@ async function importOCRBatchShows() {
   ocrBatchDrafts = ocrBatchDrafts.filter(item => !item._saved);
   renderOCRBatchRows(true);
   if (okCount && typeof loadTourData === 'function') {
-    Promise.resolve().then(() => loadTourData(true)).catch(err => console.warn('批量导入后刷新数据失败:', err));
+    // 必须等云端最新列表回填完成，清掉前端临时 ID / 旧缓存后再允许编辑
+    try {
+      await loadTourData(true);
+    } catch (err) {
+      console.warn('批量导入后刷新数据失败:', err);
+    }
   }
 
   if (failed.length || ocrBatchDrafts.some(item => item.fatal)) {
