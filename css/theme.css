@@ -8119,3 +8119,25 @@ body.feature-modal-open { overflow: hidden; }
     grid-column: 1 / -1;
   }
 }
+
+/* ================= 档案页 / 首页微时间轴：计划前往 + 足迹统一胶囊 ================= */
+.plan-chip.tour-record-pill {
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  padding: 0 12px !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  border-radius: 999px !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  vertical-align: middle !important;
+  flex-shrink: 0 !important;
+}
