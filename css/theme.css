@@ -8151,3 +8151,76 @@ body.feature-modal-open { overflow: hidden; }
   vertical-align: middle !important;
   flex-shrink: 0 !important;
 }
+
+/* ================= 🚄 出行比价：抵达站点切换胶囊 ================= */
+.travel-dest-hubs {
+  padding: 6px 16px 2px;
+}
+.travel-dest-hubs.hidden { display: none !important; }
+.travel-dest-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+.travel-dest-head > span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #475569;
+}
+.travel-dest-head > em {
+  font-style: normal;
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+.travel-dest-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.travel-dest-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: 34px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  border: 1px solid #dbe3ec;
+  background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.travel-dest-chip small {
+  font-size: 9px;
+  font-weight: 500;
+  color: #94a3b8;
+  line-height: 1.2;
+}
+.travel-dest-chip:hover {
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.travel-dest-chip.is-active {
+  border-color: #94a3b8;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  color: #0f172a;
+  box-shadow: inset 0 1px 0 #ffffff, 2px 2px 6px rgba(163, 177, 198, 0.28);
+}
+.travel-dest-chip.is-air small { color: #64748b; }
+@media (max-width: 640px) {
+  .travel-dest-hubs { padding: 6px 13px 2px; }
+  .travel-dest-chip {
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 10.5px;
+  }
+  .travel-dest-chip small { font-size: 8.5px; }
+}

@@ -7,7 +7,17 @@ const TRAVELPAYOUTS_TOKEN = ''; // 如已在 Travelpayouts 申请到公开数据
 // 出发城市 → 机场三字码 / 主要车站（用于拼接跳转参数）
 const TRAVEL_CITIES = [
   { city: '北京', iata: 'BJS', station: '北京南' },
-  { city: '上海', iata: 'SHA', station: '上海虹桥' },
+  {
+    city: '上海', iata: 'SHA', station: '上海虹桥',
+    hubs: [
+      { id: 'hongqiao-rail', kind: 'rail', name: '上海虹桥站', iata: 'SHA', desc: '默认首选 · 虹桥枢纽' },
+      { id: 'shanghai-rail', kind: 'rail', name: '上海站', iata: 'SHA', desc: '市区 / 静安' },
+      { id: 'south-rail', kind: 'rail', name: '上海南站', iata: 'SHA', desc: '徐汇 / 近东体梅奔' },
+      { id: 'songjiang-rail', kind: 'rail', name: '上海松江站', iata: 'SHA', desc: '松江枢纽' },
+      { id: 'hongqiao-air', kind: 'air', name: '上海虹桥机场 (SHA)', iata: 'SHA', desc: '民航 · 虹桥枢纽' },
+      { id: 'pudong-air', kind: 'air', name: '上海浦东机场 (PVG)', iata: 'PVG', desc: '民航 · 浦东新区' }
+    ]
+  },
   { city: '广州', iata: 'CAN', station: '广州南' },
   { city: '深圳', iata: 'SZX', station: '深圳北' },
   { city: '成都', iata: 'CTU', station: '成都东' },
@@ -51,12 +61,23 @@ const TRAVEL_CITIES = [
 const TRAVEL_ORIGIN_KEY = 'onerland_travel_origin_v1';
 // 热门出发城市快捷胶囊（点一下就切换出发地）
 const TRAVEL_HOT_CITIES = ['北京', '上海', '广州', '深圳', '成都', '杭州', '重庆', '武汉', '西安', '南京', '长沙', '合肥'];
-const travelHelperState = { show: null, origin: '北京', depart: '', ret: '', openGroup: '' };
+const travelHelperState = { show: null, origin: '北京', depart: '', ret: '', openGroup: '', destHub: '' };
 
 function travelCityMeta(cityName) {
   const name = String(cityName || '').trim();
   const hit = TRAVEL_CITIES.find(c => name.includes(c.city) || c.city.includes(name));
   return hit || { city: name || '北京', iata: '', station: name || '' };
+}
+
+function travelCityHubs(cityName) {
+  const meta = travelCityMeta(cityName);
+  if (Array.isArray(meta.hubs) && meta.hubs.length) return meta.hubs;
+  return [{ id: 'default', kind: 'rail', name: meta.station || meta.city, iata: meta.iata || '', desc: '默认车站' }];
+}
+
+function selectedTravelHub(cityName) {
+  const hubs = travelCityHubs(cityName);
+  return hubs.find(h => h.id === travelHelperState.destHub) || hubs[0];
 }
 
 function travelPad(n) { return String(n).padStart(2, '0'); }
@@ -999,7 +1020,15 @@ function buildTravelGroups() {
   const depart = travelHelperState.depart;
   const back = travelHelperState.ret;
   const enc = encodeURIComponent;
-  const keyword = `${origin.city} → ${dest.city}${depart || back ? ` ${depart || ''}${back ? `至${back}` : ''}` : ''}${venue ? ` ${venue}` : ''}`.trim();
+  const hubs = travelCityHubs(dest.city);
+  const hub = selectedTravelHub(dest.city);
+  const railHub = hub.kind === 'rail' ? hub : (hubs.find(h => h.kind === 'rail') || hub);
+  const flightToCode = hub.iata || dest.iata || '';
+  const trainTo = railHub.name || dest.station || dest.city;
+  const hubSuffix = hubs.length > 1 ? ` · ${hub.name}` : '';
+  const flightParams = `fromCity=${enc(origin.city)}&toCity=${enc(dest.city)}&fromCode=${enc(origin.iata || '')}&toCode=${enc(flightToCode)}&departDate=${enc(depart)}`;
+  const trainParams = `fromStation=${enc(origin.station || origin.city)}&toStation=${enc(trainTo)}&trainDate=${enc(depart)}`;
+  const keyword = `${origin.city} → ${dest.city}${hubSuffix}${depart || back ? ` ${depart || ''}${back ? `至${back}` : ''}` : ''}${venue ? ` ${venue}` : ''}`.trim();
 
   return {
     origin,
@@ -1011,22 +1040,22 @@ function buildTravelGroups() {
         id: 'flights',
         icon: '✈️',
         title: '机票',
-        hint: `${origin.city} → ${dest.city}${depart ? ` · ${depart}` : ''}`,
+        hint: `${origin.city} → ${hub.kind === 'air' ? hub.name : (flightToCode || dest.city)}${depart ? ` · ${depart}` : ''}`,
         links: [
-          { label: '携程机票', desc: '移动端 H5 机票首页', url: 'https://m.ctrip.com/html5/flight/swift/index' },
-          { label: '去哪儿机票', desc: '多航司比价 / 中转', url: 'https://flight.qunar.com/' },
-          { label: '飞猪机票', desc: '阿里系运价与优惠', url: 'https://h5.m.taobao.com/trip/flight/search/index.html' }
+          { label: '携程机票', desc: '移动端 H5 机票首页', url: `https://m.ctrip.com/html5/flight/swift/index?${flightParams}` },
+          { label: '去哪儿机票', desc: '多航司比价 / 中转', url: `https://flight.qunar.com/?${flightParams}` },
+          { label: '飞猪机票', desc: '阿里系运价与优惠', url: `https://h5.m.taobao.com/trip/flight/search/index.html?${flightParams}` }
         ]
       },
       {
         id: 'trains',
         icon: '🚄',
         title: '高铁',
-        hint: `${origin.station || origin.city} → ${dest.station || dest.city}${depart ? ` · ${depart}` : ''}`,
+        hint: `${origin.station || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`,
         links: [
-          { label: '铁路 12306 官方', desc: '官方余票与正晚点（移动端自适应）', url: 'https://www.12306.cn/index/' },
-          { label: '携程火车票', desc: '余票 / 票价对比', url: 'https://m.ctrip.com/webapp/train/' },
-          { label: '去哪儿火车票', desc: '车次耗时 / 中转组合', url: 'https://train.qunar.com/' }
+          { label: '铁路 12306 官方', desc: '官方余票与正晚点（移动端自适应）', url: `https://www.12306.cn/index/?${trainParams}` },
+          { label: '携程火车票', desc: '余票 / 票价对比', url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
+          { label: '去哪儿火车票', desc: '车次耗时 / 中转组合', url: `https://train.qunar.com/list_num.html?${trainParams}` }
         ]
       },
       {
@@ -1105,6 +1134,7 @@ function ensureTravelModal() {
         </label>
       </div>
       <div class="travel-hot-cities" id="travel-hot-cities"></div>
+      <div class="travel-dest-hubs hidden" id="travel-dest-hubs"></div>
       <div class="travel-body" id="travel-body"></div>
       <div class="travel-foot">
         全部为官方/正规平台直达链接，新标签页打开；本站不抓取任何第三方页面数据，也不参与任何交易。<br />
@@ -1137,6 +1167,15 @@ function ensureTravelModal() {
   });
 
   modal.addEventListener('click', event => {
+    const destChip = event.target.closest('[data-dest-hub]');
+    if (destChip) {
+      event.preventDefault();
+      event.stopPropagation();
+      travelHelperState.destHub = destChip.dataset.destHub || '';
+      renderTravelHelper();
+      loadTravelFlightPrices();
+      return;
+    }
     if (event.target === modal || event.target.closest('[data-travel-close]')) {
       closeTravelHelper();
     }
@@ -1178,6 +1217,31 @@ function renderTravelHelper() {
   const dateText = String(show.date || '').slice(0, 10);
   if (dateText) titleParts.push(dateText);
   sub.textContent = titleParts.join(' · ');
+
+  const hubs = travelCityHubs(data.dest.city);
+  const hub = selectedTravelHub(data.dest.city);
+  const hubBox = modal.querySelector('#travel-dest-hubs');
+  if (hubBox) {
+    if (hubs.length > 1) {
+      hubBox.classList.remove('hidden');
+      hubBox.innerHTML = `
+        <div class="travel-dest-head">
+          <span>抵达站点</span>
+          <em>切换后同步更新下方比价链接</em>
+        </div>
+        <div class="travel-dest-options">
+          ${hubs.map(item => `
+            <button type="button" class="travel-dest-chip ${item.kind === 'air' ? 'is-air' : 'is-rail'} ${item.id === hub.id ? 'is-active' : ''}" data-dest-hub="${travelEsc(item.id)}" title="${travelEsc(item.desc)}">
+              <span>${travelEsc(item.name)}</span>
+              <small>${travelEsc(item.desc)}</small>
+            </button>`).join('')}
+        </div>
+      `;
+    } else {
+      hubBox.classList.add('hidden');
+      hubBox.innerHTML = '';
+    }
+  }
 
   const body = modal.querySelector('#travel-body');
   body.innerHTML = data.groups.map(group => {
@@ -1290,10 +1354,11 @@ async function loadTravelFlightPrices() {
   if (!TRAVELPAYOUTS_TOKEN) { slot.innerHTML = ''; return; }
   const origin = travelCityMeta(travelHelperState.origin);
   const dest = travelCityMeta((travelHelperState.show || {}).city);
-  if (!origin.iata || !dest.iata) { slot.innerHTML = ''; return; }
+  const hub = selectedTravelHub(dest.city);
+  if (!origin.iata || !hub.iata) { slot.innerHTML = ''; return; }
   slot.innerHTML = `<div class="travel-price-loading">⏳ 正在获取官方公开参考底价…</div>`;
   try {
-    const url = `https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=${origin.iata}&destination=${dest.iata}&departure_at=${travelHelperState.depart}&currency=cny&token=${encodeURIComponent(TRAVELPAYOUTS_TOKEN)}`;
+    const url = `https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=${origin.iata}&destination=${hub.iata}&departure_at=${travelHelperState.depart}&currency=cny&token=${encodeURIComponent(TRAVELPAYOUTS_TOKEN)}`;
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -1492,6 +1557,7 @@ function openTravelHelper(show) {
   travelHelperState.ret = date ? travelShiftDate(date, 1) : travelShiftDate('', 2);
 
   travelHelperState.openGroup = '';
+  travelHelperState.destHub = '';
   ensureTravelModal().classList.remove('hidden');
   document.body.classList.add('travel-modal-open');
   renderTravelHelper();
