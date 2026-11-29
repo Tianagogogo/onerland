@@ -1362,6 +1362,25 @@ function chantBilibiliInfo(raw) {
   return { source, bvid, p, t };
 }
 
+function chantVideoStartFromUrl(raw) {
+  let text = String(raw || '').trim();
+  if (!text) return null;
+  const bareBv = text.match(/^BV[0-9A-Za-z]{10}$/i);
+  if (bareBv) text = `https://www.bilibili.com/video/${chantNormalizeBvid(bareBv[0])}`;
+  else if (/^b23\.tv\//i.test(text)) text = `https://${text}`;
+  try {
+    const parsed = new URL(text);
+    const hashParams = new URLSearchParams(String(parsed.hash || '').replace(/^#\??/, ''));
+    const rawT = parsed.searchParams.get('t') || parsed.searchParams.get('start')
+      || hashParams.get('t') || hashParams.get('start');
+    if (rawT == null || rawT === '') return null;
+    return parseTimestampToSeconds(rawT);
+  } catch (e) {
+    return null;
+  }
+}
+window.chantVideoStartFromUrl = chantVideoStartFromUrl;
+
 function chantBilibiliEmbedUrl(bvid, p, t) {
   const id = chantNormalizeBvid(bvid);
   if (!id) return '';
@@ -1498,6 +1517,8 @@ async function switchChantVideo(index) {
   chantPracticeState.videoIndex = Number(index);
   chantState.activeVideoIndex = Number(index);
   syncChantVideoSwitchButtons();
+  const detailLink = document.getElementById('chant-detail-video-link');
+  if (detailLink && entry.url) detailLink.setAttribute('href', entry.url);
   const info = chantBilibiliInfo(entry.url);
   if (info && info.bvid) {
     showChantBilibiliEmbed(info);
@@ -2014,7 +2035,7 @@ function renderChantDetail(song) {
       <h3 class="chant-detail-title">${travelEsc(song.title)}</h3>
       <p class="chant-detail-meta">${chantAlbumMetaHtml(song)}</p>
       <div class="chant-detail-link-row">
-        ${video ? `<a class="chant-video-link" href="${travelEsc(video)}" target="_blank" rel="noopener noreferrer">🎬 官方应援视频 ↗</a>` : ''}
+        ${video ? `<a id="chant-detail-video-link" class="chant-video-link" href="${travelEsc(video)}" target="_blank" rel="noopener noreferrer">🎬 官方应援视频 ↗</a>` : ''}
         <button type="button" class="chant-practice-entry-btn" id="chant-practice-entry" aria-expanded="false" onclick="toggleChantPracticeBar()">🎧 跟随音乐练习</button>
       </div>
       <div class="chant-level-row chant-star-row" id="chant-level-row">${chantStarChipsHtml(song)}</div>
@@ -2298,10 +2319,12 @@ function splitChantFormParallelLines() {
 }
 window.splitChantFormParallelLines = splitChantFormParallelLines;
 
-function chantVideoEditorRowHtml(label, url) {
+function chantVideoEditorRowHtml(label, url, startSeconds) {
+  const startValue = startSeconds == null || startSeconds === '' ? '' : String(startSeconds);
   return `<div class="chant-video-edit-row" data-chant-video-row>
     <input class="chant-form-input chant-video-name" type="text" maxlength="24" placeholder="版本名称（默认教学版，可自由修改）" value="${travelEsc(label || '')}" />
     <input class="chant-form-input chant-video-link" type="text" placeholder="B 站视频链接（支持 ?p= 或 ?t=）" value="${travelEsc(url || '')}" onblur="normalizeChantVideoInput(this)" />
+    <input class="chant-form-input chant-video-row-time" type="text" inputmode="text" placeholder="起始 01:25 / 85" title="该视频独立起始时间，留空从 0 秒开始" value="${travelEsc(startValue)}" />
     <button type="button" class="chant-video-remove" title="删除这一行" onclick="removeChantVideoRow(this)">✕</button>
   </div>`;
 }
@@ -2316,7 +2339,11 @@ window.normalizeChantVideoInput = normalizeChantVideoInput;
 function chantVideoEditorRowsHtml(raw) {
   const entries = chantVideoEntries(raw);
   const rows = entries.length ? entries : [{ label: DEFAULT_CHANT_VERSION, url: '' }];
-  return rows.map((entry, index) => chantVideoEditorRowHtml(entry.label || (index === 0 ? DEFAULT_CHANT_VERSION : ''), entry.url)).join('');
+  return rows.map((entry, index) => chantVideoEditorRowHtml(
+    entry.label || (index === 0 ? DEFAULT_CHANT_VERSION : ''),
+    entry.url,
+    chantVideoStartFromUrl(entry.url)
+  )).join('');
 }
 
 function appendChantVideoRow() {
@@ -2348,14 +2375,25 @@ function serializeChantVideoRows() {
   box.querySelectorAll('[data-chant-video-row]').forEach(row => {
     const labelEl = row.querySelector('.chant-video-name');
     const urlEl = row.querySelector('.chant-video-link');
+    const timeEl = row.querySelector('.chant-video-row-time');
     const label = String(labelEl ? labelEl.value : '').trim().replace(/[|｜]/g, '').slice(0, 24);
     const url = typeof normalizeMediaUrl === 'function'
       ? normalizeMediaUrl(urlEl ? urlEl.value : '')
       : String(urlEl ? urlEl.value : '').trim();
     if (urlEl && url && urlEl.value !== url) urlEl.value = url;
+    const rawTime = String(timeEl ? timeEl.value : '').trim();
+    const startSeconds = rawTime ? parseTimestampToSeconds(rawTime) : 0;
+    if (timeEl) {
+      const invalid = Boolean(rawTime && startSeconds === null);
+      timeEl.classList.toggle('is-invalid', invalid);
+      if (invalid) timeEl.dataset.invalid = '1';
+      else delete timeEl.dataset.invalid;
+    }
     if (!url) return;
+    const urlWithStart = startSeconds === null ? url : chantApplyStartTimeToUrl(url, startSeconds);
+    if (urlEl && urlWithStart !== urlEl.value) urlEl.value = urlWithStart;
     const versionLabel = label || DEFAULT_CHANT_VERSION;
-    lines.push(`${versionLabel}|${url}`);
+    lines.push(`${versionLabel}|${urlWithStart}`);
   });
   const text = lines.join('\n');
   if (hidden) hidden.value = text;
@@ -2884,9 +2922,6 @@ function renderChantEditor(songId) {
     return;
   }
   const category = song ? song.category : CHANT_CATEGORIES[0];
-  const firstVideoEntry = chantVideoEntries(song && song.video)[0];
-  const firstVideoBili = firstVideoEntry ? chantBilibiliInfo(firstVideoEntry.url) : null;
-  const existingStart = firstVideoBili && firstVideoBili.t ? String(firstVideoBili.t) : '';
   box.innerHTML = `${chantImportPreviewHtml()}
     <form class="chant-editor-card" onsubmit="event.preventDefault(); submitChantEditor();">
       <div class="chant-detail-head">
@@ -2922,10 +2957,8 @@ function renderChantEditor(songId) {
         <textarea id="chant-form-video" class="hidden" aria-hidden="true">${song ? travelEsc(song.video) : ''}</textarea>
         <div class="chant-video-tools">
           <button type="button" class="chant-audio-tool" onclick="appendChantVideoRow()">+ 添加备用视频</button>
-          <input id="chant-form-video-time" class="chant-form-input chant-video-time" type="text" inputmode="numeric"
-            placeholder="⏱️ 起始时间（选填，支持 01:25 或 85 秒）" value="${travelEsc(existingStart)}" />
         </div>
-        <p class="chant-form-tip">每行左侧填版本名称（默认教学版，可自由修改）；右侧填 B 站链接，支持 ?p= 与 ?t=。</p>
+        <p class="chant-form-tip">每行依次填：版本名称（默认教学版，可自由修改）、B 站链接、该视频独立起始时间（支持 01:25 或 85，留空从 0 秒开始）。</p>
       </div>
       <div class="chant-form-row">
         <label class="chant-form-label" for="chant-form-content">应援词正文 <span class="chant-req">*</span>
@@ -2994,7 +3027,6 @@ async function submitChantEditor() {
   const titleEl = document.getElementById('chant-form-title');
   const albumEl = document.getElementById('chant-form-album');
   const videoEl = document.getElementById('chant-form-video');
-  const videoTimeEl = document.getElementById('chant-form-video-time');
   const contentEl = document.getElementById('chant-form-content');
   const submitterEl = document.getElementById('chant-form-submitter');
   const categoryEl = document.querySelector('input[name="chant-category"]:checked');
@@ -3003,6 +3035,12 @@ async function submitChantEditor() {
   const category = categoryEl ? String(categoryEl.value || '') : '';
   const album = String(albumEl ? albumEl.value : '').trim();
   serializeChantVideoRows();
+  const invalidTimeEl = document.querySelector('#chant-form-video-rows .chant-video-row-time[data-invalid="1"]');
+  if (invalidTimeEl) {
+    if (typeof toastError === 'function') toastError('存在格式不正确的起始时间，请填 01:25 或 85（秒），留空表示从 0 秒开始');
+    invalidTimeEl.focus();
+    return;
+  }
   let rawVideo = String(videoEl ? videoEl.value : '').trim();
   const editingIdForVideo = chantState.editorId ? String(chantState.editorId) : '';
   const editingSongForVideo = editingIdForVideo ? getChantSong(editingIdForVideo) : null;
@@ -3011,14 +3049,7 @@ async function submitChantEditor() {
     .some(input => String(input && input.value || '').trim());
   // 只改秒数时绝不把原视频链接覆盖为空；用户主动清空所有视频行时仍允许清除。
   if (!rawVideo && originalVideo && hasTypedVideoRow) rawVideo = originalVideo;
-  const rawVideoStart = String(videoTimeEl ? videoTimeEl.value : '').trim();
-  const videoStart = parseTimestampToSeconds(rawVideoStart);
-  if (rawVideoStart && videoStart === null) {
-    if (typeof toastError === 'function') toastError('起始时间格式不正确，请填 01:25 或 85（秒）');
-    if (videoTimeEl) videoTimeEl.focus();
-    return;
-  }
-  const video = chantApplyStartTimeToVideoText(rawVideo, videoStart);
+  const video = rawVideo;
   const submitter = typeof validateSubmitterNickname === 'function'
     ? validateSubmitterNickname(submitterEl ? submitterEl.value : '')
     : { ok: true, nickname: '' };

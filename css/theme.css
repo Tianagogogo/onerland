@@ -7939,3 +7939,32 @@ body.feature-modal-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .timeline-live-badge { animation: none; }
 }
+
+/* ================= 🎬 应援词视频行：每个视频独立起始时间 ================= */
+.chant-video-edit-row {
+  grid-template-columns: minmax(0, .72fr) minmax(0, 1.12fr) 96px 26px;
+}
+.chant-video-row-time {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.chant-video-row-time.is-invalid {
+  border-color: #fca5a5 !important;
+  background: #fff5f5 !important;
+  color: #b91c1c !important;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.15) !important;
+}
+@media (max-width: 640px) {
+  .chant-video-edit-row {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.1fr) 78px 24px;
+    gap: 4px;
+  }
+}
+@media (max-width: 420px) {
+  .chant-video-edit-row {
+    grid-template-columns: minmax(0, 1fr) 76px 24px;
+  }
+  .chant-video-edit-row .chant-video-name {
+    grid-column: 1 / -1;
+  }
+}
