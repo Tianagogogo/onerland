@@ -1,6 +1,36 @@
 -- 批量新增演出 RPC（备用迁移）
--- 依赖：public._tours_admin_ok(text)、public.create_or_update_show(...)、public.tickets
+-- 依赖：public.security_admin_config、public.create_or_update_show(...)、public.tickets
 -- 前端在函数缺失时会自动回退到单条新增接口；需要批量 RPC 时在 SQL Editor 执行本文件。
+
+-- 管理员口令校验（内部函数，不对外授权）
+CREATE OR REPLACE FUNCTION public._tours_admin_ok(p_admin_key text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_expected text := '';
+BEGIN
+  SELECT lower(btrim(coalesce(key_sha256, '')))
+    INTO v_expected
+    FROM public.security_admin_config
+   WHERE id = 1;
+
+  IF v_expected = '' THEN
+    RAISE EXCEPTION 'Admin key hash not configured; run the security_admin_config update in fan_chants.sql'
+      USING ERRCODE = '28000';
+  END IF;
+
+  IF encode(digest(btrim(coalesce(p_admin_key, '')), 'sha256'), 'hex') <> v_expected THEN
+    RAISE EXCEPTION 'Unauthorized: invalid admin password' USING ERRCODE = '28000';
+  END IF;
+
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._tours_admin_ok(text) FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION public.admin_bulk_create_tours(
   p_admin_key text,

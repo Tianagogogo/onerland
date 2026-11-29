@@ -195,7 +195,8 @@ function ocrBatchEsc(v) {
 function isOCRPlaceholderDraft(item) {
   const title = String(item && item.title || '').trim();
   const venue = String(item && item.venue || '').trim();
-  return title === '识别场次' || (!title && venue === '场馆待补充');
+  return !title || title === '识别场次' || /^场次\s*#\d+$/.test(title)
+    || !venue || venue === '场馆待补充';
 }
 
 function removeOCRBatchDraftsByMatch(match) {
@@ -232,14 +233,15 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
       ? `${theme} · ${rawCity}`
       : (rawCity || theme || `场次 #${idx + 1}`);
     const venue = String((s && s.venue) || '').trim() || '场馆待补充';
-    const placeholder = title === '识别场次';
+    const placeholder = title === '识别场次' || !theme && !rawCity || venue === '场馆待补充';
     const category = s && s.category === 'festival'
       ? 'festival'
       : (s && s.category === 'tour' ? 'tour' : inferShowCategoryFromText(`${theme} ${title}`));
     return {
       checked: !placeholder,
       fatal: false,
-      error: placeholder ? '识别结果不完整，请补充演出名称/场馆后再保存' : '',
+      incomplete: placeholder,
+      error: placeholder ? '' : '',
       artist: String((s && s.artist) || 'ONER').trim() || 'ONER',
       title,
       city: rawCity || '待定城市',
@@ -307,8 +309,8 @@ function renderOCRBatchRows(force) {
                 <option value="festival" ${item.category === 'festival' ? 'selected' : ''}>🎪 音乐节</option>
               </select>
             </div>
-            <div class="text-[9.5px] ${item.error ? 'text-rose-600' : 'text-slate-400'} truncate">
-              ${item.error ? `⚠️ ${ocrBatchEsc(item.error)}` : `来源：${ocrBatchEsc(item.sourceName)}`}
+            <div class="text-[9.5px] ${item.incomplete ? 'text-slate-400' : (item.error ? 'text-rose-600' : 'text-slate-400')} truncate">
+              ${item.incomplete ? 'ℹ️ 未识别到完整信息，手动补全后勾选即可一并保存' : (item.error ? `⚠️ ${ocrBatchEsc(item.error)}` : `来源：${ocrBatchEsc(item.sourceName)}`)}
             </div>
           </div>
         </div>
@@ -375,12 +377,6 @@ function isTourBatchAuthError(err) {
     || /Unauthorized|invalid admin|管理员口令|Admin key/i.test(message);
 }
 
-function isMissingBulkCreateRpcError(err) {
-  const message = String(err && err.message || '');
-  return /admin_bulk_create_tours/i.test(message)
-    && /Could not find|PGRST202|schema cache|does not exist/i.test(message);
-}
-
 function singleTicketPayloadFromBatch(payload) {
   const src = payload && typeof payload === 'object' ? payload : {};
   const out = {
@@ -429,15 +425,10 @@ async function createTourViaExistingSingle(payload, passcode) {
 }
 
 async function batchCreateTourViaRpc(payload, passcode, allowRetry = true) {
+  // 与底部单条新增表单完全同源：优先走 /api/admin 的 createTicket，避免依赖 _tours_admin_ok
   try {
-    return await securityRpc('admin_bulk_create_tours', {
-      p_admin_key: passcode,
-      p_rows: [payload]
-    });
+    return await createTourViaExistingSingle(payload, passcode);
   } catch (err) {
-    if (isMissingBulkCreateRpcError(err)) {
-      return createTourViaExistingSingle(payload, passcode);
-    }
     if (!allowRetry || !isTourBatchAuthError(err)) throw err;
     if (typeof clearStoredAdminPasscode === 'function') clearStoredAdminPasscode();
     let typed = '';
