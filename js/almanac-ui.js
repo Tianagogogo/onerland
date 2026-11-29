@@ -82,7 +82,12 @@ const ALMANAC_INSPIRATIONS = [
   { title: '岁岁常欢', verse: '愿得长如此，年年物候新。', note: '平常日子里的安稳，就是很好的福气。' }
 ];
 
-const almanacState = { date: new Date(), tab: 'almanac' };
+const almanacState = { date: new Date(), tab: 'almanac', auspiciousFilter: '出行' };
+const ALMANAC_AUSPICIOUS_FILTERS = [
+  { key: '出行', label: '宜出行', terms: ['出行'] },
+  { key: '会友', label: '宜会友', terms: ['会友', '会亲友'] },
+  { key: '开市', label: '宜开市', terms: ['开市'] }
+];
 
 function almanacPad(n) { return String(n).padStart(2, '0'); }
 function almanacKeyOf(date) {
@@ -334,6 +339,51 @@ function renderAlmanacInspiration() {
     <p class="almanac-draw-tip">${almanacEscape(item.note)}</p>
   </div>`;
 }
+function almanacAuspiciousFind(filterKey) {
+  const config = ALMANAC_AUSPICIOUS_FILTERS.find(item => item.key === filterKey) || ALMANAC_AUSPICIOUS_FILTERS[0];
+  const items = [];
+  const base = almanacState.date;
+  for (let offset = 0; offset < 45 && items.length < 5; offset += 1) {
+    const date = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset, 12);
+    const data = almanacBuildData(date);
+    const yi = data.yi || [];
+    const ji = data.ji || [];
+    const hasYi = yi.some(word => config.terms.some(term => word === term || word.includes(term)));
+    const hasJi = ji.some(word => config.terms.some(term => word === term || word.includes(term)));
+    if (hasYi && !hasJi) items.push(data);
+  }
+  return items;
+}
+function renderAlmanacAuspicious() {
+  const current = ALMANAC_AUSPICIOUS_FILTERS.some(item => item.key === almanacState.auspiciousFilter) ? almanacState.auspiciousFilter : '出行';
+  const items = almanacAuspiciousFind(current);
+  return `<section class="almanac-auspicious">
+    <div class="almanac-auspicious-head">
+      <div>
+        <strong class="almanac-auspicious-title">🧭 近期吉日速查</strong>
+        <span class="almanac-auspicious-sub">从所选日期起 · 未来 45 天</span>
+      </div>
+      <div class="almanac-auspicious-filters">
+        ${ALMANAC_AUSPICIOUS_FILTERS.map(item => `<button type="button" class="almanac-auspicious-filter ${item.key === current ? 'is-active' : ''}" onclick="almanacAuspiciousFilterSet('${item.key}')">${item.label}</button>`).join('')}
+      </div>
+    </div>
+    <div class="almanac-auspicious-list">
+      ${items.length ? items.map(item => {
+        const weekday = '周' + '日一二三四五六'[item.date.getDay()];
+        const weekend = item.date.getDay() === 0 || item.date.getDay() === 6;
+        return `<button type="button" class="almanac-auspicious-pill" onclick="almanacPickDate('${item.dateKey}')" title="查看 ${item.dateKey} 完整黄历">
+          <span>${almanacPad(item.date.getMonth() + 1)}-${almanacPad(item.date.getDate())} ${weekday} · 农历${almanacEscape(item.lunar.dayName)}</span>
+          ${weekend ? '<span class="almanac-auspicious-dot" title="周末" aria-label="周末"></span>' : ''}
+        </button>`;
+      }).join('') : '<div class="almanac-auspicious-empty">未来 45 天内暂无匹配吉日，换个关键词看看。</div>'}
+    </div>
+    <div class="almanac-auspicious-tip">点击吉日，可直接查看当日完整干支、宜忌与方位。</div>
+  </section>`;
+}
+function almanacAuspiciousFilterSet(key) {
+  almanacState.auspiciousFilter = ALMANAC_AUSPICIOUS_FILTERS.some(item => item.key === key) ? key : '出行';
+  renderAlmanacBody();
+}
 function renderAlmanacCalendar() {
   const data = almanacBuildData(almanacState.date);
   return `<div class="almanac-calendar">
@@ -364,6 +414,7 @@ function renderAlmanacCalendar() {
       <div class="almanac-yiji-card is-yi"><div class="almanac-yiji-title">宜</div><div class="almanac-yiji-tags">${data.yi.map(v => `<span>${almanacEscape(v)}</span>`).join('')}</div></div>
       <div class="almanac-yiji-card is-ji"><div class="almanac-yiji-title">忌</div><div class="almanac-yiji-tags">${data.ji.map(v => `<span>${almanacEscape(v)}</span>`).join('')}</div></div>
     </div>
+    ${renderAlmanacAuspicious()}
     <button type="button" class="almanac-copy-btn" onclick="copyAlmanacToday()">📋 复制今日黄历</button>
     <div class="almanac-source-note">${data.official ? '权威历法数据 · lunar-javascript' : '离线兼容历法 · 本地降级'}</div>
   </div>`;
@@ -446,4 +497,5 @@ window.switchAlmanacTab = switchAlmanacTab;
 window.almanacShift = almanacShift;
 window.almanacToday = almanacToday;
 window.almanacPickDate = almanacPickDate;
+window.almanacAuspiciousFilterSet = almanacAuspiciousFilterSet;
 window.copyAlmanacToday = copyAlmanacToday;
