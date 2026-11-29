@@ -8386,28 +8386,32 @@ body.feature-modal-open { overflow: hidden; }
   }
 }
 
-/* ================= 🖼️ 演出卡片：海报随右侧信息栏等高拉伸 ================= */
+/* ================= 🖼️ 演出卡片：海报固定 3:4，避免时间表增减导致高低差 ================= */
 .show-card-main,
-.archive-card-main {
+.archive-card-main,
+#home-upcoming-timeline .timeline-card-main {
   display: flex !important;
-  align-items: stretch !important;
+  align-items: flex-start !important;
   gap: 14px !important;
 }
 .show-card-main > .poster-square-box,
-.archive-card-main > .poster-square-box {
-  width: 144px !important;
-  min-width: 144px !important;
-  max-width: 144px !important;
-  height: auto !important;
-  min-height: 192px !important;
+.archive-card-main > .poster-square-box,
+#home-upcoming-timeline .timeline-card .poster-square-box {
+  width: 136px !important;
+  min-width: 136px !important;
+  max-width: 136px !important;
+  height: 184px !important;
+  min-height: 0 !important;
+  max-height: none !important;
   aspect-ratio: auto !important;
-  align-self: stretch !important;
-  flex: 0 0 144px !important;
+  align-self: flex-start !important;
+  flex: 0 0 136px !important;
   border-radius: 12px !important;
   object-fit: cover !important;
 }
 .show-card-main > .poster-square-box img,
-.archive-card-main > .poster-square-box img {
+.archive-card-main > .poster-square-box img,
+#home-upcoming-timeline .timeline-card .poster-square-box img {
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
@@ -8415,16 +8419,26 @@ body.feature-modal-open { overflow: hidden; }
 }
 @media (max-width: 640px) {
   .show-card-main,
-  .archive-card-main {
+  .archive-card-main,
+  #home-upcoming-timeline .timeline-card-main {
     gap: 12px !important;
   }
   .show-card-main > .poster-square-box,
-  .archive-card-main > .poster-square-box {
-    width: 120px !important;
-    min-width: 120px !important;
-    max-width: 120px !important;
-    min-height: 164px !important;
-    flex: 0 0 120px !important;
+  .archive-card-main > .poster-square-box,
+  #home-upcoming-timeline .timeline-card .poster-square-box {
+    width: 112px !important;
+    min-width: 112px !important;
+    max-width: 112px !important;
+    height: 152px !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    flex: 0 0 112px !important;
     border-radius: 12px !important;
   }
+  .card-venue-actions--mobile {
+    row-gap: 6px !important;
+    margin-top: 6px !important;
+  }
+  .card-venue-quick-pair { margin-top: 0 !important; }
+  .card-venue-meta-main .showtime-meta-row { margin-top: 6px !important; }
 }
