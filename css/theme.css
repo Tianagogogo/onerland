@@ -7475,3 +7475,46 @@ body.feature-modal-open { overflow: hidden; }
   .contributor-credits-head h2 { font-size: 13px; }
   .contributor-credits-badge { font-size: 10.5px; padding: 4px 9px; }
 }
+
+/* ☀️ 首页微时间轴：日期 + 天气单行微胶囊 */
+.timeline-meta-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.timeline-meta-head .timeline-meta-date {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.timeline-weather-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  max-width: 58%;
+  min-width: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.92);
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
+  box-shadow: 2px 2px 5px rgba(163,177,198,.24), -2px -2px 5px rgba(255,255,255,.95);
+  color: #475569;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.timeline-weather-badge[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  .timeline-meta-head { gap: 4px; }
+  .timeline-weather-badge { max-width: 56%; padding: 1px 6px; font-size: 9px; }
+}

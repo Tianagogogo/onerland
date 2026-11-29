@@ -719,10 +719,13 @@ function renderUpcomingMiniTimeline() {
             </div>
             <div class="timeline-card-title font-bold text-sm text-slate-900 leading-snug break-words">${safeTitle}</div>
             <div class="timeline-card-meta text-xs text-slate-500 mt-1">
-              ${isCanceled
-                ? `<span class="timeline-meta-line timeline-meta-date show-canceled-date">📅 ${item.date} ${weekday}</span>`
-                : `<button type="button" class="timeline-meta-line timeline-meta-date meta-date-ics" title="点击添加到日历提醒"
-                onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">📅 ${item.date} ${weekday}</button>`}
+              <div class="timeline-meta-head">
+                ${isCanceled
+                  ? `<span class="timeline-meta-line timeline-meta-date show-canceled-date">📅 ${item.date} ${weekday}</span>`
+                  : `<button type="button" class="timeline-meta-line timeline-meta-date meta-date-ics" title="点击添加到日历提醒"
+                  onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">📅 ${item.date} ${weekday}</button>`}
+                <span class="timeline-weather-badge" data-weather-badge data-weather-city="${safeTitle}" data-weather-date="${item.date}" hidden></span>
+              </div>
               <div class="timeline-meta-line timeline-meta-venue" title="${String(item.venue || '场馆待定').replace(/["<>]/g, '')}">📍 ${item.venue || '场馆待定'}</div>
             </div>
             ${(item.slot || (item.scheduleImgs && item.scheduleImgs.length)) ? `<div class="timeline-slot-row">
@@ -779,6 +782,36 @@ function renderUpcomingMiniTimeline() {
       }
     });
   });
+
+  hydrateHomeTimelineWeather(box);
+}
+
+let homeTimelineWeatherToken = 0;
+
+function hydrateHomeTimelineWeather(box) {
+  const badges = Array.from(box.querySelectorAll('[data-weather-badge]'));
+  if (!badges.length || typeof window.fetchTourCityWeather !== 'function') return;
+  const token = ++homeTimelineWeatherToken;
+  let cursor = 0;
+
+  const worker = async () => {
+    while (cursor < badges.length) {
+      const badge = badges[cursor++];
+      if (!badge || !badge.isConnected) continue;
+      const city = badge.dataset.weatherCity || '';
+      const date = badge.dataset.weatherDate || '';
+      const text = await window.fetchTourCityWeather(city, date);
+      if (token !== homeTimelineWeatherToken || !badge.isConnected) return;
+      if (text) {
+        badge.textContent = text;
+        badge.title = `${city} ${date} 天气`;
+        badge.hidden = false;
+      }
+    }
+  };
+
+  const workerCount = Math.min(4, badges.length);
+  Promise.all(Array.from({ length: workerCount }, worker)).catch(() => {});
 }
 
 
