@@ -260,25 +260,71 @@ function renderOCRBatchList(shows, options) {
   renderOCRBatchRows(Boolean(opts.force));
 }
 
-function buildOCRBatchPayload(item, type) {
+function buildOCRBatchPayload(item, type, posterUrlOverride) {
   const date = String(item.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
   const city = String(item.city || '').trim() || '待定场次';
   const venue = String(item.venue || '').trim() || '场馆待补充';
-  const posterUrl = String(item.posterUrl || '');
+  const posterUrl = String(posterUrlOverride || item.posterUrl || '');
+  const seriesName = normalizeSeriesKey(item.title);
   if (type === 'archive') {
     return {
       title: `ARCHIVE|${item.artist}|${item.title}|${date}`,
       ticket_time: `${date}T19:30`,
-      platform: `ARCHIVE:${JSON.stringify({ subType: 'tour', venue, posterUrl, theme: normalizeSeriesKey(item.title) })}`,
+      platform: `ARCHIVE:${JSON.stringify({ subType: 'tour', venue, posterUrl, theme: seriesName })}`,
+      poster_url: posterUrl,
+      series_name: seriesName,
+      show_date: date,
+      city,
+      venue,
       url: ''
     };
   }
   return {
     title: `${item.artist}|${city}|${venue}|${date}|`,
     ticket_time: `${date}T19:30`,
-    platform: `META:${JSON.stringify({ rounds: [], posterUrl, theme: normalizeSeriesKey(item.title), slot: '', time_slot: '' })}`,
+    platform: `META:${JSON.stringify({ rounds: [], posterUrl, theme: seriesName, slot: '', time_slot: '' })}`,
+    poster_url: posterUrl,
+    series_name: seriesName,
+    show_date: date,
+    city,
+    venue,
     url: ''
   };
+}
+
+function ensureTourBatchPasscode() {
+  let key = typeof getStoredAdminPasscode === 'function' ? String(getStoredAdminPasscode() || '').trim() : '';
+  if (key) return key;
+  let typed = '';
+  try { typed = window.prompt('请输入管理员口令以保存批量演出：') || ''; } catch (e) { typed = ''; }
+  typed = String(typed).trim();
+  if (!typed) throw new Error('未填写管理员口令，已取消批量保存');
+  if (typeof setStoredAdminPasscode === 'function') setStoredAdminPasscode(typed);
+  return typed;
+}
+
+function isTourBatchAuthError(err) {
+  const message = String(err && err.message || '');
+  return Boolean(err && (err.status === 401 || err.status === 403 || String(err.code || '') === '28000'))
+    || /Unauthorized|invalid admin|管理员口令|Admin key/i.test(message);
+}
+
+async function batchCreateTourViaRpc(payload, passcode, allowRetry = true) {
+  try {
+    return await securityRpc('admin_bulk_create_tours', {
+      p_admin_key: passcode,
+      p_rows: [payload]
+    });
+  } catch (err) {
+    if (!allowRetry || !isTourBatchAuthError(err)) throw err;
+    if (typeof clearStoredAdminPasscode === 'function') clearStoredAdminPasscode();
+    let typed = '';
+    try { typed = window.prompt('管理员口令已失效，请重新输入：') || ''; } catch (e) { typed = ''; }
+    typed = String(typed).trim();
+    if (!typed) throw new Error('管理员口令已失效，且未重新输入，批量保存已取消');
+    if (typeof setStoredAdminPasscode === 'function') setStoredAdminPasscode(typed);
+    return batchCreateTourViaRpc(payload, typed, false);
+  }
 }
 
 async function importOCRBatchShows() {
@@ -296,54 +342,81 @@ async function importOCRBatchShows() {
 
   let okCount = 0;
   const failed = [];
-  for (const item of chosen) {
-    try {
-      const created = await adminApi('createTicket', buildOCRBatchPayload(item, type));
-      // PostgREST 返回 representation（数组或对象），优先记录数据库真实 id，避免后续编辑用临时 ID 触发 400
-      const createdRow = Array.isArray(created) ? created[0] : created;
-      if (createdRow && createdRow.id != null) item._cloudId = createdRow.id;
-      item._saved = true;
-      okCount += 1;
-    } catch (e) {
-      item.error = `云端写入失败：${e.message || '网络异常'}`;
-      item._saved = false;
-      failed.push(`${item.sourceName}「${item.title}」：${e.message || '网络异常'}`);
+  try {
+    // 与单条保存统一：优先使用当前会话管理员口令；为空必须人工输入，绝不匿名写表
+    let passcode = ensureTourBatchPasscode();
+    for (const item of chosen) {
+      try {
+        if (statusEl) {
+          statusEl.classList.remove('hidden');
+          statusEl.textContent = `正在上传并保存第 ${okCount + failed.length + 1} / ${chosen.length} 场…`;
+        }
+        // 图片先独立上传，RPC 只传公网 URL，避免 Base64 请求体过大超时
+        const posterUrl = typeof uploadTourPosterToCloud === 'function'
+          ? await uploadTourPosterToCloud(item.posterUrl, `shows/${String(item.date || '').slice(0, 10)}`)
+          : String(item.posterUrl || '');
+        const result = await batchCreateTourViaRpc(buildOCRBatchPayload(item, type, posterUrl), passcode);
+        passcode = typeof getStoredAdminPasscode === 'function'
+          ? (String(getStoredAdminPasscode() || '').trim() || passcode)
+          : passcode;
+        const resultRow = result && (Array.isArray(result.rows) ? result.rows[0] : (Array.isArray(result) ? result[0] : null));
+        const savedCount = Number(result && result.count != null ? result.count : (resultRow ? 1 : 0));
+        if (!resultRow || !Number.isFinite(savedCount) || savedCount < 1) {
+          throw new Error('数据库未返回有效写入结果');
+        }
+        item._cloudId = resultRow.id;
+        item._saved = true;
+        okCount += 1;
+      } catch (e) {
+        item.error = `云端写入失败：${e.message || '网络异常'}`;
+        item._saved = false;
+        failed.push(`${item.sourceName}「${item.title}」：${e.message || '网络异常'}`);
+      }
     }
-  }
 
-  ocrBatchDrafts = ocrBatchDrafts.filter(item => !item._saved);
-  renderOCRBatchRows(true);
-  if (okCount && typeof loadTourData === 'function') {
-    // 必须等云端最新列表回填完成，清掉前端临时 ID / 旧缓存后再允许编辑
-    try {
-      await loadTourData(true);
-    } catch (err) {
-      console.warn('批量导入后刷新数据失败:', err);
+    ocrBatchDrafts = ocrBatchDrafts.filter(item => !item._saved);
+    renderOCRBatchRows(true);
+    if (okCount && typeof loadTourData === 'function') {
+      // 必须等云端最新列表回填完成，清掉前端临时 ID / 旧缓存后再允许编辑
+      try {
+        await loadTourData(true);
+      } catch (err) {
+        console.warn('批量导入后刷新数据失败:', err);
+      }
     }
-  }
 
-  if (failed.length || ocrBatchDrafts.some(item => item.fatal)) {
-    const fatalCount = ocrBatchDrafts.filter(item => item.fatal).length;
+    if (failed.length || ocrBatchDrafts.some(item => item.fatal)) {
+      const fatalCount = ocrBatchDrafts.filter(item => item.fatal).length;
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.textContent = fatalCount
+          ? `⚠️ 已保存 ${okCount} 场，${fatalCount} 张海报识别失败，异常条目已保留。`
+          : `⚠️ 已保存 ${okCount} 场，${failed.length} 场失败，可修改后重试。`;
+      }
+      const firstError = failed.length ? failed[0] : '存在识别失败条目，请检查后重试';
+      if (typeof toastError === 'function') toastError(`批量保存失败：${firstError}`, 8000);
+      else alert(`批量保存失败：${firstError}`);
+      return;
+    }
+
+    document.getElementById('adm-ocr-batch-box').classList.add('hidden');
+    if (typeof resetAdminForm === 'function') resetAdminForm();
+    if (typeof closeModalWithToast === 'function') closeModalWithToast('hidden-admin-modal', `✅ 已批量保存 ${okCount} 场演出`);
+    else showToast(`已成功导入 ${okCount} 场演出`);
+  } catch (e) {
     if (statusEl) {
       statusEl.classList.remove('hidden');
-      statusEl.textContent = fatalCount
-        ? `⚠️ 已保存 ${okCount} 场，${fatalCount} 张海报识别失败，异常条目已保留。`
-        : `⚠️ 已保存 ${okCount} 场，${failed.length} 场失败，可修改后重试。`;
+      statusEl.textContent = `❌ 批量保存失败：${e.message || '网络异常'}`;
     }
-    const failText = failed.length
-      ? `以下条目写入失败：\n${failed.join('\n')}\n\n`
-      : '';
-    const fatalText = fatalCount
-      ? `另有 ${fatalCount} 张海报识别失败，异常条目已保留，请重新选择海报识别。`
-      : '未成功条目已保留，可修改后再次保存。';
-    alert(`已成功保存 ${okCount} 场；\n\n${failText}${fatalText}`);
-    return;
+    if (typeof toastError === 'function') toastError(`批量保存失败：${e.message || '网络异常'}`, 8000);
+    else alert(`批量保存失败：${e.message || '网络异常'}`);
+  } finally {
+    if (typeof updateOCRBatchSaveButton === 'function') updateOCRBatchSaveButton();
+    if (btn) {
+      btn.disabled = ocrBatchDrafts.filter(item => item.checked && !item.fatal).length === 0;
+      btn.textContent = `✅ 批量保存全部演出（${countOCRBatchDrafts()} 场）`;
+    }
   }
-
-  document.getElementById('adm-ocr-batch-box').classList.add('hidden');
-  if (typeof resetAdminForm === 'function') resetAdminForm();
-  if (typeof closeModalWithToast === 'function') closeModalWithToast('hidden-admin-modal', `✅ 已批量保存 ${okCount} 场演出`);
-  else showToast(`已成功导入 ${okCount} 场演出`);
 }
 
 // ================= 音乐节时间表 OCR：识别 ONER / 成员上台时段 =================

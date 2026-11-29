@@ -3258,6 +3258,51 @@ function setProofCloudStatus(showKey, status, extra) {
   localStorage.setItem(VERIFIED_TICKETS_KEY, JSON.stringify(map));
 }
 
+// 演出海报独立存储：禁止把 Base64 大图塞进 tickets RPC，先换公网 URL 再写库
+async function uploadTourPosterToCloud(source, folder) {
+  const raw = source;
+  if (!raw) return '';
+  if (typeof raw === 'string' && /^https?:\/\//i.test(raw)) return raw;
+  if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL || typeof SUPABASE_ANON_KEY === 'undefined' || !SUPABASE_ANON_KEY) {
+    throw new Error('图片存储服务未配置');
+  }
+
+  let dataUrl = raw;
+  if (typeof raw !== 'string' && typeof raw !== 'undefined' && raw) {
+    if (typeof compressImageToDataURL === 'function') {
+      dataUrl = await compressImageToDataURL(raw, 640, 0.72, 60 * 1024);
+    } else {
+      throw new Error('图片压缩模块未加载');
+    }
+  }
+  if (typeof dataUrl !== 'string' || !/^data:image\//i.test(dataUrl)) return String(dataUrl || '');
+
+  const blob = await (await fetch(dataUrl)).blob();
+  const mime = blob.type || 'image/jpeg';
+  const ext = (mime.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+  const safeFolder = String(folder || 'shows').replace(/[^a-zA-Z0-9/_-]/g, '').replace(/^\/+|\/+$/g, '') || 'shows';
+  const path = `${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+  const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/posters/${path}`, {
+    method: 'POST',
+    headers: {
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Content-Type': mime,
+      'x-upsert': 'false',
+      'cache-control': '31536000'
+    },
+    body: blob
+  });
+  if (!upRes.ok) {
+    let detail = '';
+    try { detail = (await upRes.text()).slice(0, 180); } catch (e) { detail = ''; }
+    throw new Error(`海报上传失败 HTTP ${upRes.status}${detail ? `：${detail}` : ''}`);
+  }
+  return `${SUPABASE_URL}/storage/v1/object/public/posters/${path}`;
+}
+window.uploadTourPosterToCloud = uploadTourPosterToCloud;
+
 // 上传脱敏票根到云端，settle 后返回结果但不阻塞本地解锁
 async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatArea, file, submitterNickname }) {
   if (!file) return null;
