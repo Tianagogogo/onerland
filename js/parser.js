@@ -282,7 +282,7 @@ function renderOCRBatchRows(force) {
       return `
         <div class="p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] space-y-1">
           <div class="flex items-center gap-2">
-            ${item.posterUrl ? `<img src="${ocrBatchEsc(item.posterUrl)}" alt="" class="w-10 h-12 rounded object-cover border border-rose-200 bg-white" />` : ''}
+            ${item.posterUrl ? `<div class="w-16 shrink-0"><img src="${ocrBatchEsc(item.posterUrl)}" alt="${ocrBatchEsc(item.sourceName)}" title="点击放大查看高清海报" onclick="openPosterLightbox(this.src, this.alt)" class="w-10 h-12 rounded object-cover border border-rose-200 bg-white cursor-zoom-in" /><div class="ocr-thumb-file" title="${ocrBatchEsc(item.sourceName)}">${ocrBatchEsc(item.sourceName)}</div></div>` : ''}
             <div class="min-w-0">
               <div class="font-bold text-rose-700 truncate">${ocrBatchEsc(item.sourceName)}</div>
               <div class="text-rose-600 leading-relaxed">${ocrBatchEsc(item.error || '识别失败')}</div>
@@ -294,7 +294,10 @@ function renderOCRBatchRows(force) {
       <div class="p-2 rounded-lg bg-white border border-slate-200 space-y-1.5">
         <div class="flex items-start gap-2">
           <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="ocrBatchDrafts[${i}].checked = this.checked; updateOCRBatchSaveButton()" class="mt-1 shrink-0" />
-          <img src="${ocrBatchEsc(item.posterUrl)}" alt="海报缩略图" class="w-10 h-12 rounded object-cover border border-slate-200 bg-slate-50 shrink-0" />
+          <div class="w-16 shrink-0">
+            <img src="${ocrBatchEsc(item.posterUrl)}" alt="${ocrBatchEsc(item.sourceName || '海报缩略图')}" title="点击放大查看高清海报" onclick="openPosterLightbox(this.src, this.alt)" class="w-10 h-12 rounded object-cover border border-slate-200 bg-slate-50 cursor-zoom-in" />
+            <div class="ocr-thumb-file" title="${ocrBatchEsc(item.sourceName || '')}">${ocrBatchEsc(item.sourceName || '')}</div>
+          </div>
           <div class="flex-1 min-w-0 space-y-1.5">
             <input type="text" value="${ocrBatchEsc(item.title)}" placeholder="演出名称" oninput="ocrBatchDrafts[${i}].title = this.value; updateOCRBatchSaveButton()" class="w-full px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-semibold" />
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">

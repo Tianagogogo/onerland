@@ -8986,3 +8986,16 @@ body.feature-modal-open { overflow: hidden; }
   border-color: #fda4af;
   color: #881337;
 }
+
+
+/* 批量 OCR 预览：原始海报文件名 */
+.ocr-thumb-file {
+  max-width: 64px;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
