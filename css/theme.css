@@ -7486,12 +7486,12 @@ body.feature-modal-open { overflow: hidden; }
   .contributor-credits-badge { font-size: 10.5px; padding: 4px 9px; }
 }
 
-/* ☀️ 首页微时间轴：日期 + 天气单行微胶囊 */
+/* ☀️ 首页微时间轴：日期 + 天气纯文本行内展示 */
 .timeline-meta-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 8px;
   max-width: 100%;
   min-width: 0;
   white-space: normal;
@@ -7500,43 +7500,54 @@ body.feature-modal-open { overflow: hidden; }
 .timeline-meta-head .timeline-meta-date {
   flex: 0 1 auto;
   min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .timeline-weather-badge {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
   flex: 0 1 auto;
   max-width: 100%;
   min-width: 0;
-  box-sizing: border-box;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(255,255,255,.92);
-  background: linear-gradient(145deg, #ffffff, #eef2f7);
-  box-shadow: 2px 2px 5px rgba(163,177,198,.24), -2px -2px 5px rgba(255,255,255,.95);
-  color: #475569;
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1.45;
-  letter-spacing: .01em;
-  white-space: normal;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  white-space: nowrap;
   overflow-wrap: anywhere;
   text-align: left;
 }
+.timeline-weather-badge:not([hidden])::before {
+  content: '·';
+  margin-right: 8px;
+  color: #cbd5e1;
+}
 .timeline-weather-badge[hidden] { display: none !important; }
 @media (max-width: 640px) {
-  .timeline-meta-head { gap: 4px 8px; width: 100%; }
+  .timeline-meta-head {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    width: 100%;
+  }
   .timeline-weather-badge {
     max-width: 100% !important;
-    padding: 2px 8px !important;
-    font-size: 11px !important;
-    line-height: 1.3 !important;
+    padding: 0 !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: clip !important;
+    overflow-wrap: anywhere;
   }
+  .timeline-weather-badge::before { content: none !important; }
 }
 
 /* 曲目卡片：多版本顶部切换标签 */
@@ -8280,6 +8291,20 @@ body.feature-modal-open { overflow: hidden; }
     max-width: 72px;
     padding: 5px 6px !important;
     font-size: 11px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* 桌面端：日期完整展示，天气紧随其后同排 */
+@media (min-width: 641px) {
+  .timeline-meta-head .timeline-meta-date {
+    flex: 0 0 auto;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .timeline-weather-badge {
+    flex: 0 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
   }
