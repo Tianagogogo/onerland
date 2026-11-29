@@ -135,6 +135,29 @@ function dailyMarkWatched(id) {
   }
 }
 
+function dailyToggleWatched(id) {
+  const key = String(id);
+  const row = dailyRowById(key);
+  if (!row) return;
+  const store = dailyReadWatch();
+  const wasOpen = String(dailyState.previewId) === key;
+  if (store[key]) {
+    delete store[key];
+    try { localStorage.setItem(ONER_DAILY_WATCH_KEY, JSON.stringify(store)); } catch (e) { /* ignore */ }
+    try {
+      const last = dailyLastWatched();
+      if (last && String(last.id) === key) localStorage.removeItem(ONER_DAILY_LAST_KEY);
+    } catch (e) { /* ignore */ }
+  } else {
+    store[key] = Date.now();
+    try { localStorage.setItem(ONER_DAILY_WATCH_KEY, JSON.stringify(store)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(ONER_DAILY_LAST_KEY, JSON.stringify({ id: row.id, title: row.title, date: row.episodeDate, at: Date.now() })); } catch (e) { /* ignore */ }
+  }
+  renderOnerDaily();
+  if (wasOpen) toggleOnerDailyPreview(key);
+}
+window.dailyToggleWatched = dailyToggleWatched;
+
 function dailyLastWatched() {
   try { return JSON.parse(localStorage.getItem(ONER_DAILY_LAST_KEY) || 'null'); } catch (e) { return null; }
 }
@@ -339,10 +362,10 @@ function renderOnerDaily() {
             ${watched ? '<span class="daily-watched">✓ 已看过</span>' : ''}
           </div>
           <h3 class="daily-title">${dailyEsc(row.title)}</h3>
-          ${row.episodeNote ? `<p class="daily-note">🎤 ${dailyEsc(row.episodeNote)}</p>` : ''}
           <div class="daily-card-actions">
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 打开 B 站 App 观看</button>
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 当页小窗预览</button>
+            <button type="button" id="daily-watch-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${watched ? '✅ 已看过' : '⬜ 标记已看'}</button>
             <button type="button" id="daily-note-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(row.id)}')">📝 ${noteContent ? '已记笔记' : '笔记'}</button>
           </div>
           <div id="daily-note-preview-${dailyEsc(row.id)}" class="daily-note-preview"${noteContent ? '' : ' hidden'}>${noteContent ? `📝 ${dailyEsc(noteContent.slice(0, 80))}${noteContent.length > 80 ? '…' : ''}` : ''}</div>
@@ -381,7 +404,6 @@ function dailyRowById(id) {
 function openOnerDailyApp(id) {
   const row = dailyRowById(id);
   if (!row || !row.bvid) return;
-  dailyMarkWatched(row.id);
   const fallback = dailyVideoUrl(row);
   const deep = `bilibili://video/${row.bvid}`;
   let leaveTimer = null;
@@ -412,6 +434,7 @@ function dailyPreviewHtml(row) {
     <iframe src="${dailyEmbedUrl(row)}" width="100%" height="220" frameborder="no" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" title="${dailyEsc(row.title)}"></iframe>
     <div class="daily-preview-foot">
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="playNextOnerDaily('${dailyEsc(row.id)}')">⏭️ 播放下一期</button>
+      <button type="button" class="tour-action-btn tour-action-btn--mini${dailyReadWatch()[String(row.id)] ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${dailyReadWatch()[String(row.id)] ? '↩️ 取消已看' : '✅ 标为已看'}</button>
       <span class="text-[11px] text-slate-500">📝 边看边记</span>
     </div>
     ${dailyNoteEditorHtml(row, 'preview')}`;
@@ -429,7 +452,6 @@ function toggleOnerDailyPreview(id) {
   }
   document.querySelectorAll('.daily-preview').forEach(el => { el.hidden = true; el.innerHTML = ''; });
   dailyState.previewId = String(id);
-  dailyMarkWatched(row.id);
   renderOnerDaily();
   const newBox = document.getElementById(`daily-preview-${id}`);
   if (newBox) {

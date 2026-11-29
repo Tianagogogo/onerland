@@ -1,6 +1,153 @@
+let footprintNoteSortBy = 'updatedAt';
+let footprintNoteSortOrder = 'desc';
+let footprintNotesLoading = false;
+let footprintNotesLoadTried = false;
+
+function footprintReadMediaNotes() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('onerland_media_notes_v1') || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (e) { return {}; }
+}
+
+function footprintMediaRows() {
+  if (typeof dailyState !== 'undefined' && Array.isArray(dailyState.rows) && dailyState.rows.length) return dailyState.rows;
+  try {
+    const cached = JSON.parse(localStorage.getItem('onerland_oner_daily_cache_v1') || 'null');
+    if (cached && Array.isArray(cached.rows)) {
+      return cached.rows.map(row => ({
+        id: row.id,
+        category: row.category || 'ONER小日常',
+        title: row.title || '',
+        episodeDate: String(row.episode_date || '').slice(0, 10),
+        bvid: row.bvid || '',
+        pageNum: Number(row.page_num || 1) || 1,
+        startSec: Number(row.start_sec || 0) || 0
+      }));
+    }
+  } catch (e) { /* ignore */ }
+  return [];
+}
+
+function setFootprintNoteSort(by, order) {
+  if (by) footprintNoteSortBy = by === 'episodeDate' ? 'episodeDate' : 'updatedAt';
+  if (order) footprintNoteSortOrder = order === 'asc' ? 'asc' : 'desc';
+  renderFootprintNotes();
+}
+
+function deleteFootprintMediaNote(id) {
+  if (!confirm('确定删除这条本地观看笔记？')) return;
+  const notes = footprintReadMediaNotes();
+  delete notes[String(id)];
+  try { localStorage.setItem('onerland_media_notes_v1', JSON.stringify(notes)); } catch (e) { /* ignore */ }
+  renderFootprintNotes();
+  if (typeof renderOnerDaily === 'function') renderOnerDaily();
+}
+
+function jumpFootprintMediaNote(id) {
+  const key = String(id);
+  const go = () => {
+    if (typeof switchMainTab === 'function') switchMainTab('daily');
+    if (typeof dailyState !== 'undefined') {
+      dailyState.year = 'all';
+      dailyState.query = '';
+      dailyState.notesOnly = false;
+    }
+    if (typeof renderOnerDaily === 'function') renderOnerDaily();
+    setTimeout(() => {
+      if (typeof toggleOnerDailyPreview === 'function') toggleOnerDailyPreview(key);
+    }, 260);
+  };
+  const missing = !footprintMediaRows().some(row => String(row.id) === key);
+  if (missing && typeof loadOnerDaily === 'function') {
+    Promise.resolve(loadOnerDaily(true)).then(go).catch(go);
+  } else {
+    go();
+  }
+}
+
+function renderFootprintNotes() {
+  const box = document.getElementById('footprint-notes-box');
+  if (!box) return;
+  const notes = footprintReadMediaNotes();
+  const rows = footprintMediaRows();
+  const rowMap = new Map(rows.map(row => [String(row.id), row]));
+  const items = Object.keys(notes)
+    .map(id => {
+      const note = notes[id] || {};
+      const content = String(note.content || '').trim();
+      if (!content) return null;
+      const row = rowMap.get(String(id));
+      return {
+        id,
+        content,
+        updatedAt: Number(note.updatedAt || 0),
+        title: row ? row.title : '物料视频（视频信息待加载）',
+        category: row ? (row.category || 'ONER小日常') : '物料',
+        episodeDate: row ? (row.episodeDate || '') : '',
+        missing: !row
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => {
+      const av = footprintNoteSortBy === 'episodeDate' ? (a.episodeDate || '0000-00-00') : a.updatedAt;
+      const bv = footprintNoteSortBy === 'episodeDate' ? (b.episodeDate || '0000-00-00') : b.updatedAt;
+      const diff = typeof av === 'string' ? av.localeCompare(bv) : (av - bv);
+      return footprintNoteSortOrder === 'asc' ? diff : -diff;
+    });
+
+  const dateText = ts => {
+    if (!ts) return '时间未知';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return '时间未知';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  box.innerHTML = `<div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">📝 我的观看笔记合集（${items.length} 条）</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">仅保存在本机浏览器，不占云端流量。</p>
+        </div>
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyNotesTool()">📤 导出/恢复笔记</button>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button type="button" class="tour-action-btn tour-action-btn--mini${footprintNoteSortBy === 'updatedAt' ? ' is-active' : ''}" onclick="setFootprintNoteSort('updatedAt')">⏱ 按记录时间</button>
+        <button type="button" class="tour-action-btn tour-action-btn--mini${footprintNoteSortBy === 'episodeDate' ? ' is-active' : ''}" onclick="setFootprintNoteSort('episodeDate')">📅 按播出日期</button>
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="setFootprintNoteSort(null, '${footprintNoteSortOrder === 'desc' ? 'asc' : 'desc'}')">${footprintNoteSortOrder === 'desc' ? '⬇️ 最新记录在前' : '⬆️ 最早记录在前'}</button>
+      </div>
+      ${items.length ? `<div class="space-y-2">${items.map(item => `<div class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
+        <div class="flex items-center gap-2 flex-wrap text-[11px]">
+          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">🎬 ${dailyEsc(item.category)}</span>
+          <span class="font-bold text-slate-900 truncate">${dailyEsc(item.title)}</span>
+          <span class="text-slate-400">📅 ${dailyEsc(item.episodeDate || '日期待补')}</span>
+          <span class="text-slate-400 ml-auto">记录于 ${dateText(item.updatedAt)}</span>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap break-words">${dailyEsc(item.content)}</p>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="jumpFootprintMediaNote('${dailyEsc(item.id)}')">▶️ 跳转重温</button>
+          <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteFootprintMediaNote('${dailyEsc(item.id)}')">🗑️ 删除笔记</button>
+        </div>
+      </div>`).join('')}</div>` : `<div class="px-3 py-6 rounded-xl bg-white/70 border border-dashed border-slate-300 text-center space-y-2">
+        <p class="text-xs text-slate-500">还没有本地观看笔记。去「🎬 物料」点开视频，边看边记下高能时间点吧～</p>
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="switchMainTab('daily')">🎬 去物料页写笔记</button>
+      </div>`}
+    </div>`;
+
+  if (!rows.length && items.length && !footprintNotesLoading && !footprintNotesLoadTried && typeof loadOnerDaily === 'function') {
+    footprintNotesLoading = true;
+    footprintNotesLoadTried = true;
+    Promise.resolve(loadOnerDaily()).then(() => {
+      footprintNotesLoading = false;
+      renderFootprintNotes();
+    }).catch(() => { footprintNotesLoading = false; });
+  }
+}
+
 function renderFootprintPage() {
   renderLocalFanPrefBox();
   renderFootprintMapAndList();
+  renderFootprintNotes();
   refreshTicketShowOptions();
   renderTicketCanvasPreview();
   syncFootprintVisualTheme();
