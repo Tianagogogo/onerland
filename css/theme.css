@@ -6582,3 +6582,52 @@ body.feature-modal-open { overflow: hidden; }
 .daily-preview { margin-top: 6px; border-top: 1px dashed #cbd5e1; padding-top: 8px; }
 .daily-preview-head, .daily-preview-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: #475569; margin: 4px 0; }
 .daily-preview iframe { border-radius: 10px; background: #0f172a; display: block; }
+
+/* 📝 物料本地观看笔记 */
+.daily-note-preview {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(254, 243, 199, 0.72);
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  color: #78500a;
+  font-size: 11px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.daily-note-editor {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.daily-note-textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  padding: 7px 9px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #334155;
+  outline: none;
+}
+.daily-note-textarea:focus {
+  border-color: #94a3b8;
+  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.16);
+}
+.daily-note-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.daily-note-status {
+  font-size: 10px;
+  color: #059669;
+}
