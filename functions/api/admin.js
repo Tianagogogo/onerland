@@ -401,52 +401,6 @@ async function handleChantAudioUpload(env, request) {
   });
 }
 
-async function handleNeteaseAudioMatch(env, payload) {
-  const title = String(payload && (payload.title || payload.query) || '').trim().slice(0, 80);
-  if (!title) return json({ error: '请先填写歌曲名称' }, 400);
-
-  const params = new URLSearchParams({
-    s: `ONER ${title}`,
-    type: '1',
-    offset: '0',
-    limit: '8',
-  });
-  let res;
-  try {
-    res = await fetch(`https://music.163.com/api/cloudsearch/pc?${params.toString()}`, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36',
-        'Referer': 'https://music.163.com/',
-      },
-    });
-  } catch (e) {
-    return json({ error: '网易云搜索请求失败，请稍后重试或手动粘贴链接' }, 502);
-  }
-  if (!res.ok) {
-    return json({ error: `网易云搜索失败（HTTP ${res.status}），可手动粘贴单曲链接` }, 502);
-  }
-  let data = null;
-  try { data = await res.json(); } catch (e) { data = null; }
-  const songs = data && data.result && Array.isArray(data.result.songs) ? data.result.songs : [];
-  if (!songs.length) {
-    return json({ error: '没有搜到匹配单曲，请手动粘贴网易云单曲链接' }, 404);
-  }
-  const pick = songs.find(song => {
-    const artists = (song.ar || song.artists || []).map(a => String(a.name || '')).join(' ');
-    return /ONER/i.test(artists);
-  }) || songs[0];
-  const artists = (pick.ar || pick.artists || []).map(a => String(a.name || '')).filter(Boolean).join(' / ');
-  return json({
-    ok: true,
-    data: {
-      id: String(pick.id),
-      title: String(pick.name || title),
-      artists,
-      url: `https://music.163.com/#/song?id=${pick.id}`,
-    },
-  });
-}
-
 export async function onRequest(context) {
   const { request, env } = context;
 
@@ -554,9 +508,6 @@ export async function onRequest(context) {
   }
 
   const { action, payload = {}, id } = body || {};
-  if (action === 'matchNeteaseAudio') {
-    return handleNeteaseAudioMatch(env, payload);
-  }
   if (!ALLOWED_ACTIONS.has(action)) {
     return json({ error: `unknown action: ${action}` }, 400);
   }
