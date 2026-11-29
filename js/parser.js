@@ -19,6 +19,20 @@ function preprocessImageForLocalOCR(dataUrl) {
   });
 }
 
+const OCR_TOUR_THEME_ALIASES = {
+  '镜像导游记': '镜像环游记',
+  '镜像寻游记': '镜像环游记',
+  '镜像寻旅': '镜像环游记'
+};
+
+function normalizeOCRTourTheme(value) {
+  let text = String(value == null ? '' : value).trim();
+  Object.keys(OCR_TOUR_THEME_ALIASES).forEach(wrong => {
+    text = text.split(wrong).join(OCR_TOUR_THEME_ALIASES[wrong]);
+  });
+  return text;
+}
+
 function inferShowCategoryFromText(text) {
   return /音乐节|嘉年华|music\s*fest(?:ival)?|festival/i.test(String(text || '')) ? 'festival' : 'tour';
 }
@@ -34,7 +48,7 @@ function parseShowsFromOCRText(rawText) {
   else if (rawText.includes('坤音')) artist = '坤音娱乐';
 
   const seriesMatch = rawText.match(/(chillparty\s*plus\+?|chillparty|[「《][^」》]+[」》])/i);
-  const theme = seriesMatch ? seriesMatch[1].trim() : '';
+  const theme = normalizeOCRTourTheme(seriesMatch ? seriesMatch[1].trim() : '');
 
   const rows = [];
   rawText.split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(line => {
@@ -121,9 +135,15 @@ async function recognizePosterShows(posterUrl, onStatus) {
     shows = parseShowsFromOCRText((res.data?.text || '').trim());
   }
 
-  return (Array.isArray(shows) ? shows : []).map(item => Object.assign({}, item, {
-    category: inferShowCategoryFromText(`${item && item.category || ''} ${item && item.theme || ''} ${item && item.city_or_title || ''}`)
-  }));
+  return (Array.isArray(shows) ? shows : []).map(item => {
+    const theme = normalizeOCRTourTheme(item && item.theme);
+    const cityOrTitle = normalizeOCRTourTheme(item && item.city_or_title);
+    return Object.assign({}, item, {
+      theme,
+      city_or_title: cityOrTitle,
+      category: inferShowCategoryFromText(`${item && item.category || ''} ${theme} ${cityOrTitle}`)
+    });
+  });
 }
 
 async function runPosterOCRRecognition() {
@@ -206,8 +226,8 @@ function removeOCRBatchDraftsByMatch(match) {
 window.removeOCRBatchDraftsByMatch = removeOCRBatchDraftsByMatch;
 function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
   return (Array.isArray(shows) ? shows : []).map((s, idx) => {
-    const theme = String((s && s.theme) || '').trim();
-    const rawCity = String((s && (s.city || s.city_or_title)) || '').trim();
+    const theme = normalizeOCRTourTheme((s && s.theme) || '');
+    const rawCity = normalizeOCRTourTheme((s && (s.city || s.city_or_title)) || '');
     const title = theme && rawCity && !rawCity.includes(theme)
       ? `${theme} · ${rawCity}`
       : (rawCity || theme || `场次 #${idx + 1}`);
@@ -307,10 +327,10 @@ function renderOCRBatchList(shows, options) {
 
 function buildOCRBatchPayload(item, type, posterUrlOverride) {
   const date = String(item.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
-  const city = String(item.city || '').trim() || '待定场次';
+  const city = normalizeOCRTourTheme(item.city) || '待定场次';
   const venue = String(item.venue || '').trim() || '场馆待补充';
   const posterUrl = String(posterUrlOverride || item.posterUrl || '');
-  const seriesName = normalizeSeriesKey(item.title);
+  const seriesName = normalizeSeriesKey(normalizeOCRTourTheme(item.title));
   const category = item.category === 'festival' ? 'festival' : 'tour';
   if (type === 'archive') {
     return {
@@ -355,6 +375,59 @@ function isTourBatchAuthError(err) {
     || /Unauthorized|invalid admin|管理员口令|Admin key/i.test(message);
 }
 
+function isMissingBulkCreateRpcError(err) {
+  const message = String(err && err.message || '');
+  return /admin_bulk_create_tours/i.test(message)
+    && /Could not find|PGRST202|schema cache|does not exist/i.test(message);
+}
+
+function singleTicketPayloadFromBatch(payload) {
+  const src = payload && typeof payload === 'object' ? payload : {};
+  const out = {
+    title: src.title,
+    ticket_time: src.ticket_time || null,
+    platform: src.platform,
+    url: src.url || null,
+    status: src.status || 'scheduled'
+  };
+  Object.keys(out).forEach(key => { if (out[key] == null) delete out[key]; });
+  return out;
+}
+
+async function createTourViaExistingSingle(payload, passcode) {
+  const singlePayload = singleTicketPayloadFromBatch(payload);
+  let lastError = null;
+
+  // 优先复用单条新增演出的 /api/admin 写入链路（service_role + 管理员校验）
+  if (typeof adminApi === 'function') {
+    try {
+      const data = await adminApi('createTicket', singlePayload);
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row && row.id != null) return { count: 1, rows: [row], fallback: 'adminApi' };
+      throw new Error('单条新增接口未返回有效演出 ID');
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  // 兼容已部署 admin_create_show 单条 RPC 的环境
+  try {
+    const data = await securityRpc('admin_create_show', {
+      p_admin_key: passcode,
+      p_row: singlePayload
+    });
+    const row = data && (Array.isArray(data.rows) ? data.rows[0] : (Array.isArray(data) ? data[0] : data));
+    if (row && row.id != null) {
+      return { count: Number(data && data.count != null ? data.count : 1), rows: [row], fallback: 'admin_create_show' };
+    }
+    lastError = new Error('admin_create_show 未返回有效演出 ID');
+  } catch (err) {
+    lastError = err;
+  }
+
+  throw new Error(`批量保存函数不存在，单条保存兜底也失败：${lastError && lastError.message ? lastError.message : '未知错误'}`);
+}
+
 async function batchCreateTourViaRpc(payload, passcode, allowRetry = true) {
   try {
     return await securityRpc('admin_bulk_create_tours', {
@@ -362,6 +435,9 @@ async function batchCreateTourViaRpc(payload, passcode, allowRetry = true) {
       p_rows: [payload]
     });
   } catch (err) {
+    if (isMissingBulkCreateRpcError(err)) {
+      return createTourViaExistingSingle(payload, passcode);
+    }
     if (!allowRetry || !isTourBatchAuthError(err)) throw err;
     if (typeof clearStoredAdminPasscode === 'function') clearStoredAdminPasscode();
     let typed = '';
