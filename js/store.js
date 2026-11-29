@@ -1169,19 +1169,15 @@ const SHOW_LIFECYCLE_STATUS = {
 
 function normalizeShowLifecycleStatus(value) {
   const v = String(value == null ? '' : value).trim().toLowerCase();
-  if (v === 'canceled' || v === 'cancelled' || v === '已取消' || v === '取消') return SHOW_LIFECYCLE_STATUS.CANCELED;
-  if (v === 'postponed' || v === 'delayed' || v === '已延期' || v === '延期') return SHOW_LIFECYCLE_STATUS.POSTPONED;
-  if (v.includes('已取消')) return SHOW_LIFECYCLE_STATUS.CANCELED;
-  if (v.includes('已延期')) return SHOW_LIFECYCLE_STATUS.POSTPONED;
-  if (/(^|[\s|,;·/])cancel(l)?ed([\s|,;·/]|$)/.test(v)) return SHOW_LIFECYCLE_STATUS.CANCELED;
-  if (/(^|[\s|,;·/])postponed([\s|,;·/]|$)/.test(v)) return SHOW_LIFECYCLE_STATUS.POSTPONED;
+  if (v.includes('cancel') || v.includes('取消')) return SHOW_LIFECYCLE_STATUS.CANCELED;
+  if (v.includes('postpon') || v.includes('延期')) return SHOW_LIFECYCLE_STATUS.POSTPONED;
   return SHOW_LIFECYCLE_STATUS.SCHEDULED;
 }
 
 // 兼容云端旧字段、批量标签与本地缓存里的 status / ticket_status / tag(s)
 function showLifecycleStatusOf(show) {
   if (!show) return SHOW_LIFECYCLE_STATUS.SCHEDULED;
-  const keys = ['status', 'show_status', 'showStatus', 'ticket_status', 'ticketStatus', 'lifecycle_status', 'lifecycleStatus', 'tag', 'tags'];
+  const keys = ['status', 'show_status', 'showStatus', 'ticket_status', 'ticketStatus', 'state', 'lifecycle_status', 'lifecycleStatus', 'tag', 'tags'];
   for (const key of keys) {
     const value = show[key];
     if (value == null || value === '') continue;
@@ -1206,6 +1202,7 @@ function resolveRowLifecycleStatus(row, meta) {
     status: row && row.status,
     show_status: row && row.show_status,
     ticket_status: row && row.ticket_status,
+    state: row && row.state,
     tag: row && row.tag,
     tags: row && row.tags
   });

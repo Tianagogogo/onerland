@@ -6437,10 +6437,20 @@ body.feature-modal-open { overflow: hidden; }
   white-space: nowrap;
   box-sizing: border-box;
 }
+.show-card-top-row .show-card-artist-badge,
+.archive-title-row .archive-artist-badge,
+.timeline-title-row .timeline-artist-badge {
+  height: 22px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 .show-status-chip--canceled {
-  background: #e2e8f0;
-  border: 1px solid #cbd5e1;
-  color: #475569;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  color: #9f1239;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 .show-status-chip--postponed {
   background: #fef3c7;
