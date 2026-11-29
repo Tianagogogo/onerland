@@ -39,6 +39,14 @@ CREATE POLICY "posters_upload_anon"
   TO anon, authenticated
   WITH CHECK (bucket_id = 'posters');
 
+DROP POLICY IF EXISTS "posters_update_anon" ON storage.objects;
+CREATE POLICY "posters_update_anon"
+  ON storage.objects
+  FOR UPDATE
+  TO anon, authenticated
+  USING (bucket_id = 'posters')
+  WITH CHECK (bucket_id = 'posters');
+
 -- 3) 管理员口令校验（内部函数，不对外授权）
 CREATE OR REPLACE FUNCTION public._tours_admin_ok(p_admin_key text)
 RETURNS boolean

@@ -3618,6 +3618,9 @@ function setProofCloudStatus(showKey, status, extra) {
 }
 
 // 演出海报独立存储：禁止把 Base64 大图塞进 tickets RPC，先换公网 URL 再写库
+// 单条保存与批量 OCR 保存共用同一个真实 Bucket，避免批量路径写出不存在的桶名
+const SHOW_POSTER_STORAGE_BUCKET = 'posters';
+
 async function uploadTourPosterToCloud(source, folder) {
   const raw = source;
   if (!raw) return '';
@@ -3642,7 +3645,7 @@ async function uploadTourPosterToCloud(source, folder) {
   const safeFolder = String(folder || 'shows').replace(/[^a-zA-Z0-9/_-]/g, '').replace(/^\/+|\/+$/g, '') || 'shows';
   const path = `${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
-  const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/posters/${path}`, {
+  const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${SHOW_POSTER_STORAGE_BUCKET}/${path}`, {
     method: 'POST',
     headers: {
       'apikey': SUPABASE_ANON_KEY,
@@ -3656,9 +3659,12 @@ async function uploadTourPosterToCloud(source, folder) {
   if (!upRes.ok) {
     let detail = '';
     try { detail = (await upRes.text()).slice(0, 180); } catch (e) { detail = ''; }
+    if (/NoSuchBucket|Bucket not found/i.test(detail)) {
+      throw new Error(`海报存储桶「${SHOW_POSTER_STORAGE_BUCKET}」尚未创建，请在 Supabase SQL Editor 执行 supabase/fix_batch_save_tours.sql`);
+    }
     throw new Error(`海报上传失败 HTTP ${upRes.status}${detail ? `：${detail}` : ''}`);
   }
-  return `${SUPABASE_URL}/storage/v1/object/public/posters/${path}`;
+  return `${SUPABASE_URL}/storage/v1/object/public/${SHOW_POSTER_STORAGE_BUCKET}/${path}`;
 }
 window.uploadTourPosterToCloud = uploadTourPosterToCloud;
 
