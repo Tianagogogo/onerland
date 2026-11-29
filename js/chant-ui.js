@@ -44,7 +44,20 @@ function saveChantsForOffline() {
 window.saveChantsForOffline = saveChantsForOffline;
 const CHANT_LOCAL_KEY = 'onerland_fan_chants_v1';
 const CHANT_ALBUM_TAG_KEY = 'onerland_chant_album_tags_v1';
-const CHANT_ALBUM_TAG_PRESETS = ['过敏', '舞会', '恶浪', '镜象马戏团', 'ONER', '单曲 / 舞台'];
+const CHANT_ALBUM_UNIVERSE_GUIDE = '宇宙蹦迪指南';
+const CHANT_ALBUM_UNIVERSE_PARTY_LEGACY = '宇宙蹦迪派对';
+const CHANT_ALBUM_TAG_PRESETS = [CHANT_ALBUM_UNIVERSE_GUIDE, '过敏', '舞会', '恶浪', '镜象马戏团', 'ONER', '单曲 / 舞台'];
+
+function normalizeChantAlbumLabel(value) {
+  const tag = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  return tag === CHANT_ALBUM_UNIVERSE_PARTY_LEGACY ? CHANT_ALBUM_UNIVERSE_GUIDE : tag;
+}
+
+function chantAlbumMatches(value, target) {
+  const album = normalizeChantAlbumLabel(value);
+  const filter = normalizeChantAlbumLabel(target);
+  return Boolean(album && filter && album === filter);
+}
 const CHANT_RATING_KEY = 'onerland_chant_ratings';
 const CHANT_VOTER_HASH_KEY = 'onerland_fanchant_voter_hash_v1';
 const CHANT_CATEGORIES = ['ONER团歌', '岳岳', '木子洋', '灵超'];
@@ -263,7 +276,7 @@ function normalizeChantRecord(row) {
     id,
     title: String(r.title || '').trim(),
     category,
-    album: String(r.album || r.note || '').trim(),
+    album: normalizeChantAlbumLabel(r.album || r.note || ''),
     video: String(r.video_url || r.official_video_url || r.officialVideoUrl || r.video || '').trim(),
     audio: String(r.audio_url || r.audio || '').trim(),
     audio_url: String(r.audio_url || r.audio || '').trim(),
@@ -297,7 +310,7 @@ function getAvailableAlbumTags() {
   const out = [];
   const seen = new Set();
   const add = value => {
-    const tag = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const tag = normalizeChantAlbumLabel(value).slice(0, 80);
     if (!tag || seen.has(tag)) return;
     seen.add(tag);
     out.push(tag);
@@ -311,7 +324,7 @@ function getAvailableAlbumTags() {
 }
 
 function saveChantAlbumTag(tag) {
-  const value = String(tag || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const value = normalizeChantAlbumLabel(tag).slice(0, 80);
   if (!value) return '';
   const tags = readChantAlbumTagStore();
   if (!tags.includes(value)) tags.push(value);
@@ -323,7 +336,7 @@ function getChantAlbumFilterTags(songs) {
   const out = [];
   const seen = new Set();
   (Array.isArray(songs) ? songs : []).forEach(song => {
-    const tag = String(song && song.album || '').trim();
+    const tag = normalizeChantAlbumLabel(song && song.album);
     if (tag && !seen.has(tag)) { seen.add(tag); out.push(tag); }
   });
   return out;
@@ -878,7 +891,7 @@ function renderChantFilterBar() {
   ];
   const albumTags = getChantAlbumFilterTags(songs);
   const albumOptions = [{ key: 'all', label: '全部专辑', count: songs.length }].concat(
-    albumTags.map(tag => ({ key: tag, label: `💿 ${tag}`, count: songs.filter(s => String(s.album || '') === tag).length }))
+    albumTags.map(tag => ({ key: tag, label: `💿 ${tag}`, count: songs.filter(s => chantAlbumMatches(s.album, tag)).length }))
   );
   box.innerHTML = `
     <div class="chant-filter-group">
@@ -893,12 +906,12 @@ function renderChantFilterBar() {
 }
 
 function chantAlbumBadgeHtml(album) {
-  const tag = String(album || '').trim();
+  const tag = normalizeChantAlbumLabel(album);
   return tag ? `<span class="chant-album-badge">💿 ${travelEsc(tag)}</span>` : '';
 }
 
 function chantAlbumMetaHtml(song) {
-  const album = String(song && song.album || '').trim();
+  const album = normalizeChantAlbumLabel(song && song.album);
   const category = String(song && song.category || '').trim();
   if (!album) return category ? `<span>${travelEsc(category)}</span>` : '';
   return chantAlbumBadgeHtml(album)
@@ -906,7 +919,7 @@ function chantAlbumMetaHtml(song) {
 }
 
 function chantAlbumMetaText(song) {
-  const album = String(song && song.album || '').trim();
+  const album = normalizeChantAlbumLabel(song && song.album);
   const category = String(song && song.category || '').trim();
   return album ? `💿 ${album}${category && category !== album ? ` · ${category}` : ''}` : category;
 }
@@ -1125,7 +1138,7 @@ function renderChantPage() {
   const songs = getChantSongs();
   const query = chantState.searchQuery.trim().toLowerCase();
   const filtered = songs.filter(song => {
-    if (chantState.albumFilter !== 'all' && String(song.album || '') !== chantState.albumFilter) return false;
+    if (chantState.albumFilter !== 'all' && !chantAlbumMatches(song.album, chantState.albumFilter)) return false;
     if (query) {
       const lineText = (song.lines || []).map(line => [line.text, line.singer, ...(line.segments || []).map(seg => seg.text)].join(' ')).join(' ');
       const haystack = [song.title, song.category, song.album, song.content, lineText].join(' ').toLowerCase();
@@ -1179,7 +1192,8 @@ function setChantFilter(key) {
 }
 
 function setChantAlbumFilter(key) {
-  chantState.albumFilter = String(key || 'all');
+  const value = String(key || 'all');
+  chantState.albumFilter = value === 'all' ? 'all' : normalizeChantAlbumLabel(value);
   renderChantPage();
 }
 
@@ -2844,7 +2858,7 @@ function chantAlbumChipHtml(tag, selected, scope) {
 
 function chantAlbumTagPickerHtml(scope, selected) {
   const tags = getAvailableAlbumTags();
-  const value = String(selected || '');
+  const value = normalizeChantAlbumLabel(selected || '');
   const hiddenId = scope === 'batch' ? 'chant-batch-album' : 'chant-form-album';
   return `
     <div class="chant-album-tags" id="chant-album-tags-${scope}">
@@ -2890,7 +2904,7 @@ function confirmChantAlbumTag(scope) {
     return;
   }
   const input = document.getElementById(`chant-new-album-input-${scope}`);
-  const tag = String(input ? input.value : '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const tag = normalizeChantAlbumLabel(input ? input.value : '').slice(0, 80);
   if (!tag) {
     if (typeof toastError === 'function') toastError('请输入专辑 Tag 名称');
     if (input) input.focus();
