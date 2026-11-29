@@ -477,14 +477,15 @@ function startEditShow(kind, cloudId, fallback) {
   }
   document.getElementById('adm-url').value = (item.url && item.url !== '#') ? item.url : ((item.source_url && item.source_url !== '#') ? item.source_url : '');
   const adminRounds = Array.isArray(item.rounds) ? item.rounds : [];
+  const hasNamedRounds = adminRounds.some(r => ['预售', '一开', '二开', '三开'].includes(String(r && r.round_name || '').trim()));
+  const presaleRound = adminRounds.find(r => String(r && r.round_name || '').trim() === '预售') || {};
+  setAdminSaleRoundInputs('adm-presale', presaleRound);
   [1, 2, 3].forEach(slot => {
-    const round = adminRounds[slot - 1] || {};
-    const timeEl = document.getElementById(`adm-sale-time-${slot}`);
-    const statusEl = document.getElementById(`adm-sale-status-${slot}`);
-    const platEl = document.getElementById(`adm-sale-plat-${slot}`);
-    if (timeEl) timeEl.value = String(round.sale_time || '').replace(' ', 'T').slice(0, 16);
-    if (statusEl) statusEl.value = normalizeAdminSaleRoundStatus(round.status);
-    if (platEl) platEl.value = round.platform || '';
+    const roundName = ['一开', '二开', '三开'][slot - 1];
+    const round = adminRounds.find(r => String(r && r.round_name || '').trim() === roundName)
+      || (hasNamedRounds ? null : adminRounds[slot - 1])
+      || {};
+    setAdminSaleRoundInputs(`adm-sale-${slot}`, round);
   });
 
   const posterPrev = document.getElementById('adm-poster-preview');
@@ -523,17 +524,35 @@ function normalizeAdminSaleRoundStatus(raw) {
   return 'upcoming';
 }
 
+function setAdminSaleRoundInputs(prefix, round) {
+  const timeEl = document.getElementById(`${prefix}-time`);
+  const statusEl = document.getElementById(`${prefix}-status`);
+  const platEl = document.getElementById(`${prefix}-plat`);
+  if (timeEl) timeEl.value = String(round && round.sale_time || '').replace(' ', 'T').slice(0, 16);
+  if (statusEl) statusEl.value = normalizeAdminSaleRoundStatus(round && round.status);
+  if (platEl) platEl.value = round && round.platform || '';
+}
+
 function readAdminSaleRounds() {
-  return [1, 2, 3].map((slot, index) => {
-    const timeEl = document.getElementById(`adm-sale-time-${slot}`);
-    const statusEl = document.getElementById(`adm-sale-status-${slot}`);
-    const platEl = document.getElementById(`adm-sale-plat-${slot}`);
+  const defs = [
+    { name: '预售', timeId: 'adm-presale-time', statusId: 'adm-presale-status', platId: 'adm-presale-plat' },
+    ...[1, 2, 3].map(slot => ({
+      name: ['一开', '二开', '三开'][slot - 1],
+      timeId: `adm-sale-time-${slot}`,
+      statusId: `adm-sale-status-${slot}`,
+      platId: `adm-sale-plat-${slot}`
+    }))
+  ];
+  return defs.map(def => {
+    const timeEl = document.getElementById(def.timeId);
+    const statusEl = document.getElementById(def.statusId);
+    const platEl = document.getElementById(def.platId);
     const rawTime = String(timeEl ? timeEl.value : '').trim();
     const status = normalizeAdminSaleRoundStatus(statusEl ? statusEl.value : 'upcoming');
     const platform = String(platEl ? platEl.value : '').trim();
     if (!rawTime && status === 'upcoming' && !platform) return null;
     return {
-      round_name: ['一开', '二开', '三开'][index],
+      round_name: def.name,
       sale_time: rawTime ? rawTime.replace('T', ' ') : '',
       platform: platform || '大麦',
       status
@@ -572,12 +591,12 @@ function resetAdminForm() {
   adminScheduleImgs = [];
   renderAdminScheduleThumbs();
   resetAdminPosterBatchUI(true);
-  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-sale-time-1', 'adm-sale-time-2', 'adm-sale-time-3', 'adm-sale-plat-1', 'adm-sale-plat-2', 'adm-sale-plat-3', 'adm-reschedule-note', 'adm-original-poster'].forEach(id => {
+  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-presale-time', 'adm-presale-plat', 'adm-sale-time-1', 'adm-sale-time-2', 'adm-sale-time-3', 'adm-sale-plat-1', 'adm-sale-plat-2', 'adm-sale-plat-3', 'adm-reschedule-note', 'adm-original-poster'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  [1, 2, 3].forEach(slot => {
-    const statusEl = document.getElementById(`adm-sale-status-${slot}`);
+  ['adm-presale-status', 'adm-sale-status-1', 'adm-sale-status-2', 'adm-sale-status-3'].forEach(id => {
+    const statusEl = document.getElementById(id);
     if (statusEl) statusEl.value = 'upcoming';
   });
   const admTitleEl = document.getElementById('adm-title');

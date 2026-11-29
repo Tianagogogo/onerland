@@ -224,7 +224,7 @@ function normalizeSaleRoundStatus(raw) {
 
 function saleRoundDisplayName(round, index) {
   const name = String(round && round.round_name || '').trim();
-  if (SALE_ROUND_NAMES.includes(name)) return name;
+  if (name === '预售' || SALE_ROUND_NAMES.includes(name)) return name;
   return SALE_ROUND_NAMES[index] || name || '开票';
 }
 
@@ -2657,7 +2657,7 @@ function renderTourCards() {
                 ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-700 animate-pulse">🎤 Live 进行中</span>`
                 : '';
 
-    // 多轮开票：永久展示一开 / 二开 / 三开全量状态，当前最近未开始轮次高亮倒计时
+    // 多轮开票：永久展示预售 / 一开 / 二开 / 三开全量状态，当前最近未开始轮次高亮倒计时
     const safeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '');
     const allSaleRounds = Array.isArray(st.allRounds) ? st.allRounds : [];
     const saleRoundRowsHtml = allSaleRounds.map(r => {

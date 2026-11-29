@@ -208,7 +208,7 @@ body {
   border-radius: 7px;
 }
 
-/* ===== 一开 / 二开 / 三开：全量轮次状态 + 最近轮次倒计时 ===== */
+/* ===== 预售 / 一开 / 二开 / 三开：全量轮次状态 + 最近轮次倒计时 ===== */
 .sale-rounds-panel { display: flex; flex-direction: column; gap: 4px; }
 .sale-round-row {
   display: flex;
