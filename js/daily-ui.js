@@ -568,10 +568,11 @@ async function dailyInsertRows(rows) {
       existing.add(key);
       ok += 1;
     } catch (e) {
-      failed.push(`${row.title}：${e && e.message ? e.message : '导入失败'}`);
+      failed.push({ title: row.title, message: String(e && e.message ? e.message : '导入失败') });
     }
   }
-  dailySetImportStatus(`完成：新增 ${ok} 条${failed.length ? `，失败 ${failed.length} 条` : ''}`, failed.length ? 'error' : 'ok');
+  const firstReason = failed.length ? `（首条原因：${failed[0].title}：${failed[0].message.slice(0, 260)}）` : '';
+  dailySetImportStatus(`完成：新增 ${ok} 条${failed.length ? `，失败 ${failed.length} 条${firstReason}` : ''}`, failed.length ? 'error' : 'ok');
   await loadOnerDaily(true);
 }
 

@@ -591,12 +591,15 @@ export async function onRequest(context) {
       break;
 
     // 📺 ONER 小日常合集（匿名只读，写操作仅管理员）
-    case 'createOnerDaily':
-      url = `${env.SUPABASE_URL}/rest/v1/oner_daily_videos`;
+    case 'createOnerDaily': {
+      const row = sanitizeOnerDailyPayload(payload);
+      if (!row) return json({ error: 'invalid oner daily payload' }, 400);
+      // 统一走幂等 RPC：按 bvid + page_num + start_sec 更新或跳过重复
+      url = `${env.SUPABASE_URL}/rest/v1/rpc/admin_upsert_oner_daily`;
       method = 'POST';
-      data = sanitizeOnerDailyPayload(payload);
-      if (!data) return json({ error: 'invalid oner daily payload' }, 400);
+      data = { p_rows: [row] };
       break;
+    }
 
     case 'deleteOnerDaily':
       if (!id) return json({ error: 'missing id' }, 400);
