@@ -45,7 +45,7 @@ begin
   if nullif(btrim(p_video_id), '') is null then
     raise exception 'video_id is required';
   end if;
-  if p_tag_key not in ('highlight', 'funny', 'dining', 'behind', 'heart') then
+  if p_tag_key not in ('must', 'highlight', 'funny', 'dining', 'behind', 'heart') then
     raise exception 'invalid tag_key';
   end if;
   if nullif(btrim(p_voter_hash), '') is null then

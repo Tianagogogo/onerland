@@ -11,6 +11,7 @@ const ONER_MEDIA_VOTER_KEY = 'onerland_fanchant_voter_hash_v1';
 const ONER_MEDIA_TAG_STATS_TTL = 5 * 60 * 1000;
 
 const ONER_MEDIA_TAGS = [
+  { key: 'must', label: '🔥 必看' },
   { key: 'highlight', label: '❗ 名场面' },
   { key: 'funny', label: '💥 爆笑' },
   { key: 'dining', label: '🍚 下饭' },
