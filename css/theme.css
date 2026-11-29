@@ -8224,3 +8224,63 @@ body.feature-modal-open { overflow: hidden; }
   }
   .travel-dest-chip small { font-size: 8.5px; }
 }
+
+/* ================= 🔐 顶部管理员解锁入口：始终可见 / 手机端防溢出 ================= */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.admin-unlock-top-btn {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.admin-unlock-top-btn.is-unlocked {
+  border-color: rgba(71, 85, 105, 0.55);
+  color: #0f172a;
+}
+@media (max-width: 640px) {
+  header .nav-segment { display: none !important; }
+  header .max-w-5xl {
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .header-brand {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px !important;
+    overflow: hidden;
+  }
+  .header-brand h1 {
+    font-size: 15px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  header .max-w-5xl > .header-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap !important;
+    justify-content: flex-end;
+    gap: 6px !important;
+    margin-left: 0 !important;
+  }
+  .header-actions > button {
+    flex-shrink: 0 !important;
+    height: 30px !important;
+    padding: 5px 8px !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    box-sizing: border-box;
+  }
+  .header-actions #user-auth-btn {
+    max-width: 72px;
+    padding: 5px 6px !important;
+    font-size: 11px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

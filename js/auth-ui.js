@@ -94,9 +94,14 @@ function syncAuthState() {
   const nickname = typeof getGuestNickname === 'function' ? getGuestNickname() : '';
   const topBtn = document.getElementById('user-auth-btn');
   if (topBtn) {
-    topBtn.textContent = nickname
-      ? `👤 ${nickname}`
-      : (AppState.isAdminPasswordVerified ? '🔓 已解锁' : '👤 我的身份');
+    topBtn.textContent = nickname ? `👤 ${nickname}` : '👤 登录';
+  }
+  const adminTopBtn = document.getElementById('admin-unlock-top-btn');
+  if (adminTopBtn) {
+    const unlocked = Boolean(AppState.isAdminPasswordVerified || AppState.isAdmin);
+    adminTopBtn.textContent = unlocked ? '🔓 已解锁' : '🔒 未解锁';
+    adminTopBtn.classList.toggle('is-unlocked', unlocked);
+    adminTopBtn.title = unlocked ? '打开管理员管理台' : '点击输入管理员口令';
   }
 
   // 弹窗内状态文案
