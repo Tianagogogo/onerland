@@ -1931,10 +1931,10 @@ function chantNormalizePdfText(raw) {
   let line = String(raw || '');
   try { line = line.normalize('NFKC'); } catch (e) { /* ignore */ }
   line = line.replace(/[\u2e80-\u2eff]/g, ch => CHANT_PDF_RADICAL_MAP[ch] || ch);
-  line = line.replace(/\s+/g, ' ').trim();
+  line = line.replace(/[^\S\r\n\t]+/g, ' ').trim();
   // PDF 常把每个汉字拆成独立文本项，合并汉字之间的空格（含部首区异体字）
   for (let i = 0; i < 3; i += 1) {
-    line = line.replace(/([\u3400-\u9fff\u3005-\u3007\u2e80-\u2eff])\s+(?=[\u3400-\u9fff\u3005-\u3007\u2e80-\u2eff])/g, '$1');
+    line = line.replace(/([\u3400-\u9fff\u3005-\u3007\u2e80-\u2eff])[ ]+(?=[\u3400-\u9fff\u3005-\u3007\u2e80-\u2eff])/g, '$1');
   }
   const letters = line.replace(/[^A-Za-z]/g, '').toUpperCase();
   if (letters === 'TOTHETOP') return 'TO THE TOP';
@@ -1986,6 +1986,96 @@ function chantPickPdfTitle(rows) {
   return firstUsable;
 }
 
+// 兜底清洗：一行里用 4 个以上空格 / 制表符并列的左右歌词，拆成上下两行
+function chantSplitParallelText(text) {
+  const out = [];
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const parts = String(line).split(/\t+|[ \u3000]{4,}/).map(part => part.trim()).filter(Boolean);
+    if (parts.length > 1) out.push(...parts);
+    else out.push(line);
+  });
+  return out.join('\n');
+}
+
+function splitChantFormParallelLines() {
+  const ta = document.getElementById('chant-form-content');
+  if (!ta) return;
+  const before = String(ta.value || '');
+  const after = chantSplitParallelText(before);
+  if (after === before) {
+    if (typeof showToast === 'function') showToast('未检测到需要拆分的并列行');
+    return;
+  }
+  const beforeLines = before.split(/\r?\n/).length;
+  const afterLines = after.split(/\r?\n/).length;
+  ta.value = after;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  if (typeof showToast === 'function') showToast(`✅ 已拆分并列行：${beforeLines} 行 → ${afterLines} 行`);
+}
+window.splitChantFormParallelLines = splitChantFormParallelLines;
+
+// PDF 双栏检测：文本项 X 跨度中间存在明显纵向空白带时，返回左右分栏的切割点
+function chantDetectPdfColumnSplit(items) {
+  if (!Array.isArray(items) || items.length < 6) return null;
+  const spans = items
+    .map(item => {
+      const x = Number(item.x || 0);
+      const h = Math.max(Number(item.height || 0), 4);
+      const w = Math.max(h * 0.55 * String(item.str || '').length, h * 0.6);
+      return { start: x, end: x + w };
+    })
+    .sort((a, b) => a.start - b.start);
+  const minX = spans[0].start;
+  const maxX = spans.reduce((max, s) => Math.max(max, s.end), spans[0].end);
+  const width = maxX - minX;
+  if (width <= 0) return null;
+  let cursor = spans[0].end;
+  let best = null;
+  for (let i = 1; i < spans.length; i += 1) {
+    const s = spans[i];
+    if (s.start > cursor) {
+      const gap = s.start - cursor;
+      const center = (cursor + s.start) / 2;
+      const ratio = (center - minX) / width;
+      if (ratio >= 0.3 && ratio <= 0.7 && gap > Math.max(width * 0.06, 16) && (!best || gap > best.gap)) {
+        best = { split: center, gap };
+      }
+    }
+    cursor = Math.max(cursor, s.end);
+  }
+  return best ? best.split : null;
+}
+
+function chantBuildPdfRows(items) {
+  const rows = [];
+  (items || []).forEach(item => {
+    if (!item || !String(item.str || '').trim()) return;
+    let row = rows.find(r => Math.abs(r.y - item.y) <= 3);
+    if (!row) { row = { y: item.y, items: [], size: 0 }; rows.push(row); }
+    row.items.push(item);
+    row.size = Math.max(row.size, Number(item.height || 0));
+  });
+  rows.sort((a, b) => b.y - a.y);
+  return rows.map(row => {
+    const sorted = row.items.sort((a, b) => a.x - b.x);
+    let joined = '';
+    sorted.forEach((it, idx) => {
+      if (idx > 0) {
+        // 同一水平线上左右两段相距很远：保留制表符，交给并行列拆分兜底
+        const gap = it.x - sorted[idx - 1].x;
+        joined += gap > Math.max(row.size * 2.2, 18) ? '\t' : ' ';
+      }
+      joined += it.str;
+    });
+    const text = joined
+      .replace(/([\u4e00-\u9fa5])[ \t]+(?=[\u4e00-\u9fa5])/g, '$1')
+      .replace(/[ \t]{2,}/g, '\t')
+      .replace(/\t+/g, '\t')
+      .trim();
+    return { text: chantCleanPdfLine(text), size: row.size, y: row.y };
+  }).filter(row => row.text);
+}
+
 // 多页 PDF：逐页独立解析成歌曲草稿，绝不把整本混成一条
 async function chantParsePdfPages(file) {
   const pdfjs = await loadChantPdfJs();
@@ -1997,34 +2087,30 @@ async function chantParsePdfPages(file) {
   for (let i = 1; i <= total; i += 1) {
     const page = await pdf.getPage(i);
     const textContent = await page.getTextContent();
-    const rows = [];
+    const items = [];
     (textContent.items || []).forEach(item => {
       if (!item || !String(item.str || '').trim()) return;
       const tr = item.transform || [];
-      const x = Number(tr[4] || 0);
-      const y = Number(tr[5] || 0);
-      let row = rows.find(r => Math.abs(r.y - y) <= 3);
-      if (!row) { row = { y, items: [], size: 0 }; rows.push(row); }
-      row.items.push({ x, str: String(item.str) });
-      row.size = Math.max(row.size, Number(item.height || 0));
+      items.push({
+        x: Number(tr[4] || 0),
+        y: Number(tr[5] || 0),
+        str: String(item.str),
+        height: Number(item.height || 0)
+      });
     });
-    rows.sort((a, b) => b.y - a.y);
-    const cleanedRows = rows.map(row => {
-      const text = row.items
-        .sort((a, b) => a.x - b.x)
-        .map(it => it.str)
-        .join(' ')
-        .replace(/([\u4e00-\u9fa5])\s+(?=[\u4e00-\u9fa5])/g, '$1')
-        .replace(/\s+/g, ' ')
-        .trim();
-      return { text: chantCleanPdfLine(text), size: row.size, y: row.y };
-    }).filter(row => row.text);
+    if (!items.length) continue;
+    // 双栏页面：严格先左栏从上到下，再右栏从上到下，绝不按同一水平线拼接
+    const splitX = chantDetectPdfColumnSplit(items);
+    const columnSets = splitX == null
+      ? [items]
+      : [items.filter(it => it.x + 1 < splitX), items.filter(it => it.x + 1 >= splitX)];
+    const cleanedRows = columnSets.flatMap(set => chantBuildPdfRows(set));
     if (!cleanedRows.length) continue;
 
     const title = chantPickPdfTitle(cleanedRows);
     const titleIndex = cleanedRows.findIndex(row => chantCleanImportedTitle(row.text) === title);
     const bodyRows = cleanedRows.filter((row, idx) => idx !== titleIndex && row.text);
-    const content = chantNormalizeImportedText(bodyRows.map(row => row.text).join('\n'));
+    const content = chantNormalizeImportedText(chantSplitParallelText(bodyRows.map(row => row.text).join('\n')));
     if (!content.trim()) continue;
     pages.push({
       pageNo: i,
@@ -2477,6 +2563,10 @@ function renderChantEditor(songId) {
         <label class="chant-form-label" for="chant-form-content">应援词正文 <span class="chant-req">*</span>
           <span class="chant-form-tip">用中括号 [ONER! ONER!] 或【岳岳!】括起来的词会套用团红渐变；岳岳 / 木子洋 / 灵超自动点亮成员专属应援色</span>
         </label>
+        <div class="chant-content-toolbar">
+          <button type="button" class="chant-action-btn" onclick="splitChantFormParallelLines()">🧹 一键拆分并列行</button>
+          <span class="chant-content-toolbar-tip">双栏 PDF 识别成左右并列时，点一下自动按左句在前、右句在后拆成单列</span>
+        </div>
         <textarea id="chant-form-content" class="chant-form-textarea" rows="9" required
           placeholder="示例：黑夜降临 [ONER! ONER!] 冲破迷雾 [岳岳! 木子洋! 灵超!]">${song ? travelEsc(song.content) : ''}</textarea>
       </div>
