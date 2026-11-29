@@ -848,7 +848,10 @@ function endorsementCleanTrackingUrl(raw) {
 
 function endorsementSubmissionEnsureModal() {
   let modal = document.getElementById('endorsement-submission-modal');
-  if (modal) return modal;
+  if (modal) {
+    if (modal.parentNode !== document.body) document.body.appendChild(modal);
+    return modal;
+  }
   const artists = BRAND_CATEGORIES.map(name => `<option value="${brandEsc(name)}">${brandEsc(name)}</option>`).join('');
   const roles = ENDORSEMENT_TITLE_ROLES.map(name => `<option value="${brandEsc(name)}">${brandEsc(name)}</option>`).join('');
   document.body.insertAdjacentHTML('beforeend', `
@@ -903,6 +906,7 @@ function endorsementSubmissionEnsureModal() {
 function openEndorsementSubmissionModal() {
   const modal = endorsementSubmissionEnsureModal();
   if (!modal) return;
+  document.body.appendChild(modal);
   modal.classList.remove('hidden');
   const nick = document.getElementById('endorsement-submit-nickname');
   if (nick && !nick.value) nick.value = typeof getGuestNickname === 'function' ? getGuestNickname() : '';

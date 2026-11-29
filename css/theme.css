@@ -7354,7 +7354,7 @@ body.feature-modal-open { overflow: hidden; }
 }
 .brand-submit-btn:hover { border-color: #94a3b8; color: #0f172a; }
 .endorsement-submit-overlay {
-  position: fixed; inset: 0; z-index: 86;
+  position: fixed; inset: 0; z-index: 12000;
   display: flex; align-items: center; justify-content: center;
   padding: 16px; background: rgba(15,23,42,.48); backdrop-filter: blur(4px);
 }
