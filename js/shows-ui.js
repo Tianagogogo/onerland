@@ -16,11 +16,21 @@ function normalizeSeriesKey(rawTitle = '', savedTheme = '') {
   return '';
 }
 
+// 「镜像环游记」系列别名：英文副标题与 OCR 常见错字统一归入同一专题。
+const MIRROR_TOUR_SERIES_LABEL = '镜像环游记 (ONER CIRCUS SHOW)';
+function mirrorTourSeriesAlias(...values) {
+  const text = values.filter(Boolean).join(' ').normalize('NFKC');
+  return /镜像环游记|镜象环游记|镜像寻游记|镜像导游记|oner\s*circus\s*show/i.test(text)
+    ? MIRROR_TOUR_SERIES_LABEL
+    : '';
+}
+
 // 专题归并键：忽略大小写、全半角、空白、+、连接符与书名号的写法差异，
 // 让「CHILL PARTY PLUS+」「CHILL PARTY PLUS」这类同一系列的不同写法能被聚合到一起。
 function canonicalSeriesKey(rawKey = '') {
   let text = String(rawKey || '');
   if (typeof text.normalize === 'function') text = text.normalize('NFKC');
+  if (mirrorTourSeriesAlias(text)) return '镜像环游记';
   return text.toLowerCase()
     .replace(/[\s+＋·\-—_|/\\]/g, '')
     .replace(/[「」《》]/g, '')
@@ -39,6 +49,8 @@ function resolveShowSeriesKey(item, isArchive) {
   if (!item) return '';
   const label = getShowSeriesLabel(item, isArchive);
   const theme = String(item.theme || '').trim();
+  const mirrorAlias = mirrorTourSeriesAlias(label, theme, item.title, item.city, item.series_name);
+  if (mirrorAlias) return mirrorAlias;
   return normalizeSeriesKey(label, theme) ||
     normalizeSeriesKey(label, '') ||
     String(item.seriesKey || '').trim() ||

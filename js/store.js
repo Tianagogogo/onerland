@@ -1477,8 +1477,10 @@ function mergeTourStopRecords(records, forceIsArchive) {
     const item = Object.assign({}, raw, { __tourArchive: isArchive });
     const series = canonicalTourStopSeriesKey(tourStopSeriesKeyOf(item, isArchive));
     const city = tourStopCityKeyOf(item, isArchive);
+    const date = tourStopDateOf(item, isArchive);
     const mergeable = Boolean(series && city);
-    const key = mergeable ? `${series}|${city}` : `__single__|${String(item.cloudId != null ? item.cloudId : index)}`;
+    // 同主题 + 同城市 + 同日期才视为同场多版海报；同城惊喜加场日期不同必须独立保留
+    const key = mergeable ? `${series}|${city}|${date}` : `__single__|${String(item.cloudId != null ? item.cloudId : index)}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push({ item, isArchive });
   });
