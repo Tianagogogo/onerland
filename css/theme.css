@@ -8146,8 +8146,8 @@ body.feature-modal-open { overflow: hidden; }
   height: 32px !important;
   min-height: 32px !important;
   max-height: 32px !important;
-  padding: 0 12px !important;
-  font-size: 12px !important;
+  padding: 0 14px !important;
+  font-size: 13px !important;
   line-height: 1 !important;
   border-radius: 999px !important;
   border-width: 1px !important;
@@ -8155,7 +8155,7 @@ body.feature-modal-open { overflow: hidden; }
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 4px !important;
+  gap: 5px !important;
   margin: 0 !important;
   box-sizing: border-box !important;
   white-space: nowrap !important;
@@ -8358,5 +8358,17 @@ body.feature-modal-open { overflow: hidden; }
     align-items: center !important;
     line-height: 1.2 !important;
     margin: 0 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .plan-chip.tour-record-pill {
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+    padding: 0 12px !important;
+    font-size: 12px !important;
+    border-radius: 999px !important;
+    gap: 4px !important;
   }
 }
