@@ -20,6 +20,8 @@
   let keyHandler = null;
 
   const fab = document.getElementById('woodfish-fab');
+  const fabSettings = document.getElementById('woodfish-fab-settings');
+  const fabFloatLayer = document.getElementById('woodfish-fab-float-layer');
   const modal = document.getElementById('woodfish-modal');
   const hit = document.getElementById('woodfish-hit');
   const floatLayer = document.getElementById('woodfish-float-layer');
@@ -29,7 +31,7 @@
   const soundState = document.getElementById('woodfish-sound-state');
   const autoBtn = document.getElementById('woodfish-auto-toggle');
   const autoState = document.getElementById('woodfish-auto-state');
-  if (!fab || !modal || !hit || !floatLayer || !countNode) return;
+  if (!fab || !fabSettings || !fabFloatLayer || !modal || !hit || !floatLayer || !countNode) return;
 
   function readStorage(key, fallback) {
     try {
@@ -146,29 +148,32 @@
     knock.stop(now + 0.06);
   }
 
-  function spawnFloat(text) {
+  function spawnFloat(text, target, fromFab) {
+    if (!target) return;
     const node = document.createElement('span');
-    node.className = 'woodfish-float';
+    node.className = fromFab ? 'woodfish-fab-float' : 'woodfish-float';
     node.textContent = text;
-    node.style.left = `${38 + Math.random() * 24}%`;
+    if (!fromFab) node.style.left = `${38 + Math.random() * 24}%`;
     node.style.setProperty('--woodfish-drift', `${-18 + Math.random() * 36}px`);
-    floatLayer.appendChild(node);
+    target.appendChild(node);
     window.setTimeout(() => node.remove(), 1050);
   }
 
-  function playPressAnimation() {
-    hit.classList.remove('is-striking');
-    void hit.offsetWidth;
-    hit.classList.add('is-striking');
-    window.setTimeout(() => hit.classList.remove('is-striking'), 180);
+  function playPressAnimation(node) {
+    const target = node || hit;
+    target.classList.remove('is-striking');
+    void target.offsetWidth;
+    target.classList.add('is-striking');
+    window.setTimeout(() => target.classList.remove('is-striking'), 180);
   }
 
-  function strike() {
+  function strike(origin) {
     state.count += 1;
     writeStorage(STORAGE_COUNT, state.count);
     updateCount();
-    playPressAnimation();
-    spawnFloat(currentFloatText());
+    const fromFab = origin === 'fab';
+    playPressAnimation(fromFab ? fab : hit);
+    spawnFloat(currentFloatText(), fromFab ? fabFloatLayer : floatLayer, fromFab);
     playKnock();
   }
 
@@ -208,7 +213,7 @@
     if (customInput) customInput.value = state.customText;
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
-    fab.setAttribute('aria-expanded', 'true');
+    fabSettings.setAttribute('aria-expanded', 'true');
     if (!keyHandler) {
       keyHandler = onKeydown;
       document.addEventListener('keydown', keyHandler);
@@ -221,15 +226,49 @@
     stopAuto();
     modal.classList.add('hidden');
     modal.setAttribute('aria-hidden', 'true');
-    fab.setAttribute('aria-expanded', 'false');
+    fabSettings.setAttribute('aria-expanded', 'false');
     if (keyHandler) {
       document.removeEventListener('keydown', keyHandler);
       keyHandler = null;
     }
   }
 
-  fab.addEventListener('click', openWoodfish);
-  hit.addEventListener('click', strike);
+  let fabPressTimer = null;
+  let fabLongPress = false;
+  function clearFabPressTimer() {
+    if (fabPressTimer) {
+      window.clearTimeout(fabPressTimer);
+      fabPressTimer = null;
+    }
+  }
+  fab.addEventListener('pointerdown', event => {
+    if (event.button != null && event.button !== 0) return;
+    fabLongPress = false;
+    clearFabPressTimer();
+    fabPressTimer = window.setTimeout(() => {
+      fabPressTimer = null;
+      fabLongPress = true;
+      openWoodfish();
+    }, 500);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(name => {
+    fab.addEventListener(name, () => {
+      clearFabPressTimer();
+      if (name === 'pointercancel') fabLongPress = false;
+      else if (fabLongPress) window.setTimeout(() => { fabLongPress = false; }, 700);
+    });
+  });
+  fab.addEventListener('click', event => {
+    if (fabLongPress) {
+      event.preventDefault();
+      fabLongPress = false;
+      return;
+    }
+    strike('fab');
+  });
+  fab.addEventListener('contextmenu', event => event.preventDefault());
+  fabSettings.addEventListener('click', openWoodfish);
+  hit.addEventListener('click', () => strike('modal'));
   document.querySelectorAll('[data-woodfish-theme]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.theme = btn.dataset.woodfishTheme || 'merit';
