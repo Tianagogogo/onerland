@@ -403,6 +403,8 @@ async function submitAdminQuickPost() {
 
   if (!titleOrPlat) return toastError('请填写标题后再同步');
 
+  let savedPatch = null;
+  let savedIsPatch = false;
   try {
     if (editingId && !/^local/i.test(editingId) && !isCloudTicketId(editingId)) {
       throw new Error(`该场次尚未同步云端真实 ID（${editingId}），已阻止更新以避免 Supabase 400。请点击「刷新同步」后重试。`);
@@ -436,6 +438,8 @@ async function submitAdminQuickPost() {
       } else {
         await adminApi('createTicket', payload);
       }
+      savedPatch = payload;
+      savedIsPatch = isPatch;
     } else {
       const showDate = dateOrTime || new Date().toISOString().slice(0, 10);
       const existing = AppState.cloudArchives.find(a => String(a.cloudId) === String(AppState.editingTicketId));
@@ -470,12 +474,18 @@ async function submitAdminQuickPost() {
       } else {
         await adminApi('createTicket', payload);
       }
+      savedPatch = payload;
+      savedIsPatch = isPatch;
     }
 
-    // 保存成功 → 先立刻收起管理台/编辑弹窗，再后台静默刷新数据（重字段查询慢，不能拖住关闭）
+    // 保存成功 → 收起弹窗；单场编辑直接原地更新内存与列表，绝不整页重载
     resetAdminForm();
-    closeModalWithToast('hidden-admin-modal', '✅ 演出信息已保存并同步上线');
-    if (typeof loadTourData === 'function') {
+    closeModalWithToast('hidden-admin-modal', '✅ 已保存');
+    if (savedIsPatch && savedPatch && typeof applyAdminShowRowPatch === 'function') {
+      applyAdminShowRowPatch(editingId, savedPatch);
+      if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
+      if (typeof renderAdminTodoQueue === 'function') renderAdminTodoQueue();
+    } else if (typeof loadTourData === 'function') {
       Promise.resolve()
         .then(() => loadTourData(true))
         .then(() => { if (typeof renderAdminTodoQueue === 'function') renderAdminTodoQueue(); })
@@ -667,9 +677,7 @@ function updateAdminBatchBar() {
   if (bar) bar.classList.toggle('hidden', !active);
   const countEl = document.getElementById('admin-batch-count');
   if (countEl) countEl.textContent = `已选 ${count} 场`;
-  const saveBtn = document.getElementById('admin-batch-save-btn');
   const delBtn = document.getElementById('admin-batch-delete-btn');
-  if (saveBtn) saveBtn.disabled = Boolean(AppState.adminBatchSaving);
   if (delBtn) delBtn.disabled = Boolean(AppState.adminBatchSaving);
 }
 
@@ -785,73 +793,246 @@ async function fetchAdminBatchShowRow(id) {
 }
 
 async function refreshAfterAdminBatch() {
-  try { localStorage.removeItem('onerland_lite_rows_v1'); } catch (e) { /* ignore */ }
-  if (typeof publicDataCacheClearAll === 'function') {
-    try { publicDataCacheClearAll(); } catch (e) { /* ignore */ }
-  }
-  if (typeof loadTourData === 'function') await loadTourData(true);
+  // 原地刷新：不再清缓存重拉，保持筛选词与滚动位置
+  if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
 }
 
-async function confirmAdminBatchSave() {
-  if (!isAdminBatchMode()) return;
+function adminBatchEditorRows() {
+  if (!Array.isArray(AppState.adminBatchEditorRows)) AppState.adminBatchEditorRows = [];
+  return AppState.adminBatchEditorRows;
+}
+
+function admEditEsc(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function adminBatchParseEditorModel(row, kind, id) {
+  const title = String(row.title || '');
+  const parsed = adminBatchParsePlatform(row.platform);
+  const meta = parsed.meta || {};
+  const prefix = parsed.prefix || (kind === 'archive' ? 'ARCHIVE:' : 'META:');
+  const parts = title.split('|');
+  let name = '';
+  let artist = '';
+  let city = '';
+  let venue = meta.venue || '';
+  let date = '';
+  if (kind === 'archive') {
+    artist = parts[1] || '';
+    name = parts[2] || '';
+    date = String(parts[3] || row.ticket_time || '').slice(0, 10);
+  } else {
+    artist = parts[0] || '';
+    city = parts[1] || '';
+    name = city;
+    venue = parts[2] || venue;
+    date = String(parts[3] || row.ticket_time || '').replace(' ', 'T').slice(0, 16);
+  }
+  const status = adminBatchStatusOfRow(row);
+  const note = meta.reschedule_note || meta.rescheduleNote || '';
+  if (kind !== 'archive' && /^\d{4}-\d{2}-\d{2}$/.test(date)) date += 'T19:30';
+  // 统一成编辑台生成的标题格式，避免日期只写到天时被误判成「已修改」
+  const normalizedTitle = kind === 'archive'
+    ? `ARCHIVE|${artist}|${name}|${date.slice(0, 10)}`
+    : `${artist}|${city}|${venue}|${date.replace('T', ' ')}|${parts[4] || ''}`;
+  return {
+    kind,
+    id,
+    prefix,
+    meta,
+    poster: meta.posterUrl || meta.poster_url || '',
+    raw: { title: normalizedTitle, ticket_time: row.ticket_time || '', slot: parts[4] || '' },
+    original: { name, artist, date, city, venue, status, note, title: normalizedTitle, ticket_time: row.ticket_time || '' },
+    fields: { name, artist, date, city, venue, status, note }
+  };
+}
+
+function adminBatchEditorBuildPatch(m) {
+  const f = m.fields;
+  const name = String(f.name || '').trim();
+  const artist = String(f.artist || '').trim();
+  const city = String(f.city || '').trim();
+  const venue = String(f.venue || '').trim();
+  const date = String(f.date || '');
+  const note = String(f.note || '').trim();
+  const status = f.status || 'scheduled';
+  if (!name) return { error: '演出名称不能为空' };
+  if (!artist) return { error: '艺人标签不能为空' };
+  if (!date) return { error: '日期时间不能为空' };
+
+  let title = m.raw.title;
+  let ticket_time = null;
+  let platform = null;
+  if (m.kind === 'archive') {
+    title = `ARCHIVE|${artist}|${name}|${date.slice(0, 10)}`;
+  } else {
+    title = `${artist}|${city || name}|${venue || '场馆待补充'}|${date.replace('T', ' ')}|${m.raw.slot}`;
+    if (date !== m.original.date) {
+      ticket_time = date.replace('T', ' ');
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(date)) ticket_time += ':00';
+    }
+  }
+  const statusChanged = status !== m.original.status;
+  const noteChanged = note !== m.original.note;
+  if (statusChanged || noteChanged) {
+    const meta = { ...m.meta, status, reschedule_note: note };
+    platform = `${m.prefix || 'META:'}${JSON.stringify(meta)}`;
+  }
+  const patch = {};
+  if (title !== m.raw.title) patch.title = title;
+  if (ticket_time) patch.ticket_time = ticket_time;
+  if (statusChanged) patch.status = status;
+  if (platform) patch.platform = platform;
+  return { patch, title };
+}
+
+function adminBatchEditorRowHtml(m, idx) {
+  const f = m.fields;
+  const artistOptions = ['ONER', '岳岳', '木子洋', '灵超', '坤音娱乐'];
+  const statusOptions = [['scheduled', '✅ 正常举行'], ['postponed', '⏳ 已延期'], ['canceled', '🚫 已取消']];
+  const isArchive = m.kind === 'archive';
+  return `<div class="adm-batch-edit-row rounded-xl border border-slate-200 bg-white p-2.5" data-batch-row="${idx}">
+    <div class="flex gap-2.5 items-start">
+      <div class="w-14 h-14 shrink-0 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] text-slate-400">
+        ${m.poster ? `<img src="${admEditEsc(m.poster)}" alt="" loading="lazy" class="w-full h-full object-cover" />` : '无海报'}
+      </div>
+      <div class="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
+        <label class="min-w-0"><span class="block text-slate-500 mb-0.5">演出名称</span>
+          <input data-field="name" value="${admEditEsc(f.name)}" oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+        <label class="min-w-0"><span class="block text-slate-500 mb-0.5">艺人标签</span>
+          <select data-field="artist" onchange="handleAdminBatchEditorInput(this)" class="select-clean w-full">
+            ${artistOptions.includes(f.artist) ? '' : `<option value="${admEditEsc(f.artist)}" selected>${admEditEsc(f.artist || '未设置')}</option>`}
+            ${artistOptions.map(a => `<option value="${a}" ${a === f.artist ? 'selected' : ''}>${a}</option>`).join('')}
+          </select></label>
+        <label class="min-w-0"><span class="block text-slate-500 mb-0.5">日期时间</span>
+          <input data-field="date" type="${isArchive ? 'date' : 'datetime-local'}" value="${admEditEsc(isArchive ? String(f.date).slice(0, 10) : f.date)}" oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+        <label class="min-w-0"><span class="block text-slate-500 mb-0.5">演出状态</span>
+          <select data-field="status" onchange="handleAdminBatchEditorInput(this)" class="select-clean w-full">
+            ${statusOptions.map(([v, label]) => `<option value="${v}" ${v === f.status ? 'selected' : ''}>${label}</option>`).join('')}
+          </select></label>
+        <label class="min-w-0"><span class="block text-slate-500 mb-0.5">城市</span>
+          <input data-field="city" value="${admEditEsc(f.city)}" ${isArchive ? 'disabled' : ''} oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-400" /></label>
+        <label class="min-w-0"><span class="block text-slate-500 mb-0.5">场馆名称</span>
+          <input data-field="venue" value="${admEditEsc(f.venue)}" ${isArchive ? 'disabled' : ''} oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-400" /></label>
+        <label class="min-w-0 lg:col-span-2"><span class="block text-slate-500 mb-0.5">改期记录</span>
+          <input data-field="note" value="${admEditEsc(f.note)}" placeholder="如：原定 2026-05-01，后改期举办" oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+      </div>
+      <span class="adm-batch-edit-dirty hidden shrink-0 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold">已修改</span>
+    </div>
+  </div>`;
+}
+
+function renderAdminBatchEditor() {
+  const body = document.getElementById('admin-batch-editor-body');
+  const hint = document.getElementById('admin-batch-editor-hint');
+  const rows = adminBatchEditorRows();
+  if (hint) hint.textContent = `共 ${rows.length} 场 · 仅提交实际改动过的场次`;
+  if (body) body.innerHTML = rows.map((m, i) => adminBatchEditorRowHtml(m, i)).join('');
+}
+
+function handleAdminBatchEditorInput(el) {
+  if (!el) return;
+  const rowEl = el.closest('[data-batch-row]');
+  if (!rowEl) return;
+  const idx = Number(rowEl.dataset.batchRow);
+  const m = adminBatchEditorRows()[idx];
+  if (!m) return;
+  rowEl.querySelectorAll('[data-field]').forEach(inp => { m.fields[inp.dataset.field] = inp.value; });
+  // 演出名称与城市在近期演出里是同一个字段，双向同步避免两处写错
+  if (m.kind !== 'archive' && (el.dataset.field === 'name' || el.dataset.field === 'city')) {
+    const v = el.value;
+    m.fields.name = v;
+    m.fields.city = v;
+    const other = rowEl.querySelector(`[data-field="${el.dataset.field === 'name' ? 'city' : 'name'}"]`);
+    if (other) other.value = v;
+  }
+  const built = adminBatchEditorBuildPatch(m);
+  const dirty = Boolean(built.patch && Object.keys(built.patch).length);
+  rowEl.classList.toggle('is-dirty', dirty);
+  const badge = rowEl.querySelector('.adm-batch-edit-dirty');
+  if (badge) badge.classList.toggle('hidden', !dirty);
+}
+
+async function openAdminBatchEditor() {
   if (typeof canEditContent === 'function' && !canEditContent()) return alert('管理员权限已失效，请重新解锁。');
-  if (AppState.adminBatchSaving) return;
   const selected = Array.from(adminBatchSelection().values());
   if (!selected.length) return alert('请先勾选要修改的演出。');
-
-  const artist = document.getElementById('admin-batch-artist')?.value || '';
-  const statusRaw = document.getElementById('admin-batch-status')?.value || '';
-  const find = document.getElementById('admin-batch-find')?.value || '';
-  const replace = document.getElementById('admin-batch-replace')?.value || '';
-  const status = statusRaw
-    ? (typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(statusRaw) : statusRaw)
-    : '';
-  if (!artist && !status && !find) return alert('请至少选择一个批量修改项（艺人 / 状态 / 关键词）。');
-  if (find && find === replace) return alert('查找词与替换为完全相同，无需保存。');
-
-  AppState.adminBatchSaving = true;
-  updateAdminBatchBar();
-  let updated = 0;
-  let skipped = 0;
-  const failed = [];
-  const total = selected.length;
+  const modal = document.getElementById('admin-batch-editor');
+  const body = document.getElementById('admin-batch-editor-body');
+  const progress = document.getElementById('admin-batch-editor-progress');
+  if (progress) progress.textContent = '';
+  AppState.adminBatchEditorRows = [];
+  if (modal) modal.classList.remove('hidden');
+  if (body) body.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">正在读取 ${selected.length} 场演出…</div>`;
   try {
+    const rows = [];
     for (let i = 0; i < selected.length; i++) {
       const { kind, id } = selected[i];
-      adminBatchSetProgress(`正在更新第 ${i + 1} / ${total} 场…`);
+      if (body) body.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">正在读取第 ${i + 1} / ${selected.length} 场…</div>`;
       try {
         const row = await fetchAdminBatchShowRow(id);
-        if (!row) throw new Error('云端记录不存在');
-        const payload = {};
-        const nextTitle = adminBatchBuildTitle(row.title, kind, artist, find, replace);
-        if (nextTitle && nextTitle !== row.title) payload.title = nextTitle;
-        if (status && status !== adminBatchStatusOfRow(row)) {
-          const parsed = adminBatchParsePlatform(row.platform);
-          parsed.meta.status = status;
-          payload.status = status;
-          payload.platform = `${parsed.prefix || 'META:'}${JSON.stringify(parsed.meta)}`;
-        }
-        if (!Object.keys(payload).length) {
-          skipped += 1;
-          continue;
-        }
-        await adminApi('updateTicket', payload, id);
-        updated += 1;
+        if (row) rows.push(adminBatchParseEditorModel(row, kind, id));
       } catch (err) {
-        failed.push(`#${id}：${err && err.message ? err.message : '更新失败'}`);
+        rows.push({ kind, id, error: err && err.message ? err.message : '读取失败' });
       }
     }
-    adminBatchSetProgress(`完成：更新 ${updated} 场，跳过 ${skipped} 场${failed.length ? `，失败 ${failed.length} 场` : ''}`);
+    const okRows = rows.filter(r => !r.error);
+    AppState.adminBatchEditorRows = okRows;
+    renderAdminBatchEditor();
+    const failed = rows.length - okRows.length;
+    if (failed && progress) progress.textContent = `有 ${failed} 场读取失败，已跳过`;
+  } catch (err) {
+    if (body) body.innerHTML = `<div class="p-6 text-center text-xs text-rose-600">读取失败：${admEditEsc(err && err.message ? err.message : '未知错误')}</div>`;
+  }
+}
+
+function closeAdminBatchEditor() {
+  const modal = document.getElementById('admin-batch-editor');
+  if (modal) modal.classList.add('hidden');
+  AppState.adminBatchEditorRows = [];
+}
+
+async function saveAdminBatchEditor() {
+  if (AppState.adminBatchSaving) return;
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('管理员权限已失效，请重新解锁。');
+  const rows = adminBatchEditorRows();
+  if (!rows.length) return alert('没有可保存的场次。');
+  const dirty = [];
+  for (const m of rows) {
+    const built = adminBatchEditorBuildPatch(m);
+    if (built.error) return alert(`「${m.fields.name || m.id}」：${built.error}`);
+    if (built.patch && Object.keys(built.patch).length) dirty.push({ m, patch: built.patch });
+  }
+  if (!dirty.length) return alert('没有任何改动，无需保存。');
+
+  AppState.adminBatchSaving = true;
+  const btn = document.getElementById('admin-batch-editor-save');
+  const progress = document.getElementById('admin-batch-editor-progress');
+  if (btn) btn.disabled = true;
+  let saved = 0;
+  const failed = [];
+  try {
+    for (let i = 0; i < dirty.length; i++) {
+      const { m, patch } = dirty[i];
+      if (progress) progress.textContent = `正在保存第 ${i + 1} / ${dirty.length} 场…`;
+      try {
+        await adminApi('updateTicket', patch, m.id);
+        if (typeof applyAdminShowRowPatch === 'function') applyAdminShowRowPatch(m.id, patch);
+        saved += 1;
+      } catch (err) {
+        failed.push(`#${m.id}：${err && err.message ? err.message : '保存失败'}`);
+      }
+    }
+    if (progress) progress.textContent = `完成：保存 ${saved} 场${failed.length ? `，失败 ${failed.length} 场` : ''}`;
     adminBatchSelection().clear();
     syncAdminBatchDom();
-    await refreshAfterAdminBatch();
-    if (failed.length) {
-      alert(`批量保存完成：更新 ${updated} 场，跳过 ${skipped} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`);
-    } else if (typeof showToast === 'function') {
-      showToast(`✅ 批量保存完成：更新 ${updated} 场${skipped ? `，跳过 ${skipped} 场` : ''}`);
-    }
+    closeAdminBatchEditor();
+    if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
+    if (failed.length) alert(`批量保存完成：成功 ${saved} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`);
+    else if (typeof showToast === 'function') showToast(`✅ 已保存 ${saved} 场`);
   } finally {
     AppState.adminBatchSaving = false;
+    if (btn) btn.disabled = false;
     updateAdminBatchBar();
   }
 }
@@ -875,6 +1056,7 @@ async function confirmAdminBatchDelete() {
       adminBatchSetProgress(`正在删除第 ${i + 1} / ${total} 场…`);
       try {
         await adminApi('deleteTicket', {}, id);
+        if (typeof removeAdminShowRowLocal === 'function') removeAdminShowRowLocal(id);
         deleted += 1;
       } catch (err) {
         failed.push(`#${id}：${err && err.message ? err.message : '删除失败'}`);
@@ -896,7 +1078,10 @@ window.toggleAdminBatchMode = toggleAdminBatchMode;
 window.handleAdminBatchCheckbox = handleAdminBatchCheckbox;
 window.selectAllAdminBatch = selectAllAdminBatch;
 window.clearAdminBatchSelection = clearAdminBatchSelection;
-window.confirmAdminBatchSave = confirmAdminBatchSave;
+window.openAdminBatchEditor = openAdminBatchEditor;
+window.closeAdminBatchEditor = closeAdminBatchEditor;
+window.handleAdminBatchEditorInput = handleAdminBatchEditorInput;
+window.saveAdminBatchEditor = saveAdminBatchEditor;
 window.confirmAdminBatchDelete = confirmAdminBatchDelete;
 
 // 统一调用服务端写接口（functions/api/admin.js），由服务端校验授权邮箱或管理员密码令牌。

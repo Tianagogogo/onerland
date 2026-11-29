@@ -6495,3 +6495,11 @@ body.feature-modal-open { overflow: hidden; }
   border-color: #fff;
   font-weight: 600;
 }
+
+/* 批量逐场编辑台 */
+.adm-batch-edit-row.is-dirty {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.15);
+}
+#admin-batch-editor-body input,
+#admin-batch-editor-body select { font-size: 11px; }

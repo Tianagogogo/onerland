@@ -1402,6 +1402,99 @@ function filterVisibleShowRecords(list) {
   return (Array.isArray(list) ? list : []).filter(item => !isHiddenMarkerItem(item));
 }
 
+// 管理员保存后原地刷新：只改内存与缓存，整页重载 / 重新拉全表一律不做
+function applyAdminShowRowPatch(id, patch) {
+  const target = String(id == null ? '' : id);
+  if (!target || !patch) return;
+  const applyItem = (item, isArchive) => {
+    if (!item || String(item.cloudId) !== target) return;
+    if (patch.title) {
+      const parts = String(patch.title).split('|');
+      if (isArchive || parts[0] === 'ARCHIVE') {
+        if (parts.length >= 4) {
+          item.artist = parts[1] || item.artist;
+          item.title = parts[2] || item.title;
+          item.showDate = parts[3] || item.showDate;
+          item.year = String(item.showDate || '').slice(0, 4) || item.year;
+        }
+      } else if (parts.length >= 4) {
+        item.artist = parts[0] || item.artist;
+        item.city = parts[1] || item.city;
+        item.venue = parts[2] || item.venue;
+        item.show_date = parts[3] || item.show_date;
+      }
+    }
+    if (patch.ticket_time) {
+      if (isArchive) item.showDate = String(patch.ticket_time).slice(0, 10) || item.showDate;
+      else item.show_date = String(patch.ticket_time).replace('T', ' ').slice(0, 16) || item.show_date;
+    }
+    if (patch.status != null && typeof normalizeShowLifecycleStatus === 'function') {
+      item.status = normalizeShowLifecycleStatus(patch.status);
+    }
+    if (patch.platform) {
+      let meta = {};
+      const raw = String(patch.platform);
+      const json = raw.startsWith('ARCHIVE:') ? raw.slice(8) : (raw.startsWith('META:') ? raw.slice(5) : raw);
+      try { meta = JSON.parse(json); } catch (e) { meta = {}; }
+      if (!meta || typeof meta !== 'object') meta = {};
+      if (typeof pickPosterUrl === 'function') item.posterUrl = pickPosterUrl(meta, { title: patch.title || '', platform: raw });
+      item.originalPosterUrl = meta.original_poster_url || meta.originalPosterUrl || '';
+      item.rescheduleNote = meta.reschedule_note || meta.rescheduleNote || '';
+      if (typeof pickSeatMapUrl === 'function') {
+        item.seatUrl = pickSeatMapUrl(meta, { title: patch.title || '', platform: raw });
+        item.hasSeatMap = Boolean(item.seatUrl);
+      }
+      if (typeof pickTransportText === 'function') item.transport = pickTransportText(meta, { title: patch.title || '', platform: raw });
+    }
+  };
+  (AppState.cloudTickets || []).forEach(item => applyItem(item, false));
+  (AppState.cloudArchives || []).forEach(item => applyItem(item, true));
+
+  // 同步轻量缓存与完整快照，避免下一次进页面又拿回旧标题 / 旧状态
+  try {
+    const patchRow = r => (String(r.id) === target
+      ? { ...r, ...(patch.title ? { title: patch.title } : {}), ...(patch.ticket_time ? { ticket_time: patch.ticket_time } : {}), ...(patch.status ? { status: patch.status } : {}), ...(patch.platform ? { platform: patch.platform } : {}) }
+      : r);
+    if (typeof publicDataCacheRead === 'function' && typeof publicDataCacheWrite === 'function') {
+      const lite = publicDataCacheRead('tour:lite');
+      if (Array.isArray(lite)) publicDataCacheWrite('tour:lite', lite.map(patchRow));
+      const full = publicDataCacheRead('tour:full');
+      if (Array.isArray(full)) publicDataCacheWrite('tour:full', full.map(patchRow));
+    }
+    const rawLite = JSON.parse(localStorage.getItem(LITE_ROWS_CACHE_KEY) || 'null');
+    if (Array.isArray(rawLite)) localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(rawLite.map(patchRow)));
+  } catch (e) { /* 缓存失败不影响页面 */ }
+}
+
+// 重新渲染列表但保持当前滚动位置与筛选状态
+function renderShowViewsPreservingScroll() {
+  const y = window.scrollY;
+  renderLoadedTourData();
+  window.scrollTo({ top: y, behavior: 'auto' });
+}
+
+window.applyAdminShowRowPatch = applyAdminShowRowPatch;
+window.renderShowViewsPreservingScroll = renderShowViewsPreservingScroll;
+
+function removeAdminShowRowLocal(id) {
+  const target = String(id == null ? '' : id);
+  if (!target) return;
+  AppState.cloudTickets = (AppState.cloudTickets || []).filter(t => String(t.cloudId) !== target);
+  AppState.cloudArchives = (AppState.cloudArchives || []).filter(a => String(a.cloudId) !== target);
+  try {
+    const patchRows = rows => (Array.isArray(rows) ? rows.filter(r => String(r.id) !== target) : rows);
+    if (typeof publicDataCacheRead === 'function' && typeof publicDataCacheWrite === 'function') {
+      const lite = publicDataCacheRead('tour:lite');
+      if (Array.isArray(lite)) publicDataCacheWrite('tour:lite', patchRows(lite));
+      const full = publicDataCacheRead('tour:full');
+      if (Array.isArray(full)) publicDataCacheWrite('tour:full', patchRows(full));
+    }
+    const rawLite = JSON.parse(localStorage.getItem(LITE_ROWS_CACHE_KEY) || 'null');
+    if (Array.isArray(rawLite)) localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(patchRows(rawLite)));
+  } catch (e) { /* ignore */ }
+}
+window.removeAdminShowRowLocal = removeAdminShowRowLocal;
+
 function renderLoadedTourData() {
   if (typeof renderThemeQuickBar === 'function') renderThemeQuickBar();
   if (typeof renderTourCards === 'function') renderTourCards();
