@@ -1496,13 +1496,26 @@ async function deleteEditingShow() {
   const delBtn = document.getElementById('adm-delete-btn');
   if (delBtn) { delBtn.disabled = true; delBtn.textContent = '⏳ 正在删除…'; }
   try {
-    await adminApi('deleteTicket', {}, id);
+    let timeoutId = null;
+    const timeout = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error('请求超时，请检查网络或关联数据')), 12000);
+    });
+    try {
+      await Promise.race([adminApi('deleteTicket', {}, id), timeout]);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
     showToast('已从云端删除该场次');
     resetAdminForm();
     document.getElementById('hidden-admin-modal')?.classList.add('hidden');
     await loadTourData(true);
   } catch (e) {
-    alert(`删除失败：${e.message || '网络异常，请稍后重试'}`);
+    let message = e && e.message ? e.message : '请求超时，请检查网络或关联数据';
+    if (/23503|foreign key|violates foreign key/i.test(message)) {
+      message += '（该场次存在关联票根、找搭子或场馆评价记录，请先清理关联数据）';
+    }
+    if (typeof toastError === 'function') toastError(`删除失败：${message}`, 7000);
+    else alert(`删除失败：${message}`);
   } finally {
     if (delBtn) { delBtn.disabled = false; delBtn.textContent = '🗑️ 删除该场次'; }
   }
