@@ -102,10 +102,8 @@ function syncAuthState() {
   }
 
   // 管理员的批量瘦身工具：仅在管理弹窗内部、解锁后可见
-  const compressBtn = document.getElementById('adm-compress-btn');
   const posterShrinkBtn = document.getElementById('adm-poster-shrink-btn');
   const canUseAdminTools = Boolean(AppState.isAdminPasswordVerified || AppState.isAdmin);
-  if (compressBtn) compressBtn.classList.toggle('hidden', !canUseAdminTools);
   if (posterShrinkBtn) posterShrinkBtn.classList.toggle('hidden', !canUseAdminTools);
   // ☑️ 批量管理演出：仅解锁后显示，锁定后自动退出并清除选择
   if (typeof updateAdminBatchVisibility === 'function') updateAdminBatchVisibility();

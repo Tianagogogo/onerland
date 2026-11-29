@@ -6,11 +6,11 @@
   <title>ONERLAND · 时光典藏与观演实用工具站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261128_batch_edit_shows" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261128_dedup_btn" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_batch_edit_shows" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_dedup_btn" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_batch_edit_shows" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_dedup_btn" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -372,11 +372,9 @@
             <button type="button" onclick="configGeminiKey()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600">🔑 AI密钥 (<span id="ai-key-status">未配置</span>)</button>
             <button type="button" onclick="resetAdminForm()" class="px-2.5 py-1.5 rounded-lg text-slate-500 hover:text-slate-900">重置</button>
             <button type="button" class="admin-batch-toggle hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
-            <button type="button" id="adm-compress-btn" onclick="bulkCompressLegacyImages()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">⚡ 一键瘦身历史大图</button>
             <button type="button" id="adm-poster-shrink-btn" onclick="compressLegacyCloudPosters()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">🗜️ 压缩云端历史大图</button>
           </div>
           <div id="adm-ocr-status" class="hidden text-[11px] text-slate-600 font-medium"></div>
-          <div id="adm-compress-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed"></div>
           <div id="adm-poster-shrink-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed"></div>
           <div id="adm-ocr-batch-box" class="hidden p-2.5 rounded-lg bg-white border border-slate-200 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -552,24 +550,24 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/poster-local.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/store.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/home-ui.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/shows-ui.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/parser.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/china-map-data.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/footprint-ui.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/admin-ui.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/auth-ui.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/travel-helper.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/chant-ui.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/brand-ui.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/fandom-sync.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/feedback-ui.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/install-hint.js?v=20261128_batch_edit_shows"></script>
-  <script src="./js/onboarding-ui.js?v=20261128_batch_edit_shows"></script>
+  <script src="./js/config.js?v=20261128_dedup_btn"></script>
+  <script src="./js/poster-local.js?v=20261128_dedup_btn"></script>
+  <script src="./js/store.js?v=20261128_dedup_btn"></script>
+  <script src="./js/home-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/shows-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/parser.js?v=20261128_dedup_btn"></script>
+  <script src="./js/china-map-data.js?v=20261128_dedup_btn"></script>
+  <script src="./js/footprint-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/admin-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/auth-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/travel-helper.js?v=20261128_dedup_btn"></script>
+  <script src="./js/chant-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/brand-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/fandom-sync.js?v=20261128_dedup_btn"></script>
+  <script src="./js/feedback-ui.js?v=20261128_dedup_btn"></script>
+  <script src="./js/install-hint.js?v=20261128_dedup_btn"></script>
+  <script src="./js/onboarding-ui.js?v=20261128_dedup_btn"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）
