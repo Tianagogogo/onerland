@@ -40,6 +40,8 @@ function dailyCategoryKey(category) {
 const dailyState = {
   rows: [],
   year: 'all',
+  month: 'all',
+  searchComposing: false,
   sort: 'desc',
   query: '',
   loading: false,
@@ -136,7 +138,12 @@ function dailyFilteredRows() {
   let rows = dailyState.rows.slice();
   const q = dailyState.query.trim().toLowerCase();
   if (dailyState.channel !== 'all') rows = rows.filter(r => dailyCategoryKey(r.category) === dailyState.channel);
-  if (dailyState.year !== 'all') rows = rows.filter(r => String(r.episodeDate || '').slice(0, 4) === dailyState.year);
+  if (dailyState.year !== 'all') {
+    rows = rows.filter(r => String(r.episodeDate || '').slice(0, 4) === dailyState.year);
+    if (dailyState.month !== 'all') {
+      rows = rows.filter(r => dailyMonthKey(r.episodeDate) === `${dailyState.year}-${dailyState.month}`);
+    }
+  }
   if (dailyState.tagFilter) {
     rows = rows.filter(r => mediaTagCount(r.id, dailyState.tagFilter) > 0);
   }
@@ -144,7 +151,11 @@ function dailyFilteredRows() {
     const notes = dailyReadNotes();
     rows = rows.filter(r => {
       const noteText = dailyNoteText(notes[String(r.id)]);
-      return [r.title, r.episodeNote, r.episodeDate, noteText]
+      const tagText = ONER_MEDIA_TAGS
+        .filter(tag => mediaTagCount(r.id, tag.key) > 0 || mediaTagVoted(r.id, tag.key))
+        .map(tag => tag.label)
+        .join(' ');
+      return [r.title, r.episodeNote, dailyDateSearchText(r.episodeDate), noteText, tagText]
         .filter(value => value != null && value !== '')
         .join(' ')
         .toLowerCase()
@@ -153,7 +164,7 @@ function dailyFilteredRows() {
   }
   if (dailyState.notesOnly) {
     const notes = dailyReadNotes();
-    rows = rows.filter(r => String((notes[String(r.id)] || {}).content || '').trim());
+    rows = rows.filter(r => String(dailyNoteText(notes[String(r.id)]) || '').trim());
   }
   rows.sort((a, b) => {
     const da = a.episodeDate || '0000-00-00';
@@ -169,6 +180,24 @@ function dailyFilteredRows() {
   return rows;
 }
 
+function dailyMonthKey(date) {
+  const match = String(date || '').match(/^(\d{4})-(\d{2})/);
+  return match ? `${match[1]}-${match[2]}` : '';
+}
+
+function dailyDateSearchText(date) {
+  const raw = String(date || '');
+  const match = raw.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
+  if (!match) return raw;
+  const year = match[1];
+  const month = Number(match[2]);
+  const month2 = String(month).padStart(2, '0');
+  const day = match[3] ? Number(match[3]) : 0;
+  return [raw, `${year}年${month}月`, `${year}-${month2}`, `${year}/${month2}`, `${year}.${month2}`, `${year}年${month2}月`, day ? `${year}年${month}月${day}日` : '']
+    .filter(Boolean)
+    .join(' ');
+}
+
 function dailyYearCounts() {
   const counts = new Map();
   const rows = dailyState.channel === 'all'
@@ -177,6 +206,22 @@ function dailyYearCounts() {
   rows.forEach(r => {
     const y = String(r.episodeDate || '').slice(0, 4);
     if (y) counts.set(y, (counts.get(y) || 0) + 1);
+  });
+  return Array.from(counts.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+}
+
+function dailyMonthCounts(year) {
+  const counts = new Map();
+  if (String(year || 'all') === 'all') return [];
+  const rows = dailyState.channel === 'all'
+    ? dailyState.rows
+    : dailyState.rows.filter(r => dailyCategoryKey(r.category) === dailyState.channel);
+  rows.forEach(r => {
+    const date = String(r.episodeDate || '');
+    if (date.slice(0, 4) !== String(year)) return;
+    const match = date.match(/^\d{4}-(\d{2})/);
+    if (!match) return;
+    counts.set(match[1], (counts.get(match[1]) || 0) + 1);
   });
   return Array.from(counts.entries()).sort((a, b) => b[0].localeCompare(a[0]));
 }
@@ -601,6 +646,12 @@ function renderOnerDaily() {
   const yearChips = [`<button type="button" class="daily-year-chip${dailyState.year === 'all' ? ' is-active' : ''}" onclick="setOnerDailyYear('all')">全部年份 (${dailyState.rows.length})</button>`]
     .concat(years.map(([year, count]) => `<button type="button" class="daily-year-chip${dailyState.year === year ? ' is-active' : ''}" onclick="setOnerDailyYear('${year}')">${year} (${count})</button>`))
     .join('');
+  const months = dailyState.year === 'all' ? [] : dailyMonthCounts(dailyState.year);
+  const monthTotal = months.reduce((sum, item) => sum + item[1], 0);
+  const monthChips = dailyState.year === 'all' ? '' : `<div class="daily-month-row">
+    <button type="button" class="daily-month-chip${dailyState.month === 'all' ? ' is-active' : ''}" onclick="setOnerDailyMonth('all')">全部月份 (${monthTotal})</button>
+    ${months.map(([month, count]) => `<button type="button" class="daily-month-chip${dailyState.month === month ? ' is-active' : ''}" onclick="setOnerDailyMonth('${month}')">${Number(month)}月 (${count})</button>`).join('')}
+  </div>`;
 
   host.innerHTML = `
     <div class="daily-hero">
@@ -613,10 +664,11 @@ function renderOnerDaily() {
     <div class="daily-channel-row">${channelChips}</div>
     <div class="daily-filter-bar">
       <div class="daily-year-row">${yearChips}</div>
+      ${monthChips}
       ${dailyTagFilterHtml()}
       <div class="daily-tool-row">
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
-        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="setOnerDailyQuery(this.value)" class="daily-search" />
+        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="handleOnerDailySearchInput(event, this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
         <button type="button" class="tour-action-btn tour-action-btn--mini${dailyState.notesOnly ? ' is-active' : ''}" onclick="toggleOnerDailyNotesOnly()">📝 仅看有笔记 (<span id="daily-notes-filter-count">${noteCount}</span>)</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyNotesTool()">📤 导出/恢复我的笔记</button>
       </div>
@@ -670,12 +722,34 @@ function renderOnerDaily() {
 
 function setOnerDailyChannel(key) {
   dailyState.channel = ONER_DAILY_CHANNELS.some(channel => channel.key === key) ? key : 'all';
+  dailyState.month = 'all';
   renderOnerDaily();
 }
 
 function setOnerDailyYear(year) {
   dailyState.year = String(year || 'all');
+  dailyState.month = 'all';
   renderOnerDaily();
+}
+
+function setOnerDailyMonth(month) {
+  if (dailyState.year === 'all') return;
+  dailyState.month = String(month || 'all');
+  renderOnerDaily();
+}
+
+function handleOnerDailySearchInput(e, input) {
+  if (dailyState.searchComposing || (e && e.isComposing)) return;
+  setOnerDailyQuery(input ? input.value : '');
+}
+
+function handleOnerDailySearchCompositionStart() {
+  dailyState.searchComposing = true;
+}
+
+function handleOnerDailySearchCompositionEnd(e, input) {
+  dailyState.searchComposing = false;
+  setOnerDailyQuery(input ? input.value : '');
 }
 
 function setOnerDailyQuery(q) {
@@ -1512,6 +1586,10 @@ function addShowChecklistItem(showId) {
 window.loadOnerDaily = loadOnerDaily;
 window.renderOnerDaily = renderOnerDaily;
 window.setOnerDailyYear = setOnerDailyYear;
+window.setOnerDailyMonth = setOnerDailyMonth;
+window.handleOnerDailySearchInput = handleOnerDailySearchInput;
+window.handleOnerDailySearchCompositionStart = handleOnerDailySearchCompositionStart;
+window.handleOnerDailySearchCompositionEnd = handleOnerDailySearchCompositionEnd;
 window.setOnerDailyQuery = setOnerDailyQuery;
 window.toggleOnerDailySort = toggleOnerDailySort;
 window.openOnerDailyApp = openOnerDailyApp;
