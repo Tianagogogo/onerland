@@ -6,11 +6,11 @@
   <title>ONERLAND · 时光典藏与观演实用工具站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261128_2257" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261128_2302" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_2257" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261128_2302" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_2257" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261128_2302" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -396,8 +396,8 @@
           <div id="adm-poster-shrink-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed"></div>
           <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
             <div class="font-bold text-slate-800">📺 导入 B 站小日常合集</div>
-            <input id="daily-collection-url" type="text" placeholder="B站合集链接（含 mid 与 season_id，可留空改用下方文本）" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
-            <textarea id="daily-import-text" rows="3" placeholder="批量文本：一行一条，格式「标题 | B站链接」；链接可带 ?p=3&t=135" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-[11px]"></textarea>
+            <input id="daily-collection-url" type="text" placeholder="B站合集 / 收藏夹链接（含 fid / media_id，或 mid 与 season_id）" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
+            <textarea id="daily-import-text" rows="3" placeholder="批量文本：一行一条「标题 | B站链接」；也可直接粘贴含 BV 号的整段收藏夹文字，自动提取标题与日期" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-[11px]"></textarea>
             <div class="flex items-center gap-2 flex-wrap">
               <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="importOnerDailyCollection()">🔗 解析合集链接</button>
               <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="importOnerDailyText()">📥 导入粘贴文本</button>
@@ -605,25 +605,25 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261128_2257"></script>
-  <script src="./js/poster-local.js?v=20261128_2257"></script>
-  <script src="./js/store.js?v=20261128_2257"></script>
-  <script src="./js/home-ui.js?v=20261128_2257"></script>
-  <script src="./js/shows-ui.js?v=20261128_2257"></script>
-  <script src="./js/daily-ui.js?v=20261128_2257"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261128_2257"></script>
-  <script src="./js/parser.js?v=20261128_2257"></script>
-  <script src="./js/china-map-data.js?v=20261128_2257"></script>
-  <script src="./js/footprint-ui.js?v=20261128_2257"></script>
-  <script src="./js/admin-ui.js?v=20261128_2257"></script>
-  <script src="./js/auth-ui.js?v=20261128_2257"></script>
-  <script src="./js/travel-helper.js?v=20261128_2257"></script>
-  <script src="./js/chant-ui.js?v=20261128_2257"></script>
-  <script src="./js/brand-ui.js?v=20261128_2257"></script>
-  <script src="./js/fandom-sync.js?v=20261128_2257"></script>
-  <script src="./js/feedback-ui.js?v=20261128_2257"></script>
-  <script src="./js/install-hint.js?v=20261128_2257"></script>
-  <script src="./js/onboarding-ui.js?v=20261128_2257"></script>
+  <script src="./js/config.js?v=20261128_2302"></script>
+  <script src="./js/poster-local.js?v=20261128_2302"></script>
+  <script src="./js/store.js?v=20261128_2302"></script>
+  <script src="./js/home-ui.js?v=20261128_2302"></script>
+  <script src="./js/shows-ui.js?v=20261128_2302"></script>
+  <script src="./js/daily-ui.js?v=20261128_2302"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261128_2302"></script>
+  <script src="./js/parser.js?v=20261128_2302"></script>
+  <script src="./js/china-map-data.js?v=20261128_2302"></script>
+  <script src="./js/footprint-ui.js?v=20261128_2302"></script>
+  <script src="./js/admin-ui.js?v=20261128_2302"></script>
+  <script src="./js/auth-ui.js?v=20261128_2302"></script>
+  <script src="./js/travel-helper.js?v=20261128_2302"></script>
+  <script src="./js/chant-ui.js?v=20261128_2302"></script>
+  <script src="./js/brand-ui.js?v=20261128_2302"></script>
+  <script src="./js/fandom-sync.js?v=20261128_2302"></script>
+  <script src="./js/feedback-ui.js?v=20261128_2302"></script>
+  <script src="./js/install-hint.js?v=20261128_2302"></script>
+  <script src="./js/onboarding-ui.js?v=20261128_2302"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

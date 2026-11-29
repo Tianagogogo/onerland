@@ -302,7 +302,8 @@ function dailyExtractDate(text, fallbackTs) {
 }
 
 function dailyParsePastedText(text) {
-  return String(text || '')
+  const rawText = String(text || '');
+  const rows = rawText
     .split(/\r?\n/)
     .map(line => {
       const raw = line.trim();
@@ -311,12 +312,12 @@ function dailyParsePastedText(text) {
       let url = raw;
       const idx = raw.lastIndexOf('|');
       if (idx > 0) { label = raw.slice(0, idx).trim(); url = raw.slice(idx + 1).trim(); }
-      const bvid = dailyParseBvid(url);
+      const bvid = dailyParseBvid(url) || dailyParseBvid(raw);
       if (!bvid) return null;
       let page = 1;
       let start = 0;
       try {
-        const parsed = new URL(url);
+        const parsed = new URL((url.match(/https?:\/\/\S+/) || [])[0] || url);
         page = Math.max(1, Number(parsed.searchParams.get('p') || 1) || 1);
         const t = String(parsed.searchParams.get('t') || '');
         start = /^\d+$/.test(t) ? Number(t) : (t.split(':').reduce((acc, n) => acc * 60 + Number(n || 0), 0) || 0);
@@ -324,6 +325,46 @@ function dailyParsePastedText(text) {
       return { title: label || `小日常 ${bvid}`, bvid, page_num: page, start_sec: start, episode_date: dailyExtractDate(label), episode_note: (label.match(/第?\s*(\d+)\s*期/) || [])[0] || '' };
     })
     .filter(Boolean);
+  if (rows.length) return rows;
+
+  // 降级：从整段收藏夹/网页复制文本里抓取所有 BV 号与相邻标题、日期
+  const lines = rawText.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const seen = new Set();
+  const loose = [];
+  lines.forEach((line, index) => {
+    const matches = line.match(/BV[0-9A-Za-z]{10}/g) || [];
+    matches.forEach(bvid => {
+      if (seen.has(bvid)) return;
+      seen.add(bvid);
+      let title = line
+        .replace(/https?:\/\/\S+/g, ' ')
+        .replace(/BV[0-9A-Za-z]{10}/g, ' ')
+        .replace(/[|｜【】\[\]]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      let date = dailyExtractDate(line);
+      if (!date || title.length < 2) {
+        for (let offset = 1; offset <= 3; offset += 1) {
+          const prev = lines[index - offset] || '';
+          const next = lines[index + offset] || '';
+          if (!date) date = dailyExtractDate(prev) || dailyExtractDate(next);
+          if (title.length < 2) {
+            const candidate = [prev, next].find(text => text && !/BV[0-9A-Za-z]{10}/.test(text) && !/^https?:/i.test(text));
+            if (candidate) title = candidate.replace(/[|｜【】\[\]]/g, ' ').trim();
+          }
+        }
+      }
+      loose.push({
+        title: title.slice(0, 200) || `小日常 ${bvid}`,
+        bvid,
+        page_num: 1,
+        start_sec: 0,
+        episode_date: date || '',
+        episode_note: (title.match(/第?\s*(\d+)\s*期/) || [])[0] || ''
+      });
+    });
+  });
+  return loose;
 }
 
 function dailySetImportStatus(text, tone) {
@@ -363,11 +404,70 @@ async function dailyInsertRows(rows) {
   await loadOnerDaily(true);
 }
 
+function dailyParseFavMediaId(url) {
+  const text = String(url || '').trim();
+  if (!text) return '';
+  let m = text.match(/[?&](?:fid|media_id)=(\d+)/i);
+  if (m) return m[1];
+  m = text.match(/medialist\/detail\/ml(\d+)/i);
+  if (m) return m[1];
+  m = text.match(/favlist\/(\d+)/i);
+  return m ? m[1] : '';
+}
+
+async function importOnerFavorites(mediaId) {
+  const fid = String(mediaId || '').trim();
+  if (!/^\d+$/.test(fid)) return;
+  dailySetImportStatus(`正在分页拉取收藏夹 ${fid}…`);
+  const rows = [];
+  let page = 1;
+  let hasMore = true;
+  try {
+    while (hasMore && page <= 50) {
+      dailySetImportStatus(`正在拉取收藏夹第 ${page} 页…`);
+      const api = `https://api.bilibili.com/x/v3/fav/resource/list?media_id=${encodeURIComponent(fid)}&pn=${page}&ps=20&platform=web`;
+      const res = await fetch(api, { credentials: 'omit' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (Number(data && data.code) !== 0) throw new Error((data && data.message) || `接口返回 code ${data && data.code}`);
+      const info = (data && data.data) || {};
+      const medias = Array.isArray(info.medias) ? info.medias : [];
+      medias.forEach(item => {
+        const bvid = dailyParseBvid(item && item.bvid);
+        if (!bvid) return;
+        // attr 第 0 位为失效/私有稿件标记
+        if (Number(item.attr || 0) !== 0) return;
+        rows.push({
+          title: String(item.title || '').trim().slice(0, 200) || `小日常 ${bvid}`,
+          bvid,
+          page_num: Math.max(1, Number(item.page || 1) || 1),
+          start_sec: 0,
+          episode_date: dailyExtractDate(item.title, item.pubtime || item.fav_time),
+          episode_note: (String(item.title || '').match(/第?\s*(\d+)\s*期/) || [])[0] || '',
+          sort_order: 0
+        });
+      });
+      hasMore = Boolean(info.has_more);
+      page += 1;
+      if (hasMore) await new Promise(resolve => setTimeout(resolve, 260));
+    }
+    if (!rows.length) throw new Error('收藏夹未返回可导入视频');
+    await dailyInsertRows(rows);
+  } catch (e) {
+    dailySetImportStatus(`收藏夹接口被浏览器 CORS / 风控拦截：${e && e.message ? e.message : '请求失败'}。请在收藏夹页面全选复制文字，粘贴到下方文本框，会自动提取所有 BV 号与标题。`, 'error');
+  }
+}
+
 async function importOnerDailyCollection() {
   if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
   const input = document.getElementById('daily-collection-url');
   const url = String(input ? input.value : '').trim();
-  if (!url) return alert('请填写 B 站合集链接');
+  if (!url) return alert('请填写 B 站合集 / 收藏夹链接');
+  const fid = dailyParseFavMediaId(url);
+  if (fid) {
+    await importOnerFavorites(fid);
+    return;
+  }
   let mid = '';
   let seasonId = '';
   try {
@@ -378,7 +478,7 @@ async function importOnerDailyCollection() {
     if (!mid && m) mid = m[1];
   } catch (e) { /* ignore */ }
   if (!mid || !seasonId) {
-    dailySetImportStatus('合集链接需包含 mid 与 season_id；也可直接在下方粘贴「标题 | 链接」批量导入。', 'error');
+    dailySetImportStatus('链接需包含收藏夹 fid / media_id，或合集 mid 与 season_id；也可直接在下方粘贴含 BV 号的整段文本。', 'error');
     return;
   }
   dailySetImportStatus('正在请求 B 站公开合集接口（可能被浏览器 CORS 拦截）…');
@@ -399,7 +499,7 @@ async function importOnerDailyCollection() {
     })).filter(r => r.bvid);
     await dailyInsertRows(rows);
   } catch (e) {
-    dailySetImportStatus(`合集接口被浏览器 CORS / 风控拦截：${e && e.message ? e.message : '请求失败'}。请改用下方「标题 | 链接」文本粘贴导入。`, 'error');
+    dailySetImportStatus(`合集接口被浏览器 CORS / 风控拦截：${e && e.message ? e.message : '请求失败'}。请改用下方「标题 | 链接」或整段 BV 文本粘贴导入。`, 'error');
   }
 }
 
