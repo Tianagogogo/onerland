@@ -1332,6 +1332,66 @@ function removeTourShowLocalById(id) {
   return true;
 }
 
+// 云端已无该 ID 时：按 id 或 title + date 双保险，从内存与本地缓存物理剔除
+function removeTourRecordLocally(match) {
+  const m = match && typeof match === 'object' ? match : { id: match };
+  const targetId = String(m.id == null ? '' : m.id).trim();
+  const targetDate = normalizeShowDateKey(m.date || m.show_date || m.showDate);
+  const normText = value => String(value == null ? '' : value)
+    .toLowerCase()
+    .replace(/[\s·・\-—_|（）()\[\]【】]/g, '');
+  const targetText = normText(m.title || m.city || '');
+  const itemIds = x => [x && x.cloudId, x && x.id].map(v => String(v == null ? '' : v)).filter(Boolean);
+  const matchesItem = x => {
+    if (!x) return false;
+    if (targetId && itemIds(x).includes(targetId)) return true;
+    if (!targetDate || !targetText) return false;
+    const xDate = normalizeShowDateKey(x.show_date || x.showDate);
+    if (xDate !== targetDate) return false;
+    return [x.title, x.city, x.venue].some(v => {
+      const t = normText(v);
+      return Boolean(t) && (t === targetText || t.includes(targetText) || targetText.includes(t));
+    });
+  };
+
+  const pool = [...(AppState.cloudTickets || []), ...(AppState.cloudArchives || []), ...(Array.isArray(AppState.shows) ? AppState.shows : [])];
+  const hits = pool.filter(matchesItem);
+  const ids = new Set([targetId].filter(Boolean));
+  hits.forEach(x => itemIds(x).forEach(v => ids.add(v)));
+  ids.forEach(rememberDeletedTourId);
+
+  const keep = list => (Array.isArray(list) ? list.filter(x => !matchesItem(x)) : list);
+  AppState.cloudTickets = keep(AppState.cloudTickets);
+  AppState.cloudArchives = keep(AppState.cloudArchives);
+  if (Array.isArray(AppState.shows)) AppState.shows = keep(AppState.shows);
+
+  const matchesRow = row => {
+    if (!row) return false;
+    if (targetId && String(row.id) === targetId) return true;
+    if (!targetDate || !targetText) return false;
+    if (normalizeShowDateKey(row.ticket_time || row.created_at) !== targetDate) return false;
+    const t = normText(row.title);
+    return Boolean(t) && (t === targetText || t.includes(targetText) || targetText.includes(t));
+  };
+  try {
+    const keepRows = rows => (Array.isArray(rows) ? rows.filter(row => !matchesRow(row)) : rows);
+    if (typeof publicDataCacheRead === 'function' && typeof publicDataCacheWrite === 'function') {
+      const lite = publicDataCacheRead('tour:lite');
+      if (Array.isArray(lite)) publicDataCacheWrite('tour:lite', keepRows(lite));
+      const full = publicDataCacheRead('tour:full');
+      if (Array.isArray(full)) publicDataCacheWrite('tour:full', keepRows(full));
+    }
+    const rawLite = JSON.parse(localStorage.getItem(LITE_ROWS_CACHE_KEY) || 'null');
+    if (Array.isArray(rawLite)) localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(keepRows(rawLite)));
+  } catch (e) { /* 缓存失败不影响本地剔除 */ }
+
+  if (hits.length || ids.size) {
+    removeLocalTourCacheRows([...ids]);
+    if (typeof renderLoadedTourData === 'function') renderLoadedTourData();
+  }
+  return hits.length;
+}
+
 function mergeShowRecords(localRecords, cloudRecords, isArchive) {
   const keyOf = item => isArchive
     ? `${item.artist || ''}|${item.title || ''}|${item.showDate || ''}`
@@ -1573,6 +1633,7 @@ window.getDeletedTourIds = getDeletedTourIds;
 window.rememberDeletedTourId = rememberDeletedTourId;
 window.isDeletedTourItem = isDeletedTourItem;
 window.removeTourShowLocalById = removeTourShowLocalById;
+window.removeTourRecordLocally = removeTourRecordLocally;
 
 function removeAdminShowRowLocal(id) {
   const target = String(id == null ? '' : id);

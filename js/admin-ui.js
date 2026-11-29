@@ -1172,14 +1172,34 @@ async function confirmAdminBatchDelete() {
   const total = selected.length;
   try {
     for (let i = 0; i < selected.length; i++) {
-      const { id } = selected[i];
+      const { id, kind } = selected[i];
+      const source = kind === 'archive' ? AppState.cloudArchives : AppState.cloudTickets;
+      const item = source.find(x => String(x.cloudId != null ? x.cloudId : x.id) === String(id))
+        || (Array.isArray(AppState.shows) ? AppState.shows.find(x => String(x.cloudId != null ? x.cloudId : x.id) === String(id)) : null);
       adminBatchSetProgress(`正在删除第 ${i + 1} / ${total} 场…`);
+
+      if (!isCloudTicketId(id)) {
+        if (typeof removeTourRecordLocally === 'function') removeTourRecordLocally(adminDeleteMatch(kind, id, item));
+        else if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(id);
+        deleted += 1;
+        continue;
+      }
+
       try {
         await adminApi('deleteTicket', {}, id);
-        if (typeof removeAdminShowRowLocal === 'function') removeAdminShowRowLocal(id);
+        if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(id);
+        if (typeof removeTourRecordLocally === 'function') removeTourRecordLocally(adminDeleteMatch(kind, id, item));
+        else if (typeof removeAdminShowRowLocal === 'function') removeAdminShowRowLocal(id);
         deleted += 1;
       } catch (err) {
-        failed.push(`#${id}：${err && err.message ? err.message : '删除失败'}`);
+        const message = err && err.message ? err.message : '删除失败';
+        if (isAdminDeleteNotFoundError(message)) {
+          if (typeof removeTourRecordLocally === 'function') removeTourRecordLocally(adminDeleteMatch(kind, id, item));
+          else if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(id);
+          deleted += 1;
+        } else {
+          failed.push(`#${id}：${message}`);
+        }
       }
     }
     adminBatchSetProgress(`完成：删除 ${deleted} 场${failed.length ? `，失败 ${failed.length} 场` : ''}`);
@@ -1212,6 +1232,20 @@ function isCloudTicketId(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 }
 
+function isAdminDeleteNotFoundError(message) {
+  return /not found|未找到|不存在|0\s*行|no rows/i.test(String(message || ''));
+}
+
+function adminDeleteMatch(kind, id, item) {
+  const isArchive = kind === 'archive';
+  return {
+    id,
+    kind,
+    title: isArchive ? (item?.title || '') : (item?.city || item?.title || ''),
+    date: isArchive ? (item?.showDate || '') : (item?.show_date || '')
+  };
+}
+
 // 写入 Supabase 前统一清洗：空日期 / 可选字符串一律转 null，避免 PostgreSQL 类型转换 400
 function normalizeTicketWritePayload(payload) {
   const out = { ...(payload && typeof payload === 'object' ? payload : {}) };
@@ -1238,6 +1272,7 @@ function extractAdminApiErrorMessage(data, status) {
   }
   const parts = [];
   if (base) parts.push(base);
+  if (data && data.message) parts.push(String(data.message));
   if (detail && typeof detail === 'object') {
     if (detail.message) parts.push(detail.message);
     if (detail.details) parts.push(detail.details);
@@ -1501,18 +1536,20 @@ async function deleteEditingShow() {
   }
   const kind = AppState.editingKind === 'archive' ? 'archive' : 'ticket';
   const source = kind === 'archive' ? AppState.cloudArchives : AppState.cloudTickets;
-  const item = source.find(x => String(x.cloudId != null ? x.cloudId : x.id) === id);
+  const item = source.find(x => String(x.cloudId != null ? x.cloudId : x.id) === id)
+    || (Array.isArray(AppState.shows) ? AppState.shows.find(x => String(x.cloudId != null ? x.cloudId : x.id) === id) : null);
   const label = kind === 'archive'
     ? `${item?.title || ''} ${item?.showDate || ''}`.trim()
     : `${item?.city || ''} ${item?.show_date || ''}`.trim();
   if (!confirm(`确认删除该场次${label ? `：${label}` : ''}？\n删除后不可恢复。`)) return;
 
-  // 非 UUID / 本地内置 ID：直接从内存、缓存和刷新合并黑名单剔除，绝不发云端 RPC 空转
+  // 非 UUID / 本地内置 / OCR 临时 ID：直接从内存、缓存和刷新合并黑名单剔除，绝不发云端 RPC 空转
   if (!isCloudTicketId(id)) {
     try {
-      if (typeof removeTourShowLocalById === 'function') removeTourShowLocalById(id);
+      if (typeof removeTourRecordLocally === 'function') removeTourRecordLocally(adminDeleteMatch(kind, id, item));
+      else if (typeof removeTourShowLocalById === 'function') removeTourShowLocalById(id);
       else if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(id);
-      showToast('已删除本地内置重复场次');
+      showToast('已删除本地内置或未同步草稿场次');
       resetAdminForm();
       document.getElementById('hidden-admin-modal')?.classList.add('hidden');
       if (typeof renderLoadedTourData === 'function') renderLoadedTourData();
@@ -1536,13 +1573,23 @@ async function deleteEditingShow() {
       if (timeoutId) clearTimeout(timeoutId);
     }
     if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(id);
-    if (typeof removeAdminShowRowLocal === 'function') removeAdminShowRowLocal(id);
+    if (typeof removeTourRecordLocally === 'function') removeTourRecordLocally(adminDeleteMatch(kind, id, item));
+    else if (typeof removeAdminShowRowLocal === 'function') removeAdminShowRowLocal(id);
     showToast('已从云端删除该场次');
     resetAdminForm();
     document.getElementById('hidden-admin-modal')?.classList.add('hidden');
     await loadTourData(true);
   } catch (e) {
     let message = e && e.message ? e.message : '请求超时，请检查网络或关联数据';
+    if (isAdminDeleteNotFoundError(message)) {
+      if (typeof removeTourRecordLocally === 'function') removeTourRecordLocally(adminDeleteMatch(kind, id, item));
+      else if (typeof removeAdminShowRowLocal === 'function') removeAdminShowRowLocal(id);
+      showToast('云端已无该场次，已清理本地缓存');
+      resetAdminForm();
+      document.getElementById('hidden-admin-modal')?.classList.add('hidden');
+      await loadTourData(true);
+      return;
+    }
     if (/23503|foreign key|violates foreign key/i.test(message)) {
       message += '（该场次存在关联票根、找搭子或场馆评价记录，请先清理关联数据）';
     }

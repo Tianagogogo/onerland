@@ -161,6 +161,12 @@ function ocrBatchEsc(v) {
   }[ch]));
 }
 
+function isOCRPlaceholderDraft(item) {
+  const title = String(item && item.title || '').trim();
+  const venue = String(item && item.venue || '').trim();
+  return title === '识别场次' || (!title && venue === '场馆待补充');
+}
+
 function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
   return (Array.isArray(shows) ? shows : []).map((s, idx) => {
     const theme = String((s && s.theme) || '').trim();
@@ -168,15 +174,17 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
     const title = theme && rawCity && !rawCity.includes(theme)
       ? `${theme} · ${rawCity}`
       : (rawCity || theme || `场次 #${idx + 1}`);
+    const venue = String((s && s.venue) || '').trim() || '场馆待补充';
+    const placeholder = title === '识别场次';
     return {
-      checked: true,
+      checked: !placeholder,
       fatal: false,
-      error: '',
+      error: placeholder ? '识别结果不完整，请补充演出名称/场馆后再保存' : '',
       artist: String((s && s.artist) || 'ONER').trim() || 'ONER',
       title,
       city: rawCity || '待定城市',
       date: String((s && s.date) || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
-      venue: String((s && s.venue) || '').trim() || '场馆待补充',
+      venue,
       posterUrl: String(posterUrl || ''),
       sourceName: String(sourceName || '海报')
     };
@@ -278,6 +286,8 @@ async function importOCRBatchShows() {
   if (!chosen.length) return alert('请先勾选要保存的演出');
   const missing = chosen.find(item => !String(item.title || '').trim());
   if (missing) return alert(`「${missing.sourceName}」的演出名称不能为空`);
+  const placeholder = chosen.find(item => isOCRPlaceholderDraft(item));
+  if (placeholder) return alert(`「${placeholder.sourceName}」仍是识别占位「识别场次 / 场馆待补充」，请先在预览列表补全演出名称和场馆`);
 
   const type = document.getElementById('adm-type').value === 'archive' ? 'archive' : 'ticket';
   const btn = document.getElementById('adm-ocr-batch-save');

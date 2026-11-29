@@ -677,5 +677,17 @@ export async function onRequest(context) {
 
   let parsed = null;
   try { parsed = text ? JSON.parse(text) : null; } catch (e) { parsed = null; }
+
+  // DELETE 未命中必须明确报错，不能把空结果包装成 ok:true 让前端误以为删除成功
+  if (action === 'deleteTicket') {
+    const deletedRows = Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []);
+    if (deletedRows.length === 0) {
+      return json({
+        error: 'not found',
+        message: '未找到该场次，可能已被删除或 ID 不属于云端巡演记录',
+      }, 404);
+    }
+  }
+
   return json({ ok: true, data: parsed });
 }
