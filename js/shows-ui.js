@@ -2554,7 +2554,7 @@ function renderTourCards() {
                   ${ticketEditTopHtml}
                 </div>
               </div>
-              <h3 class="show-card-title font-bold text-base text-slate-900 leading-snug break-words">${safeCity}</h3>
+              <h3 class="show-card-title title-clickable font-bold text-base text-slate-900 leading-snug break-words" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${attrEsc(safeCity)}" data-info-venue="${attrEsc(item.venue)}" data-info-price="${attrEsc(ticketPriceText)}" data-info-date="${attrEsc(item.show_date)}" data-info-slot="${attrEsc(item.slot)}" data-info-sale="${attrEsc(item.saleInfo || item.sale_note || '')}" data-info-cloud-id="${attrEsc(item.cloudId)}">${safeCity}<span class="title-chevron" aria-hidden="true">›</span></h3>
             </div>
             ${canEditContent() ? `<div class="show-card-quick-row show-card-quick-row--mobile">
               <button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="ticket" data-edit-title="${safeCity.replace(/"/g, '&quot;')}" data-edit-date="${String(item.show_date || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn">✏️ 编辑</button>
@@ -2987,7 +2987,7 @@ function renderArchiveTimeline() {
                 ${archiveTopTagsHtml}
                 <div class="card-head-right">${archiveEditTopHtml}</div>
               </div>
-              <span class="archive-strip-title font-bold text-sm text-slate-900 leading-snug">${safeTitle}</span>
+              <span class="archive-strip-title title-clickable font-bold text-sm text-slate-900 leading-snug" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${attrEsc(safeTitle)}" data-info-venue="${attrEsc(item.venue)}" data-info-price="${attrEsc(archivePrice)}" data-info-date="${attrEsc(`${item.showDate || ''}${item.showTime ? ` ${item.showTime}` : ''}`)}" data-info-slot="${attrEsc(item.slot)}" data-info-sale="${attrEsc(item.saleInfo || item.sale_note || '')}" data-info-cloud-id="${attrEsc(item.cloudId)}">${safeTitle}<span class="title-chevron" aria-hidden="true">›</span></span>
               ${safeBooth ? `<p class="archive-booth-row text-[10px] text-slate-500" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
               <div class="card-venue-meta">
                 <div class="card-venue-meta-main">
@@ -3116,3 +3116,122 @@ window.handleShowCalendarClick = handleShowCalendarClick;
     if (event.key === 'Escape') hidePopover();
   });
 })();
+
+// ================= 🎫 演出标题详情与首次轻提示 =================
+function showInfoEscape(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function openShowInfoModal(titleEl) {
+  if (!titleEl) return;
+  const d = titleEl.dataset || {};
+  const payload = {
+    title: String(d.infoTitle || '').trim(),
+    venue: String(d.infoVenue || '').trim(),
+    price: String(d.infoPrice || '').trim(),
+    date: String(d.infoDate || '').trim(),
+    slot: String(d.infoSlot || '').trim(),
+    sale: String(d.infoSale || '').trim(),
+    cloudId: String(d.infoCloudId || '').trim()
+  };
+  window.__showInfoActive = payload;
+  const metaLine = [payload.date, payload.slot].filter(Boolean).join(' · ');
+  const html = `
+    <div class="show-info-detail">
+      <div class="show-info-hero">
+        <div class="show-info-kicker">ONERLAND · 完整演出信息</div>
+        <div class="show-info-title">${showInfoEscape(payload.title || '演出详情')}</div>
+      </div>
+      <div class="show-info-list">
+        <div class="show-info-row"><span>📅 演出日期</span><strong>${showInfoEscape(payload.date || '待公布')}</strong></div>
+        <div class="show-info-row"><span>📍 完整场馆</span><strong>${showInfoEscape(payload.venue || '待公布')}</strong></div>
+        <div class="show-info-row"><span>💰 完整票价</span><strong>${showInfoEscape(payload.price || '暂未公布')}</strong></div>
+        <div class="show-info-row"><span>⏰ 演出时段</span><strong>${showInfoEscape(payload.slot || '待公布')}</strong></div>
+        <div class="show-info-row"><span>🎟️ 开票信息</span><strong>${showInfoEscape(payload.sale || '以官方开票公告为准')}</strong></div>
+      </div>
+      <button type="button" class="show-info-calendar-btn" onclick="exportShowInfoCalendar()">📅 添加日历提醒</button>
+      <p class="show-info-hint">点击后生成标准 .ics 文件，可在手机或电脑系统日历中确认添加，并保留开演前提醒。</p>
+    </div>`;
+  if (typeof openShowFeatureModal === 'function') {
+    openShowFeatureModal({
+      title: '🎫 演出详情',
+      sub: metaLine || '完整信息与日程提醒',
+      html
+    });
+  }
+}
+
+function exportShowInfoCalendar() {
+  const p = window.__showInfoActive || {};
+  if (!p.title && !p.venue) return;
+  const dateText = [p.date, p.slot].filter(Boolean).join(' ');
+  const fallbackItem = {
+    cloudId: p.cloudId || null,
+    city: p.title || p.venue,
+    title: p.title || p.venue,
+    venue: p.venue || '',
+    show_date: dateText,
+    showDate: dateText,
+    slot: p.slot || '',
+    artist: 'ONER'
+  };
+  if (typeof exportShowICS === 'function') {
+    exportShowICS(p.cloudId || null, { mode: 'show', fallbackItem });
+  }
+}
+
+document.addEventListener('click', function (event) {
+  const titleEl = event.target && event.target.closest ? event.target.closest('[data-show-info]') : null;
+  if (!titleEl) return;
+  event.preventDefault();
+  event.stopPropagation();
+  openShowInfoModal(titleEl);
+}, true);
+
+document.addEventListener('keydown', function (event) {
+  const titleEl = event.target && event.target.closest ? event.target.closest('[data-show-info]') : null;
+  if (!titleEl || (event.key !== 'Enter' && event.key !== ' ')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  openShowInfoModal(titleEl);
+});
+
+(function initTourTitleTip() {
+  const KEY = 'onerland_tour_tip_seen';
+  let attempts = 0;
+  function alreadySeen() {
+    try { return localStorage.getItem(KEY) === '1'; } catch (e) { return true; }
+  }
+  function markSeen() {
+    try { localStorage.setItem(KEY, '1'); } catch (e) { /* ignore */ }
+  }
+  function showTip() {
+    if (alreadySeen()) return;
+    if (!document.querySelector('[data-show-info]')) {
+      attempts += 1;
+      if (attempts <= 10) window.setTimeout(showTip, 700);
+      return;
+    }
+    markSeen();
+    const tip = document.createElement('div');
+    tip.className = 'tour-title-tip';
+    tip.textContent = '💡 点击演出标题可查看完整详情与添加日程提醒';
+    document.body.appendChild(tip);
+    requestAnimationFrame(() => requestAnimationFrame(() => tip.classList.add('is-visible')));
+    window.setTimeout(() => {
+      tip.classList.remove('is-visible');
+      window.setTimeout(() => tip.remove(), 360);
+    }, 3000);
+  }
+  const start = () => window.setTimeout(showTip, 900);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else {
+    start();
+  }
+})();
+
+window.openShowInfoModal = openShowInfoModal;
+window.exportShowInfoCalendar = exportShowInfoCalendar;
