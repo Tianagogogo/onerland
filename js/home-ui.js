@@ -687,6 +687,9 @@ function renderUpcomingMiniTimeline() {
         ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
         : '';
     const safeTitle = String(item.city || '').replace(/['"<>]/g, '');
+    const weatherCity = String(typeof window.extractCleanCity === 'function'
+      ? window.extractCleanCity({ city: item.city, title: item.title, venue: item.venue })
+      : item.city || '').replace(/['"<>]/g, '');
     const batchKind = item.isArchive ? 'archive' : 'ticket';
     const weekday = isNaN(item.ts) ? '' : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(item.ts).getDay()];
     const isFuture = item.ts + 3 * 3600 * 1000 > Date.now();
@@ -724,7 +727,7 @@ function renderUpcomingMiniTimeline() {
                   ? `<span class="timeline-meta-line timeline-meta-date show-canceled-date">📅 ${item.date} ${weekday}</span>`
                   : `<button type="button" class="timeline-meta-line timeline-meta-date meta-date-ics" title="点击添加到日历提醒"
                   onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">📅 ${item.date} ${weekday}</button>`}
-                <span class="timeline-weather-badge" data-weather-badge data-weather-city="${safeTitle}" data-weather-date="${item.date}" hidden></span>
+                <span class="timeline-weather-badge" data-weather-badge data-weather-city="${weatherCity}" data-weather-date="${item.date}" hidden></span>
               </div>
               <div class="timeline-meta-line timeline-meta-venue" title="${String(item.venue || '场馆待定').replace(/["<>]/g, '')}">📍 ${item.venue || '场馆待定'}</div>
             </div>
@@ -800,12 +803,21 @@ function hydrateHomeTimelineWeather(box) {
       if (!badge || !badge.isConnected) continue;
       const city = badge.dataset.weatherCity || '';
       const date = badge.dataset.weatherDate || '';
+      if (!city || !date) {
+        badge.hidden = true;
+        continue;
+      }
+      badge.textContent = '🌤️ 天气加载中…';
+      badge.hidden = false;
       const text = await window.fetchTourCityWeather(city, date);
       if (token !== homeTimelineWeatherToken || !badge.isConnected) return;
       if (text) {
         badge.textContent = text;
         badge.title = `${city} ${date} 天气`;
         badge.hidden = false;
+      } else {
+        badge.textContent = '';
+        badge.hidden = true;
       }
     }
   };

@@ -50,6 +50,29 @@
     '香港': [22.3193, 114.1694]
   };
 
+  const CITY_KEYS = Object.keys(CITY_COORDS).sort((a, b) => b.length - a.length);
+
+  function extractCleanCity(tour) {
+    const sources = typeof tour === 'string'
+      ? [tour]
+      : [tour && tour.city, tour && tour.title, tour && tour.venue];
+    const rawList = sources.map(v => String(v || '').replace(/\s+/g, '')).filter(Boolean);
+    for (const raw of rawList) {
+      for (const key of CITY_KEYS) {
+        if (raw.includes(key)) return key;
+      }
+    }
+    const first = rawList[0] || '';
+    let fallback = first.replace(/^.*?(?:省|自治区)/, '').split(/[·•|/]/).pop() || '';
+    fallback = fallback.replace(/(特别行政区|自治州|地区|市|县|区|站)$/g, '').trim();
+    return fallback || first;
+  }
+
+  function normalizeCity(raw) {
+    const extracted = extractCleanCity({ city: raw });
+    return extracted || String(raw || '').trim();
+  }
+
   const WMO = {
     0: ['☀️', '晴'],
     1: ['🌤️', '大致晴朗'],
@@ -98,17 +121,6 @@
     try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) { /* ignore */ }
   }
 
-  function normalizeCity(raw) {
-    let name = String(raw || '').trim();
-    name = name.split(/[·•|/]/)[0].trim();
-    name = name.replace(/\s+/g, '');
-    name = name.replace(/(特别行政区|自治州|地区|市|县|区|站)$/g, '');
-    for (const key of Object.keys(CITY_COORDS)) {
-      if (name.startsWith(key)) return key;
-    }
-    return name;
-  }
-
   function localDateString(date) {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -117,9 +129,9 @@
   }
 
   function parseTargetDate(dateStr) {
-    const text = String(dateStr || '').trim().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
-    const date = new Date(`${text}T00:00:00`);
+    const match = String(dateStr || '').match(/\d{4}-\d{2}-\d{2}/);
+    if (!match) return null;
+    const date = new Date(`${match[0]}T00:00:00`);
     return isNaN(date.getTime()) ? null : date;
   }
 
@@ -208,6 +220,34 @@
     return `当前 ${iconText} ${Math.round(temp)}°C`;
   }
 
+  async function fetchArchiveDaily(lat, lon, dateKey) {
+    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}`
+      + `&start_date=${dateKey}&end_date=${dateKey}`
+      + '&daily=weathercode,temperature_2m_min,temperature_2m_max&timezone=auto';
+    const data = await fetchJson(url, 10000);
+    const daily = data && data.daily;
+    if (!daily) return null;
+    return formatDaily({
+      weathercode: Array.isArray(daily.weathercode) ? daily.weathercode[0] : null,
+      temperature_2m_min: Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min[0] : null,
+      temperature_2m_max: Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max[0] : null
+    }, '当日 ');
+  }
+
+  async function fetchPastSevenDays(lat, lon, dateKey) {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+      + '&daily=weathercode,temperature_2m_min,temperature_2m_max&past_days=7&forecast_days=1&timezone=auto';
+    const data = await fetchJson(url, 10000);
+    const daily = data && data.daily;
+    const idx = daily && Array.isArray(daily.time) ? daily.time.indexOf(dateKey) : -1;
+    if (idx < 0) return null;
+    return formatDaily({
+      weathercode: daily.weathercode[idx],
+      temperature_2m_min: daily.temperature_2m_min[idx],
+      temperature_2m_max: daily.temperature_2m_max[idx]
+    }, '当日 ');
+  }
+
   async function fetchTourCityWeather(cityName, dateStr) {
     try {
       const target = parseTargetDate(dateStr);
@@ -218,7 +258,7 @@
       const diff = dateDiffFromToday(target);
       const dateKey = localDateString(target);
       let mode = 'forecast';
-      if (diff < -4) mode = 'archive';
+      if (diff < -7) mode = 'archive';
       else if (diff < 0) mode = 'recent';
       else if (diff > 15) mode = 'current';
 
@@ -238,28 +278,10 @@
       let text = null;
 
       if (mode === 'archive') {
-        const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}`
-          + `&start_date=${dateKey}&end_date=${dateKey}`
-          + '&daily=weathercode,temperature_2m_min,temperature_2m_max&timezone=auto';
-        const data = await fetchJson(url, 10000);
-        const daily = data && data.daily;
-        text = daily ? formatDaily({
-          weathercode: Array.isArray(daily.weathercode) ? daily.weathercode[0] : null,
-          temperature_2m_min: Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min[0] : null,
-          temperature_2m_max: Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max[0] : null
-        }, '当日 ') : null;
+        text = await fetchArchiveDaily(lat, lon, dateKey);
       } else if (mode === 'recent') {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
-          + `&start_date=${dateKey}&end_date=${dateKey}&past_days=5`
-          + '&daily=weathercode,temperature_2m_min,temperature_2m_max&timezone=auto';
-        const data = await fetchJson(url, 10000);
-        const daily = data && data.daily;
-        const idx = daily && Array.isArray(daily.time) ? daily.time.indexOf(dateKey) : -1;
-        text = daily && idx >= 0 ? formatDaily({
-          weathercode: daily.weathercode[idx],
-          temperature_2m_min: daily.temperature_2m_min[idx],
-          temperature_2m_max: daily.temperature_2m_max[idx]
-        }, '当日 ') : null;
+        text = await fetchArchiveDaily(lat, lon, dateKey);
+        if (!text) text = await fetchPastSevenDays(lat, lon, dateKey);
       } else if (mode === 'current') {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
           + '&current_weather=true&timezone=auto';
@@ -288,5 +310,6 @@
     }
   }
 
+  window.extractCleanCity = extractCleanCity;
   window.fetchTourCityWeather = fetchTourCityWeather;
 })();
