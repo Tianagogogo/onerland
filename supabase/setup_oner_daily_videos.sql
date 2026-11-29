@@ -36,7 +36,7 @@ create policy "oner_daily_public_read" on public.oner_daily_videos
 
 -- 管理员写入（幂等）：参数 p_rows 为 JSON 数组，每项字段与前端 payload 一一对应：
 -- category / title / bvid / page_num / start_sec / episode_date / episode_note / sort_order
--- 按 (bvid, page_num, start_sec) 定位；已存在则更新标题/日期/备注，不存在才插入。
+-- 按 BV 号全局定位：同一视频不论旧分类、分P或起始秒，统一合并到最新记录并移动到本次分类。
 create or replace function public.admin_upsert_oner_daily(p_rows jsonb)
 returns integer
 language plpgsql
@@ -44,8 +44,8 @@ security definer
 set search_path = public
 as $$
 declare
-  v_inserted integer := 0;
-  v_updated integer := 0;
+  v_changed integer := 0;
+  v_existing_id bigint;
   r jsonb;
   v_bvid text;
   v_page_num integer;
@@ -56,25 +56,41 @@ begin
   end if;
 
   for r in select * from jsonb_array_elements(p_rows) loop
-    v_bvid := nullif(trim(r->>'bvid'), '');
+    v_bvid := upper((regexp_match(coalesce(r->>'bvid', ''), 'BV[0-9A-Za-z]{10}', 'i'))[1]);
     if v_bvid is null then
       continue;
     end if;
     v_page_num := coalesce(nullif(r->>'page_num', '')::integer, 1);
     v_start_sec := coalesce(nullif(r->>'start_sec', '')::integer, 0);
 
-    update public.oner_daily_videos d
-       set category = coalesce(nullif(r->>'category', ''), 'ONER小日常'),
-           title = coalesce(nullif(r->>'title', ''), '未命名小日常'),
-           episode_date = coalesce(nullif(r->>'episode_date', '')::date, d.episode_date),
-           episode_note = coalesce(nullif(r->>'episode_note', ''), d.episode_note),
-           sort_order = coalesce(nullif(r->>'sort_order', '')::integer, 0)
-     where d.bvid = v_bvid
-       and coalesce(d.page_num, 1) = v_page_num
-       and coalesce(d.start_sec, 0) = v_start_sec;
+    select d.id into v_existing_id
+      from public.oner_daily_videos d
+     where upper(coalesce(
+             (regexp_match(btrim(coalesce(d.bvid, '')), 'BV[0-9A-Za-z]{10}', 'i'))[1],
+             btrim(coalesce(d.bvid, ''))
+           )) = v_bvid
+     order by d.created_at desc nulls last, d.id desc
+     limit 1;
 
     if found then
-      v_updated := v_updated + 1;
+      delete from public.oner_daily_videos d
+       where d.id <> v_existing_id
+         and upper(coalesce(
+               (regexp_match(btrim(coalesce(d.bvid, '')), 'BV[0-9A-Za-z]{10}', 'i'))[1],
+               btrim(coalesce(d.bvid, ''))
+             )) = v_bvid;
+
+      update public.oner_daily_videos d
+         set category = coalesce(nullif(r->>'category', ''), 'ONER小日常'),
+             title = coalesce(nullif(r->>'title', ''), d.title, '未命名小日常'),
+             bvid = v_bvid,
+             page_num = v_page_num,
+             start_sec = v_start_sec,
+             episode_date = coalesce(nullif(r->>'episode_date', '')::date, d.episode_date),
+             episode_note = coalesce(nullif(r->>'episode_note', ''), d.episode_note),
+             sort_order = coalesce(nullif(r->>'sort_order', '')::integer, d.sort_order, 0),
+             created_at = now()
+       where d.id = v_existing_id;
     else
       insert into public.oner_daily_videos
         (category, title, bvid, page_num, start_sec, episode_date, episode_note, sort_order)
@@ -88,11 +104,12 @@ begin
         nullif(r->>'episode_note', ''),
         coalesce(nullif(r->>'sort_order', '')::integer, 0)
       );
-      v_inserted := v_inserted + 1;
     end if;
+
+    v_changed := v_changed + 1;
   end loop;
 
-  return v_inserted;
+  return v_changed;
 end;
 $$;
 

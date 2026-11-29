@@ -100,15 +100,51 @@ function dailyNormalizeRow(row) {
     episodeDate,
     episodeNote: String(row.episode_note || '').trim(),
     sortOrder: Number(row.sort_order || 0) || 0,
-    createdAt: row.created_at || ''
+    createdAt: row.created_at || '',
+    videoUrl: String(row.video_url || row.videoUrl || '').trim()
   };
+}
+
+function getMediaDedupKey(item) {
+  if (!item || typeof item !== 'object') return '';
+  const bvidText = String(item.bvid != null ? item.bvid : (item.bv != null ? item.bv : (item.video_bvid != null ? item.video_bvid : ''))).trim();
+  const bvidMatch = bvidText.match(/BV[0-9A-Za-z]{10}/i);
+  if (bvidMatch) return `bv:${bvidMatch[0].toUpperCase()}`;
+  const urlText = String(item.video_url || item.videoUrl || item.url || item.link || '').trim();
+  if (!urlText) return '';
+  try {
+    const parsed = new URL(urlText, location.href);
+    return `url:${parsed.origin.toLowerCase()}${parsed.pathname.replace(/\/+$/, '').toLowerCase()}`;
+  } catch (e) {
+    return `url:${urlText.split('#')[0].split('?')[0].replace(/\/+$/, '').toLowerCase()}`;
+  }
+}
+
+function dailyMediaRowIsNewer(a, b) {
+  const ta = Date.parse(a && a.createdAt ? a.createdAt : '') || 0;
+  const tb = Date.parse(b && b.createdAt ? b.createdAt : '') || 0;
+  if (ta !== tb) return ta > tb;
+  const sa = Number(a && a.sortOrder) || 0;
+  const sb = Number(b && b.sortOrder) || 0;
+  if (sa !== sb) return sa > sb;
+  return (Number(a && a.id) || 0) > (Number(b && b.id) || 0);
+}
+
+function dailyDedupMediaRows(rows) {
+  const kept = new Map();
+  (Array.isArray(rows) ? rows : []).forEach(row => {
+    const key = getMediaDedupKey(row) || `id:${String(row && row.id != null ? row.id : '')}`;
+    const current = kept.get(key);
+    if (!current || dailyMediaRowIsNewer(row, current)) kept.set(key, row);
+  });
+  return Array.from(kept.values());
 }
 
 async function loadOnerDaily(force) {
   if (!force) {
     const cached = dailyReadCache();
     if (cached) {
-      dailyState.rows = cached.rows.map(dailyNormalizeRow);
+      dailyState.rows = dailyDedupMediaRows(cached.rows.map(dailyNormalizeRow));
       renderOnerDaily();
       loadMediaTagStats(false);
       return;
@@ -122,12 +158,12 @@ async function loadOnerDaily(force) {
     const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = await res.json();
-    dailyState.rows = (Array.isArray(rows) ? rows : []).map(dailyNormalizeRow);
+    dailyState.rows = dailyDedupMediaRows((Array.isArray(rows) ? rows : []).map(dailyNormalizeRow));
     dailyWriteCache(rows);
   } catch (e) {
     console.warn('加载 ONER 小日常失败:', e);
     const cached = dailyReadCache();
-    dailyState.rows = cached ? cached.rows.map(dailyNormalizeRow) : [];
+    dailyState.rows = cached ? dailyDedupMediaRows(cached.rows.map(dailyNormalizeRow)) : [];
   } finally {
     dailyState.loading = false;
     renderOnerDaily();
@@ -1030,15 +1066,15 @@ async function dailyInsertRows(rows) {
   const importCategory = String(categoryEl ? categoryEl.value : 'ONER小日常').trim() || 'ONER小日常';
   let ok = 0;
   const failed = [];
-  const existing = new Set(dailyState.rows.map(r => `${r.bvid}|${r.pageNum}|${r.startSec}`));
+  const batchSeen = new Set();
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const key = `${row.bvid}|${row.page_num || 1}|${row.start_sec || 0}`;
-    if (existing.has(key)) continue;
+    const key = getMediaDedupKey(row);
+    if (key && batchSeen.has(key)) continue;
+    if (key) batchSeen.add(key);
     dailySetImportStatus(`正在导入第 ${i + 1} / ${rows.length} 条…`);
     try {
       await adminApi('createOnerDaily', { ...row, category: row.category || importCategory });
-      existing.add(key);
       ok += 1;
     } catch (e) {
       failed.push({ title: row.title, message: String(e && e.message ? e.message : '导入失败') });
@@ -1328,8 +1364,8 @@ async function importOnerDailyCollection() {
   }
   const seen = new Set();
   const merged = all.filter(row => {
-    const key = `${row.bvid}|${row.page_num || 1}|${row.start_sec || 0}`;
-    if (seen.has(key)) return false;
+    const key = getMediaDedupKey(row);
+    if (key && seen.has(key)) return false;
     seen.add(key);
     return true;
   });
@@ -1586,6 +1622,7 @@ function addShowChecklistItem(showId) {
 
 window.loadOnerDaily = loadOnerDaily;
 window.renderOnerDaily = renderOnerDaily;
+window.getMediaDedupKey = getMediaDedupKey;
 window.setOnerDailyYear = setOnerDailyYear;
 window.setOnerDailyMonth = setOnerDailyMonth;
 window.handleOnerDailySearchInput = handleOnerDailySearchInput;
