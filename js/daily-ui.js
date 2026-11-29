@@ -1194,6 +1194,11 @@ function checklistCustomItems() {
   return checklistReadJson(SHOW_CHECKLIST_CUSTOM_KEY, {});
 }
 
+function closeShowChecklist() {
+  const modal = document.getElementById('show-checklist-modal');
+  if (modal) modal.remove();
+}
+
 function openShowChecklist(showId, title) {
   const id = String(showId || 'default');
   let modal = document.getElementById('show-checklist-modal');
@@ -1201,16 +1206,23 @@ function openShowChecklist(showId, title) {
     modal = document.createElement('div');
     modal.id = 'show-checklist-modal';
     modal.className = 'fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4';
-    modal.onclick = e => { if (e.target === modal) modal.remove(); };
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.addEventListener('click', e => {
+      if (e.target === modal) closeShowChecklist();
+      if (e.target.closest && e.target.closest('[data-checklist-close]')) closeShowChecklist();
+    });
     document.body.appendChild(modal);
   }
+  modal.hidden = false;
+  modal.style.display = 'flex';
   const custom = checklistCustomItems()[id] || [];
   const items = SHOW_CHECKLIST_DEFAULT.concat(custom);
   const state = checklistReadJson(SHOW_CHECKLIST_STATE_KEY, {})[id] || [];
-  modal.innerHTML = `<div class="chronicle-card rounded-2xl max-w-md w-full max-h-[86vh] overflow-y-auto p-5 space-y-3 bg-white" onclick="event.stopPropagation()">
+  modal.innerHTML = `<div class="chronicle-card rounded-2xl max-w-md w-full max-h-[86vh] overflow-y-auto p-5 space-y-3 bg-white">
     <div class="flex items-center justify-between gap-2">
-      <h3 class="font-bold text-sm text-slate-900">🎒 看演清单 · ${dailyEsc(title || '本场演出')}</h3>
-      <button type="button" class="text-slate-400" onclick="document.getElementById('show-checklist-modal').remove()">✕</button>
+      <h3 class="font-bold text-sm text-slate-900">🎒 观演清单 · ${dailyEsc(title || '本场演出')}</h3>
+      <button type="button" data-checklist-close aria-label="关闭观演清单" class="w-7 h-7 rounded-full text-slate-400 hover:text-slate-800 hover:bg-slate-100">✕</button>
     </div>
     <p class="text-[11px] text-slate-500">勾选状态只保存在本机，按场次分别记忆。</p>
     <div class="space-y-1.5">
@@ -1226,6 +1238,13 @@ function openShowChecklist(showId, title) {
   </div>`;
   modal.dataset.showId = id;
   modal.dataset.showTitle = String(title || '本场演出');
+}
+
+if (!window.__showChecklistEscBound) {
+  window.__showChecklistEscBound = true;
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeShowChecklist();
+  });
 }
 
 function toggleShowChecklistItem(showId, index) {
@@ -1281,3 +1300,4 @@ window.exportOnerlandBackup = exportOnerlandBackup;
 window.openShowChecklist = openShowChecklist;
 window.toggleShowChecklistItem = toggleShowChecklistItem;
 window.addShowChecklistItem = addShowChecklistItem;
+window.closeShowChecklist = closeShowChecklist;

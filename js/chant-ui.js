@@ -46,6 +46,7 @@ const CHANT_LOCAL_KEY = 'onerland_fan_chants_v1';
 const CHANT_ALBUM_TAG_KEY = 'onerland_chant_album_tags_v1';
 const CHANT_ALBUM_TAG_PRESETS = ['过敏', '舞会', '恶浪', '镜象马戏团', 'ONER', '单曲 / 舞台'];
 const CHANT_RATING_KEY = 'onerland_chant_ratings';
+const CHANT_VOTER_HASH_KEY = 'onerland_fanchant_voter_hash_v1';
 const CHANT_CATEGORIES = ['ONER团歌', '岳岳', '木子洋', '灵超'];
 
 // 1～5 星应援难度评价
@@ -129,6 +130,7 @@ let chantRatingStatsPromise = null;
 const chantState = {
   filter: 'all',
   albumFilter: 'all',
+  searchQuery: '',
   activeId: '',
   editorId: null,
   loading: false,
@@ -431,6 +433,7 @@ async function loadChantSongs(force) {
     chantState.loading = false;
     chantState.error = '';
     renderChantPage();
+    loadChantRatingStats(true);
     return getChantSongs();
   }
   chantState.loading = true;
@@ -453,6 +456,7 @@ async function loadChantSongs(force) {
       if (typeof toastError === 'function') toastError(chantState.error, 5200);
     }
     renderChantPage();
+    loadChantRatingStats(true);
     chantOfflineHint();
     return getChantSongs();
   })();
@@ -711,20 +715,46 @@ function chantCommunityStats(songId) {
   return { avg: Math.round(item.avg * 10) / 10, count: item.count };
 }
 
-// 全站匿名聚合：统一走 get_chant_star_stats RPC，不直接读表暴露 visitor_id
+function getChantVoterHash() {
+  try {
+    const saved = String(localStorage.getItem(CHANT_VOTER_HASH_KEY) || '').trim();
+    if (/^[a-f0-9]{32,64}$/i.test(saved)) return saved;
+    let hash = '';
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      hash = Array.from(bytes).map(byte => byte.toString(16).padStart(2, '0')).join('');
+    } else {
+      hash = `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.padEnd(32, '0').slice(0, 32);
+    }
+    localStorage.setItem(CHANT_VOTER_HASH_KEY, hash);
+    return hash;
+  } catch (e) {
+    return `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.padEnd(32, '0').slice(0, 32);
+  }
+}
+
+// 全站匿名聚合：优先读取新表 RPC，旧库未迁移时兼容原 get_chant_star_stats
 async function loadChantRatingStats(force) {
   if (chantRatingStatsPromise && !force) return chantRatingStatsPromise;
   if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL || typeof fetch !== 'function') return null;
   chantRatingStatsPromise = (async () => {
     try {
-      const rows = await chantRpc('get_chant_star_stats', {});
+      let rows = null;
+      try {
+        rows = await chantRpc('get_fanchant_rating_stats', {});
+      } catch (newError) {
+        rows = await chantRpc('get_chant_star_stats', {});
+      }
+      const next = {};
       (Array.isArray(rows) ? rows : []).forEach(row => {
-        const id = String(row && row.chant_id || '');
-        const avg = Number(row && row.avg_rating);
+        const id = String(row && (row.fanchant_id || row.chant_id) || '');
+        const avg = Number(row && (row.avg_score != null ? row.avg_score : row.avg_rating));
         const count = Number(row && row.rating_count);
         if (!id || !count || !isFinite(avg)) return;
-        chantRatingStats[id] = { avg, count };
+        next[id] = { avg, count };
       });
+      chantRatingStats = next;
       renderChantPage();
       return chantRatingStats;
     } catch (e) {
@@ -735,20 +765,44 @@ async function loadChantRatingStats(force) {
   return chantRatingStatsPromise;
 }
 
-// 打分写入：走访客 vote_chant_star RPC，失败明确提示（本机个人评分仍保留）
+// 打分写入：新表 RPC + 本机匿名 voter_hash；旧库未迁移时回退原访客投票
 async function submitChantRatingRemote(songId, stars) {
   if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL || typeof fetch !== 'function') return;
-  if (!chantIsUuid(songId)) return;
-  const visitor = typeof getDeviceId === 'function' ? String(getDeviceId() || '') : '';
+  const id = String(songId || '');
+  const score = Number(stars);
+  if (!id || score < 1 || score > 5) return;
+  const voter = getChantVoterHash();
   try {
-    await chantRpc('vote_chant_star', {
-      p_chant_id: String(songId),
-      p_rating: Number(stars) || 0,
-      p_visitor_id: visitor || 'anonymous'
+    const result = await chantRpc('submit_fanchant_rating', {
+      p_fanchant_id: id,
+      p_voter_hash: voter,
+      p_score: score
     });
-    setTimeout(() => loadChantRatingStats(true), 400);
+    const row = Array.isArray(result) ? result[0] : result;
+    if (row && Number(row.rating_count) > 0 && isFinite(Number(row.avg_score))) {
+      chantRatingStats[id] = { avg: Number(row.avg_score), count: Number(row.rating_count) };
+      renderChantPage();
+    }
+    setTimeout(() => loadChantRatingStats(true), 500);
   } catch (e) {
-    if (typeof toastError === 'function') toastError(`星级云端同步失败：${e && e.message ? e.message : '未知错误'}`, 5200);
+    const code = String(e && e.code || '');
+    const missing = e && (e.status === 404 || code === 'PGRST202' || /function.*not exist|Could not find the function/i.test(String(e.message || '')));
+    if (!missing) {
+      if (typeof toastError === 'function') toastError(`星级云端同步失败：${e && e.message ? e.message : '未知错误'}`, 5200);
+      return;
+    }
+    // 兼容旧库：新 RPC 尚未部署时继续走原访客评分接口
+    try {
+      const visitor = typeof getDeviceId === 'function' ? String(getDeviceId() || '') : '';
+      await chantRpc('vote_chant_star', {
+        p_chant_id: id,
+        p_rating: score,
+        p_visitor_id: visitor || voter
+      });
+      setTimeout(() => loadChantRatingStats(true), 400);
+    } catch (legacyError) {
+      if (typeof toastError === 'function') toastError(`星级云端同步失败：${legacyError && legacyError.message ? legacyError.message : '未知错误'}`, 5200);
+    }
   }
 }
 
@@ -823,6 +877,9 @@ function chantSongCardHtml(song) {
           <span class="chant-song-title">${travelEsc(song.title)}</span>
           <span class="chant-song-meta">${chantAlbumMetaHtml(song)}</span>
           <span class="chant-song-sub">🎯 ${chantCount} 处跟喊点${song.video ? ' · 🎬 官方应援视频' : ''}</span>
+          <span class="chant-song-rating ${stats ? 'is-rated' : ''}">${stats
+            ? `全站难度 ★ ${stats.avg.toFixed(1)}（${stats.count}人评）`
+            : '暂无打分 · 点击评价'}</span>
         </span>
       </button>
       ${badgeText ? `<span class="chant-song-level is-star" title="${travelEsc(badgeTitle)}">${travelEsc(badgeText)}</span>` : ''}
@@ -889,8 +946,14 @@ function renderChantPage() {
   renderChantFilterBar();
 
   const songs = getChantSongs();
+  const query = chantState.searchQuery.trim().toLowerCase();
   const filtered = songs.filter(song => {
     if (chantState.albumFilter !== 'all' && String(song.album || '') !== chantState.albumFilter) return false;
+    if (query) {
+      const lineText = (song.lines || []).map(line => [line.text, line.singer, ...(line.segments || []).map(seg => seg.text)].join(' ')).join(' ');
+      const haystack = [song.title, song.category, song.album, song.content, lineText].join(' ').toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
     if (chantState.filter === 'all') return true;
     const rating = chantEffectiveRating(song);
     if (chantState.filter === 'easy') return rating >= 1 && rating <= 2;
@@ -906,9 +969,27 @@ function renderChantPage() {
   }
   grid.innerHTML = filtered.length
     ? filtered.map(chantSongCardHtml).join('')
-    : `<div class="chant-empty">${songs.length
-      ? '该难度区间下还没有曲目，去详情页给歌曲打个星级吧～'
-      : '应援词库还是空的：管理员解锁后点「+ 新增应援词」录入第一首吧～'}</div>`;
+    : `<div class="chant-empty">${query
+      ? `🔍 没有找到与「${travelEsc(chantState.searchQuery.trim())}」匹配的应援词，换个关键词试试～`
+      : (songs.length
+        ? '该难度区间下还没有曲目，去详情页给歌曲打个星级吧～'
+        : '应援词库还是空的：管理员解锁后点「+ 新增应援词」录入第一首吧～')}</div>`;
+}
+
+function setChantSearchQuery(value) {
+  chantState.searchQuery = String(value || '');
+  const clearBtn = document.getElementById('chant-search-clear');
+  if (clearBtn) clearBtn.classList.toggle('hidden', !chantState.searchQuery.trim());
+  renderChantPage();
+}
+
+function clearChantSearchQuery() {
+  chantState.searchQuery = '';
+  const input = document.getElementById('chant-search-input');
+  if (input) { input.value = ''; input.focus(); }
+  const clearBtn = document.getElementById('chant-search-clear');
+  if (clearBtn) clearBtn.classList.add('hidden');
+  renderChantPage();
 }
 
 function setChantFilter(key) {
@@ -955,8 +1036,8 @@ function chantRatingHintHtml(song) {
 
 function chantCommunityLineHtml(song) {
   const stats = chantCommunityStats(song.id);
-  if (!stats) return '';
-  return `全站综合难度：★ ${stats.avg.toFixed(1)}（${stats.count}人评价）`;
+  if (!stats) return '全站难度：暂无打分 · 点击上方星级评价';
+  return `全站难度：★ ${stats.avg.toFixed(1)}（${stats.count}人评）`;
 }
 
 function chantSegmentHtml(seg) {
@@ -1696,19 +1777,29 @@ function renderChantDetail(song) {
 }
 
 function toggleChantRating(songId, stars) {
-  const next = setChantRating(songId, stars);
-  const song = getChantSong(songId);
+  const id = String(songId || '');
+  const previous = getChantRating(id);
+  const next = setChantRating(id, stars);
+  const song = getChantSong(id);
   if (next) {
+    const stats = chantCommunityStats(id);
+    let count = stats ? stats.count : 0;
+    let sum = stats ? stats.avg * stats.count : 0;
+    if (previous) sum = sum - previous + next;
+    else { sum += next; count += 1; }
+    if (count > 0) chantRatingStats[id] = { avg: sum / count, count };
     if (typeof showToast === 'function') showToast(`已评价：${chantStarText(next)}（${next}星 · ${chantStarDesc(next)}）`);
   } else if (typeof showToast === 'function') {
-    showToast('已取消该曲的难度评价');
+    showToast('已取消本机评价');
   }
-  submitChantRatingRemote(songId, next);
+  if (next) submitChantRatingRemote(id, next);
   if (song) {
     const row = document.getElementById('chant-level-row');
     const hint = document.getElementById('chant-rating-hint');
+    const community = document.getElementById('chant-rating-community');
     if (row) row.innerHTML = chantStarChipsHtml(song);
     if (hint) hint.textContent = chantRatingHintHtml(song);
+    if (community) community.textContent = chantCommunityLineHtml(song);
   }
   renderChantFilterBar();
 }
@@ -3414,6 +3505,8 @@ window.closeChantImageModal = closeChantImageModal;
 window.shareChantImage = shareChantImage;
 window.downloadChantImage = downloadChantImage;
 window.exportChantPdf = exportChantPdf;
+window.setChantSearchQuery = setChantSearchQuery;
+window.clearChantSearchQuery = clearChantSearchQuery;
 window.getChantRatingMap = getChantRatingMap;
 window.getChantRating = getChantRating;
 window.loadChantRatingStats = loadChantRatingStats;

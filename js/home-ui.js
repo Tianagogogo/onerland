@@ -638,8 +638,7 @@ function renderUpcomingMiniTimeline() {
                 ${(isUpcomingShow && !isCanceled)
                   ? `<button type="button" class="plan-chip tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 计划前往' : '🎫 计划前往'}</button>`
                   : ''}
-                <button type="button" onclick="openHomeTimelineDetail(${idx})" class="tour-action-btn tl-detail-btn">📄 详情</button>
-                <button type="button" class="tour-action-btn tl-detail-btn" data-checklist-id="${String(item.cloudId || ('home-' + idx)).replace(/"/g, '&quot;')}" data-checklist-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openShowChecklist(this.dataset.checklistId, this.dataset.checklistTitle)">🎒 看演清单</button>
+                <button type="button" class="tour-action-btn tl-detail-btn" data-checklist-id="${String(item.cloudId || ('home-' + idx)).replace(/"/g, '&quot;')}" data-checklist-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openShowChecklist(this.dataset.checklistId, this.dataset.checklistTitle)">🎒 观演清单</button>
                 ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
               </div>
             </div>
@@ -781,34 +780,6 @@ function handleHomeTimelineCalendarClick(idx) {
 
 function handleHomeTimelineDateClick(idx) {
   return handleHomeTimelineCalendarClick(idx);
-}
-
-// 📄 详情浮窗：集中展示场次信息，并保留「📣 查看应援词」双入口
-function openHomeTimelineDetail(idx) {
-  const rec = homeTimelineRecords[idx];
-  if (!rec) return;
-  const esc = v => String(v == null ? '' : v).replace(/[<>]/g, '');
-  const title = esc(rec.city || rec.title || '');
-  const venue = esc(rec.venue || '');
-  const date = esc(rec.date || '');
-  if (typeof openShowFeatureModal !== 'function') return;
-  closeHomeTimelinePanels();
-  openShowFeatureModal({
-    title: `📄 演出详情${title ? ` · ${title}` : ''}`,
-    sub: [date, venue].filter(Boolean).join(' · '),
-    html: `
-      <div class="feature-text tl-detail-body">
-        <p><strong>🗓️ 演出时间：</strong>${date || '待公布'}${rec.slot ? ` ${esc(rec.slot)}` : ''}</p>
-        <p><strong>📍 演出场馆：</strong>${venue || '待公布'}</p>
-        ${title ? `<p><strong>🎤 演出名称：</strong>${title}</p>` : ''}
-      </div>
-      <div class="tl-detail-actions">
-        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="handleHomeTimelineCalendarClick(${idx})">📅 加入日历提醒</button>
-        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeShowFeatureModal(); openChantDictModal()">📣 查看应援词</button>
-        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeShowFeatureModal(); switchMainTab('shows')">🏛️ 在档案查看完整场次 ↗</button>
-      </div>
-    `
-  });
 }
 
 function handleHomeTimelineAction(action, idx, btn) {

@@ -6892,3 +6892,104 @@ body.feature-modal-open { overflow: hidden; }
     z-index: auto;
   }
 }
+
+/* 📱 顶部功能栏严格限制在屏幕宽度内 */
+@media (max-width: 768px) {
+  header { max-width: 100vw; overflow-x: clip; }
+  header .max-w-5xl {
+    width: 100%;
+    max-width: 100vw;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+  header .max-w-5xl > .flex:last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+    max-width: 100%;
+    margin-left: auto;
+  }
+  header .nav-segment {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  header .nav-pill {
+    height: 27px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+  header #user-auth-btn,
+  header button[onclick="loadTourData(true)"],
+  header button[onclick="loadTourData()"],
+  .nav-guide-btn {
+    padding: 0 8px !important;
+    font-size: 11px !important;
+  }
+}
+
+/* 🔍 应援词顶部实时搜索：银白新拟态 */
+.chant-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  border: 1px solid #dbe3eb;
+  background: linear-gradient(145deg, #ffffff 0%, #f4f7fa 55%, #eaf0f6 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 7px rgba(15, 23, 42, 0.05);
+}
+.chant-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.86);
+  color: #1e293b;
+  font-size: 12px;
+  box-shadow: inset 1px 1px 3px rgba(15, 23, 42, 0.08), inset -1px -1px 2px #ffffff;
+}
+.chant-search-input::placeholder { color: #94a3b8; }
+.chant-search-input:focus {
+  border-color: #b8c4d2;
+  background: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.07), 0 0 0 2px rgba(148, 163, 184, 0.16);
+}
+.chant-search-clear {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: linear-gradient(180deg, #ffffff, #eef3f8);
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chant-search-clear:hover { color: #0f172a; border-color: #94a3b8; }
+
+/* ⭐ 应援词卡片全站难度均分 */
+.chant-song-rating {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.chant-song-rating.is-rated {
+  border-color: #fde68a;
+  background: linear-gradient(180deg, #fffbeb, #fef3c7);
+  color: #92400e;
+}
