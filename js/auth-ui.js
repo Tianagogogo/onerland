@@ -148,6 +148,15 @@ function syncAuthState() {
     const brandModal = document.getElementById('brand-modal');
     if (brandModal && !brandModal.classList.contains('hidden') && typeof renderBrandPage === 'function') renderBrandPage();
   } catch (e) { /* ignore */ }
+  syncContextAdminButtons();
+}
+
+function syncContextAdminButtons() {
+  const unlocked = Boolean(AppState.isAdminPasswordVerified || AppState.isAdmin);
+  document.querySelectorAll('[data-admin-context]').forEach(btn => {
+    btn.classList.toggle('is-unlocked', unlocked);
+    btn.setAttribute('aria-label', `${unlocked ? '打开' : '验证管理员口令后打开'}${btn.textContent.trim()}`);
+  });
 }
 
 function saveGuestNicknameFromModal() {
@@ -166,6 +175,9 @@ function openUserAuthModal() {
   document.getElementById('admin-unlock-modal')?.classList.add('hidden');
   modal.classList.remove('hidden');
 }
+
+let pendingAdminConsoleTarget = '';
+let pendingAdminConsoleOptions = {};
 
 function openAdminUnlockModal() {
   syncAuthState();
@@ -205,7 +217,11 @@ async function verifyAdminPassword() {
     document.getElementById('admin-unlock-modal')?.classList.add('hidden');
     syncAuthState();
     showToast('管理员密码解锁成功');
-    openHiddenAdminDrawer();
+    const target = pendingAdminConsoleTarget;
+    const options = pendingAdminConsoleOptions;
+    pendingAdminConsoleTarget = '';
+    pendingAdminConsoleOptions = {};
+    openAdminConsole(target, options);
   } catch (e) {
     // 校验失败：弹窗保持打开，已输入的密码不丢失
     toastError(`管理员密码验证失败：${e.message}`);
@@ -437,20 +453,62 @@ function handleSecretTitleTap() {
   }
 }
 
-function openHiddenAdminDrawer() {
+function normalizeAdminConsoleTarget(tab) {
+  const key = String(tab || '').trim().toLowerCase();
+  const aliases = {
+    shows: 'shows', show: 'shows', tours: 'shows', tour: 'shows', tickets: 'shows',
+    media: 'media', daily: 'media', videos: 'media',
+    chant: 'chant', chants: 'chant', fanchants: 'chant', fanchant: 'chant',
+    system: 'system', backup: 'system', settings: 'system'
+  };
+  return aliases[key] || '';
+}
+
+function syncDailyAdminImportCategory(options) {
+  const select = document.getElementById('daily-import-category');
+  if (!select) return;
+  let category = String(options && options.category ? options.category : '').trim();
+  if (!category && typeof dailyState !== 'undefined' && typeof ONER_DAILY_CHANNELS !== 'undefined') {
+    const channel = ONER_DAILY_CHANNELS.find(item => item.key === dailyState.channel);
+    if (channel && channel.key !== 'all') category = channel.value;
+  }
+  if (!category) return;
+  const exists = Array.from(select.options).some(option => option.value === category);
+  if (!exists) {
+    const option = document.createElement('option');
+    option.value = category;
+    option.textContent = category;
+    select.appendChild(option);
+  }
+  select.value = category;
+}
+
+function openAdminConsole(targetTab, contextOptions) {
   const modal = document.getElementById('hidden-admin-modal');
   if (!modal) return;
+  const target = normalizeAdminConsoleTarget(targetTab);
+  const options = contextOptions && typeof contextOptions === 'object' ? contextOptions : {};
   syncAuthState();
   if (!canEditContent()) {
+    pendingAdminConsoleTarget = target;
+    pendingAdminConsoleOptions = options;
     openAdminUnlockModal();
     return;
   }
+  document.getElementById('admin-unlock-modal')?.classList.add('hidden');
   modal.classList.remove('hidden');
+  if (target && typeof setAdminConsoleTab === 'function') setAdminConsoleTab(target);
+  else if (typeof restoreAdminConsoleTab === 'function') restoreAdminConsoleTab();
+  if (target === 'media') syncDailyAdminImportCategory(options);
   if (typeof renderAdminTodoQueue === 'function') renderAdminTodoQueue();
   if (typeof renderAdminScheduleThumbs === 'function') renderAdminScheduleThumbs();
   if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI();
   // 打开管理台时自动拉一次待复核票根
   if (typeof loadProofReviewQueue === 'function') loadProofReviewQueue('pending');
+}
+
+function openHiddenAdminDrawer(targetTab, contextOptions) {
+  openAdminConsole(targetTab, contextOptions);
 }
 
 // 启动时恢复登录态

@@ -6828,3 +6828,38 @@ body.feature-modal-open { overflow: hidden; }
   color: #fff;
   box-shadow: 0 2px 8px rgba(15, 23, 42, .22);
 }
+
+/* 🛠️ 各主视图上下文直达管理台 */
+.view-admin-shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 0 1px;
+}
+.view-admin-shortcut-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #dbe3eb;
+  background: linear-gradient(150deg, #ffffff, #f3f6f9);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04), inset 0 1px 0 rgba(255, 255, 255, .9);
+  transition: all .18s ease;
+}
+.view-admin-shortcut-btn:hover {
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+.view-admin-shortcut-btn.is-unlocked {
+  color: #9f1239;
+  border-color: #fecdd3;
+  background: linear-gradient(150deg, #fff7f8, #ffe9ec);
+  box-shadow: 0 2px 8px rgba(159, 18, 57, .1), inset 0 1px 0 rgba(255, 255, 255, .9);
+}

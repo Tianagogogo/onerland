@@ -6,11 +6,11 @@
   <title>ONERLAND · 时光典藏与观演实用工具站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261129_0055" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261129_0105" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261129_0055" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261129_0105" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261129_0055" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261129_0105" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -77,6 +77,7 @@
         <div class="flex items-center justify-between flex-wrap gap-2">
           <h2 class="text-base font-bold text-slate-900">🎫 近期演出与参演指南</h2>
           <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')">🛠️ 管理演出</button>
             <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
             <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
             <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
@@ -111,6 +112,9 @@
     </section>
 
     <section id="view-footprint-page" class="hidden space-y-5">
+      <div class="view-admin-shortcut-row justify-end">
+        <button type="button" class="view-admin-shortcut-btn" data-admin-context="system" onclick="openAdminConsole('system')">🛠️ 系统与备份</button>
+      </div>
       <div id="local-fan-pref-box"></div>
       <div id="footprint-map-box"></div>
       <div id="footprint-notes-box"></div>
@@ -146,7 +150,10 @@
             <h2 class="text-base font-bold text-slate-900">📣 应援词典</h2>
             <span class="text-[11px] text-slate-400">进场前速查 · 应援口令与跟喊节奏</span>
           </div>
-          <span class="text-[11px] text-slate-400">熟练度标记仅保存在本机</span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" class="view-admin-shortcut-btn" data-admin-context="chant" onclick="openAdminConsole('chant')">🛠️ 管理应援词</button>
+            <span class="text-[11px] text-slate-400">熟练度标记仅保存在本机</span>
+          </div>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="saveChantsForOffline()">⚡ 离线保存全部应援词</button>
@@ -162,6 +169,9 @@
     </section>
 
     <section id="view-daily-page" class="hidden space-y-5">
+      <div class="view-admin-shortcut-row justify-end">
+        <button type="button" class="view-admin-shortcut-btn" data-admin-context="media" onclick="openAdminConsole('media')">🛠️ 管理物料</button>
+      </div>
       <div id="oner-daily-root"></div>
     </section>
     </div>
@@ -663,25 +673,25 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261129_0055"></script>
-  <script src="./js/poster-local.js?v=20261129_0055"></script>
-  <script src="./js/store.js?v=20261129_0055"></script>
-  <script src="./js/home-ui.js?v=20261129_0055"></script>
-  <script src="./js/shows-ui.js?v=20261129_0055"></script>
-  <script src="./js/daily-ui.js?v=20261129_0055"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261129_0055"></script>
-  <script src="./js/parser.js?v=20261129_0055"></script>
-  <script src="./js/china-map-data.js?v=20261129_0055"></script>
-  <script src="./js/footprint-ui.js?v=20261129_0055"></script>
-  <script src="./js/admin-ui.js?v=20261129_0055"></script>
-  <script src="./js/auth-ui.js?v=20261129_0055"></script>
-  <script src="./js/travel-helper.js?v=20261129_0055"></script>
-  <script src="./js/chant-ui.js?v=20261129_0055"></script>
-  <script src="./js/brand-ui.js?v=20261129_0055"></script>
-  <script src="./js/fandom-sync.js?v=20261129_0055"></script>
-  <script src="./js/feedback-ui.js?v=20261129_0055"></script>
-  <script src="./js/install-hint.js?v=20261129_0055"></script>
-  <script src="./js/onboarding-ui.js?v=20261129_0055"></script>
+  <script src="./js/config.js?v=20261129_0105"></script>
+  <script src="./js/poster-local.js?v=20261129_0105"></script>
+  <script src="./js/store.js?v=20261129_0105"></script>
+  <script src="./js/home-ui.js?v=20261129_0105"></script>
+  <script src="./js/shows-ui.js?v=20261129_0105"></script>
+  <script src="./js/daily-ui.js?v=20261129_0105"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261129_0105"></script>
+  <script src="./js/parser.js?v=20261129_0105"></script>
+  <script src="./js/china-map-data.js?v=20261129_0105"></script>
+  <script src="./js/footprint-ui.js?v=20261129_0105"></script>
+  <script src="./js/admin-ui.js?v=20261129_0105"></script>
+  <script src="./js/auth-ui.js?v=20261129_0105"></script>
+  <script src="./js/travel-helper.js?v=20261129_0105"></script>
+  <script src="./js/chant-ui.js?v=20261129_0105"></script>
+  <script src="./js/brand-ui.js?v=20261129_0105"></script>
+  <script src="./js/fandom-sync.js?v=20261129_0105"></script>
+  <script src="./js/feedback-ui.js?v=20261129_0105"></script>
+  <script src="./js/install-hint.js?v=20261129_0105"></script>
+  <script src="./js/onboarding-ui.js?v=20261129_0105"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）
