@@ -7891,6 +7891,9 @@ body.feature-modal-open { overflow: hidden; }
     width: 100% !important;
     margin-top: 6px !important;
   }
+  #home-upcoming-timeline .card-venue-actions--mobile .tl-plan-action {
+    display: inline-flex !important;
+  }
   .card-venue-actions--mobile .plan-chip,
   .card-venue-actions--mobile .tour-action-btn {
     width: auto !important;
@@ -7912,15 +7915,39 @@ body.feature-modal-open { overflow: hidden; }
   .card-venue-meta-main .showtime-meta-row {
     margin-top: 6px !important;
   }
+  #home-upcoming-timeline > .timeline-card,
+  .timeline-card,
+  .show-card,
+  .archive-strip {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  #home-upcoming-timeline .timeline-card-main,
+  #home-upcoming-timeline .timeline-card-body,
+  .show-card > .flex,
+  .show-card .show-card-body,
+  .archive-strip .archive-strip-body {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding-bottom: 0 !important;
+  }
+  #home-upcoming-timeline .timeline-card .tl-quick-bar,
+  .show-card .tour-actions-row {
+    margin: 10px 0 !important;
+    padding: 10px 0 0 !important;
+  }
   #home-upcoming-timeline .timeline-card .poster-square-box,
   .show-card .poster-square-box {
-    width: 112px !important;
-    min-width: 112px !important;
-    max-width: 112px !important;
-    height: 156px !important;
+    width: 110px !important;
+    min-width: 110px !important;
+    max-width: 110px !important;
+    height: 150px !important;
     aspect-ratio: auto !important;
-    flex: 0 0 112px !important;
+    flex: 0 0 110px !important;
     border-radius: 10px !important;
+    object-fit: cover !important;
   }
   #home-upcoming-timeline .timeline-card .poster-square-box img,
   .show-card .poster-square-box img {
