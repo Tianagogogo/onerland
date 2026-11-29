@@ -651,7 +651,7 @@ async function submitAdminQuickPost() {
 
     // 保存成功 → 收起弹窗；单场编辑直接原地更新内存与列表，绝不整页重载
     resetAdminForm();
-    closeModalWithToast('hidden-admin-modal', '✅ 已保存');
+    closeModalWithToast('hidden-admin-modal', '已保存');
     if (savedIsPatch && savedPatch && typeof applyAdminShowRowPatch === 'function') {
       applyAdminShowRowPatch(editingId, savedPatch);
       if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();

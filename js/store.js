@@ -15,7 +15,7 @@ function ensureToastHost() {
 
 // type: success | error | info
 function showToast(message, type = 'success', duration = 2400) {
-  const text = String(message == null ? '' : message).replace(/\s*\n+\s*/g, ' · ').trim();
+  const text = String(message == null ? '' : message).replace(/^[✅✔☑️✓\s]+/, '').replace(/\s*\n+\s*/g, ' · ').trim();
   if (!text) return;
   const host = ensureToastHost();
   host.innerHTML = '';
