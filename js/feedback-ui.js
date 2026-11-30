@@ -51,10 +51,14 @@ const MOKUGYO_EGG_GUIDE = (() => {
     .filter(egg => egg.kind !== 'combo')
     .map(egg => `${egg.count}（${egg.label || egg.date}）`)
     .join('、');
+  const quoteText = eggs
+    .filter(egg => Array.isArray(egg.quotes) && egg.quotes.length)
+    .map(egg => `${egg.count}「${egg.label || egg.date}」${egg.quotes.length} 句`)
+    .join('、');
   const baselineText = baselines
     .map(item => `${item.monthDay} ${item.title}`)
     .join(' / ');
-  return { comboText, anniversaryText, baselineText, count: eggs.length };
+  return { comboText, anniversaryText, quoteText, baselineText, count: eggs.length };
 })();
 
 // ❓ 使用帮助配置：按「首页 / 档案 / 足迹 / 卡册与账本 / 安装 / 身份与隐私」板块组织，日后增删改只改这里
@@ -116,7 +120,7 @@ const HELP_GUIDE_ITEMS = [
     points: [
       { t: '👆 敲击与长按设置', d: '电脑端可直接点击右下角木鱼或右上角齿轮调整音效、文案与自动敲击；手机端齿轮已隐藏以减少误触，长按木鱼约半秒即可打开设置弹窗，短按仍只记录一次敲击。' },
       { t: '🖐 拖动与隐藏唤回', d: '按住木鱼拖动即可在屏幕内挪到顺手的位置，松手后会自动吸附在屏幕范围内并记住位置，下次打开仍在原处；拖动不会误触发敲击。想暂时收起木鱼时，点悬浮木鱼左上角「–」小按钮（贴边折叠），或在设置弹窗里点「🙈 隐藏悬浮木鱼」，左下角会出现「🐟 木鱼」小胶囊，点一下即可一键恢复展开。' },
-      { t: '🥚 连击彩蛋：常规节点 + 内置纪念日', d: `连续敲击（两次间隔 ≤1.2 秒）才累计连击：${MOKUGYO_EGG_GUIDE.comboText || '10 / 52 / 99 / 108 次'} 为常规节点；项目内置纪念日与成员生日会自动换算成连击数字——${MOKUGYO_EGG_GUIDE.anniversaryText || '由内置日期库自动生成'}，敲到对应次数会带出该纪念日真实名称，触发专属飘字（如「连击×830 · ONER出道纪念日快乐 · 抢票必中」）与应援色光效。数字与名称全部来自 js/store.js 的内置日期基准库（${MOKUGYO_EGG_GUIDE.baselineText || '08-27 万能人 / 08-30 ONER出道纪念日 / 07-11 岳岳 / 04-21 木子洋 / 01-09 灵超'}），改日期即改彩蛋，规则表由 js/woodfish-ui.js 的 MOKUGYO_COMBO_NODES 与内置日期合并生成；「⚡ 自动连敲」不计入连击，避免刷屏。` }
+      { t: '🥚 连击彩蛋：常规节点 + 纪念日语录池', d: `连续敲击（两次间隔 ≤1.2 秒）才累计连击：${MOKUGYO_EGG_GUIDE.comboText || '10 / 52 / 99 / 108 次'} 为常规节点；项目内置纪念日与成员生日会自动换算成连击数字——${MOKUGYO_EGG_GUIDE.anniversaryText || '由内置日期库自动生成'}。其中 109 灵超生日、421 木子洋生日、711 岳岳生日、830 ONER 出道纪念日各配专属多句语录池（${MOKUGYO_EGG_GUIDE.quoteText || '109 / 421 / 711 / 830'}），每次敲到对应次数都会随机抽一句展示，并联动该成员 / 组合应援色光效与飘字，同一数字每次可能不同；其余内置日期仍按原规则生成彩蛋。数字与名称来自 js/store.js 的内置日期基准库（${MOKUGYO_EGG_GUIDE.baselineText || '08-27 万能人 / 08-30 ONER出道纪念日 / 07-11 岳岳 / 04-21 木子洋 / 01-09 灵超'}），规则表由 js/woodfish-ui.js 的 MOKUGYO_COMBO_NODES、MOKUGYO_EASTER_EGGS 与语录池合并生成；「⚡ 自动连敲」不计入连击，避免刷屏。` }
     ]
   },
   {

@@ -8,6 +8,7 @@
   const WATCH_KEY = 'onerland_oner_daily_watch_v1';
   const WOODFISH_KEY = 'onerland_woodfish_count_v1';
   const NOTE_KEY = 'onerland_postcard_notes_v1';
+  const ANNV_QUOTE_KEY = 'onerland_postcard_anniversary_quotes_v1';
   const CAPSULE_KEY = 'onerland_time_capsules_v1';
 
   const MODAL = () => document.getElementById('postcard-modal');
@@ -35,6 +36,7 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 隐私模式忽略 */ }
   }
   function readNotes() { return readJson(NOTE_KEY, {}); }
+  function readQuoteSelections() { return readJson(ANNV_QUOTE_KEY, {}); }
   function readCapsules() {
     const value = readJson(CAPSULE_KEY, []);
     return Array.isArray(value) ? value : [];
@@ -241,6 +243,55 @@
     } catch (e) { /* ignore */ }
     return [];
   }
+
+  // 与电子木鱼共用同一份纪念日语录池，避免两处文案各自维护
+  function anniversaryQuotePools() {
+    try {
+      const pools = window.ONER_ANNIVERSARY_QUOTE_POOLS;
+      return pools && typeof pools === 'object' ? pools : {};
+    } catch (e) { return {}; }
+  }
+  function monthDayToCount(monthDay) {
+    const m = String(monthDay || '').match(/^(\d{1,2})-(\d{1,2})$/);
+    return m ? Number(m[1]) * 100 + Number(m[2]) : 0;
+  }
+  function poolForTheme(theme) {
+    if (!theme || !theme.anniversary) return null;
+    const key = String(monthDayToCount(theme.anniversary.monthDay) || theme.anniversary.count || '');
+    const pool = anniversaryQuotePools()[key];
+    return pool && Array.isArray(pool.quotes) && pool.quotes.length
+      ? { ...pool, key }
+      : null;
+  }
+  function quoteIndexFor(period, pool) {
+    if (!pool || !pool.quotes.length) return -1;
+    const all = readQuoteSelections();
+    const saved = all[period.key];
+    if (saved && String(saved.poolKey) === String(pool.key)
+      && Number.isInteger(saved.index) && saved.index >= 0 && saved.index < pool.quotes.length) {
+      return saved.index;
+    }
+    const index = Math.floor(Math.random() * pool.quotes.length);
+    all[period.key] = { poolKey: pool.key, index };
+    writeJson(ANNV_QUOTE_KEY, all);
+    return index;
+  }
+  function postcardNoteInfo(period, theme) {
+    const pool = poolForTheme(theme);
+    const manual = String((readNotes() || {})[period.key] || '').trim();
+    if (manual) {
+      return { text: manual, label: '✍️ 手写追星寄语', isDefault: false, pool };
+    }
+    if (!pool) return { text: '', label: '', isDefault: false, pool: null };
+    const index = quoteIndexFor(period, pool);
+    return {
+      text: pool.quotes[index],
+      label: `🎐 ${theme.anniversary.label}随机寄语（可编辑）`,
+      isDefault: true,
+      pool
+    };
+  }
+
   function postcardTheme(period) {
     const base = fanColor();
     const startYear = Number(String(period.start || '').slice(0, 4));
@@ -259,6 +310,8 @@
           isBirthday,
           label: isBirthday ? `${item.title}生日` : String(item.title || '纪念日'),
           date,
+          monthDay: String(item.monthDay || ''),
+          count: monthDayToCount(item.monthDay),
           color: isBirthday ? memberColor(item.title) : memberColor('ONER')
         });
         break;
@@ -276,6 +329,7 @@
     return {
       color: hit ? hit.color : base,
       anniversary: hit,
+      quotePool: poolForTheme({ anniversary: hit }),
       stamp: hit ? `${period.stamp || period.key} · ${hit.label}` : (period.stamp || period.key)
     };
   }
@@ -345,12 +399,12 @@
   function cardHtml(period, stats) {
     const theme = postcardTheme(period);
     const dist = stats.distribution || {};
-    const noteText = String(readNotes()[period.key] || '').trim();
+    const noteInfo = postcardNoteInfo(period, theme);
     const anniversaryHtml = theme.anniversary
       ? `<div class="postcard-anniversary-stamp">🎉 ${esc(theme.anniversary.label)}限定邮戳 · ${esc(theme.anniversary.date)}</div>`
       : '';
-    const noteHtml = noteText
-      ? `<div class="postcard-note"><div class="postcard-note-label">✍️ 手写追星寄语</div><div class="postcard-note-text">${esc(noteText)}</div></div>`
+    const noteHtml = noteInfo.text
+      ? `<div class="postcard-note${noteInfo.isDefault ? ' is-pool' : ''}"><div class="postcard-note-label">${esc(noteInfo.label)}</div><div class="postcard-note-text">${esc(noteInfo.text)}</div></div>`
       : '';
     return `<div class="postcard-paper${theme.anniversary ? ' is-anniversary' : ''}" style="--postcard-accent:${esc(theme.color)}">
       <div class="postcard-paper-top">
@@ -392,12 +446,17 @@
     let detail = '';
     const selected = periods.find(p => p.key === state.key);
     if (selected) {
-      const currentNote = String(readNotes()[selected.key] || '');
+      const selectedTheme = postcardTheme(selected);
+      const selectedNote = postcardNoteInfo(selected, selectedTheme).text;
+      const canSwitchQuote = Boolean(selectedTheme.quotePool);
       detail = `${cardHtml(selected, collectStats(selected))}
         <div class="postcard-note-editor">
-          <label for="postcard-note-input">✍️ 写下本周期追星寄语</label>
-          <textarea id="postcard-note-input" rows="3" maxlength="300" placeholder="写给这一程的自己：想记住的舞台、灯海与心动…" oninput="savePostcardNote(this.value)">${esc(currentNote)}</textarea>
-          <span class="postcard-note-hint">输入即自动保存到本机 · 会一并写入导出的明信片长图</span>
+          <div class="postcard-note-editor-head">
+            <label for="postcard-note-input">✍️ 写下本周期追星寄语</label>
+            ${canSwitchQuote ? `<button type="button" class="postcard-quote-btn" onclick="switchPostcardQuote()">🔄 换一句</button>` : ''}
+          </div>
+          <textarea id="postcard-note-input" rows="3" maxlength="300" placeholder="写给这一程的自己：想记住的舞台、灯海与心动…" oninput="savePostcardNote(this.value)">${esc(selectedNote)}</textarea>
+          <span class="postcard-note-hint">${canSwitchQuote ? '纪念日周期默认展示语录池随机一句；输入即改为你的手写寄语，点「换一句」在同池切换。' : '输入即自动保存到本机 · 会一并写入导出的明信片长图'}</span>
         </div>
         <div class="postcard-detail-actions">
           <button type="button" class="tour-action-btn" onclick="togglePostcardAmounts()">${state.hideAmounts ? '👁️ 显示金额' : '🙈 隐藏金额'}</button>
@@ -419,7 +478,47 @@
       <div class="postcard-mailbox-layout"><div class="postcard-list">${list}</div><div class="postcard-detail">${detail}</div></div>`;
   }
 
-  // ================= ✍️ 手写追星寄语 =================
+  // ================= ✍️ 手写追星寄语 + 🎐 纪念日语录 =================
+  function updatePostcardNotePreview(period, manualValue) {
+    const detail = document.querySelector('.postcard-detail');
+    if (!detail) return null;
+    const theme = postcardTheme(period);
+    const pool = poolForTheme(theme);
+    const manual = String(manualValue || '').trim();
+    let info;
+    if (manual) {
+      info = { text: manual, label: '✍️ 手写追星寄语', isDefault: false };
+    } else if (pool) {
+      const index = quoteIndexFor(period, pool);
+      info = {
+        text: pool.quotes[index],
+        label: `🎐 ${theme.anniversary.label}随机寄语（可编辑）`,
+        isDefault: true
+      };
+    } else {
+      info = { text: '', label: '', isDefault: false };
+    }
+    let note = detail.querySelector('.postcard-note');
+    if (!info.text) {
+      if (note) note.remove();
+      return info;
+    }
+    if (!note) {
+      note = document.createElement('div');
+      note.className = 'postcard-note';
+      note.innerHTML = '<div class="postcard-note-label"></div><div class="postcard-note-text"></div>';
+      const stats = detail.querySelector('.postcard-stat-grid');
+      if (stats) stats.parentNode.insertBefore(note, stats);
+      else detail.insertBefore(note, detail.firstChild);
+    }
+    note.classList.toggle('is-pool', Boolean(info.isDefault));
+    const labelNode = note.querySelector('.postcard-note-label');
+    const textNode = note.querySelector('.postcard-note-text');
+    if (labelNode) labelNode.textContent = info.label;
+    if (textNode) textNode.textContent = info.text;
+    return info;
+  }
+
   function savePostcardNote(text) {
     const period = currentPeriods(state.tab, 12).find(p => p.key === state.key);
     if (!period) return;
@@ -429,22 +528,30 @@
     else delete notes[period.key];
     writeJson(NOTE_KEY, notes);
     // 实时更新卡片上的信笺区，不重绘整个弹窗（避免输入框失焦）
-    const detail = document.querySelector('.postcard-detail');
-    if (!detail) return;
-    let note = detail.querySelector('.postcard-note');
-    if (!value.trim()) {
-      if (note) note.remove();
-      return;
+    const info = updatePostcardNotePreview(period, value);
+    if (!value.trim() && info && info.isDefault) {
+      const input = document.getElementById('postcard-note-input');
+      if (input) input.value = info.text;
     }
-    if (!note) {
-      note = document.createElement('div');
-      note.className = 'postcard-note';
-      note.innerHTML = '<div class="postcard-note-label">✍️ 手写追星寄语</div><div class="postcard-note-text"></div>';
-      const stats = detail.querySelector('.postcard-stat-grid');
-      if (stats) stats.parentNode.insertBefore(note, stats);
-    }
-    const textNode = note.querySelector('.postcard-note-text');
-    if (textNode) textNode.textContent = value;
+  }
+
+  function switchPostcardQuote() {
+    const period = currentPeriods(state.tab, 12).find(p => p.key === state.key);
+    if (!period) return;
+    const pool = poolForTheme(postcardTheme(period));
+    if (!pool) return;
+    const current = quoteIndexFor(period, pool);
+    const index = (current + 1) % pool.quotes.length;
+    const all = readQuoteSelections();
+    all[period.key] = { poolKey: pool.key, index };
+    writeJson(ANNV_QUOTE_KEY, all);
+    // 切换语录即回到默认寄语；用户再次输入仍可覆盖成本机手写版本
+    const notes = readNotes();
+    delete notes[period.key];
+    writeJson(NOTE_KEY, notes);
+    const input = document.getElementById('postcard-note-input');
+    if (input) input.value = pool.quotes[index];
+    updatePostcardNotePreview(period, '');
   }
 
   // ================= 📮 写给未来自己的时光信 =================
@@ -655,11 +762,16 @@
     if (!wrap || !host) return;
     const stats = collectStats(period);
     const theme = postcardTheme(period);
+    const noteInfo = postcardNoteInfo(period, theme);
+    const quoteHtml = noteInfo.isDefault
+      ? `<p class="postcard-reminder-quote">“${esc(noteInfo.text)}”</p>`
+      : '';
     host.innerHTML = `<div class="postcard-reminder-card${theme.anniversary ? ' is-anniversary' : ''}" style="--postcard-accent:${esc(theme.color)}">
       <div class="postcard-reminder-seal">✦</div>
       <div class="postcard-reminder-kicker">✉️ 新明信片送达 · ${esc(theme.stamp)}</div>
       <h4>${esc(titleFor(stats, period.type))}</h4>
       <p>${esc(messageFor(stats, period.type))}</p>
+      ${quoteHtml}
       <div class="postcard-reminder-actions">
         <button type="button" class="tour-action-btn" onclick="closePostcardReminder()">稍后再拆</button>
         <button type="button" class="tour-action-btn" onclick="openPostcardFromReminder('${esc(period.type)}','${esc(period.key)}')">拆开看看 →</button>
@@ -799,14 +911,16 @@
     ctx.font = '25px -apple-system, BlinkMacSystemFont, sans-serif';
     wrapText(ctx, messageFor(stats, period.type), 112, 490, W - 224, 42, 3);
 
-    const note = String(readNotes()[period.key] || '').trim();
-    if (note) {
+    const noteInfo = postcardNoteInfo(period, theme);
+    if (noteInfo.text) {
       ctx.fillStyle = color;
       ctx.font = 'bold 19px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('✍️ 手写追星寄语', 112, 606);
+      ctx.fillText(noteInfo.label, 112, 606);
       ctx.fillStyle = '#475569';
-      ctx.font = 'italic 22px -apple-system, BlinkMacSystemFont, sans-serif';
-      wrapText(ctx, note, 112, 640, W - 224, 34, 2);
+      ctx.font = noteInfo.isDefault
+        ? 'italic 20px -apple-system, BlinkMacSystemFont, sans-serif'
+        : 'italic 22px -apple-system, BlinkMacSystemFont, sans-serif';
+      wrapText(ctx, noteInfo.text, 112, noteInfo.isDefault ? 634 : 640, W - 224, noteInfo.isDefault ? 30 : 34, noteInfo.isDefault ? 3 : 2);
     }
 
     const rows = [
@@ -948,12 +1062,12 @@
       subtitle: '定期派件 · 手写寄语 · 给未来自己的时光信',
       keywords: ['明信片', '信箱', '周报', '月报', '年报', '邮戳', '火漆', '长图', '隐藏金额', '立即预览', '纪念日', '应援色', '寄语', '时光信', '慢递', '拆封'],
       points: [
-        { t: '✍️ 手写追星寄语', d: '每张明信片下方都有「✍️ 写下本周期追星寄语」输入框，输入即自动存到本机并实时渲染在信笺区；导出的 3:4 长图会一并带上你的手写寄语、邮戳与粉籍 / 纪念日火漆印章。' },
+        { t: '✍️ 手写追星寄语 / 🎐 纪念日语录', d: '每张明信片下方都有「✍️ 写下本周期追星寄语」输入框，输入即自动存到本机并实时渲染在信笺区；若统计周期命中 01-09 灵超、04-21 木子洋、07-11 岳岳或 08-30 ONER 出道纪念日，信笺区会先从对应语录池随机抽一句展示，输入框可直接改成你的手写版本，点「🔄 换一句」则在同一池中切换下一句。导出的 3:4 长图会一并带上当前寄语、邮戳与粉籍 / 纪念日火漆印章。' },
         { t: '📮 给未来自己的时光信', d: '信箱切到「📮 时光信」页写标题、正文并选解锁日期：可一键选下一场待开演演出、内置纪念日 / 成员生日，或自定义未来日期。投递后未到期的信是火漆封印状态，只显示写信日、解锁日与倒计时，正文不可偷看；到期自动标「✨ 可拆封」，打开网站时弹未读提醒，拆封后展现全文并可保存长图。' },
         { t: '✉️ 自动派件与未读提醒', d: '周报在每周日 20:00 起（或下周首次打开页面时）派件，月报在每月 1 日首次打开时派上月，年报从 12 月 31 日起或次年 1 月首次打开时派发。到点后会显示带红点的「✉️ 明信片」入口并弹出一次拆信浮窗，关闭即标记本期已提醒，不重复打扰。' },
         { t: '👁️ 立即预览当期', d: '信箱顶部点「👁️ 立即预览当期明信片」即可不等待派件时间，实时查看本周 / 本月 / 年度明信片；年报预览可右侧选年份。预览可直接导出长图，不会写入派件与已签收记录。' },
         { t: '📬 信箱与隐私', d: '「🎫 足迹」页顶部或首页右上角的「✉️ 追星明信片」都可打开信箱，切换周报 / 月报 / 年报查看当期与历史明信片；周期花销可点「🙈 隐藏金额」切换为圆点，设置只存本机。' },
-        { t: '🎨 配色与内置纪念日', d: '常规明信片的火漆印章、邮戳与高光点缀跟随本地粉籍应援色（团粉默认全员心跳红，唯粉 / CP 取对应成员色）；若统计周期包含项目内置纪念日或成员生日（以首页时光提醒的内置日期库为准），则该张明信片自动切换为对应成员 / 组合应援色，并加盖「XX 限定邮戳」。颜色与日期都读项目配置，不在明信片里另写一份。' },
+        { t: '🎨 配色与内置纪念日', d: '常规明信片的火漆印章、邮戳与边框光晕跟随本地粉籍应援色（团粉默认全员心跳红，唯粉 / CP 取对应成员色）；若统计周期包含 01-09、04-21、07-11 或 08-30（以首页时光提醒的内置日期库为准），则该张明信片自动切换为对应成员 / ONER 组合应援色，并加盖「XX 限定邮戳」、从对应数字语录池随机展示一句。颜色与日期都读项目配置，语录池与电子木鱼共用同一份，不在明信片里另写一份。' },
         { t: '🖼️ 明信片内容与长图', d: '冷白银灰微拟态纸张，右上角带 ONERLAND POST 邮戳；自动汇总该周期足迹场次与城市、巡演/音乐节/周年派对分布、新增小卡与花销、物料观看条数、电子木鱼累计功德，并生成专属称号与寄语。点「⬇️ 保存明信片长图」在本机生成 3:4 高清竖版 PNG，不上传服务器。' }
       ]
     });
@@ -973,6 +1087,7 @@
   window.closePostcardReminder = closePostcardReminder;
   window.openPostcardFromReminder = openPostcardFromReminder;
   window.savePostcardNote = savePostcardNote;
+  window.switchPostcardQuote = switchPostcardQuote;
   window.setCapsuleQuickDate = setCapsuleQuickDate;
   window.submitTimeCapsule = submitTimeCapsule;
   window.openTimeCapsule = openTimeCapsule;

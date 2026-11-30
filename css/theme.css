@@ -15451,10 +15451,14 @@ footer.site-footer {
   font-size: 17px;
   font-weight: 900;
   letter-spacing: 0.02em;
+  max-width: min(72vw, 330px);
+  white-space: normal;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
   text-shadow: 0 1px 0 #fff, 0 0 14px var(--woodfish-egg-glow, rgba(148, 163, 184, 0.55)), 0 4px 14px rgba(15, 23, 42, 0.18);
   animation-duration: 1.45s;
 }
-.woodfish-fab-float.is-egg { font-size: 14px; }
+.woodfish-fab-float.is-egg { font-size: 14px; max-width: min(60vw, 250px); }
 .woodfish-float.is-glow-gold,
 .woodfish-fab-float.is-glow-gold { color: #B7791F; }
 .woodfish-float.is-glow-silver,
@@ -15468,17 +15472,18 @@ footer.site-footer {
   bottom: 12px;
   transform: translateX(-50%);
   z-index: 9;
-  max-width: 90%;
-  padding: 7px 14px;
-  border-radius: 999px;
+  max-width: calc(100% - 28px);
+  padding: 8px 14px;
+  border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.9);
   background: rgba(255, 255, 255, 0.95);
   color: var(--woodfish-egg-glow, #475569);
   font-size: 11.5px;
   font-weight: 800;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.5;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14), inset 0 1px 0 #fff;
   animation: woodfish-egg-toast 2.3s ease forwards;
   pointer-events: none;
@@ -15492,6 +15497,19 @@ footer.site-footer {
   12% { opacity: 1; transform: translate(-50%, 0) scale(1); }
   82% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -6px) scale(0.98); }
+}
+.woodfish-egg-hint {
+  margin: 9px auto 0;
+  max-width: 94%;
+  padding: 6px 11px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(226, 232, 240, 0.55);
+  color: #64748b;
+  font-size: 10.5px;
+  line-height: 1.6;
+  text-align: center;
+  box-shadow: inset 0 1px 0 #fff;
 }
 
 /* ================= 🎫 开票明细：右侧信息容器与每一行都不得横向出框 ================= */
@@ -15842,6 +15860,13 @@ footer.site-footer {
 .postcard-reminder-kicker { font-size: 10.5px; letter-spacing: 0.08em; color: #64748b; font-weight: 700; }
 .postcard-reminder-card h4 { margin: 10px 60px 8px 0; font-size: 19px; color: #0f172a; }
 .postcard-reminder-card p { margin: 0; font-size: 12px; line-height: 1.8; color: #475569; }
+.postcard-reminder-quote {
+  margin: 8px 0 0 !important;
+  color: var(--postcard-accent, #DD0514) !important;
+  font-size: 11.5px !important;
+  font-style: italic;
+  line-height: 1.65 !important;
+}
 .postcard-reminder-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
 @media (max-width: 640px) {
@@ -15962,6 +15987,27 @@ footer.site-footer {
   border: 1px solid rgba(148, 163, 184, 0.35);
 }
 .postcard-note-editor label { display: block; font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 6px; }
+.postcard-note.is-pool {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--postcard-accent, #DD0514) 9%, #fff), rgba(241, 245, 249, 0.78));
+}
+.postcard-note-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.postcard-note-editor-head label { margin-bottom: 6px; }
+.postcard-quote-btn {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--postcard-accent, #DD0514) 36%, #cbd5e1);
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--postcard-accent, #DD0514);
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(100, 116, 139, 0.12);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.postcard-quote-btn:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgba(100, 116, 139, 0.18); }
+.postcard-quote-btn:active { transform: translateY(0); }
 .postcard-note-editor textarea,
 .postcard-input {
   width: 100%;

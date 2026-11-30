@@ -23,47 +23,136 @@
   ];
   const MOKUGYO_TEAM_COLOR = '#DD0514';
 
-  // 内置纪念日 → MMDD 整数（如 08-30 → 830）：直接读项目基准库，不在这里另写一份日期
-  function builtinAnniversaryEggs() {
-    let list = [];
+  // ================= 🥚 纪念日专属多句语录池（MOKUGYO_EASTER_EGGS 的随机文案来源） =================
+  // key 为 MMDD 去掉前导零后的整数：109 / 421 / 711 / 830；同一数字每次触发随机抽一句。
+  const MOKUGYO_ANNIVERSARY_QUOTE_POOLS = {
+    '109': {
+      count: 109,
+      date: '01-09',
+      label: '灵超生日',
+      member: '灵超',
+      quotes: [
+        '缘：我却遇见你',
+        '你是那颗飞向自己的星',
+        '命运会推着我们抵达',
+        '今天是昨天的未来未来我们一直在一起'
+      ]
+    },
+    '421': {
+      count: 421,
+      date: '04-21',
+      label: '木子洋生日',
+      member: '木子洋',
+      quotes: [
+        '让晚风带走所有坏情绪让我带走你',
+        '你永远自由我永远在',
+        '在海边带你看最美的日落，记住这一天',
+        '想你和我一起翻山越岭感受每一步的风去看每一步的景我是说和我一起'
+      ]
+    },
+    '711': {
+      count: 711,
+      date: '07-11',
+      label: '岳岳生日',
+      member: '岳岳',
+      quotes: [
+        'Be with you.',
+        '不必回头我为你亮着',
+        'Stay with me.',
+        '美丽的世界拥有美丽的你美丽的你值得美丽的世界'
+      ]
+    },
+    '830': {
+      count: 830,
+      date: '08-30',
+      label: 'ONER 出道纪念日',
+      member: 'ONER',
+      quotes: [
+        '谢谢你曾为我停留',
+        '万能奥义是所有人心在一起',
+        '我们的目标是...'
+      ]
+    }
+  };
+  window.ONER_ANNIVERSARY_QUOTE_POOLS = MOKUGYO_ANNIVERSARY_QUOTE_POOLS;
+
+  function memberEggColor(member) {
+    try {
+      if (member && typeof window.getMemberHex === 'function') {
+        return window.getMemberHex(member) || MOKUGYO_TEAM_COLOR;
+      }
+    } catch (e) { /* 取色失败回落到团红 */ }
+    return MOKUGYO_TEAM_COLOR;
+  }
+
+  function builtinBaselineList() {
     try {
       if (typeof window.getBuiltinDateBaselines === 'function') {
-        list = window.getBuiltinDateBaselines() || [];
+        return window.getBuiltinDateBaselines() || [];
       }
-    } catch (e) {
-      list = [];
-    }
+    } catch (e) { /* ignore */ }
+    return [];
+  }
+
+  function monthDayToCount(monthDay) {
+    const m = String(monthDay || '').match(/^(\d{1,2})-(\d{1,2})$/);
+    return m ? Number(m[1]) * 100 + Number(m[2]) : 0;
+  }
+
+  // 内置纪念日 → MMDD 整数（如 08-30 → 830）：直接读项目基准库，不在这里另写一份日期
+  function builtinAnniversaryEggs() {
     const eggs = [];
-    (Array.isArray(list) ? list : []).forEach(item => {
+    (Array.isArray(builtinBaselineList()) ? builtinBaselineList() : []).forEach(item => {
       const monthDay = String(item && item.monthDay || '').trim();
-      const m = monthDay.match(/^(\d{1,2})-(\d{1,2})$/);
-      if (!m) return;
-      const count = Number(m[1]) * 100 + Number(m[2]);
+      const count = monthDayToCount(monthDay);
       if (!count) return;
       const isBirthday = item.kind === 'birthday';
       const label = isBirthday ? `${item.title}生日` : String(item.title || '纪念日');
-      let color = MOKUGYO_TEAM_COLOR;
-      try {
-        if (isBirthday && typeof window.getMemberHex === 'function') {
-          color = window.getMemberHex(item.title) || MOKUGYO_TEAM_COLOR;
-        }
-      } catch (e) { /* 取色失败回落到团红 */ }
       eggs.push({
         count,
         kind: 'anniversary',
         label,
         date: monthDay,
-        color,
+        color: isBirthday ? memberEggColor(item.title) : MOKUGYO_TEAM_COLOR,
         text: `连击×${count} · ${label}快乐 · 抢票必中`
       });
     });
     return eggs;
   }
 
+  function findBuiltinForCount(count) {
+    const list = builtinBaselineList();
+    return (Array.isArray(list) ? list : []).find(item => monthDayToCount(item && item.monthDay) === Number(count)) || null;
+  }
+
+  // 语录池彩蛋：日期 / 名称优先读内置基准库，文案与应援色由专属池提供
+  function buildQuotePoolEgg(pool) {
+    const builtin = findBuiltinForCount(pool.count);
+    const label = builtin
+      ? (builtin.kind === 'birthday' ? `${builtin.title}生日` : String(builtin.title || pool.label))
+      : pool.label;
+    return {
+      count: pool.count,
+      kind: 'anniversary',
+      label,
+      date: builtin ? String(builtin.monthDay) : pool.date,
+      color: memberEggColor(pool.member),
+      quotes: pool.quotes.slice(),
+      text: pool.quotes[0]
+    };
+  }
+
   function buildEasterEggTable() {
     const table = MOKUGYO_COMBO_NODES.map(node => ({ ...node, kind: 'combo' }));
     const used = {};
     table.forEach(egg => { used[egg.count] = true; });
+    // 专属语录池优先占位，内置库里同数字的旧彩蛋不再重复加入
+    Object.keys(MOKUGYO_ANNIVERSARY_QUOTE_POOLS).forEach(key => {
+      const pool = MOKUGYO_ANNIVERSARY_QUOTE_POOLS[key];
+      if (!pool || used[pool.count]) return;
+      used[pool.count] = true;
+      table.push(buildQuotePoolEgg(pool));
+    });
     builtinAnniversaryEggs().forEach(egg => {
       if (used[egg.count]) return;
       used[egg.count] = true;
@@ -277,6 +366,14 @@
     window.setTimeout(() => target.classList.remove('is-egg-glow'), 1000);
   }
 
+  // 语录池彩蛋：每次命中都从对应数字的数组里随机抽一句，绝不固定复用表里的首句
+  function withRandomQuote(egg) {
+    if (!egg || !Array.isArray(egg.quotes) || !egg.quotes.length) return egg;
+    const index = Math.floor(Math.random() * egg.quotes.length);
+    const quote = egg.quotes[index];
+    return { ...egg, text: quote, quote, quoteIndex: index };
+  }
+
   // 弹窗内的高光提示条（只在设置弹窗打开时出现）
   function showEggToast(egg) {
     if (!egg || !state.isOpen) return;
@@ -286,7 +383,7 @@
     node.className = `woodfish-egg-toast${egg.kind !== 'combo' ? ' is-oner' : ''}`;
     if (egg.color) node.style.setProperty('--woodfish-egg-glow', egg.color);
     node.textContent = egg.kind !== 'combo'
-      ? `✨ ${egg.label || '内置纪念日'} · ${egg.count} 连击`
+      ? `✨ ${egg.label || '内置纪念日'} · ${egg.count} 连击\n“${egg.quote || egg.text || ''}”`
       : `✨ ${egg.text}`;
     dialog.appendChild(node);
     window.setTimeout(() => node.remove(), 2300);
@@ -316,12 +413,12 @@
     const match = (table) => table.find(egg => Number(egg.count) === Number(combo)) || null;
     let table = getEasterEggs();
     const hit = match(table);
-    if (hit) return hit;
+    if (hit) return withRandomQuote(hit);
     // 首次构建时内置日期库若尚未就绪，命中失败后补一次重建，避免纪念日彩蛋整轮失效
     if (!table.some(egg => egg.kind !== 'combo')) {
       easterEggTable = null;
       table = getEasterEggs();
-      return match(table);
+      return withRandomQuote(match(table));
     }
     return null;
   }
