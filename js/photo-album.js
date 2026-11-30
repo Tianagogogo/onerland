@@ -151,7 +151,7 @@
   function showRecords() {
     const tickets = Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [];
     const archives = Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : [];
-    // 手动添加的「我的观演足迹档案」也要参与匹配（如 2025-08-30 · 罗蒙环球乐园）
+    // 手动添加的「足迹档案」也要参与匹配（如 2025-08-30 · 罗蒙环球乐园）
     const footprints = Array.isArray(AppState.footprints) ? AppState.footprints : [];
     const manual = footprints.filter(Boolean).map(f => ({
       title: f.title || '',
@@ -607,7 +607,7 @@
   window.hydrateFootprintAlbumWalls = hydrateFootprintAlbumWalls;
 
   // ================= 🔗 按 showKey 精确 + 日期强匹配读取某场照片 =================
-  // 供「我的观演足迹档案」卡片与「中国足迹点亮地图」气泡共用：
+  // 供「足迹档案」卡片与「足迹地图」气泡共用：
   // 1) 先按 showKey（含云端 id / albumKey 别名）精确匹配；
   // 2) 再按 dateStr 前 10 位 YYYY-MM-DD 与照片拍摄日期模糊匹配；
   // 3) 两条路径命中的照片按 id 去重后按拍摄时间排序返回。

@@ -1,7 +1,7 @@
 // 足迹页折叠状态：所有功能卡片默认收起，仅保留单行标题栏
 const fpSectionOpen = { pref: false, map: false, archive: false };
 
-// 手机端默认展开「中国足迹点亮地图」，电脑端保持收起
+// 手机端默认展开「足迹地图」，电脑端保持收起
 try {
   if (window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches) {
     fpSectionOpen.map = true;
@@ -776,7 +776,7 @@ function renderChinaProvinceMap(list) {
   return `
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3 ${mapOpen ? 'is-map-open' : 'fp-card-collapsed'}" id="footprint-china-map-card">
       <div class="fp-collapse-head footprint-map-head${mapOpen ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${mapOpen ? 'true' : 'false'}" onclick="toggleFootprintMap()">
-        <h3 class="fp-collapse-title footprint-map-title">🗺️ 中国足迹点亮地图</h3>
+        <h3 class="fp-collapse-title footprint-map-title">🗺️ 足迹地图</h3>
         <span class="fp-collapse-actions">
           <span class="fp-map-mode-switch" role="group" aria-label="足迹地图视图切换">
             <button type="button" class="fp-map-mode-btn ${mapMode === 'province' ? 'is-active' : ''}" data-map-mode="province" aria-pressed="${mapMode === 'province'}" title="只看已点亮的省份高亮" onclick="event.stopPropagation(); setFootprintMapPinMode('province')">🗺️ 省份点亮</button>
@@ -1028,7 +1028,7 @@ function getStationLitFootprints() {
 }
 window.getStationLitFootprints = getStationLitFootprints;
 
-// 「站内已点亮足迹」+「我的观演足迹档案」（含手动添加的宁波罗蒙环球乐园等）去重合并
+// 「站内已点亮足迹」+「足迹档案」（含手动添加的宁波罗蒙环球乐园等）去重合并
 function getUnifiedFootprintList() {
   const base = (typeof getActiveFootprints === 'function')
     ? getActiveFootprints()
@@ -1076,7 +1076,7 @@ function renderFootprintMapAndList() {
   box.innerHTML = `
     ${renderChinaProvinceMap(list)}
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.archive ? '' : ' fp-card-collapsed'}">
-      ${fpCollapseHead(fpSectionOpen.archive, `🎫 我的观演足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button>`)}
+      ${fpCollapseHead(fpSectionOpen.archive, `🎫 足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button>`)}
       <div class="fp-collapse-body"${fpSectionOpen.archive ? '' : ' hidden'}>
       <p class="footprint-archive-note">仅保存在本机</p>
       <div class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
