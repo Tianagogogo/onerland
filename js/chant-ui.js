@@ -229,8 +229,11 @@ function parseChantContent(text) {
         const plain = lineText.slice(last, m.index);
         if (plain) segments.push(...chantExpandSegment(plain, !!prefix));
       }
-      const marked = (m[1] || m[2] || m[3] || '').replace(/^\*\*|\*\*$/g, '');
-      if (marked) segments.push(...chantExpandSegment(marked, true));
+      const rawMarked = m[1] || m[2] || m[3] || '';
+      const marked = rawMarked.replace(/^\*\*|\*\*$/g, '');
+      // 保留【】/[] 符号，仅去掉 ** 加粗标记
+      const markedText = m[1] ? `[${marked}]` : (m[2] ? `【${marked}】` : marked);
+      if (marked) segments.push(...chantExpandSegment(markedText, true));
       last = m.index + m[0].length;
     }
     if (last < lineText.length) {
@@ -1323,15 +1326,18 @@ function chantSingerInnerHtml(line) {
 function chantPartsBadgeHtml(text) {
   const raw = String(text || '').replace(/[\u200b-\u200d\ufeff]/g, '').trim().replace(/\s*[:：]\s*$/, '').trim();
   if (!raw) return '';
+  // 括号口号（【...】 / [...]）一律走应援红字加粗，绝不生成人物胶囊
+  if (/[\[\]【】]/.test(raw)) return '';
   const pieces = raw.split(/\s*[/／、&＋+]\s*/).filter(Boolean);
   if (!pieces.length) return '';
   const parts = [];
   for (const piece of pieces) {
-    const label = piece.replace(/^ONER\s*[·・\-]?\s*/i, '').trim();
-    const isGroup = /^(合|全员|ONER)$/i.test(label);
-    const type = isGroup ? 'group' : chantMemberTypeFor(label);
-    if (!type) return '';
-    parts.push({ name: piece.trim(), type });
+    const label = piece.trim();
+    // 仅具体成员名可成为人物胶囊；团名 ONER / 合 / 全员不算人物分 part
+    if (/^(合|全员|ONER|ONER\s*[·・\-].*)$/i.test(label) || /ONER/i.test(label)) return '';
+    const type = chantMemberTypeFor(label);
+    if (!type || !/^member_(yueyue|muziyang|lingchao)$/.test(type)) return '';
+    parts.push({ name: label, type });
   }
   return parts.map((part, idx) => {
     const mark = idx ? (raw.match(/[/／、&＋+]/g) || [])[idx - 1] || '/' : '';
