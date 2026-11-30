@@ -1674,14 +1674,24 @@ function applyTicketShowPick(value) {
   if (dateInput && rec.date) dateInput.value = rec.date;
   if (venueInput && rec.venue) venueInput.value = rec.venue;
   renderTicketCanvasPreview();
+  if (typeof refreshJournalFootprintBridge === 'function') refreshJournalFootprintBridge();
 }
 
+let journalBridgeDebounce = 0;
 function handleTicketFieldInput() {
   renderTicketCanvasPreview();
+  if (journalBridgeDebounce) clearTimeout(journalBridgeDebounce);
+  journalBridgeDebounce = setTimeout(() => {
+    journalBridgeDebounce = 0;
+    if (typeof refreshJournalFootprintBridge === 'function') refreshJournalFootprintBridge();
+  }, 180);
 }
 
 let ticketMode = 'classic';
 let journalPhotos = [];
+let journalBridgePhotos = [];
+let journalBridgeNoteText = '';
+let journalBridgeToken = 0;
 const journalSelectedStickers = new Set();
 const TICKET_STICKER_COLORS = {
   '✨ 全开麦神级现场': '#DD0514',
@@ -1706,7 +1716,146 @@ function switchTicketMode(mode) {
   if (canvas) canvas.setAttribute('aria-label', ticketMode === 'journal' ? '观演手帐拼贴长图预览' : '经典纪念票根预览');
   renderTicketJournalPhotos();
   renderTicketCanvasPreview();
+  if (ticketMode === 'journal') refreshJournalFootprintBridge();
 }
+
+function getCurrentTicketJournalContext() {
+  const title = String(document.getElementById('tk-show-name')?.value || '').trim();
+  const date = String(document.getElementById('tk-show-date')?.value || '').slice(0, 10);
+  const venue = String(document.getElementById('tk-venue-info')?.value || '').trim();
+  let showKey = '';
+  if (typeof getUnifiedFootprintList === 'function') {
+    const fps = getUnifiedFootprintList();
+    const hit = fps.find(f => f && (
+      (date && String(f.date || '').slice(0, 10) === date && (!title || String(f.title || '') === title || String(f.venue || '') === venue))
+      || (title && String(f.title || '') === title && (!date || String(f.date || '').slice(0, 10) === date))
+    ));
+    if (hit && hit.showKey) showKey = String(hit.showKey);
+  }
+  if (!showKey && (venue || title) && typeof buildShowKey === 'function') {
+    showKey = buildShowKey(venue, title);
+  }
+  return { title, date, venue, showKey };
+}
+
+function findMatchingFootprintStory(ctx) {
+  const direct = fpGetShowStory(ctx.showKey, ctx.date, ctx.title);
+  if (direct && String(direct.body || '').trim()) return direct;
+  const all = fpReadShowStories();
+  const entries = Object.values(all || {});
+  return entries.find(item => {
+    if (!item || !String(item.body || '').trim()) return false;
+    const iDate = String(item.date || '').slice(0, 10);
+    const iTitle = String(item.title || '').trim();
+    if (ctx.date && iDate === ctx.date && (!ctx.title || !iTitle || iTitle === ctx.title || iTitle.includes(ctx.title) || ctx.title.includes(iTitle))) return true;
+    if (ctx.title && iTitle && iTitle === ctx.title) return true;
+    return false;
+  }) || null;
+}
+
+async function refreshJournalFootprintBridge() {
+  const albumBox = document.getElementById('tk-journal-album-bridge');
+  const noteBtn = document.getElementById('tk-journal-note-bridge');
+  const ctx = getCurrentTicketJournalContext();
+  const token = ++journalBridgeToken;
+
+  // 1. 匹配足迹观看笔记 / 现场回忆
+  const story = (ctx.showKey || ctx.date || ctx.title) ? findMatchingFootprintStory(ctx) : null;
+  journalBridgeNoteText = story && story.body ? String(story.body).trim() : '';
+  if (noteBtn) {
+    noteBtn.classList.toggle('hidden', !journalBridgeNoteText);
+  }
+
+  // 2. 匹配足迹现场相册墙照片（复用 IndexedDB 已压缩数据，不重复写入 localStorage）
+  if (!albumBox) return;
+  if ((!ctx.showKey && !ctx.date) || typeof window.getAlbumPhotosByShow !== 'function') {
+    journalBridgePhotos = [];
+    albumBox.innerHTML = '';
+    albumBox.classList.add('hidden');
+    return;
+  }
+  let photos = [];
+  try {
+    photos = await window.getAlbumPhotosByShow(ctx.showKey, ctx.date);
+    if ((!photos || !photos.length) && ctx.date) {
+      photos = await window.getAlbumPhotosByShow('', ctx.date);
+    }
+  } catch (e) { photos = []; }
+  if (token !== journalBridgeToken) return;
+  const seen = new Set();
+  journalBridgePhotos = (Array.isArray(photos) ? photos : []).filter(p => {
+    const src = p && (p.full || p.thumb);
+    if (!src) return false;
+    const key = String(p.id || src.slice(0, 64));
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (!journalBridgePhotos.length) {
+    albumBox.innerHTML = '';
+    albumBox.classList.add('hidden');
+    return;
+  }
+  albumBox.classList.remove('hidden');
+  albumBox.innerHTML = `<div class="tw-album-bridge-head">
+      <span>🖼️ 从足迹相册挑图（本场已有 ${journalBridgePhotos.length} 张，点击直选 1–2 张）</span>
+    </div>
+    <div class="tw-album-bridge-thumbs">
+      ${journalBridgePhotos.map((p, idx) => {
+        const pid = String(p.id || idx);
+        const picked = journalPhotos.some(jp => jp.albumPhotoId === pid);
+        const thumbSrc = p.thumb || p.full || '';
+        return `<button type="button" class="tw-album-bridge-thumb ${picked ? 'is-picked' : ''}" onclick="toggleAlbumPhotoForJournal(${idx})" title="${picked ? '点击取消选用' : '点击选用这张现场图'}">
+          <img src="${escapeTicketHtml(thumbSrc)}" alt="足迹相册现场图" loading="lazy" />
+          ${picked ? '<span class="tw-album-bridge-check">✓</span>' : ''}
+        </button>`;
+      }).join('')}
+    </div>`;
+}
+window.refreshJournalFootprintBridge = refreshJournalFootprintBridge;
+
+function toggleAlbumPhotoForJournal(idx) {
+  const photo = journalBridgePhotos[Number(idx)];
+  if (!photo) return;
+  const pid = String(photo.id || idx);
+  const existingIdx = journalPhotos.findIndex(jp => jp.albumPhotoId === pid);
+  if (existingIdx >= 0) {
+    journalPhotos.splice(existingIdx, 1);
+    renderTicketJournalPhotos();
+    renderTicketCanvasPreview();
+    refreshJournalFootprintBridge();
+    return;
+  }
+  if (journalPhotos.length >= 2) {
+    if (typeof toastError === 'function') toastError('最多选用 2 张现场神图，可先点选已选照片取消');
+    return;
+  }
+  const src = String(photo.full || photo.thumb || '');
+  if (!src) return;
+  const img = new Image();
+  img.onload = () => {
+    if (journalPhotos.length >= 2) return;
+    journalPhotos.push({ src, img, albumPhotoId: pid });
+    renderTicketJournalPhotos();
+    renderTicketCanvasPreview();
+    refreshJournalFootprintBridge();
+  };
+  img.onerror = () => {
+    if (typeof toastError === 'function') toastError('照片读取失败，请从本地相册上传');
+  };
+  img.src = src;
+}
+window.toggleAlbumPhotoForJournal = toggleAlbumPhotoForJournal;
+
+function importFootprintNoteToJournal() {
+  if (!journalBridgeNoteText) return;
+  const moodEl = document.getElementById('tk-journal-mood');
+  if (!moodEl) return;
+  moodEl.value = journalBridgeNoteText.slice(0, 240);
+  renderTicketCanvasPreview();
+  if (typeof showToast === 'function') showToast('📝 已带入足迹笔记，可继续编辑');
+}
+window.importFootprintNoteToJournal = importFootprintNoteToJournal;
 
 function toggleTicketSticker(button) {
   if (!button) return;
@@ -1797,6 +1946,7 @@ function removeTicketJournalPhoto(index) {
   journalPhotos.splice(i, 1);
   renderTicketJournalPhotos();
   renderTicketCanvasPreview();
+  if (typeof refreshJournalFootprintBridge === 'function') refreshJournalFootprintBridge();
 }
 
 // ---- 复古液态银白灰拟物质感（固定配色，不随海报 / 属性变化） ----

@@ -6,7 +6,7 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261202_2584" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261202_2585" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261202_2570" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
@@ -198,9 +198,13 @@
             <input id="tk-journal-photos" type="file" accept="image/*" multiple hidden onchange="handleTicketPhotoFiles(this)">
             <span class="ticket-journal-hint">仅在本机内存处理，不上传服务器</span>
           </div>
+          <div id="tk-journal-album-bridge" class="tw-journal-album-bridge hidden"></div>
           <div id="tk-journal-photo-preview" class="ticket-photo-grid"></div>
           <label class="ticket-journal-note-label">
-            <span>观演心情便签</span>
+            <span class="tw-journal-note-head">
+              <span>观演心情便签</span>
+              <button type="button" id="tk-journal-note-bridge" class="tour-action-btn tour-action-btn--mini tw-journal-note-btn hidden" onclick="importFootprintNoteToJournal()">📝 带入足迹笔记</button>
+            </span>
             <textarea id="tk-journal-mood" rows="3" maxlength="240" oninput="renderTicketCanvasPreview()" placeholder="写 1～3 句现场感悟 / 心动瞬间，例如：灯亮起的那一秒，终于和耳机里的人站在同一片星海里。"></textarea>
           </label>
           <div class="ticket-sticker-field">
@@ -1182,9 +1186,9 @@
   <script src="./js/ticket-seat-ui.js?v=20261202_2570"></script>
   <script src="./js/parser.js?v=20261202_2570"></script>
   <script src="./js/china-map-data.js?v=20261202_2570"></script>
-  <script src="./js/footprint-ui.js?v=20261202_2575"></script>
+  <script src="./js/footprint-ui.js?v=20261202_2585"></script>
   <script src="./js/photo-album.js?v=20261202_2570"></script>
-  <script src="./js/ticket-wallet.js?v=20261202_2584"></script>
+  <script src="./js/ticket-wallet.js?v=20261202_2585"></script>
   <script src="./js/admin-ui.js?v=20261202_2570"></script>
   <script src="./js/auth-ui.js?v=20261202_2570"></script>
   <script src="./js/travel-helper.js?v=20261202_2570"></script>
@@ -1192,7 +1196,7 @@
   <script src="./js/led-banner.js?v=20261202_2574"></script>
   <script src="./js/brand-ui.js?v=20261202_2570"></script>
   <script src="./js/fandom-sync.js?v=20261202_2570"></script>
-  <script src="./js/feedback-ui.js?v=20261202_2574"></script>
+  <script src="./js/feedback-ui.js?v=20261202_2585"></script>
   <script src="./js/postcard-ui.js?v=20261202_2570"></script>
   <script src="./js/assistant-ui.js?v=20261202_2570"></script>
   <script src="./js/install-hint.js?v=20261202_2570"></script>

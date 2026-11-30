@@ -331,6 +331,7 @@
     const btn = document.getElementById('tw-save-btn');
     if (btn) btn.textContent = '📥 存入我的票夹';
     redrawTicketPreview();
+    if (typeof refreshJournalFootprintBridge === 'function') refreshJournalFootprintBridge();
   }
   window.resetTicketWalletForm = resetTicketWalletForm;
 
@@ -467,6 +468,7 @@
     const form = document.getElementById('ticket-wallet-form-grid');
     if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     redrawTicketPreview();
+    if (typeof refreshJournalFootprintBridge === 'function') refreshJournalFootprintBridge();
   }
   window.editTicketWalletRecord = editTicketWalletRecord;
 
@@ -926,6 +928,7 @@
       if (i >= 0) pick.value = String(i);
     }
     redrawTicketPreview();
+    if (typeof refreshJournalFootprintBridge === 'function') refreshJournalFootprintBridge();
   }
   window.applyTicketWalletShowPick = applyTicketWalletShowPick;
 
