@@ -2945,11 +2945,15 @@ body.travel-modal-open { overflow: hidden; }
 html {
   max-width: 100vw;
   overflow-x: hidden;
+  touch-action: pan-y;
+  overscroll-behavior-x: none;
 }
 body {
   max-width: 100vw;
   overflow-x: hidden;
   overflow-x: clip;
+  touch-action: pan-y;
+  overscroll-behavior-x: none;
 }
 
 @media (max-width: 768px) {
