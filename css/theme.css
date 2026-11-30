@@ -13802,6 +13802,7 @@ footer.site-footer {
 
 /* 🗺️ 足迹点亮地图：收紧容器高度，放大主体轮廓、减少底部与两侧空白 */
 .footprint-map-frame {
+  position: relative;
   height: 380px;
   max-height: 380px;
   overflow: hidden;
@@ -16947,19 +16948,33 @@ footer.site-footer {
 .fp-map-mode-btn { padding: 3px 9px; font-size: 10.5px; font-weight: 700; color: #64748b; background: transparent; border: 0; cursor: pointer; white-space: nowrap; }
 .fp-map-mode-btn.is-active { background: linear-gradient(160deg, #1e293b, #334155); color: #fff; }
 .fp-map-mode-btn + .fp-map-mode-btn { border-left: 1px solid rgba(203, 213, 225, 0.8); }
-.fp-pin-layer { pointer-events: none; }
-.fp-map-pin { pointer-events: auto; overflow: visible; transition: filter 0.16s ease; }
-.fp-pin { display: flex; flex-direction: column; align-items: center; gap: 0; cursor: zoom-in; filter: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.28)); }
-.fp-map-pin:hover .fp-pin { filter: drop-shadow(0 7px 14px rgba(15, 23, 42, 0.4)); transform: translateY(-2px); z-index: 9; }
+/* HTML 浮层：铺在 SVG 地图之上，容器不吃指针，只有缩略图卡片可点 */
+.fp-map-pin-overlay {
+  position: absolute; inset: 0; pointer-events: none; z-index: 20; overflow: hidden;
+}
+.fp-map-pin-overlay.is-hidden { display: none; }
+.fp-map-pin {
+  position: absolute; width: 48px;
+  transform: translate(-50%, calc(-100% + 12px));
+  pointer-events: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  cursor: zoom-in; filter: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.28));
+  transition: filter 0.16s ease;
+}
+.fp-map-pin:hover { filter: drop-shadow(0 7px 14px rgba(15, 23, 42, 0.4)); z-index: 9; }
 .fp-pin-card {
-  position: relative; width: 46px; height: 60px; border-radius: 6px; overflow: visible;
+  position: relative; width: 48px; height: 64px; border-radius: 6px; overflow: visible;
   background: linear-gradient(165deg, #ffffff, #e2e8f0);
   border: 2px solid #fff;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
   display: flex; align-items: center; justify-content: center;
 }
 .fp-pin-card img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; display: block; }
-.fp-pin-blank { font-size: 18px; }
+/* 无本地照片时的中性占位，不再塞会被挤裁的 emoji 残影 */
+.fp-pin-blank {
+  display: block; width: 100%; height: 100%; border-radius: 4px;
+  background: linear-gradient(155deg, #f8fafc 0%, #e2e8f0 55%, #cbd5e1 100%);
+}
 .fp-pin-badge {
   position: absolute; top: -7px; right: -8px;
   min-width: 17px; height: 17px; padding: 0 4px;
@@ -16981,7 +16996,6 @@ footer.site-footer {
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 640px) {
-  .fp-pin-card { width: 40px; height: 52px; }
   .fp-pin-date { font-size: 7px; }
   .fp-map-mode-btn { padding: 3px 7px; font-size: 9.5px; }
 }

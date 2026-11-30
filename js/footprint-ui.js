@@ -518,6 +518,8 @@ function footprintPosterOf(f) {
   } catch (e) { return ''; }
 }
 
+// 气泡改成地图容器内的 HTML 浮层：不再走 SVG foreignObject / ECharts image://，
+// 本地照片直接用 <img> 渲染，避免本地资源在图表图层里被吞掉。
 function buildFootprintMapPins(list) {
   const items = [];
   (list || []).forEach(f => {
@@ -533,7 +535,6 @@ function buildFootprintMapPins(list) {
   if (!items.length) return '';
   items.sort((a, b) => String(a.f.date || '').localeCompare(String(b.f.date || '')));
   const citySeen = {};
-  const W = 58, H = 96;
   const html = items.map(it => {
     const f = it.f;
     const city = String(f.city || '');
@@ -541,33 +542,61 @@ function buildFootprintMapPins(list) {
     const dx = ((n % 3) - 1) * 24;
     const dy = -Math.floor(n / 3) * 18;
     const info = footprintAlbumInfo(f);
-    // 封面优先：本地现场照片首图 → 演出海报 → 占位
+    // 封面优先：本地现场照片首图 → 演出海报 → 干净占位（不再放被挤裁的 emoji 残影）
     const poster = (info && info.thumb) || footprintPosterOf(f);
     const count = info && info.count ? info.count : 0;
     const key = String(f.showKey || `${String(f.date || '').slice(0, 10)}|${f.title || ''}`);
-    const label = String(f.title || '这场演出').replace(/'/g, '&#39;');
+    const label = fpStripStrayGlyphs(f.title || '这场演出').replace(/'/g, '&#39;');
     const keyAttr = key.replace(/'/g, '&#39;');
+    const dateText = String(f.date || '').slice(0, 10);
     const imgHtml = poster
       ? `<img src="${escapeTicketHtml(poster)}" alt="${escapeTicketHtml(f.title || '演出海报')}" loading="lazy" onerror="this.style.display='none'" />`
-      : `<span class="fp-pin-blank">🎤</span>`;
-    return `<foreignObject class="fp-map-pin" data-pin-key="${escapeTicketHtml(key)}" data-pin-date="${escapeTicketHtml(String(f.date || '').slice(0, 10))}" x="${(it.x + dx - W / 2).toFixed(1)}" y="${(it.y + dy - H + 6).toFixed(1)}" width="${W}" height="${H}" style="overflow:visible">
-      <div xmlns="http://www.w3.org/1999/xhtml" class="fp-pin" data-pin-key="${escapeTicketHtml(key)}" onpointerenter="raiseFootprintMapPin(this)" onclick="event.stopPropagation(); openShowMemoryWall('${keyAttr}','${label}','${escapeTicketHtml(String(f.date || '').slice(0, 10))}')" title="${escapeTicketHtml(`${f.title || ''} · ${String(f.date || '').slice(0, 10)}`)}">
-        <span class="fp-pin-card">${imgHtml}<span class="fp-pin-badge${count ? '' : ' is-check'}">${count || '✓'}</span></span>
-        <span class="fp-pin-tip"></span>
-        <span class="fp-pin-date">${escapeTicketHtml(String(f.date || '').slice(0, 10))}</span>
-      </div>
-    </foreignObject>`;
+      : `<span class="fp-pin-blank" aria-hidden="true"></span>`;
+    return `<div class="fp-map-pin" data-pin-key="${escapeTicketHtml(key)}" data-pin-date="${escapeTicketHtml(dateText)}" data-pin-x="${it.x}" data-pin-y="${it.y}" data-pin-dx="${dx}" data-pin-dy="${dy}" role="button" tabindex="0" onpointerenter="raiseFootprintMapPin(this)" onclick="event.stopPropagation(); openShowMemoryWall('${keyAttr}','${label}','${escapeTicketHtml(dateText)}')" title="${escapeTicketHtml(`${f.title || ''} · ${dateText}`)}">
+      <span class="fp-pin-card">${imgHtml}<span class="fp-pin-badge${count ? '' : ' is-check'}">${count || '✓'}</span></span>
+      <span class="fp-pin-tip"></span>
+      <span class="fp-pin-date">${escapeTicketHtml(dateText)}</span>
+    </div>`;
   }).join('');
-  return `<g id="fp-pin-layer" class="fp-pin-layer">${html}</g>`;
+  return html;
 }
 
 function raiseFootprintMapPin(el) {
-  const fo = el && el.closest ? el.closest('foreignObject') : null;
-  const layer = document.getElementById('fp-pin-layer');
-  if (!fo || !layer) return;
-  if (layer.lastElementChild !== fo) layer.appendChild(fo);
+  const overlay = el && el.closest ? el.closest('.fp-map-pin-overlay') : null;
+  const pin = el && el.classList && el.classList.contains('fp-map-pin') ? el : null;
+  if (!overlay || !pin) return;
+  if (overlay.lastElementChild !== pin) overlay.appendChild(pin);
 }
 window.raiseFootprintMapPin = raiseFootprintMapPin;
+
+// SVG 用 preserveAspectRatio="xMidYMid meet" 缩放，按 viewBox → 像素换算气泡落点
+function layoutFootprintMapPins() {
+  const overlay = document.getElementById('fp-map-pin-overlay');
+  if (!overlay || overlay.classList.contains('is-hidden')) return;
+  const frame = overlay.parentElement;
+  const svg = frame && frame.querySelector('.footprint-map-canvas');
+  if (!frame || !svg || !svg.getBoundingClientRect) return;
+  const fr = frame.getBoundingClientRect();
+  const sr = svg.getBoundingClientRect();
+  if (!sr.width || !sr.height) return; // 地图折叠时不计算
+  const vb = svg.viewBox && svg.viewBox.baseVal;
+  const vw = vb && vb.width > 0 ? vb.width : 1000;
+  const vh = vb && vb.height > 0 ? vb.height : 979;
+  const scale = Math.min(sr.width / vw, sr.height / vh);
+  const ox = sr.left - fr.left - frame.clientLeft + (sr.width - vw * scale) / 2;
+  const oy = sr.top - fr.top - frame.clientTop + (sr.height - vh * scale) / 2;
+  overlay.querySelectorAll('.fp-map-pin[data-pin-x]').forEach(el => {
+    const x = Number(el.dataset.pinX) + (Number(el.dataset.pinDx) || 0);
+    const y = Number(el.dataset.pinY) + (Number(el.dataset.pinDy) || 0);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    el.style.left = `${(ox + x * scale).toFixed(1)}px`;
+    el.style.top = `${(oy + y * scale).toFixed(1)}px`;
+  });
+}
+window.layoutFootprintMapPins = layoutFootprintMapPins;
+window.addEventListener('resize', layoutFootprintMapPins);
+// ECharts 地图缩放/拖拽兼容事件；当前 SVG 地图不触发，外部缩放时也会重算落点
+window.addEventListener('georoam', layoutFootprintMapPins);
 
 function refreshFootprintMapPinBadges() {
   const cache = window.__fpAlbumPhotoMap || {};
@@ -604,6 +633,9 @@ window.refreshFootprintMapPinBadges = refreshFootprintMapPinBadges;
 function setFootprintMapPinMode(mode) {
   window.__fpMapMode = ['province', 'route', 'pin'].indexOf(mode) >= 0 ? mode : 'pin';
   window.__fpMapPinMode = window.__fpMapMode === 'pin';
+  // 先就地隐藏浮层，再重绘地图，避免切模式瞬间残留气泡
+  const overlay = document.getElementById('fp-map-pin-overlay');
+  if (overlay) overlay.classList.toggle('is-hidden', !window.__fpMapPinMode);
   renderFootprintMapAndList();
 }
 window.setFootprintMapPinMode = setFootprintMapPinMode;
@@ -741,8 +773,8 @@ function renderChinaProvinceMap(list) {
           </defs>
           ${paths}
           ${routeMode ? routeLayer : ''}
-          ${pinLayer}
         </svg>
+        <div class="fp-map-pin-overlay${pinMode ? '' : ' is-hidden'}" id="fp-map-pin-overlay" aria-hidden="${pinMode ? 'false' : 'true'}">${pinLayer}</div>
       </div>
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <span class="text-[10px] text-slate-400">${mapMode === 'route'
@@ -1032,8 +1064,8 @@ function renderFootprintMapAndList() {
               <div class="flex items-center justify-between gap-2 text-xs">
                 <div class="truncate flex items-center gap-2 min-w-0">
                   <span class="w-2 h-2 rounded-full shrink-0" style="background:${mColor}"></span>
-                  <span class="font-bold text-slate-900 truncate">第 ${list.length - idx} 面 · ${f.title}</span>
-                  <span class="text-slate-400 shrink-0">${f.date} · ${f.venue}</span>
+                  <span class="font-bold text-slate-900 truncate">第 ${list.length - idx} 面 · ${fpStripStrayGlyphs(f.title)}</span>
+                  <span class="text-slate-400 shrink-0">${fpStripStrayGlyphs(String(f.date || '').slice(0, 10))} · ${fpStripStrayGlyphs(f.venue)}</span>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="查看 / 录入这场演出的纪念票根">🎟️ 票根</button>
@@ -1092,6 +1124,9 @@ function renderFootprintMapAndList() {
   if (typeof hydrateFootprintAlbumWallsByDate === 'function') {
     setTimeout(() => { try { hydrateFootprintAlbumWallsByDate(list); } catch (e) { /* ignore */ } }, 0);
   }
+  // SVG 浮层落点需要在 DOM 插入后按实际尺寸换算；同步一次 + 下一帧兜底一次
+  try { layoutFootprintMapPins(); } catch (e) { /* ignore */ }
+  requestAnimationFrame(() => { try { layoutFootprintMapPins(); } catch (e) { /* ignore */ } });
 }
 
 // 3. 纯前端 Canvas 纪念票根生成器（统一复古液态银白灰拟物质感，不取海报/属性色）
@@ -1101,6 +1136,14 @@ function escapeTicketHtml(text) {
   return String(text == null ? '' : text)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+
+// 档案卡片标题里偶发的控制字符 / 替代符 / 零宽符会在窄列里被挤成裁切残影，渲染前统一清掉
+function fpStripStrayGlyphs(value) {
+  return String(value == null ? '' : value)
+    .replace(/[\u0000-\u001F\u007F-\u009F\uFFFD\uE000-\uF8FF\u200B-\u200F\uFEFF]/g, '')
+    .trim();
+}
+window.fpStripStrayGlyphs = fpStripStrayGlyphs;
 
 function refreshTicketShowOptions() {
   const sel = document.getElementById('tk-show-pick');
