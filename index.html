@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261130_1840" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261130_1850" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_1840" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_1850" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_1840" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_1850" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -136,15 +136,19 @@
       <div id="footprint-map-box"></div>
       <div id="footprint-notes-box"></div>
       <div class="p-4 sm:p-5 rounded-2xl chronicle-card space-y-4">
+        <div class="fp-collapse-head" id="ticket-generator-head" role="button" tabindex="0" aria-expanded="false" onclick="toggleFpStaticSection('ticket')">
+          <h3 class="fp-collapse-title">🎟️ 专属观演纪念票根生成器</h3>
+          <span class="fp-collapse-meta">扬帆留影 · 本机生成</span>
+          <span class="fp-collapse-caret">▾</span>
+        </div>
+        <div id="ticket-generator-body" hidden>
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900">🎟️ 专属观演纪念票根生成器</h3>
-          </div>
+          <p class="text-[11px] text-slate-500">填写信息即可生成专属票根，全部在本机完成，不上传服务器。</p>
           <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" onclick="syncTicketToAnniversary()" class="tour-action-btn text-xs font-semibold">🔗 同步纪念日</button>
-            <button type="button" onclick="linkTicketToCollection('checklist')" class="tour-action-btn text-xs font-semibold">🧳 去清单</button>
-            <button type="button" onclick="linkTicketToCollection('ledger')" class="tour-action-btn text-xs font-semibold">💰 去账本</button>
-            <button type="button" id="ticket-save-btn" onclick="downloadSouvenirTicket()" class="tour-action-btn text-xs font-semibold">⬇️ 保存票根</button>
+            <button type="button" onclick="event.stopPropagation();syncTicketToAnniversary()" class="tour-action-btn text-xs font-semibold">🔗 同步纪念日</button>
+            <button type="button" onclick="event.stopPropagation();linkTicketToCollection('checklist')" class="tour-action-btn text-xs font-semibold">🧳 去清单</button>
+            <button type="button" onclick="event.stopPropagation();linkTicketToCollection('ledger')" class="tour-action-btn text-xs font-semibold">💰 去账本</button>
+            <button type="button" id="ticket-save-btn" onclick="event.stopPropagation();downloadSouvenirTicket()" class="tour-action-btn text-xs font-semibold">⬇️ 保存票根</button>
           </div>
         </div>
         <div class="ticket-mode-switch" role="tablist" aria-label="票根样式模式">
@@ -184,6 +188,7 @@
         </div>
         <div class="w-full overflow-x-auto flex justify-center bg-slate-100/80 p-3 rounded-xl border border-slate-200">
           <canvas id="souvenir-ticket-canvas" width="1520" height="768" class="max-w-full h-auto rounded-xl" style="border-radius:12px;box-shadow:inset 0 1px 1px rgba(255,255,255,0.9), 0 8px 20px rgba(15,23,42,0.12);"></canvas>
+        </div>
         </div>
       </div>
     </section>
@@ -1125,32 +1130,32 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261130_1840"></script>
-  <script src="./js/poster-local.js?v=20261130_1840"></script>
-  <script src="./js/store.js?v=20261130_1840"></script>
-  <script src="./js/weather.js?v=20261130_1840"></script>
-  <script src="./js/home-ui.js?v=20261130_1840"></script>
-  <script src="./js/shows-ui.js?v=20261130_1840"></script>
-  <script src="./js/daily-ui.js?v=20261130_1840"></script>
+  <script src="./js/config.js?v=20261130_1850"></script>
+  <script src="./js/poster-local.js?v=20261130_1850"></script>
+  <script src="./js/store.js?v=20261130_1850"></script>
+  <script src="./js/weather.js?v=20261130_1850"></script>
+  <script src="./js/home-ui.js?v=20261130_1850"></script>
+  <script src="./js/shows-ui.js?v=20261130_1850"></script>
+  <script src="./js/daily-ui.js?v=20261130_1850"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261130_1840"></script>
-  <script src="./js/oracle-ui.js?v=20261130_1840"></script>
-  <script src="./js/woodfish-ui.js?v=20261130_1840"></script>
-  <script src="./js/collection-ui.js?v=20261130_1840"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261130_1840"></script>
-  <script src="./js/parser.js?v=20261130_1840"></script>
-  <script src="./js/china-map-data.js?v=20261130_1840"></script>
-  <script src="./js/footprint-ui.js?v=20261130_1840"></script>
-  <script src="./js/admin-ui.js?v=20261130_1840"></script>
-  <script src="./js/auth-ui.js?v=20261130_1840"></script>
-  <script src="./js/travel-helper.js?v=20261130_1840"></script>
-  <script src="./js/chant-ui.js?v=20261130_1840"></script>
-  <script src="./js/brand-ui.js?v=20261130_1840"></script>
-  <script src="./js/fandom-sync.js?v=20261130_1840"></script>
-  <script src="./js/feedback-ui.js?v=20261130_1840"></script>
-  <script src="./js/assistant-ui.js?v=20261130_1840"></script>
-  <script src="./js/install-hint.js?v=20261130_1840"></script>
-  <script src="./js/onboarding-ui.js?v=20261130_1840"></script>
+  <script src="./js/almanac-ui.js?v=20261130_1850"></script>
+  <script src="./js/oracle-ui.js?v=20261130_1850"></script>
+  <script src="./js/woodfish-ui.js?v=20261130_1850"></script>
+  <script src="./js/collection-ui.js?v=20261130_1850"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261130_1850"></script>
+  <script src="./js/parser.js?v=20261130_1850"></script>
+  <script src="./js/china-map-data.js?v=20261130_1850"></script>
+  <script src="./js/footprint-ui.js?v=20261130_1850"></script>
+  <script src="./js/admin-ui.js?v=20261130_1850"></script>
+  <script src="./js/auth-ui.js?v=20261130_1850"></script>
+  <script src="./js/travel-helper.js?v=20261130_1850"></script>
+  <script src="./js/chant-ui.js?v=20261130_1850"></script>
+  <script src="./js/brand-ui.js?v=20261130_1850"></script>
+  <script src="./js/fandom-sync.js?v=20261130_1850"></script>
+  <script src="./js/feedback-ui.js?v=20261130_1850"></script>
+  <script src="./js/assistant-ui.js?v=20261130_1850"></script>
+  <script src="./js/install-hint.js?v=20261130_1850"></script>
+  <script src="./js/onboarding-ui.js?v=20261130_1850"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）
