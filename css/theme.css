@@ -18371,11 +18371,13 @@ footer.site-footer {
 .ticket-wallet-file {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
+  cursor: pointer;
 }
 .ticket-wallet-file span {
   min-width: 0;
@@ -18384,8 +18386,29 @@ footer.site-footer {
   overflow-wrap: anywhere;
 }
 .ticket-wallet-file input[type="file"],
-.ticket-wallet-form-grid input[type="file"] {
-  width: auto;
-  max-width: 100%;
-  min-width: 0;
+.ticket-wallet-form-grid input[type="file"],
+.ticket-wallet-form-tools input[type="file"] {
+  display: none !important;
+}
+.tw-upload-filename {
+  font-size: 11px;
+  color: #475569;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .ticket-wallet-form-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ticket-wallet-form-tools .tw-upload-btn {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+  .ticket-wallet-form-tools .tw-reset-btn {
+    align-self: flex-end;
+  }
 }

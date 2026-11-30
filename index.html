@@ -6,7 +6,7 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261202_2579" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261202_2580" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261202_2570" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
@@ -189,14 +189,14 @@
           <select id="tk-platform" class="select-clean" onchange="handleTicketFieldInput()" title="购票渠道"></select>
           <input id="tk-price" type="number" inputmode="decimal" min="0" step="0.01" oninput="handleTicketFieldInput()" placeholder="票面价格（元，选填）" />
           <div class="ticket-wallet-form-tools ticket-wallet-form-wide">
-            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="pickTicketWalletOcrImage()" title="上传订单 / 电子票截图，本机 OCR 识别后自动回填">🔍 上传订单/电子票截图自动识别</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini tw-upload-btn" onclick="pickTicketWalletOcrImage()" title="上传订单 / 电子票截图，本机 OCR 识别后自动填充表单">🔍 上传截图自动填表（OCR）</button>
             <input id="tk-ocr-image" type="file" accept="image/*" class="hidden" onchange="handleTicketWalletOcr(this)" />
-            <label class="ticket-wallet-file">
-              <input id="tk-image" type="file" accept="image/*" onchange="handleTicketWalletImage(this)" />
-              <span>🖼️ 上传票根 / 订单原图（仅存本机）</span>
+            <label class="tour-action-btn tour-action-btn--mini tw-upload-btn ticket-wallet-file">
+              <input id="tk-image" type="file" accept="image/*" class="hidden" onchange="handleTicketWalletImage(this)" />
+              <span>🖼️ 上传自定义票根原图（作封面）</span>
             </label>
             <span id="tk-image-preview" class="ticket-wallet-image-preview"></span>
-            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetTicketWalletForm()">清空</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini tw-reset-btn" onclick="resetTicketWalletForm()">清空</button>
           </div>
         </div>
         <div id="ticket-journal-fields" class="ticket-journal-fields hidden">
@@ -1191,7 +1191,7 @@
   <script src="./js/china-map-data.js?v=20261202_2570"></script>
   <script src="./js/footprint-ui.js?v=20261202_2575"></script>
   <script src="./js/photo-album.js?v=20261202_2570"></script>
-  <script src="./js/ticket-wallet.js?v=20261202_2571"></script>
+  <script src="./js/ticket-wallet.js?v=20261202_2580"></script>
   <script src="./js/admin-ui.js?v=20261202_2570"></script>
   <script src="./js/auth-ui.js?v=20261202_2570"></script>
   <script src="./js/travel-helper.js?v=20261202_2570"></script>

@@ -222,19 +222,20 @@
     return modal;
   }
 
-  let pendingImage = { thumb: '', full: '' };
+  let pendingImage = { thumb: '', full: '', name: '' };
 
   function renderPendingImagePreview() {
     const preview = document.getElementById('tk-image-preview');
     if (!preview) return;
     const src = pendingImage.thumb || pendingImage.full || '';
+    const nameHtml = pendingImage.name ? `<span class="tw-upload-filename" title="${esc(pendingImage.name)}">${esc(pendingImage.name)}</span>` : '';
     preview.innerHTML = src
-      ? `<img src="${esc(src)}" alt="票根预览" /><button type="button" class="tour-action-btn tour-action-btn--mini tw-clear-img-btn" onclick="clearTicketWalletImage()" title="移除自定义票面图">✕ 移除</button>`
+      ? `<img src="${esc(src)}" alt="票根预览" />${nameHtml}<button type="button" class="tour-action-btn tour-action-btn--mini tw-clear-img-btn" onclick="clearTicketWalletImage()" title="移除自定义票面图">✕ 移除</button>`
       : '';
   }
 
   function clearTicketWalletImage() {
-    pendingImage = { thumb: '', full: '' };
+    pendingImage = { thumb: '', full: '', name: '' };
     const img = document.getElementById('tk-image');
     if (img) img.value = '';
     renderPendingImagePreview();
@@ -246,10 +247,10 @@
     if (!file) return;
     try {
       const compressed = await compress(file, CUSTOM_IMG_MAX, CUSTOM_IMG_QUALITY);
-      pendingImage = { thumb: compressed, full: compressed };
+      pendingImage = { thumb: compressed, full: compressed, name: String(file.name || '') };
       renderPendingImagePreview();
       if (typeof showToast === 'function' && compressed) {
-        showToast(editingId ? '🖼️ 已替换票面图，点击「更新我的票夹」保存' : '🖼️ 已压缩并载入票面图');
+        showToast(editingId ? '🖼️ 已替换票面图，点击「更新我的票夹」保存' : '🖼️ 已压缩并载入自定义票根封面');
       }
     } catch (e) {
       if (typeof showToast === 'function') showToast('票根图片读取失败，请换一张');
@@ -300,7 +301,7 @@
 
   // 清空唯一主表单：场次 / 名称 / 日期 / 场馆 / 座位 / 渠道 / 票价 + 本机票根图
   function resetTicketWalletForm() {
-    pendingImage = { thumb: '', full: '' };
+    pendingImage = { thumb: '', full: '', name: '' };
     editingId = '';
     ['tk-show-name', 'tk-show-date', 'tk-venue-info', 'tk-seat-info', 'tk-price'].forEach(id => {
       const el = document.getElementById(id);
@@ -446,7 +447,7 @@
     const imgInput = document.getElementById('tk-image');
     if (imgInput) imgInput.value = '';
     const existingImg = record.thumb || record.full || '';
-    pendingImage = { thumb: existingImg, full: record.full || existingImg };
+    pendingImage = { thumb: existingImg, full: record.full || existingImg, name: existingImg ? '已保存封面图' : '' };
     renderPendingImagePreview();
     const btn = document.getElementById('tw-save-btn');
     if (btn) btn.textContent = '📥 更新我的票夹';
@@ -553,13 +554,9 @@
     const preview = document.getElementById('tk-image-preview');
     try {
       if (typeof showToast === 'function') showToast('🔍 正在本机识别订单截图，请稍候…');
-      // ① 压缩并本机留存凭证图（不上传服务器）
-      const compressed = await compress(file, CUSTOM_IMG_MAX, CUSTOM_IMG_QUALITY);
-      pendingImage = { thumb: compressed, full: compressed };
-      renderPendingImagePreview();
-      // ② 前端 OCR（复用站内 Tesseract，中文 + 英文）
+      // ① 前端 OCR（复用站内 Tesseract，中文 + 英文），仅用于自动填表，不覆盖自定义封面图
       let text = '';
-      try { text = await runTicketWalletOcr(compressed || file); } catch (e) { text = ''; }
+      try { text = await runTicketWalletOcr(file); } catch (e) { text = ''; }
       if (!text.trim()) {
         if (typeof showToast === 'function') showToast('未识别到文字，可手动填写或换一张更清晰的截图');
         return;
