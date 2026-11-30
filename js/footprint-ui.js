@@ -473,6 +473,111 @@ function toggleFootprintCityLabels() {
 
 window.toggleFootprintCityLabels = toggleFootprintCityLabels;
 
+// ================= 🏟️ 场馆地标 → 城市 / 省份映射 =================
+const VENUE_CITY_LANDMARKS = [
+  ['罗蒙环球乐园', '宁波'], ['罗蒙', '宁波'],
+  ['黄龙体育中心', '杭州'], ['黄龙体育馆', '杭州'], ['杭州奥体', '杭州'],
+  ['梅赛德斯', '上海'], ['奔驰文化中心', '上海'], ['梅赛德斯-奔驰文化中心', '上海'],
+  ['上海体育场', '上海'], ['虹口足球场', '上海'], ['东方体育中心', '上海'],
+  ['华熙live', '北京'], ['华熙LIVE', '北京'], ['五棵松', '北京'], ['凯迪拉克中心', '北京'], ['工人体育场', '北京'], ['国家体育馆', '北京'],
+  ['奥体中心', '南京'], ['凤凰山体育公园', '成都'], ['五粮液成都', '成都'],
+  ['西安奥体', '西安'], ['陕西大剧院', '西安'],
+  ['广州体育馆', '广州'], ['宝能国际体育演艺中心', '广州'], ['广州大剧院', '广州'],
+  ['深圳湾体育中心', '深圳'], ['春茧', '深圳'], ['深圳大运中心', '深圳'],
+  ['武汉体育中心', '武汉'], ['光谷国际网球中心', '武汉'],
+  ['长沙贺龙体育场', '长沙'], ['梅溪湖国际文化艺术中心', '长沙'],
+  ['重庆国际博览中心', '重庆'], ['重庆大剧院', '重庆'],
+  ['成都城市音乐厅', '成都'], ['东安湖体育公园', '成都'],
+  ['苏州奥体中心', '苏州'], ['苏州湾大剧院', '苏州'],
+  ['宁波奥体中心', '宁波'], ['宁波文化广场大剧院', '宁波'],
+  ['厦门集美', '厦门'], ['厦门体育中心', '厦门'],
+  ['青岛国信体育馆', '青岛'], ['青岛体育中心', '青岛'],
+  ['济南奥体中心', '济南'],
+  ['合肥滨湖国际会展中心', '合肥'],
+  ['郑州奥体中心', '郑州'],
+  ['昆明拓东体育场', '昆明'],
+  ['沈阳奥体中心', '沈阳'],
+  ['哈尔滨国际会展体育中心', '哈尔滨'],
+  ['天津体育馆', '天津'], ['天津奥体中心', '天津'],
+  ['佛山世纪莲', '佛山'], ['佛山国际体育文化演艺中心', '佛山'],
+  ['东莞篮球中心', '东莞'],
+  ['海口五源河体育场', '海口'],
+  ['南昌国际体育中心', '南昌'],
+  ['福州海峡奥体', '福州'],
+  ['南宁广西体育中心', '南宁'],
+  ['贵阳奥体中心', '贵阳'],
+  ['太原滨河体育中心', '太原'],
+  ['石家庄裕彤体育场', '石家庄'],
+  ['长春五环体育馆', '长春'],
+  ['大连体育中心', '大连'],
+  ['兰州奥体中心', '兰州'],
+  ['无锡太湖国际博览中心', '无锡'],
+  ['常州奥体中心', '常州'],
+  ['温州奥体中心', '温州'],
+  ['珠海大剧院', '珠海'],
+  ['中山纪念堂', '广州']
+];
+
+function cityFromVenueLandmark(text) {
+  const raw = String(text || '');
+  if (!raw.trim()) return '';
+  const hit = VENUE_CITY_LANDMARKS.find(([kw]) => raw.indexOf(kw) >= 0);
+  return hit ? hit[1] : '';
+}
+window.cityFromVenueLandmark = cityFromVenueLandmark;
+window.VENUE_CITY_LANDMARKS = VENUE_CITY_LANDMARKS;
+
+// 包一层：先按地标场馆识别，再走原有识别逻辑
+(function patchFootprintCityDetect() {
+  if (window.__fpCityDetectPatched) return;
+  window.__fpCityDetectPatched = true;
+  const originalDetect = typeof window.detectFootprintCity === 'function' ? window.detectFootprintCity : null;
+  window.detectFootprintCity = function (payload) {
+    const data = payload || {};
+    const byLandmark = cityFromVenueLandmark(`${data.venue || ''} ${data.title || ''}`);
+    if (byLandmark) return byLandmark;
+    if (originalDetect) {
+      try { return originalDetect(data); } catch (e) { /* 回退 */ }
+    }
+    return String(data.city || '').trim();
+  };
+  const originalExtract = typeof window.extractCityFromVenue === 'function' ? window.extractCityFromVenue : null;
+  window.extractCityFromVenue = function (venue) {
+    const byLandmark = cityFromVenueLandmark(venue);
+    if (byLandmark) return byLandmark;
+    return originalExtract ? originalExtract(venue) : '';
+  };
+})();
+
+// 读取旧数据时自动重算「未知城市」足迹的城市 / 省份归属
+let footprintCityRepairDone = false;
+function repairUnknownFootprintCities() {
+  const list = Array.isArray(AppState.footprints) ? AppState.footprints.slice() : [];
+  if (!list.length) return 0;
+  let fixed = 0;
+  list.forEach(f => {
+    const current = String(f.city || '').trim();
+    if (current && current !== '未知城市') return;
+    const city = (typeof window.detectFootprintCity === 'function')
+      ? window.detectFootprintCity({ city: '', title: f.title, venue: f.venue })
+      : '';
+    if (!city || city === '未知城市') return;
+    f.city = city;
+    try {
+      if (typeof window.upsertFootprintEntry === 'function') {
+        window.upsertFootprintEntry({ ...f, city });
+      } else if (Array.isArray(AppState.footprints)) {
+        const idx = AppState.footprints.findIndex(x => String(x.id) === String(f.id));
+        if (idx >= 0) AppState.footprints[idx] = { ...AppState.footprints[idx], city };
+      }
+      fixed += 1;
+    } catch (e) { /* 单条失败忽略 */ }
+  });
+  footprintCityRepairDone = true;
+  return fixed;
+}
+window.repairUnknownFootprintCities = repairUnknownFootprintCities;
+
 // ================= 🖼️ 足迹地图：海报卡片气泡 =================
 function footprintAlbumInfo(f) {
   const idx = window.photoAlbumShowIndex || {};
@@ -571,7 +676,8 @@ function refreshFootprintMapPinBadges() {
 window.refreshFootprintMapPinBadges = refreshFootprintMapPinBadges;
 
 function setFootprintMapPinMode(mode) {
-  window.__fpMapPinMode = mode !== 'province';
+  window.__fpMapMode = ['province', 'route', 'pin'].indexOf(mode) >= 0 ? mode : 'pin';
+  window.__fpMapPinMode = window.__fpMapMode === 'pin';
   renderFootprintMapAndList();
 }
 window.setFootprintMapPinMode = setFootprintMapPinMode;
@@ -617,7 +723,9 @@ function renderChinaProvinceMap(list) {
       ${lit ? `onclick="showProvinceFootprints('${short}')"` : ''}><title>${short}${lit ? ` · 已点亮 ${st.cities.size} 座城市 / ${st.shows.length} 场` : ''}</title></path>`;
   }).join('');
 
-  const pinMode = window.__fpMapPinMode !== false;
+  const mapMode = ['province', 'route', 'pin'].indexOf(window.__fpMapMode) >= 0 ? window.__fpMapMode : 'pin';
+  const pinMode = mapMode === 'pin';
+  const routeMode = mapMode === 'route';
   const pinLayer = pinMode ? buildFootprintMapPins(list) : '';
 
   const active = window.__fpActiveProvince || '';
@@ -630,8 +738,9 @@ function renderChinaProvinceMap(list) {
         <h3 class="fp-collapse-title footprint-map-title">🗺️ 中国足迹点亮地图</h3>
         <span class="fp-collapse-actions">
           <span class="fp-map-mode-switch" role="group" aria-label="足迹地图视图切换">
-            <button type="button" class="fp-map-mode-btn ${pinMode ? 'is-active' : ''}" onclick="event.stopPropagation(); setFootprintMapPinMode('pin')">🖼️ 海报气泡</button>
-            <button type="button" class="fp-map-mode-btn ${pinMode ? '' : 'is-active'}" onclick="event.stopPropagation(); setFootprintMapPinMode('province')">🗺️ 省份点亮</button>
+            <button type="button" class="fp-map-mode-btn ${mapMode === 'province' ? 'is-active' : ''}" onclick="event.stopPropagation(); setFootprintMapPinMode('province')">🗺️ 省份点亮</button>
+            <button type="button" class="fp-map-mode-btn ${mapMode === 'route' ? 'is-active' : ''}" onclick="event.stopPropagation(); setFootprintMapPinMode('route')">✈️ 航线连线</button>
+            <button type="button" class="fp-map-mode-btn ${mapMode === 'pin' ? 'is-active' : ''}" onclick="event.stopPropagation(); setFootprintMapPinMode('pin')">🖼️ 海报气泡</button>
           </span>
           <span class="fp-collapse-meta footprint-map-stat" style="color:${themeC1}">已点亮 ${litProvinces.length} 省 ${citySet.size} 市</span>
           <span class="fp-collapse-caret footprint-map-caret">${mapOpen ? '▴' : '▾'}</span>
@@ -651,7 +760,7 @@ function renderChinaProvinceMap(list) {
             </linearGradient>
           </defs>
           ${paths}
-          ${pinMode ? '' : routeLayer}
+          ${routeMode ? routeLayer : ''}
           ${pinLayer}
         </svg>
       </div>
@@ -808,6 +917,12 @@ function removeFootprint(id) {
 }
 
 function renderFootprintMapAndList() {
+  try {
+    if (!footprintCityRepairDone && typeof repairUnknownFootprintCities === 'function') {
+      const fixed = repairUnknownFootprintCities();
+      if (fixed) window.__fpCityRepaired = true;
+    }
+  } catch (e) { /* 修复失败不影响渲染 */ }
   const box = document.getElementById('footprint-map-box');
   if (!box) return;
   const list = typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints;
@@ -852,6 +967,7 @@ function renderFootprintMapAndList() {
                 ).join('')}
                 ${f.buddyName ? `<button type="button" class="tour-action-btn tour-action-btn--mini shrink-0" title="写入自定义纪念日（同名同日自动覆盖）" onclick="createBuddyAnniversary(${f.id})">🎂 生成搭子纪念日</button>` : ''}
               </div>
+              <div class="fp-album-wall hidden" data-album-show="${escapeTicketHtml(f.showKey || `${f.date || ''}|${f.title || ''}`)}"></div>
               ${(f.seatArea || scoreEntries.length || f.experienceNote) ? `
                 <details class="text-[11px] text-slate-600">
                   <summary class="cursor-pointer text-slate-500 select-none">🏟️ 场馆体验归档（${f.seatArea ? f.seatArea + ' · ' : ''}${scoreEntries.length} 项维度${f.experienceNote ? ' · 含体验记录' : ''}）</summary>
@@ -876,7 +992,6 @@ function renderFootprintMapAndList() {
                   </div>
                 </details>
               ` : ''}
-              <div class="fp-album-wall hidden" data-album-show="${escapeTicketHtml(f.showKey || `${f.date || ''}|${f.title || ''}`)}"></div>
             </div>
           `;
         }).join('')}

@@ -133,7 +133,17 @@
   function showRecords() {
     const tickets = Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [];
     const archives = Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : [];
-    return tickets.concat(archives).filter(Boolean);
+    // 手动添加的「我的观演足迹档案」也要参与匹配（如 2025-08-30 · 罗蒙环球乐园）
+    const footprints = Array.isArray(AppState.footprints) ? AppState.footprints : [];
+    const manual = footprints.filter(Boolean).map(f => ({
+      title: f.title || '',
+      city: f.city || '',
+      venue: f.venue || '',
+      show_date: String(f.date || '').slice(0, 10),
+      showKey: f.showKey || '',
+      manual: true
+    }));
+    return tickets.concat(archives, manual).filter(Boolean);
   }
 
   function showDateRange(row) {
