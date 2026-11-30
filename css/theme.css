@@ -14827,3 +14827,69 @@ footer.site-footer {
   }
   #view-daily-page .daily-year-toggle.hidden { display: none !important; }
 }
+
+/* ===== 网页版分页控件：去掉厚重双层拟态外壳，改轻巧微拟态小胶囊 ===== */
+@media (min-width: 640px) {
+  #chant-pager .chant-pager-inner,
+  .daily-pager .daily-pager-inner,
+  .archive-pager .archive-pager-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #chant-pager .chant-pager-btn,
+  .daily-pager .daily-pager-btn,
+  .archive-pager .archive-pager-btn {
+    height: 30px;
+    min-width: auto;
+    padding: 0 12px;
+    line-height: 28px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    background: rgba(241, 245, 249, 0.88);
+    box-shadow: none;
+    color: #5a6579;
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+  #chant-pager .chant-pager-btn:hover:not(:disabled),
+  .daily-pager .daily-pager-btn:hover:not(:disabled),
+  .archive-pager .archive-pager-btn:hover:not(:disabled) {
+    color: #33415c;
+    background: rgba(226, 232, 240, 0.9);
+    border-color: rgba(148, 163, 184, 0.45);
+  }
+  #chant-pager .chant-pager-btn:active:not(:disabled),
+  .daily-pager .daily-pager-btn:active:not(:disabled),
+  .archive-pager .archive-pager-btn:active:not(:disabled) {
+    background: rgba(226, 232, 240, 0.95);
+    box-shadow: none;
+  }
+  #chant-pager .chant-pager-btn:disabled,
+  .daily-pager .daily-pager-btn:disabled,
+  .archive-pager .archive-pager-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+    box-shadow: none;
+  }
+  #chant-pager .chant-pager-info,
+  .daily-pager .daily-pager-info,
+  .archive-pager .archive-pager-info {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #6b7688;
+    letter-spacing: 0.3px;
+  }
+  .daily-pager .daily-pager-hint,
+  .archive-pager .archive-pager-hint {
+    font-size: 11px;
+    color: #97a1b1;
+    margin-top: 2px;
+  }
+}
