@@ -13860,7 +13860,7 @@ footer.site-footer {
 }
 
 /* 📋 管理员反馈箱：一键复制待处理反馈按钮 */
-.fb-pending-tools { display: flex; justify-content: flex-end; }
+.fb-pending-tools { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .fb-copy-pending-btn {
   display: inline-flex;
   align-items: center;
@@ -13880,3 +13880,11 @@ footer.site-footer {
   box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.95), 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 .fb-copy-pending-btn:active { transform: translateY(1px); }
+.fb-batch-resolve-btn { opacity: 0.55; }
+.fb-batch-resolve-btn.is-ready {
+  opacity: 1;
+  color: #0f766e;
+  border-color: rgba(153, 246, 228, 0.95);
+  box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.95), 0 2px 8px rgba(13, 148, 136, 0.18);
+}
+.fb-batch-resolve-btn[disabled] { cursor: default; }

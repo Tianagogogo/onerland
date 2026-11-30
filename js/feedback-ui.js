@@ -678,6 +678,58 @@ function renderAdminFeedbackTabs(items) {
   box.classList.remove('hidden');
 }
 
+// 管理员：读取本批次已复制的待处理反馈 ID
+function readLastCopiedFeedbackIds() {
+  let ids = Array.isArray(feedbackState.lastCopiedIds) ? feedbackState.lastCopiedIds : null;
+  if (!ids) {
+    try {
+      const raw = sessionStorage.getItem('onerland_last_copied_feedback_ids');
+      const parsed = raw ? JSON.parse(raw) : [];
+      ids = Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch (e) { ids = []; }
+  }
+  return (ids || []).filter(Boolean);
+}
+
+function pendingBatchTargets() {
+  const all = Array.isArray(feedbackState.items) ? feedbackState.items : [];
+  const ids = new Set(readLastCopiedFeedbackIds());
+  return all.filter(it => ids.has(String(it.id || '')) && !isFeedbackResolved(it));
+}
+
+function refreshPendingBatchButton() {
+  const btn = document.getElementById('fb-batch-resolve-btn');
+  if (!btn) return;
+  const count = pendingBatchTargets().length;
+  btn.disabled = count === 0;
+  btn.classList.toggle('is-ready', count > 0);
+  const num = btn.querySelector('[data-fb-batch-count]');
+  if (num) num.textContent = count ? `(${count})` : '';
+}
+
+// 管理员：一键把本批次已复制且仍未处理的反馈标为已处理
+async function batchResolveCopiedFeedback() {
+  if (!isFeedbackAdminUnlocked()) return toastError('请先用管理员密码解锁');
+  const targets = pendingBatchTargets();
+  if (!targets.length) return showToast('当前没有可批量标记的已复制反馈');
+  const btn = document.getElementById('fb-batch-resolve-btn');
+  if (btn) btn.disabled = true;
+  let ok = 0;
+  for (const item of targets) {
+    try {
+      await feedbackAdminRpc('admin_mark_feedback_read', { p_id: String(item.id) });
+      ok += 1;
+    } catch (e) { /* 跳过失败条目，继续处理其余 */ }
+  }
+  feedbackState.lastCopiedIds = [];
+  try { sessionStorage.removeItem('onerland_last_copied_feedback_ids'); } catch (e) { /* ignore */ }
+  await loadAdminFeedbacks();
+  refreshFeedbackCreditsSurfaces();
+  showToast(ok ? `✅ 已将 ${ok} 条反馈标为已处理` : '批量标记失败，请稍后重试');
+}
+window.batchResolveCopiedFeedback = batchResolveCopiedFeedback;
+window.refreshPendingBatchButton = refreshPendingBatchButton;
+
 // 管理员：一键复制全部待处理反馈纯文本（含 iOS / 微信内置浏览器降级方案）
 function copyPendingFeedbackSummary() {
   const all = Array.isArray(feedbackState.items) ? feedbackState.items : [];
@@ -691,7 +743,13 @@ function copyPendingFeedbackSummary() {
     lines.push(`${idx + 1}. [${cat}] ${body}（提交时间：${time}）`);
   });
   const text = lines.join('\n');
-  const done = () => showToast(`✅ 已复制 ${pending.length} 条待处理反馈，可直接粘贴发送`);
+  const copiedIds = pending.map(it => String(it.id || '')).filter(Boolean);
+  feedbackState.lastCopiedIds = copiedIds;
+  try { sessionStorage.setItem('onerland_last_copied_feedback_ids', JSON.stringify(copiedIds)); } catch (e) { /* ignore */ }
+  const done = () => {
+    showToast(`✅ 已复制 ${pending.length} 条待处理反馈，可直接粘贴发送`);
+    if (typeof refreshPendingBatchButton === 'function') refreshPendingBatchButton();
+  };
   const fallback = () => {
     try {
       const ta = document.createElement('textarea');
@@ -730,6 +788,7 @@ function renderAdminFeedbackList(items) {
   if (!box) return;
   const all = Array.isArray(items) ? items : [];
   renderAdminFeedbackTabs(all);
+  if (typeof refreshPendingBatchButton === 'function') refreshPendingBatchButton();
   const tab = feedbackState.inboxTab === 'resolved' ? 'resolved' : 'open';
   const list = all.filter(it => (tab === 'resolved' ? isFeedbackResolved(it) : !isFeedbackResolved(it)));
   if (!list.length) {
