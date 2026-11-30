@@ -985,8 +985,8 @@ function renderUpcomingMiniTimeline() {
               <div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue || '场馆待定')}" title="${escapeContributorText(item.venue || '场馆待定')}">📍 ${item.venue || '场馆待定'}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>
               ${showtimeRowHtml}
               ${homePriceHtml}
-              ${homeVenueActionsHtml}
               ${homeTimelineSaleStatusHtml(item, { isCanceled })}
+              ${homeVenueActionsHtml}
               </div>
             </div>
           </div>

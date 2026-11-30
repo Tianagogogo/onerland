@@ -9707,6 +9707,29 @@ body.feature-modal-open { overflow: hidden; }
   letter-spacing: normal !important;
 }
 
+/* 🎫 抢票倒计时 / 开票状态栏：紧随票价行，同样位于座位图按钮组正上方 */
+.show-card-sale-status {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.show-card-sale-status > .countdown-glass {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.show-card-sale-status .countdown-glass > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-venue-meta-main .tl-sale-status {
+  margin-top: 4px;
+}
+
 /* 💰 票价行：紧贴「查看座位图 / 视野 live」按钮组上方，单行不溢出（桌面与手机一致） */
 .ticket-price-row,
 .ticket-price-row--desktop,

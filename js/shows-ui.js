@@ -3126,6 +3126,7 @@ function renderTourCards() {
                 ${ticketMetaRowHtml}
                 ${ticketPriceInline}
                 ${ticketPriceDesktopExtra}
+                <div class="show-card-sale-status">${timePanel}</div>
                 ${ticketMobileVenueActionsHtml}
               </div>
             </div>
@@ -3138,8 +3139,6 @@ function renderTourCards() {
             </div>
           </div>
         </div>
-
-        ${timePanel}
 
         <div class="tour-actions-row pt-2 border-t border-slate-200/70">
           <button type="button" data-footer-tab="traffic" data-tour-toggle="guide-drawer-${idx}" class="tour-action-btn" aria-expanded="false">🚇 交通</button>
