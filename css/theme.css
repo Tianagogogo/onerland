@@ -14587,3 +14587,11 @@ footer.site-footer {
     font-size: 11px !important;
   }
 }
+
+/* ===== 📱 悬浮电子木鱼：整体下移，保持与底栏安全间距 ===== */
+@media (max-width: 639.98px) {
+  .woodfish-fab-wrap {
+    right: 16px !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 104px) !important;
+  }
+}
