@@ -2299,8 +2299,12 @@ function applyAdminShowRowPatch(id, patch) {
       }
     }
     if (patch.ticket_time) {
-      if (isArchive) item.showDate = String(patch.ticket_time).slice(0, 10) || item.showDate;
-      else item.show_date = String(patch.ticket_time).replace('T', ' ').slice(0, 16) || item.show_date;
+      // 标题里已经带了演出日期（含 2026-12-05 ~ 2026-12-06 这类连开区间）时，
+      // 不能再被 ticket_time（单日 / 开票时间）覆盖，否则编辑保存后日期会被截成单日
+      if (!patch.title) {
+        if (isArchive) item.showDate = String(patch.ticket_time).slice(0, 10) || item.showDate;
+        else item.show_date = String(patch.ticket_time).replace('T', ' ').slice(0, 16) || item.show_date;
+      }
     }
     if (patch.status != null && typeof normalizeShowLifecycleStatus === 'function') {
       item.status = normalizeShowLifecycleStatus(patch.status);

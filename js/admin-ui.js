@@ -547,6 +547,22 @@ function deleteAdminMergedSibling(btn) {
 }
 window.deleteAdminMergedSibling = deleteAdminMergedSibling;
 
+// 编辑表单里的演出日期：连开多天的区间（2026-12-05 ~ 2026-12-06）必须原样带出，
+// 否则只截前 10 位，保存时会把结束日期写丢
+function adminDateFieldValue(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  if (!text) return '';
+  if (/\d\s*[~～至到]\s*\d/.test(text)) return text;
+  return text.slice(0, 10);
+}
+
+// 区间日期取首场日期，用于 ticket_time 这类只接受单个日期的字段
+function adminShowDateStart(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  const m = text.match(/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/);
+  return m ? m[0].replace(/[/.]/g, '-') : text.slice(0, 10);
+}
+
 function startEditShow(kind, cloudId, fallback) {
   if (!canEditContent()) {
     if (typeof openAdminUnlockModal === 'function') openAdminUnlockModal();
@@ -591,7 +607,7 @@ function startEditShow(kind, cloudId, fallback) {
   const cityInput = document.getElementById('adm-city');
   if (cityInput) cityInput.value = item.city || '';
   document.getElementById('adm-title').dataset.originalTitle = editTitle;
-  document.getElementById('adm-date').value = editKind === 'archive' ? (item.showDate || '') : String(item.show_date || '').slice(0, 10);
+  document.getElementById('adm-date').value = adminDateFieldValue(editKind === 'archive' ? item.showDate : item.show_date);
   document.getElementById('adm-body').value = item.venue || '';
   document.getElementById('adm-poster').value = item.posterUrl || '';
   if (document.getElementById('adm-transport')) {
@@ -954,7 +970,7 @@ async function submitAdminQuickPostInner() {
       const rounds = saleRounds;
       const payload = {
         title: `${artist}|${titleOrPlat}|${venueOrBody || '场馆待补充'}|${showDate}|${slotText}`,
-        ticket_time: firstSaleRound ? firstSaleRound.sale_time.replace(' ', 'T') : `${showDate}T19:30`,
+        ticket_time: firstSaleRound ? firstSaleRound.sale_time.replace(' ', 'T') : `${adminShowDateStart(showDate)}T19:30`,
         status: showStatus,
         platform: `META:${JSON.stringify({
           rounds,
@@ -990,7 +1006,7 @@ async function submitAdminQuickPostInner() {
       const existing = AppState.cloudArchives.find(a => String(a.cloudId) === String(AppState.editingTicketId));
       const payload = {
         title: `ARCHIVE|${artist}|${titleOrPlat}|${showDate}`,
-        ticket_time: `${showDate}T19:30`,
+        ticket_time: `${adminShowDateStart(showDate)}T19:30`,
         status: showStatus,
         platform: `ARCHIVE:${JSON.stringify({
           subType: showCategory,
@@ -2468,7 +2484,9 @@ function saleAnnounceShowDates(text) {
   while ((m = re.exec(text)) !== null) {
     const tail = text.slice(m.index + m[0].length, m.index + m[0].length + 6);
     if (/\d{1,2}\s*[:：]\s*\d{2}/.test(tail)) continue; // 带时间的是开票时间，不是演出日期
+    if (/开票|开售|预售|预约|放票|抢票|售票|开抢|购票|平台/.test(tail)) continue; // 后文说明这是开票信息
     const head = text.slice(Math.max(0, m.index - 12), m.index);
+    if (/开票|开售|预售|预约|放票|抢票|售票|开抢|购票/.test(head)) continue; // 前文说明这是开票信息
     const marked = /演出|开演|场次|Day|第\s*[12一二]\s*场|日期|时间/.test(head) || !/\d{1,2}\s*[:：]\s*\d{2}/.test(head);
     if (!marked) continue;
     const month = Number(m[2] || m[4]);
@@ -2479,6 +2497,68 @@ function saleAnnounceShowDates(text) {
     list.push({ idx: m.index, label, month, day });
   }
   return list.sort((a, b) => a.idx - b.idx);
+}
+
+// ================= 🎯 严格版：只认「演出时间」行 / 长破折号左侧的演出日期 =================
+// 开票时间（预售 / 一开 / 二开）绝不能写进演出日期字段，宁可留空保持表单原值
+const SALE_ANNOUNCE_DASH_RE = /[—–―\u2012\u2015\u2500]+|-{2,}/;
+
+function saleAnnounceStrictNormalize(raw) {
+  // 只做全角数字/冒号归一，保留破折号原样，便于区分「日期—日期」与「日期——开票时间」
+  return String(raw || '')
+    .replace(/[\uFF10-\uFF19]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/[\uFF1A]/g, ':')
+    .replace(/\r/g, '\n')
+    .replace(/\u3000/g, ' ');
+}
+
+// 破折号右侧若是开票时间（带时分或含开票关键词）→ 只取左侧；否则视为日期区间，整段保留
+function saleAnnounceShowDateSegment(seg) {
+  const text = String(seg || '');
+  const parts = text.split(SALE_ANNOUNCE_DASH_RE);
+  if (parts.length < 2) return text;
+  const right = parts.slice(1).join(' ');
+  const rightIsSale = /\d{1,2}\s*[:：]\s*\d{2}|开票|开售|预售|预约|放票|抢票|售票|开抢/.test(right);
+  return rightIsSale ? parts[0] : text;
+}
+
+function saleAnnounceStrictShowDates(raw) {
+  const text = saleAnnounceStrictNormalize(raw);
+  if (!text.trim()) return [];
+  const out = [];
+  const push = (month, day) => {
+    if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return;
+    const label = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (out.some(item => item.label === label)) return;
+    out.push({ label, month, day });
+  };
+  const readDates = (seg, allowShowTime) => {
+    const re = /(20\d{2})\s*[-\/年.]\s*(\d{1,2})\s*[-\/月.]\s*(\d{1,2})|(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]/g;
+    let m;
+    while ((m = re.exec(seg)) !== null) {
+      const tail = seg.slice(m.index + m[0].length, m.index + m[0].length + 8);
+      // 显式「演出时间：」行里紧跟的时分是开演时间，不算开票时间
+      if (!allowShowTime && /\d{1,2}\s*[:：]\s*\d{2}/.test(tail)) continue;
+      if (/开票|开售|预售|预约|放票|抢票|售票|开抢/.test(tail)) continue; // 后面写着开票 → 开票时间
+      push(Number(m[2] || m[4]), Number(m[3] || m[5]));
+    }
+  };
+  text.split('\n').forEach(line => {
+    const t = line.trim();
+    if (!t) return;
+    // ① 「📝 演出时间：…」这类显式标注行
+    const labeled = t.match(/(?:演出时间|演出日期|开演时间|演出场次|场次时间)\s*[:：]\s*(.+)$/);
+    if (labeled) {
+      readDates(saleAnnounceShowDateSegment(labeled[1]), true);
+      return;
+    }
+    // ② 「12月5日（周六）——11月16日13:14开票」：长破折号左侧即演出日期
+    if (SALE_ANNOUNCE_DASH_RE.test(t)) {
+      const seg = saleAnnounceShowDateSegment(t);
+      if (seg !== t) readDates(seg, false);
+    }
+  });
+  return out;
 }
 
 // 按演出日期把文案拆成 1~N 场区块
@@ -2710,27 +2790,43 @@ function refreshSaleAnnouncementShows() {
   box.style.display = 'flex';
 }
 
-// 识别出两场连开日期时，回填开始 / 结束日期到「演出日期」
-function applySaleAnnouncementDates(plan, showIndex) {
-  if (!plan || !Array.isArray(plan.groups) || !plan.groups.length) return;
+// 回填「演出日期」：只认文案里明确的演出日期（演出时间行 / 破折号左侧），
+// 开票 / 预售 / 一开 / 二开时间一律不写入；文案里没有演出日期时保持表单原值
+function applySaleAnnouncementDates(plan, showIndex, rawText) {
+  if (!plan) return;
   const dateEl = document.getElementById('adm-date');
   if (!dateEl) return;
+  const strict = saleAnnounceStrictShowDates(rawText);
+  if (!strict.length) return;
   const yearMatch = String(dateEl.value || '').match(/(20\d{2})/);
   const year = yearMatch ? yearMatch[1] : String(new Date().getFullYear());
   const toIso = label => {
     const m = String(label || '').match(/^(\d{2})-(\d{2})$/);
     return m ? `${year}-${m[1]}-${m[2]}` : '';
   };
-  if (Number.isInteger(showIndex) && plan.groups[showIndex]) {
-    const single = toIso(plan.groups[showIndex].label);
-    if (single) dateEl.value = single;
+  const isoList = strict.map(item => toIso(item.label)).filter(Boolean).sort();
+  if (!isoList.length) return;
+
+  if (Number.isInteger(showIndex) && Array.isArray(plan.groups) && plan.groups[showIndex]) {
+    const wanted = String(plan.groups[showIndex].label || '');
+    const hit = strict.find(item => item.label === wanted);
+    const fallback = strict[showIndex] || null;
+    const label = hit ? hit.label : (fallback ? fallback.label : '');
+    const iso = toIso(label);
+    if (iso) dateEl.value = iso;
     return;
   }
-  const spans = plan.groups.map(group => toIso(group.label)).filter(Boolean).sort();
-  if (spans.length < 2) return;
-  const start = spans[0];
-  const end = spans[spans.length - 1];
-  if (!start || !end || start === end) return;
+
+  if (isoList.length === 1) {
+    dateEl.value = isoList[0];
+    return;
+  }
+  const start = isoList[0];
+  const end = isoList[isoList.length - 1];
+  if (start === end) {
+    dateEl.value = start;
+    return;
+  }
   const current = String(dateEl.value || '').trim();
   if (current && /\d{4}-\d{2}-\d{2}\s*[~～至到]/.test(current)) return; // 已是区间，保留用户填写
   dateEl.value = `${start} ~ ${end}`;
@@ -2781,7 +2877,7 @@ function applySaleAnnouncement(showIndex) {
 
   const hits = uniqueFills.length ? fillSaleRoundInputs(uniqueFills) : [];
   if (hits.length) {
-    try { applySaleAnnouncementDates(plan, targetIndex); } catch (e) { /* ignore */ }
+    try { applySaleAnnouncementDates(plan, targetIndex, input.value); } catch (e) { /* ignore */ }
   }
   refreshSaleAnnouncementShows();
   if (hint) hint.textContent = hits.length ? `已识别并填入 ${hits.length} 轮开票：${hits.join(' · ')}` : '未检测到具体时间格式，请手动填写';
@@ -2791,6 +2887,7 @@ function applySaleAnnouncement(showIndex) {
 }
 window.parseSaleAnnouncementText = parseSaleAnnouncementText;
 window.saleAnnounceBuildFills = saleAnnounceBuildFills;
+window.saleAnnounceStrictShowDates = saleAnnounceStrictShowDates;
 window.refreshSaleAnnouncementShows = refreshSaleAnnouncementShows;
 window.applySaleAnnouncement = applySaleAnnouncement;
 
