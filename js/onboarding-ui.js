@@ -71,7 +71,8 @@
     container.classList.add('onb-host');
     container.dataset.onbHost = featureKey;
 
-    if (!container.querySelector('.onb-help-dot')) {
+    const collapseHead = container.querySelector('.fp-collapse-head');
+    if (!collapseHead && !container.querySelector('.onb-help-dot')) {
       const dot = document.createElement('button');
       dot.type = 'button';
       dot.className = 'onb-help-dot';

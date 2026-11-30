@@ -291,10 +291,10 @@ function renderAnniversaryCard() {
     : `<button type="button" class="anniv-editable" title="点击修改动作词（如 同行 / 初遇 / 双向奔赴）" onclick="startAnniversaryEdit('actionWord')">${escapeAnnivText(actionWord)}</button>`;
 
   box.innerHTML = `
-    <div class="p-4 sm:p-5 rounded-2xl chronicle-card space-y-3" style="--anniv-accent:${accent.solid};--anniv-accent-bg:${accent.bg}">
+    <div class="anniv-card p-4 sm:p-5 rounded-2xl chronicle-card space-y-3" style="--anniv-accent:${accent.solid};--anniv-accent-bg:${accent.bg}">
       <div class="flex items-start justify-between gap-3 flex-wrap">
         <div class="space-y-1.5 min-w-0">
-          <div class="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
+          <div class="anniv-greeting flex items-center gap-2 text-xs text-slate-500 flex-wrap">
             <span class="theme-pill" style="background:${accent.bg}">✨ 时光提醒</span>
             <span class="inline-flex items-center gap-1">你好，${nicknameHtml}</span>
             <span class="text-[10px] text-slate-400">（点击昵称 / 对象 / 动作词可改）</span>
@@ -319,7 +319,7 @@ function renderAnniversaryCard() {
           ${milestoneNote ? `<p class="anniv-milestone-line text-[10px] text-slate-400">${milestoneNote}</p>` : ''}
           <p class="anniv-meet-line text-xs text-slate-600">${meetText}</p>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+        <div class="anniv-shortcuts flex items-center gap-1.5 shrink-0 flex-wrap">
           <button type="button" onclick="switchMainTab('footprint')" class="tour-action-btn tour-action-btn--mini">🎫 生成纪念票根</button>
           <button type="button" onclick="openChantDictModal()" class="tour-action-btn tour-action-btn--mini">📣 应援宝典</button>
           <button type="button" onclick="openBrandModal()" class="tour-action-btn tour-action-btn--mini brand-entry-btn">💼 商务档案</button>

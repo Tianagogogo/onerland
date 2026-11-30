@@ -13769,3 +13769,92 @@ footer.site-footer {
   #view-footprint-page .fp-collapse-head { min-height: 28px; }
   #view-footprint-page .fp-collapse-meta { font-size: 11.5px !important; }
 }
+
+/* ================= 📱 手机端：页脚旧按钮隐藏 + 底部留白 68px ================= */
+@media (max-width: 639.98px) {
+  footer.site-footer #footer-feedback-bar { display: none !important; }
+  main.max-w-5xl {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 68px) !important;
+  }
+}
+
+/* ================= 📱 手机端：首页「时光提醒」紧凑双行 ================= */
+@media (max-width: 639.98px) {
+  #home-anniversary-box .anniv-card {
+    padding: 10px 14px !important;
+    row-gap: 4px;
+  }
+  #home-anniversary-box .anniv-greeting,
+  #home-anniversary-box .anniv-shortcuts,
+  #home-anniversary-box .anniv-meet-line,
+  #home-anniversary-box .anniv-milestone-line { display: none !important; }
+  #home-anniversary-box .anniv-main-line {
+    font-size: 14px !important;
+    line-height: 1.3 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #home-anniversary-box .anniv-bottom-bar {
+    padding-top: 2px !important;
+    border-top: 0 !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+  }
+  #home-anniversary-box .anniv-day-strip {
+    flex: 1 1 auto !important;
+    flex-wrap: nowrap !important;
+    overflow: hidden;
+    font-size: 12px !important;
+    gap: 4px !important;
+  }
+  #home-anniversary-box .anniv-day-strip > * { font-size: 12px !important; }
+  #home-anniversary-box .anniv-manage-link {
+    width: auto !important;
+    flex: 0 0 auto;
+    text-align: right !important;
+  }
+}
+
+/* ================= 📣 应援宝典顶部：标题与离线按钮同行 ================= */
+.chant-page-head { align-items: center; }
+.chant-offline-label-short { display: none; }
+.chant-page-title { white-space: nowrap; flex-shrink: 0; }
+.chant-page-head .chant-offline-btn {
+  height: 32px;
+  min-height: 32px;
+  border-radius: 10px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 639.98px) {
+  .chant-page-head .chant-offline-btn { padding: 0 8px; font-size: 11.5px; }
+  .chant-page-head .chant-offline-label-long { display: none; }
+  .chant-page-head .chant-offline-label-short { display: inline; }
+}
+#view-chant-page .chant-page-head + .chant-search-bar { margin-top: 10px; }
+
+/* ================= 📺 物料页：控制区顺序与紧凑间距 ================= */
+.daily-order-block { display: flex; flex-direction: column; gap: 10px; }
+.daily-order-block > * { margin: 0 !important; }
+@media (max-width: 639.98px) {
+  #view-daily-page { margin-top: 0 !important; padding-top: 0 !important; }
+  #view-daily-page > *:first-child { margin-top: 0 !important; }
+  #view-daily-page .daily-hero { margin-top: 0 !important; }
+}
+
+/* ================= 🎫 足迹地图卡：与其余卡片等宽 ================= */
+#footprint-map-box,
+#footprint-china-map-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box;
+}
+@media (max-width: 639.98px) {
+  #footprint-map-box.fp-card-collapsed,
+  #footprint-china-map-card { padding: 8px 12px !important; }
+}

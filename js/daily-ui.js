@@ -769,16 +769,18 @@ function renderOnerDaily() {
         <p class="daily-hero-sub">按年份汇总全部物料 · 点击即看 · 观看进度只存本机</p>
       </div>
     </div>
-    <div class="daily-channel-row">${channelChips}</div>
-    <div class="daily-filter-bar">
-      <div class="daily-year-row">${yearChips}</div>
-      ${monthChips}
-      ${dailyTagFilterHtml()}
-      <div class="daily-tool-row">
+    <div class="daily-order-block">
+    ${dailyTagFilterHtml()}
+    <div class="daily-tool-row">
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
         <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="handleOnerDailySearchInput(event, this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
         <button type="button" class="tour-action-btn daily-notes-only-btn${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">📝 有笔记(<span id="daily-notes-filter-count">${noteCount}</span>)</button>
-      </div>
+    </div>
+    <div class="daily-channel-row">${channelChips}</div>
+    <div class="daily-year-row">${yearChips}</div>
+    ${monthChips}
+    </div>
+    <div class="daily-filter-bar">
       ${lastRow ? `<button type="button" class="daily-resume" onclick="resumeOnerDaily('${dailyEsc(lastRow.id)}')">⏯️ 上次看到：${dailyEsc(lastRow.episodeDate || '日期待补')} ${dailyEsc(lastRow.title)}（点击继续）</button>` : ''}
       ${dailyState.invalid.size ? `<p class="text-[11px] text-rose-500">⚠️ 有 ${dailyState.invalid.size} 条视频疑似失效，已标红。</p>` : ''}
     </div>
