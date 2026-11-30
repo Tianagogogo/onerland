@@ -202,12 +202,20 @@ function chantIsWholeLineChant(segments) {
 }
 
 // ===== 正文解析：[..] / 【..】 / **..** 为粉丝应援词 =====
+// 空白行判定：空格、全角空格、零宽字符、&nbsp; 等一律视为空行，不渲染占位
+function chantLineIsBlank(value) {
+  return !String(value == null ? '' : value)
+    .replace(/&nbsp;/gi, '')
+    .replace(/[\s\u3000\u00a0\u200b-\u200d\ufeff]/g, '')
+    .trim();
+}
+
 function parseChantContent(text) {
   const rawLines = String(text == null ? '' : text).split(/\r?\n/);
   const lines = [];
   rawLines.forEach(raw => {
-    const rawLine = String(raw || '').trim();
-    if (!rawLine) return;
+    const rawLine = String(raw || '').replace(/&nbsp;/gi, ' ').replace(/[\u200b-\u200d\ufeff]/g, '').trim();
+    if (chantLineIsBlank(rawLine)) return;
     const singer = chantExtractSingerHeader(rawLine);
     let lineText = singer ? singer.rest.trim() : rawLine;
     const prefix = lineText.match(/^(?:[\[【]\s*(?:应援|喊|口号|跟唱)\s*[\]】]\s*|(?:应援|喊|口号|跟唱)\s*[:：]\s*)/i);
@@ -288,7 +296,7 @@ function normalizeChantRecord(row) {
   const id = String(r.id || '').trim();
   const content = String(r.content != null ? r.content : (r.body || '')).trim();
   const lines = Array.isArray(r.lines) && r.lines.length
-    ? r.lines.map(normalizeChantLine).filter(line => line.singer || (line.segments || []).some(seg => String(seg && seg.text || '').trim()))
+    ? r.lines.map(normalizeChantLine).filter(line => line.singer || (line.segments || []).some(seg => !chantLineIsBlank(seg && seg.text)))
     : parseChantContent(content);
   const category = CHANT_CATEGORIES.includes(String(r.category || '').trim()) ? String(r.category).trim() : 'ONER团歌';
   return {
@@ -1348,7 +1356,7 @@ function chantLineHtml(line) {
 
 function chantLinesHtml(song) {
   return (song.lines || [])
-    .filter(line => line && (line.singer || (line.segments || []).some(seg => String(seg && seg.text || '').trim())))
+    .filter(line => line && (line.singer || (line.segments || []).some(seg => !chantLineIsBlank(seg && seg.text))))
     .map(chantLineHtml)
     .join('');
 }
