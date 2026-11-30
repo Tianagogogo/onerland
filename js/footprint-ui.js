@@ -816,6 +816,13 @@ function closeFootprintStoryEditor() {
 }
 window.closeFootprintStoryEditor = closeFootprintStoryEditor;
 
+// 供相册灯箱判断：故事编辑弹窗盖在灯箱之上时，方向键不应穿透翻页
+function fpStoryModalIsOpen() {
+  const box = document.getElementById('fp-story-modal');
+  return Boolean(box && !box.classList.contains('hidden'));
+}
+window.fpStoryModalIsOpen = fpStoryModalIsOpen;
+
 function openFootprintStoryEditor(showKey, dateStr, city, venue, label) {
   const key = fpStoryKeyOf(showKey, dateStr, label);
   const row = fpStoryRowByKey(key) || {};

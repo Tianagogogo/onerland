@@ -658,6 +658,44 @@
 
   // 足迹地图海报气泡 / 档案相册墙点击：直接看这一场的现场回忆相册墙
   let memoryWallIndex = 0;
+  let memorySwipeDir = 0;
+  let memoryTouch = null;
+
+  // 大图灯箱：手机端左右滑动翻页（地图小气泡保持静态首图，不挂这些手势）
+  function attachMemoryWallGestures(box) {
+    if (!box || box.__fpGesturesReady) return;
+    box.__fpGesturesReady = true;
+    box.addEventListener('touchstart', event => {
+      if (!window.__fpMemoryWall || !window.__fpMemoryWall.items || window.__fpMemoryWall.items.length < 2) return;
+      if (event.touches && event.touches.length !== 1) return;
+      const target = event.target;
+      if (target && target.closest && target.closest('button, input, textarea')) return;
+      const touch = event.touches[0];
+      memoryTouch = { x: touch.clientX, y: touch.clientY };
+    }, { passive: true });
+    box.addEventListener('touchend', event => {
+      if (!memoryTouch || !event.changedTouches || !event.changedTouches.length) return;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - memoryTouch.x;
+      const dy = touch.clientY - memoryTouch.y;
+      memoryTouch = null;
+      if (Math.abs(dx) < 45 || Math.abs(dx) <= Math.abs(dy) * 1.4) return;
+      stepShowMemoryWall(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+
+  document.addEventListener('keydown', event => {
+    const box = document.getElementById('photo-album-lightbox');
+    if (!box || box.classList.contains('hidden')) return;
+    if (!window.__fpMemoryWall || !window.__fpMemoryWall.items || window.__fpMemoryWall.items.length < 2) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const tag = event.target && event.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (typeof window.fpStoryModalIsOpen === 'function' && window.fpStoryModalIsOpen()) return;
+    event.preventDefault();
+    stepShowMemoryWall(event.key === 'ArrowRight' ? 1 : -1);
+  });
+
   async function openShowMemoryWall(showKey, label, dateStr) {
     const date = String(dateStr || '').slice(0, 10);
     let items = [];
@@ -669,6 +707,7 @@
       box.className = 'photo-album-lightbox hidden';
       document.body.appendChild(box);
     }
+    attachMemoryWallGestures(box);
     if (!items.length) {
       box.innerHTML = `<div class="fp-memory-wall" onclick="event.stopPropagation()">
         <div class="fp-memory-head"><strong>📷 ${escapePhotoHtml(label || '这场演出')}${date ? ` · ${escapePhotoHtml(date)}` : ''} · 现场相册墙</strong><button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeShowMemoryWall()">关闭</button></div>
@@ -701,6 +740,8 @@
     if (memoryWallIndex >= items.length) memoryWallIndex = 0;
     const cur = items[memoryWallIndex];
     const date = String(dateStr || '').slice(0, 10);
+    const swipeClass = memorySwipeDir > 0 ? 'is-swipe-next' : memorySwipeDir < 0 ? 'is-swipe-prev' : '';
+    memorySwipeDir = 0;
     box.innerHTML = `<div class="fp-memory-wall" onclick="event.stopPropagation()">
       <div class="fp-memory-head">
         <strong>📷 ${escapePhotoHtml(label || cur.showTitle || '现场回忆')}</strong>
@@ -709,7 +750,7 @@
       </div>
       <div class="fp-memory-stage">
         <button type="button" class="fp-memory-nav" aria-label="上一张" onclick="stepShowMemoryWall(-1)">‹</button>
-        <img src="${escapePhotoHtml(cur.full || cur.thumb)}" alt="演出现场照片大图" />
+        <img class="${swipeClass}" src="${escapePhotoHtml(cur.full || cur.thumb)}" alt="演出现场照片大图" />
         <button type="button" class="fp-memory-nav" aria-label="下一张" onclick="stepShowMemoryWall(1)">›</button>
       </div>
       <div class="fp-memory-tools">
@@ -725,8 +766,11 @@
 
   function stepShowMemoryWall(step) {
     const state = window.__fpMemoryWall;
-    if (!state || !state.items) return;
+    if (!state || !state.items || state.items.length < 2) return;
+    memorySwipeDir = step > 0 ? 1 : -1;
     memoryWallIndex += step;
+    if (memoryWallIndex < 0) memoryWallIndex = state.items.length - 1;
+    if (memoryWallIndex >= state.items.length) memoryWallIndex = 0;
     renderShowMemoryWall(state.items, state.label, state.showKey, state.date);
   }
   window.stepShowMemoryWall = stepShowMemoryWall;
@@ -756,6 +800,9 @@
       box.onclick = () => box.classList.add('hidden');
       document.body.appendChild(box);
     }
+    attachMemoryWallGestures(box);
+    // 单图预览不参与相册翻页，避免沿用上一次回忆墙的状态
+    window.__fpMemoryWall = null;
     box.innerHTML = `<img src="${photo.full || photo.thumb}" alt="演出照片大图" />`;
     box.classList.remove('hidden');
   }
