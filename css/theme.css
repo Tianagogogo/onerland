@@ -18166,3 +18166,90 @@ footer.site-footer {
     max-height: 100px !important;
   }
 }
+
+/* ================= 🎟️ 「我的票夹」弹窗：iOS Safari 日期框溢出与横向边界锁死 ================= */
+.ticket-wallet-modal {
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+.ticket-wallet-panel,
+#tw-pane-make,
+#tw-pane-browse,
+#tw-generator-slot,
+#ticket-generator-card,
+#ticket-generator-body,
+.ticket-wallet-form,
+.ticket-wallet-form-grid,
+.ticket-journal-fields {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+.ticket-wallet-panel {
+  touch-action: pan-y;
+  overscroll-behavior-x: none;
+}
+.ticket-wallet-form-grid > *,
+.ticket-journal-fields > *,
+.ticket-journal-note-label,
+.ticket-sticker-field {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ticket-wallet-form-grid input,
+.ticket-wallet-form-grid select,
+.ticket-wallet-form-grid select.select-clean,
+.ticket-wallet-form-grid textarea,
+.ticket-journal-fields input,
+.ticket-journal-fields select,
+.ticket-journal-fields textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ticket-wallet-form-grid input[type="date"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ticket-wallet-form-tools {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ticket-wallet-form-tools .tour-action-btn {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+.ticket-wallet-file {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ticket-wallet-file span {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ticket-wallet-file input[type="file"],
+.ticket-wallet-form-grid input[type="file"] {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+}
