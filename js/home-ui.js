@@ -761,6 +761,9 @@ function buildHomeTimelineList() {
     transport: pickTransportTextOf(item),
     exitGuide: item.exitGuide || item.exit_guide || '',
     status: item.status || '',
+    // 开票轮次：供卡片底部开票状态栏计算「最新一轮倒计时 / 已售罄」用
+    rounds: Array.isArray(item.rounds) ? item.rounds : [],
+    saleInfo: item.saleInfo || item.sale_note || item.saleNote || '',
     cloudId: item.cloudId,
     isArchive
   }));
@@ -782,6 +785,69 @@ function buildHomeTimelineList() {
     .filter(rec => !isNaN(rec.ts))
     .filter(rec => String(rec.artist || '').toUpperCase() !== 'HIDDEN' && !String(rec.city || '').includes('HIDDEN|'))
     .sort((a, b) => b.ts - a.ts);
+}
+
+// ================= 🎫 微时间轴卡片：最新轮次开票状态 / 抢票倒计时 =================
+// 规则：未到点的最早一轮开票轮次 → 实时倒计时；全部已开票（含售罄）→ 紧凑状态 + 距开演天数。
+// 已过期的轮次绝不显示负倒计时（只按「已售罄 / 已开票」呈现）。
+function homeSaleRoundPlainName(round) {
+  const name = String(round && (round.displayName || round.round_name) || '').trim();
+  return name || '开票';
+}
+
+function homeDaysToShowText(item, now) {
+  const parsed = typeof parseLocalTime === 'function' ? parseLocalTime(String(item && (item.date || item.show_date) || '').slice(0, 10)) : NaN;
+  if (isNaN(parsed)) return '';
+  const dayStart = new Date(now);
+  dayStart.setHours(0, 0, 0, 0);
+  const days = Math.ceil((parsed - dayStart.getTime()) / 86400000);
+  if (!isFinite(days) || days < 0) return '';
+  return days === 0 ? '今日开演' : `距开演还有 ${days} 天`;
+}
+
+function homeTimelineSaleStatusHtml(item, options) {
+  const opts = options || {};
+  if (!item || opts.isCanceled) return '';
+  const now = Date.now();
+  const rounds = Array.isArray(item.rounds) ? item.rounds.filter(Boolean) : [];
+  const state = (typeof getEventStatus === 'function')
+    ? getEventStatus({ ...item, show_date: item.date || item.show_date }, now)
+    : null;
+  const daysText = homeDaysToShowText(item, now);
+
+  // ① 还有未到点的开票轮次：动态抢票倒计时（取最近一轮，与卡片明细的最新一轮优先一致）
+  const nextRound = state && state.nextRound ? state.nextRound : null;
+  if (nextRound && nextRound.sale_time) {
+    const platform = typeof saleRoundPlatformText === 'function' ? saleRoundPlatformText(nextRound) : '';
+    return `<div class="tl-sale-status tl-sale-status--countdown" title="本轮开票时间 ${escapeContributorText(String(nextRound.sale_time))}">
+      <span class="tl-sale-status-text">⏳ 距【${escapeContributorText(homeSaleRoundPlainName(nextRound))}】开票还有</span>
+      <span class="countdown-badge tl-sale-countdown font-mono" data-countdown-plain="1" data-time="${escapeContributorText(String(nextRound.sale_time))}"></span>
+      ${platform ? `<span class="tl-sale-status-platform" title="${escapeContributorText(platform)}">· ${escapeContributorText(platform)}</span>` : ''}
+    </div>`;
+  }
+
+  // ② 全部轮次都已开票：显示最新一轮结果（已售罄 / 已开票）+ 距开演天数
+  if (rounds.length) {
+    const all = Array.isArray(state && state.allRounds) ? state.allRounds.slice() : [];
+    const latest = all
+      .filter(r => r && !isNaN(r.ts))
+      .sort((a, b) => b.ts - a.ts)[0] || all[all.length - 1] || null;
+    const statusKey = latest && typeof normalizeSaleRoundStatus === 'function'
+      ? normalizeSaleRoundStatus(latest.status)
+      : '';
+    const resultText = statusKey === 'soldout' ? '已售罄' : (statusKey === 'pending' ? '待官宣' : '已开票');
+    const roundName = latest ? homeSaleRoundPlainName(latest) : '开票';
+    return `<div class="tl-sale-status tl-sale-status--done" title="${escapeContributorText(`${roundName}${resultText}`)}">
+      <span class="tl-sale-status-text">🎫 ${escapeContributorText(roundName)}${resultText}</span>
+      ${daysText ? `<span class="tl-sale-status-days">· ${daysText}</span>` : ''}
+    </div>`;
+  }
+
+  // ③ 完全没有开票数据：只给出待官宣提示，不凭空造倒计时
+  return `<div class="tl-sale-status tl-sale-status--pending">
+    <span class="tl-sale-status-text">🎫 开票待官宣</span>
+    ${daysText ? `<span class="tl-sale-status-days">· ${daysText}</span>` : ''}
+  </div>`;
 }
 
 function renderUpcomingMiniTimeline() {
@@ -920,6 +986,7 @@ function renderUpcomingMiniTimeline() {
               ${homePriceHtml}
               ${showtimeRowHtml}
               ${homeVenueActionsHtml}
+              ${homeTimelineSaleStatusHtml(item, { isCanceled })}
               </div>
             </div>
           </div>
@@ -954,6 +1021,10 @@ function renderUpcomingMiniTimeline() {
   });
 
   hydrateHomeTimelineWeather(box);
+  // 首次渲染立即填充一次倒计时文字（全局每秒 tick，到点自动切换为已开票 / 已售罄）
+  if (typeof updateCountdowns === 'function') {
+    try { updateCountdowns(); } catch (e) { /* 忽略 */ }
+  }
   setupHomeTimelineSwipeHint(list.length);
 }
 

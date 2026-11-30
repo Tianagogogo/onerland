@@ -1128,6 +1128,56 @@ select::-moz-focus-inner { border: 0; }
 .metal-card, .chronicle-card { max-width: 100%; min-width: 0; }
 #home-upcoming-timeline, .anniv-bottom-bar, .timeline-card-main { min-width: 0; max-width: 100%; }
 
+/* 🎫 微时间轴卡片：最新轮次开票状态 / 抢票倒计时（冷白银灰微拟态，单行不出框） */
+.tl-sale-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(241, 245, 249, 0.86));
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(100, 116, 139, 0.1);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #475569;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tl-sale-status-text,
+.tl-sale-status-platform,
+.tl-sale-status-days {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-sale-status--countdown { color: #334155; }
+.tl-sale-status--countdown .tl-sale-countdown {
+  flex: 0 0 auto;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--fan-theme-solid, #C8102E);
+}
+.tl-sale-status--countdown .tl-sale-status-platform { flex: 1 1 auto; color: #64748b; }
+.tl-sale-status-days { flex: 0 0 auto; color: #64748b; }
+.tl-sale-status--done .tl-sale-status-text { font-weight: 700; color: #334155; }
+.tl-sale-status--pending .tl-sale-status-text { color: #64748b; }
+
+@media (max-width: 640px) {
+  .tl-sale-status {
+    font-size: 10px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .tl-sale-status--countdown .tl-sale-status-platform { display: none; }
+}
+
 @media (max-width: 640px) {
   .anniv-bottom-bar { align-items: flex-start; }
   .anniv-day-strip {

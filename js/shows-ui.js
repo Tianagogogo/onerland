@@ -3305,18 +3305,28 @@ function toggleSaleRoundsPanel(btn) {
 function updateCountdowns() {
   const now = Date.now();
   let needRefresh = false;
+  let needTimelineRefresh = false;
   document.querySelectorAll('.countdown-badge').forEach(el => {
     const raw = el.getAttribute('data-time') || '';
     const target = new Date(raw.replace(/-/g, '/')).getTime();
     if (isNaN(target)) { el.textContent = ''; return; }
     const diff = target - now;
-    if (diff <= 0) { needRefresh = true; return; }
+    if (diff <= 0) {
+      // 到点即清空，绝不显示 0 / 负数倒计时；随后按新状态重渲染（切换为已开票 / 已售罄）
+      el.textContent = '';
+      if (el.getAttribute('data-countdown-plain') === '1') needTimelineRefresh = true;
+      else needRefresh = true;
+      return;
+    }
     const d = Math.floor(diff / 86400000);
     const h = Math.floor((diff % 86400000) / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
     const s = Math.floor((diff % 60000) / 1000);
-    el.textContent = `剩 ${d}天${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    const hms = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    // data-countdown-plain：首页微时间轴状态栏用「X天 HH:MM:SS」，不带「剩」字拼接
+    el.textContent = el.getAttribute('data-countdown-plain') === '1' ? `${d}天 ${hms}` : `剩 ${d}天${hms}`;
   });
+  if (needTimelineRefresh && typeof renderUpcomingMiniTimeline === 'function') renderUpcomingMiniTimeline();
   if (needRefresh) renderTourCards();
 }
 
