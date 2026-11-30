@@ -520,14 +520,14 @@ function renderAnniversaryManager() {
     </div>
 
     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-      <div class="text-[11px] font-semibold text-slate-700">🏷️ 成员倒计时后缀词（默认「生日」）</div>
+      <div class="text-[11px] font-semibold text-slate-700">🏷️ 倒计时后缀 / 事件词（默认「生日」）</div>
       <div class="flex items-center gap-1.5 flex-wrap">
-        <input id="anniv-countdown-label" type="text" value="${escapeAnnivAttr(ann.countdownLabel || '')}" placeholder="留空则不显示后缀" maxlength="6"
+        <input id="anniv-countdown-label" type="text" value="${escapeAnnivAttr(ann.countdownLabel || '')}" placeholder="例如：生日、出道日、回归日、巡演日、纪念日" maxlength="6"
           class="flex-1 min-w-[7rem] px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
           onchange="managerSaveCountdownLabel(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" />
         <button type="button" onclick="managerResetCountdownLabel()" class="tour-action-btn tour-action-btn--mini">↺ 恢复默认</button>
       </div>
-      <p class="text-[10px] text-slate-400 leading-relaxed">显示为「距岳岳生日 142 天」；留空则显示「距岳岳 142 天」，只影响成员生日倒计时。</p>
+      <p class="text-[10px] text-slate-400 leading-relaxed">显示为「距 TA生日 142 天」；留空则只显示「距 TA 142 天」。只影响生日类纪念日的倒计时后缀，不影响天数计算。</p>
     </div>
 
     <div class="space-y-1.5">
