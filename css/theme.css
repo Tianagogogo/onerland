@@ -16765,3 +16765,27 @@ footer.site-footer {
 .tw-lightbox-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 86vw; }
 .tw-lightbox-inner > img { max-width: 86vw; max-height: 72vh; border-radius: 12px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.35); }
 .tw-lightbox-tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+
+/* ================= 足迹顶部：访客也可见的工具入口 ================= */
+.fp-tool-btn {
+  display: inline-flex !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+  background: linear-gradient(155deg, #ffffff 0%, #f8fafc 46%, #e8edf3 100%) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(148, 163, 184, 0.35) !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.fp-tool-btn:hover {
+  color: #0f172a !important;
+  border-color: #94a3b8 !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+  transform: translateY(-1px);
+}
+.fp-tool-btn:active {
+  transform: translateY(0);
+  box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.14) !important;
+}
+@media (max-width: 640px) {
+  .view-admin-shortcut-row { justify-content: flex-start !important; row-gap: 6px; }
+  .fp-tool-btn { flex: 1 1 auto; min-width: 0; justify-content: center; font-size: 10.5px !important; padding: 5px 8px !important; }
+}
