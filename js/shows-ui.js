@@ -3798,45 +3798,135 @@ function renderArchiveTimelineBody(box) {
     `;
   };
 
-  // 手机端档案卡片：大尺寸组件（开票轮次 / 座位图按钮组）下移海报下方通栏
-  function applyArchiveMobileLayout() {
-    const box = document.getElementById('archive-timeline-list');
-    if (!box) return;
-    // 新版 DOM 已把开票轮次 / 座位按钮组静态放在 .show-card-middle-full 通栏里，只需清理旧节点
-    box.querySelectorAll('.archive-mobile-full').forEach(el => el.remove());
-    return;
-    const mobile = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 768px)').matches : false;
-    box.querySelectorAll('.show-card.archive-strip[data-show-card]').forEach(card => {
-      const body = card.querySelector('.archive-strip-body');
-      const topFlex = card.querySelector(':scope > .flex');
-      if (!body || !topFlex) return;
-      let full = card.querySelector(':scope > .archive-mobile-full');
-      if (mobile) {
-        if (!full) {
-          full = document.createElement('div');
-          full.className = 'archive-mobile-full';
-          topFlex.insertAdjacentElement('afterend', full);
+  // ================= 📱 档案卡片手机端重排（按真实 DOM 结构定位） =================
+  function archiveCardTopRowOf(card) {
+    const direct = card.querySelector(':scope > .show-card-top');
+    if (direct) return direct;
+    const poster = card.querySelector('.tour-poster-wrap, .poster-square-box');
+    if (poster) {
+      const row = poster.closest('.flex, .show-card-top') || poster.parentElement;
+      if (row && row !== card) return row;
+    }
+    return card.firstElementChild || null;
+  }
+
+  function findArchiveRoundsContainer(card) {
+    const byClass = card.querySelector('.archive-sale-rounds, [class*="sale-round"], [class*="saleRound"]');
+    if (byClass) return byClass;
+    const nodes = Array.from(card.querySelectorAll('div, section, details'));
+    return nodes.find(el => {
+      const txt = String(el.textContent || '');
+      if (!/开票|售罄|展开全部|二开|三开/.test(txt)) return false;
+      if (el.querySelector('.archive-mobile-full')) return false;
+      return /开票|售罄|展开全部|二开|三开/.test(String(el.className || '')) || el.querySelector('button');
+    }) || null;
+  }
+
+  function findArchiveVenueActionsContainer(card) {
+    const btn = Array.from(card.querySelectorAll('button')).find(b => /查看座位图|视野\s*live/i.test(String(b.textContent || '')));
+    if (!btn) return null;
+    return btn.closest('.card-venue-quick-pair')
+      || btn.closest('.card-venue-actions--desktop')
+      || btn.closest('[class*="card-venue-actions"]')
+      || btn.parentElement;
+  }
+
+  function ensureArchiveMobileFull(card, topRow) {
+    let full = card.querySelector(':scope > .archive-mobile-full');
+    if (!full) {
+      full = document.createElement('div');
+      full.className = 'archive-mobile-full';
+      if (topRow && topRow.parentElement === card) topRow.insertAdjacentElement('afterend', full);
+      else card.appendChild(full);
+    }
+    return full;
+  }
+
+  function restoreArchiveNode(el) {
+    if (!el) return;
+    const parent = el._archiveHomeParent;
+    if (!parent || !parent.isConnected) return;
+    const next = el._archiveHomeNext && el._archiveHomeNext.isConnected ? el._archiveHomeNext : null;
+    parent.insertBefore(el, next);
+    el._archiveHomeParent = null;
+    el._archiveHomeNext = null;
+  }
+
+  function applyArchiveCardLayout(card, mobile) {
+    if (!card || !card.classList || !card.classList.contains('archive-strip')) return;
+    const topRow = archiveCardTopRowOf(card);
+    const rounds = findArchiveRoundsContainer(card);
+    const actions = findArchiveVenueActionsContainer(card);
+    const nodes = [actions, rounds].filter(Boolean);
+    if (!nodes.length) return;
+
+    if (mobile) {
+      const full = ensureArchiveMobileFull(card, topRow);
+      nodes.forEach(el => {
+        if (!el._archiveHomeParent) {
+          el._archiveHomeParent = el.parentNode;
+          el._archiveHomeNext = el.nextSibling;
         }
-        body.querySelectorAll('.archive-sale-rounds, .card-venue-actions--desktop').forEach(el => {
-          if (!el._archiveHomeParent) {
-            el._archiveHomeParent = el.parentNode;
-            el._archiveHomeNext = el.nextSibling;
-          }
-          if (el.parentNode !== full) full.appendChild(el);
-        });
-      } else if (full) {
-        full.querySelectorAll('.archive-sale-rounds, .card-venue-actions--desktop').forEach(el => {
-          if (el._archiveHomeParent && el._archiveHomeParent.isConnected) {
-            el._archiveHomeParent.insertBefore(el, el._archiveHomeNext && el._archiveHomeNext.isConnected ? el._archiveHomeNext : null);
-          }
-          el._archiveHomeParent = null;
-          el._archiveHomeNext = null;
-        });
-        if (!full.children.length) full.remove();
-      }
+        if (el.parentNode !== full) full.appendChild(el);
+      });
+    } else {
+      nodes.forEach(restoreArchiveNode);
+      const full = card.querySelector(':scope > .archive-mobile-full');
+      if (full && !full.children.length) full.remove();
+    }
+  }
+
+  function applyArchiveMobileLayout() {
+    const containers = [document.getElementById('archive-timeline-list'), document.getElementById('tour-grid')].filter(Boolean);
+    if (!containers.length) return;
+    const mobile = (typeof window.innerWidth === 'number' ? window.innerWidth : 1024) <= 768;
+    containers.forEach(box => {
+      box.querySelectorAll('.show-card.archive-strip').forEach(card => {
+        try { applyArchiveCardLayout(card, mobile); } catch (e) { /* 单卡失败不影响其它卡 */ }
+      });
     });
   }
   window.applyArchiveMobileLayout = applyArchiveMobileLayout;
+
+  // 异步渲染（切 Tab / 筛选 / Supabase 数据回填）也要重排：MutationObserver + 防抖
+  let archiveLayoutTimer = null;
+  function scheduleArchiveLayout() {
+    if (archiveLayoutTimer) clearTimeout(archiveLayoutTimer);
+    archiveLayoutTimer = setTimeout(() => {
+      archiveLayoutTimer = null;
+      try { applyArchiveMobileLayout(); } catch (e) { /* ignore */ }
+    }, 120);
+  }
+  window.scheduleArchiveLayout = scheduleArchiveLayout;
+
+  function ensureArchiveLayoutObserver() {
+    if (window.__archiveLayoutObserverReady) return;
+    if (typeof MutationObserver !== 'function') return;
+    const targets = [document.getElementById('archive-timeline-list'), document.getElementById('tour-grid')].filter(Boolean);
+    if (!targets.length) return;
+    const observer = new MutationObserver(mutations => {
+      for (let i = 0; i < mutations.length; i++) {
+        if (mutations[i].type === 'childList' && (mutations[i].addedNodes || []).length) { scheduleArchiveLayout(); return; }
+      }
+    });
+    targets.forEach(t => observer.observe(t, { childList: true, subtree: false }));
+    window.__archiveLayoutObserver = observer;
+    window.__archiveLayoutObserverReady = true;
+  }
+  window.ensureArchiveLayoutObserver = ensureArchiveLayoutObserver;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { try { ensureArchiveLayoutObserver(); scheduleArchiveLayout(); } catch (e) { /* ignore */ } });
+  } else {
+    try { ensureArchiveLayoutObserver(); } catch (e) { /* ignore */ }
+  }
+  let archiveLayoutResizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (archiveLayoutResizeTimer) clearTimeout(archiveLayoutResizeTimer);
+    archiveLayoutResizeTimer = setTimeout(() => {
+      try { ensureArchiveLayoutObserver(); applyArchiveMobileLayout(); } catch (e) { /* ignore */ }
+    }, 160);
+  });
 
   // 单张卡片渲染异常时降级为精简卡，避免整段档案列表因一处报错而空白
   const html = showList.map((item, idx) => {
@@ -3858,18 +3948,11 @@ function renderArchiveTimelineBody(box) {
 
   // 手机端：把「开票轮次折叠面板」与「座位图 / 视野 live」下移成通栏，右侧只留紧凑信息
   try { applyArchiveMobileLayout(); } catch (e) { /* 布局增强失败不影响列表 */ }
+  try { ensureArchiveLayoutObserver(); scheduleArchiveLayout(); } catch (e) { /* ignore */ }
 
   try { restoreOpenTourDrawers(); } catch (e) { /* ignore */ }
   try { hydrateSecurityVoteBlocks(); } catch (e) { /* ignore */ }
 }
-
-  let archiveMobileResizeTimer = null;
-  window.addEventListener('resize', () => {
-    if (archiveMobileResizeTimer) clearTimeout(archiveMobileResizeTimer);
-    archiveMobileResizeTimer = setTimeout(() => {
-      try { applyArchiveMobileLayout(); } catch (e) { /* ignore */ }
-    }, 160);
-  });
 
 window.openShowFeatureModal = openShowFeatureModal;
 window.closeShowFeatureModal = closeShowFeatureModal;

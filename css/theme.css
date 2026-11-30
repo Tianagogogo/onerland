@@ -17014,7 +17014,7 @@ footer.site-footer {
     width: 100%; min-width: 0;
   }
   .show-card.archive-strip .show-card-top .tour-poster-wrap {
-    flex: 0 0 96px; width: 96px !important; height: 128px !important;
+    flex: 0 0 84px; width: 84px !important; height: 112px !important;
     border-radius: 10px !important; align-self: flex-start !important;
   }
   .show-card.archive-strip .show-card-top .archive-strip-body {
@@ -17029,4 +17029,21 @@ footer.site-footer {
   .show-card.archive-strip .show-card-middle-full .card-venue-quick-pair .tour-action-btn {
     flex: 1 1 46%; justify-content: center;
   }
+}
+
+/* 📱 档案卡片通栏（MutationObserver 重排后的容器） */
+@media (max-width: 768px) {
+  .show-card.archive-strip > .archive-mobile-full {
+    width: 100% !important;
+    display: flex; flex-direction: column; gap: 6px;
+    margin-top: 8px; padding-top: 8px;
+    border-top: 1px dashed rgba(203, 213, 225, 0.9);
+  }
+  .show-card.archive-strip > .archive-mobile-full .card-venue-actions--desktop,
+  .show-card.archive-strip > .archive-mobile-full .card-venue-quick-pair { display: flex !important; width: 100%; flex-wrap: wrap; gap: 6px; }
+  .show-card.archive-strip > .archive-mobile-full .card-venue-quick-pair .tour-action-btn { flex: 1 1 46%; justify-content: center; }
+  .show-card.archive-strip > .archive-mobile-full .archive-sale-rounds { margin: 0; }
+  .show-card.archive-strip > .archive-mobile-full .archive-sale-toggle { width: 100%; justify-content: center; }
+  .show-card.archive-strip .show-card-top { display: flex !important; flex-direction: row !important; align-items: flex-start !important; gap: 10px !important; }
+  .show-card.archive-strip .show-card-top .archive-strip-body { min-width: 0 !important; flex: 1 1 auto !important; }
 }
