@@ -1,0 +1,562 @@
+/* ================= 🎟️ 我的票夹与票根墙（纯本机 / IndexedDB） ================= */
+// 支持汇总各平台购票记录：关联站内演出场次、平台、座位、票面价格与本机票根实拍图。
+// 所有图片仅在本机压缩存储，不上传任何服务器。
+(function () {
+  const DB_NAME = 'onerland_ticket_wallet_v1';
+  const DB_VERSION = 1;
+  const STORE = 'tickets';
+  const THUMB_MAX = 520;
+  const FULL_MAX = 1600;
+  const PLATFORMS = [
+    { key: '坤音商城', color: '#7c3aed' },
+    { key: '大麦', color: '#e11d48' },
+    { key: '猫眼', color: '#f59e0b' },
+    { key: '秀动', color: '#0ea5e9' },
+    { key: '携程', color: '#2563eb' },
+    { key: '其他', color: '#64748b' }
+  ];
+
+  let dbPromise = null;
+  let cache = [];
+  let viewMode = 'list';
+  let platformFilter = 'all';
+  let editingId = '';
+
+  function openDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') { reject(new Error('当前浏览器不支持本地票夹')); return; }
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('本地票夹打开失败'));
+    }).catch(err => { dbPromise = null; throw err; });
+    return dbPromise;
+  }
+
+  function reqToPromise(req) {
+    return new Promise((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function loadAll() {
+    try {
+      const db = await openDb();
+      const tx = db.transaction(STORE, 'readonly');
+      cache = (await reqToPromise(tx.objectStore(STORE).getAll())) || [];
+    } catch (e) { cache = Array.isArray(cache) ? cache : []; }
+    cache.sort((a, b) => String(b.showDate || '').localeCompare(String(a.showDate || '')) || Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    return cache;
+  }
+
+  async function putRecord(record) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(record);
+      tx.oncomplete = () => resolve(record);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function deleteRecord(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete(id);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  window.getTicketWalletCount = () => (Array.isArray(cache) ? cache.length : 0);
+
+  function esc(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function platformMeta(name) {
+    return PLATFORMS.find(p => p.key === String(name || '')) || PLATFORMS[PLATFORMS.length - 1];
+  }
+
+  function money(value) {
+    const n = Number(value);
+    if (!isFinite(n) || n <= 0) return '—';
+    return `¥${n.toFixed(n % 1 === 0 ? 0 : 2)}`;
+  }
+
+  // ================= 场次选项 =================
+  function showOptions() {
+    const rows = []
+      .concat(Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [])
+      .concat(Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : [])
+      .filter(Boolean);
+    const seen = new Set();
+    const out = [];
+    rows.forEach(row => {
+      const title = String(row.title || row.city || '演出').trim();
+      const date = String(row.show_date || row.showDate || row.date || '').slice(0, 10);
+      const key = `${date}|${title}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ key, title, date, venue: String(row.venue || ''), id: row.cloudId != null ? String(row.cloudId) : key });
+    });
+    return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+
+  // ================= 图片压缩 =================
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
+      img.src = url;
+    });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function compress(file, maxSize, quality) {
+    const img = await loadImage(file);
+    const scale = Math.min(1, maxSize / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+    const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+    const blob = await new Promise(resolve => canvas.toBlob(b => resolve(b), 'image/jpeg', quality));
+    return blob ? blobToDataUrl(blob) : '';
+  }
+
+  // ================= 弹窗骨架 =================
+  function ensureModal() {
+    let modal = document.getElementById('ticket-wallet-modal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'ticket-wallet-modal';
+    modal.className = 'ticket-wallet-modal hidden';
+    modal.innerHTML = `<div class="ticket-wallet-panel" role="dialog" aria-modal="true" aria-label="我的票夹与票根墙">
+      <div class="ticket-wallet-head">
+        <h3>🎟️ 我的票夹</h3>
+        <div class="ticket-wallet-head-actions">
+          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="exportTicketWalletWall()">📸 导出票根墙长图</button>
+          <button type="button" class="ticket-wallet-close" onclick="closeTicketWallet()" aria-label="关闭">✕</button>
+        </div>
+      </div>
+      <div class="ticket-wallet-tabs">
+        <button type="button" data-wallet-view="list" class="ticket-wallet-tab is-active" onclick="switchTicketWalletView('list')">📋 票夹清单</button>
+        <button type="button" data-wallet-view="wall" class="ticket-wallet-tab" onclick="switchTicketWalletView('wall')">🧱 票根海报墙</button>
+      </div>
+      <div class="ticket-wallet-form">
+        <div class="ticket-wallet-form-grid">
+          <select id="tw-show" class="select-clean"></select>
+          <select id="tw-platform" class="select-clean">
+            ${PLATFORMS.map(p => `<option value="${esc(p.key)}">${esc(p.key)}</option>`).join('')}
+          </select>
+          <input id="tw-seat" type="text" placeholder="座位信息（如 内场B区 12排）" maxlength="40" />
+          <input id="tw-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="票面价格（元）" />
+        </div>
+        <div class="ticket-wallet-form-foot">
+          <label class="ticket-wallet-file">
+            <input id="tw-image" type="file" accept="image/*" onchange="handleTicketWalletImage(this)" />
+            <span>🖼️ 上传票根 / 订单截图（仅存本机）</span>
+          </label>
+          <span id="tw-image-preview" class="ticket-wallet-image-preview"></span>
+          <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="saveTicketWalletRecord()" id="tw-save-btn">保存到票夹</button>
+          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetTicketWalletForm()">清空</button>
+        </div>
+      </div>
+      <div id="ticket-wallet-summary" class="ticket-wallet-summary"></div>
+      <div id="ticket-wallet-body" class="ticket-wallet-body"></div>
+    </div>`;
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  let pendingImage = { thumb: '', full: '' };
+
+  async function handleTicketWalletImage(input) {
+    const file = input && input.files && input.files[0];
+    const preview = document.getElementById('tw-image-preview');
+    if (!file) { pendingImage = { thumb: '', full: '' }; if (preview) preview.innerHTML = ''; return; }
+    try {
+      const thumb = await compress(file, THUMB_MAX, 0.7);
+      const full = await compress(file, FULL_MAX, 0.78);
+      pendingImage = { thumb, full: full || thumb };
+      if (preview) preview.innerHTML = thumb ? `<img src="${thumb}" alt="票根预览" />` : '';
+    } catch (e) {
+      pendingImage = { thumb: '', full: '' };
+      if (typeof showToast === 'function') showToast('票根图片读取失败，请换一张');
+    }
+  }
+  window.handleTicketWalletImage = handleTicketWalletImage;
+
+  function resetTicketWalletForm() {
+    pendingImage = { thumb: '', full: '' };
+    editingId = '';
+    ['tw-seat', 'tw-price'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    const img = document.getElementById('tw-image');
+    if (img) img.value = '';
+    const preview = document.getElementById('tw-image-preview');
+    if (preview) preview.innerHTML = '';
+    const btn = document.getElementById('tw-save-btn');
+    if (btn) btn.textContent = '保存到票夹';
+  }
+  window.resetTicketWalletForm = resetTicketWalletForm;
+
+  async function saveTicketWalletRecord() {
+    const showSel = document.getElementById('tw-show');
+    const platformSel = document.getElementById('tw-platform');
+    const seatEl = document.getElementById('tw-seat');
+    const priceEl = document.getElementById('tw-price');
+    const option = showSel && showSel.value ? showOptions().find(o => o.key === showSel.value) : null;
+    const platform = platformSel ? platformSel.value : '其他';
+    if (!option && !editingId) {
+      if (typeof showToast === 'function') showToast('请先选择关联的演出场次');
+      return;
+    }
+    const record = {
+      id: editingId || `tw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      showKey: option ? option.key : '',
+      showTitle: option ? option.title : '',
+      showDate: option ? option.date : '',
+      venue: option ? option.venue : '',
+      platform,
+      seat: seatEl ? seatEl.value.trim() : '',
+      price: Number(priceEl ? priceEl.value : 0) || 0,
+      thumb: pendingImage.thumb,
+      full: pendingImage.full,
+      createdAt: Date.now()
+    };
+    try {
+      await putRecord(record);
+      await loadAll();
+      resetTicketWalletForm();
+      renderWallet();
+      if (typeof showToast === 'function') showToast('🎟️ 已保存到我的票夹（仅存本机）');
+    } catch (e) {
+      if (typeof showToast === 'function') showToast('保存失败：' + (e && e.message ? e.message : '未知错误'));
+    }
+  }
+  window.saveTicketWalletRecord = saveTicketWalletRecord;
+
+  async function deleteTicketWalletRecord(id) {
+    if (typeof confirm === 'function' && !confirm('从票夹删除这条记录？仅本机删除，无法恢复。')) return;
+    await deleteRecord(id);
+    await loadAll();
+    renderWallet();
+    if (typeof showToast === 'function') showToast('已删除票夹记录');
+  }
+  window.deleteTicketWalletRecord = deleteTicketWalletRecord;
+
+  function editTicketWalletRecord(id) {
+    const record = cache.find(r => String(r.id) === String(id));
+    if (!record) return;
+    editingId = String(id);
+    const showSel = document.getElementById('tw-show');
+    if (showSel) showSel.value = record.showKey || '';
+    const platformSel = document.getElementById('tw-platform');
+    if (platformSel) platformSel.value = record.platform || '其他';
+    const seatEl = document.getElementById('tw-seat');
+    if (seatEl) seatEl.value = record.seat || '';
+    const priceEl = document.getElementById('tw-price');
+    if (priceEl) priceEl.value = record.price || '';
+    pendingImage = { thumb: record.thumb || '', full: record.full || record.thumb || '' };
+    const preview = document.getElementById('tw-image-preview');
+    if (preview) preview.innerHTML = record.thumb ? `<img src="${record.thumb}" alt="票根预览" />` : '';
+    const btn = document.getElementById('tw-save-btn');
+    if (btn) btn.textContent = '更新票夹记录';
+    const form = document.querySelector('.ticket-wallet-form');
+    if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  window.editTicketWalletRecord = editTicketWalletRecord;
+
+  // ================= 渲染 =================
+  function filtered() {
+    return cache.filter(r => platformFilter === 'all' || String(r.platform) === platformFilter);
+  }
+
+  function summaryHtml(list) {
+    const total = list.length;
+    const amount = list.reduce((sum, r) => sum + (Number(r.price) || 0), 0);
+    const withImage = list.filter(r => r.thumb).length;
+    return `<div class="ticket-wallet-summary-main">
+      <span>共 <b>${total}</b> 张票</span>
+      <span>票面合计 <b>${amount ? `¥${amount.toFixed(amount % 1 === 0 ? 0 : 2)}` : '—'}</b></span>
+      <span>实拍票根 <b>${withImage}</b> 张</span>
+    </div>
+    <div class="ticket-wallet-filter">
+      <button type="button" class="tw-chip ${platformFilter === 'all' ? 'is-active' : ''}" onclick="setTicketWalletPlatform('all')">全部</button>
+      ${PLATFORMS.map(p => `<button type="button" class="tw-chip ${platformFilter === p.key ? 'is-active' : ''}" style="--tw-color:${p.color}" onclick="setTicketWalletPlatform('${esc(p.key)}')">${esc(p.key)}</button>`).join('')}
+    </div>`;
+  }
+
+  function listHtml(list) {
+    if (!list.length) return `<p class="ticket-wallet-empty">票夹还是空的，先在上方选择演出并保存一张票吧。</p>`;
+    return `<div class="ticket-wallet-list">${list.map(r => {
+      const meta = platformMeta(r.platform);
+      return `<div class="ticket-wallet-row">
+        ${r.thumb ? `<img class="ticket-wallet-row-thumb" src="${r.thumb}" alt="票根缩略图" onclick="openTicketWalletLightbox('${esc(r.id)}')" />` : `<span class="ticket-wallet-row-thumb is-blank">🎟️</span>`}
+        <div class="ticket-wallet-row-main">
+          <div class="ticket-wallet-row-title">${esc(r.showTitle || '未关联演出')}</div>
+          <div class="ticket-wallet-row-meta">
+            <span class="tw-badge" style="--tw-color:${meta.color}">${esc(r.platform || '其他')}</span>
+            <span>📅 ${esc(r.showDate || '日期待定')}</span>
+            <span>💺 ${esc(r.seat || '未填写座位')}</span>
+            <span>💰 ${money(r.price)}</span>
+          </div>
+        </div>
+        <div class="ticket-wallet-row-actions">
+          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="editTicketWalletRecord('${esc(r.id)}')">编辑</button>
+          <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteTicketWalletRecord('${esc(r.id)}')">删除</button>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  function stubCoverHtml(r) {
+    const meta = platformMeta(r.platform);
+    return `<div class="tw-stub-cover" style="--tw-color:${meta.color}">
+      <div class="tw-stub-notch"></div>
+      <div class="tw-stub-platform">${esc(r.platform || '其他')}</div>
+      <div class="tw-stub-title">${esc(r.showTitle || '未关联演出')}</div>
+      <div class="tw-stub-date">${esc(r.showDate || '日期待定')}</div>
+      <div class="tw-stub-seat">${esc(r.seat || '座位待补充')}</div>
+      <div class="tw-stub-price">${money(r.price)}</div>
+    </div>`;
+  }
+
+  function wallHtml(list) {
+    if (!list.length) return `<p class="ticket-wallet-empty">还没有票根，可先保存记录或上传实拍票根图。</p>`;
+    return `<div class="ticket-wallet-wall">${list.map(r => `
+      <button type="button" class="tw-wall-card" onclick="openTicketWalletLightbox('${esc(r.id)}')" title="点击查看大图">
+        ${r.thumb ? `<img src="${r.thumb}" alt="票根实拍" />` : stubCoverHtml(r)}
+        <span class="tw-wall-meta">${esc(r.platform || '其他')} · ${esc(r.showDate || '')}</span>
+      </button>`).join('')}</div>`;
+  }
+
+  function renderWallet() {
+    const summary = document.getElementById('ticket-wallet-summary');
+    const body = document.getElementById('ticket-wallet-body');
+    const list = filtered();
+    if (summary) summary.innerHTML = summaryHtml(list);
+    if (body) body.innerHTML = viewMode === 'wall' ? wallHtml(list) : listHtml(list);
+    document.querySelectorAll('.ticket-wallet-tab').forEach(tab => {
+      tab.classList.toggle('is-active', tab.dataset.walletView === viewMode);
+    });
+  }
+
+  function switchTicketWalletView(mode) {
+    viewMode = mode === 'wall' ? 'wall' : 'list';
+    renderWallet();
+  }
+  window.switchTicketWalletView = switchTicketWalletView;
+
+  function setTicketWalletPlatform(name) {
+    platformFilter = !name || name === 'all' ? 'all' : String(name);
+    renderWallet();
+  }
+  window.setTicketWalletPlatform = setTicketWalletPlatform;
+
+  async function openTicketWallet() {
+    const modal = ensureModal();
+    const sel = document.getElementById('tw-show');
+    if (sel) {
+      sel.innerHTML = `<option value="">选择关联演出场次</option>` + showOptions().map(o =>
+        `<option value="${esc(o.key)}">${esc(`${o.date || '日期待定'} · ${o.title}`)}</option>`
+      ).join('');
+    }
+    await loadAll();
+    renderWallet();
+    modal.classList.remove('hidden');
+  }
+  window.openTicketWallet = openTicketWallet;
+
+  function closeTicketWallet() {
+    const modal = document.getElementById('ticket-wallet-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+  window.closeTicketWallet = closeTicketWallet;
+
+  async function openTicketWalletLightbox(id) {
+    const record = cache.find(r => String(r.id) === String(id));
+    if (!record) return;
+    let box = document.getElementById('ticket-wallet-lightbox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ticket-wallet-lightbox';
+      box.className = 'photo-album-lightbox hidden';
+      box.onclick = () => box.classList.add('hidden');
+      document.body.appendChild(box);
+    }
+    box.innerHTML = record.full || record.thumb
+      ? `<img src="${record.full || record.thumb}" alt="票根大图" />`
+      : `<div class="tw-lightbox-stub">${stubCoverHtml(record)}</div>`;
+    box.classList.remove('hidden');
+  }
+  window.openTicketWalletLightbox = openTicketWalletLightbox;
+
+  // ================= 📸 导出票根墙长图 =================
+  async function exportTicketWalletWall() {
+    const list = filtered();
+    if (!list.length) {
+      if (typeof showToast === 'function') showToast('票夹里还没有可导出的票根');
+      return;
+    }
+    const cols = 3;
+    const cardW = 300;
+    const cardH = 380;
+    const gap = 18;
+    const padX = 34;
+    const rows = Math.ceil(list.length / cols);
+    const width = padX * 2 + cols * cardW + (cols - 1) * gap;
+    const height = 200 + rows * (cardH + gap) + 60;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, '#f8fafc');
+    grad.addColorStop(1, '#e2e8f0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 34px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('我的票根墙', padX, 82);
+    ctx.font = '18px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillStyle = '#64748b';
+    const amount = list.reduce((sum, r) => sum + (Number(r.price) || 0), 0);
+    ctx.fillText(`共 ${list.length} 张票 · 票面合计 ${amount ? `¥${amount.toFixed(0)}` : '—'} · ONERLAND`, padX, 118);
+    const coverCache = new Map();
+    const loadCover = src => new Promise(resolve => {
+      if (!src) return resolve(null);
+      if (coverCache.has(src)) return resolve(coverCache.get(src));
+      const img = new Image();
+      img.onload = () => { coverCache.set(src, img); resolve(img); };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = padX + col * (cardW + gap);
+      const y = 160 + row * (cardH + gap);
+      const meta = platformMeta(r.platform);
+      // 卡片底
+      ctx.save();
+      ctx.shadowColor = 'rgba(15,23,42,0.16)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 6;
+      ctx.fillStyle = '#ffffff';
+      roundRect(ctx, x, y, cardW, cardH, 18);
+      ctx.fill();
+      ctx.restore();
+      const img = await loadCover(r.thumb || r.full);
+      if (img) {
+        ctx.save();
+        roundRect(ctx, x + 12, y + 12, cardW - 24, cardH - 108, 12);
+        ctx.clip();
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        const scale = Math.max((cardW - 24) / iw, (cardH - 108) / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        ctx.drawImage(img, x + 12 + ((cardW - 24) - dw) / 2, y + 12 + ((cardH - 108) - dh) / 2, dw, dh);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#f1f5f9';
+        roundRect(ctx, x + 12, y + 12, cardW - 24, cardH - 108, 12);
+        ctx.fill();
+        ctx.fillStyle = meta.color;
+        ctx.font = 'bold 26px -apple-system, "PingFang SC", sans-serif';
+        ctx.fillText(String(r.platform || '其他'), x + 28, y + 62);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 22px -apple-system, "PingFang SC", sans-serif';
+        wrapCanvasText(ctx, String(r.showTitle || '未关联演出'), x + 28, y + 106, cardW - 56, 30, 3);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '17px -apple-system, "PingFang SC", sans-serif';
+        ctx.fillText(String(r.showDate || '日期待定'), x + 28, y + cardH - 132);
+        ctx.fillText(String(r.seat || '座位待补充'), x + 28, y + cardH - 104);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 20px -apple-system, "PingFang SC", sans-serif';
+        ctx.fillText(money(r.price), x + 28, y + cardH - 70);
+      }
+      // 底部信息条
+      ctx.fillStyle = meta.color;
+      roundRect(ctx, x, y + cardH - 76, cardW, 76, 18);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(String(r.platform || '其他'), x + 20, y + cardH - 44);
+      ctx.font = '16px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(`${r.showDate || ''}`, x + 20, y + cardH - 20);
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 20px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(money(r.price), x + cardW - 20, y + cardH - 44);
+      ctx.textAlign = 'left';
+    }
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '15px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('本机生成 · 图片仅供个人留念', padX, height - 26);
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `ONERLAND_票根墙_${new Date().toISOString().slice(0, 10)}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      if (typeof showToast === 'function') showToast('📸 票根墙长图已保存到本机');
+    } catch (e) {
+      if (typeof showToast === 'function') showToast('长图导出失败，请稍后再试');
+    }
+  }
+  window.exportTicketWalletWall = exportTicketWalletWall;
+
+  function roundRect(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+    const chars = String(text || '').split('');
+    let line = '';
+    let lines = 0;
+    for (let i = 0; i < chars.length; i++) {
+      const test = line + chars[i];
+      if (ctx.measureText(test).width > maxWidth && line) {
+        if (lines + 1 >= maxLines) { ctx.fillText(line + '…', x, y + lines * lineHeight); return; }
+        ctx.fillText(line, x, y + lines * lineHeight);
+        lines += 1;
+        line = chars[i];
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, x, y + lines * lineHeight);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => { loadAll().catch(() => {}); });
+})();
