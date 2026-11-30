@@ -183,6 +183,15 @@ function switchMainTab(tabId) {
       if (id === tabId) btn.classList.remove('text-slate-600');
     });
   });
+  // 手机端底部导航为横向滑动轨道：切换时让激活按钮顺滑滚入可视区域
+  if (window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches) {
+    const activeNavBtn = document.getElementById(`bottom-tab-${tabId}`);
+    if (activeNavBtn && typeof activeNavBtn.scrollIntoView === 'function') {
+      try {
+        activeNavBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+      } catch (e) { /* ignore */ }
+    }
+  }
   const target = document.getElementById(sections[tabId]);
   if (target) target.classList.remove('hidden');
   if (tabId === 'home' && typeof renderHomeDashboard === 'function') renderHomeDashboard();
