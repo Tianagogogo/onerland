@@ -1093,8 +1093,7 @@ function renderFootprintMapAndList() {
               <div class="flex items-center justify-between gap-2 text-xs">
                 <div class="truncate flex items-center gap-2 min-w-0">
                   <span class="w-2 h-2 rounded-full shrink-0" style="background:${mColor}"></span>
-                  <span class="font-bold text-slate-900 truncate" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">第 ${list.length - idx} 面 · ${fpStripStrayGlyphs(f.title)}</span>
-                  <span class="text-slate-400 shrink-0">${fpStripStrayGlyphs(String(f.date || '').slice(0, 10))} · ${fpStripStrayGlyphs(f.venue)}</span>
+                  <span class="text-slate-400 shrink-0" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${fpStripStrayGlyphs(f.date).slice(0, 10)} · ${fpStripStrayGlyphs(f.venue)}</span>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="查看 / 录入这场演出的纪念票根">🎟️ 票根</button>
@@ -1171,7 +1170,7 @@ function escapeTicketHtml(text) {
 // 档案卡片标题里偶发的控制字符 / 替代符 / 零宽符 / 首尾图形符号会在窄列里被挤成裁切残影，渲染前统一清掉
 function fpStripStrayGlyphs(value) {
   return String(value == null ? '' : value)
-    .replace(/[\u0000-\u001F\u007F-\u009F\uFFFD\uE000-\uF8FF\u200B-\u200F\uFEFF]/g, '')
+    .replace(/[\u0000-\u001F\u007F-\u009F\uFFFD\uD800-\uDFFF\uE000-\uF8FF\u200B-\u200F\uFEFF]/g, '')
     .replace(/^[\p{Extended_Pictographic}\p{So}\uFE0F\u200D]+|[\p{Extended_Pictographic}\p{So}\uFE0F\u200D]+$/gu, '')
     .trim();
 }
