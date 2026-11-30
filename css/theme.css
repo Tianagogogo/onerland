@@ -12143,9 +12143,9 @@ body.feature-modal-open { overflow: hidden; }
 
 .assistant-panel {
   position: fixed;
-  right: 28px;
+  right: 12px;
   bottom: 156px;
-  z-index: 960;
+  z-index: 100000;
   width: 340px;
   height: 460px;
   display: flex;

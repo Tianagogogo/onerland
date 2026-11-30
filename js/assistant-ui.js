@@ -9,15 +9,24 @@
     }[ch]));
   }
 
+  function cleanAssistantText(v) {
+    return esc(v).replace(/`/g, '').replace(/\*\*/g, '').replace(/\*/g, '');
+  }
+
   function normalizeText(v) {
     return String(v || '').toLowerCase().replace(/\s+/g, '');
   }
 
+  const ASSISTANT_STOP_WORDS = ['怎么', '如何', '哪里', '哪儿', '可以', '能够', '吗', '呢', '啊', '呀', '什么', '有没有', '一下', '我们', '这个', '那个', '查看', '查询', '怎么查'];
+
   function tokenize(query) {
-    const q = String(query || '').trim();
-    if (!q) return [];
-    const tokens = q.split(/[\s,，、/｜|]+/).map(t => t.trim()).filter(Boolean);
-    return tokens.length ? tokens : [q];
+    const clean = String(query || '').trim()
+      .toLowerCase()
+      .replace(/[`*？?！!，,、/｜|：:；;（）()\[\]「」“”‘’'’]/g, ' ');
+    const tokens = clean.split(/\s+/)
+      .map(t => t.trim())
+      .filter(t => t && !ASSISTANT_STOP_WORDS.includes(t));
+    return tokens.length ? tokens : [clean.replace(/\s+/g, '')].filter(Boolean);
   }
 
   function showPool() {
@@ -33,6 +42,8 @@
     const items = Array.isArray(window.HELP_GUIDE_ITEMS) ? window.HELP_GUIDE_ITEMS : [];
     return items.flatMap(item => (item.points || []).map(point => ({
       type: 'guide',
+      guideId: item.id || '',
+      section: item.title || '使用指南',
       title: `${item.icon || ''} ${point.t || item.title || '使用说明'}`.trim(),
       text: String(point.d || ''),
       meta: item.title || '使用指南',
@@ -98,6 +109,20 @@
     }).filter(Boolean);
   }
 
+  function showDateText(item) {
+    return String(item && (item.show_date || item.date || '') || '').slice(0, 10);
+  }
+
+  function showIsUpcoming(item) {
+    const date = showDateText(item);
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+    return new Date(`${date}T00:00:00`) >= new Date();
+  }
+
+  function upcomingShow() {
+    return showPool().find(item => showIsUpcoming(item)) || null;
+  }
+
   function songRecords() {
     if (typeof window.getChantSongs !== 'function') return [];
     const songs = window.getChantSongs() || [];
@@ -119,6 +144,23 @@
         actionLabel: '打开该曲应援词 →'
       };
     });
+  }
+
+  function chantSummaryRecords() {
+    const songs = songRecords();
+    const examples = songs.slice(0, 3).map(song => song.title).filter(Boolean).join('、') || '暂无收录曲目';
+    const guide = guideRecords().filter(record => record.guideId === 'chant');
+    const summary = {
+      type: 'song-summary',
+      title: '📣 应援宝典',
+      text: `当前已收录 ${songs.length} 首应援曲目；热门示例：${examples}。点开曲目可查看歌词分区、成员唱段、跟练视频与难度评分。`,
+      meta: '应援宝典 · 离线速查',
+      action() {
+        if (typeof switchMainTab === 'function') switchMainTab('chant');
+      },
+      actionLabel: '打开应援宝典 →'
+    };
+    return [...guide, summary].slice(0, 3);
   }
 
   function scoreRecord(record, query, tokens) {
@@ -181,15 +223,22 @@
 
   async function ticketRecords(query) {
     const tokens = tokenize(query);
-    const records = showPool()
+    const scored = showPool()
       .map(item => {
         const record = baseShowRecord(item);
-        return { record, score: scoreRecord(record, query, tokens) };
+        return { record, item, score: scoreRecord(record, query, tokens) };
       })
-      .filter(item => item.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3)
-      .map(item => item.record);
+      .filter(item => item.score > 0 || query === '票价 开票 演出');
+    const upcoming = scored.filter(entry => showIsUpcoming(entry.item));
+    const source = upcoming.length ? upcoming : scored.slice().sort((a, b) => {
+      const ad = showDateText(a.item);
+      const bd = showDateText(b.item);
+      return bd.localeCompare(ad);
+    });
+    const records = source.slice(0, 3).map(entry => entry.record);
+    if (!upcoming.length && records.length) {
+      records[0].text += '｜暂无待演场次，以下为最近一场档案';
+    }
     return enrichShowWeather(records);
   }
 
@@ -206,12 +255,16 @@
   }
 
   async function weatherRecords(query) {
-    const city = extractCity(query);
+    let city = extractCity(query);
+    if (!city) {
+      const next = upcomingShow();
+      city = next ? String(next.city || '').trim() : '';
+    }
     if (!city || typeof window.fetchCityForecast !== 'function') {
       return [{
         type: 'weather',
         title: '城市天气',
-        text: '暂未获取到该城市天气，请确认城市名称后重试',
+        text: '请直接输入城市名+天气，例如：北京天气',
         meta: 'Open-Meteo 免费天气',
         action() {},
         actionLabel: ''
@@ -273,16 +326,16 @@
 
   function cardHtml(record, index) {
     const action = record.actionLabel
-      ? `<button type="button" class="assistant-card-action" onclick="assistantRunAction(${index})">${esc(record.actionLabel)}</button>`
+      ? `<button type="button" class="assistant-card-action" onclick="assistantRunAction(${index})">${cleanAssistantText(record.actionLabel)}</button>`
       : '';
     const pills = record.type === 'show' && typeof window.ticketPlatformPillsHtml === 'function'
       ? window.ticketPlatformPillsHtml(record.raw, 'assistant-ticket-pills')
       : '';
     return `
       <div class="assistant-card">
-        <div class="assistant-card-title">${esc(record.title)}</div>
-        ${record.text ? `<div class="assistant-card-text">${esc(record.text)}</div>` : ''}
-        <div class="assistant-card-meta">${esc(record.meta)}</div>
+        <div class="assistant-card-title">${cleanAssistantText(record.title)}</div>
+        ${record.text ? `<div class="assistant-card-text">${cleanAssistantText(record.text)}</div>` : ''}
+        <div class="assistant-card-meta">${cleanAssistantText(record.meta)}</div>
         ${action}
         ${pills}
       </div>`;
@@ -298,16 +351,30 @@
     appendMessage('bot', results.map(cardHtml).join(''));
   }
 
-  async function ask(query) {
+  async function runCommand(type, command) {
+    const q = String(command || '').trim();
+    if (type === 'ticket') return ticketRecords(q || '票价 开票 演出');
+    if (type === 'weather') return weatherRecords(q);
+    if (type === 'chant') return chantSummaryRecords();
+    if (type === 'collection') return searchRecords('卡册 账本');
+    if (type === 'install') return searchRecords('桌面 添加 主屏幕 离线');
+    return searchRecords(q);
+  }
+
+  async function ask(query, command, type) {
     const q = String(query || '').trim();
     if (!q) return;
     appendMessage('user', `<div class="assistant-bubble">${esc(q)}</div>`);
-    if (isWeatherQuery(q)) {
-      renderResults(await weatherRecords(q));
-    } else if (isTicketQuery(q)) {
-      renderResults(await ticketRecords(q));
+    const cmdType = type || (isWeatherQuery(q) ? 'weather' : (isTicketQuery(q) ? 'ticket' : ''));
+    const cmd = String(command || q).trim();
+    if (cmdType === 'weather') {
+      renderResults(await weatherRecords(cmd));
+    } else if (cmdType === 'ticket') {
+      renderResults(await ticketRecords(cmd));
+    } else if (cmdType === 'chant' || cmdType === 'collection' || cmdType === 'install') {
+      renderResults(await runCommand(cmdType, cmd));
     } else {
-      renderResults(searchRecords(q));
+      renderResults(searchRecords(cmd));
     }
   }
 
@@ -348,16 +415,16 @@
     appendMessage('bot', welcome);
 
     const chips = [
-      '📖 卡册怎么用？',
-      '📱 怎么添加到手机桌面？',
-      '🎤 怎么查歌曲应援词？',
-      '🎫 近期演出票价与开票时间',
-      '🌤️ 查巡演城市天气'
+      { label: '📖 卡册怎么用？', command: '卡册 账本', type: 'collection' },
+      { label: '📱 怎么添加到手机桌面？', command: '桌面 添加 主屏幕 离线', type: 'install' },
+      { label: '🎤 怎么查歌曲应援词？', command: '应援宝典 应援词 曲目', type: 'chant' },
+      { label: '🎫 近期演出票价与开票时间', command: '票价 开票 演出', type: 'ticket' },
+      { label: '🌤️ 查巡演城市天气', command: '巡演城市天气', type: 'weather' }
     ];
     const quick = $('assistant-quick');
     if (quick) {
       quick.innerHTML = chips.map(chip =>
-        `<button type="button" class="assistant-chip" onclick="assistantAsk('${esc(chip)}')">${esc(chip)}</button>`
+        `<button type="button" class="assistant-chip" onclick="assistantAsk('${esc(chip.label)}', '${esc(chip.command)}', '${esc(chip.type)}')">${esc(chip.label)}</button>`
       ).join('');
     }
 
