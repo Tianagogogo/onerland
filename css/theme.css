@@ -10441,8 +10441,7 @@ body.feature-modal-open { overflow: hidden; }
 @media (max-width: 640px) {
   .woodfish-fab-wrap {
     right: 16px;
-    bottom: 86px;
-    bottom: calc(86px + env(safe-area-inset-bottom));
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
   }
   .woodfish-fab::after { display: none; }
   .woodfish-modal { padding: 10px; }
@@ -12117,10 +12116,12 @@ body.feature-modal-open { overflow: hidden; }
 
 
 /* ================= 🤖 站内小助手：冷白银灰新拟态悬浮气泡 ================= */
+.header-assistant-btn { display: none; }
+
 .assistant-fab {
   position: fixed;
   right: 28px;
-  bottom: 96px;
+  bottom: 144px;
   z-index: 950;
   width: 48px;
   height: 48px;
@@ -12306,13 +12307,20 @@ body.feature-modal-open { overflow: hidden; }
   cursor: pointer;
 }
 @media (max-width: 640px) {
-  .assistant-fab { right: 16px; bottom: 92px; width: 46px; height: 46px; }
+  .header-assistant-btn {
+    display: inline-flex;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .assistant-fab { display: none; }
   .assistant-panel {
     right: 12px;
     left: 12px;
-    width: auto;
-    bottom: max(128px, env(safe-area-inset-bottom, 0px) + 112px);
-    height: min(460px, 68vh);
+    width: calc(100vw - 24px);
+    bottom: max(76px, env(safe-area-inset-bottom, 0px) + 64px);
+    height: min(72vh, 560px);
+    max-height: 72vh;
   }
   .assistant-form { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px) + 8px); }
 }

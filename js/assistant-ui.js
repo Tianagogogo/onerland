@@ -372,6 +372,7 @@
   }
 
   window.assistantAsk = ask;
+  window.openAssistantPanel = openPanel;
   window.assistantRunAction = index => {
     const record = lastResults[index];
     if (!record || typeof record.action !== 'function') return;

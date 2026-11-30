@@ -1083,7 +1083,7 @@ function handleHomeTimelineAction(action, idx, btn) {
 function syncHomeQuickToolsPlacement() {
   const mobileBox = document.getElementById('home-quick-tools-mobile');
   if (!mobileBox) return;
-  const pills = Array.from(document.querySelectorAll('#view-home-page .almanac-entry-pill'));
+  const pills = Array.from(document.querySelectorAll('#view-home-page .almanac-entry-pill:not(.assistant-home-entry)'));
   if (!pills.length) return;
   const isMobile = window.matchMedia ? window.matchMedia('(max-width: 640px)').matches : window.innerWidth <= 640;
   if (isMobile) {
