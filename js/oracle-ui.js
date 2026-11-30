@@ -134,27 +134,22 @@ function renderOracleBody() {
   if (!body) return;
   body.innerHTML = oracleState.mode === 'lot' ? renderOracleLot() : renderOracleAnswer();
 }
+function oracleModeToAlmanac(mode) {
+  if (mode === 'lot') return 'inspiration';
+  if (mode === 'answer' || mode === 'almanac') return mode;
+  return mode || 'answer';
+}
 function switchOracleMode(mode) {
   oracleState.mode = mode === 'lot' ? 'lot' : 'answer';
-  document.querySelectorAll('[data-oracle-mode]').forEach(btn => {
-    btn.classList.toggle('is-active', btn.dataset.oracleMode === oracleState.mode);
-  });
-  renderOracleBody();
+  if (typeof switchAlmanacTab === 'function') switchAlmanacTab(oracleModeToAlmanac(mode));
 }
 function openOracleModal(mode) {
-  const modal = document.getElementById('oracle-modal');
-  if (!modal) return;
   oracleState.open = true;
-  modal.classList.remove('hidden');
-  modal.setAttribute('aria-hidden', 'false');
-  switchOracleMode(mode || oracleState.mode || 'answer');
+  if (typeof openAlmanacModal === 'function') openAlmanacModal(oracleModeToAlmanac(mode));
 }
 function closeOracleModal() {
-  const modal = document.getElementById('oracle-modal');
-  if (!modal) return;
   oracleState.open = false;
-  modal.classList.add('hidden');
-  modal.setAttribute('aria-hidden', 'true');
+  if (typeof closeAlmanacModal === 'function') closeAlmanacModal();
 }
 async function oracleWriteClipboard(text, successText) {
   try {

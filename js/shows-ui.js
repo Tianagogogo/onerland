@@ -2622,7 +2622,7 @@ function renderTourCards() {
   if (!list.length) {
     const loadErr = getShowLoadErrorText();
     container.innerHTML = loadErr
-      ? `<div class="col-span-full text-xs text-rose-600 py-4">⚠️ 演出数据加载失败：${loadErr}。请点击右上角「刷新同步」重试。</div>`
+      ? `<div class="col-span-full text-xs text-rose-600 py-4">⚠️ 演出数据加载失败：${loadErr}。请点击页脚「刷新同步」重试。</div>`
       : `<div class="col-span-full show-empty-upcoming">
           <p class="show-empty-upcoming-text">暂未官宣新场次，静候下一次舞台相见</p>
           <button type="button" class="show-empty-archive-btn" onclick="goToPastArchive()">🏛️ 浏览往期巡演档案 →</button>
@@ -3148,7 +3148,7 @@ function renderArchiveTimeline() {
   if (!filtered.length) {
     const loadErr = getShowLoadErrorText();
     box.innerHTML = loadErr
-      ? `<div class="text-xs text-rose-600 py-4">⚠️ 往日演出档案加载失败：${loadErr}。请点击右上角「刷新同步」重试。</div>`
+      ? `<div class="text-xs text-rose-600 py-4">⚠️ 往日演出档案加载失败：${loadErr}。请点击页脚「刷新同步」重试。</div>`
       : `<div class="text-xs text-slate-400 py-4">暂无符合筛选条件的往日演出档案</div>`;
     return;
   }

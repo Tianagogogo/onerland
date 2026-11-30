@@ -426,7 +426,7 @@ function startEditShow(kind, cloudId, fallback) {
   }
   const resolved = findShowForEdit(kind, cloudId, fallback);
   if (!resolved) {
-    alert('未找到该场次数据，请点击右上角「刷新同步」后重试。');
+    alert('未找到该场次数据，请点击页脚「刷新同步」后重试。');
     return;
   }
   const item = resolved.item;
@@ -736,7 +736,7 @@ async function submitAdminQuickPost() {
   let savedIsPatch = false;
   try {
     if (editingId && !/^local/i.test(editingId) && !isCloudTicketId(editingId)) {
-      throw new Error(`该场次尚未同步云端真实 ID（${editingId}），已阻止更新以避免 Supabase 400。请点击「刷新同步」后重试。`);
+      throw new Error(`该场次尚未同步云端真实 ID（${editingId}），已阻止更新以避免 Supabase 400。请点击页脚「刷新同步」后重试。`);
     }
     if (type === 'ticket') {
       const showDate = dateOrTime || new Date().toISOString().slice(0, 10);
@@ -1543,7 +1543,7 @@ async function adminApi(action, payload = {}, id) {
   if (action === 'updateTicket') {
     safeId = String(id == null ? '' : id).trim();
     if (!isCloudTicketId(safeId)) {
-      throw new Error(`该场次缺少云端真实 ID（${safeId || '空'}），已阻止更新以避免 Supabase 400。请点击「刷新同步」后重试。`);
+      throw new Error(`该场次缺少云端真实 ID（${safeId || '空'}），已阻止更新以避免 Supabase 400。请点击页脚「刷新同步」后重试。`);
     }
   }
   const safePayload = (action === 'createTicket' || action === 'updateTicket')
