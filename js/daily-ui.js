@@ -68,7 +68,7 @@ const dailyState = {
   page: 1
 };
 
-const DAILY_PAGE_SIZE = 15;
+const DAILY_PAGE_SIZE = 10;
 
 function dailyEsc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
