@@ -11557,7 +11557,7 @@ body.feature-modal-open { overflow: hidden; }
     align-items: center !important;
     gap: 3px !important;
     row-gap: 0 !important;
-    margin-bottom: 8px !important;
+    margin-bottom: 4px !important;
     min-width: 0;
     overflow: hidden;
   }
@@ -11626,8 +11626,14 @@ body.feature-modal-open { overflow: hidden; }
     text-overflow: clip !important;
     word-break: break-word !important;
     overflow-wrap: anywhere;
-    line-height: 1.4;
-    margin-top: 6px !important;
+    line-height: 1.3;
+    margin-top: 4px !important;
+  }
+  /* 标题下方日期行：略收紧，与标题呼吸感刚好 */
+  #home-upcoming-timeline .timeline-card-meta,
+  .show-card-body .card-venue-meta,
+  .archive-strip-body .card-venue-meta {
+    margin-top: 4px !important;
   }
   /* › 箭头紧跟标题最后一个字，纯内联，绝不掉行 */
   #home-upcoming-timeline .timeline-card-title .title-chevron,
