@@ -13315,3 +13315,21 @@ select,
   .daily-hero-actions { width: 100%; justify-content: flex-end; margin-top: 2px; }
   .daily-hero-actions .daily-admin-only { padding: 3px 9px; font-size: 11px; }
 }
+
+/* ================= 首页「💖 特别鸣谢」与页脚分割线间距收紧 ================= */
+/* 鸣谢卡为首页最后一个模块：去掉主容器底部内边距与残留空容器占位，避免与 footer 的 margin 双倍叠加 */
+main.max-w-5xl { padding-bottom: 0 !important; }
+#view-home-page > #home-contributor-credits { margin-bottom: 0 !important; }
+main > section#view-home-page > *:empty:not([id]) { display: none !important; }
+footer.site-footer {
+  margin-top: 22px !important;
+  padding-top: 18px !important;
+  padding-bottom: 20px !important;
+}
+@media (max-width: 639.98px) {
+  footer.site-footer {
+    margin-top: 20px !important;
+    padding-top: 16px !important;
+    padding-bottom: 20px !important;
+  }
+}
