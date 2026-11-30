@@ -147,6 +147,14 @@ function renderFootprintNotes() {
 // 足迹页折叠状态：所有功能卡片默认收起，仅保留单行标题栏
 const fpSectionOpen = { pref: false, map: false, archive: false, notes: false };
 
+// 手机端默认展开「中国足迹点亮地图」，电脑端保持收起
+try {
+  if (window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches) {
+    fpSectionOpen.map = true;
+    window.__fpMapOpen = true;
+  }
+} catch (e) { /* ignore */ }
+
 function toggleFpStaticSection(key) {
   const k = String(key || '');
   const map = {
