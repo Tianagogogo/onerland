@@ -3796,6 +3796,43 @@ function renderArchiveTimelineBody(box) {
     `;
   };
 
+  // 手机端档案卡片：大尺寸组件（开票轮次 / 座位图按钮组）下移海报下方通栏
+  function applyArchiveMobileLayout() {
+    const box = document.getElementById('archive-timeline-list');
+    if (!box) return;
+    const mobile = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 768px)').matches : false;
+    box.querySelectorAll('.show-card.archive-strip[data-show-card]').forEach(card => {
+      const body = card.querySelector('.archive-strip-body');
+      const topFlex = card.querySelector(':scope > .flex');
+      if (!body || !topFlex) return;
+      let full = card.querySelector(':scope > .archive-mobile-full');
+      if (mobile) {
+        if (!full) {
+          full = document.createElement('div');
+          full.className = 'archive-mobile-full';
+          topFlex.insertAdjacentElement('afterend', full);
+        }
+        body.querySelectorAll('.archive-sale-rounds, .card-venue-actions--desktop').forEach(el => {
+          if (!el._archiveHomeParent) {
+            el._archiveHomeParent = el.parentNode;
+            el._archiveHomeNext = el.nextSibling;
+          }
+          if (el.parentNode !== full) full.appendChild(el);
+        });
+      } else if (full) {
+        full.querySelectorAll('.archive-sale-rounds, .card-venue-actions--desktop').forEach(el => {
+          if (el._archiveHomeParent && el._archiveHomeParent.isConnected) {
+            el._archiveHomeParent.insertBefore(el, el._archiveHomeNext && el._archiveHomeNext.isConnected ? el._archiveHomeNext : null);
+          }
+          el._archiveHomeParent = null;
+          el._archiveHomeNext = null;
+        });
+        if (!full.children.length) full.remove();
+      }
+    });
+  }
+  window.applyArchiveMobileLayout = applyArchiveMobileLayout;
+
   // 单张卡片渲染异常时降级为精简卡，避免整段档案列表因一处报错而空白
   const html = showList.map((item, idx) => {
     try {
@@ -3814,9 +3851,20 @@ function renderArchiveTimelineBody(box) {
 
   box.innerHTML = html + archivePagerHtml(archivePage, totalPages, filtered.length);
 
+  // 手机端：把「开票轮次折叠面板」与「座位图 / 视野 live」下移成通栏，右侧只留紧凑信息
+  try { applyArchiveMobileLayout(); } catch (e) { /* 布局增强失败不影响列表 */ }
+
   try { restoreOpenTourDrawers(); } catch (e) { /* ignore */ }
   try { hydrateSecurityVoteBlocks(); } catch (e) { /* ignore */ }
 }
+
+  let archiveMobileResizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (archiveMobileResizeTimer) clearTimeout(archiveMobileResizeTimer);
+    archiveMobileResizeTimer = setTimeout(() => {
+      try { applyArchiveMobileLayout(); } catch (e) { /* ignore */ }
+    }, 160);
+  });
 
 window.openShowFeatureModal = openShowFeatureModal;
 window.closeShowFeatureModal = closeShowFeatureModal;

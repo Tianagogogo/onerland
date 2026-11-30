@@ -16832,3 +16832,83 @@ footer.site-footer {
   .ticket-wallet-form-grid select,
   .ticket-wallet-form-grid input { min-height: 44px; font-size: 13px; }
 }
+
+/* ================= 📱 档案页手机端：对齐首页微时间轴紧凑双栏 ================= */
+@media (max-width: 768px) {
+  .show-card.archive-strip { padding: 12px 12px 10px !important; }
+  .show-card.archive-strip > .flex.flex-col { gap: 0 !important; }
+  .show-card.archive-strip .archive-card-main {
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+  .show-card.archive-strip .tour-poster-wrap {
+    width: 62px !important;
+    height: 82px !important;
+    border-radius: 10px !important;
+    align-self: flex-start !important;
+  }
+  .show-card.archive-strip .archive-strip-body { gap: 4px !important; }
+  .show-card.archive-strip .archive-title-row {
+    align-items: flex-start;
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-height: 0;
+  }
+  /* ✏️ 编辑 收成右上角紧凑图标，避免挤占标题行 */
+  .show-card.archive-strip .archive-head-edit-wrap { flex: 0 0 auto; margin-left: auto; }
+  .show-card.archive-strip .archive-head-edit {
+    width: 24px; height: 24px; min-height: 0; padding: 0 !important;
+    border-radius: 50% !important; font-size: 0 !important;
+    display: inline-flex; align-items: center; justify-content: center;
+    line-height: 1;
+  }
+  .show-card.archive-strip .archive-head-edit::before { content: '✏️'; font-size: 11px; }
+  .show-card.archive-strip .archive-strip-title {
+    font-size: 13px !important;
+    line-height: 1.35 !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .show-card.archive-strip .card-venue-meta { margin-top: 2px !important; }
+  .show-card.archive-strip .card-venue-meta-main { gap: 2px !important; }
+  .show-card.archive-strip .archive-date-row,
+  .show-card.archive-strip .archive-venue-row,
+  .show-card.archive-strip .archive-price-row {
+    font-size: 11px !important;
+    line-height: 1.5 !important;
+    margin: 0 !important;
+  }
+  .show-card.archive-strip .show-card-sale-status,
+  .show-card.archive-strip [data-countdown],
+  .show-card.archive-strip [data-countdown-plain] {
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+    max-width: 100%;
+  }
+  /* 大尺寸组件下移后的通栏区：海报下方、底部 6 个功能按钮上方 */
+  .archive-mobile-full {
+    display: flex; flex-direction: column; gap: 6px;
+    margin-top: 10px; padding-top: 8px;
+    border-top: 1px dashed rgba(203, 213, 225, 0.9);
+  }
+  .archive-mobile-full .archive-sale-rounds { margin: 0 !important; }
+  .archive-mobile-full .archive-sale-toggle { width: 100%; justify-content: center; }
+  .archive-mobile-full .card-venue-actions--desktop { display: flex !important; }
+  .archive-mobile-full .card-venue-quick-pair {
+    display: flex; gap: 6px; flex-wrap: wrap; width: 100%;
+  }
+  .archive-mobile-full .card-venue-quick-pair .tour-action-btn {
+    flex: 1 1 46%; justify-content: center;
+  }
+  .show-card.archive-strip .archive-actions-row {
+    margin-top: 8px !important;
+    justify-content: flex-start !important;
+    gap: 5px !important;
+  }
+  .show-card.archive-strip .archive-actions-row .tour-action-btn { font-size: 10.5px !important; padding: 3px 7px !important; }
+}
