@@ -12040,3 +12040,14 @@ body.feature-modal-open { overflow: hidden; }
   .show-empty-upcoming { padding: 15px 12px; gap: 9px; }
   .show-empty-archive-btn { padding: 8px 13px; font-size: 11.5px; }
 }
+
+/* 💰 票价：仅实际溢出截断时才提示可点开完整明细 */
+.ticket-price-row { cursor: inherit; }
+.ticket-price-row.is-overflow {
+  cursor: pointer;
+  text-decoration: underline dotted rgba(148, 163, 184, 0.85);
+  text-underline-offset: 2px;
+}
+@media (min-width: 769px) {
+  .ticket-price-row { cursor: pointer; }
+}

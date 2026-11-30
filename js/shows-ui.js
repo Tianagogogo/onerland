@@ -3425,6 +3425,10 @@ document.addEventListener('click', function (event) {
     if (popover && event.target && popover.contains(event.target)) return;
     const target = event.target && event.target.closest ? event.target.closest('[data-full-text]') : null;
     if (target) {
+      // 手机端票价：只有真实溢出截断时才拦截点击并弹完整浮窗，未截断则交给卡片默认点击
+      const isPrice = target.classList.contains('ticket-price-row');
+      const isNarrow = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+      if (isPrice && isNarrow && target.scrollWidth <= target.clientWidth + 1) return;
       event.preventDefault();
       event.stopPropagation();
       if (isVenueEl(target)) {
@@ -3451,6 +3455,23 @@ document.addEventListener('click', function (event) {
     if (!target || target.contains(event.relatedTarget)) return;
     scheduleHide();
   });
+
+  // 标记票价是否真实溢出，决定是否显示可点击提示
+  function syncPriceOverflowState() {
+    document.querySelectorAll('.ticket-price-row[data-full-text]').forEach(el => {
+      el.classList.toggle('is-overflow', el.scrollWidth > el.clientWidth + 1);
+    });
+  }
+  let priceSyncTimer = 0;
+  const schedulePriceSync = () => {
+    window.clearTimeout(priceSyncTimer);
+    priceSyncTimer = window.setTimeout(syncPriceOverflowState, 80);
+  };
+  syncPriceOverflowState();
+  window.addEventListener('resize', schedulePriceSync);
+  if (typeof MutationObserver === 'function' && document.body) {
+    new MutationObserver(schedulePriceSync).observe(document.body, { childList: true, subtree: true });
+  }
 
   window.addEventListener('scroll', hidePopover, true);
   window.addEventListener('resize', hidePopover);
