@@ -1746,17 +1746,60 @@ async function reconcileTourSeriesTitleTypos(force) {
 }
 window.reconcileTourSeriesTitleTypos = reconcileTourSeriesTitleTypos;
 
+// ================= 🧹 重复场次自愈：同一天同城市的空海报重复记录 =================
+let dupShowReconciling = false;
+let dupShowReconciledAt = 0;
+
+async function reconcilePosterlessDuplicateShows(force) {
+  if (dupShowReconciling) return;
+  if (!force && Date.now() - dupShowReconciledAt < 8000) return;
+  dupShowReconciledAt = Date.now();
+  if (typeof collectPosterlessDuplicateShows !== 'function' || typeof removeTourShowRecordsByIds !== 'function') return;
+  const targets = collectPosterlessDuplicateShows();
+  if (!targets.length) return;
+  dupShowReconciling = true;
+  let removedCloud = 0;
+  try {
+    // ① 本地先清：重复卡片立刻从首页微时间轴与档案里消失
+    const ids = targets.map(entry => entry.id);
+    removeTourShowRecordsByIds(ids);
+    if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
+    // ② 云端同步删除：每条独立 try/catch，单条失败不影响其它
+    const canWrite = typeof canEditContent === 'function' && canEditContent();
+    if (canWrite) {
+      for (const target of targets) {
+        if (!isCloudTicketId(target.id)) continue;
+        try {
+          await adminApi('deleteTicket', {}, target.id);
+          removedCloud += 1;
+        } catch (e) { /* 云端已被删除 / 无权限时忽略 */ }
+      }
+    }
+    if (typeof showToast === 'function') {
+      showToast(removedCloud
+        ? `🧹 已清理 ${removedCloud} 条无海报的重复场次`
+        : `🧹 已隐藏 ${ids.length} 条无海报的重复场次（云端待管理员登录后同步删除）`);
+    }
+  } finally {
+    dupShowReconciling = false;
+    dupShowReconciledAt = Date.now();
+  }
+}
+window.reconcilePosterlessDuplicateShows = reconcilePosterlessDuplicateShows;
+
 // 首屏数据就绪后校准一次（store.js 的渲染钩子可能早于本文件加载，这里补一次兜底）
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => { try { reconcileAnniversaryCategoryMisclassifications(true); } catch (e) { /* ignore */ } }, 1200);
     setTimeout(() => { try { reconcileInvalidShowDateRecords(true); } catch (e) { /* ignore */ } }, 1600);
     setTimeout(() => { try { reconcileTourSeriesTitleTypos(true); } catch (e) { /* ignore */ } }, 1800);
+    setTimeout(() => { try { reconcilePosterlessDuplicateShows(true); } catch (e) { /* ignore */ } }, 2100);
   });
 } else {
   setTimeout(() => { try { reconcileAnniversaryCategoryMisclassifications(true); } catch (e) { /* ignore */ } }, 1200);
   setTimeout(() => { try { reconcileInvalidShowDateRecords(true); } catch (e) { /* ignore */ } }, 1600);
   setTimeout(() => { try { reconcileTourSeriesTitleTypos(true); } catch (e) { /* ignore */ } }, 1800);
+  setTimeout(() => { try { reconcilePosterlessDuplicateShows(true); } catch (e) { /* ignore */ } }, 2100);
 }
 
 // ================= 🏷️ 批量移动分类 =================

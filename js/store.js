@@ -1596,8 +1596,10 @@ function fixShowTitleTypos(value) {
 // 站次标题补全：极尽声色 · 北京站 / 极尽声色北京站 / 「极尽声色」北京站
 //              → 「极尽声色」巡回演唱会·北京站（已带「巡回演唱会」的标题原样保留，保证幂等）
 function normalizeTourSeriesTitle(value) {
-  const text = fixShowTitleTypos(value).trim();
+  let text = fixShowTitleTypos(value).trim();
   if (!text || !/极尽声色/.test(text)) return text;
+  // 「· · 北京站」这类重复分隔符（历史批量修复脚本残留）收敛成单个「·」
+  text = text.replace(/[·・]\s*[·・]+/g, '·').replace(/·\s+/g, '·').replace(/\s+站$/, '站');
   if (/巡回演唱会/.test(text)) return text;
   const m = text.match(/^(ONER\s*)?[「《]?\s*极尽声色\s*[」》]?\s*[·・\-—]?\s*([\u4e00-\u9fa5]{2,7})\s*站$/);
   if (!m) return text;
@@ -2433,6 +2435,107 @@ function dedupeCloudShowList(list, isArchive) {
   return out;
 }
 
+// ================= 🧹 同城同日重复场次清理：只保留带海报的一条 =================
+// 「极尽声色」巡演北京的同一场次曾被重复录入：一条带完整海报、一条海报为空。
+// 这里统一识别「同一专题 + 同一场次日期 + 同一城市站」的重复组，仅删除海报为空的重复项。
+const DUPLICATE_PRUNE_SERIES_RE = /极尽声色|极致声色|极至声色|极尽生色/;
+
+function showPosterRawOf(item) {
+  if (!item) return '';
+  const raw = item.posterUrl || item.poster_url || item.poster || item.cover || item.cover_url || '';
+  return String(raw == null ? '' : raw).trim();
+}
+
+function showHasPoster(item) {
+  return Boolean(showPosterRawOf(item));
+}
+
+function showStationKeyOf(item, isArchive) {
+  const label = String((isArchive ? (item.title || item.city) : (item.city || item.title)) || '');
+  const m = label.match(/([\u4e00-\u9fa5]{2,7})站/);
+  return m ? m[1] : '';
+}
+
+function showDateKeyOf(item, isArchive) {
+  const raw = isArchive
+    ? (item.showDate || item.show_date || item.date || '')
+    : (item.show_date || item.showDate || item.date || '');
+  return String(raw || '').slice(0, 10);
+}
+
+// 开场时间：同一天可能真有两场（下午场 / 晚场），时间不同就不算重复
+function showTimeKeyOf(item) {
+  return String(item && (item.showTime || item.show_time || item.slot || '') || '').trim().slice(0, 5);
+}
+
+// 返回应删除的重复记录：[{ id, isArchive, item }]
+function collectPosterlessDuplicateShows() {
+  const groups = new Map();
+  const push = (list, isArchive) => (Array.isArray(list) ? list : []).forEach(item => {
+    if (!item || isDeletedTourItem(item)) return;
+    const id = item.cloudId == null ? '' : String(item.cloudId).trim();
+    if (!id) return;
+    const label = String((isArchive ? item.title : (item.city || item.title)) || '');
+    if (!DUPLICATE_PRUNE_SERIES_RE.test(label)) return;
+    const date = showDateKeyOf(item, isArchive);
+    const station = showStationKeyOf(item, isArchive);
+    if (!date || !station) return;
+    const time = showTimeKeyOf(item);
+    const key = `${isArchive ? 'A' : 'T'}|${date}|${station}|${time}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ id, isArchive, item });
+  });
+  push(AppState.cloudTickets, false);
+  push(AppState.cloudArchives, true);
+
+  const targets = [];
+  groups.forEach(list => {
+    if (list.length < 2) return;
+    const withPoster = list.filter(entry => showHasPoster(entry.item));
+    // 组内没有任何带海报的记录时不动手，避免误删真实场次
+    if (!withPoster.length || withPoster.length === list.length) return;
+    list.forEach(entry => {
+      if (showHasPoster(entry.item)) return;
+      targets.push(entry);
+    });
+  });
+  return targets;
+}
+
+// 仅按 id 从内存与本地缓存中移除（绝不按标题模糊匹配，避免连带删掉保留项）
+function removeTourShowRecordsByIds(ids) {
+  const targets = new Set((Array.isArray(ids) ? ids : [ids]).map(v => String(v == null ? '' : v)).filter(Boolean));
+  if (!targets.size) return 0;
+  let removed = 0;
+  const keep = list => (Array.isArray(list) ? list.filter(item => {
+    if (!item) return false;
+    const id = item.cloudId == null ? '' : String(item.cloudId).trim();
+    if (id && targets.has(id)) { removed += 1; return false; }
+    return true;
+  }) : list);
+  AppState.cloudTickets = keep(AppState.cloudTickets);
+  AppState.cloudArchives = keep(AppState.cloudArchives);
+  if (Array.isArray(AppState.shows)) AppState.shows = keep(AppState.shows);
+  targets.forEach(rememberDeletedTourId);
+  removeLocalTourCacheRows([...targets]);
+  return removed;
+}
+
+// 本地先清：页面加载后即可让重复卡片消失（云端删除由管理员自愈任务补）
+function cleanupPosterlessDuplicateShows() {
+  const targets = collectPosterlessDuplicateShows();
+  if (!targets.length) return { ids: [], removed: 0 };
+  const ids = targets.map(entry => entry.id);
+  const removed = removeTourShowRecordsByIds(ids);
+  if (removed && typeof renderLoadedTourData === 'function') renderLoadedTourData();
+  return { ids, removed };
+}
+
+window.showHasPoster = showHasPoster;
+window.collectPosterlessDuplicateShows = collectPosterlessDuplicateShows;
+window.removeTourShowRecordsByIds = removeTourShowRecordsByIds;
+window.cleanupPosterlessDuplicateShows = cleanupPosterlessDuplicateShows;
+
 function filterVisibleShowRecords(list) {
   return (Array.isArray(list) ? list : []).filter(item => {
     if (!item) return false;
@@ -2669,8 +2772,15 @@ async function loadTourData(force) {
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(cachedState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(cachedState.archives, true));
     AppState.showLoadError = '';
+    // 完整快照含海报：先就地清掉同城同日的空海报重复场次，避免旧缓存里的脏数据继续显示
+    const cachedPrune = typeof cleanupPosterlessDuplicateShows === 'function'
+      ? cleanupPosterlessDuplicateShows()
+      : null;
     renderLoadedTourData();
-    writeOfflineTourSnapshot(cachedFull);
+    const cachedIds = (cachedPrune && cachedPrune.ids) || [];
+    writeOfflineTourSnapshot(cachedIds.length
+      ? cachedFull.filter(row => !cachedIds.includes(String(row && row.id)))
+      : cachedFull);
     return;
   }
 
@@ -2754,7 +2864,14 @@ async function loadTourData(force) {
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(fullState.archives, true));
     AppState.showLoadError = '';
     AppState.lastTourSyncAt = Date.now();
-    writeOfflineTourSnapshot(list);
+    // 云端完整数据到位后清掉空海报重复场次（同城同日同专题，仅保留带海报的一条）
+    const fullPrune = typeof cleanupPosterlessDuplicateShows === 'function'
+      ? cleanupPosterlessDuplicateShows()
+      : null;
+    const prunedIds = (fullPrune && fullPrune.ids) || [];
+    writeOfflineTourSnapshot(prunedIds.length
+      ? list.filter(row => !prunedIds.includes(String(row && row.id)))
+      : list);
   } catch (err) {
     const fallbackRows = readOfflineTourSnapshot() || publicDataCacheReadStale('tour:full');
     if (Array.isArray(fallbackRows) && fallbackRows.length) {
