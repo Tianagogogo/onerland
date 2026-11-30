@@ -198,7 +198,7 @@
         <button type="button" data-wallet-view="list" class="ticket-wallet-tab is-active" onclick="switchTicketWalletView('list')">📋 我的票夹</button>
       </div>
       <div id="tw-pane-make" class="tw-pane hidden">
-        <p class="tw-pane-tip">选演出或直接填写，下面唯一一张主表单既是票根内容也是票夹记录——上传订单截图可本机 OCR 自动填表，字段一改下方票根立即更新；确认后可直接下载长图或存入我的票夹。</p>
+        <p class="tw-pane-tip">选好场次或直接填信息（也可传订单截图自动识别），下方会实时生成专属票根，满意后可直接保存图片或存入我的票夹。所有内容仅保存在本地，不上传服务器。</p>
         <div id="tw-generator-slot" class="tw-generator-slot"></div>
         <div id="tw-save-bar" class="tw-save-bar">
           <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" id="ticket-save-btn" onclick="downloadSouvenirTicket()" title="下载当前票根长图 PNG">⬇️ 下载票根长图</button>
