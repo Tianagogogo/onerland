@@ -929,6 +929,34 @@ function renderUpcomingMiniTimeline() {
   });
 
   hydrateHomeTimelineWeather(box);
+  setupHomeTimelineSwipeHint(list.length);
+}
+
+// 手机端多场时可横向滑动：底部提示当前是第几场
+function setupHomeTimelineSwipeHint(count) {
+  const hintEl = document.getElementById('home-upcoming-swipe-hint');
+  const rail = document.getElementById('home-upcoming-timeline');
+  if (!hintEl || !rail) return;
+  const isMobile = window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches;
+  if (rail._swipeHandler) {
+    rail.removeEventListener('scroll', rail._swipeHandler);
+    rail._swipeHandler = null;
+  }
+  if (count <= 1 || !isMobile) {
+    hintEl.classList.add('hidden');
+    hintEl.textContent = '';
+    return;
+  }
+  hintEl.classList.remove('hidden');
+  const update = () => {
+    const card = rail.querySelector('.timeline-card');
+    const step = card ? card.getBoundingClientRect().width + 10 : 1;
+    const idx = Math.min(count, Math.max(1, Math.round(rail.scrollLeft / step) + 1));
+    hintEl.textContent = `👈 左右滑动 · ${idx}/${count} 👉`;
+  };
+  rail._swipeHandler = update;
+  rail.addEventListener('scroll', update, { passive: true });
+  update();
 }
 
 let homeTimelineWeatherToken = 0;

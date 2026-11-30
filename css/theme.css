@@ -14344,3 +14344,21 @@ footer.site-footer {
     text-shadow: none;
   }
 }
+
+/* ===== 📱 首页近期演出微时间轴：多场滑动提示 + 右侧微露 ===== */
+.home-swipe-hint { display: none; }
+@media (max-width: 639.98px) {
+  #home-upcoming-timeline.is-rail > .timeline-card {
+    flex: 0 0 92% !important;
+    width: 92% !important;
+    max-width: 92% !important;
+  }
+  #home-upcoming-swipe-hint.home-swipe-hint:not(.hidden) {
+    display: block;
+    margin: 6px 0 0;
+    text-align: center;
+    font-size: 10.5px;
+    letter-spacing: .2px;
+    color: #8b95a5;
+  }
+}
