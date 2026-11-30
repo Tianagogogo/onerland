@@ -11838,3 +11838,64 @@ body.feature-modal-open { overflow: hidden; }
   text-align: center;
   word-break: break-word;
 }
+
+/* ================= 📱 应援宝典筛选折叠（仅手机端） + 卡册账本输入框紧凑 ================= */
+.chant-filter-summary { display: none; }
+.chant-filter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+@media (max-width: 768px) {
+  .chant-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 7px 9px;
+  }
+  .chant-filter-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid rgba(203, 213, 225, 0.8);
+    border-radius: 10px;
+    background: linear-gradient(145deg, #ffffff, #eef2f7);
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: left;
+    box-shadow: inset 1px 1px 0 #fff, 0 1px 4px rgba(15, 23, 42, 0.05);
+  }
+  .chant-filter-summary-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chant-filter-summary-toggle {
+    flex: 0 0 auto;
+    color: #64748b;
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .chant-filter-body { display: none; }
+  .chant-filter-bar:not(.is-mobile-collapsed) { gap: 6px; padding-bottom: 9px; }
+  .chant-filter-bar:not(.is-mobile-collapsed) .chant-filter-body { display: flex; }
+
+  /* 卡册与账本底部出物说明 / 联系暗号：恢复紧凑单行高度 */
+  .collection-export-fields { flex-direction: column; }
+  .collection-export-fields input {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 16px;
+    line-height: 1.3;
+  }
+}

@@ -923,17 +923,39 @@ function renderChantFilterBar() {
   const albumOptions = [{ key: 'all', label: '全部专辑', count: songs.length }].concat(
     albumTags.map(tag => ({ key: tag, label: `💿 ${tag}`, count: songs.filter(s => chantAlbumMatches(s.album, tag)).length }))
   );
+  const activeDiff = (options.find(opt => opt.key === chantState.filter) || options[0]).label;
+  const activeAlbum = (albumOptions.find(opt => opt.key === chantState.albumFilter) || albumOptions[0]).label;
+  const collapsed = chantState.filterCollapsed !== false;
+  box.classList.toggle('is-mobile-collapsed', collapsed);
   box.innerHTML = `
-    <div class="chant-filter-group">
-      <span class="chant-filter-label">我的难度</span>
-      ${options.map(opt => `<button type="button" class="chant-filter-chip ${chantState.filter === opt.key ? 'is-active' : ''}" data-chant-filter="${opt.key}" onclick="setChantFilter('${opt.key}')">${travelEsc(opt.label)}<span class="chant-filter-count">${opt.count}</span></button>`).join('')}
-    </div>
-    <div class="chant-filter-group chant-album-filter-group">
-      <span class="chant-filter-label">专辑</span>
-      ${albumOptions.map(opt => `<button type="button" class="chant-filter-chip ${chantState.albumFilter === opt.key ? 'is-active' : ''}" data-chant-album="${travelEsc(opt.key)}" onclick="setChantAlbumFilter(this.dataset.chantAlbum)">${travelEsc(opt.label)}<span class="chant-filter-count">${opt.count}</span></button>`).join('')}
+    <button type="button" class="chant-filter-summary" onclick="toggleChantFilterCollapse()">
+      <span class="chant-filter-summary-text">筛选：${travelEsc(activeDiff)} · ${travelEsc(activeAlbum)}</span>
+      <span class="chant-filter-summary-toggle">${collapsed ? '展开筛选 ▾' : '收起 ▴'}</span>
+    </button>
+    <div class="chant-filter-body">
+      <div class="chant-filter-group">
+        <span class="chant-filter-label">我的难度</span>
+        ${options.map(opt => `<button type="button" class="chant-filter-chip ${chantState.filter === opt.key ? 'is-active' : ''}" data-chant-filter="${opt.key}" onclick="setChantFilter('${opt.key}')">${travelEsc(opt.label)}<span class="chant-filter-count">${opt.count}</span></button>`).join('')}
+      </div>
+      <div class="chant-filter-group chant-album-filter-group">
+        <span class="chant-filter-label">专辑</span>
+        ${albumOptions.map(opt => `<button type="button" class="chant-filter-chip ${chantState.albumFilter === opt.key ? 'is-active' : ''}" data-chant-album="${travelEsc(opt.key)}" onclick="setChantAlbumFilter(this.dataset.chantAlbum)">${travelEsc(opt.label)}<span class="chant-filter-count">${opt.count}</span></button>`).join('')}
+      </div>
     </div>
   `;
 }
+
+// 手机端：筛选胶囊默认折叠，仅显示当前筛选摘要
+function toggleChantFilterCollapse() {
+  const box = document.getElementById('chant-difficulty-filter');
+  if (!box) return;
+  const collapse = !box.classList.contains('is-mobile-collapsed');
+  chantState.filterCollapsed = collapse;
+  box.classList.toggle('is-mobile-collapsed', collapse);
+  const toggle = box.querySelector('.chant-filter-summary-toggle');
+  if (toggle) toggle.textContent = collapse ? '展开筛选 ▾' : '收起 ▴';
+}
+window.toggleChantFilterCollapse = toggleChantFilterCollapse;
 
 function chantAlbumBadgeHtml(album) {
   const tag = normalizeChantAlbumLabel(album);
