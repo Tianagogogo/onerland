@@ -14481,3 +14481,77 @@ footer.site-footer {
   .daily-pager .daily-pager-hint,
   .archive-pager .archive-pager-hint { font-size: 10px !important; color: #9aa4b5 !important; }
 }
+
+/* ===== 📱 手机端底栏：圆润胶囊分段轨道 + 凸起亮白激活胶囊 ===== */
+@media (max-width: 639.98px) {
+  nav.fixed.bottom-0 {
+    background: rgba(248, 250, 252, 0.8) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(145%) !important;
+    backdrop-filter: blur(12px) saturate(145%) !important;
+    border-top: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: 0 -4px 18px rgba(148, 163, 184, 0.16) !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 2px !important;
+    width: auto !important;
+    margin: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 5px 6px !important;
+    background: linear-gradient(180deg, #eaeef4 0%, #f2f5f9 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.9) !important;
+    border-radius: 999px !important;
+    box-shadow:
+      inset 0 1px 2px rgba(163, 177, 198, 0.28),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.8) !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill,
+  nav.fixed.bottom-0 .nav-segment--block .nav-segment button {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    height: 34px !important;
+    padding: 0 4px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 2px !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+    color: #7b869a !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    transition: background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block #bottom-tab-home .nav-label {
+    display: inline !important;
+    margin-left: 1px !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill:active {
+    transform: scale(0.96) !important;
+    box-shadow: none !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill.nav-pill-active,
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill[aria-current="page"],
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill.active {
+    color: #2b3a52 !important;
+    font-weight: 600 !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f7fafd 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.98) !important;
+    border-radius: 999px !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 2px 6px rgba(100, 116, 139, 0.22),
+      0 1px 2px rgba(148, 163, 184, 0.18) !important;
+    text-shadow: none !important;
+  }
+}
