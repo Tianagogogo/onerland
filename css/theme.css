@@ -13664,3 +13664,29 @@ footer.site-footer {
   .fp-collapse-title { font-size: 13.5px; }
   .fp-collapse-meta { font-size: 11px; max-width: 46%; }
 }
+
+/* ================= 📱 手机端全站底部留白统一收敛（5 个标签页一致） ================= */
+@media (max-width: 639.98px) {
+  body { padding-bottom: 0 !important; }
+  main.max-w-5xl {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 74px) !important;
+  }
+  #view-home-page,
+  #view-shows-page,
+  #view-chant-page,
+  #view-daily-page,
+  #view-footprint-page {
+    min-height: 0 !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+  }
+  main > section > :last-child { margin-bottom: 0 !important; }
+  footer.site-footer {
+    margin-top: 16px !important;
+    margin-bottom: 0 !important;
+    padding-top: 14px !important;
+    padding-bottom: 0 !important;
+  }
+  footer.site-footer > :last-child { margin-bottom: 0 !important; }
+  #footer-feedback-bar { padding-bottom: 0 !important; }
+}
