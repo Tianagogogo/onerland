@@ -5192,6 +5192,14 @@ body.feature-modal-open { overflow: hidden; }
 .chant-song-title { font-size: 13px; font-weight: 700; color: #0f172a; line-height: 1.35; }
 .chant-song-meta { font-size: 10.5px; color: #64748b; line-height: 1.4; }
 .chant-song-sub { font-size: 10px; color: #94a3b8; }
+.chant-song-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.chant-song-subrow .chant-song-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chant-song-level {
   flex: 0 0 auto;
   font-size: 10px;

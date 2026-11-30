@@ -1025,14 +1025,15 @@ function chantSongCardHtml(song) {
         <span class="chant-song-main">
           <span class="chant-song-title">${travelEsc(song.title)}</span>
           <span class="chant-song-meta">${chantAlbumMetaHtml(song)}</span>
-          ${chantSongPartTagsHtml(song)}
-          <span class="chant-song-sub">🎯 ${chantCount} 处跟喊点${song.video ? ' · 🎬 官方应援视频' : ''}</span>
+          <span class="chant-song-subrow">
+            <span class="chant-song-sub">🎯 ${chantCount} 处跟喊点${song.video ? ' · 🎬 官方应援视频' : ''}</span>
+            ${badgeText ? `<span class="chant-song-level is-star" title="${travelEsc(badgeTitle)}">${travelEsc(badgeText)}</span>` : ''}
+          </span>
           <span class="chant-song-rating ${stats ? 'is-rated' : ''}">${stats
             ? `全站难度 ★ ${stats.avg.toFixed(1)}（${stats.count}人评）`
             : '暂无打分 · 点击评价'}</span>
         </span>
       </button>
-      ${badgeText ? `<span class="chant-song-level is-star" title="${travelEsc(badgeTitle)}">${travelEsc(badgeText)}</span>` : ''}
       ${admin ? `<span class="chant-card-admin">
         <button type="button" class="chant-mini-btn" title="编辑这首应援词" onclick="event.stopPropagation(); openChantEditor('${idAttr}')">✏️ 编辑</button>
         <button type="button" class="chant-mini-btn is-danger" title="彻底删除这首应援词" onclick="event.stopPropagation(); deleteChantSong('${idAttr}')">🗑️ 删除</button>
