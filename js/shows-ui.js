@@ -3002,7 +3002,7 @@ function renderTourCards() {
     const ticketMobileVenueActionsHtml = (ticketSeatBtnHtml || ticketLiveBtnHtml) ? `<div class="card-venue-actions--mobile card-venue-actions--desktop"><div class="card-venue-quick-pair">${ticketSeatBtnHtml}${ticketLiveBtnHtml}</div></div>` : '';
     const ticketPriceText = String(item.prices || '').trim();
     const ticketPriceInline = (ticketPriceText && !ticketShowtimePillHtml && !(seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
-    const ticketPriceDesktopExtra = (ticketPriceText && (ticketShowtimePillHtml || seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row ticket-price-row--desktop desktop-meta-only meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
+    const ticketPriceDesktopExtra = (ticketPriceText && (ticketShowtimePillHtml || seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row ticket-price-row--desktop meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
     const ticketTopTagsHtml = (lifecycleChip || ticketPlanPillHtml || ticketFootprintPillHtml) ? `<div class="tour-top-tags">${lifecycleChip}${ticketPlanPillHtml}${ticketFootprintPillHtml}</div>` : '';
 
     // 距离演出的天数（向上取整，仅精确到天）
@@ -3123,12 +3123,12 @@ function renderTourCards() {
                   : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.show_date))}</button>`}</p>
                 ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                 <p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
-                ${ticketMobileVenueActionsHtml}
                 ${ticketMetaRowHtml}
+                ${ticketPriceInline}
+                ${ticketPriceDesktopExtra}
+                ${ticketMobileVenueActionsHtml}
               </div>
             </div>
-            ${ticketPriceInline}
-            ${ticketPriceDesktopExtra}
             ${safeBooth ? `<p class="text-[11px] text-slate-500 truncate" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
             ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
             ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
@@ -3737,7 +3737,7 @@ function renderArchiveTimelineBody(box) {
     const archiveActionsClass = archiveActionCount === 4 ? ' is-four-actions' : '';
     const archivePrice = String(item.prices || item.price || '').trim();
     const archivePriceHtml = (archivePrice && !archiveShowtimePillHtml) ? `<p class="archive-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
-    const archivePriceDesktopExtra = (archivePrice && archiveShowtimePillHtml) ? `<p class="archive-price-row archive-price-row--desktop desktop-meta-only meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
+    const archivePriceDesktopExtra = (archivePrice && archiveShowtimePillHtml) ? `<p class="archive-price-row archive-price-row--desktop meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
     const archiveSeatUrl = String(item.seatMapUrl || item.seat_url || item.seatUrl || '').trim();
     const archiveCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
     const archiveLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(item.venue || safeTitle)}`;
@@ -3771,9 +3771,9 @@ function renderArchiveTimelineBody(box) {
                     : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${item.showTime ? ` ${attrEsc(item.showTime)}` : ''}</button>`}</p>
                   ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                   <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
+                  ${archiveMetaRowHtml}
                   ${archivePriceHtml}
                   ${archivePriceDesktopExtra}
-                  ${archiveMetaRowHtml}
                   ${archiveVenueActionsHtml}
                 </div>
               </div>

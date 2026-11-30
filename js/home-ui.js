@@ -932,7 +932,7 @@ function renderUpcomingMiniTimeline() {
     const showtimePillHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}`, title: safeTitle });
     const showtimeRowHtml = showtimePillHtml ? `<div class="showtime-meta-row">${showtimePillHtml}</div>` : '';
     const homePriceText = String(item.prices || '').trim();
-    const homePriceHtml = homePriceText ? `<p class="home-price-row desktop-meta-only meta-expandable text-[11px] text-slate-600" data-full-text="${escapeContributorText(homePriceText)}" title="${escapeContributorText(homePriceText)}">💰 ${homePriceText}</p>` : '';
+    const homePriceHtml = homePriceText ? `<p class="home-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${escapeContributorText(homePriceText)}" title="${escapeContributorText(homePriceText)}">💰 ${homePriceText}</p>` : '';
     const homeSeatUrl = String(item.seatUrl || '').trim();
     const homeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
     const homeVenueName = String(item.venue || '场馆待定');
@@ -983,8 +983,8 @@ function renderUpcomingMiniTimeline() {
               ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
               <div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue || '场馆待定')}" title="${escapeContributorText(item.venue || '场馆待定')}">📍 ${item.venue || '场馆待定'}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>
-              ${homePriceHtml}
               ${showtimeRowHtml}
+              ${homePriceHtml}
               ${homeVenueActionsHtml}
               ${homeTimelineSaleStatusHtml(item, { isCanceled })}
               </div>

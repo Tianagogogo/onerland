@@ -9707,6 +9707,33 @@ body.feature-modal-open { overflow: hidden; }
   letter-spacing: normal !important;
 }
 
+/* 💰 票价行：紧贴「查看座位图 / 视野 live」按钮组上方，单行不溢出（桌面与手机一致） */
+.ticket-price-row,
+.ticket-price-row--desktop,
+.archive-price-row,
+.archive-price-row--desktop,
+.home-price-row {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.card-venue-meta-main > .ticket-price-row,
+.card-venue-meta-main > .archive-price-row,
+#home-upcoming-timeline .card-venue-meta-main > .home-price-row {
+  margin-top: 2px;
+}
+.card-venue-meta-main > .card-venue-actions--desktop,
+.card-venue-meta-main > .card-venue-actions--mobile {
+  margin-top: 6px;
+}
+
 /* ================= 🍽️ 同款口味投票：预设 + 审核心自定义 ================= */
 .checkin-flavor-block {
   margin-top: 9px;
