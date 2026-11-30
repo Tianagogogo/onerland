@@ -34,6 +34,7 @@ function normalizeOCRTourTheme(value) {
 }
 
 function inferShowCategoryFromText(text) {
+  if (typeof detectShowCategoryFromText === 'function') return detectShowCategoryFromText(text) || 'tour';
   return /音乐节|嘉年华|music\s*fest(?:ival)?|festival/i.test(String(text || '')) ? 'festival' : 'tour';
 }
 window.inferShowCategoryFromText = inferShowCategoryFromText;
@@ -87,7 +88,7 @@ async function recognizePosterShows(posterUrl, onStatus) {
   const status = typeof onStatus === 'function' ? onStatus : () => {};
   const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
   const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
-  const promptText = '识别海报或排期表中的演出场次，仅返回JSON数组：[{"artist":"","theme":"","city_or_title":"","date":"YYYY-MM-DD","venue":"","category":"tour|festival"}]；音乐节/Festival/嘉年华填 festival，其余填 tour';
+  const promptText = '识别海报或排期表中的演出场次，仅返回JSON数组：[{"artist":"","theme":"","city_or_title":"","date":"YYYY-MM-DD","venue":"","category":"tour|festival|anniversary|fanmeeting|concert|other"}]；音乐节/Festival/嘉年华填 festival，周年/派对填 anniversary，见面会/签售填 fanmeeting，演唱会填 concert，其余巡演填 tour';
   let shows = [];
   let aiSucceeded = false;
   let aiError = null;
@@ -293,9 +294,9 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
       : (rawCity || theme || `场次 #${idx + 1}`);
     const venue = String((s && s.venue) || '').trim() || '场馆待补充';
     const placeholder = title === '识别场次' || !theme && !rawCity || venue === '场馆待补充';
-    const category = s && s.category === 'festival'
-      ? 'festival'
-      : (s && s.category === 'tour' ? 'tour' : inferShowCategoryFromText(`${theme} ${title}`));
+    const category = typeof normalizeShowCategory === 'function'
+      ? normalizeShowCategory((s && s.category) || '', `${theme} ${title}`)
+      : (s && s.category === 'festival' ? 'festival' : inferShowCategoryFromText(`${theme} ${title}`));
     return {
       checked: !placeholder,
       fatal: false,
@@ -427,8 +428,14 @@ function renderOCRBatchRows(force) {
                 ${['ONER', '岳岳', '木子洋', '灵超', '坤音娱乐'].map(a => `<option value="${a}" ${item.artist === a ? 'selected' : ''}>${a}</option>`).join('')}
               </select>
               <select onchange="ocrBatchDrafts[${i}].category = this.value" class="select-clean w-full text-[10.5px]">
-                <option value="tour" ${item.category !== 'festival' ? 'selected' : ''}>🎤 巡演</option>
-                <option value="festival" ${item.category === 'festival' ? 'selected' : ''}>🎪 音乐节</option>
+                ${[
+                  ['tour', '🎤 巡演'],
+                  ['festival', '🎪 音乐节'],
+                  ['anniversary', '🎂 周年派对'],
+                  ['fanmeeting', '🤝 见面会'],
+                  ['concert', '🎶 演唱会'],
+                  ['other', '✨ 其他演出']
+                ].map(([key, label]) => `<option value="${key}" ${(item.category || 'tour') === key ? 'selected' : ''}>${label}</option>`).join('')}
               </select>
             </div>
             <div class="text-[9.5px] ${item.incomplete ? 'text-slate-400' : (item.error ? 'text-rose-600' : 'text-slate-400')} truncate">
@@ -463,7 +470,9 @@ function buildOCRBatchPayload(item, type, posterUrlOverride) {
   const keepManualTitle = Boolean(item.manualTitle) && Boolean(manualTitleText) && manualTitleText !== composedTitle;
   const seriesName = themeName
     || (typeof normalizeSeriesKey === 'function' ? normalizeSeriesKey(fullTitle) : '');
-  const category = item.category === 'festival' ? 'festival' : 'tour';
+  const category = typeof normalizeShowCategory === 'function'
+    ? normalizeShowCategory(item.category || '', `${themeName} ${fullTitle}`)
+    : (item.category === 'festival' ? 'festival' : 'tour');
   if (type === 'archive') {
     return {
       title: `ARCHIVE|${item.artist}|${fullTitle}|${date}`,

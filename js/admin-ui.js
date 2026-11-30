@@ -648,15 +648,19 @@ if (document.readyState === 'loading') {
 
 function adminCategoryForShow(item) {
   if (!item) return 'tour';
+  if (typeof getShowCategoryKey === 'function') return getShowCategoryKey(item);
   if (item.subType === 'festival' || item.category === 'festival' || item.type === 'festival') return 'festival';
   if (typeof isFestivalShow === 'function' && isFestivalShow(item)) return 'festival';
   return 'tour';
 }
 
 function setAdminShowCategory(category) {
-  const value = category === 'festival' ? 'festival' : 'tour';
+  const value = typeof normalizeShowCategory === 'function'
+    ? normalizeShowCategory(category)
+    : (category === 'festival' ? 'festival' : 'tour');
   const input = document.getElementById('adm-category');
   if (input) input.value = value;
+  // 兼容旧版分段按钮（若页面仍是按钮形态）
   [['tour', 'adm-category-tour'], ['festival', 'adm-category-festival']].forEach(([key, id]) => {
     const btn = document.getElementById(id);
     if (!btn) return;
@@ -802,7 +806,10 @@ async function submitAdminQuickPostInner() {
     const raw = el ? el.value : 'scheduled';
     return typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(raw) : (raw || 'scheduled');
   })();
-  const showCategory = document.getElementById('adm-category')?.value === 'festival' ? 'festival' : 'tour';
+  const showCategoryRaw = document.getElementById('adm-category')?.value || 'tour';
+  const showCategory = typeof normalizeShowCategory === 'function'
+    ? normalizeShowCategory(showCategoryRaw, titleOrPlat)
+    : (showCategoryRaw === 'festival' ? 'festival' : 'tour');
 
   if (!titleOrPlat) return toastError('请填写演出标题');
   if (url && !/^https?:\/\//i.test(url)) return toastError('原帖/购票链接格式不正确，请填写有效网址');
@@ -852,13 +859,12 @@ async function submitAdminQuickPostInner() {
     } else {
       const showDate = dateOrTime || new Date().toISOString().slice(0, 10);
       const existing = AppState.cloudArchives.find(a => String(a.cloudId) === String(AppState.editingTicketId));
-      const isFest = showCategory === 'festival';
       const payload = {
         title: `ARCHIVE|${artist}|${titleOrPlat}|${showDate}`,
         ticket_time: `${showDate}T19:30`,
         status: showStatus,
         platform: `ARCHIVE:${JSON.stringify({
-          subType: isFest ? 'festival' : 'tour',
+          subType: showCategory,
           category: showCategory,
           status: showStatus,
           rounds: saleRounds,

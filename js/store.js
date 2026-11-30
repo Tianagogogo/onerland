@@ -1495,6 +1495,68 @@ function resolveRowLifecycleStatus(row, meta) {
   return normalizeShowLifecycleStatus(meta && meta.status);
 }
 
+// ================= 演出分类归一：巡演 / 音乐节 / 周年派对 / 见面会 / 演唱会 / 其他 =================
+// 「全部」筛选必须覆盖所有分类，绝不能把周年派对、见面会、演唱会等非巡演场次吞掉。
+const SHOW_CATEGORY_META = {
+  tour: { key: 'tour', label: '巡演', icon: '🎤' },
+  festival: { key: 'festival', label: '音乐节', icon: '🎪' },
+  anniversary: { key: 'anniversary', label: '周年派对', icon: '🎂' },
+  fanmeeting: { key: 'fanmeeting', label: '见面会', icon: '🤝' },
+  concert: { key: 'concert', label: '演唱会', icon: '🎶' },
+  other: { key: 'other', label: '其他演出', icon: '✨' }
+};
+const SHOW_CATEGORY_ORDER = ['tour', 'festival', 'anniversary', 'fanmeeting', 'concert', 'other'];
+const SHOW_CATEGORY_ALIASES = {
+  tour: 'tour', '巡演': 'tour', '巡回': 'tour', '巡回演唱会': 'tour', tour_show: 'tour',
+  festival: 'festival', '音乐节': 'festival', '嘉年华': 'festival', carnival: 'festival',
+  anniversary: 'anniversary', '周年': 'anniversary', '周年派对': 'anniversary', '周年庆': 'anniversary',
+  '派对': 'anniversary', '生日会': 'anniversary', party: 'anniversary', birthday: 'anniversary',
+  fanmeeting: 'fanmeeting', fan_meeting: 'fanmeeting', fansign: 'fanmeeting', '见面会': 'fanmeeting', '签售会': 'fanmeeting',
+  concert: 'concert', '演唱会': 'concert',
+  other: 'other', '其他': 'other', '其他演出': 'other'
+};
+
+// 仅按文案推断分类：识别不到返回 ''（交给调用方决定默认值）
+// 顺序很重要：「10 周年巡回演唱会」应判为巡演，「周年派对」才判为派对。
+function detectShowCategoryFromText(text) {
+  const probe = String(text == null ? '' : text);
+  if (!probe.trim()) return '';
+  if (/音乐节|嘉年华|music\s*fest(?:ival)?|festival/i.test(probe)) return 'festival';
+  if (/巡演|巡回|tour/i.test(probe)) return 'tour';
+  if (/见面会|签售|fan\s*meeting|fansign/i.test(probe)) return 'fanmeeting';
+  if (/演唱会|concert/i.test(probe)) return 'concert';
+  if (/周年|派对|生日会|anniversary|birthday\s*party/i.test(probe)) return 'anniversary';
+  return '';
+}
+
+// 分类归一：显式分类优先；显式写着默认的 tour 但标题明确是派对 / 见面会时以标题为准
+function normalizeShowCategory(raw, fallbackText) {
+  const text = String(raw == null ? '' : raw).trim();
+  const key = SHOW_CATEGORY_ALIASES[text] || SHOW_CATEGORY_ALIASES[text.toLowerCase()] || '';
+  const detected = detectShowCategoryFromText(fallbackText);
+  if (!key) return detected || 'tour';
+  if (key === 'tour' && detected && detected !== 'tour') return detected;
+  return key;
+}
+
+function getShowCategoryKey(item) {
+  if (!item) return 'tour';
+  const raw = item.category || item.subType || item.type || '';
+  const label = [item.title, item.city, item.theme, item.seriesKey, item.venue].filter(Boolean).join(' ');
+  return normalizeShowCategory(raw, label);
+}
+
+function getShowCategoryMeta(key) {
+  return SHOW_CATEGORY_META[normalizeShowCategory(key)] || SHOW_CATEGORY_META.other;
+}
+
+window.SHOW_CATEGORY_META = SHOW_CATEGORY_META;
+window.SHOW_CATEGORY_ORDER = SHOW_CATEGORY_ORDER;
+window.detectShowCategoryFromText = detectShowCategoryFromText;
+window.normalizeShowCategory = normalizeShowCategory;
+window.getShowCategoryKey = getShowCategoryKey;
+window.getShowCategoryMeta = getShowCategoryMeta;
+
 // 将 Supabase 行解析为站点状态：轻量首屏与完整数据共用同一套解析，避免字段漂移
 function buildTourStateFromRows(list) {
     const tickets = [];
@@ -1533,6 +1595,10 @@ function buildTourStateFromRows(list) {
             // theme/title 可能是数字或对象等脏数据，解析失败时退回原始专题名，绝不抛出。
             try { seriesKey = normalizeSeriesKey(String(title), theme); } catch (e) { seriesKey = theme; }
           }
+          const archiveCategory = normalizeShowCategory(
+            meta.category || meta.subType || '',
+            `${title} ${meta.venue || ''} ${theme}`
+          );
           archives.push({
             cloudId: row.id,
             artist,
@@ -1542,8 +1608,8 @@ function buildTourStateFromRows(list) {
             status: resolveRowLifecycleStatus(row, meta),
             rounds: Array.isArray(meta.rounds) ? meta.rounds : [],
             year: showDate.slice(0, 4) || '',
-            subType: meta.subType === 'festival' || meta.category === 'festival' ? 'festival' : 'tour',
-            category: meta.category === 'festival' || meta.subType === 'festival' ? 'festival' : 'tour',
+            subType: archiveCategory,
+            category: archiveCategory,
             venue: meta.venue || '演出现场',
             posterUrl: pickPosterUrl(meta, row),
             originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
@@ -1583,9 +1649,10 @@ function buildTourStateFromRows(list) {
 
         const rounds = Array.isArray(meta.rounds) ? meta.rounds : [];
         if (String(city).includes('极尽声色')) artist = 'ONER';
-        const metaCategory = meta.subType === 'festival' || meta.category === 'festival'
-          ? 'festival'
-          : (meta.subType === 'tour' || meta.category === 'tour' ? 'tour' : '');
+        const metaCategory = normalizeShowCategory(
+          meta.category || meta.subType || '',
+          `${city} ${venue} ${meta.theme || ''}`
+        );
 
         tickets.push({
           cloudId: row.id,
@@ -2148,10 +2215,13 @@ function isOcrPlaceholderTour(item) {
   const city = String(item.city || '').trim();
   const venue = String(item.venue || '').trim();
   const hasPlaceholderVenue = /场馆待补充|场馆待定|待补充场馆/.test(venue);
+  const placeholderText = /^(识别场次|待定场次|待定城市|未识别场次|场次\s*#\d+)$/;
   if (/^识别场次$/.test(title) || /^识别场次$/.test(city)) return true;
-  if (!rawTitle && hasPlaceholderVenue) return true;
-  if (/^(待定场次|场次\s*#\d+|未识别场次)$/.test(title) && hasPlaceholderVenue) return true;
-  return hasPlaceholderVenue && (!title || title === city && /识别|待定/.test(title));
+  // 票务记录本身没有 title 字段（城市即标题）：只有城市也缺失 / 仍是占位词时才当脏数据隐藏，
+  // 否则「周年派对」「见面会」这类非巡演场次会因场馆待补充被整条过滤掉，档案页永远看不到。
+  if (!rawTitle && hasPlaceholderVenue) return !title || placeholderText.test(title);
+  if (placeholderText.test(title) && hasPlaceholderVenue) return true;
+  return hasPlaceholderVenue && (!title || (title === city && placeholderText.test(title)));
 }
 
 function isHiddenMarkerItem(item) {
@@ -2241,13 +2311,12 @@ function applyAdminShowRowPatch(id, patch) {
       }
       if (typeof pickTransportText === 'function') item.transport = pickTransportText(meta, { title: patch.title || '', platform: raw });
       if (typeof pickExitGuideText === 'function') item.exitGuide = pickExitGuideText(meta, { title: patch.title || '', platform: raw });
-      const category = meta.subType === 'festival' || meta.category === 'festival'
-        ? 'festival'
-        : (meta.subType === 'tour' || meta.category === 'tour' ? 'tour' : '');
-      if (category) {
-        item.subType = category;
-        item.category = category;
-      }
+      const category = normalizeShowCategory(
+        meta.category || meta.subType || '',
+        `${item.title || item.city || ''} ${item.venue || ''} ${meta.theme || ''}`
+      );
+      item.subType = category;
+      item.category = category;
     }
   };
   (AppState.cloudTickets || []).forEach(item => applyItem(item, false));
@@ -3238,6 +3307,27 @@ function getShowDateRange(raw) {
   return { startDate, endDate };
 }
 
+// 残缺日期兜底：只填了年月（2025-08）或只填了年份（2025）时，按整月 / 整年给出区间。
+// 仅用于「是否已落幕 / 归档」判定，不影响卡片上的日期文案（文案仍展示原始输入）。
+function getShowPartialDateRange(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  const empty = { startDate: '', endDate: '' };
+  if (!text) return empty;
+  const pad = n => String(Number(n)).padStart(2, '0');
+  const ym = text.match(/(\d{4})\s*[-/.年]\s*(\d{1,2})(?!\s*[-/.月]?\s*\d)/);
+  if (ym) {
+    const year = Number(ym[1]);
+    const month = Number(ym[2]);
+    if (month >= 1 && month <= 12) {
+      const lastDay = new Date(year, month, 0).getDate();
+      return { startDate: `${year}-${pad(month)}-01`, endDate: `${year}-${pad(month)}-${pad(lastDay)}` };
+    }
+  }
+  const yOnly = text.match(/^(20\d{2})(?:\s*年)?$/);
+  if (yOnly) return { startDate: `${yOnly[1]}-01-01`, endDate: `${yOnly[1]}-12-31` };
+  return empty;
+}
+
 // 健壮解析演出结束日：支持 2026-11-20 / 2026-11-20 ~ 11-21 / 2026/11/20-21 等写法
 function getShowEndDay(rawDate) {
   const text = String(rawDate == null ? '' : rawDate).replace(/[／.]/g, '/').replace(/\//g, '-');
@@ -3328,6 +3418,9 @@ function isShowEnded(show) {
   const range = getShowRangeInfo(show);
   const cnToday = getBeijingNow().ymd;
   if (range.endDate && cnToday) return cnToday > range.endDate;
+  // 日期只填了年月 / 年份：按整月 / 整年兜底判断，避免判定落空后两边列表都看不到
+  const partial = typeof getShowPartialDateRange === 'function' ? getShowPartialDateRange(rawDate) : { startDate: '', endDate: '' };
+  if (partial.endDate && cnToday) return cnToday > partial.endDate;
   const statusRaw = String(
     show.status || (show.showState && show.showState.status) || ''
   ).toLowerCase();

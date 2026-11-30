@@ -117,9 +117,16 @@ function listAllShowRecords() {
 
 function isFestivalShow(item) {
   if (!item) return false;
+  if (typeof getShowCategoryKey === 'function') return getShowCategoryKey(item) === 'festival';
   if (item.subType === 'festival' || item.type === 'festival' || item.category === 'festival') return true;
   const label = `${item.city || ''} ${item.title || ''} ${item.theme || ''}`;
   return /音乐节|嘉年华|music\s*fest/i.test(label);
+}
+
+// 统一取分类键：巡演 / 音乐节 / 周年派对 / 见面会 / 演唱会 / 其他
+function resolveShowCategoryKey(item) {
+  if (typeof getShowCategoryKey === 'function') return getShowCategoryKey(item);
+  return isFestivalShow(item) ? 'festival' : 'tour';
 }
 
 function isSameSeries(item, isArchive, seriesKey) {
@@ -493,6 +500,12 @@ function getEventStatus(item, now = Date.now()) {
   } else {
     // 完全没有开票数据：演出未开始，归为待演出（不能凭空造开票倒计时）
     status = SHOW_STATUS.WAITING_SHOW;
+  }
+
+  // 与 isShowEnded 对齐：日期只填了年月或状态已标落幕时，两处判定必须一致，
+  // 否则会出现「近期列表不显示、往期档案也不显示」的场次。
+  if (status !== SHOW_STATUS.ENDED && typeof isShowEnded === 'function' && isShowEnded(item)) {
+    status = SHOW_STATUS.ENDED;
   }
 
   return {
@@ -3337,6 +3350,7 @@ function getArchiveSourceList() {
 function updateArchiveFilterOptions() {
   const yearSel = document.getElementById('archive-year-filter');
   const archiveSource = getArchiveSourceList();
+  if (typeof renderArchiveTypeFilterChips === 'function') renderArchiveTypeFilterChips();
 
   if (yearSel) {
     const current = yearSel.value || AppState.activeArchiveYear || 'ALL';
@@ -3406,15 +3420,50 @@ function archivePagerHtml(page, total, count) {
   </div>`;
 }
 
+function normalizeArchiveTypeFilter(type) {
+  const raw = String(type == null ? '' : type).trim();
+  if (!raw || /^all$/i.test(raw)) return 'ALL';
+  return typeof normalizeShowCategory === 'function' ? normalizeShowCategory(raw) : raw;
+}
+
+// 类型筛选胶囊按「实际存在的分类」动态渲染：巡演 / 音乐节 / 周年派对 / 见面会 / 演唱会 / 其他
+function renderArchiveTypeFilterChips() {
+  const box = document.getElementById('arc-type-filter');
+  if (!box) return;
+  const source = typeof filterVisibleShowRecords === 'function'
+    ? filterVisibleShowRecords(getArchiveSourceList())
+    : getArchiveSourceList();
+  const counts = new Map();
+  source.forEach(item => {
+    const key = resolveShowCategoryKey(item);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  let active = normalizeArchiveTypeFilter(AppState.activeArchiveType);
+  // 数据变化后当前分类可能已不存在：自动回到「全部」，避免筛出空列表
+  if (active !== 'ALL' && !counts.get(active)) {
+    active = 'ALL';
+    AppState.activeArchiveType = 'ALL';
+  }
+  const order = (typeof SHOW_CATEGORY_ORDER !== 'undefined' ? SHOW_CATEGORY_ORDER : ['tour', 'festival'])
+    .filter(key => counts.get(key));
+  const listed = new Set(order);
+  counts.forEach((_, key) => { if (!listed.has(key)) order.push(key); });
+  const chips = [{ key: 'ALL', label: '全部', count: source.length }].concat(order.map(key => {
+    const meta = typeof getShowCategoryMeta === 'function' ? getShowCategoryMeta(key) : { label: key, icon: '' };
+    const label = `${meta.icon ? `${meta.icon} ` : ''}${meta.label || key}`;
+    return { key, label, count: counts.get(key) || 0 };
+  }));
+  box.innerHTML = chips.map(chip => `<button type="button" data-arc-type="${attrEsc(chip.key)}" onclick="setArchiveTypeFilter('${attrEsc(chip.key)}')" class="seg-btn${chip.key === active ? ' is-active' : ''}" aria-pressed="${chip.key === active ? 'true' : 'false'}">${attrEsc(chip.label)}<span class="arc-type-count">${chip.count}</span></button>`).join('');
+}
+window.renderArchiveTypeFilterChips = renderArchiveTypeFilterChips;
+
 function setArchiveTypeFilter(type) {
   archivePage = 1;
-  AppState.activeArchiveType = type;
-  ['ALL', 'tour', 'festival'].forEach(t => {
-    const btn = document.getElementById(`arc-filter-${t}`);
-    if (btn) btn.className = t === type ? 'seg-btn is-active' : 'seg-btn';
-  });
+  AppState.activeArchiveType = normalizeArchiveTypeFilter(type);
+  renderArchiveTypeFilterChips();
   renderArchiveTimeline();
 }
+window.setArchiveTypeFilter = setArchiveTypeFilter;
 
 // 数据加载失败时的可见提示（接口报错不能静默显示成“暂无演出”）。
 function formatClockHm(ts) {
@@ -3447,12 +3496,10 @@ function renderArchiveTimelineBody(box) {
   let year = (!rawYear || /^all$/i.test(String(rawYear).trim())) ? 'ALL' : String(rawYear).trim();
   const city = (!rawCity || /^all$/i.test(String(rawCity).trim())) ? 'ALL' : String(rawCity).trim();
   AppState.activeArchiveCity = city;
-  const archiveType = !AppState.activeArchiveType || /^all$/i.test(String(AppState.activeArchiveType).trim())
-    ? 'ALL'
-    : AppState.activeArchiveType;
+  const archiveType = normalizeArchiveTypeFilter(AppState.activeArchiveType);
   const source = filterVisibleShowRecords(getArchiveSourceList());
-  const inType = (a) => archiveType === 'ALL'
-    || (archiveType === 'festival' ? isFestivalShow(a) : !isFestivalShow(a));
+  // 「全部」不做分类过滤；其余分类按分类键精确匹配，周年派对 / 见面会 / 演唱会等同样可筛
+  const inType = (a) => archiveType === 'ALL' || resolveShowCategoryKey(a) === archiveType;
 
   // 切换分类后，如当前年份在新分类下无数据，自动回到「全部年份」
   if (year !== 'ALL' && !source.some(a => inType(a) && getArchiveYear(a) === year)) {
