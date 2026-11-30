@@ -422,10 +422,10 @@ function renderChinaProvinceMap(list) {
   const mapOpen = window.__fpMapOpen === true;
   return `
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3 ${mapOpen ? 'is-map-open' : ''}" id="footprint-china-map-card">
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <h3 class="text-sm font-bold text-slate-900">🗺️ 中国足迹点亮地图</h3>
-        <span class="text-[11px] font-semibold" style="color:${themeC1}">已点亮 ${litProvinces.length} 个省份 · ${citySet.size} 座城市</span>
-        <button type="button" class="footprint-map-toggle" aria-expanded="${mapOpen ? 'true' : 'false'}" onclick="toggleFootprintMap()">${mapOpen ? '收起地图 ▴' : '展开地图 ▾'}</button>
+      <div class="footprint-map-head flex items-center justify-between gap-2 flex-wrap" onclick="handleFootprintMapHeadClick(event)">
+        <h3 class="footprint-map-title text-sm font-bold text-slate-900">🗺️ 中国足迹点亮地图</h3>
+        <span class="footprint-map-stat text-[11px] font-semibold" style="color:${themeC1}">已点亮 ${litProvinces.length} 个省份 · ${citySet.size} 座城市</span>
+        <button type="button" class="footprint-map-toggle" aria-expanded="${mapOpen ? 'true' : 'false'}" onclick="event.stopPropagation();toggleFootprintMap()"><span class="footprint-map-toggle-text" style="color:${themeC1}">已点亮 ${litProvinces.length} 省 ${citySet.size} 市</span> <span class="footprint-map-caret">${mapOpen ? '▴' : '▾'}</span></button>
       </div>
       <div class="footprint-map-body ${mapOpen ? 'is-open' : ''}">
       <div class="w-full rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 to-slate-100 p-2 flex justify-center">
@@ -482,6 +482,15 @@ function toggleFootprintMap() {
   }
 }
 window.toggleFootprintMap = toggleFootprintMap;
+
+// 手机端：整条标题栏单行点击即展开/收起地图（电脑端保持原样）
+function handleFootprintMapHeadClick(event) {
+  if (typeof window === 'undefined' || !window.matchMedia) return;
+  if (window.matchMedia('(min-width: 640px)').matches) return;
+  if (event && event.target && event.target.closest && event.target.closest('button')) return;
+  toggleFootprintMap();
+}
+window.handleFootprintMapHeadClick = handleFootprintMapHeadClick;
 
 function showProvinceFootprints(province) {
   window.__fpActiveProvince = String(province || '');

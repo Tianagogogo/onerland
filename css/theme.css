@@ -12975,8 +12975,49 @@ body.feature-modal-open { overflow: hidden; }
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06), inset 1px 1px 1px #fff;
   cursor: pointer;
 }
+/* 足迹地图标题栏：手机端单行整条可点，紧凑玻璃胶囊显示统计与箭头 */
+.footprint-map-head {
+  -webkit-tap-highlight-color: transparent;
+}
 @media (max-width: 639.98px) {
-  .footprint-map-toggle { display: inline-flex; }
+  .footprint-map-head {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .footprint-map-title {
+    font-size: 15px;
+    line-height: 1.35;
+    white-space: nowrap;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .footprint-map-stat { display: none; }
+  .footprint-map-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+    padding: 3px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: #b91c1c;
+  }
+  .footprint-map-toggle-text {
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .footprint-map-caret {
+    font-size: 11px;
+    line-height: 1;
+    color: #94a3b8;
+  }
   .footprint-map-body {
     max-height: 0;
     opacity: 0;
