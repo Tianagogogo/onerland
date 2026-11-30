@@ -1109,7 +1109,7 @@ function renderChinaProvinceMap(list) {
       <div class="flex items-center gap-1.5 flex-wrap">
         ${litProvinces.length
           ? litProvinces.map(p => `<button type="button" class="fp-province-chip ${active === p ? 'is-active' : ''}" onclick="showProvinceFootprints('${p}')">${p} · ${stats[p].shows.length} 场</button>`).join('')
-          : `<span class="text-[11px] text-slate-400">还没有点亮任何省份，去「档案」点卡片上的「+ 足迹」记录第一场吧～</span>`}
+          : `<span class="text-[11px] text-slate-400">还没有点亮任何省份，去「档案」点「+ 足迹」或点右上角「📷 批量导入演出相册」，自动点亮城市并在地图生成现场照片气泡～</span>`}
       </div>
       ${active && activeShows.length ? `
         <div class="space-y-1.5 pt-1 border-t border-slate-200/70">

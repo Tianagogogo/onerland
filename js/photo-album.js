@@ -264,6 +264,7 @@
         <button type="button" class="photo-album-close" onclick="closePhotoAlbumImport()" aria-label="关闭">✕</button>
       </div>
       <p class="photo-album-modal-note">全部在本机处理：读取照片拍摄时间后自动归类到对应演出场次，照片不会上传到任何服务器。</p>
+      <p class="photo-album-modal-note">💡 按照片拍摄日期自动匹配演出场次，导入后自动点亮对应城市足迹并在足迹地图「🖼️ 海报气泡」中显示现场缩略图。</p>
       <div id="photo-album-import-summary" class="photo-album-summary"></div>
       <div id="photo-album-import-groups" class="photo-album-groups"></div>
       <div class="photo-album-modal-actions">
