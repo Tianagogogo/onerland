@@ -10227,45 +10227,45 @@ body.feature-modal-open { overflow: hidden; }
 .almanac-sign-sticks span:nth-child(4) { height: 58px; }
 .almanac-sign-sticks span:nth-child(5) { height: 64px; }
 @keyframes almanacFlip {
-  0% { transform: perspective(900px) rotateY(0deg); }
-  50% { transform: perspective(900px) rotateY(-88deg); }
-  100% { transform: perspective(900px) rotateY(0deg); }
+  0% { transform: rotate(0deg) scale(1); opacity: 1; }
+  45% { transform: rotate(0.6deg) scale(0.985); opacity: 0.82; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
 }
-.almanac-draw-card.is-flipping { animation: almanacFlip 0.34s ease-in-out; }
+.almanac-draw-card.is-flipping {
+  animation: almanacFlip 0.34s ease-in-out;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
 @keyframes almanacShake {
-  0% { transform: rotate(0deg); }
-  20% { transform: rotate(-7deg); }
-  40% { transform: rotate(6deg); }
-  60% { transform: rotate(-5deg); }
-  80% { transform: rotate(3deg); }
-  100% { transform: rotate(0deg); }
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-3deg) scale(1.01); }
+  50% { transform: rotate(2.4deg) scale(1.015); }
+  75% { transform: rotate(-1.4deg) scale(1.01); }
+  100% { transform: rotate(0deg) scale(1); }
 }
-.almanac-sign-tube.is-shaking { animation: almanacShake 0.45s ease-in-out; }
-.almanac-sign-tube.is-shaking .almanac-sign-sticks span { animation: almanacShake 0.45s ease-in-out; }
+.almanac-draw-card.is-shaking {
+  animation: almanacShake 0.45s ease-in-out;
+  transform-origin: 50% 92%;
+  will-change: transform;
+  backface-visibility: hidden;
+}
 @keyframes almanacPopUp {
-  0% { transform: translateY(18px) scale(0.97); opacity: 0; }
-  100% { transform: translateY(0) scale(1); opacity: 1; }
+  0% { transform: translate3d(0, 14px, 0) scale(0.985); opacity: 0; }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
 }
-@keyframes almanacSheen {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(120%); }
+.almanac-draw-card.is-popping {
+  animation: almanacPopUp 0.36s cubic-bezier(0.22, 0.9, 0.3, 1);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
+/* 终态完全归位：不倾斜、不半透明、不被裁切 */
+.almanac-draw-card,
 .almanac-draw-card.is-drawn {
   position: relative;
-  overflow: hidden;
-  animation: almanacPopUp 0.42s cubic-bezier(0.22, 0.9, 0.3, 1);
+  transform: none;
+  opacity: 1;
 }
-.almanac-draw-card.is-drawn::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 55%;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.75), transparent);
-  animation: almanacSheen 0.85s ease-out 0.06s;
-  pointer-events: none;
-}
-
 /* ================= 🔮 ONER 答案之书 & 灵感签筒 ================= */
 .oracle-dialog {
   width: min(96vw, 620px);

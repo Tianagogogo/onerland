@@ -330,7 +330,7 @@ function almanacVibrate(pattern) {
 function renderAlmanacAnswer() {
   const drawn = almanacState.answerDrawn && almanacState.answerIndex >= 0;
   if (!drawn) {
-    return `<div class="almanac-draw-card almanac-book-cover ${almanacState.answerFlipping ? 'is-flipping' : ''}" onclick="drawAlmanacAnswer()" role="button" tabindex="0">
+    return `<div class="almanac-draw-card almanac-book-cover " onclick="drawAlmanacAnswer()" role="button" tabindex="0">
       <div class="almanac-draw-eyebrow">📖 答案之书</div>
       <div class="almanac-book-face">
         <div class="almanac-book-icon">📖</div>
@@ -340,32 +340,74 @@ function renderAlmanacAnswer() {
     </div>`;
   }
   const answer = ALMANAC_ANSWER_BOOK[almanacState.answerIndex] || ALMANAC_ANSWER_BOOK[0];
-  return `<div class="almanac-draw-card is-drawn ${almanacState.answerFlipping ? 'is-flipping' : ''}">
+  return `<div class="almanac-draw-card is-drawn ">
     <div class="almanac-draw-eyebrow">📖 答案之书 · 第 ${almanacState.answerIndex + 1} 页</div>
     <p class="almanac-answer-text">“${almanacEscape(answer)}”</p>
     <p class="almanac-draw-tip">把答案读三遍，再去面对那个问题。</p>
     <button type="button" class="almanac-draw-btn is-ghost" onclick="drawAlmanacAnswer()">🔄 换个问题再翻一次</button>
   </div>`;
 }
+function almanacGuardOnce(fn) {
+  let done = false;
+  return function () {
+    if (done) return;
+    done = true;
+    fn();
+  };
+}
+
+// 轻量 GPU 动画：先移除类 → 强制重排 → 再挂类；animationend 与硬超时双重收尾
+function almanacRunAnim(el, cls, fallbackMs, done) {
+  const finish = almanacGuardOnce(() => {
+    if (el) {
+      el.classList.remove(cls);
+      el.removeEventListener('animationend', onEnd);
+      el.style.transform = 'none';
+      el.style.opacity = '1';
+    }
+    done();
+  });
+  function onEnd(event) {
+    if (event && event.target && event.target !== el) return;
+    finish();
+  }
+  if (!el) { finish(); return; }
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  el.addEventListener('animationend', onEnd);
+  window.setTimeout(finish, fallbackMs);
+}
+
+function almanacActiveDrawCard() {
+  return document.querySelector('#almanac-body .almanac-draw-card');
+}
+
 function drawAlmanacAnswer() {
   if (almanacState.answerBusy) return;
+  if (almanacState.answerTimer) { window.clearTimeout(almanacState.answerTimer); almanacState.answerTimer = null; }
   almanacState.answerBusy = true;
+  almanacState.answerFlipping = false;
   almanacState.answerIndex = Math.floor(Math.random() * ALMANAC_ANSWER_BOOK.length);
-  almanacState.answerFlipping = true;
   almanacState.answerDrawn = false;
   almanacVibrate(18);
   renderAlmanacBody();
-  window.setTimeout(() => {
-    almanacState.answerFlipping = false;
-    almanacState.answerDrawn = true;
-    almanacState.answerBusy = false;
-    renderAlmanacBody();
-  }, 320);
+  const card = almanacActiveDrawCard();
+  if (card) { card.classList.remove('is-flipping', 'is-drawn'); void card.offsetWidth; }
+  window.requestAnimationFrame(() => {
+    almanacRunAnim(almanacActiveDrawCard(), 'is-flipping', 650, () => {
+      almanacState.answerFlipping = false;
+      almanacState.answerDrawn = true;
+      almanacState.answerBusy = false;
+      almanacState.answerTimer = null;
+      renderAlmanacBody();
+    });
+  });
 }
 function renderAlmanacInspiration() {
   const drawn = almanacState.signDrawn && almanacState.signIndex >= 0;
   if (!drawn) {
-    return `<div class="almanac-draw-card almanac-sign-tube ${almanacState.signShaking ? 'is-shaking' : ''}" onclick="drawAlmanacSign()" role="button" tabindex="0">
+    return `<div class="almanac-draw-card almanac-sign-tube " onclick="drawAlmanacSign()" role="button" tabindex="0">
       <div class="almanac-draw-eyebrow">🎋 今日灵感签</div>
       <div class="almanac-sign-tube-body">
         <div class="almanac-sign-sticks"><span></span><span></span><span></span><span></span><span></span></div>
@@ -375,7 +417,7 @@ function renderAlmanacInspiration() {
     </div>`;
   }
   const item = ALMANAC_INSPIRATIONS[almanacState.signIndex] || ALMANAC_INSPIRATIONS[0];
-  return `<div class="almanac-draw-card is-drawn is-sign ${almanacState.signShaking ? 'is-shaking' : ''}">
+  return `<div class="almanac-draw-card is-drawn is-sign ">
     <div class="almanac-draw-eyebrow">🎋 灵感签 · 第 ${almanacState.signIndex + 1} 签</div>
     <h3 class="almanac-inspiration-title">${almanacEscape(item.title)}</h3>
     <p class="almanac-inspiration-verse">${almanacEscape(item.verse)}</p>
@@ -385,18 +427,26 @@ function renderAlmanacInspiration() {
 }
 function drawAlmanacSign() {
   if (almanacState.signBusy) return;
+  if (almanacState.signTimer) { window.clearTimeout(almanacState.signTimer); almanacState.signTimer = null; }
   almanacState.signBusy = true;
+  almanacState.signShaking = false;
   almanacState.signIndex = Math.floor(Math.random() * ALMANAC_INSPIRATIONS.length);
-  almanacState.signShaking = true;
   almanacState.signDrawn = false;
   almanacVibrate([14, 40, 18]);
   renderAlmanacBody();
-  window.setTimeout(() => {
-    almanacState.signShaking = false;
-    almanacState.signDrawn = true;
-    almanacState.signBusy = false;
-    renderAlmanacBody();
-  }, 460);
+  window.requestAnimationFrame(() => {
+    almanacRunAnim(almanacActiveDrawCard(), 'is-shaking', 650, () => {
+      almanacState.signShaking = false;
+      almanacState.signDrawn = true;
+      almanacState.signBusy = false;
+      almanacState.signTimer = null;
+      renderAlmanacBody();
+      const resultCard = almanacActiveDrawCard();
+      if (resultCard) {
+        almanacRunAnim(resultCard, 'is-popping', 650, () => { /* 终态已由 CSS 静态样式保证 */ });
+      }
+    });
+  });
 }
 function requestAlmanacMotionPermission() {
   try {
