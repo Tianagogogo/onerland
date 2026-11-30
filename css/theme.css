@@ -14557,3 +14557,33 @@ footer.site-footer {
     text-shadow: none !important;
   }
 }
+
+/* ===== 📱 手机端底栏 5 个标签：字号与图标尺寸完全统一 ===== */
+@media (max-width: 639.98px) {
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill,
+  nav.fixed.bottom-0 .nav-segment--block .nav-segment button,
+  nav.fixed.bottom-0 .nav-segment--block #bottom-tab-home {
+    font-size: 11px !important;
+    line-height: 1 !important;
+    font-weight: 500 !important;
+    letter-spacing: 0 !important;
+    transform: none !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block #bottom-tab-home .nav-label {
+    display: inline !important;
+    font-size: 11px !important;
+    font-weight: inherit !important;
+    line-height: 1 !important;
+    margin-left: 1px !important;
+    vertical-align: baseline !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill.nav-pill-active,
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill[aria-current="page"],
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill.active {
+    font-weight: 600 !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill.nav-pill-active #bottom-tab-home,
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill.nav-pill-active .nav-label {
+    font-size: 11px !important;
+  }
+}
