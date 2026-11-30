@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261201_0330" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261201_0400" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_0330" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_0400" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_0330" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_0400" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -892,12 +892,13 @@
                   <span class="font-semibold text-slate-700">📋 粘贴开票文案自动识别</span>
                   <span class="text-[10px] text-slate-400">自动补全年份，识别后可手动微调</span>
                 </div>
-                <textarea id="adm-sale-parse-input" rows="3" placeholder="粘贴官宣开票微博/公告原文，如：预售 11月20日 12:00 大麦；一开 12月1日 20:00 大麦/猫眼；二开 待官宣" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs"></textarea>
+                <textarea id="adm-sale-parse-input" rows="3" oninput="refreshSaleAnnouncementShows()" placeholder="粘贴官宣开票微博/公告原文，如：预售 11月20日 12:00 大麦；一开 12月1日 20:00 大麦/猫眼；二开 待官宣。同城连开两场可整段粘贴（含 Day1 / Day2 或两个演出日期）" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs"></textarea>
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <button type="button" onclick="applySaleAnnouncement()" class="px-3 py-1 rounded-lg liquid-silver-btn font-medium">✨ 识别并回填</button>
                   <button type="button" onclick="document.getElementById('adm-sale-parse-input').value=''" class="px-3 py-1 rounded-lg liquid-silver-btn font-medium">清空文案</button>
                   <span id="adm-sale-parse-hint" class="text-[10px] text-slate-400"></span>
                 </div>
+                <div id="adm-sale-show-picks" style="display:none" class="items-center gap-1.5 flex-wrap"></div>
               </div>
               <div class="adm-sale-round-grid">
                 <div class="adm-sale-round-row">
@@ -1142,32 +1143,32 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261201_0330"></script>
-  <script src="./js/poster-local.js?v=20261201_0330"></script>
-  <script src="./js/store.js?v=20261201_0330"></script>
-  <script src="./js/weather.js?v=20261201_0330"></script>
-  <script src="./js/home-ui.js?v=20261201_0330"></script>
-  <script src="./js/shows-ui.js?v=20261201_0330"></script>
-  <script src="./js/daily-ui.js?v=20261201_0330"></script>
+  <script src="./js/config.js?v=20261201_0400"></script>
+  <script src="./js/poster-local.js?v=20261201_0400"></script>
+  <script src="./js/store.js?v=20261201_0400"></script>
+  <script src="./js/weather.js?v=20261201_0400"></script>
+  <script src="./js/home-ui.js?v=20261201_0400"></script>
+  <script src="./js/shows-ui.js?v=20261201_0400"></script>
+  <script src="./js/daily-ui.js?v=20261201_0400"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261201_0330"></script>
-  <script src="./js/oracle-ui.js?v=20261201_0330"></script>
-  <script src="./js/woodfish-ui.js?v=20261201_0330"></script>
-  <script src="./js/collection-ui.js?v=20261201_0330"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261201_0330"></script>
-  <script src="./js/parser.js?v=20261201_0330"></script>
-  <script src="./js/china-map-data.js?v=20261201_0330"></script>
-  <script src="./js/footprint-ui.js?v=20261201_0330"></script>
-  <script src="./js/admin-ui.js?v=20261201_0330"></script>
-  <script src="./js/auth-ui.js?v=20261201_0330"></script>
-  <script src="./js/travel-helper.js?v=20261201_0330"></script>
-  <script src="./js/chant-ui.js?v=20261201_0330"></script>
-  <script src="./js/brand-ui.js?v=20261201_0330"></script>
-  <script src="./js/fandom-sync.js?v=20261201_0330"></script>
-  <script src="./js/feedback-ui.js?v=20261201_0330"></script>
-  <script src="./js/assistant-ui.js?v=20261201_0330"></script>
-  <script src="./js/install-hint.js?v=20261201_0330"></script>
-  <script src="./js/onboarding-ui.js?v=20261201_0330"></script>
+  <script src="./js/almanac-ui.js?v=20261201_0400"></script>
+  <script src="./js/oracle-ui.js?v=20261201_0400"></script>
+  <script src="./js/woodfish-ui.js?v=20261201_0400"></script>
+  <script src="./js/collection-ui.js?v=20261201_0400"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261201_0400"></script>
+  <script src="./js/parser.js?v=20261201_0400"></script>
+  <script src="./js/china-map-data.js?v=20261201_0400"></script>
+  <script src="./js/footprint-ui.js?v=20261201_0400"></script>
+  <script src="./js/admin-ui.js?v=20261201_0400"></script>
+  <script src="./js/auth-ui.js?v=20261201_0400"></script>
+  <script src="./js/travel-helper.js?v=20261201_0400"></script>
+  <script src="./js/chant-ui.js?v=20261201_0400"></script>
+  <script src="./js/brand-ui.js?v=20261201_0400"></script>
+  <script src="./js/fandom-sync.js?v=20261201_0400"></script>
+  <script src="./js/feedback-ui.js?v=20261201_0400"></script>
+  <script src="./js/assistant-ui.js?v=20261201_0400"></script>
+  <script src="./js/install-hint.js?v=20261201_0400"></script>
+  <script src="./js/onboarding-ui.js?v=20261201_0400"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

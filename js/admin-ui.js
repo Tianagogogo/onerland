@@ -1979,10 +1979,23 @@ function saleAnnounceParseTime(seg, baseYear) {
   return `${year}-${saleAnnouncePad(month)}-${saleAnnouncePad(day)}T${saleAnnouncePad(hour)}:${saleAnnouncePad(minute)}`;
 }
 
-function parseSaleAnnouncementText(raw) {
+const SALE_ROUND_SLOT_DEFS = [
+  { slot: 0, name: '预售', timeId: 'adm-presale-time', statusId: 'adm-presale-status', platId: 'adm-presale-plat' },
+  ...[1, 2, 3].map(slot => ({
+    slot,
+    name: ['一开', '二开', '三开'][slot - 1],
+    timeId: `adm-sale-time-${slot}`,
+    statusId: `adm-sale-status-${slot}`,
+    platId: `adm-sale-plat-${slot}`
+  }))
+];
+
+// 单段文案 → 四轮开票数据
+function saleAnnounceParseRounds(raw, baseYearValue) {
   const result = { 0: null, 1: null, 2: null, 3: null };
   const text = String(raw || '').replace(/\r/g, ' ').replace(/\u3000/g, ' ');
   if (!text.trim()) return result;
+  const baseYear = baseYearValue || saleAnnounceBaseYear();
 
   const marks = [];
   const collect = (slot, source) => {
@@ -1999,7 +2012,6 @@ function parseSaleAnnouncementText(raw) {
   collect(0, '预售开票|预售|预约开票|预约');
   marks.sort((a, b) => a.idx - b.idx);
 
-  const baseYear = saleAnnounceBaseYear();
   marks.forEach((mark, i) => {
     if (result[mark.slot]) return;
     const end = i + 1 < marks.length ? marks[i + 1].idx : text.length;
@@ -2023,36 +2035,192 @@ function parseSaleAnnouncementText(raw) {
   return result;
 }
 
-function applySaleAnnouncement() {
-  const input = document.getElementById('adm-sale-parse-input');
-  const hint = document.getElementById('adm-sale-parse-hint');
-  const parsed = parseSaleAnnouncementText(input ? input.value : '');
-  const defs = [
-    { slot: 0, timeId: 'adm-presale-time', statusId: 'adm-presale-status', platId: 'adm-presale-plat', name: '预售' },
-    ...[1, 2, 3].map(slot => ({
-      slot,
-      timeId: `adm-sale-time-${slot}`,
-      statusId: `adm-sale-status-${slot}`,
-      platId: `adm-sale-plat-${slot}`,
-      name: ['一开', '二开', '三开'][slot - 1]
-    }))
-  ];
+function parseSaleAnnouncementText(raw) {
+  return saleAnnounceParseRounds(raw, saleAnnounceBaseYear());
+}
+
+// 找出文案中的「演出日期」（本身不带开场时间），用于拆分同城两场连开
+function saleAnnounceShowDates(text) {
+  const list = [];
+  const re = /(20\d{2})\s*[-\/年.]\s*(\d{1,2})\s*[-\/月.]\s*(\d{1,2})|(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const tail = text.slice(m.index + m[0].length, m.index + m[0].length + 6);
+    if (/\d{1,2}\s*[:：]\s*\d{2}/.test(tail)) continue; // 带时间的是开票时间，不是演出日期
+    const head = text.slice(Math.max(0, m.index - 12), m.index);
+    const marked = /演出|开演|场次|Day|第\s*[12一二]\s*场|日期|时间/.test(head) || !/\d{1,2}\s*[:：]\s*\d{2}/.test(head);
+    if (!marked) continue;
+    const month = Number(m[2] || m[4]);
+    const day = Number(m[3] || m[5]);
+    if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) continue;
+    const label = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (list.some(item => item.label === label)) continue;
+    list.push({ idx: m.index, label, month, day });
+  }
+  return list.sort((a, b) => a.idx - b.idx);
+}
+
+// 按演出日期把文案拆成 1~N 场区块
+function saleAnnounceSplitBlocks(raw) {
+  const text = String(raw || '').replace(/\r/g, ' ');
+  if (!text.trim()) return [];
+  // ① 优先按 Day1 / Day2、第 1 场 / 第 2 场 标记切分
+  const dayMarks = [];
+  const dayRe = /Day\s*([12])|第\s*([12一二])\s*场|场次\s*([12])/gi;
+  let dm;
+  while ((dm = dayRe.exec(text)) !== null) {
+    const num = Number(dm[1] || dm[2] || dm[3]);
+    const slot = num === 2 ? 2 : 1;
+    const prevChar = dm.index > 0 ? text[dm.index - 1] : '\n';
+    if (!/[\s；;。·】]/.test(prevChar)) continue;
+    const ahead = text.slice(dm.index, dm.index + 24).split('\n')[0];
+    if (!/预售|开票|售票|预约|放票/.test(ahead)) continue;
+    if (dayMarks.some(item => item.slot === slot)) continue;
+    dayMarks.push({ slot, idx: dm.index });
+  }
+  if (dayMarks.length >= 2) {
+    dayMarks.sort((a, b) => a.idx - b.idx);
+    return dayMarks.slice(0, 3).map((mark, i) => {
+      const end = i + 1 < dayMarks.length ? dayMarks[i + 1].idx : text.length;
+      const seg = text.slice(mark.idx, end);
+      const datesInSeg = saleAnnounceShowDates(seg);
+      return { label: datesInSeg.length ? datesInSeg[0].label : '', text: seg };
+    });
+  }
+
+  const dates = saleAnnounceShowDates(text);
+  if (dates.length < 2) return [{ label: '', text }];
+  const blocks = [];
+  for (let i = 0; i < Math.min(dates.length, 3); i += 1) {
+    const start = i === 0 ? 0 : dates[i].idx;
+    const end = i + 1 < dates.length ? dates[i + 1].idx : text.length;
+    blocks.push({ label: dates[i].label, text: text.slice(start, end) });
+  }
+  return blocks;
+}
+
+// 生成回填计划：单场 → 4 个槽位；两场连开 → 按时间先后依次排入槽位并标注场次
+function saleAnnounceBuildFills(raw) {
+  const blocks = saleAnnounceSplitBlocks(raw);
+  const baseYear = saleAnnounceBaseYear();
+  const groups = blocks.map((block, index) => ({
+    index,
+    label: block.label,
+    rounds: saleAnnounceParseRounds(block.text, baseYear)
+  })).filter(group => Object.keys(group.rounds).some(key => group.rounds[key]));
+
+  if (groups.length >= 2 && groups.some(group => !group.label)) {
+    const allDates = saleAnnounceShowDates(String(raw || '').replace(/\r/g, ' '));
+    if (allDates.length >= groups.length) {
+      groups.forEach((group, idx) => { if (!group.label) group.label = allDates[idx].label; });
+    }
+  }
+
+  const fills = [];
+  if (groups.length <= 1) {
+    const rounds = groups.length ? groups[0].rounds : saleAnnounceParseRounds(raw, baseYear);
+    SALE_ROUND_SLOT_DEFS.forEach(def => {
+      if (rounds[def.slot]) fills.push({ slot: def.slot, roundName: def.name, data: rounds[def.slot], showLabel: '' });
+    });
+    return { multi: false, groups, fills };
+  }
+
+  const ordered = [];
+  groups.forEach(group => {
+    [0, 1, 2, 3].forEach(slot => {
+      const data = group.rounds[slot];
+      if (data) ordered.push({ data, group });
+    });
+  });
+  ordered.sort((a, b) => {
+    if (a.data.time && b.data.time) return a.data.time < b.data.time ? -1 : (a.data.time > b.data.time ? 1 : 0);
+    if (a.data.time) return -1;
+    if (b.data.time) return 1;
+    return a.group.index - b.group.index;
+  });
+  ordered.slice(0, 4).forEach((entry, idx) => {
+    const def = SALE_ROUND_SLOT_DEFS[idx];
+    fills.push({ slot: def.slot, roundName: def.name, data: entry.data, showLabel: entry.group.label, groupIndex: entry.group.index });
+  });
+  return { multi: true, groups, fills };
+}
+
+function saleAnnounceShowTag(label, groupIndex) {
+  const name = `第${groupIndex + 1}场`;
+  return label ? `${name} ${label}` : name;
+}
+
+function fillSaleRoundInputs(fills) {
   const hits = [];
-  defs.forEach(def => {
-    const data = parsed[def.slot];
-    if (!data) return;
+  fills.forEach(fill => {
+    const def = SALE_ROUND_SLOT_DEFS[fill.slot];
+    if (!def) return;
     const timeEl = document.getElementById(def.timeId);
     const statusEl = document.getElementById(def.statusId);
     const platEl = document.getElementById(def.platId);
-    if (timeEl && data.time) timeEl.value = data.time;
-    if (statusEl) statusEl.value = data.status;
-    if (platEl && data.platform) platEl.value = data.platform;
-    hits.push(data.time ? `${def.name} ${data.time.replace('T', ' ')}` : def.name);
+    if (timeEl && fill.data.time) timeEl.value = fill.data.time;
+    if (statusEl) statusEl.value = fill.data.status;
+    if (platEl) {
+      const base = fill.data.platform || '';
+      if (fill.showTag) platEl.value = base ? `${base} · ${fill.showTag}` : fill.showTag;
+      else platEl.value = base;
+    }
+    hits.push(fill.data.time ? `${def.name} ${fill.data.time.replace('T', ' ')}` : def.name);
   });
+  return hits;
+}
+
+function refreshSaleAnnouncementShows() {
+  const box = document.getElementById('adm-sale-show-picks');
+  const input = document.getElementById('adm-sale-parse-input');
+  if (!box) return;
+  const plan = saleAnnounceBuildFills(input ? input.value : '');
+  if (!plan.multi) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = plan.groups.map((group, idx) => {
+    const tag = saleAnnounceShowTag(group.label, idx);
+    return `<button type="button" onclick="applySaleAnnouncement(${idx})" class="px-3 py-1 rounded-lg liquid-silver-btn font-medium">填入${tag}</button>`;
+  }).join('');
+  box.style.display = 'flex';
+}
+
+function applySaleAnnouncement(showIndex) {
+  const input = document.getElementById('adm-sale-parse-input');
+  const hint = document.getElementById('adm-sale-parse-hint');
+  const plan = saleAnnounceBuildFills(input ? input.value : '');
+  let fills = plan.fills;
+
+  if (plan.multi && Number.isInteger(showIndex) && plan.groups[showIndex]) {
+    const group = plan.groups[showIndex];
+    const tag = saleAnnounceShowTag(group.label, showIndex);
+    fills = [];
+    let targetSlot = showIndex * 2;
+    [0, 1, 2, 3].forEach(slot => {
+      const data = group.rounds[slot];
+      if (!data) return;
+      while (targetSlot < 4 && fills.some(item => item.slot === targetSlot)) targetSlot += 1;
+      if (targetSlot >= 4) return;
+      fills.push({ slot: targetSlot, data, showTag: tag });
+      targetSlot += 1;
+    });
+  } else if (plan.multi) {
+    fills = plan.fills.map(fill => ({
+      ...fill,
+      showTag: saleAnnounceShowTag(fill.showLabel, Number.isInteger(fill.groupIndex) ? fill.groupIndex : 0)
+    }));
+  }
+
+  const hits = fills.length ? fillSaleRoundInputs(fills) : [];
+  refreshSaleAnnouncementShows();
   if (hint) hint.textContent = hits.length ? `已识别 ${hits.length} 轮：${hits.join(' · ')}` : '未识别到开票信息，请检查文案或手动填写';
   if (typeof showToast === 'function') {
     showToast(hits.length ? `✅ 已回填 ${hits.length} 轮开票信息，可手动微调` : '⚠️ 未识别到开票时间与平台，请手动填写');
   }
 }
 window.parseSaleAnnouncementText = parseSaleAnnouncementText;
+window.saleAnnounceBuildFills = saleAnnounceBuildFills;
+window.refreshSaleAnnouncementShows = refreshSaleAnnouncementShows;
 window.applySaleAnnouncement = applySaleAnnouncement;
