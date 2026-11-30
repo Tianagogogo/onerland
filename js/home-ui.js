@@ -190,6 +190,21 @@ function renderAnniversaryCard() {
   const start = new Date(String(ann.firstMeetDate || '2018-08-30').replace(/-/g, '/'));
   const meetDays = isNaN(start) ? 0 : Math.max(1, Math.floor((Date.now() - start.getTime()) / 86400000));
 
+  // 百天 / 千天 / 周年纪念轻量小字（仅节点日显示，不弹窗、不改动卡片尺寸）
+  let milestoneNote = '';
+  if (!isNaN(start.getTime()) && meetDays > 0) {
+    const now = new Date();
+    const sameMonthDay = now.getMonth() === start.getMonth() && now.getDate() === start.getDate();
+    const years = now.getFullYear() - start.getFullYear();
+    const milestoneSet = [100, 200, 300, 500, 1000, 1500, 2000, 2500, 3000];
+    const isMilestone = milestoneSet.includes(meetDays) || meetDays % 1000 === 0;
+    if (sameMonthDay && years >= 1) {
+      milestoneNote = `🎉 今天是相识 ${years} 周年纪念日`;
+    } else if (isMilestone) {
+      milestoneNote = `✨ 今天是相识第 ${meetDays} 天，感谢一路同行`;
+    }
+  }
+
   // 颜色实时跟随所选关联对象：单人=成员色，多选=所选成员顺滑渐变，含 ONER=全团红
   // 统一走站内属性配色：团粉=ONER 红，唯粉=成员应援色，双人=双色渐变
   const accent = typeof getFanIdentityAccent === 'function'
@@ -226,9 +241,22 @@ function renderAnniversaryCard() {
         const rawTitle = String(ev.title || '').trim();
         const cleanTitle = rawTitle.replace(/^距\s*/, '');
         const dayText = Number(ev.diffDays) === 0 ? '0 天（就是今天）' : `${ev.diffDays} 天`;
-        return `<span class="anniv-day-item shrink-0">
+        // 成员生日周 / 生日当天轻量祝福小字（仅三位成员生日触发，其余纪念日保持简洁）
+        const BIRTHDAY_KEYS = ['yueyue_birthday', 'muziyang_birthday', 'lingchao_birthday'];
+        let birthdayNote = '';
+        if (BIRTHDAY_KEYS.includes(ev.builtinKey)) {
+          const memberName = cleanTitle.replace(/生日$/, '').trim();
+          const diff = Number(ev.diffDays);
+          if (diff === 0) {
+            birthdayNote = `🎉 今天是${escapeAnnivText(memberName)}生日，生日快乐！`;
+          } else if (diff >= 1 && diff <= 7) {
+            birthdayNote = `🎂 生日周倒计时 ${diff} 天 · 准备迎接新的一岁`;
+          }
+        }
+        return `<span class="anniv-day-item shrink-0${birthdayNote ? ' anniv-day-item--note' : ''}">
           <strong>距${escapeAnnivText(cleanTitle)}</strong>
           <span class="anniv-days" style="color:${accent}">${dayText}</span>
+          ${birthdayNote ? `<span class="anniv-day-note">${birthdayNote}</span>` : ''}
         </span>`;
       }).join('<span class="shrink-0 text-slate-300">·</span>')
     : '<span class="text-[11px] text-slate-400">暂无纪念日，点击右侧管理添加</span>';
@@ -272,6 +300,7 @@ function renderAnniversaryCard() {
               aria-label="打开我的线下足迹"
               onclick="switchMainTab('footprint')">${(typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints).length}</button> 面
           </div>
+          ${milestoneNote ? `<p class="anniv-milestone-line text-[10px] text-slate-400">${milestoneNote}</p>` : ''}
           <p class="anniv-meet-line text-xs text-slate-600">${meetText}</p>
         </div>
         <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
@@ -669,7 +698,10 @@ function renderUpcomingMiniTimeline() {
   const pinned = upcoming.length ? upcoming[0] : null;
   const list = [...upcoming, ...past].slice(0, 4);
   if (!list.length) {
-    box.innerHTML = `<div class="p-4 rounded-xl metal-card text-xs text-slate-400">近期暂无演出数据，去「档案」看看往期巡演回顾吧。</div>`;
+    box.innerHTML = `<div class="p-4 rounded-xl metal-card text-xs text-slate-400 show-empty-upcoming">
+      <p class="show-empty-upcoming-text">暂未官宣新场次，静候下一次舞台相见</p>
+      <button type="button" class="show-empty-archive-btn" onclick="goToPastArchive()">🏛️ 浏览往期巡演档案 →</button>
+    </div>`;
     return;
   }
 

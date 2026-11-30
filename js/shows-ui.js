@@ -204,6 +204,16 @@ function switchMainTab(tabId) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+// 空档期引导：一键跳到往期巡演档案
+function goToPastArchive() {
+  switchMainTab('shows');
+  window.setTimeout(() => {
+    const target = document.getElementById('archive-timeline-list') || document.getElementById('view-shows-page');
+    if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 160);
+}
+window.goToPastArchive = goToPastArchive;
+
 // ================= 演出状态机 =================
 // 统一计算单场演出的生命周期状态，避免各处零散 if/else 判断不一致。
 // 返回 { status, saleTs, showTs, nextRound, futureRounds }
@@ -2608,7 +2618,10 @@ function renderTourCards() {
     const loadErr = getShowLoadErrorText();
     container.innerHTML = loadErr
       ? `<div class="col-span-full text-xs text-rose-600 py-4">⚠️ 演出数据加载失败：${loadErr}。请点击右上角「刷新同步」重试。</div>`
-      : `<div class="col-span-full text-xs text-slate-400 py-4">当前筛选条件下暂无待开演场次。</div>`;
+      : `<div class="col-span-full show-empty-upcoming">
+          <p class="show-empty-upcoming-text">暂未官宣新场次，静候下一次舞台相见</p>
+          <button type="button" class="show-empty-archive-btn" onclick="goToPastArchive()">🏛️ 浏览往期巡演档案 →</button>
+        </div>`;
     return;
   }
 

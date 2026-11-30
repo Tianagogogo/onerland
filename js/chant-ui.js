@@ -923,8 +923,18 @@ function renderChantFilterBar() {
   const albumOptions = [{ key: 'all', label: '全部专辑', count: songs.length }].concat(
     albumTags.map(tag => ({ key: tag, label: `💿 ${tag}`, count: songs.filter(s => chantAlbumMatches(s.album, tag)).length }))
   );
-  const activeDiff = (options.find(opt => opt.key === chantState.filter) || options[0]).label;
-  const activeAlbum = (albumOptions.find(opt => opt.key === chantState.albumFilter) || albumOptions[0]).label;
+  const isAdminView = chantIsAdmin();
+  // 访客不展示空分类，避免点进空列表
+  if (!isAdminView) {
+    const activeDiffOpt = options.find(opt => opt.key === chantState.filter);
+    if (activeDiffOpt && activeDiffOpt.count === 0) chantState.filter = 'all';
+    const activeAlbumOpt = albumOptions.find(opt => opt.key === chantState.albumFilter);
+    if (activeAlbumOpt && activeAlbumOpt.count === 0) chantState.albumFilter = 'all';
+  }
+  const visibleOptions = isAdminView ? options : options.filter(opt => opt.key === 'all' || opt.count > 0);
+  const visibleAlbumOptions = isAdminView ? albumOptions : albumOptions.filter(opt => opt.key === 'all' || opt.count > 0);
+  const activeDiff = (visibleOptions.find(opt => opt.key === chantState.filter) || visibleOptions[0] || options[0]).label;
+  const activeAlbum = (visibleAlbumOptions.find(opt => opt.key === chantState.albumFilter) || visibleAlbumOptions[0] || albumOptions[0]).label;
   const collapsed = chantState.filterCollapsed !== false;
   box.classList.toggle('is-mobile-collapsed', collapsed);
   box.innerHTML = `
@@ -935,11 +945,11 @@ function renderChantFilterBar() {
     <div class="chant-filter-body">
       <div class="chant-filter-group">
         <span class="chant-filter-label">我的难度</span>
-        ${options.map(opt => `<button type="button" class="chant-filter-chip ${chantState.filter === opt.key ? 'is-active' : ''}" data-chant-filter="${opt.key}" onclick="setChantFilter('${opt.key}')">${travelEsc(opt.label)}<span class="chant-filter-count">${opt.count}</span></button>`).join('')}
+        ${visibleOptions.map(opt => `<button type="button" class="chant-filter-chip ${chantState.filter === opt.key ? 'is-active' : ''}" data-chant-filter="${opt.key}" onclick="setChantFilter('${opt.key}')">${travelEsc(opt.label)}<span class="chant-filter-count">${opt.count}</span></button>`).join('')}
       </div>
       <div class="chant-filter-group chant-album-filter-group">
         <span class="chant-filter-label">专辑</span>
-        ${albumOptions.map(opt => `<button type="button" class="chant-filter-chip ${chantState.albumFilter === opt.key ? 'is-active' : ''}" data-chant-album="${travelEsc(opt.key)}" onclick="setChantAlbumFilter(this.dataset.chantAlbum)">${travelEsc(opt.label)}<span class="chant-filter-count">${opt.count}</span></button>`).join('')}
+        ${visibleAlbumOptions.map(opt => `<button type="button" class="chant-filter-chip ${chantState.albumFilter === opt.key ? 'is-active' : ''}" data-chant-album="${travelEsc(opt.key)}" onclick="setChantAlbumFilter(this.dataset.chantAlbum)">${travelEsc(opt.label)}<span class="chant-filter-count">${opt.count}</span></button>`).join('')}
       </div>
     </div>
   `;

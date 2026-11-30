@@ -684,17 +684,37 @@ function renderOnerDaily() {
     const count = channel.key === 'all'
       ? dailyState.rows.length
       : dailyState.rows.filter(row => dailyCategoryKey(row.category) === channel.key).length;
+    if (!isAdmin && channel.key !== 'all' && count === 0) return '';
     return `<button type="button" class="daily-channel-chip${dailyState.channel === channel.key ? ' is-active' : ''}" onclick="setOnerDailyChannel('${channel.key}')">${dailyEsc(channel.label)} (${count})</button>`;
   }).join('');
+  // 访客隐藏 0 条分类，并把失效的当前筛选复位到「全部」
+  if (!isAdmin) {
+    const currentChannel = ONER_DAILY_CHANNELS.find(ch => ch.key === dailyState.channel);
+    if (currentChannel && currentChannel.key !== 'all' && !dailyState.rows.some(row => dailyCategoryKey(row.category) === currentChannel.key)) {
+      dailyState.channel = 'all';
+    }
+    if (dailyState.year !== 'all' && !years.some(([y, c]) => String(y) === String(dailyState.year) && c > 0)) {
+      dailyState.year = 'all';
+      dailyState.month = 'all';
+    } else if (dailyState.month !== 'all') {
+      const monthCount = dailyMonthCounts(dailyState.year).find(([m]) => String(m) === String(dailyState.month));
+      if (!monthCount || Number(monthCount[1]) === 0) dailyState.month = 'all';
+    }
+  }
   const lastRow = last && dailyState.rows.find(r => String(r.id) === String(last.id));
   const yearChips = [`<button type="button" class="daily-year-chip${dailyState.year === 'all' ? ' is-active' : ''}" onclick="setOnerDailyYear('all')">全部年份 (${dailyState.rows.length})</button>`]
-    .concat(years.map(([year, count]) => `<button type="button" class="daily-year-chip${dailyState.year === year ? ' is-active' : ''}" onclick="setOnerDailyYear('${year}')">${year} (${count})</button>`))
+    .concat(years
+      .filter(([year, count]) => isAdmin || count > 0)
+      .map(([year, count]) => `<button type="button" class="daily-year-chip${dailyState.year === year ? ' is-active' : ''}" onclick="setOnerDailyYear('${year}')">${year} (${count})</button>`))
     .join('');
   const months = dailyState.year === 'all' ? [] : dailyMonthCounts(dailyState.year);
   const monthTotal = months.reduce((sum, item) => sum + item[1], 0);
   const monthChips = dailyState.year === 'all' ? '' : `<div class="daily-month-row">
     <button type="button" class="daily-month-chip${dailyState.month === 'all' ? ' is-active' : ''}" onclick="setOnerDailyMonth('all')">全部月份 (${monthTotal})</button>
-    ${months.map(([month, count]) => `<button type="button" class="daily-month-chip${dailyState.month === month ? ' is-active' : ''}" onclick="setOnerDailyMonth('${month}')">${Number(month)}月 (${count})</button>`).join('')}
+    ${months
+      .filter(([month, count]) => isAdmin || count > 0)
+      .map(([month, count]) => `<button type="button" class="daily-month-chip${dailyState.month === month ? ' is-active' : ''}" onclick="setOnerDailyMonth('${month}')">${Number(month)}月 (${count})</button>`)
+      .join('')}
   </div>`;
 
   host.innerHTML = `
