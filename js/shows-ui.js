@@ -414,10 +414,18 @@ function getSaleRoundView(round, nextRound, now) {
   return { label: status === 'waiting' ? '待开票' : '未开票', tone: 'upcoming', active: false };
 }
 
-// 同轮次（同名）多场并列展示；单场多轮只展开优先的那一轮，其余折叠
-function groupSaleRoundRows(entries, now = Date.now()) {
+// 开票明细统一按开票时间倒序：最新一轮（轮次越靠后）置顶，
+// 同一轮次的两场连开（第 1 场 / 第 2 场）保持并列且按场次先后排列。
+function saleRoundEntryTs(entry) {
+  const ts = Number(entry && entry.ts);
+  return isNaN(ts) ? -Infinity : ts;
+}
+
+// 同轮次（同名）多场并列展示；收起时优先展示最新一轮，其余历史轮次折叠
+function groupSaleRoundRows(entries) {
+  const list = (Array.isArray(entries) ? entries : []).filter(Boolean);
   const groups = [];
-  (Array.isArray(entries) ? entries : []).forEach(entry => {
+  list.forEach(entry => {
     const key = String(entry && entry.key || '开票');
     let group = groups.find(item => item.key === key);
     if (!group) {
@@ -426,28 +434,59 @@ function groupSaleRoundRows(entries, now = Date.now()) {
     }
     group.items.push(entry);
   });
-  const total = entries.length;
+  groups.forEach(group => {
+    group.items.sort((a, b) => {
+      const ta = saleRoundEntryTs(a);
+      const tb = saleRoundEntryTs(b);
+      if (ta !== tb) {
+        const diff = ta - tb;
+        if (!isNaN(diff)) return diff;
+      }
+      return (Number(a && a.index) || 0) - (Number(b && b.index) || 0);
+    });
+    group.ts = group.items.reduce((max, item) => Math.max(max, saleRoundEntryTs(item)), -Infinity);
+  });
+  groups.sort((a, b) => {
+    const diff = b.ts - a.ts;
+    return isNaN(diff) ? 0 : diff;
+  });
+  const rowsOf = (group) => group.items.map(item => item.html).join('');
+  const total = list.length;
   if (groups.length <= 1) {
-    return { primaryHtml: entries.map(entry => entry.html).join(''), extraHtml: '', total, split: false };
+    return { primaryHtml: groups.length ? rowsOf(groups[0]) : '', extraHtml: '', total, folded: 0, split: false };
   }
-  let primary = groups.find(group => group.items.some(item => item.active));
-  if (!primary) {
-    let best = null;
-    let bestTs = Infinity;
-    groups.forEach(group => group.items.forEach(item => {
-      const ts = Number(item.ts);
-      if (!isNaN(ts) && ts > now && ts < bestTs) { bestTs = ts; best = group; }
-    }));
-    primary = best || groups[0];
-  }
+  const primaryGroups = [groups[0]];
+  // 倒计时中的轮次即使不是最新一轮也保持可见，避免收起后看不到开票倒计时
+  const activeGroup = groups.find(group => group.items.some(item => item.active));
+  if (activeGroup && !primaryGroups.includes(activeGroup)) primaryGroups.push(activeGroup);
+  primaryGroups.sort((a, b) => {
+    const diff = b.ts - a.ts;
+    return isNaN(diff) ? 0 : diff;
+  });
+  const extraGroups = groups.filter(group => !primaryGroups.includes(group));
   return {
-    primaryHtml: primary.items.map(item => item.html).join(''),
-    extraHtml: groups.filter(group => group !== primary)
-      .map(group => group.items.map(item => item.html).join(''))
-      .join(''),
+    primaryHtml: primaryGroups.map(rowsOf).join(''),
+    extraHtml: extraGroups.map(rowsOf).join(''),
     total,
+    folded: extraGroups.reduce((sum, group) => sum + group.items.length, 0),
     split: true
   };
+}
+
+// 开票时间文案：电脑端完整展示，手机端精简为 MM-DD HH:mm 省出宽度
+function formatSaleRoundTimeParts(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  if (!text) return { full: '时间待官宣', short: '待官宣' };
+  const normalized = text.replace('T', ' ').slice(0, 16);
+  const m = normalized.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ ](\d{2}:\d{2}))?$/);
+  if (!m) return { full: normalized, short: normalized };
+  const short = m[4] ? `${m[2]}-${m[3]} ${m[4]}` : `${m[2]}-${m[3]}`;
+  return { full: normalized, short };
+}
+
+function saleRoundTimeHtml(raw) {
+  const parts = formatSaleRoundTimeParts(raw);
+  return `<span class="sale-round-time" title="${attrEsc(parts.full)}"><span class="sale-round-time-full">${attrEsc(parts.full)}</span><span class="sale-round-time-short">${attrEsc(parts.short)}</span></span>`;
 }
 
 function getEventStatus(item, now = Date.now()) {
@@ -2953,7 +2992,7 @@ function renderTourCards() {
     const allSaleRounds = Array.isArray(st.allRounds) ? st.allRounds : [];
     const saleRoundRowList = allSaleRounds.map(r => {
       const view = getSaleRoundView(r, st.nextRound, now);
-      const whenText = r.sale_time ? String(r.sale_time) : '时间待官宣';
+      const whenText = r.sale_time ? String(r.sale_time) : '';
       const platformText = saleRoundPlatformText(r) || '大麦';
       const showTag = saleRoundShowTag(r);
       const canCalendar = view.active && !isNaN(r.ts);
@@ -2962,8 +3001,8 @@ function renderTourCards() {
           <div class="sale-round-main">
             <span class="sale-round-name">${attrEsc(r.displayName)}</span>
             ${showTag ? `<span class="sale-round-tag">${attrEsc(showTag)}</span>` : ''}
-            <span class="sale-round-time">${attrEsc(whenText)}</span>
-            <span class="sale-round-platform">${attrEsc(platformText)}</span>
+            ${saleRoundTimeHtml(whenText)}
+            <span class="sale-round-platform" title="${attrEsc(platformText)}">${attrEsc(platformText)}</span>
           </div>
           <div class="sale-round-side">
             ${canCalendar ? `<button type="button" class="sale-round-ics" title="存日历提醒" aria-label="存日历提醒" data-sale-time="${attrEsc(r.sale_time)}" onclick="event.stopPropagation(); exportSaleRoundICS('${safeCloudId}', this.getAttribute('data-sale-time'))">📅 <span class="sale-round-ics-text">存日历提醒</span></button>` : ''}
@@ -2981,12 +3020,13 @@ function renderTourCards() {
       html: saleRoundRowList[i],
       key: r.displayName || '开票',
       ts: r.ts,
+      index: i,
       active: getSaleRoundView(r, st.nextRound, now).active
-    })), now);
+    })));
     let saleRoundRowsHtml = saleRowsGrouped.primaryHtml;
     if (saleRowsGrouped.split) {
       saleRoundRowsHtml += `<div class="sale-rounds-more">${saleRowsGrouped.extraHtml}</div>`
-        + `<button type="button" class="sale-rounds-toggle" aria-expanded="false" data-total="${saleRowsGrouped.total}" onclick="event.stopPropagation(); toggleSaleRoundsPanel(this)">展开全部 ${saleRowsGrouped.total} 轮 ▾</button>`;
+        + `<button type="button" class="sale-rounds-toggle" aria-expanded="false" data-total="${saleRowsGrouped.folded}" onclick="event.stopPropagation(); toggleSaleRoundsPanel(this)">展开全部 ${saleRowsGrouped.folded} 条 ▾</button>`;
     }
     const saleRoundsPanelHtml = allSaleRounds.length
       ? `<div class="countdown-glass sale-rounds-panel p-2 space-y-1">${saleRoundRowsHtml}${saleRoundsFooter}</div>`
@@ -3222,7 +3262,7 @@ function toggleSaleRoundsPanel(btn) {
   const open = panel.classList.toggle('is-open');
   btn.setAttribute('aria-expanded', String(open));
   const total = btn.dataset.total || '';
-  btn.textContent = open ? '收起 ▴' : `展开全部 ${total} 轮 ▾`;
+  btn.textContent = open ? '收起 ▴' : `展开全部 ${total} 条 ▾`;
 }
 
 function updateCountdowns() {
@@ -3602,12 +3642,12 @@ function renderArchiveTimelineBody(box) {
       .sort((a, b) => a.ts - b.ts)[0] || null;
     const archiveRoundRows = archiveRoundList.map(r => {
       const view = getSaleRoundView(r, archiveNextRound, Date.now());
-      const whenText = r.sale_time ? String(r.sale_time).slice(0, 16).replace('T', ' ') : '时间待官宣';
+      const whenParts = formatSaleRoundTimeParts(r.sale_time);
       return `<div class="archive-sale-round is-${view.tone}${view.active ? ' is-active' : ''}">
         <span class="archive-sale-name">${attrEsc(r.roundLabel)}</span>
         ${r.showTag ? `<span class="archive-sale-tag">${attrEsc(r.showTag)}</span>` : ''}
-        <span class="archive-sale-time">${attrEsc(whenText)}</span>
-        ${r.platformText ? `<span class="archive-sale-plat">${attrEsc(r.platformText)}</span>` : ''}
+        <span class="archive-sale-time" title="${attrEsc(whenParts.full)}"><span class="sale-round-time-full">${attrEsc(whenParts.full)}</span><span class="sale-round-time-short">${attrEsc(whenParts.short)}</span></span>
+        ${r.platformText ? `<span class="archive-sale-plat" title="${attrEsc(r.platformText)}">${attrEsc(r.platformText)}</span>` : ''}
         ${view.active
           ? `<span class="countdown-badge archive-sale-countdown font-mono" data-time="${attrEsc(r.sale_time)}"></span>`
           : `<span class="archive-sale-status">${view.label}</span>`}
@@ -3619,13 +3659,14 @@ function renderArchiveTimelineBody(box) {
         html: archiveRoundRows[i],
         key: r.roundLabel,
         ts: r.ts,
+        index: i,
         active: getSaleRoundView(r, archiveNextRound, Date.now()).active
       })));
       archiveSaleRoundsHtml = grouped.split
         ? `<div class="archive-sale-rounds">
           ${grouped.primaryHtml}
           <div class="archive-sale-more">${grouped.extraHtml}</div>
-          <button type="button" class="archive-sale-toggle" aria-expanded="false" data-total="${grouped.total}" onclick="event.stopPropagation(); toggleArchiveSaleRounds(this)">展开全部 ${grouped.total} 条 ▾</button>
+          <button type="button" class="archive-sale-toggle" aria-expanded="false" data-total="${grouped.folded}" onclick="event.stopPropagation(); toggleArchiveSaleRounds(this)">展开全部 ${grouped.folded} 条 ▾</button>
         </div>`
         : `<div class="archive-sale-rounds">${grouped.primaryHtml}</div>`;
     }

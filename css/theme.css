@@ -15493,3 +15493,92 @@ footer.site-footer {
   82% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -6px) scale(0.98); }
 }
+
+/* ================= 🎫 开票明细：右侧信息容器与每一行都不得横向出框 ================= */
+.show-card-body,
+.show-card .card-venue-meta,
+.show-card .card-venue-meta-main,
+.archive-strip-body {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+.sale-rounds-panel,
+.sale-rounds-panel.countdown-glass,
+.sale-rounds-more,
+.archive-sale-rounds,
+.archive-sale-more {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.sale-round-row,
+.archive-sale-round {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.sale-round-row .sale-round-main { flex: 1 1 auto; min-width: 0; }
+.sale-round-row .sale-round-side { flex: 0 0 auto; }
+.sale-round-row .sale-round-status,
+.sale-round-row .sale-round-countdown,
+.sale-round-row .sale-round-ics,
+.archive-sale-round .archive-sale-status,
+.archive-sale-round .archive-sale-countdown {
+  flex-shrink: 0;
+}
+
+/* 开票时间：电脑端完整年月日，手机端精简为 MM-DD HH:mm */
+.sale-round-time-full,
+.sale-round-time-short { white-space: nowrap; }
+.sale-round-time-short { display: none; }
+
+@media (max-width: 640px) {
+  .sale-round-time-full { display: none; }
+  .sale-round-time-short { display: inline; }
+
+  .sale-round-row {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .sale-round-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .sale-round-name,
+  .sale-round-tag,
+  .sale-round-time { flex: 0 0 auto; }
+  .sale-round-platform {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sale-round-side { flex: 0 0 auto; }
+  .sale-round-status,
+  .sale-round-countdown { flex-shrink: 0; white-space: nowrap; }
+
+  .archive-sale-round {
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .archive-sale-round .archive-sale-plat {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .archive-sale-round .archive-sale-status,
+  .archive-sale-round .archive-sale-countdown { flex-shrink: 0; white-space: nowrap; }
+}
