@@ -310,6 +310,37 @@
     }
   }
 
+
+  async function fetchCityForecast(cityName) {
+    const coords = await resolveCoordinates(cityName);
+    if (!coords) return null;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat.toFixed(4)}&longitude=${coords.lon.toFixed(4)}`
+      + '&current_weather=true&daily=weathercode,temperature_2m_min,temperature_2m_max&forecast_days=7&timezone=auto';
+    const data = await fetchJson(url, 9000);
+    const current = data && data.current_weather;
+    if (!current || current.temperature == null || current.weathercode == null) return null;
+    const daily = [];
+    const times = data.daily && Array.isArray(data.daily.time) ? data.daily.time : [];
+    for (let i = 0; i < Math.min(3, times.length); i += 1) {
+      daily.push({
+        date: times[i],
+        text: describeWeather(data.daily.weathercode[i]),
+        min: Number(data.daily.temperature_2m_min[i]),
+        max: Number(data.daily.temperature_2m_max[i])
+      });
+    }
+    return {
+      name: coords.name,
+      current: {
+        temp: Math.round(Number(current.temperature)),
+        text: describeWeather(current.weathercode),
+        wind: current.windspeed == null ? '' : `风速 ${Math.round(Number(current.windspeed))} km/h`
+      },
+      daily
+    };
+  }
+
   window.extractCleanCity = extractCleanCity;
   window.fetchTourCityWeather = fetchTourCityWeather;
+  window.fetchCityForecast = fetchCityForecast;
 })();
