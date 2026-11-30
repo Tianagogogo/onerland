@@ -419,12 +419,15 @@ function renderChinaProvinceMap(list) {
   const active = window.__fpActiveProvince || '';
   const activeShows = active && stats[active] ? stats[active].shows : [];
 
+  const mapOpen = window.__fpMapOpen === true;
   return `
-    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3" id="footprint-china-map-card">
+    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3 ${mapOpen ? 'is-map-open' : ''}" id="footprint-china-map-card">
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <h3 class="text-sm font-bold text-slate-900">🗺️ 中国足迹点亮地图</h3>
-        <span class="text-[11px] font-semibold" style="color:${themeC1}">已点亮全国 ${litProvinces.length} 个省份 · ${citySet.size} 座城市（仅保存在本机）</span>
+        <span class="text-[11px] font-semibold" style="color:${themeC1}">已点亮 ${litProvinces.length} 个省份 · ${citySet.size} 座城市</span>
+        <button type="button" class="footprint-map-toggle" aria-expanded="${mapOpen ? 'true' : 'false'}" onclick="toggleFootprintMap()">${mapOpen ? '收起地图 ▴' : '展开地图 ▾'}</button>
       </div>
+      <div class="footprint-map-body ${mapOpen ? 'is-open' : ''}">
       <div class="w-full rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 to-slate-100 p-2 flex justify-center">
         <svg viewBox="0 0 ${map.width} ${map.height}" class="w-full max-w-xl h-auto" role="img" aria-label="中国省份足迹点亮地图与个人奔赴航线">
           <defs>
@@ -463,9 +466,22 @@ function renderChinaProvinceMap(list) {
             </div>
           `).join('')}
         </div>` : ''}
+      </div>
     </div>
   `;
 }
+
+function toggleFootprintMap() {
+  window.__fpMapOpen = !(window.__fpMapOpen === true);
+  renderFootprintMapAndList();
+  if (window.__fpMapOpen) {
+    window.setTimeout(() => {
+      try { window.dispatchEvent(new Event('resize')); } catch (e) { /* ignore */ }
+      if (typeof renderTicketCanvasPreview === 'function') { try { renderTicketCanvasPreview(); } catch (e) { /* ignore */ } }
+    }, 280);
+  }
+}
+window.toggleFootprintMap = toggleFootprintMap;
 
 function showProvinceFootprints(province) {
   window.__fpActiveProvince = String(province || '');
