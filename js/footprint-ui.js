@@ -195,10 +195,11 @@ function toggleFpSection(key) {
 }
 window.toggleFpSection = toggleFpSection;
 
-function fpCollapseHead(open, titleHtml, metaHtml, handler) {
+function fpCollapseHead(open, titleHtml, metaHtml, handler, actionsHtml) {
   return `<div class="fp-collapse-head${open ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${open ? 'true' : 'false'}" onclick="${handler}">
     <h3 class="fp-collapse-title">${titleHtml}</h3>
     <span class="fp-collapse-actions">
+      ${actionsHtml || ''}
       <span class="fp-collapse-meta">${metaHtml || ''}</span>
       <span class="fp-collapse-caret">${open ? '▴' : '▾'}</span>
     </span>
@@ -989,6 +990,29 @@ function getBuddyNicknameSuggestions() {
   return names;
 }
 
+// 足迹档案标题栏「+ 添加足迹」：展开票根 / 添加足迹表单并直接落到输入框
+function openQuickAddFootprint() {
+  const body = document.getElementById('ticket-generator-body');
+  if (body && body.hasAttribute('hidden')) {
+    try { toggleFpStaticSection('ticket'); } catch (e) { body.removeAttribute('hidden'); }
+  }
+  const nameEl = document.getElementById('tk-show-name');
+  const hasDraft = Boolean(nameEl && String(nameEl.value || '').trim());
+  if (!hasDraft && typeof prefillFootprintComposer === 'function') {
+    // 空表单：复用现成的手动添加流程（清空 + 平滑滚动）
+    prefillFootprintComposer('', '', '');
+  }
+  if (nameEl) {
+    // 已填了一半时不覆盖用户内容，只把光标放进去
+    try { nameEl.focus({ preventScroll: true }); } catch (e) { try { nameEl.focus(); } catch (e2) { /* ignore */ } }
+    if (hasDraft && nameEl.scrollIntoView) {
+      setTimeout(() => { try { nameEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* ignore */ } }, 120);
+    }
+  }
+  if (typeof showToast === 'function') showToast('填写演出名称 / 日期 / 场馆即可补录这场足迹');
+}
+window.openQuickAddFootprint = openQuickAddFootprint;
+
 // 打开并预填「添加足迹」表单（演出名称 / 日期 / 场馆），手机端也直接可用
 function prefillFootprintComposer(title, date, venue) {
   const page = document.getElementById('view-footprint-page');
@@ -1139,7 +1163,7 @@ function renderFootprintMapAndList() {
   box.innerHTML = `
     ${renderChinaProvinceMap(list)}
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.archive ? '' : ' fp-card-collapsed'}">
-      ${fpCollapseHead(fpSectionOpen.archive, `🎫 我的观演足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')")}
+      ${fpCollapseHead(fpSectionOpen.archive, `🎫 我的观演足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button>`)}
       <div class="fp-collapse-body"${fpSectionOpen.archive ? '' : ' hidden'}>
       <p class="footprint-archive-note">仅保存在本机</p>
       <div class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
