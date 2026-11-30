@@ -8777,10 +8777,13 @@ body.feature-modal-open { overflow: hidden; }
   nav.fixed.bottom-0 .nav-segment--block::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
   nav.fixed.bottom-0 .nav-segment--block .nav-pill {
     flex: 0 0 auto !important;
+    flex-basis: auto !important;
+    width: auto !important;
+    max-width: none !important;
     min-width: 0 !important;
     min-height: 42px !important;
     height: 42px !important;
-    padding: 8px 16px !important;
+    padding: 8px 14px !important;
     border-radius: 10px !important;
     display: inline-flex !important;
     align-items: center !important;
