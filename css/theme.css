@@ -17090,7 +17090,13 @@ footer.site-footer {
 
 /* ================= 档案卡片：通栏区（开票倒计时 / 座位按钮）================= */
 .archive-card-full-row {
-  width: 100%;
+  grid-column: 1 / -1 !important;
+  grid-row: auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box;
+  flex: 1 1 100% !important;
   display: flex;
   flex-direction: column;
   gap: 8px;
