@@ -13699,3 +13699,11 @@ footer.site-footer {
   footer.site-footer > :last-child { margin-bottom: 0 !important; }
   #footer-feedback-bar { padding-bottom: 0 !important; }
 }
+
+/* 📺 物料页：头部卡片与下方分类胶囊行之间保留 12px 呼吸间距（与各筛选行间距统一） */
+#view-daily-page .daily-hero { margin-bottom: 12px !important; }
+#view-daily-page .daily-channel-row { margin-top: 0 !important; margin-bottom: 4px !important; }
+@media (max-width: 639.98px) {
+  #view-daily-page .daily-hero { margin-bottom: 12px !important; }
+  #view-daily-page .daily-channel-row { margin-top: 0 !important; }
+}
