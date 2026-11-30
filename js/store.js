@@ -1756,7 +1756,7 @@ function buildTourStateFromRows(list) {
             meta.category || meta.subType || '',
             `${title} ${meta.venue || ''} ${theme}`
           );
-          archives.push({
+          const archiveRecord = {
             cloudId: row.id,
             artist,
             title,
@@ -1790,7 +1790,13 @@ function buildTourStateFromRows(list) {
             seriesKey,
             url: row.url || '#',
             source_url: row.url || '#'
-          });
+          };
+          // 日期优先：演出日期 ≥ 今天 的场次无条件归入「近期演出」，绝不允许 ARCHIVE 前缀把它搬进往期
+          if (isShowDateNotPast(archiveRecord)) {
+            tickets.push(promoteFutureArchiveToTicket(archiveRecord));
+          } else {
+            archives.push(archiveRecord);
+          }
           continue;
         }
 
@@ -1855,12 +1861,33 @@ function buildTourStateFromRows(list) {
         console.warn('loadTourData: 跳过解析失败的记录', row && row.id, rowErr);
       }
     }
+  // 日期优先兜底：再扫一遍，未来/当天场次上的 ended / past / 已结束 标记一律重置
+  normalizeUpcomingShowStatusRows(tickets);
+  normalizeUpcomingShowStatusRows(archives);
   return {
     // 云端真实记录（有 id）绝不在初始化阶段被占位词过滤掉，字段异常交给渲染层兜底
     tickets: tickets.filter(item => !isOcrPlaceholderTour(item) || (item.cloudId != null && String(item.cloudId).trim() !== '')),
     archives: archives.filter(item => !isOcrPlaceholderTour(item) || (item.cloudId != null && String(item.cloudId).trim() !== ''))
   };
 }
+
+// 管理员自愈用：找出「日期还没到、却被标成已结束」的云端记录
+function collectUpcomingStatusFixTargets() {
+  const targets = [];
+  const scan = list => (Array.isArray(list) ? list : []).forEach(item => {
+    if (!item) return;
+    if (!isShowDateNotPast(item)) return;
+    const probe = Object.assign({}, item);
+    if (!clearMisclassifiedEndedStatus(probe)) return;
+    const id = item.cloudId == null ? '' : String(item.cloudId).trim();
+    if (!id) return;
+    targets.push({ id, item, isArchive: Boolean(item.title && !item.show_date) });
+  });
+  scan(AppState.cloudTickets);
+  scan(AppState.cloudArchives);
+  return targets;
+}
+window.collectUpcomingStatusFixTargets = collectUpcomingStatusFixTargets;
 
 // 轻量抓取：不拉 platform（内含 base64 海报，响应体可达数 MB）
 const LITE_ROWS_CACHE_KEY = 'onerland_lite_rows_v1';
@@ -2060,6 +2087,32 @@ function mergeTourStopRecords(records, forceIsArchive) {
   return merged;
 }
 
+// 专题页合并展示：同专题 + 同日期 + 同城市站 + 同开场时间只留一条，避免重复站点被数成多场
+function dedupeMergedTourRecords(tagged) {
+  const list = Array.isArray(tagged) ? tagged : [];
+  const seen = new Map();
+  const out = [];
+  list.forEach(item => {
+    if (!item) return;
+    const isArchive = Boolean(item.__tourArchive);
+    const label = String((isArchive ? item.title : (item.city || item.title)) || '');
+    if (!DUPLICATE_PRUNE_SERIES_RE.test(label)) { out.push(item); return; }
+    const date = showDateKeyOf(item, isArchive);
+    const station = showStationKeyOf(item, isArchive);
+    if (!date || !station) { out.push(item); return; }
+    const key = `${date}|${station}|${showTimeKeyOf(item)}`;
+    const prev = seen.get(key);
+    if (!prev) { seen.set(key, item); out.push(item); return; }
+    // 仅当新记录带海报、旧记录没有时才替换，保证保留最完整的那条
+    if (showHasPoster(item) && !showHasPoster(prev)) {
+      const idx = out.indexOf(prev);
+      if (idx >= 0) out[idx] = item;
+      seen.set(key, item);
+    }
+  });
+  return out;
+}
+
 function getMergedShowRecords() {
   const visibleTickets = typeof filterVisibleShowRecords === 'function'
     ? filterVisibleShowRecords(AppState.cloudTickets)
@@ -2068,10 +2121,10 @@ function getMergedShowRecords() {
     ? filterVisibleShowRecords(AppState.cloudArchives)
     : (AppState.cloudArchives || []);
   // 直接拼接云端票务与档案（各自硬去重），不再走语义合并，避免把多场真实记录合并吞掉
-  const tagged = [
+  const tagged = dedupeMergedTourRecords([
     ...dedupeCloudShowList(visibleTickets, false).map(item => Object.assign({}, item, { __tourArchive: false })),
     ...dedupeCloudShowList(visibleArchives, true).map(item => Object.assign({}, item, { __tourArchive: true }))
-  ];
+  ]);
   return tagged.map(item => ({
     item,
     isArchive: Boolean(item && item.__tourArchive)
@@ -2491,13 +2544,19 @@ function collectPosterlessDuplicateShows() {
   const targets = [];
   groups.forEach(list => {
     if (list.length < 2) return;
-    const withPoster = list.filter(entry => showHasPoster(entry.item));
-    // 组内没有任何带海报的记录时不动手，避免误删真实场次
-    if (!withPoster.length || withPoster.length === list.length) return;
-    list.forEach(entry => {
-      if (showHasPoster(entry.item)) return;
-      targets.push(entry);
-    });
+    // 同专题 + 同日期 + 同城市站 + 同开场时间 = 同一场次：只保留信息最完整的一条
+    // 评分优先级：有海报 > 多轮开票信息多 > 字段更完整 > id 更大（较新录入）
+    const score = entry => {
+      const item = entry.item;
+      let s = showHasPoster(item) ? 1000 : 0;
+      s += (Array.isArray(item.rounds) ? item.rounds.length : 0) * 10;
+      if (item.venue) s += 2;
+      if (item.seatUrl || item.hasSeatMap) s += 1;
+      const idNum = Number(entry.id);
+      return Number.isFinite(idNum) ? s + Math.min(idNum, 999) / 1000 : s;
+    };
+    const sorted = list.slice().sort((a, b) => score(b) - score(a));
+    sorted.slice(1).forEach(entry => targets.push(entry));
   });
   return targets;
 }
@@ -2716,6 +2775,8 @@ function ensureArchiveFallbackFromTickets() {
 
 function renderLoadedTourData() {
   try { ensureArchiveFallbackFromTickets(); } catch (e) { console.warn('archive fallback failed:', e); }
+  // 日期优先：缓存 / 云端里被存成档案的未来场次，渲染前先挪回近期演出
+  try { repartitionFutureArchivesToTickets(); } catch (e) { console.warn('future archive repartition failed:', e); }
   // 各渲染器互相隔离：任一区块出错都不能连累其它区块（尤其不能拖垮往日档案）
   const run = (name, fn) => {
     if (typeof fn !== 'function') return;
@@ -3842,15 +3903,101 @@ function formatShowDateRangeLabel(show, fallbackText) {
 window.getShowRangeInfo = getShowRangeInfo;
 window.formatShowDateRangeLabel = formatShowDateRangeLabel;
 
+// ================= 🗓️ 日期优先：未来/当天场次绝不判为往期 =================
+const ENDED_STATUS_TEXT_RE = /(ended|past|finished|已落幕|已结束|已收官|已完场|往期)/i;
+
+function showEndDateIsoOfItem(item) {
+  if (!item) return '';
+  try {
+    const range = typeof getShowRangeInfo === 'function' ? getShowRangeInfo(item) : null;
+    if (range && range.endDate) return String(range.endDate).slice(0, 10);
+  } catch (e) { /* 解析异常时退回原始字段 */ }
+  const raw = String(item.endDate || item.end_date || item.showDate || item.show_date || item.date || '').trim();
+  const m = raw.match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+}
+
+// 演出结束日 ≥ 今天 → 仍是「近期演出」（含连开与当天）
+function isShowDateNotPast(item) {
+  const endDate = showEndDateIsoOfItem(item);
+  const today = getBeijingNow().ymd;
+  if (!endDate || !today) return false;
+  return endDate >= today;
+}
+
+// 未开演场次被误标 ended / past / 已结束 时，重置为正常未开演状态
+function clearMisclassifiedEndedStatus(item) {
+  if (!item) return false;
+  let changed = false;
+  ['status', 'show_status', 'showStatus', 'ticket_status', 'ticketStatus', 'state', 'event_status', 'eventStatus'].forEach(key => {
+    if (!Object.prototype.hasOwnProperty.call(item, key)) return;
+    const raw = String(item[key] == null ? '' : item[key]).trim();
+    if (!raw || !ENDED_STATUS_TEXT_RE.test(raw)) return;
+    item[key] = SHOW_LIFECYCLE_STATUS.SCHEDULED;
+    changed = true;
+  });
+  return changed;
+}
+
+// 未来场次即使被存成 ARCHIVE 行，也转成近期票务记录展示（日期优先，压过任何档案标记）
+function promoteFutureArchiveToTicket(record) {
+  const item = Object.assign({}, record);
+  if (item.status === SHOW_LIFECYCLE_STATUS.SCHEDULED || !item.status) item.status = SHOW_LIFECYCLE_STATUS.SCHEDULED;
+  clearMisclassifiedEndedStatus(item);
+  item.city = item.city || item.title || '待定场次';
+  item.show_date = item.show_date || item.showDate || item.date || '';
+  item.archiveMisplaced = true; // 仅作内存标记，便于管理员自愈任务写回云端时识别
+  return item;
+}
+
+// 加载后二次分流：缓存里混进往期集合的未来场次，重新挪回「近期演出」
+function repartitionFutureArchivesToTickets() {
+  const archives = Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : [];
+  if (!archives.length) return 0;
+  const ticketIds = new Set((AppState.cloudTickets || []).map(t => String(t && t.cloudId == null ? '' : t.cloudId)));
+  const keepArchives = [];
+  const moved = [];
+  archives.forEach(item => {
+    if (!item) return;
+    if (!isShowDateNotPast(item)) { keepArchives.push(item); return; }
+    const id = String(item.cloudId == null ? '' : item.cloudId);
+    if (id && ticketIds.has(id)) return; // 近期列表里已有同一行，避免合并后重复
+    const next = promoteFutureArchiveToTicket(item);
+    if (id) ticketIds.add(id);
+    moved.push(next);
+  });
+  if (!moved.length) return 0;
+  AppState.cloudArchives = keepArchives;
+  AppState.cloudTickets = (AppState.cloudTickets || []).concat(moved);
+  return moved.length;
+}
+window.repartitionFutureArchivesToTickets = repartitionFutureArchivesToTickets;
+
+function normalizeUpcomingShowStatusRows(list) {
+  let changed = 0;
+  (Array.isArray(list) ? list : []).forEach(item => {
+    if (!item) return;
+    if (!isShowDateNotPast(item)) return;
+    if (clearMisclassifiedEndedStatus(item)) changed += 1;
+  });
+  return changed;
+}
+window.normalizeUpcomingShowStatusRows = normalizeUpcomingShowStatusRows;
+
 function isShowEnded(show) {
   if (!show) return false;
   const rawDate = show.end_date || show.endDate || show.show_date || show.showDate || show.date || '';
   const range = getShowRangeInfo(show);
   const cnToday = getBeijingNow().ymd;
+  // ① 日期优先：能拿到结束日时只按日期判定，今天及以后一律不算落幕
   if (range.endDate && cnToday) return cnToday > range.endDate;
   // 日期只填了年月 / 年份：按整月 / 整年兜底判断，避免判定落空后两边列表都看不到
   const partial = typeof getShowPartialDateRange === 'function' ? getShowPartialDateRange(rawDate) : { startDate: '', endDate: '' };
   if (partial.endDate && cnToday) return cnToday > partial.endDate;
+  // ② 解析层没拿到日期时，直接从原始文本抓 YYYY-MM-DD，仍以日期为准
+  const m = String(rawDate || '').match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+  if (m && cnToday) return cnToday > `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+  // ③ 完全没有任何日期信息时，才退回状态文案判断
   const statusRaw = String(
     show.status || (show.showState && show.showState.status) || ''
   ).toLowerCase();

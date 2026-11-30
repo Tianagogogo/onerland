@@ -1787,6 +1787,55 @@ async function reconcilePosterlessDuplicateShows(force) {
 }
 window.reconcilePosterlessDuplicateShows = reconcilePosterlessDuplicateShows;
 
+// ================= 🗓️ 状态自愈：未开演场次被误标「已结束」时把云端状态改回未开演 =================
+let upcomingStatusReconciling = false;
+let upcomingStatusReconciledAt = 0;
+
+async function reconcileUpcomingShowStatuses(force) {
+  if (upcomingStatusReconciling) return;
+  if (!force && Date.now() - upcomingStatusReconciledAt < 8000) return;
+  upcomingStatusReconciledAt = Date.now();
+  if (typeof collectUpcomingStatusFixTargets !== 'function') return;
+  const targets = collectUpcomingStatusFixTargets();
+  if (!targets.length) return;
+  upcomingStatusReconciling = true;
+  let fixed = 0;
+  try {
+    const canWrite = typeof canEditContent === 'function' && canEditContent();
+    for (const target of targets) {
+      // ① 本地先改：未开演场次立即恢复正常未开演状态
+      if (typeof clearMisclassifiedEndedStatus === 'function') clearMisclassifiedEndedStatus(target.item);
+      if (typeof normalizeUpcomingShowStatusRows === 'function') {
+        normalizeUpcomingShowStatusRows([target.item]);
+      }
+      if (!canWrite || !isCloudTicketId(target.id)) continue;
+      // ② 云端写回：只改 platform 里的 status，不动标题与其它字段
+      try {
+        const row = await fetchAdminBatchShowRow(target.id);
+        if (!row) continue;
+        const parsed = adminBatchParsePlatform(row.platform);
+        const prefix = parsed.prefix || (target.isArchive ? 'ARCHIVE:' : 'META:');
+        const nextMeta = { ...parsed.meta };
+        const currentStatus = String(nextMeta.status == null ? '' : nextMeta.status).trim();
+        if (!currentStatus || !/ended|past|finished|已落幕|已结束|已收官|已完场|往期/i.test(currentStatus)) continue;
+        nextMeta.status = 'scheduled';
+        const patch = { platform: `${prefix}${JSON.stringify(nextMeta)}` };
+        await adminApi('updateTicket', patch, target.id);
+        if (typeof applyAdminShowRowPatch === 'function') applyAdminShowRowPatch(target.id, patch);
+        fixed += 1;
+      } catch (e) { /* 单条失败不影响其它场次 */ }
+    }
+    if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
+    if (fixed && typeof showToast === 'function') {
+      showToast(`🗓️ 已把 ${fixed} 场未开演状态纠正回来（不再计入往期演出）`);
+    }
+  } finally {
+    upcomingStatusReconciling = false;
+    upcomingStatusReconciledAt = Date.now();
+  }
+}
+window.reconcileUpcomingShowStatuses = reconcileUpcomingShowStatuses;
+
 // 首屏数据就绪后校准一次（store.js 的渲染钩子可能早于本文件加载，这里补一次兜底）
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
@@ -1794,12 +1843,14 @@ if (document.readyState === 'loading') {
     setTimeout(() => { try { reconcileInvalidShowDateRecords(true); } catch (e) { /* ignore */ } }, 1600);
     setTimeout(() => { try { reconcileTourSeriesTitleTypos(true); } catch (e) { /* ignore */ } }, 1800);
     setTimeout(() => { try { reconcilePosterlessDuplicateShows(true); } catch (e) { /* ignore */ } }, 2100);
+    setTimeout(() => { try { reconcileUpcomingShowStatuses(true); } catch (e) { /* ignore */ } }, 2400);
   });
 } else {
   setTimeout(() => { try { reconcileAnniversaryCategoryMisclassifications(true); } catch (e) { /* ignore */ } }, 1200);
   setTimeout(() => { try { reconcileInvalidShowDateRecords(true); } catch (e) { /* ignore */ } }, 1600);
   setTimeout(() => { try { reconcileTourSeriesTitleTypos(true); } catch (e) { /* ignore */ } }, 1800);
   setTimeout(() => { try { reconcilePosterlessDuplicateShows(true); } catch (e) { /* ignore */ } }, 2100);
+  setTimeout(() => { try { reconcileUpcomingShowStatuses(true); } catch (e) { /* ignore */ } }, 2400);
 }
 
 // ================= 🏷️ 批量移动分类 =================
