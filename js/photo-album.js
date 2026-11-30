@@ -397,8 +397,12 @@
         } catch (e) { /* 单张失败继续 */ }
       }
       await refreshPhotoTotal();
+      await refreshPhotoAlbumMapIndex();
       closePhotoAlbumImport();
       if (typeof renderFootprintPage === 'function') renderFootprintPage();
+      if (typeof renderFootprintMapAndList === 'function') {
+        try { renderFootprintMapAndList(); } catch (e) { /* ignore */ }
+      }
       if (typeof showToast === 'function') showToast(`📷 已把 ${saved} 张照片存入本机演出相册`);
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '确认入库'; }
@@ -434,6 +438,62 @@
   }
   window.autoLightFootprintsForAlbumPhotos = autoLightFootprintsForAlbumPhotos;
 
+  // ================= 🗺️ 地图海报气泡：本地照片索引 =================
+  const PIN_COVER_KEY = 'onerland_fp_pin_cover_v1';
+  function readPinCoverMap() {
+    try { return JSON.parse(localStorage.getItem(PIN_COVER_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function writePinCoverMap(map) {
+    try { localStorage.setItem(PIN_COVER_KEY, JSON.stringify(map || {})); } catch (e) { /* ignore */ }
+  }
+
+  // 从 IndexedDB 拉全部照片，建立 showKey -> { count, thumb, coverId } 索引并刷新地图气泡
+  async function refreshPhotoAlbumMapIndex() {
+    let list = [];
+    try { list = await allPhotos(); } catch (e) { list = []; }
+    const options = listShowOptions();
+    const covers = readPinCoverMap();
+    const index = {};
+    options.forEach(o => {
+      const keys = [String(o.id), String(o.albumKey)].filter(k => k && k !== 'undefined');
+      const extra = [`${String(o.date || '').slice(0, 10)}|${o.title || ''}`];
+      const accept = new Set(keys.concat(extra));
+      const items = list.filter(p => accept.has(String(p.showId)));
+      if (!items.length) return;
+      const coverId = covers[keys[0]] || covers[keys[1]] || '';
+      const coverPhoto = items.find(p => String(p.id) === String(coverId)) || items.find(p => p.thumb) || items[0];
+      const info = { count: items.length, thumb: coverPhoto ? (coverPhoto.thumb || coverPhoto.full || '') : '', coverId: coverPhoto ? coverPhoto.id : '' };
+      keys.concat(extra).forEach(k => { if (k) index[k] = info; });
+    });
+    window.photoAlbumShowIndex = index;
+    if (typeof refreshFootprintMapPinBadges === 'function') {
+      try { refreshFootprintMapPinBadges(); } catch (e) { /* ignore */ }
+    }
+    return index;
+  }
+  window.refreshPhotoAlbumMapIndex = refreshPhotoAlbumMapIndex;
+
+  // 把某张照片设为该场演出在地图气泡上的封面
+  function setFootprintMapCover(photoId, showKey) {
+    const key = String(showKey || '');
+    if (!key) return;
+    const map = readPinCoverMap();
+    map[key] = String(photoId);
+    try {
+      (listShowOptions() || []).forEach(o => {
+        if (String(o.id) === key || String(o.albumKey) === key || `${String(o.date || '').slice(0, 10)}|${o.title || ''}` === key) {
+          map[String(o.id)] = String(photoId);
+          map[String(o.albumKey)] = String(photoId);
+        }
+      });
+    } catch (e) { /* ignore */ }
+    writePinCoverMap(map);
+    refreshPhotoAlbumMapIndex().then(() => {
+      if (typeof showToast === 'function') showToast('📌 已设为该场地图封面');
+    }).catch(() => {});
+  }
+  window.setFootprintMapCover = setFootprintMapCover;
+
   // ================= 相册墙渲染 =================
   let albumWallsHydrating = false;
   async function hydrateFootprintAlbumWalls() {
@@ -464,21 +524,8 @@
       setTimeout(() => { try { renderFootprintPage(); } catch (e) { /* ignore */ } }, 0);
       return;
     }
-    // 建立 showKey -> { count, thumb } 索引，供足迹地图海报气泡角标使用
-    try {
-      const index = {};
-      options.forEach(o => {
-        const keys = [String(o.id), String(o.albumKey)];
-        const items = list.filter(p => keys.includes(String(p.showId)));
-        if (!items.length) return;
-        const info = { count: items.length, thumb: items[i0(items)] };
-        keys.forEach(k => { if (k && k !== 'undefined') index[k] = info; });
-      });
-      window.photoAlbumShowIndex = index;
-    } catch (e) { window.photoAlbumShowIndex = window.photoAlbumShowIndex || {}; }
-    if (typeof refreshFootprintMapPinBadges === 'function') {
-      try { refreshFootprintMapPinBadges(); } catch (e) { /* ignore */ }
-    }
+    // 建立 showKey -> { count, thumb } 索引，供足迹地图海报气泡角标与封面使用
+    try { await refreshPhotoAlbumMapIndex(); } catch (e) { window.photoAlbumShowIndex = window.photoAlbumShowIndex || {}; }
     walls.forEach(wall => {
       const showKey = String(wall.dataset.albumShow || '');
       const accept = new Set([showKey, ...(keyAlias.get(showKey) || [])]);
@@ -574,6 +621,7 @@
         <button type="button" class="fp-memory-nav" aria-label="下一张" onclick="stepShowMemoryWall(1)">›</button>
       </div>
       <div class="fp-memory-tools">
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="setFootprintMapCover('${escapePhotoHtml(cur.id)}','${escapePhotoHtml(String(showKey || ''))}')">📌 设为地图封面</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="deleteShowMemoryPhoto('${escapePhotoHtml(cur.id)}')">🗑️ 删除这张</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="pickPhotoAlbumFiles()">📷 追加导入</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openTicketWallet()">🎟️ 看这场票根</button>
@@ -639,5 +687,6 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     refreshPhotoTotal().catch(() => {});
+    refreshPhotoAlbumMapIndex().catch(() => {});
   });
 })();

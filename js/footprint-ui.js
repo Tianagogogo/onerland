@@ -664,12 +664,21 @@ function refreshFootprintMapPinBadges() {
     const count = info && info.count ? info.count : 0;
     badge.textContent = count || '✓';
     badge.classList.toggle('is-check', !count);
+    const thumb = info && info.thumb ? info.thumb : '';
     const img = fo.querySelector('.fp-pin-card img');
-    if (!img && info && info.thumb) {
-      const card = fo.querySelector('.fp-pin-card');
-      if (card) card.insertAdjacentHTML('afterbegin', `<img src="${escapeTicketHtml(info.thumb)}" alt="演出照片" />`);
-      const blank = fo.querySelector('.fp-pin-blank');
-      if (blank) blank.remove();
+    if (thumb) {
+      if (img) {
+        if (img.getAttribute('src') !== thumb) img.setAttribute('src', thumb);
+        if (!img.getAttribute('data-local-photo')) {
+          img.setAttribute('data-local-photo', '1');
+          img.setAttribute('alt', '演出现场照片');
+        }
+      } else {
+        const card = fo.querySelector('.fp-pin-card');
+        if (card) card.insertAdjacentHTML('afterbegin', `<img src="${escapeTicketHtml(thumb)}" data-local-photo="1" alt="演出现场照片" />`);
+        const blank = fo.querySelector('.fp-pin-blank');
+        if (blank) blank.remove();
+      }
     }
   });
 }
@@ -999,6 +1008,10 @@ function renderFootprintMapAndList() {
       </div>
     </div>
   `;
+  // 地图气泡：先从 IndexedDB 拉本地照片索引，封面优先用现场照片
+  if (typeof refreshPhotoAlbumMapIndex === 'function') {
+    setTimeout(() => { try { refreshPhotoAlbumMapIndex(); } catch (e) { /* ignore */ } }, 0);
+  }
   // 相册墙：IndexedDB 异步读取后再填充（不阻塞列表渲染）
   if (typeof hydrateFootprintAlbumWalls === 'function') {
     setTimeout(() => { try { hydrateFootprintAlbumWalls(); } catch (e) { /* ignore */ } }, 0);
