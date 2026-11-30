@@ -11738,3 +11738,18 @@ body.feature-modal-open { overflow: hidden; }
     max-width: 100% !important;
   }
 }
+
+/* ================= 📱 手机端快捷工具：置于微时间轴标题上方 ================= */
+.home-quick-tools-mobile { display: none; }
+@media (max-width: 640px) {
+  .home-quick-tools-mobile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 13px;
+  }
+  .home-quick-tools-mobile .almanac-entry-pill { flex: 0 0 auto; }
+  /* 标题行与首张卡片衔接更紧凑 */
+  #view-home-page .space-y-2\.5 > .flex.items-center.justify-between { margin-top: 0 !important; margin-bottom: 2px; }
+}

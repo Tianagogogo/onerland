@@ -1045,3 +1045,36 @@ function handleHomeTimelineAction(action, idx, btn) {
 
   // 地图导航已收拢进「🚄 出行比价 → 🚇 同城交通」，不再单独出按钮
 }
+
+// ================= 📱 手机端快捷工具上移：今日黄历 / 答案之书 / 卡册账本 置于微时间轴标题上方 =================
+function syncHomeQuickToolsPlacement() {
+  const mobileBox = document.getElementById('home-quick-tools-mobile');
+  if (!mobileBox) return;
+  const pills = Array.from(document.querySelectorAll('#view-home-page .almanac-entry-pill'));
+  if (!pills.length) return;
+  const isMobile = window.matchMedia ? window.matchMedia('(max-width: 640px)').matches : window.innerWidth <= 640;
+  if (isMobile) {
+    pills.forEach(pill => {
+      if (pill.parentElement !== mobileBox) mobileBox.appendChild(pill);
+    });
+    return;
+  }
+  const homeTitleRow = document.querySelector('#view-home-page .space-y-2\\.5 > .flex.items-center.justify-between');
+  const actionsGroup = homeTitleRow ? homeTitleRow.lastElementChild : null;
+  if (!actionsGroup) return;
+  pills.forEach(pill => {
+    if (pill.parentElement === mobileBox) actionsGroup.insertBefore(pill, actionsGroup.firstElementChild);
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', syncHomeQuickToolsPlacement);
+} else {
+  syncHomeQuickToolsPlacement();
+}
+if (window.matchMedia) {
+  const mqHomeQuick = window.matchMedia('(max-width: 640px)');
+  if (mqHomeQuick.addEventListener) mqHomeQuick.addEventListener('change', syncHomeQuickToolsPlacement);
+  else if (mqHomeQuick.addListener) mqHomeQuick.addListener(syncHomeQuickToolsPlacement);
+}
+window.addEventListener('resize', syncHomeQuickToolsPlacement);
