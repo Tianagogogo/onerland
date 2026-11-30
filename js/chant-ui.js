@@ -938,7 +938,7 @@ function renderChantFilterBar() {
   const collapsed = chantState.filterCollapsed !== false;
   box.classList.toggle('is-mobile-collapsed', collapsed);
   box.innerHTML = `
-    <button type="button" class="chant-filter-summary" onclick="toggleChantFilterCollapse()">
+    <button type="button" class="chant-filter-summary" aria-expanded="${collapsed ? 'false' : 'true'}" onclick="toggleChantFilterCollapse()">
       <span class="chant-filter-summary-text">筛选：${travelEsc(activeDiff)} · ${travelEsc(activeAlbum)}</span>
       <span class="chant-filter-summary-toggle">${collapsed ? '展开筛选 ▾' : '收起 ▴'}</span>
     </button>
@@ -964,6 +964,8 @@ function toggleChantFilterCollapse() {
   box.classList.toggle('is-mobile-collapsed', collapse);
   const toggle = box.querySelector('.chant-filter-summary-toggle');
   if (toggle) toggle.textContent = collapse ? '展开筛选 ▾' : '收起 ▴';
+  const summary = box.querySelector('.chant-filter-summary');
+  if (summary) summary.setAttribute('aria-expanded', collapse ? 'false' : 'true');
 }
 window.toggleChantFilterCollapse = toggleChantFilterCollapse;
 

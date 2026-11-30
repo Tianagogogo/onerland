@@ -11891,9 +11891,18 @@ body.feature-modal-open { overflow: hidden; }
     font-size: 10.5px;
     font-weight: 800;
   }
-  .chant-filter-body { display: none; }
+  .chant-filter-body {
+    display: flex;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: max-height 0.26s ease, opacity 0.2s ease;
+  }
   .chant-filter-bar:not(.is-mobile-collapsed) { gap: 6px; padding-bottom: 9px; }
-  .chant-filter-bar:not(.is-mobile-collapsed) .chant-filter-body { display: flex; }
+  .chant-filter-bar:not(.is-mobile-collapsed) .chant-filter-body {
+    max-height: 460px;
+    opacity: 1;
+  }
 
   /* 卡册与账本底部出物说明 / 联系暗号：恢复紧凑单行高度 */
   .collection-export-fields { flex-direction: column; }
