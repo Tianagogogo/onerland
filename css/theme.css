@@ -14264,3 +14264,42 @@ footer.site-footer {
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
   }
 }
+
+/* ===== 📱 手机端底部导航：与整站统一的冷白银灰新拟态 10px 圆角矩形 ===== */
+@media (max-width: 639.98px) {
+  nav.fixed.bottom-0 {
+    background: #e9edf3 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.92) !important;
+    border-radius: 10px 10px 0 0 !important;
+    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.9), 0 -6px 18px rgba(163, 177, 198, 0.32) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block {
+    background: #eef1f6 !important;
+    border-radius: 10px !important;
+    border: 1px solid rgba(255, 255, 255, 0.85) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 2px rgba(163, 177, 198, 0.28) !important;
+    padding: 6px 8px !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill {
+    background: #eef1f6 !important;
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+    border-radius: 10px !important;
+    color: #5b6678 !important;
+    box-shadow: 2px 2px 4px rgba(163, 177, 198, 0.5), -2px -2px 4px rgba(255, 255, 255, 0.92) !important;
+    text-shadow: none !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill:active {
+    box-shadow: inset 1px 1px 3px rgba(163, 177, 198, 0.6), inset -1px -1px 3px rgba(255, 255, 255, 0.92) !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill.nav-pill-active {
+    background: linear-gradient(140deg, #3b4a63 0%, #1f2937 100%) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.55) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      0 3px 9px rgba(31, 41, 55, 0.3) !important;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.26);
+  }
+}
