@@ -678,11 +678,14 @@ function renderUpcomingMiniTimeline() {
     const badge = (ARTIST_COLORS[displayArtist] || ARTIST_COLORS['ONER']).bg;
     const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));
     const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
+    const isRescheduled = typeof isShowRescheduled === 'function' && isShowRescheduled(item);
     const lifecycleChip = isCanceled
       ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`
-      : isPostponed
-        ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
-        : '';
+      : isRescheduled
+        ? `<span class="show-status-chip show-status-chip--rescheduled">🔄 已改期${(typeof isShowEnded === 'function' && isShowEnded(item)) ? ' · 已落幕' : ''}</span>`
+        : isPostponed
+          ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
+          : '';
     const safeTitle = String(item.city || '').replace(/['"<>]/g, '');
     const weatherCity = String(typeof window.extractCleanCity === 'function'
       ? window.extractCleanCity({ city: item.city, title: item.title, venue: item.venue })
@@ -744,7 +747,7 @@ function renderUpcomingMiniTimeline() {
         <div class="timeline-card-main flex items-start gap-3 min-w-0 w-full">
           <div class="w-12 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
             ${(() => { const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl; return ps ? `<img src="${ps}" alt="${safeTitle}" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, '${safeTitle}', this.dataset.originalPoster)" class="cursor-zoom-in" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
-            ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : ''}
+            ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
           </div>
           <div class="timeline-card-body min-w-0 flex-1">
             <div class="timeline-title-row flex items-center gap-2">
@@ -764,6 +767,7 @@ function renderUpcomingMiniTimeline() {
                   onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})">📅 ${item.date} ${weekday}</button>`}
                 <span class="timeline-weather-badge" data-weather-badge data-weather-city="${weatherCity}" data-weather-date="${item.date}" hidden></span>
               </div>
+              ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
               <div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue || '场馆待定')}" title="${escapeContributorText(item.venue || '场馆待定')}">📍 ${item.venue || '场馆待定'}</div>
               ${homePriceHtml}

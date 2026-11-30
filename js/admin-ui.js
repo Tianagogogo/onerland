@@ -395,7 +395,7 @@ function renderAdminMergedTourSiblings(item, editKind) {
     const title = editableTourTitleOf(row, siblingKind) || (siblingKind === 'archive' ? row.title : row.city) || '未命名场次';
     const date = String((siblingKind === 'archive' ? row.showDate : row.show_date) || '').slice(0, 10);
     const status = typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(row.status) : (row.status || '');
-    const statusText = status === 'canceled' ? '已取消' : (status === 'postponed' ? '已延期' : '正常');
+    const statusText = status === 'canceled' ? '已取消' : (status === 'postponed' ? '已延期' : (status === 'rescheduled' ? '已改期' : '正常'));
     return `<div class="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-white border border-slate-200 text-[11px]">
       <div class="min-w-0">
         <div class="font-semibold text-slate-800 truncate">${esc(title)}</div>
@@ -447,9 +447,11 @@ function startEditShow(kind, cloudId, fallback) {
   if (statusSelect) {
     statusSelect.value = typeof isTourCancelled === 'function' && isTourCancelled(item)
       ? 'canceled'
-      : (typeof isShowPostponed === 'function' && isShowPostponed(item)
-        ? 'postponed'
-        : (typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(item.status) : 'scheduled'));
+      : (typeof isShowRescheduled === 'function' && isShowRescheduled(item)
+        ? 'rescheduled'
+        : (typeof isShowPostponed === 'function' && isShowPostponed(item)
+          ? 'postponed'
+          : (typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(item.status) : 'scheduled')));
   }
   const editTitle = editableTourTitleOf(item, editKind);
   document.getElementById('adm-title').value = editTitle;
@@ -1188,7 +1190,7 @@ function adminBatchEditorBuildPatch(m) {
 function adminBatchEditorRowHtml(m, idx) {
   const f = m.fields;
   const artistOptions = ['ONER', '岳岳', '木子洋', '灵超', '坤音娱乐'];
-  const statusOptions = [['scheduled', '✅ 正常举行'], ['postponed', '⏳ 已延期'], ['canceled', '🚫 已取消']];
+  const statusOptions = [['scheduled', '✅ 正常举行'], ['postponed', '⏳ 已延期'], ['rescheduled', '🔄 已改期'], ['canceled', '🚫 已取消']];
   const isArchive = m.kind === 'archive';
   return `<div class="adm-batch-edit-row rounded-xl border border-slate-200 bg-white p-2.5" data-batch-row="${idx}">
     <div class="flex gap-2.5 items-start">

@@ -64,6 +64,22 @@ function tourReschedulePillHtml(item) {
   return `<div class="tour-reschedule-row"><span class="tour-reschedule-pill" title="${text}">${text}</span></div>`;
 }
 
+// 🔄 已改期：原定日期说明行（紧凑浅灰微字，不撑高卡片网格）
+function tourRescheduleOriginHtml(item) {
+  if (typeof getShowRescheduleNote !== 'function') return '';
+  const note = getShowRescheduleNote(item);
+  if (!note) return '';
+  const text = /^原定/.test(note) ? note : `原定 ${note}`;
+  const safe = text.replace(/"/g, '&quot;');
+  return `<div class="tour-reschedule-origin"><span class="tour-reschedule-origin-pill" title="${safe}">🕒 ${safe}</span></div>`;
+}
+
+// 🔄 已改期 状态微胶囊（已落幕时补 · 已落幕）
+function tourRescheduledChipHtml(item, ended) {
+  if (typeof isShowRescheduled !== 'function' || !isShowRescheduled(item)) return '';
+  return `<span class="show-status-chip show-status-chip--rescheduled">🔄 已改期${ended ? ' · 已落幕' : ''}</span>`;
+}
+
 function tourPosterHistoryButtonHtml(item, title, extraClass) {
   const versions = (Array.isArray(item && item.posterVersions) ? item.posterVersions : [])
     .filter(v => v && v.url)
@@ -1604,7 +1620,9 @@ function openSeriesModal(themeKey) {
       posterUrl: u.posterUrl, posterVersions: u.posterVersions || [], archivePosters: u.archivePosters || [],
       rescheduleHistoryText: u.rescheduleHistoryText || '', artist: u.artist,
       canceled: typeof isTourCancelled === 'function' && isTourCancelled(u),
-      postponed: typeof isShowPostponed === 'function' && isShowPostponed(u)
+      postponed: typeof isShowPostponed === 'function' && isShowPostponed(u),
+      rescheduled: typeof isShowRescheduled === 'function' && isShowRescheduled(u),
+      rescheduleNote: typeof getShowRescheduleNote === 'function' ? getShowRescheduleNote(u) : ''
     }));
   const past = sourceRecords
     .filter(({ item, isArchive }) => (isArchive || ended(item)) && matchFn(item, isArchive))
@@ -1613,7 +1631,9 @@ function openSeriesModal(themeKey) {
       cloudId: p.cloudId, venue: p.venue, posterUrl: p.posterUrl, posterVersions: p.posterVersions || [],
       archivePosters: p.archivePosters || [], rescheduleHistoryText: p.rescheduleHistoryText || '', artist: p.artist,
       canceled: typeof isTourCancelled === 'function' && isTourCancelled(p),
-      postponed: typeof isShowPostponed === 'function' && isShowPostponed(p)
+      postponed: typeof isShowPostponed === 'function' && isShowPostponed(p),
+      rescheduled: typeof isShowRescheduled === 'function' && isShowRescheduled(p),
+      rescheduleNote: typeof getShowRescheduleNote === 'function' ? getShowRescheduleNote(p) : ''
     }));
   const stops = [...upcoming, ...past].sort(compareShowChronology);
 
@@ -1627,7 +1647,7 @@ function openSeriesModal(themeKey) {
           <div class="p-3 rounded-xl bg-white border border-slate-200 flex gap-3 text-xs">
             <div class="series-poster-box poster-square-box tour-poster-wrap shrink-0${s.canceled ? ' is-cancelled' : ''}">
               ${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl) ? `<img src="${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl)}" alt="${safeTitle}" data-cap="${safeTitle} · 海报" ${(typeof posterAttrsFor === 'function' ? posterAttrsFor(s, s.posterUrl, stops.indexOf(s)) : posterImgAttrs(s.posterUrl, stops.indexOf(s)))} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap)" class="cursor-zoom-in" />` : `<div class="w-full h-full flex items-center justify-center text-[10px] text-slate-400">ONER</div>`}
-              ${s.canceled ? '<span class="poster-cancelled-stamp">已取消</span>' : ''}
+              ${s.canceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (s.rescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
             </div>
             <div class="min-w-0 flex-1 space-y-1">
               ${(() => {
@@ -1642,9 +1662,11 @@ function openSeriesModal(themeKey) {
                   <div class="series-card-top-actions">
                     ${s.canceled
                       ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`
-                      : (s.postponed
-                        ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
-                        : `<span class="series-status-chip text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${s.status}</span>`)}
+                      : (s.rescheduled
+                        ? `<span class="show-status-chip show-status-chip--rescheduled">🔄 已改期${s.status === '已落幕' ? ' · 已落幕' : ''}</span>`
+                        : (s.postponed
+                          ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
+                          : `<span class="series-status-chip text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${s.status}</span>`))}
                     <button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${s.date}', '${String(s.venue || '').replace(/['"<>]/g, '')}', '${String(s.artist || 'ONER').replace(/['"<>]/g, '')}')" class="plan-chip footprint-chip ${saved ? 'is-active' : ''}">${saved ? '✓ 已点亮' : '+ 足迹'}</button>
                     ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(s, safeTitle, 'plan-chip') : ''}
                   </div>
@@ -1652,6 +1674,7 @@ function openSeriesModal(themeKey) {
               })()}
               <span class="font-bold text-slate-900 block">${safeTitle}</span>
               <p class="text-slate-500">🗓️ ${s.date}${s.showTime ? ` ${s.showTime}` : ''}</p>
+              ${s.rescheduleNote ? `<div class="tour-reschedule-origin"><span class="tour-reschedule-origin-pill" title="${String(s.rescheduleNote).replace(/"/g, '&quot;')}">🕒 ${/^原定/.test(s.rescheduleNote) ? s.rescheduleNote : `原定 ${s.rescheduleNote}`}</span></div>` : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(s) : ''}
               <p class="text-slate-500 truncate">📍 ${s.venue}</p>
             </div>
@@ -2599,6 +2622,7 @@ function renderTourCards() {
     const isSale = st.status === SHOW_STATUS.UPCOMING_SALE;
     const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));
     const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
+    const isRescheduled = typeof isShowRescheduled === 'function' && isShowRescheduled(item);
     const slotInfo = typeof getShowSlotState === 'function' ? getShowSlotState(item) : null;
     const isLiveNow = Boolean(slotInfo && slotInfo.isToday && slotInfo.state === 'LIVE');
     const isEndedToday = Boolean(slotInfo && slotInfo.isToday && slotInfo.state === 'ENDED_TODAY');
@@ -2608,9 +2632,11 @@ function renderTourCards() {
       : '';
     const lifecycleChip = isCanceled
       ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`
-      : isPostponed
-        ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
-        : '';
+      : isRescheduled
+        ? `<span class="show-status-chip show-status-chip--rescheduled">🔄 已改期${(typeof isShowEnded === 'function' && isShowEnded(item)) ? ' · 已落幕' : ''}</span>`
+        : isPostponed
+          ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
+          : '';
     const showKey = buildShowKey(cleanVenue || safeCity, safeCity);
     const footprintSaved = findFootprintIndex({
       showKey,
@@ -2717,7 +2743,7 @@ function renderTourCards() {
         <div class="show-card-main flex gap-3.5">
           <div class="w-24 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
             ${(() => { const raw = item.posterUrl || item.poster_url || item.poster || item.cover || item.image || ''; const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, raw) : raw; return ps ? `<img src="${ps}" alt="${safeCity}" data-cap="${safeCity} · 演出海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, raw, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeCity) : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
-            ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : ''}
+            ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
           </div>
           <div class="show-card-body flex-1 min-w-0 space-y-1.5">
             <div class="show-card-head">
@@ -2740,6 +2766,7 @@ function renderTourCards() {
                 <p class="show-card-meta show-card-date-row text-xs text-slate-500">${isCanceled
                   ? `<span class="show-canceled-date">📅 ${item.show_date}</span>`
                   : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${item.show_date}</button>`}</p>
+                ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                 <p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}</p>
                 ${ticketMobileVenueActionsHtml}
                 ${ticketMetaRowHtml}
@@ -3112,11 +3139,14 @@ function renderArchiveTimeline() {
     const safeBooth = String(item.merchBooth || '').replace(/['"<>]/g, '');
     const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));
     const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
+    const isRescheduled = typeof isShowRescheduled === 'function' && isShowRescheduled(item);
     const lifecycleChip = isCanceled
       ? `<span class="tour-status-badge is-cancelled">🚫 已取消</span>`
-      : isPostponed
-        ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
-        : '';
+      : isRescheduled
+        ? `<span class="show-status-chip show-status-chip--rescheduled">🔄 已改期${(typeof isShowEnded === 'function' && isShowEnded(item)) ? ' · 已落幕' : ''}</span>`
+        : isPostponed
+          ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
+          : '';
     // 所属专题信息：优先展示数据里的专题名，回退到归一化后的专题键。
     const isFest = isFestivalShow(item);
     const seriesKey = resolveShowSeriesKey(item, true);
@@ -3172,7 +3202,7 @@ function renderArchiveTimeline() {
           <div class="archive-card-main flex items-center gap-3.5 min-w-0 w-full sm:w-auto sm:flex-1">
             <div class="w-16 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
               ${(() => { const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl; return ps ? `<img src="${ps}" alt="${safeTitle}" data-cap="${safeTitle} · 往日海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">ONER</div>`); })()}
-              ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : ''}
+              ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
             </div>
             <div class="min-w-0 flex-1 space-y-1 archive-strip-body">
               <div class="archive-title-row">
@@ -3187,6 +3217,7 @@ function renderArchiveTimeline() {
                 <div class="card-venue-meta-main">
                   <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</span>`
                     : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</button>`}</p>
+                  ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                   <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}</p>
                   ${archivePriceHtml}
                   ${archivePriceDesktopExtra}

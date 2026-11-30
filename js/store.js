@@ -1224,16 +1224,18 @@ function updateAiKeyStatusUI() {
 }
 // 演出全量数据（含 base64 海报）响应体较大，网络抖动时可能超时或被截断。
 // 失败时自动重试一次，避免偶发失败直接导致整页演出为空。
-// 演出状态：scheduled 正常举行 / canceled 已取消 / postponed 已延期；缺省一律视为正常
+// 演出状态：scheduled 正常举行 / canceled 已取消 / postponed 已延期 / rescheduled 已改期；缺省一律视为正常
 const SHOW_LIFECYCLE_STATUS = {
   SCHEDULED: 'scheduled',
   CANCELED: 'canceled',
-  POSTPONED: 'postponed'
+  POSTPONED: 'postponed',
+  RESCHEDULED: 'rescheduled'
 };
 
 function normalizeShowLifecycleStatus(value) {
   const v = String(value == null ? '' : value).trim().toLowerCase();
   if (v.includes('cancel') || v.includes('取消')) return SHOW_LIFECYCLE_STATUS.CANCELED;
+  if (v.includes('reschedul') || v.includes('改期') || v.includes('延期调整')) return SHOW_LIFECYCLE_STATUS.RESCHEDULED;
   if (v.includes('postpon') || v.includes('延期')) return SHOW_LIFECYCLE_STATUS.POSTPONED;
   return SHOW_LIFECYCLE_STATUS.SCHEDULED;
 }
@@ -1280,6 +1282,22 @@ function isShowCanceled(show) {
 function isShowPostponed(show) {
   return showLifecycleStatusOf(show) === SHOW_LIFECYCLE_STATUS.POSTPONED;
 }
+
+// 改期备注 / 原定日期：管理员可在编辑台录入，云端存于 status=rescheduled + platform.reschedule_note
+function getShowRescheduleNote(show) {
+  if (!show) return '';
+  const raw = show.rescheduleNote || show.reschedule_note || show.reschedule_history_note || '';
+  return String(raw).replace(/[<>]/g, '').trim();
+}
+
+function isShowRescheduled(show) {
+  if (!show) return false;
+  if (showLifecycleStatusOf(show) === SHOW_LIFECYCLE_STATUS.RESCHEDULED) return true;
+  const note = getShowRescheduleNote(show);
+  return Boolean(note && /原定|改期|延期调整/.test(note));
+}
+window.getShowRescheduleNote = getShowRescheduleNote;
+window.isShowRescheduled = isShowRescheduled;
 
 // 优先读取行级 status / ticket_status / tags，再回退到 platform 内的 meta.status
 function resolveRowLifecycleStatus(row, meta) {
@@ -1561,7 +1579,7 @@ function mergeTourStopRecords(records, forceIsArchive) {
       const status = typeof normalizeShowLifecycleStatus === 'function'
         ? normalizeShowLifecycleStatus(item.status)
         : String(item.status || '');
-      return status === 'scheduled' ? 3 : (status === 'postponed' ? 2 : 1);
+      return status === 'scheduled' ? 3 : (status === 'postponed' || status === 'rescheduled' ? 2 : 1);
     };
     const sorted = group.slice().sort((a, b) => {
       const ta = tourStopTimestampOf(a.item, a.isArchive);
@@ -1607,7 +1625,7 @@ function mergeTourStopRecords(records, forceIsArchive) {
     primary.rescheduleHistory = history;
     primary.rescheduleHistoryText = history.length
       ? history.map(h => `⏳ 延期变更：原定 ${h.from} → 改期至 ${h.to}`).join(' · ')
-      : (typeof normalizeShowLifecycleStatus === 'function' && normalizeShowLifecycleStatus(primary.status) === 'postponed'
+      : (typeof normalizeShowLifecycleStatus === 'function' && ['postponed', 'rescheduled'].includes(normalizeShowLifecycleStatus(primary.status))
         ? '⏳ 延期状态：新日期待公布'
         : '');
     primary.mergedRecords = sorted.map(entry => entry.item);
