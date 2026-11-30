@@ -8,6 +8,28 @@
     luck: '好运 +1',
     gacha: '欧气 +1'
   };
+
+  // ================= 🥚 连击彩蛋规则表（唯一维护入口，随时增删） =================
+  // count：连击次数（两次敲击间隔 ≤ MOKUGYO_COMBO_WINDOW 才计入连击）
+  // kind：combo = 常规连击节点；oner = ONER 专属纪念数字
+  // color：飘字与光效颜色（粉籍应援色）；label：弹窗内高光提示的短标题
+  const MOKUGYO_COMBO_WINDOW = 1200;
+  const MOKUGYO_EASTER_EGGS = [
+    // —— 常规连击节点 ——
+    { count: 10, text: '功德 +1 · 抢票必中', kind: 'combo', glow: 'silver' },
+    { count: 52, text: '连击 ×52 · 前排降临', kind: 'combo', glow: 'gold' },
+    { count: 99, text: '连击 ×99 · 欧气拉满', kind: 'combo', glow: 'gold' },
+    { count: 108, text: '功德圆满 ×108 · 场场有票', kind: 'combo', glow: 'gold' },
+    // —— ONER 专属纪念数字（成员生日 / 出道纪念） ——
+    { count: 414, text: '414 · 岳岳生日 · 紫色应援', kind: 'oner', color: '#9C73EF', label: '岳岳生日' },
+    { count: 709, text: '709 · 木子洋生日 · 玫红应援', kind: 'oner', color: '#F90092', label: '木子洋生日' },
+    { count: 818, text: '818 · 灵超生日 · 天蓝应援', kind: 'oner', color: '#32B5E1', label: '灵超生日' },
+    { count: 830, text: '830 · ONER 出道纪念 · 团红应援', kind: 'oner', color: '#DD0514', label: 'ONER 出道纪念' },
+    { count: 921, text: '921 · ONER 团魂纪念 · 团红应援', kind: 'oner', color: '#DD0514', label: 'ONER 团魂纪念' }
+  ];
+  window.MOKUGYO_EASTER_EGGS = MOKUGYO_EASTER_EGGS;
+  window.MOKUGYO_COMBO_WINDOW = MOKUGYO_COMBO_WINDOW;
+
   const state = {
     count: 0,
     theme: 'merit',
@@ -17,7 +39,9 @@
     isOpen: false,
     autoTimer: null,
     audioContext: null,
-    noiseBuffer: null
+    noiseBuffer: null,
+    combo: 0,
+    lastStrikeAt: 0
   };
   let keyHandler = null;
   let longPressTimer = null;
@@ -37,6 +61,7 @@
   const hideBtn = document.getElementById('woodfish-hide-btn');
   const fab = document.getElementById('woodfish-fab');
   const fabSettings = document.getElementById('woodfish-fab-settings');
+  const fabHide = document.getElementById('woodfish-fab-hide');
   const fabFloatLayer = document.getElementById('woodfish-fab-float-layer');
   const modal = document.getElementById('woodfish-modal');
   const hit = document.getElementById('woodfish-hit');
@@ -164,15 +189,57 @@
     knock.stop(now + 0.06);
   }
 
-  function spawnFloat(text, target, fromFab) {
+  function spawnFloat(text, target, fromFab, options) {
     if (!target) return;
+    const opts = options || {};
     const node = document.createElement('span');
-    node.className = fromFab ? 'woodfish-fab-float' : 'woodfish-float';
+    const classes = [fromFab ? 'woodfish-fab-float' : 'woodfish-float'];
+    if (opts.egg) classes.push('is-egg');
+    if (opts.glow) classes.push(`is-glow-${opts.glow}`);
+    node.className = classes.join(' ');
     node.textContent = text;
+    if (opts.color) {
+      node.style.color = opts.color;
+      node.style.setProperty('--woodfish-egg-glow', opts.color);
+    }
     if (!fromFab) node.style.left = `${38 + Math.random() * 24}%`;
     node.style.setProperty('--woodfish-drift', `${-18 + Math.random() * 36}px`);
     target.appendChild(node);
-    window.setTimeout(() => node.remove(), 1050);
+    window.setTimeout(() => node.remove(), opts.egg ? 1500 : 1050);
+  }
+
+  // 连击节点光效：在木鱼本体上打一圈对应颜色的微拟态光环
+  function playEggGlow(target, color) {
+    if (!target) return;
+    target.classList.remove('is-egg-glow');
+    void target.offsetWidth;
+    if (color) target.style.setProperty('--woodfish-egg-glow', color);
+    target.classList.add('is-egg-glow');
+    window.setTimeout(() => target.classList.remove('is-egg-glow'), 1000);
+  }
+
+  // 弹窗内的高光提示条（只在设置弹窗打开时出现）
+  function showEggToast(egg) {
+    if (!egg || !state.isOpen) return;
+    const dialog = modal.querySelector('.woodfish-dialog');
+    if (!dialog) return;
+    const node = document.createElement('div');
+    node.className = `woodfish-egg-toast${egg.kind === 'oner' ? ' is-oner' : ''}`;
+    if (egg.color) node.style.setProperty('--woodfish-egg-glow', egg.color);
+    node.textContent = egg.kind === 'oner' ? `✨ ${egg.label || 'ONER 纪念彩蛋'} · ${egg.count} 连击` : `✨ ${egg.text}`;
+    dialog.appendChild(node);
+    window.setTimeout(() => node.remove(), 2300);
+  }
+
+  function triggerEasterEgg(egg, fromFab) {
+    if (!egg) return;
+    const layer = fromFab ? fabFloatLayer : floatLayer;
+    spawnFloat(egg.text, layer, fromFab, { egg: true, glow: egg.glow, color: egg.color });
+    playEggGlow(fromFab ? fab : hit, egg.color || (egg.glow === 'gold' ? '#D4A017' : '#94A3B8'));
+    showEggToast(egg);
+    try {
+      if (navigator.vibrate) navigator.vibrate(egg.kind === 'oner' ? [18, 40, 18] : 22);
+    } catch (e) { /* 不支持震动则忽略 */ }
   }
 
   function playPressAnimation(node) {
@@ -183,20 +250,39 @@
     window.setTimeout(() => target.classList.remove('is-striking'), 180);
   }
 
+  function findEasterEgg(combo) {
+    if (!combo) return null;
+    return MOKUGYO_EASTER_EGGS.find(egg => Number(egg.count) === Number(combo)) || null;
+  }
+
   function strike(origin) {
     state.count += 1;
     writeStorage(STORAGE_COUNT, state.count);
     updateCount();
     const fromFab = origin === 'fab';
     playPressAnimation(fromFab ? fab : hit);
-    spawnFloat(currentFloatText(), fromFab ? fabFloatLayer : floatLayer, fromFab);
+    const isAuto = origin === 'auto';
+    const now = Date.now();
+    if (isAuto) {
+      // 自动连敲不计入连击，避免彩蛋被脚本刷屏
+      state.combo = 0;
+    } else {
+      state.combo = now - state.lastStrikeAt <= MOKUGYO_COMBO_WINDOW ? state.combo + 1 : 1;
+      state.lastStrikeAt = now;
+    }
+    const egg = isAuto ? null : findEasterEgg(state.combo);
+    if (egg) {
+      triggerEasterEgg(egg, fromFab);
+    } else {
+      spawnFloat(currentFloatText(), fromFab ? fabFloatLayer : floatLayer, fromFab);
+    }
     playKnock();
   }
 
   function startAuto() {
     stopAuto();
     if (!state.isOpen || !state.autoOn) return;
-    state.autoTimer = window.setInterval(strike, 420);
+    state.autoTimer = window.setInterval(() => strike('auto'), 420);
   }
 
   function stopAuto() {
@@ -421,6 +507,13 @@
   }
   if (hideBtn) {
     hideBtn.addEventListener('click', () => setHidden(true));
+  }
+  if (fabHide) {
+    fabHide.addEventListener('click', event => {
+      event.stopPropagation();
+      event.preventDefault();
+      setHidden(true);
+    });
   }
   if (restoreBtn) {
     restoreBtn.addEventListener('click', () => setHidden(false));
