@@ -212,9 +212,46 @@
       return '';
     };
     const visits = footprints.filter(fp => inRange(fpDate(fp), period));
-    const cities = [...new Set(visits.map(fp => String(fp.city || '').trim()).filter(Boolean))];
-    const distribution = { tour: 0, festival: 0, anniversary: 0, other: 0 };
+    // 票夹里「已观看」的票根：与足迹合并统计，按 showId（或 标题+日期）严格去重
+    const walletRecords = (() => {
+      try { return Array.isArray(window.getTicketWalletRecords ? window.getTicketWalletRecords() : null) ? window.getTicketWalletRecords() : []; } catch (e) { return []; }
+    })();
+    const dedupeKeyOf = (title, date, city, key) => {
+      const t = String(title || '').trim();
+      const d = String(date || '').slice(0, 10);
+      if (t && d) return `${t}|${d}`;
+      return String(key || '').trim() || `${city || ''}|${d}`;
+    };
+    const seenVisitKeys = new Set();
     visits.forEach(fp => {
+      const k = dedupeKeyOf(fp.title, fpDate(fp), fp.city, fp.showKey);
+      if (k) seenVisitKeys.add(k);
+    });
+    const cityFromText = text => {
+      const m = String(text || '').match(/(北京|上海|广州|深圳|成都|西安|杭州|南京|武汉|重庆|天津|长沙|苏州|郑州|青岛|沈阳|大连|厦门|福州|合肥|济南|昆明|宁波|无锡|东莞|佛山|哈尔滨|长春|石家庄|太原|南昌|贵阳|南宁|兰州|海口|三亚|呼和浩特|乌鲁木齐|拉萨|银川|西宁)/);
+      return m ? m[1] : '';
+    };
+    const walletWatchedVisits = walletRecords.filter(rec => {
+      const watchedFlag = typeof rec.watched === 'boolean' ? rec.watched : (String(rec.showDate || '') < new Date().toISOString().slice(0, 10));
+      if (!watchedFlag) return false;
+      return inRange(String(rec.showDate || '').slice(0, 10), period);
+    }).filter(rec => {
+      const k = dedupeKeyOf(rec.showTitle, rec.showDate, cityFromText(`${rec.showTitle || ''} ${rec.venue || ''}`), rec.showKey);
+      if (k && seenVisitKeys.has(k)) return false;
+      if (k) seenVisitKeys.add(k);
+      return true;
+    });
+    const allVisits = visits.concat(walletWatchedVisits.map(rec => ({
+      title: rec.showTitle || '',
+      showKey: rec.showKey || '',
+      date: String(rec.showDate || '').slice(0, 10),
+      city: cityFromText(`${rec.showTitle || ''} ${rec.venue || ''}`),
+      venue: rec.venue || '',
+      fromWallet: true
+    })));
+    const cities = [...new Set(allVisits.map(fp => String(fp.city || '').trim()).filter(Boolean))];
+    const distribution = { tour: 0, festival: 0, anniversary: 0, other: 0 };
+    allVisits.forEach(fp => {
       const text = [fp.title, fp.city, fp.venue].filter(Boolean).join(' ');
       const matched = shows.find(s => String(s.showKey || '') === String(fp.showKey || '') && fp.showKey
         || (String(s.city || '') === String(fp.city || '') && String(s.show_date || s.showDate || '').slice(0, 10) === String(fp.date || '')));
@@ -236,6 +273,8 @@
       expense += Number(entry.amount) || 0;
     });
     newCards.forEach(item => { expense += (Number(item.buyPrice) || 0) * (Number(item.acquiredQty || item.qty) || 0); });
+    // 同期「已观看」票根的票面价格计入「为爱发电」总花销
+    walletWatchedVisits.forEach(rec => { expense += Number(rec.price) || 0; });
 
     const watch = readJson(WATCH_KEY, {});
     const watched = Object.keys(watch).filter(id => inRange(Number(watch[id]), period)).length;
@@ -244,7 +283,7 @@
 
     let photos = 0;
     try { photos = Number(typeof window.getFootprintPhotoTotal === 'function' ? window.getFootprintPhotoTotal() : 0) || 0; } catch (e) { photos = 0; }
-    return { visits: visits.length, cities, distribution, cardCount, expense, watched, merit, photos };
+    return { visits: allVisits.length, cities, distribution, cardCount, expense, watched, merit, photos, walletVisits: walletWatchedVisits.length };
   }
 
   function titleFor(stats, type) {
@@ -765,9 +804,13 @@
     openPostcardMailbox();
   }
 
-  function openPostcardMailbox() {
+  async function openPostcardMailbox() {
     const modal = MODAL();
     if (!modal) return;
+    // 票夹数据存在 IndexedDB：打开明信片前先刷新一次，保证已观看票根被计入
+    try {
+      if (typeof window.refreshTicketWalletCache === 'function') await window.refreshTicketWalletCache();
+    } catch (e) { /* 读取失败不影响明信片 */ }
     modal.classList.remove('hidden');
     state.key = state.preview && state.tab !== 'future' ? previewPeriod(state.tab).key : '';
     renderMailbox();

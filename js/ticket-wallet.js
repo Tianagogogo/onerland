@@ -75,6 +75,9 @@
     });
   }
   window.getTicketWalletCount = () => (Array.isArray(cache) ? cache.length : 0);
+  // 供明信片等模块同步读取（数据在 IndexedDB，需先 await refreshTicketWalletCache）
+  window.getTicketWalletRecords = () => (Array.isArray(cache) ? cache.slice() : []);
+  window.refreshTicketWalletCache = () => loadAll().catch(() => []);
 
   function esc(text) {
     return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({
