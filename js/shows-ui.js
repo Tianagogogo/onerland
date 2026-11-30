@@ -3777,7 +3777,7 @@ function renderArchiveTimelineBody(box) {
             </div>
           </div>
         </div>
-        <div class="show-card-middle-full">
+        <div class="archive-card-full-row">
           ${archiveMetaRowHtml}
           ${archiveVenueActionsHtml}
           ${archiveSaleRoundsHtml}
@@ -3796,9 +3796,6 @@ function renderArchiveTimelineBody(box) {
     `;
   };
 
-  // 档案卡片结构已在模板里静态分为「上层双栏 + 中间通栏 + 底部按钮」，无需再搬运 DOM
-  function applyArchiveMobileLayout() { /* no-op：结构由 HTML 模板保证 */ }
-  window.applyArchiveMobileLayout = applyArchiveMobileLayout;
 
   // 单张卡片渲染异常时降级为精简卡，避免整段档案列表因一处报错而空白
   const html = showList.map((item, idx) => {
