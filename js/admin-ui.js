@@ -665,7 +665,7 @@ function resetAdminForm() {
   document.getElementById('adm-submit-btn').textContent = '☁️ 同步发布';
 }
 
-async function submitAdminQuickPost() {
+async function submitAdminQuickPostInner() {
   if (!canEditContent()) return alert('请先通过授权邮箱登录或管理员密码解锁。');
   // editingId 必须在函数级作用域内声明：之前写在 ticket 分支里，archive（音乐节时间表）保存时会抛
   // ReferenceError: Can't find variable: editingId
@@ -675,8 +675,8 @@ async function submitAdminQuickPost() {
     || (adminModal && adminModal.dataset ? adminModal.dataset.editingId : '')
     || ''
   ).trim();
-  const type = document.getElementById('adm-type').value;
-  const artist = document.getElementById('adm-artist').value;
+  const type = (document.getElementById('adm-type')?.value || 'ticket');
+  const artist = (document.getElementById('adm-artist')?.value || 'ONER');
   const titleInputEl = document.getElementById('adm-title');
   let titleOrPlat = String(titleInputEl ? titleInputEl.value : '').trim();
   const editingKind = AppState.editingKind || type;
@@ -687,6 +687,8 @@ async function submitAdminQuickPost() {
     titleOrPlat = originalEditTitle;
     if (titleInputEl) titleInputEl.value = originalEditTitle;
   }
+  const themeText = (document.getElementById('adm-theme')?.value || '').trim();
+  const cityText = (document.getElementById('adm-city')?.value || '').trim().replace(/\s+/g, '');
   // 海报识别失败时手动填「巡演主题 + 城市」：标题为空或只有城市时自动拼成「主题 · 城市站」
   const composeTourTitle = (theme, city, raw) => {
     const themeName = String(theme || '').trim();
@@ -701,11 +703,9 @@ async function submitAdminQuickPost() {
   titleOrPlat = composeTourTitle(themeText, cityText, titleOrPlat) || titleOrPlat;
   if (typeof dedupeShowTitle === 'function') titleOrPlat = dedupeShowTitle(titleOrPlat, themeText);
   if (titleInputEl && titleOrPlat) titleInputEl.value = titleOrPlat;
-  const themeText = (document.getElementById('adm-theme')?.value || '').trim();
-  const cityText = (document.getElementById('adm-city')?.value || '').trim().replace(/\s+/g, '');
-  const dateOrTime = document.getElementById('adm-date').value.trim();
-  const venueOrBody = document.getElementById('adm-body').value.trim();
-  const posterUrl = document.getElementById('adm-poster').value.trim();
+  const dateOrTime = (document.getElementById('adm-date')?.value || '').trim();
+  const venueOrBody = (document.getElementById('adm-body')?.value || '').trim();
+  const posterUrl = (document.getElementById('adm-poster')?.value || '').trim();
   const seatUrl = (document.getElementById('adm-seat')?.value || '').trim();
   const transportText = (document.getElementById('adm-transport')?.value || '').trim();
   const exitGuideText = (document.getElementById('adm-exit-guide')?.value || '').trim();
@@ -835,6 +835,37 @@ async function submitAdminQuickPost() {
     toastError(`操作失败：${e.message}`);
   }
 }
+
+// 前端必填校验：缺项时自动切到对应分类标签并提示
+function adminFormMissingField() {
+  const read = id => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  };
+  if (!read('adm-title')) return { tab: 'base', msg: '请先填写演出标题（基础与海报标签）' };
+  if (!read('adm-date')) return { tab: 'base', msg: '请先填写演出日期（基础与海报标签）' };
+  if (!read('adm-body')) return { tab: 'guide', msg: '请先填写场馆名称（参演与导览标签）' };
+  return null;
+}
+
+async function submitAdminQuickPost() {
+  try {
+    const missing = adminFormMissingField();
+    if (missing) {
+      setAdminFormTab(missing.tab);
+      if (typeof showToast === 'function') showToast('⚠️ ' + missing.msg);
+      else alert(missing.msg);
+      return;
+    }
+    await submitAdminQuickPostInner();
+  } catch (err) {
+    const msg = err && err.message ? err.message : '未知错误';
+    console.error('[管理演出保存失败]', err);
+    if (typeof showToast === 'function') showToast('⚠️ 保存失败：' + msg);
+    else alert('保存失败：' + msg);
+  }
+}
+window.submitAdminQuickPost = submitAdminQuickPost;
 
 function renderAdminTodoQueue() {
   const box = document.getElementById('admin-todo-queue');
