@@ -1311,8 +1311,33 @@ function chantSingerInnerHtml(line) {
   }).join('');
 }
 
+// 整行仅由成员名组成（支持 / 、 & + 分隔与末尾中英文冒号）时，渲染为应援色胶囊标签
+function chantPartsBadgeHtml(text) {
+  const raw = String(text || '').trim().replace(/\s*[:：]\s*$/, '').trim();
+  if (!raw) return '';
+  const pieces = raw.split(/\s*[/／、&＋+]\s*/).filter(Boolean);
+  if (!pieces.length) return '';
+  const parts = [];
+  for (const piece of pieces) {
+    const label = piece.replace(/^ONER\s*[·・\-]?\s*/i, '').trim();
+    const isGroup = /^(合|全员|ONER)$/i.test(label);
+    const type = isGroup ? 'group' : chantMemberTypeFor(label);
+    if (!type) return '';
+    parts.push({ name: piece.trim(), type });
+  }
+  return parts.map((part, idx) => {
+    const mark = idx ? (raw.match(/[/／、&＋+]/g) || [])[idx - 1] || '/' : '';
+    const sep = idx ? `<span class="chant-singer-sep">${travelEsc(mark)}</span>` : '';
+    return `${sep}<span class="chant-singer-tag ${chantSingerClass(part.type)}">${travelEsc(part.name)}</span>`;
+  }).join('');
+}
+
 function chantLineHtml(line) {
   const segs = Array.isArray(line.segments) ? line.segments : [{ text: chantLinePlain(line), chant: !!line.chant, type: line.chant ? 'chant' : 'normal' }];
+  if (!line.singer) {
+    const badge = chantPartsBadgeHtml(chantLinePlain({ segments: segs }));
+    if (badge) return `<p class="chant-singer">${badge}</p>`;
+  }
   const inner = chantSegmentsHtml(segs, !!line.chant);
   const singer = chantSingerTagHtml(line);
   const hasBody = segs.some(seg => String(seg && seg.text || '').trim());
