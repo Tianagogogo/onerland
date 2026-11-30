@@ -762,6 +762,7 @@ function renderFootprintMapAndList() {
                   </div>
                 </details>
               ` : ''}
+              <div class="fp-album-wall hidden" data-album-show="${escapeTicketHtml(f.showKey || `${f.date || ''}|${f.title || ''}`)}"></div>
             </div>
           `;
         }).join('')}
@@ -769,6 +770,10 @@ function renderFootprintMapAndList() {
       </div>
     </div>
   `;
+  // 相册墙：IndexedDB 异步读取后再填充（不阻塞列表渲染）
+  if (typeof hydrateFootprintAlbumWalls === 'function') {
+    setTimeout(() => { try { hydrateFootprintAlbumWalls(); } catch (e) { /* ignore */ } }, 0);
+  }
 }
 
 // 3. 纯前端 Canvas 纪念票根生成器（统一复古液态银白灰拟物质感，不取海报/属性色）

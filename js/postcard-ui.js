@@ -242,7 +242,9 @@
     let merit = 0;
     try { merit = Number.parseInt(localStorage.getItem(WOODFISH_KEY) || '0', 10) || 0; } catch (e) { /* ignore */ }
 
-    return { visits: visits.length, cities, distribution, cardCount, expense, watched, merit };
+    let photos = 0;
+    try { photos = Number(typeof window.getFootprintPhotoTotal === 'function' ? window.getFootprintPhotoTotal() : 0) || 0; } catch (e) { photos = 0; }
+    return { visits: visits.length, cities, distribution, cardCount, expense, watched, merit, photos };
   }
 
   function titleFor(stats, type) {
@@ -442,6 +444,7 @@
       <div><b>${stats.cardCount}</b><span>新增小卡</span></div>
       <div><b>${stats.watched}</b><span>物料观看</span></div>
       <div><b>${stats.merit}</b><span>累计功德</span></div>
+      <div><b>${Number(stats.photos) || 0}</b><span>现场照片</span></div>
       <div><b>${amount}</b><span>周期花销</span></div>
     </div>`;
   }
@@ -1028,6 +1031,7 @@
       ['🃏 新增小卡', String(stats.cardCount)],
       ['📺 物料观看', String(stats.watched)],
       ['🪵 累计功德', String(stats.merit)],
+      ['📷 现场照片', String(Number(stats.photos) || 0)],
       ['💰 周期花销', state.hideAmounts ? '••••' : money(stats.expense)]
     ];
     rows.forEach((row, i) => {
@@ -1174,6 +1178,13 @@
   }
 
   // 全局入口
+  // 相册照片数变化后，若明信片弹窗正开着就顺手刷新统计
+  function refreshPostcardIfOpen() {
+    const modal = MODAL();
+    if (!modal || modal.classList.contains('hidden')) return;
+    try { renderMailbox(); } catch (e) { /* ignore */ }
+  }
+  window.refreshPostcardIfOpen = refreshPostcardIfOpen;
   window.openPostcardMailbox = openPostcardMailbox;
   window.closePostcardModal = closePostcardModal;
   window.setPostcardTab = setPostcardTab;
