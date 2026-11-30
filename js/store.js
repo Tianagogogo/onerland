@@ -1540,6 +1540,7 @@ function buildTourStateFromRows(list) {
             showDate,
             showTime,
             status: resolveRowLifecycleStatus(row, meta),
+            rounds: Array.isArray(meta.rounds) ? meta.rounds : [],
             year: showDate.slice(0, 4) || '',
             subType: meta.subType === 'festival' || meta.category === 'festival' ? 'festival' : 'tour',
             category: meta.category === 'festival' || meta.subType === 'festival' ? 'festival' : 'tour',
@@ -2226,6 +2227,7 @@ function applyAdminShowRowPatch(id, patch) {
       const json = raw.startsWith('ARCHIVE:') ? raw.slice(8) : (raw.startsWith('META:') ? raw.slice(5) : raw);
       try { meta = JSON.parse(json); } catch (e) { meta = {}; }
       if (!meta || typeof meta !== 'object') meta = {};
+      if (Array.isArray(meta.rounds)) item.rounds = meta.rounds;
       if (typeof pickPosterUrl === 'function') item.posterUrl = pickPosterUrl(meta, { title: patch.title || '', platform: raw });
       item.originalPosterUrl = meta.original_poster_url || meta.originalPosterUrl || '';
       item.rescheduleNote = meta.reschedule_note || meta.rescheduleNote || '';

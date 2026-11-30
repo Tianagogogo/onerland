@@ -366,7 +366,9 @@ function normalizeSaleRoundStatus(raw) {
   const value = String(raw || '').trim().toLowerCase();
   if (['soldout', 'sold_out', 'sold-out', 'sold', '已售罄'].includes(value)) return 'soldout';
   if (['pending', 'tba', 'tbd', '待官宣', '未官宣'].includes(value)) return 'pending';
-  if (['upcoming', 'not_started', '未开票', '待开票'].includes(value)) return 'upcoming';
+  if (['open', 'opened', 'onsale', '已开票', '已开售'].includes(value)) return 'open';
+  if (['waiting', '待开票', '待售'].includes(value)) return 'waiting';
+  if (['upcoming', 'not_started', '未开票'].includes(value)) return 'upcoming';
   return '';
 }
 
@@ -376,14 +378,69 @@ function saleRoundDisplayName(round, index) {
   return SALE_ROUND_NAMES[index] || name || '开票';
 }
 
+// 场次标签：优先读 show_tag，兼容历史数据里「大麦 · 第1场 12-28」的写法
+function saleRoundShowTag(round) {
+  const raw = String(round && (round.show_tag || round.showTag) || '').trim();
+  const m = raw.match(/^第\s*(\d+)\s*场/);
+  if (m) return Number(m[1]) >= 2 ? '第2场' : '第1场';
+  const platform = String(round && round.platform || '');
+  const pm = platform.match(/(?:·\s*)?第\s*(\d+)\s*场(?:\s*\d{2}-\d{2})?\s*$/);
+  if (pm) return Number(pm[1]) >= 2 ? '第2场' : '第1场';
+  return '';
+}
+
+function saleRoundPlatformText(round) {
+  return String(round && round.platform || '').replace(/\s*·?\s*第\s*\d+\s*场(?:\s*\d{2}-\d{2})?\s*$/, '').trim();
+}
+
 function getSaleRoundView(round, nextRound, now) {
   const status = normalizeSaleRoundStatus(round && round.status);
   if (status === 'soldout') return { label: '已售罄', tone: 'soldout', active: false };
   if (status === 'pending') return { label: '待官宣', tone: 'pending', active: false };
-  if (isNaN(round && round.ts)) return { label: '待官宣', tone: 'pending', active: false };
-  if (round.ts <= now) return { label: '已开票', tone: 'past', active: false };
-  if (nextRound && nextRound.index === round.index) return { label: '倒计时中', tone: 'active', active: true };
-  return { label: '未开票', tone: 'upcoming', active: false };
+  if (status === 'open') return { label: '已开票', tone: 'past', active: false };
+  const hasTs = !isNaN(round && round.ts);
+  if (hasTs && round.ts <= now) return { label: '已开票', tone: 'past', active: false };
+  if (hasTs && nextRound && nextRound.index === round.index) return { label: '倒计时中', tone: 'active', active: true };
+  if (!hasTs) return status === 'waiting'
+    ? { label: '待开票', tone: 'upcoming', active: false }
+    : { label: '待官宣', tone: 'pending', active: false };
+  return { label: status === 'waiting' ? '待开票' : '未开票', tone: 'upcoming', active: false };
+}
+
+// 同轮次（同名）多场并列展示；单场多轮只展开优先的那一轮，其余折叠
+function groupSaleRoundRows(entries, now = Date.now()) {
+  const groups = [];
+  (Array.isArray(entries) ? entries : []).forEach(entry => {
+    const key = String(entry && entry.key || '开票');
+    let group = groups.find(item => item.key === key);
+    if (!group) {
+      group = { key, items: [] };
+      groups.push(group);
+    }
+    group.items.push(entry);
+  });
+  const total = entries.length;
+  if (groups.length <= 1) {
+    return { primaryHtml: entries.map(entry => entry.html).join(''), extraHtml: '', total, split: false };
+  }
+  let primary = groups.find(group => group.items.some(item => item.active));
+  if (!primary) {
+    let best = null;
+    let bestTs = Infinity;
+    groups.forEach(group => group.items.forEach(item => {
+      const ts = Number(item.ts);
+      if (!isNaN(ts) && ts > now && ts < bestTs) { bestTs = ts; best = group; }
+    }));
+    primary = best || groups[0];
+  }
+  return {
+    primaryHtml: primary.items.map(item => item.html).join(''),
+    extraHtml: groups.filter(group => group !== primary)
+      .map(group => group.items.map(item => item.html).join(''))
+      .join(''),
+    total,
+    split: true
+  };
 }
 
 function getEventStatus(item, now = Date.now()) {
@@ -396,9 +453,9 @@ function getEventStatus(item, now = Date.now()) {
     displayName: saleRoundDisplayName(round, index)
   }));
 
-  // 只保留合法且晚于当前时间、且未售罄 / 未待官宣的开票轮次
+  // 只保留合法且晚于当前时间、且未售罄 / 未待官宣 / 未标记已开票的开票轮次
   const futureRounds = allRounds
-    .filter(r => !isNaN(r.ts) && r.ts > now && r.status !== 'soldout' && r.status !== 'pending')
+    .filter(r => !isNaN(r.ts) && r.ts > now && r.status !== 'soldout' && r.status !== 'pending' && r.status !== 'open')
     .sort((a, b) => a.ts - b.ts);
 
   // 最近一次已发生的开票时间（用于判断"是否已开票"）
@@ -2884,12 +2941,14 @@ function renderTourCards() {
     const saleRoundRowList = allSaleRounds.map(r => {
       const view = getSaleRoundView(r, st.nextRound, now);
       const whenText = r.sale_time ? String(r.sale_time) : '时间待官宣';
-      const platformText = String(r.platform || '大麦');
+      const platformText = saleRoundPlatformText(r) || '大麦';
+      const showTag = saleRoundShowTag(r);
       const canCalendar = view.active && !isNaN(r.ts);
       return `
         <div class="countdown-round sale-round-row${view.active ? ' is-active' : ''}">
           <div class="sale-round-main">
             <span class="sale-round-name">${attrEsc(r.displayName)}</span>
+            ${showTag ? `<span class="sale-round-tag">${attrEsc(showTag)}</span>` : ''}
             <span class="sale-round-time">${attrEsc(whenText)}</span>
             <span class="sale-round-platform">${attrEsc(platformText)}</span>
           </div>
@@ -2905,15 +2964,16 @@ function renderTourCards() {
       : st.status === SHOW_STATUS.WAITING_SHOW
         ? `<div class="sale-round-footer">🎫 已开票 · 距开演还有 <strong class="countdown-value font-mono">${daysToShow === null ? '待定' : daysToShow}</strong> 天</div>`
         : '';
-    let saleRoundRowsHtml = saleRoundRowList.join('');
-    if (saleRoundRowList.length > 1) {
-      const activeIdx = allSaleRounds.findIndex(r => getSaleRoundView(r, st.nextRound, now).active);
-      const primaryIdx = activeIdx >= 0 ? activeIdx : 0;
-      const rows = saleRoundRowList.map((html, i) => ({ html, i, active: i === primaryIdx }));
-      const total = saleRoundRowList.length;
-      saleRoundRowsHtml = rows.filter(row => row.active).map(row => row.html).join('')
-        + `<div class="sale-rounds-more">${rows.filter(row => !row.active).map(row => row.html).join('')}</div>`
-        + `<button type="button" class="sale-rounds-toggle" aria-expanded="false" data-total="${total}" onclick="event.stopPropagation(); toggleSaleRoundsPanel(this)">展开全部 ${total} 轮 ▾</button>`;
+    const saleRowsGrouped = groupSaleRoundRows(allSaleRounds.map((r, i) => ({
+      html: saleRoundRowList[i],
+      key: r.displayName || '开票',
+      ts: r.ts,
+      active: getSaleRoundView(r, st.nextRound, now).active
+    })), now);
+    let saleRoundRowsHtml = saleRowsGrouped.primaryHtml;
+    if (saleRowsGrouped.split) {
+      saleRoundRowsHtml += `<div class="sale-rounds-more">${saleRowsGrouped.extraHtml}</div>`
+        + `<button type="button" class="sale-rounds-toggle" aria-expanded="false" data-total="${saleRowsGrouped.total}" onclick="event.stopPropagation(); toggleSaleRoundsPanel(this)">展开全部 ${saleRowsGrouped.total} 轮 ▾</button>`;
     }
     const saleRoundsPanelHtml = allSaleRounds.length
       ? `<div class="countdown-glass sale-rounds-panel p-2 space-y-1">${saleRoundRowsHtml}${saleRoundsFooter}</div>`
@@ -3478,23 +3538,19 @@ function renderArchiveTimelineBody(box) {
     const archiveCanEdit = canEditContent();
     const archiveEditTopHtml = archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn card-head-edit--desktop">✏️ 编辑</button>` : '';
     const archiveMetaRowHtml = archiveShowtimePillHtml ? `<div class="showtime-meta-row">${archiveShowtimePillHtml}</div>` : '';
-    // 多轮开票明细：保留真实轮次名（两场连开同为预售时都显示「预售」+场次标签），默认只显示最优先的 1~2 条
+    // 多轮开票明细：保留真实轮次名（两场连开同为预售时都显示「预售」+场次标签）
     const archiveRoundsRaw = Array.isArray(item.rounds) ? item.rounds.filter(Boolean) : [];
-    const archiveRoundList = archiveRoundsRaw.map((round, i) => {
-      const rawPlatform = String(round.platform || '').trim();
-      const tagMatch = rawPlatform.match(/^(.*?)(?:\\s*·\\s*)?(第\\s*\\d\\s*场\\s*\\d{2}-\\d{2})\\s*$/);
-      return {
-        ...round,
-        index: i,
-        ts: parseLocalTime(round.sale_time),
-        status: normalizeSaleRoundStatus(round.status),
-        roundLabel: saleRoundDisplayName(round, i),
-        platformText: tagMatch ? tagMatch[1].trim() : rawPlatform.replace(/\\s*·\\s*第\\s*\\d\\s*场.*$/, '').trim(),
-        showTag: tagMatch ? tagMatch[2] : String(round.show_tag || round.showTag || '').trim()
-      };
-    });
+    const archiveRoundList = archiveRoundsRaw.map((round, i) => ({
+      ...round,
+      index: i,
+      ts: parseLocalTime(round.sale_time),
+      status: normalizeSaleRoundStatus(round.status),
+      roundLabel: saleRoundDisplayName(round, i),
+      platformText: saleRoundPlatformText(round),
+      showTag: saleRoundShowTag(round)
+    }));
     const archiveNextRound = archiveRoundList
-      .filter(r => !isNaN(r.ts) && r.ts > Date.now() && r.status !== 'soldout' && r.status !== 'pending')
+      .filter(r => !isNaN(r.ts) && r.ts > Date.now() && r.status !== 'soldout' && r.status !== 'pending' && r.status !== 'open')
       .sort((a, b) => a.ts - b.ts)[0] || null;
     const archiveRoundRows = archiveRoundList.map(r => {
       const view = getSaleRoundView(r, archiveNextRound, Date.now());
@@ -3511,32 +3567,19 @@ function renderArchiveTimelineBody(box) {
     });
     let archiveSaleRoundsHtml = '';
     if (archiveRoundRows.length) {
-      const groups = new Map();
-      archiveRoundList.forEach((r, i) => {
-        const key = r.showTag || '__single__';
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(i);
-      });
-      const pickOf = indexes => {
-        const entries = indexes.map(i => ({ i, r: archiveRoundList[i] })).filter(entry => entry.r);
-        const active = entries.find(entry => getSaleRoundView(entry.r, archiveNextRound, Date.now()).active);
-        if (active) return active.i;
-        const timed = entries.filter(entry => !isNaN(entry.r.ts)).sort((a, b) => b.r.ts - a.r.ts);
-        return timed.length ? timed[0].i : entries[0].i;
-      };
-      const primaryIdx = [...groups.values()].slice(0, 2).map(pickOf);
-      const primaryRows = primaryIdx.map(i => archiveRoundRows[i]);
-      const extraRows = archiveRoundRows.filter((_, i) => !primaryIdx.includes(i));
-      if (!extraRows.length) {
-        archiveSaleRoundsHtml = `<div class="archive-sale-rounds">${primaryRows.join('')}</div>`;
-      } else {
-        const total = archiveRoundRows.length;
-        archiveSaleRoundsHtml = `<div class="archive-sale-rounds">
-          ${primaryRows.join('')}
-          <div class="archive-sale-more">${extraRows.join('')}</div>
-          <button type="button" class="archive-sale-toggle" aria-expanded="false" data-total="${total}" onclick="event.stopPropagation(); toggleArchiveSaleRounds(this)">展开全部 ${total} 条 ▾</button>
-        </div>`;
-      }
+      const grouped = groupSaleRoundRows(archiveRoundList.map((r, i) => ({
+        html: archiveRoundRows[i],
+        key: r.roundLabel,
+        ts: r.ts,
+        active: getSaleRoundView(r, archiveNextRound, Date.now()).active
+      })));
+      archiveSaleRoundsHtml = grouped.split
+        ? `<div class="archive-sale-rounds">
+          ${grouped.primaryHtml}
+          <div class="archive-sale-more">${grouped.extraHtml}</div>
+          <button type="button" class="archive-sale-toggle" aria-expanded="false" data-total="${grouped.total}" onclick="event.stopPropagation(); toggleArchiveSaleRounds(this)">展开全部 ${grouped.total} 条 ▾</button>
+        </div>`
+        : `<div class="archive-sale-rounds">${grouped.primaryHtml}</div>`;
     }
     const archiveTopTagsHtml = (lifecycleChip || planChipHtml || footprintChipHtml) ? `<div class="tour-top-tags">${lifecycleChip}${planChipHtml}${footprintChipHtml}</div>` : '';
     const archivePosterHistoryHtml = typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle) : '';

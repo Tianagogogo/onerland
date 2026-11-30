@@ -485,16 +485,7 @@ function startEditShow(kind, cloudId, fallback) {
   }
   document.getElementById('adm-url').value = (item.url && item.url !== '#') ? item.url : ((item.source_url && item.source_url !== '#') ? item.source_url : '');
   const adminRounds = Array.isArray(item.rounds) ? item.rounds : [];
-  const hasNamedRounds = adminRounds.some(r => ['预售', '一开', '二开', '三开'].includes(String(r && r.round_name || '').trim()));
-  const presaleRound = adminRounds.find(r => String(r && r.round_name || '').trim() === '预售') || {};
-  setAdminSaleRoundInputs('adm-presale', presaleRound);
-  [1, 2, 3].forEach(slot => {
-    const roundName = ['一开', '二开', '三开'][slot - 1];
-    const round = adminRounds.find(r => String(r && r.round_name || '').trim() === roundName)
-      || (hasNamedRounds ? null : adminRounds[slot - 1])
-      || {};
-    setAdminSaleRoundInputs(`adm-sale-${slot}`, round);
-  });
+  setAdminSaleRoundRows(adminRounds);
 
   const posterPrev = document.getElementById('adm-poster-preview');
   if (posterPrev) {
@@ -525,47 +516,134 @@ function startEditShow(kind, cloudId, fallback) {
   renderAdminMergedTourSiblings(item, editKind);
 }
 
+const ADMIN_SALE_ROUND_TYPES = ['预售', '一开', '二开', '三开'];
+const ADMIN_SALE_SHOW_TAGS = ['通用', '第1场', '第2场'];
+const ADMIN_SALE_STATUS_OPTIONS = [
+  { value: 'upcoming', label: '未开票' },
+  { value: 'waiting', label: '待开票' },
+  { value: 'open', label: '已开票' },
+  { value: 'soldout', label: '已售罄' },
+  { value: 'pending', label: '待官宣' }
+];
+
 function normalizeAdminSaleRoundStatus(raw) {
   const value = String(raw || '').trim().toLowerCase();
   if (['soldout', 'sold_out', 'sold-out', 'sold', '已售罄'].includes(value)) return 'soldout';
   if (['pending', 'tba', 'tbd', '待官宣', '未官宣'].includes(value)) return 'pending';
+  if (['open', 'opened', 'onsale', '已开票', '已开售'].includes(value)) return 'open';
+  if (['waiting', '待开票', '待售'].includes(value)) return 'waiting';
   return 'upcoming';
 }
 
-function setAdminSaleRoundInputs(prefix, round) {
-  const timeEl = document.getElementById(`${prefix}-time`);
-  const statusEl = document.getElementById(`${prefix}-status`);
-  const platEl = document.getElementById(`${prefix}-plat`);
-  if (timeEl) timeEl.value = String(round && round.sale_time || '').replace(' ', 'T').slice(0, 16);
-  if (statusEl) statusEl.value = normalizeAdminSaleRoundStatus(round && round.status);
-  if (platEl) platEl.value = round && round.platform || '';
+function adminSaleEsc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch] || ch));
+}
+
+// 兼容历史数据：平台字段里曾拼「大麦 · 第1场 12-28」，读取时拆回场次标签
+function adminSaleRoundTagOf(raw) {
+  const m = String(raw || '').trim().match(/^第\s*(\d+)\s*场/);
+  if (!m) return '';
+  return Number(m[1]) >= 2 ? '第2场' : '第1场';
+}
+
+function splitAdminSaleRoundPlatform(raw) {
+  const text = String(raw || '').trim();
+  const m = text.match(/^(.*?)(?:\s*·\s*)?(第\s*\d+\s*场(?:\s*\d{2}-\d{2})?)\s*$/);
+  if (!m) return { platform: text, tag: '' };
+  return { platform: m[1].trim(), tag: adminSaleRoundTagOf(m[2]) };
+}
+
+function adminSaleRoundRowHtml(round) {
+  const data = round || {};
+  const typeRaw = String(data.round_name || '').trim();
+  const type = ADMIN_SALE_ROUND_TYPES.includes(typeRaw) ? typeRaw : '预售';
+  const tag = adminSaleRoundTagOf(data.show_tag || data.showTag || '') || '通用';
+  const time = String(data.sale_time || '').replace(' ', 'T').slice(0, 16);
+  const status = normalizeAdminSaleRoundStatus(data.status);
+  const platform = String(data.platform || '');
+  const typeOpts = ADMIN_SALE_ROUND_TYPES.map(name => `<option value="${name}"${name === type ? ' selected' : ''}>${name}</option>`).join('');
+  const tagOpts = ADMIN_SALE_SHOW_TAGS.map(name => `<option value="${name}"${name === tag ? ' selected' : ''}>${name}</option>`).join('');
+  const statusOpts = ADMIN_SALE_STATUS_OPTIONS.map(item => `<option value="${item.value}"${item.value === status ? ' selected' : ''}>${item.label}</option>`).join('');
+  return `<div class="adm-sale-round-row" data-sale-round-row>
+    <select data-sale-role="type" title="轮次类型" class="adm-sale-round-select">${typeOpts}</select>
+    <select data-sale-role="tag" title="场次标签" class="adm-sale-round-select adm-sale-round-tag-select">${tagOpts}</select>
+    <input type="datetime-local" data-sale-role="time" title="开票时间" class="adm-sale-round-time" value="${adminSaleEsc(time)}" />
+    <select data-sale-role="status" title="开票状态" class="adm-sale-round-select adm-sale-round-status-select">${statusOpts}</select>
+    <input type="text" data-sale-role="platform" title="开票平台" placeholder="平台" class="adm-sale-round-plat" value="${adminSaleEsc(platform)}" />
+    <button type="button" class="adm-sale-round-del" title="删除该轮次" aria-label="删除该轮次" onclick="event.stopPropagation(); removeAdminSaleRoundRow(this)">✕</button>
+  </div>`;
+}
+
+// 把动态列表渲染为若干行；空数据时保留 1 行空白供填写
+function setAdminSaleRoundRows(rounds) {
+  const box = document.getElementById('adm-sale-round-list');
+  if (!box) return;
+  const list = (Array.isArray(rounds) ? rounds : []).filter(Boolean).map(round => {
+    const legacy = splitAdminSaleRoundPlatform(round.platform);
+    return {
+      ...round,
+      show_tag: String(round.show_tag || round.showTag || '').trim() || legacy.tag,
+      platform: legacy.platform
+    };
+  });
+  box.innerHTML = list.length ? list.map(adminSaleRoundRowHtml).join('') : adminSaleRoundRowHtml({});
+}
+
+function addAdminSaleRoundRow(round) {
+  const box = document.getElementById('adm-sale-round-list');
+  if (!box) return;
+  box.insertAdjacentHTML('beforeend', adminSaleRoundRowHtml(round || {}));
+  const row = box.lastElementChild;
+  if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+}
+
+function removeAdminSaleRoundRow(btn) {
+  const row = btn && btn.closest ? btn.closest('[data-sale-round-row]') : null;
+  if (!row) return;
+  const box = row.parentElement;
+  row.remove();
+  if (box && !box.querySelector('[data-sale-round-row]')) addAdminSaleRoundRow({});
 }
 
 function readAdminSaleRounds() {
-  const defs = [
-    { name: '预售', timeId: 'adm-presale-time', statusId: 'adm-presale-status', platId: 'adm-presale-plat' },
-    ...[1, 2, 3].map(slot => ({
-      name: ['一开', '二开', '三开'][slot - 1],
-      timeId: `adm-sale-time-${slot}`,
-      statusId: `adm-sale-status-${slot}`,
-      platId: `adm-sale-plat-${slot}`
-    }))
-  ];
-  return defs.map(def => {
-    const timeEl = document.getElementById(def.timeId);
-    const statusEl = document.getElementById(def.statusId);
-    const platEl = document.getElementById(def.platId);
-    const rawTime = String(timeEl ? timeEl.value : '').trim();
-    const status = normalizeAdminSaleRoundStatus(statusEl ? statusEl.value : 'upcoming');
-    const platform = String(platEl ? platEl.value : '').trim();
-    if (!rawTime && status === 'upcoming' && !platform) return null;
+  const box = document.getElementById('adm-sale-round-list');
+  if (!box) return [];
+  const read = (row, role) => {
+    const el = row.querySelector(`[data-sale-role="${role}"]`);
+    return el ? String(el.value || '').trim() : '';
+  };
+  return Array.from(box.querySelectorAll('[data-sale-round-row]')).map(row => {
+    const type = ADMIN_SALE_ROUND_TYPES.includes(read(row, 'type')) ? read(row, 'type') : '预售';
+    const rawTag = read(row, 'tag');
+    const showTag = rawTag && rawTag !== '通用' ? rawTag : '';
+    const rawTime = read(row, 'time');
+    const status = normalizeAdminSaleRoundStatus(read(row, 'status'));
+    const platform = read(row, 'platform');
+    if (!rawTime && status === 'upcoming' && !platform && !showTag) return null;
     return {
-      round_name: def.name,
+      round_name: type,
+      show_tag: showTag,
       sale_time: rawTime ? rawTime.replace('T', ' ') : '',
       platform: platform || '大麦',
       status
     };
   }).filter(Boolean);
+}
+
+window.addAdminSaleRoundRow = addAdminSaleRoundRow;
+window.removeAdminSaleRoundRow = removeAdminSaleRoundRow;
+
+// 首次进入管理台时，动态开票列表至少保留 1 行空白可填
+function initAdminSaleRoundRows() {
+  const box = document.getElementById('adm-sale-round-list');
+  if (box && !box.querySelector('[data-sale-round-row]')) setAdminSaleRoundRows([]);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initAdminSaleRoundRows);
+} else {
+  initAdminSaleRoundRows();
 }
 
 function adminCategoryForShow(item) {
@@ -638,14 +716,11 @@ function resetAdminForm() {
   adminScheduleImgs = [];
   renderAdminScheduleThumbs();
   resetAdminPosterBatchUI(true);
-  ['adm-title', 'adm-theme', 'adm-city', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-presale-time', 'adm-presale-plat', 'adm-sale-time-1', 'adm-sale-time-2', 'adm-sale-time-3', 'adm-sale-plat-1', 'adm-sale-plat-2', 'adm-sale-plat-3', 'adm-reschedule-note', 'adm-original-poster', 'adm-prices'].forEach(id => {
+  ['adm-title', 'adm-theme', 'adm-city', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-reschedule-note', 'adm-original-poster', 'adm-prices'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  ['adm-presale-status', 'adm-sale-status-1', 'adm-sale-status-2', 'adm-sale-status-3'].forEach(id => {
-    const statusEl = document.getElementById(id);
-    if (statusEl) statusEl.value = 'upcoming';
-  });
+  setAdminSaleRoundRows([]);
   const admTitleEl = document.getElementById('adm-title');
   if (admTitleEl && admTitleEl.dataset) {
     delete admTitleEl.dataset.originalTitle;
@@ -786,6 +861,7 @@ async function submitAdminQuickPostInner() {
           subType: isFest ? 'festival' : 'tour',
           category: showCategory,
           status: showStatus,
+          rounds: saleRounds,
           venue: venueOrBody || '演出现场',
           posterUrl,
           original_poster_url: originalPosterUrl,
@@ -2023,13 +2099,10 @@ function saleAnnounceParseTime(seg, baseYear) {
 }
 
 const SALE_ROUND_SLOT_DEFS = [
-  { slot: 0, name: '预售', timeId: 'adm-presale-time', statusId: 'adm-presale-status', platId: 'adm-presale-plat' },
+  { slot: 0, name: '预售' },
   ...[1, 2, 3].map(slot => ({
     slot,
-    name: ['一开', '二开', '三开'][slot - 1],
-    timeId: `adm-sale-time-${slot}`,
-    statusId: `adm-sale-status-${slot}`,
-    platId: `adm-sale-plat-${slot}`
+    name: ['一开', '二开', '三开'][slot - 1]
   }))
 ];
 
@@ -2243,13 +2316,14 @@ function saleAnnounceBuildFills(raw) {
     const ordered = [];
     groups.forEach(group => {
       [0, 1, 2, 3].forEach(slot => {
-        if (group.rounds[slot]) ordered.push({ data: group.rounds[slot], group });
+        if (group.rounds[slot]) ordered.push({ data: group.rounds[slot], group, roundSlot: slot });
       });
     });
     ordered.sort((a, b) => (a.data.time < b.data.time ? -1 : (a.data.time > b.data.time ? 1 : 0)));
-    const fills = ordered.slice(0, 4).map((entry, idx) => ({
-      slot: idx,
-      roundName: SALE_ROUND_SLOT_DEFS[idx].name,
+    // 轮次名跟随真实轮次（两场同为预售 → 两行都叫「预售」，不再被挤成「一开」）
+    const fills = ordered.slice(0, 8).map(entry => ({
+      slot: entry.roundSlot,
+      roundName: SALE_ROUND_SLOT_DEFS[entry.roundSlot].name,
       data: entry.data,
       showLabel: entry.group.label,
       groupIndex: entry.group.index
@@ -2284,7 +2358,7 @@ function saleAnnounceBuildFills(raw) {
   groups.forEach(group => {
     [0, 1, 2, 3].forEach(slot => {
       const data = group.rounds[slot];
-      if (data) ordered.push({ data, group });
+      if (data) ordered.push({ data, group, roundSlot: slot });
     });
   });
   ordered.sort((a, b) => {
@@ -2293,35 +2367,41 @@ function saleAnnounceBuildFills(raw) {
     if (b.data.time) return 1;
     return a.group.index - b.group.index;
   });
-  ordered.slice(0, 4).forEach((entry, idx) => {
-    const def = SALE_ROUND_SLOT_DEFS[idx];
+  ordered.slice(0, 8).forEach(entry => {
+    const def = SALE_ROUND_SLOT_DEFS[entry.roundSlot];
     fills.push({ slot: def.slot, roundName: def.name, data: entry.data, showLabel: entry.group.label, groupIndex: entry.group.index });
   });
   return { multi: true, groups, fills };
 }
 
 function saleAnnounceShowTag(label, groupIndex) {
-  const name = `第${groupIndex + 1}场`;
-  return label ? `${name} ${label}` : name;
+  return Number(groupIndex) >= 1 ? '第2场' : '第1场';
 }
 
+// 识别结果 → 动态开票列表（有具体时间的默认「待开票」；待官宣 / 已售罄保留原状态）
 function fillSaleRoundInputs(fills) {
+  const rows = [];
   const hits = [];
-  fills.forEach(fill => {
-    const def = SALE_ROUND_SLOT_DEFS[fill.slot];
-    if (!def) return;
-    const timeEl = document.getElementById(def.timeId);
-    const statusEl = document.getElementById(def.statusId);
-    const platEl = document.getElementById(def.platId);
-    if (timeEl && fill.data.time) timeEl.value = fill.data.time;
-    if (statusEl) statusEl.value = fill.data.status;
-    if (platEl) {
-      const base = fill.data.platform || '';
-      if (fill.showTag) platEl.value = base ? `${base} · ${fill.showTag}` : fill.showTag;
-      else platEl.value = base;
-    }
-    hits.push(fill.data.time ? `${def.name} ${fill.data.time.replace('T', ' ')}` : def.name);
+  (Array.isArray(fills) ? fills : []).forEach(fill => {
+    const data = fill.data || {};
+    const time = String(data.time || '').replace('T', ' ').trim();
+    const rawStatus = normalizeAdminSaleRoundStatus(data.status);
+    const status = ['pending', 'soldout', 'open'].includes(rawStatus)
+      ? rawStatus
+      : (time ? 'waiting' : rawStatus);
+    const showTag = adminSaleRoundTagOf(fill.showTag || '');
+    const roundName = fill.roundName || '预售';
+    rows.push({
+      round_name: roundName,
+      show_tag: showTag,
+      sale_time: time,
+      platform: String(data.platform || ''),
+      status
+    });
+    const tagText = showTag ? ` · ${showTag}` : '';
+    hits.push(time ? `${roundName}${tagText} ${time.slice(5, 16)}` : `${roundName}${tagText}`);
   });
+  if (rows.length) setAdminSaleRoundRows(rows);
   return hits;
 }
 
@@ -2391,43 +2471,40 @@ function applySaleAnnouncement(showIndex) {
     if (typeof showToast === 'function') showToast('⚠️ 解析出错，请手动填写开票时间');
     return;
   }
-  let fills = plan.fills;
-
-  if (plan.multi && plan.pairs && Number.isInteger(showIndex) && plan.groups[showIndex]) {
-    const group = plan.groups[showIndex];
-    const presale = group.rounds[0] || group.rounds[1] || group.rounds[2] || group.rounds[3];
-    fills = presale ? [{ slot: 0, data: presale }] : [];
-    const name = group.labelText ? `${group.labelText}场` : `第${showIndex + 1}场`;
-    const hitsText = presale ? `已填入 ${name}：预售 ${presale.time.replace('T', ' ')}${presale.platform ? ' · ' + presale.platform : ''}` : '';
-    try { applySaleAnnouncementDates(plan, showIndex); } catch (e) { /* ignore */ }
-    if (hint) hint.textContent = hitsText || '该场未解析到开票时间';
-    if (hitsText && typeof showToast === 'function') showToast(`✅ ${hitsText}`);
-    refreshSaleAnnouncementShows();
-    return;
-  }
-  if (plan.multi && Number.isInteger(showIndex) && plan.groups[showIndex]) {
-    const group = plan.groups[showIndex];
-    const tag = saleAnnounceShowTag(group.label, showIndex);
-    fills = [];
-    let targetSlot = showIndex * 2;
-    [0, 1, 2, 3].forEach(slot => {
-      const data = group.rounds[slot];
-      if (!data) return;
-      while (targetSlot < 4 && fills.some(item => item.slot === targetSlot)) targetSlot += 1;
-      if (targetSlot >= 4) return;
-      fills.push({ slot: targetSlot, data, showTag: tag });
-      targetSlot += 1;
+  // 指定场次 → 只回填该场；未指定 → 连开两场一起回填（同轮次保留同一轮次名）
+  const targetIndex = Number.isInteger(showIndex) && plan.groups && plan.groups[showIndex] ? showIndex : null;
+  const fills = [];
+  if (plan.multi) {
+    const picked = targetIndex === null
+      ? plan.groups.map((group, index) => ({ group, index }))
+      : [{ group: plan.groups[targetIndex], index: targetIndex }];
+    picked.forEach(({ group, index }) => {
+      [0, 1, 2, 3].forEach(slot => {
+        const data = group.rounds[slot];
+        if (!data) return;
+        fills.push({
+          slot,
+          roundName: SALE_ROUND_SLOT_DEFS[slot].name,
+          data,
+          showTag: saleAnnounceShowTag(group.label, index)
+        });
+      });
     });
-  } else if (plan.multi) {
-    fills = plan.fills.map(fill => ({
-      ...fill,
-      showTag: saleAnnounceShowTag(fill.showLabel, Number.isInteger(fill.groupIndex) ? fill.groupIndex : 0)
-    }));
+  } else {
+    plan.fills.forEach(fill => fills.push({ ...fill, showTag: '' }));
   }
 
-  const hits = fills.length ? fillSaleRoundInputs(fills) : [];
+  const seen = new Set();
+  const uniqueFills = fills.filter(fill => {
+    const key = `${fill.roundName}|${fill.showTag || ''}|${(fill.data && fill.data.time) || ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  const hits = uniqueFills.length ? fillSaleRoundInputs(uniqueFills) : [];
   if (hits.length) {
-    try { applySaleAnnouncementDates(plan, Number.isInteger(showIndex) ? showIndex : null); } catch (e) { /* ignore */ }
+    try { applySaleAnnouncementDates(plan, targetIndex); } catch (e) { /* ignore */ }
   }
   refreshSaleAnnouncementShows();
   if (hint) hint.textContent = hits.length ? `已识别并填入 ${hits.length} 轮开票：${hits.join(' · ')}` : '未检测到具体时间格式，请手动填写';
