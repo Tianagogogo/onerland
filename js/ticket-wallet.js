@@ -193,12 +193,22 @@
           <button type="button" class="ticket-wallet-close" onclick="closeTicketWallet()" aria-label="关闭">✕</button>
         </div>
       </div>
-      <div class="ticket-wallet-tabs">
-        <button type="button" data-wallet-view="make" class="ticket-wallet-tab" onclick="switchTicketWalletView('make')">✨ 制作/录票</button>
-        <button type="button" data-wallet-view="list" class="ticket-wallet-tab is-active" onclick="switchTicketWalletView('list')">📋 我的票夹</button>
+      <div class="ticket-wallet-topbar">
+        <div class="ticket-wallet-tabs">
+          <button type="button" data-wallet-view="list" class="ticket-wallet-tab is-active" onclick="switchTicketWalletView('list')">📋 我的票夹</button>
+          <button type="button" data-wallet-view="make" class="ticket-wallet-tab" onclick="switchTicketWalletView('make')">＋ 制作/录票</button>
+        </div>
+        <div class="tw-top-shortcuts">
+          <button type="button" onclick="event.stopPropagation();syncTicketToAnniversary()" class="tour-action-btn tour-action-btn--mini font-semibold">🔗 同步纪念日</button>
+          <button type="button" onclick="event.stopPropagation();linkTicketToCollection('checklist')" class="tour-action-btn tour-action-btn--mini font-semibold">🧳 去清单</button>
+          <button type="button" onclick="event.stopPropagation();linkTicketToCollection('ledger')" class="tour-action-btn tour-action-btn--mini font-semibold">💰 去账本</button>
+        </div>
       </div>
       <div id="tw-pane-make" class="tw-pane hidden">
-        <p class="tw-pane-tip">选好场次或直接填信息（也可传订单截图自动识别），下方会实时生成专属票根，满意后可直接保存图片或存入我的票夹。所有内容仅保存在本地，不上传服务器。</p>
+        <div class="tw-make-head">
+          <button type="button" class="tour-action-btn tour-action-btn--mini tw-back-btn" onclick="switchTicketWalletView('list')">← 返回我的票夹</button>
+        </div>
+        <p class="tw-pane-tip">选好场次或传订单截图自动识别，填完即可实时预览，保存图片或存入票夹；所有内容仅存本机，不上传服务器。</p>
         <div id="tw-generator-slot" class="tw-generator-slot"></div>
         <div id="tw-save-bar" class="tw-save-bar">
           <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" id="ticket-save-btn" onclick="downloadSouvenirTicket()" title="下载当前票根长图 PNG">⬇️ 下载票根长图</button>
@@ -210,6 +220,10 @@
             <input type="checkbox" id="tw-sync-ledger" checked />
             <span>同步记入账本</span>
           </label>
+        </div>
+        <div class="tw-form-action-stack tw-form-action-bottom">
+          <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold tw-save-wallet-btn" id="tw-save-btn" onclick="saveTicketWalletRecord()">📥 存入我的票夹</button>
+          <button type="button" class="tour-action-btn tour-action-btn--mini tw-reset-btn" onclick="resetTicketWalletForm()">清空</button>
         </div>
       </div>
       <div id="tw-pane-browse">
@@ -378,7 +392,7 @@
       await putRecord(record);
       await loadAll();
       resetTicketWalletForm();
-      if (wasEditing) viewMode = 'list';
+      viewMode = 'list';
       renderWallet();
       // ① 同步点亮足迹（去重，已点亮不重复写入）
       let footprintState = 'off';
@@ -716,7 +730,10 @@
 
   // 合并后的单一图文卡片列表：缩略图 + 完整信息 + 操作栏（桌面多列 / 手机紧凑排布）
   function listHtml(list) {
-    if (!list.length) return `<p class="ticket-wallet-empty">票夹还是空的，先在上方选择演出并保存一张票吧。</p>`;
+    if (!list.length) return `<div class="tw-empty-state">
+      <p class="ticket-wallet-empty">票夹还是空的，点击下方按钮记录你的第一张演出票根吧。</p>
+      <button type="button" class="tour-action-btn font-semibold tw-empty-cta" onclick="switchTicketWalletView('make')">＋ 制作/录票</button>
+    </div>`;
     return `<div class="ticket-wallet-grid">${list.map(r => {
       const meta = platformMeta(r.platform);
       const customImg = r.thumb || r.full || '';
@@ -1018,6 +1035,7 @@
 
   async function openTicketWallet() {
     const modal = ensureModal();
+    viewMode = 'list';
     fillPlatformOptions();
     mountTicketGenerator();
     await loadAll();

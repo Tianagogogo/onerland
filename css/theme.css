@@ -18440,3 +18440,96 @@ footer.site-footer {
     min-width: 148px;
   }
 }
+
+/* ================= 🎟️ 「我的票夹」列表优先 & 独立录票动线样式 ================= */
+.ticket-wallet-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.ticket-wallet-topbar .ticket-wallet-tabs {
+  margin-top: 0;
+}
+.tw-top-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tw-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 16px;
+  border-radius: 14px;
+  border: 1px dashed rgba(148, 163, 184, 0.55);
+  background: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+.tw-empty-state .ticket-wallet-empty {
+  padding: 0;
+  margin: 0;
+  color: #64748b;
+}
+.tw-empty-cta {
+  padding: 7px 16px !important;
+  font-size: 12px !important;
+}
+.tw-make-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 6px;
+}
+.tw-quick-fill-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.tw-quick-fill-row .tw-ocr-btn {
+  height: 42px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .tw-quick-fill-row {
+    grid-template-columns: 1fr;
+  }
+  .tw-quick-fill-row .tw-ocr-btn {
+    width: 100%;
+    height: auto;
+    min-height: 38px;
+    padding: 8px 12px;
+    justify-content: center;
+  }
+}
+.tw-generator-slot .ticket-mode-switch {
+  margin-top: 10px !important;
+  margin-bottom: 10px !important;
+  padding: 4px;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  background: rgba(241, 245, 249, 0.95);
+}
+.tw-generator-slot .ticket-mode-btn {
+  color: #475569;
+  font-weight: 700;
+}
+.tw-generator-slot .ticket-mode-btn.is-active {
+  background: linear-gradient(160deg, #1e293b, #334155) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.24) !important;
+}
+.tw-form-action-bottom {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(203, 213, 225, 0.9);
+}
