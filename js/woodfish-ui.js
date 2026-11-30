@@ -18,6 +18,10 @@
     noiseBuffer: null
   };
   let keyHandler = null;
+  let longPressTimer = null;
+  let longPressFired = false;
+  let touchStartX = 0;
+  let touchStartY = 0;
 
   const fab = document.getElementById('woodfish-fab');
   const fabSettings = document.getElementById('woodfish-fab-settings');
@@ -233,7 +237,35 @@
     }
   }
 
-  fab.addEventListener('click', () => strike('fab'));
+  function clearLongPress() {
+    if (longPressTimer) { window.clearTimeout(longPressTimer); longPressTimer = null; }
+  }
+
+  fab.addEventListener('touchstart', event => {
+    const touch = event.changedTouches && event.changedTouches[0];
+    if (!touch) return;
+    clearLongPress();
+    longPressFired = false;
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+    longPressTimer = window.setTimeout(() => {
+      longPressFired = true;
+      openWoodfish();
+    }, 450);
+  }, { passive: true });
+
+  fab.addEventListener('touchmove', event => {
+    const touch = event.changedTouches && event.changedTouches[0];
+    if (!touch) return;
+    if (Math.abs(touch.clientX - touchStartX) > 12 || Math.abs(touch.clientY - touchStartY) > 12) clearLongPress();
+  }, { passive: true });
+
+  fab.addEventListener('touchend', () => clearLongPress());
+  fab.addEventListener('touchcancel', () => clearLongPress());
+  fab.addEventListener('click', () => {
+    if (longPressFired) { longPressFired = false; return; }
+    strike('fab');
+  });
   [fab, fabSettings].forEach(node => {
     node.addEventListener('contextmenu', event => event.preventDefault());
   });

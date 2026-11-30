@@ -596,6 +596,52 @@ function syncTicketToAnniversary() {
   renderAnniversaryManager();
 }
 
+function ticketFormMeta() {
+  return {
+    name: (document.getElementById('tk-show-name')?.value || '').trim(),
+    date: (document.getElementById('tk-show-date')?.value || '').trim(),
+    venue: (document.getElementById('tk-venue-info')?.value || '').trim(),
+    seat: (document.getElementById('tk-seat-info')?.value || '').trim()
+  };
+}
+
+function linkTicketToCollection(tab) {
+  const targetTab = tab === 'ledger' ? 'ledger' : 'checklist';
+  const meta = ticketFormMeta();
+  if (!meta.name || !meta.date) return toastError('请先填写演出名称与日期');
+  if (typeof openCollectionModal !== 'function') return toastError('卡册与账本暂未就绪');
+  openCollectionModal(targetTab);
+
+  if (targetTab === 'ledger') {
+    const category = document.getElementById('ledger-category');
+    const date = document.getElementById('ledger-date');
+    const note = document.getElementById('ledger-note');
+    const form = document.getElementById('ledger-form');
+    const toggle = document.getElementById('ledger-add-toggle');
+    if (category) category.value = 'ticket';
+    if (date) date.value = meta.date;
+    if (note) note.value = [meta.name, meta.venue, meta.seat].filter(Boolean).join(' · ').slice(0, 120);
+    if (form) form.classList.remove('hidden');
+    if (toggle) toggle.textContent = '收起记账';
+    return;
+  }
+
+  const select = document.getElementById('checklist-show-select');
+  if (!select) return;
+  const match = Array.from(select.options).find(option => {
+    if (!option.value) return false;
+    const label = option.textContent || '';
+    return label.includes(meta.date) && (label.includes(meta.name) || (meta.venue && label.includes(meta.venue)));
+  });
+  if (match) {
+    select.value = match.value;
+    select.dispatchEvent(new Event('change'));
+  }
+}
+
+window.syncTicketToAnniversary = syncTicketToAnniversary;
+window.linkTicketToCollection = linkTicketToCollection;
+
 // ================= 近期演出微时间轴（合并云端 + 本地，去重后严格按日期降序） =================
 function pickTransportTextOf(item) {
   const rec = item || {};

@@ -7023,6 +7023,8 @@ body.feature-modal-open { overflow: hidden; }
   box-shadow: 0 2px 8px rgba(159, 18, 57, .2);
 }
 .daily-tool-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.daily-note-tools { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.daily-note-tools-body { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .daily-search {
   flex: 1; min-width: 180px; padding: 7px 11px; border-radius: 10px;
   border: 1px solid #cbd5e1; background: #fff; font-size: 12px;
@@ -7281,6 +7283,8 @@ body.feature-modal-open { overflow: hidden; }
   .daily-row:not(.is-row-open) .daily-note-preview,
   .daily-row:not(.is-row-open) .daily-note-editor,
   .daily-row:not(.is-row-open) .daily-preview { display: none !important; }
+  .daily-note-tools-body { display: none; }
+  .daily-note-tools.is-open .daily-note-tools-body { display: inline-flex; }
 }
 @media (max-width: 720px) {
   .daily-row { padding: 7px 8px; gap: 6px; }
@@ -10220,6 +10224,9 @@ body.feature-modal-open { overflow: hidden; }
   box-shadow: 2px 2px 6px rgba(15, 23, 42, 0.16), inset 1px 1px 1px #fff;
 }
 .woodfish-fab-settings:hover { color: #0f172a; }
+@media (max-width: 639.98px) {
+  .woodfish-fab-settings { display: none; }
+}
 .woodfish-fab-float-layer {
   position: absolute;
   inset: 0;
