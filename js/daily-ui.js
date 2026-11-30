@@ -777,13 +777,7 @@ function renderOnerDaily() {
       <div class="daily-tool-row">
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
         <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="handleOnerDailySearchInput(event, this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
-        <div class="daily-note-tools${dailyState.noteToolsOpen ? ' is-open' : ''}">
-          <button type="button" class="tour-action-btn tour-action-btn--mini daily-note-tools-toggle" aria-expanded="${dailyState.noteToolsOpen}" onclick="toggleOnerDailyNoteTools()">📝 笔记工具 ${dailyState.notesOnly ? '· 已筛有笔记' : `(${noteCount})`} ${dailyState.noteToolsOpen ? '▴' : '▾'}</button>
-          <div class="daily-note-tools-body">
-            <button type="button" class="tour-action-btn tour-action-btn--mini${dailyState.notesOnly ? ' is-active' : ''}" onclick="toggleOnerDailyNotesOnly()">📝 仅看有笔记 (<span id="daily-notes-filter-count">${noteCount}</span>)</button>
-            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyNotesTool()">📤 导出/恢复我的笔记</button>
-          </div>
-        </div>
+        <button type="button" class="tour-action-btn daily-notes-only-btn${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">📝 仅看有笔记 (<span id="daily-notes-filter-count">${noteCount}</span>)</button>
       </div>
       ${lastRow ? `<button type="button" class="daily-resume" onclick="resumeOnerDaily('${dailyEsc(lastRow.id)}')">⏯️ 上次看到：${dailyEsc(lastRow.episodeDate || '日期待补')} ${dailyEsc(lastRow.title)}（点击继续）</button>` : ''}
       ${dailyState.invalid.size ? `<p class="text-[11px] text-rose-500">⚠️ 有 ${dailyState.invalid.size} 条视频疑似失效，已标红。</p>` : ''}

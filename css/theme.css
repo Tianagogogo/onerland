@@ -13486,3 +13486,25 @@ footer.site-footer {
     max-width: none;
   }
 }
+
+/* 物料工具行：📝 仅看有笔记 单颗筛选按钮，与「最新在前」同规格 */
+.daily-tool-row .tour-action-btn.daily-notes-only-btn {
+  border-radius: 10px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 639.98px) {
+  .daily-tool-row .tour-action-btn.daily-notes-only-btn {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 10px;
+    font-size: 11.5px;
+  }
+}
