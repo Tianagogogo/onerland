@@ -1,6 +1,8 @@
 (function () {
   const STORAGE_COUNT = 'onerland_woodfish_count_v1';
   const STORAGE_SOUND = 'onerland_woodfish_sound_v1';
+  const STORAGE_POS = 'onerland_woodfish_pos_v1';
+  const STORAGE_HIDDEN = 'onerland_woodfish_hidden_v1';
   const THEME_TEXT = {
     merit: '功德 +1',
     luck: '好运 +1',
@@ -22,7 +24,17 @@
   let longPressFired = false;
   let touchStartX = 0;
   let touchStartY = 0;
+  let dragActive = false;
+  let dragMoved = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOffsetX = 0;
+  let dragOffsetY = 0;
+  let suppressClickUntil = 0;
 
+  const fabWrap = document.querySelector('.woodfish-fab-wrap');
+  const restoreBtn = document.getElementById('woodfish-restore');
+  const hideBtn = document.getElementById('woodfish-hide-btn');
   const fab = document.getElementById('woodfish-fab');
   const fabSettings = document.getElementById('woodfish-fab-settings');
   const fabFloatLayer = document.getElementById('woodfish-fab-float-layer');
@@ -237,6 +249,104 @@
     }
   }
 
+  function clampPos(x, y) {
+    const w = fabWrap ? fabWrap.offsetWidth || 48 : 48;
+    const h = fabWrap ? fabWrap.offsetHeight || 48 : 48;
+    const maxX = Math.max(0, window.innerWidth - w - 4);
+    const maxY = Math.max(0, window.innerHeight - h - 4);
+    return {
+      x: Math.min(maxX, Math.max(4, x)),
+      y: Math.min(maxY, Math.max(4, y))
+    };
+  }
+
+  function applyPos(x, y) {
+    if (!fabWrap) return;
+    const pos = clampPos(x, y);
+    fabWrap.classList.add('is-dragged');
+    fabWrap.style.left = pos.x + 'px';
+    fabWrap.style.top = pos.y + 'px';
+    return pos;
+  }
+
+  function savePos(x, y) {
+    writeStorage(STORAGE_POS, JSON.stringify({ x: Math.round(x), y: Math.round(y) }));
+  }
+
+  function restorePos() {
+    if (!fabWrap) return;
+    let saved = null;
+    try {
+      saved = JSON.parse(readStorage(STORAGE_POS, 'null'));
+    } catch (e) { saved = null; }
+    if (!saved || typeof saved.x !== 'number' || typeof saved.y !== 'number') return;
+    const pos = applyPos(saved.x, saved.y);
+    if (pos) savePos(pos.x, pos.y);
+  }
+
+  function applyHidden() {
+    const hidden = readStorage(STORAGE_HIDDEN, '0') === '1';
+    if (fabWrap) fabWrap.classList.toggle('is-hidden', hidden);
+    if (restoreBtn) {
+      restoreBtn.classList.toggle('hidden', !hidden);
+      restoreBtn.setAttribute('aria-hidden', hidden ? 'false' : 'true');
+    }
+  }
+
+  function setHidden(hidden) {
+    writeStorage(STORAGE_HIDDEN, hidden ? '1' : '0');
+    applyHidden();
+    if (hidden) closeWoodfish();
+  }
+
+  function bindDrag() {
+    if (!fabWrap) return;
+    const onDown = event => {
+      if (event.button != null && event.button !== 0) return;
+      const point = event.touches ? event.touches[0] : event;
+      if (!point) return;
+      dragActive = true;
+      dragMoved = false;
+      dragStartX = point.clientX;
+      dragStartY = point.clientY;
+      const rect = fabWrap.getBoundingClientRect();
+      dragOffsetX = point.clientX - rect.left;
+      dragOffsetY = point.clientY - rect.top;
+    };
+    const onMove = event => {
+      if (!dragActive) return;
+      const point = event.touches ? event.touches[0] : event;
+      if (!point) return;
+      const dx = point.clientX - dragStartX;
+      const dy = point.clientY - dragStartY;
+      if (!dragMoved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      dragMoved = true;
+      clearLongPress();
+      longPressFired = false;
+      applyPos(point.clientX - dragOffsetX, point.clientY - dragOffsetY);
+      if (event.cancelable) event.preventDefault();
+    };
+    const onUp = () => {
+      if (!dragActive) return;
+      dragActive = false;
+      if (!dragMoved) return;
+      suppressClickUntil = Date.now() + 360;
+      const rect = fabWrap.getBoundingClientRect();
+      const pos = applyPos(rect.left, rect.top);
+      if (pos) savePos(pos.x, pos.y);
+    };
+    fabWrap.addEventListener('pointerdown', onDown, { passive: true });
+    fabWrap.addEventListener('pointermove', onMove);
+    fabWrap.addEventListener('pointerup', onUp);
+    fabWrap.addEventListener('pointercancel', onUp);
+    window.addEventListener('resize', () => {
+      if (!fabWrap.classList.contains('is-dragged')) return;
+      const rect = fabWrap.getBoundingClientRect();
+      const pos = applyPos(rect.left, rect.top);
+      if (pos) savePos(pos.x, pos.y);
+    });
+  }
+
   function clearLongPress() {
     if (longPressTimer) { window.clearTimeout(longPressTimer); longPressTimer = null; }
   }
@@ -277,6 +387,7 @@
     clearWoodfishSelection();
   });
   fab.addEventListener('click', () => {
+    if (Date.now() < suppressClickUntil) return;
     if (longPressFired) { longPressFired = false; return; }
     strike('fab');
   });
@@ -308,6 +419,12 @@
       updateThemeUI();
     });
   }
+  if (hideBtn) {
+    hideBtn.addEventListener('click', () => setHidden(true));
+  }
+  if (restoreBtn) {
+    restoreBtn.addEventListener('click', () => setHidden(false));
+  }
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {
       state.soundOn = !state.soundOn;
@@ -330,6 +447,9 @@
   });
 
   loadState();
+  restorePos();
+  applyHidden();
+  bindDrag();
   updateCount();
   updateToggleUI();
   updateThemeUI();
