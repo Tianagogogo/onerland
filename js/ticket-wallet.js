@@ -202,7 +202,6 @@
         <div id="tw-generator-slot" class="tw-generator-slot"></div>
         <div id="tw-save-bar" class="tw-save-bar">
           <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" id="ticket-save-btn" onclick="downloadSouvenirTicket()" title="下载当前票根长图 PNG">⬇️ 下载票根长图</button>
-          <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" id="tw-save-btn" onclick="saveTicketWalletRecord()">📥 存入我的票夹</button>
           <label class="tw-sync-check" title="存入时自动把这场写入足迹档案，并刷新足迹地图（已点亮则跳过）">
             <input type="checkbox" id="tw-sync-footprint" checked />
             <span>同步点亮足迹</span>

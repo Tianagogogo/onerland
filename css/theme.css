@@ -18409,6 +18409,34 @@ footer.site-footer {
     text-align: center;
   }
   .ticket-wallet-form-tools .tw-reset-btn {
-    align-self: flex-end;
+    align-self: stretch;
+  }
+}
+.tw-form-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: 2px;
+}
+.tw-form-action-stack .tw-reset-btn,
+.tw-form-action-stack .tw-save-wallet-btn {
+  width: 100%;
+  max-width: 100%;
+  justify-content: center;
+  text-align: center;
+  box-sizing: border-box;
+}
+@media (min-width: 641px) {
+  .tw-form-action-stack {
+    align-items: flex-start;
+  }
+  .tw-form-action-stack .tw-reset-btn,
+  .tw-form-action-stack .tw-save-wallet-btn {
+    width: auto;
+    min-width: 148px;
   }
 }
