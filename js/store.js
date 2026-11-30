@@ -3271,10 +3271,55 @@ function getShowEndDay(rawDate) {
 
 // 全站唯一的「是否已落幕」判定：只有进入演出结束日的后一天 00:00 才算落幕。
 // 演出当天（含连演最后一天）全天保持未落幕，避免晚间场次提前掉出近期队列。
+// 连开多场：从开票明细 / 结束日期里取该场次最后一天
+function getShowRoundDateList(show) {
+  const rounds = Array.isArray(show && show.rounds) ? show.rounds : [];
+  const year = String((show && (show.show_date || show.showDate || show.end_date || '')) || '').slice(0, 4) || String(new Date().getFullYear());
+  return rounds.map(round => {
+    if (!round) return '';
+    const direct = String(round.show_date || round.showDate || round.date || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(direct)) return direct.slice(0, 10);
+    const tag = String(round.platform || '').match(/第\s*\d\s*场\s*(\d{2})-(\d{2})/);
+    if (tag) return `${year}-${tag[1]}-${tag[2]}`;
+    return '';
+  }).filter(Boolean);
+}
+
+function getShowRangeInfo(show) {
+  const raw = String((show && (show.end_date || show.endDate || show.show_date || show.showDate || show.date)) || '').trim();
+  const base = typeof getShowDateRange === 'function' ? getShowDateRange(raw) : { startDate: '', endDate: '' };
+  let startDate = base.startDate || '';
+  let endDate = base.endDate || startDate;
+  getShowRoundDateList(show).forEach(dateText => {
+    if (!startDate || dateText < startDate) startDate = dateText;
+    if (!endDate || dateText > endDate) endDate = dateText;
+  });
+  if (startDate && endDate && endDate < startDate) endDate = startDate;
+  return { startDate, endDate };
+}
+
+// 卡片顶部日期栏文案：多日连开显示「2026-12-05 ~ 12-06（连开 2 场）」
+function formatShowDateRangeLabel(show, fallbackText) {
+  const { startDate, endDate } = getShowRangeInfo(show);
+  const fallback = String(fallbackText == null ? '' : fallbackText).trim();
+  const start = startDate || fallback.slice(0, 10);
+  if (!start) return fallback;
+  if (!endDate || endDate === start) return fallback && !startDate ? fallback : start;
+  const startTs = new Date(`${start}T00:00:00`).getTime();
+  const endTs = new Date(`${endDate}T00:00:00`).getTime();
+  const days = Number.isFinite(startTs) && Number.isFinite(endTs)
+    ? Math.round((endTs - startTs) / 86400000) + 1
+    : 2;
+  return `${start} ~ ${endDate.slice(5)}（连开 ${Math.max(days, 2)} 场）`;
+}
+
+window.getShowRangeInfo = getShowRangeInfo;
+window.formatShowDateRangeLabel = formatShowDateRangeLabel;
+
 function isShowEnded(show) {
   if (!show) return false;
   const rawDate = show.end_date || show.endDate || show.show_date || show.showDate || show.date || '';
-  const range = getShowDateRange(rawDate);
+  const range = getShowRangeInfo(show);
   const cnToday = getBeijingNow().ymd;
   if (range.endDate && cnToday) return cnToday > range.endDate;
   const statusRaw = String(

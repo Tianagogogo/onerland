@@ -2959,8 +2959,8 @@ function renderTourCards() {
             <div class="card-venue-meta">
               <div class="card-venue-meta-main">
                 <p class="show-card-meta show-card-date-row text-xs text-slate-500">${isCanceled
-                  ? `<span class="show-canceled-date">📅 ${item.show_date}</span>`
-                  : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${item.show_date}</button>`}</p>
+                  ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.show_date))}</span>`
+                  : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.show_date))}</button>`}</p>
                 ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                 <p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
                 ${ticketMobileVenueActionsHtml}
@@ -3110,6 +3110,17 @@ function renderTourCards() {
   }
 }
 
+
+// 卡片日期栏：多日连开显示区间与场次数
+function showDateLabel(item, fallback) {
+  try {
+    if (typeof formatShowDateRangeLabel === 'function') {
+      const text = formatShowDateRangeLabel(item, fallback);
+      if (text) return text;
+    }
+  } catch (e) { /* ignore */ }
+  return String(fallback == null ? '' : fallback);
+}
 
 function updateCountdowns() {
   const now = Date.now();
@@ -3506,8 +3517,8 @@ function renderArchiveTimelineBody(box) {
               ${safeBooth ? `<p class="archive-booth-row text-[10px] text-slate-500" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
               <div class="card-venue-meta">
                 <div class="card-venue-meta-main">
-                  <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</span>`
-                    : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</button>`}</p>
+                  <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.showDate))}${item.showTime ? ` ${attrEsc(item.showTime)}` : ''}</span>`
+                    : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${item.showTime ? ` ${attrEsc(item.showTime)}` : ''}</button>`}</p>
                   ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                   <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
                   ${archivePriceHtml}

@@ -2353,6 +2353,32 @@ function refreshSaleAnnouncementShows() {
   box.style.display = 'flex';
 }
 
+// 识别出两场连开日期时，回填开始 / 结束日期到「演出日期」
+function applySaleAnnouncementDates(plan, showIndex) {
+  if (!plan || !Array.isArray(plan.groups) || !plan.groups.length) return;
+  const dateEl = document.getElementById('adm-date');
+  if (!dateEl) return;
+  const yearMatch = String(dateEl.value || '').match(/(20\d{2})/);
+  const year = yearMatch ? yearMatch[1] : String(new Date().getFullYear());
+  const toIso = label => {
+    const m = String(label || '').match(/^(\d{2})-(\d{2})$/);
+    return m ? `${year}-${m[1]}-${m[2]}` : '';
+  };
+  if (Number.isInteger(showIndex) && plan.groups[showIndex]) {
+    const single = toIso(plan.groups[showIndex].label);
+    if (single) dateEl.value = single;
+    return;
+  }
+  const spans = plan.groups.map(group => toIso(group.label)).filter(Boolean).sort();
+  if (spans.length < 2) return;
+  const start = spans[0];
+  const end = spans[spans.length - 1];
+  if (!start || !end || start === end) return;
+  const current = String(dateEl.value || '').trim();
+  if (current && /\d{4}-\d{2}-\d{2}\s*[~～至到]/.test(current)) return; // 已是区间，保留用户填写
+  dateEl.value = `${start} ~ ${end}`;
+}
+
 function applySaleAnnouncement(showIndex) {
   const input = document.getElementById('adm-sale-parse-input');
   const hint = document.getElementById('adm-sale-parse-hint');
@@ -2373,6 +2399,7 @@ function applySaleAnnouncement(showIndex) {
     fills = presale ? [{ slot: 0, data: presale }] : [];
     const name = group.labelText ? `${group.labelText}场` : `第${showIndex + 1}场`;
     const hitsText = presale ? `已填入 ${name}：预售 ${presale.time.replace('T', ' ')}${presale.platform ? ' · ' + presale.platform : ''}` : '';
+    try { applySaleAnnouncementDates(plan, showIndex); } catch (e) { /* ignore */ }
     if (hint) hint.textContent = hitsText || '该场未解析到开票时间';
     if (hitsText && typeof showToast === 'function') showToast(`✅ ${hitsText}`);
     refreshSaleAnnouncementShows();
@@ -2399,6 +2426,9 @@ function applySaleAnnouncement(showIndex) {
   }
 
   const hits = fills.length ? fillSaleRoundInputs(fills) : [];
+  if (hits.length) {
+    try { applySaleAnnouncementDates(plan, Number.isInteger(showIndex) ? showIndex : null); } catch (e) { /* ignore */ }
+  }
   refreshSaleAnnouncementShows();
   if (hint) hint.textContent = hits.length ? `已识别并填入 ${hits.length} 轮开票：${hits.join(' · ')}` : '未检测到具体时间格式，请手动填写';
   if (typeof showToast === 'function') {
