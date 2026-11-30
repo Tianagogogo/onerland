@@ -85,6 +85,8 @@
   // 供明信片等模块同步读取（数据在 IndexedDB，需先 await refreshTicketWalletCache）
   window.getTicketWalletRecords = () => (Array.isArray(cache) ? cache.slice() : []);
   window.refreshTicketWalletCache = () => loadAll().catch(() => []);
+  // 调试 / 自动化测试用：直接写入一条票夹记录
+  window.putTicketWalletRecord = putRecord;
 
   function esc(text) {
     return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({
@@ -188,8 +190,7 @@
       </div>
       <div class="ticket-wallet-tabs">
         <button type="button" data-wallet-view="make" class="ticket-wallet-tab" onclick="switchTicketWalletView('make')">✨ 制作/录票</button>
-        <button type="button" data-wallet-view="list" class="ticket-wallet-tab is-active" onclick="switchTicketWalletView('list')">📋 票夹清单</button>
-        <button type="button" data-wallet-view="wall" class="ticket-wallet-tab" onclick="switchTicketWalletView('wall')">🧱 票根海报墙</button>
+        <button type="button" data-wallet-view="list" class="ticket-wallet-tab is-active" onclick="switchTicketWalletView('list')">📋 我的票夹</button>
       </div>
       <div id="tw-pane-make" class="tw-pane hidden">
         <div id="tw-generator-slot" class="tw-generator-slot"></div>
@@ -632,27 +633,55 @@
     </div>`;
   }
 
+  // 📖 现场回忆直达：交给足迹页统一处理（关票夹 → 切页 → 展开档案 → 高亮 → 开回忆弹窗）
+  function jumpToLiveMemory(id) {
+    const record = cache.find(r => String(r.id) === String(id));
+    if (!record) return;
+    if (typeof window.fpJumpToLiveMemory === 'function') {
+      window.fpJumpToLiveMemory({
+        showKey: record.showKey || '',
+        title: record.showTitle || '',
+        date: String(record.showDate || '').slice(0, 10),
+        venue: record.venue || '',
+        city: record.city || '',
+        seat: record.seat || ''
+      });
+      return;
+    }
+    if (typeof showToast === 'function') showToast('足迹页暂未就绪，请稍后重试');
+  }
+  window.jumpTicketWalletToLiveMemory = jumpToLiveMemory;
+
+  // 合并后的单一图文卡片列表：缩略图 + 完整信息 + 操作栏（桌面多列 / 手机紧凑排布）
   function listHtml(list) {
     if (!list.length) return `<p class="ticket-wallet-empty">票夹还是空的，先在上方选择演出并保存一张票吧。</p>`;
-    return `<div class="ticket-wallet-list">${list.map(r => {
+    return `<div class="ticket-wallet-grid">${list.map(r => {
       const meta = platformMeta(r.platform);
-      return `<div class="ticket-wallet-row">
-        ${r.thumb ? `<img class="ticket-wallet-row-thumb" src="${r.thumb}" alt="票根缩略图" onclick="openTicketWalletLightbox('${esc(r.id)}')" />` : `<span class="ticket-wallet-row-thumb is-blank">🎟️</span>`}
-        <div class="ticket-wallet-row-main">
-          <div class="ticket-wallet-row-title">${esc(r.showTitle || '未关联演出')}</div>
-          <div class="ticket-wallet-row-meta">
+      const thumb = r.thumb || r.ticketImage || r.full || '';
+      const watched = isWatched(r);
+      return `<article class="tw-card ${watched ? 'is-watched' : 'is-pending'}" style="--tw-color:${meta.color}">
+        <button type="button" class="tw-card-cover" onclick="openTicketWalletLightbox('${esc(r.id)}')" title="点击查看票根大图">
+          ${thumb ? `<img src="${esc(thumb)}" alt="票根缩略图" loading="lazy" />` : stubCoverHtml(r)}
+        </button>
+        <div class="tw-card-main">
+          <div class="tw-card-topline">
             <span class="tw-badge" style="--tw-color:${meta.color}">${esc(r.platform || '其他')}</span>
+            <button type="button" class="tw-status-pill ${watched ? 'is-watched' : 'is-pending'}" onclick="event.stopPropagation(); toggleTicketWalletWatched('${esc(r.id)}')" title="点击切换已观看 / 待观看">${watched ? '✓ 已观看' : '⏳ 待观看'}</button>
+          </div>
+          <h4 class="tw-card-title">${esc(r.showTitle || '未关联演出')}</h4>
+          <div class="tw-card-meta">
             <span>📅 ${esc(r.showDate || '日期待定')}</span>
+            <span>📍 ${esc(r.venue || '场馆待补充')}</span>
             <span>💺 ${esc(r.seat || '未填写座位')}</span>
             <span>💰 ${money(r.price)}</span>
-            <button type="button" class="tw-status-pill ${isWatched(r) ? 'is-watched' : 'is-pending'}" onclick="event.stopPropagation(); toggleTicketWalletWatched('${esc(r.id)}')" title="点击切换已观看 / 待观看">${isWatched(r) ? '✓ 已观看' : `⏳ 待观看${daysToShowText(r) ? ` · ${daysToShowText(r)}` : ''}`}</button>
+          </div>
+          <div class="tw-card-actions">
+            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="editTicketWalletRecord('${esc(r.id)}')">✏️ 编辑</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini tw-mem-btn" onclick="jumpTicketWalletToLiveMemory('${esc(r.id)}')" title="去足迹页打开这场的现场回忆">📖 现场回忆</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteTicketWalletRecord('${esc(r.id)}')">🗑️ 删除</button>
           </div>
         </div>
-        <div class="ticket-wallet-row-actions">
-          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="editTicketWalletRecord('${esc(r.id)}')">编辑</button>
-          <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteTicketWalletRecord('${esc(r.id)}')">删除</button>
-        </div>
-      </div>`;
+      </article>`;
     }).join('')}</div>`;
   }
 
@@ -676,19 +705,6 @@
     </div>`;
   }
 
-  function wallHtml(list) {
-    if (!list.length) return `<p class="ticket-wallet-empty">还没有票根，可先保存记录或上传实拍票根图。</p>`;
-    return `<div class="ticket-wallet-wall">${list.map(r => `
-      <div class="tw-wall-item">
-        <button type="button" class="tw-wall-card tw-card-tpl-${templateOf(r)} ${isWatched(r) ? 'is-watched' : 'is-pending'}" onclick="openTicketWalletLightbox('${esc(r.id)}')" title="点击查看大图">
-          ${r.thumb ? `<img src="${r.thumb}" alt="票根实拍" />` : stubCoverHtml(r)}
-          ${isWatched(r) ? '<span class="tw-used-stamp" aria-hidden="true">已核销<br><em>USED</em></span>' : `<span class="tw-pending-ribbon">⏳ 待观看${daysToShowText(r) ? ` · ${daysToShowText(r)}` : ''}</span>`}
-          <span class="tw-wall-meta">${esc(r.platform || '其他')} · ${esc(r.showDate || '')}</span>
-        </button>
-        <button type="button" class="tw-wall-status ${isWatched(r) ? 'is-watched' : 'is-pending'}" onclick="event.stopPropagation(); toggleTicketWalletWatched('${esc(r.id)}')" title="点击切换已观看 / 待观看">${isWatched(r) ? '✓ 已观看' : '⏳ 待观看'}</button>
-      </div>`).join('')}</div>`;
-  }
-
   function renderWallet() {
     const summary = document.getElementById('ticket-wallet-summary');
     const body = document.getElementById('ticket-wallet-body');
@@ -703,18 +719,20 @@
       if (body) body.innerHTML = '';
     } else {
       if (summary) summary.innerHTML = summaryHtml(list);
-      if (body) body.innerHTML = viewMode === 'wall' ? wallHtml(list) : listHtml(list);
+      if (body) body.innerHTML = listHtml(list);
     }
     document.querySelectorAll('.ticket-wallet-tab').forEach(tab => {
       tab.classList.toggle('is-active', tab.dataset.walletView === viewMode);
     });
+    // 原「票根海报墙」导出按钮：合并后随票夹列表一起常驻可用
     document.querySelectorAll('.ticket-wallet-head-actions [data-export-wall]').forEach(btn => {
-      btn.classList.toggle('hidden', viewMode !== 'wall');
+      btn.classList.toggle('hidden', isMake || !list.length);
     });
   }
 
   function switchTicketWalletView(mode) {
-    viewMode = mode === 'make' ? 'make' : (mode === 'wall' ? 'wall' : 'list');
+    // 清单与海报墙已合并为单一卡片列表，旧的 'wall' 入参一律回到列表
+    viewMode = mode === 'make' ? 'make' : 'list';
     renderWallet();
   }
   window.switchTicketWalletView = switchTicketWalletView;

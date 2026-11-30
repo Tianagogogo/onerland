@@ -1538,6 +1538,93 @@ function renderFootprintMapAndList() {
 // 3. 纯前端 Canvas 纪念票根生成器（统一复古液态银白灰拟物质感，不取海报/属性色）
 let ticketShowRecords = [];
 
+// 🎟️ 票夹卡片「📖 现场回忆」直达：切到足迹页 → 展开足迹档案 → 定位该场卡片 → 滚动高亮 → 唤起回忆弹窗
+function fpJumpToLiveMemory(payload) {
+  const info = payload || {};
+  const date = String(info.date || '').slice(0, 10);
+  const title = String(info.title || '').trim();
+  const venue = String(info.venue || '').trim();
+  const showKey = String(info.showKey || '').trim()
+    || (typeof buildShowKey === 'function' ? buildShowKey(venue, title) : `${date}|${title}`);
+  const toast = msg => { try { if (typeof showToast === 'function') showToast(msg); } catch (e) { /* ignore */ } };
+
+  // ① 关闭票夹弹窗，切到足迹页
+  try { if (typeof closeTicketWallet === 'function') closeTicketWallet(); } catch (e) { /* ignore */ }
+  try { if (typeof closeTicketWalletLightbox === 'function') closeTicketWalletLightbox(); } catch (e) { /* ignore */ }
+  try { if (typeof switchMainTab === 'function') switchMainTab('footprint'); } catch (e) { /* ignore */ }
+
+  // ② 匹配档案：showKey 精确 → 日期 + 城市 → 日期 → 场馆（依次兜底）
+  const list = Array.isArray(AppState.footprints) ? AppState.footprints.slice() : [];
+  const dateOf = f => String((f && f.date) || '').slice(0, 10);
+  const keyOf = f => String((f && f.showKey) || `${dateOf(f)}|${(f && f.title) || ''}`);
+  const city = String(info.city || '').trim();
+  const norm = s => String(s || '').replace(/\s+/g, '').trim();
+  let entry = showKey ? list.find(f => keyOf(f) === showKey) : null;
+  if (!entry && date && title) entry = list.find(f => dateOf(f) === date && norm(f.title) === norm(title));
+  if (!entry && date && city) entry = list.find(f => dateOf(f) === date && (String(f.city || '').includes(city) || city.includes(String(f.city || ''))));
+  if (!entry && date) entry = list.find(f => dateOf(f) === date);
+  if (!entry && venue && title) entry = list.find(f => norm(f.venue) === norm(venue) && norm(f.title) === norm(title));
+
+  // ③ 没有对应档案就按票据信息静默补建（不弹「已点亮」提示，避免打断跳转）
+  if (!entry && date && title) {
+    try {
+      if (typeof upsertFootprintEntry === 'function') {
+        entry = upsertFootprintEntry({ showKey, title, date, venue, artist: 'ONER' });
+        try { if (typeof renderAnniversaryCard === 'function') renderAnniversaryCard(); } catch (e) { /* ignore */ }
+        try { if (typeof renderUpcomingMiniTimeline === 'function') renderUpcomingMiniTimeline(); } catch (e) { /* ignore */ }
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // ④ 展开「足迹档案」并整页重绘
+  if (typeof fpSectionOpen === 'object' && fpSectionOpen) fpSectionOpen.archive = true;
+  try {
+    if (typeof renderFootprintPage === 'function') renderFootprintPage();
+    else if (typeof renderFootprintMapAndList === 'function') renderFootprintMapAndList();
+  } catch (e) { /* ignore */ }
+
+  const targetKey = entry ? keyOf(entry) : showKey;
+  const openEditor = () => {
+    try {
+      if (typeof openFootprintStoryEditor === 'function') {
+        openFootprintStoryEditor(
+          targetKey,
+          entry ? dateOf(entry) : date,
+          entry ? String(entry.city || '') : city,
+          entry ? String(entry.venue || venue) : venue,
+          entry ? String(entry.title || title) : title
+        );
+      }
+    } catch (e) { /* ignore */ }
+  };
+
+  // ⑤ 滚动到该卡片并短暂高亮，再唤起回忆弹窗
+  setTimeout(() => {
+    const scope = document.getElementById('view-footprint-page') || document;
+    let card = null;
+    const walls = Array.from(scope.querySelectorAll('.fp-album-wall[data-album-show], .fp-album-wall[data-album-date]'));
+    for (const wall of walls) {
+      const wallKey = String(wall.dataset.albumShow || '');
+      const wallDate = String(wall.dataset.albumDate || '').slice(0, 10);
+      if ((targetKey && wallKey === targetKey) || (!targetKey && date && wallDate === date)) {
+        card = wall.closest('div');
+        if (card && !card.__fpJumpHit) { card.__fpJumpHit = true; break; }
+      }
+    }
+    if (!card && walls.length) card = walls[0].closest('div');
+    const host = card || scope;
+    try { if (host.scrollIntoView) host.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* ignore */ }
+    if (card) {
+      card.classList.add('fp-jump-highlight');
+      setTimeout(() => { try { card.classList.remove('fp-jump-highlight'); } catch (e) { /* ignore */ } }, 2400);
+    }
+    setTimeout(openEditor, 320);
+  }, 260);
+
+  if (!entry) toast('这场的足迹档案已自动补建');
+}
+window.fpJumpToLiveMemory = fpJumpToLiveMemory;
+
 function escapeTicketHtml(text) {
   return String(text == null ? '' : text)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

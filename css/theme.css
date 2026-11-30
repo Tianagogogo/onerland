@@ -16602,6 +16602,61 @@ footer.site-footer {
 .tw-chip.is-active { border-color: var(--tw-color, #334155); color: var(--tw-color, #334155); background: #fff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1); }
 .ticket-wallet-body { margin-top: 12px; }
 .ticket-wallet-empty { font-size: 12px; color: #94a3b8; padding: 12px 4px; }
+/* 📋 合并后的单一图文卡片列表：桌面自适应多列，手机紧凑单列 / 双列 */
+.ticket-wallet-grid {
+  display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-items: stretch;
+}
+.tw-card {
+  display: flex; flex-direction: column; gap: 0;
+  border-radius: 14px; overflow: hidden; min-width: 0;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  background: #fff;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(100, 116, 139, 0.12);
+  transition: box-shadow .16s ease, transform .16s ease;
+}
+.tw-card:hover { box-shadow: inset 0 1px 0 #fff, 0 6px 16px rgba(100, 116, 139, 0.18); transform: translateY(-1px); }
+.tw-card-cover {
+  display: block; width: 100%; padding: 0; border: 0; cursor: zoom-in;
+  background: #f1f5f9; aspect-ratio: 16 / 9; overflow: hidden; position: relative;
+}
+.tw-card-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tw-card-cover .tw-stub-cover { aspect-ratio: auto; height: 100%; border-radius: 0; min-height: 100%; }
+.tw-card-main { display: flex; flex-direction: column; gap: 6px; padding: 9px 11px 10px; min-width: 0; }
+.tw-card-topline { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.tw-card-title {
+  font-size: 13px; font-weight: 700; color: #0f172a; margin: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tw-card-meta {
+  display: flex; flex-wrap: wrap; gap: 4px 10px;
+  font-size: 11px; color: #64748b; line-height: 1.5;
+}
+.tw-card-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tw-card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.tw-card-actions .tour-action-btn { font-size: 10.5px; }
+/* 冷白银灰小胶囊：📖 现场回忆 */
+.tw-mem-btn {
+  padding: 2px 10px !important; border-radius: 999px !important;
+  border: 1px solid rgba(148, 163, 184, 0.6) !important;
+  background: linear-gradient(145deg, #ffffff, #e8edf3) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.95), inset -1px -1px 0 rgba(148, 163, 184, 0.2), 0 1px 3px rgba(100, 116, 139, 0.14) !important;
+  color: #475569 !important; font-weight: 700;
+}
+.tw-mem-btn:hover { color: #0f172a !important; transform: translateY(-1px); }
+.tw-mem-btn:active { transform: translateY(1px); box-shadow: inset 2px 2px 4px rgba(148, 163, 184, 0.4) !important; }
+@media (max-width: 639.98px) {
+  .ticket-wallet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tw-card-cover { aspect-ratio: 4 / 3; }
+  .tw-card-main { padding: 7px 8px 8px; gap: 5px; }
+  .tw-card-title { font-size: 11.5px; }
+  .tw-card-meta { font-size: 10px; gap: 2px 6px; }
+  .tw-card-meta span:nth-child(n+3) { display: none; }
+  .tw-card-actions { gap: 4px; }
+  .tw-card-actions .tour-action-btn { font-size: 9.5px; padding: 2px 5px; }
+  .tw-mem-btn { padding: 2px 6px !important; }
+}
 .ticket-wallet-list { display: flex; flex-direction: column; gap: 8px; }
 .ticket-wallet-row {
   display: flex; align-items: center; gap: 10px;
@@ -17998,4 +18053,17 @@ footer.site-footer {
 @media (max-width: 639.98px) {
   .fp-memoir-card { gap: 9px; padding: 9px; }
   .fp-memoir-cover { flex-basis: 54px; width: 54px; height: 74px; }
+}
+
+/* ================= 🎟️ 票夹 → 现场回忆：跳转落点高亮 ================= */
+.fp-jump-highlight {
+  outline: 2px solid rgba(200, 16, 46, 0.55);
+  outline-offset: 2px;
+  border-radius: 10px;
+  animation: fp-jump-pulse 1.1s ease-in-out 2;
+  background: rgba(255, 245, 246, 0.9) !important;
+}
+@keyframes fp-jump-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(200, 16, 46, 0.28); }
+  50% { box-shadow: 0 0 0 6px rgba(200, 16, 46, 0.1); }
 }
