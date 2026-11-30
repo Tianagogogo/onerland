@@ -797,7 +797,8 @@ function renderOnerDaily() {
       <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteSelectedOnerDailyRows()">🗑️ 批量删除选中</button>
     </div>` : ''}
     <div class="daily-channel-row">${channelChips}</div>
-    <div class="daily-year-row">${yearChips}</div>
+    <div class="daily-year-row" id="daily-year-row">${yearChips}</div>
+    <button type="button" id="daily-year-toggle" class="daily-year-toggle hidden" onclick="toggleDailyYearExpand()">展开 ▾</button>
     ${monthChips}
     </div>
     <div class="daily-filter-bar">
@@ -841,7 +842,56 @@ function renderOnerDaily() {
       }).join('')}
     </div>
     ${dailyPagerHtml(dailyState.page, totalPages, allRows.length)}`;
+  setupDailyYearRowCollapse();
 }
+
+// 手机端年份筛选条：默认单行，超出部分折叠，可一键展开 / 收起（电脑端始终平铺）
+let dailyYearExpanded = false;
+
+function isDailyYearCollapseViewport() {
+  try {
+    return window.matchMedia('(max-width: 639.98px)').matches;
+  } catch (e) {
+    return window.innerWidth < 640;
+  }
+}
+
+function setupDailyYearRowCollapse() {
+  const row = document.getElementById('daily-year-row');
+  const toggle = document.getElementById('daily-year-toggle');
+  if (!row || !toggle) return;
+  if (!isDailyYearCollapseViewport()) {
+    row.classList.remove('is-collapsed');
+    toggle.classList.add('hidden');
+    return;
+  }
+  const chips = row.querySelectorAll('.daily-year-chip');
+  if (!chips.length) { toggle.classList.add('hidden'); return; }
+  const firstTop = chips[0].offsetTop;
+  // 当前选中年份不在首行时自动展开，避免选中项被折叠遮住
+  const active = row.querySelector('.daily-year-chip.is-active');
+  if (active && active.offsetTop - firstTop > 6) dailyYearExpanded = true;
+  row.classList.add('is-collapsed');
+  const singleRow = chips[0].offsetHeight + 8;
+  const needToggle = row.scrollHeight > singleRow;
+  row.classList.toggle('is-collapsed', !dailyYearExpanded);
+  toggle.classList.toggle('hidden', !needToggle);
+  toggle.textContent = dailyYearExpanded ? '收起 ▴' : '展开 ▾';
+  if (dailyYearExpanded && active) {
+    try { active.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignore */ }
+  }
+}
+
+function toggleDailyYearExpand() {
+  dailyYearExpanded = !dailyYearExpanded;
+  const row = document.getElementById('daily-year-row');
+  const toggle = document.getElementById('daily-year-toggle');
+  if (row) row.classList.toggle('is-collapsed', !dailyYearExpanded);
+  if (toggle) toggle.textContent = dailyYearExpanded ? '收起 ▴' : '展开 ▾';
+}
+
+window.setupDailyYearRowCollapse = setupDailyYearRowCollapse;
+window.toggleDailyYearExpand = toggleDailyYearExpand;
 
 function dailyPagerHtml(page, total, count) {
   if (total <= 1) return '';
