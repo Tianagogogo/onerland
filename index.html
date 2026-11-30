@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261130_1720" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261130_1736" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_1720" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_1736" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_1720" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_1736" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -365,6 +365,7 @@
       <div class="collection-tabs" role="tablist" aria-label="卡册与账本切换">
         <button type="button" id="collection-tab-binder" class="collection-tab is-active" role="tab" aria-selected="true" aria-controls="collection-pane">🃏 卡册与周边</button>
         <button type="button" id="collection-tab-ledger" class="collection-tab" role="tab" aria-selected="false" aria-controls="ledger-pane">💰 追星总账本</button>
+        <button type="button" id="collection-tab-checklist" class="collection-tab" role="tab" aria-selected="false" aria-controls="checklist-pane">🧳 观演备忘清单</button>
       </div>
 
       <div id="collection-pane" class="collection-pane" role="tabpanel" aria-labelledby="collection-tab-binder">
@@ -477,6 +478,33 @@
         <div id="ledger-bars" class="ledger-bars" aria-live="polite"></div>
         <div id="ledger-list" class="ledger-list" aria-live="polite"></div>
         <div class="ledger-footnote"><span>卡册买入与已售出回血自动同步 · 手动流水可删除 · 0 服务器</span><span id="ledger-filter-summary"></span></div>
+      </div>
+
+      <div id="checklist-pane" class="checklist-pane hidden" role="tabpanel" aria-labelledby="collection-tab-checklist">
+        <div class="checklist-toolbar">
+          <select id="checklist-show-select" aria-label="关联演出场次">
+            <option value="">不关联场次</option>
+          </select>
+          <div class="checklist-progress">
+            <span id="checklist-progress-text">已备齐 0 / 0 项</span>
+            <div class="checklist-progress-track"><div id="checklist-progress-bar"></div></div>
+            <span id="checklist-show-hint" class="checklist-show-hint"></span>
+          </div>
+        </div>
+
+        <div class="checklist-templates">
+          <button type="button" id="checklist-template-indoor" class="checklist-template-btn">🎤 室内演唱会模板</button>
+          <button type="button" id="checklist-template-outdoor" class="checklist-template-btn">🎪 户外音乐节模板</button>
+          <button type="button" id="checklist-reset" class="checklist-template-btn">🔄 重置勾选状态</button>
+        </div>
+
+        <form id="checklist-form" class="checklist-add-row">
+          <input id="checklist-input" type="text" maxlength="80" placeholder="添加自定义待办项，如：应援扇、发箍、小镜子" aria-label="新增备忘待办项">
+          <button type="submit" class="collection-primary-btn">＋ 添加</button>
+        </form>
+
+        <div id="checklist-list" class="checklist-list" aria-live="polite"></div>
+        <div class="checklist-footnote">清单仅保存在本机浏览器，可随卡册与账本 JSON 一起导出恢复。</div>
       </div>
     </div>
   </div>
@@ -1104,32 +1132,32 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261130_1720"></script>
-  <script src="./js/poster-local.js?v=20261130_1720"></script>
-  <script src="./js/store.js?v=20261130_1720"></script>
-  <script src="./js/weather.js?v=20261130_1720"></script>
-  <script src="./js/home-ui.js?v=20261130_1720"></script>
-  <script src="./js/shows-ui.js?v=20261130_1720"></script>
-  <script src="./js/daily-ui.js?v=20261130_1720"></script>
+  <script src="./js/config.js?v=20261130_1736"></script>
+  <script src="./js/poster-local.js?v=20261130_1736"></script>
+  <script src="./js/store.js?v=20261130_1736"></script>
+  <script src="./js/weather.js?v=20261130_1736"></script>
+  <script src="./js/home-ui.js?v=20261130_1736"></script>
+  <script src="./js/shows-ui.js?v=20261130_1736"></script>
+  <script src="./js/daily-ui.js?v=20261130_1736"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261130_1720"></script>
-  <script src="./js/oracle-ui.js?v=20261130_1720"></script>
-  <script src="./js/woodfish-ui.js?v=20261130_1720"></script>
-  <script src="./js/collection-ui.js?v=20261130_1720"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261130_1720"></script>
-  <script src="./js/parser.js?v=20261130_1720"></script>
-  <script src="./js/china-map-data.js?v=20261130_1720"></script>
-  <script src="./js/footprint-ui.js?v=20261130_1720"></script>
-  <script src="./js/admin-ui.js?v=20261130_1720"></script>
-  <script src="./js/auth-ui.js?v=20261130_1720"></script>
-  <script src="./js/travel-helper.js?v=20261130_1720"></script>
-  <script src="./js/chant-ui.js?v=20261130_1720"></script>
-  <script src="./js/brand-ui.js?v=20261130_1720"></script>
-  <script src="./js/fandom-sync.js?v=20261130_1720"></script>
-  <script src="./js/feedback-ui.js?v=20261130_1720"></script>
-  <script src="./js/assistant-ui.js?v=20261130_1720"></script>
-  <script src="./js/install-hint.js?v=20261130_1720"></script>
-  <script src="./js/onboarding-ui.js?v=20261130_1720"></script>
+  <script src="./js/almanac-ui.js?v=20261130_1736"></script>
+  <script src="./js/oracle-ui.js?v=20261130_1736"></script>
+  <script src="./js/woodfish-ui.js?v=20261130_1736"></script>
+  <script src="./js/collection-ui.js?v=20261130_1736"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261130_1736"></script>
+  <script src="./js/parser.js?v=20261130_1736"></script>
+  <script src="./js/china-map-data.js?v=20261130_1736"></script>
+  <script src="./js/footprint-ui.js?v=20261130_1736"></script>
+  <script src="./js/admin-ui.js?v=20261130_1736"></script>
+  <script src="./js/auth-ui.js?v=20261130_1736"></script>
+  <script src="./js/travel-helper.js?v=20261130_1736"></script>
+  <script src="./js/chant-ui.js?v=20261130_1736"></script>
+  <script src="./js/brand-ui.js?v=20261130_1736"></script>
+  <script src="./js/fandom-sync.js?v=20261130_1736"></script>
+  <script src="./js/feedback-ui.js?v=20261130_1736"></script>
+  <script src="./js/assistant-ui.js?v=20261130_1736"></script>
+  <script src="./js/install-hint.js?v=20261130_1736"></script>
+  <script src="./js/onboarding-ui.js?v=20261130_1736"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

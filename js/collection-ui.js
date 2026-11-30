@@ -1,6 +1,7 @@
 (function () {
   const STORAGE_KEY = 'onerland_collection_v1';
   const LEDGER_KEY = 'onerland_ledger_v1';
+  const CHECKLIST_KEY = 'onerland_checklist_v1';
   const CATEGORIES = [
     { id: 'card', label: '🃏 小卡', short: '小卡', icon: '🃏' },
     { id: 'doll', label: '🧸 棉花娃', short: '棉花娃', icon: '🧸' },
@@ -48,6 +49,9 @@
   const ledgerState = {
     data: { version: 1, entries: [], updatedAt: 0 },
     filters: { year: 'all', month: 'all' }
+  };
+  const checklistState = {
+    data: { version: 1, showId: '', items: [], updatedAt: 0 }
   };
 
   const $ = id => document.getElementById(id);
@@ -222,6 +226,171 @@
       if (showError !== false) toast('本地空间不足，账本保存失败，建议先导出备份', true);
       return false;
     }
+  }
+
+  function checklistNormalizeText(value) {
+    return String(value || '').trim().toLowerCase().replace(/\s+/g, '');
+  }
+
+  function normalizeChecklistItem(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const text = String(raw.text || '').trim().slice(0, 80);
+    if (!text) return null;
+    return {
+      id: String(raw.id || uid()).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || uid(),
+      text,
+      done: Boolean(raw.done)
+    };
+  }
+
+  function loadChecklistData() {
+    try {
+      const raw = window.localStorage.getItem(CHECKLIST_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.items)) return;
+      checklistState.data.showId = String(parsed.showId || '').slice(0, 80);
+      checklistState.data.items = parsed.items.map(normalizeChecklistItem).filter(Boolean);
+      checklistState.data.updatedAt = int(parsed.updatedAt, 1, 9999999999999, Date.now());
+    } catch (e) {
+      console.warn('备忘清单读取失败', e);
+    }
+  }
+
+  function saveChecklistData(showError) {
+    checklistState.data.version = 1;
+    checklistState.data.updatedAt = Date.now();
+    try {
+      window.localStorage.setItem(CHECKLIST_KEY, JSON.stringify(checklistState.data));
+      return true;
+    } catch (e) {
+      if (showError !== false) toast('本地空间不足，备忘清单保存失败', true);
+      return false;
+    }
+  }
+
+  function checklistShowRecords() {
+    const app = (typeof window !== 'undefined' && window.AppState) || (typeof AppState !== 'undefined' ? AppState : {});
+    const pool = [
+      ...(app.cloudTickets || []),
+      ...(app.cloudArchives || []),
+      ...(Array.isArray(app.shows) ? app.shows : [])
+    ];
+    const seen = new Set();
+    return pool.map(item => {
+      const date = String(item.show_date || item.showDate || item.date || '').slice(0, 10);
+      const city = String(item.city || '').trim();
+      const title = String(item.title || city || '未命名场次').trim();
+      const id = String(item.cloudId || item.id || `${title}|${date}|${city}`);
+      const key = `${id}|${title}|${date}|${city}`;
+      if (!title || seen.has(key)) return null;
+      seen.add(key);
+      return { id, title, date, city, venue: String(item.venue || '').trim() };
+    }).filter(Boolean);
+  }
+
+  function checklistSelectedShow() {
+    const showId = checklistState.data.showId;
+    if (!showId) return null;
+    return checklistShowRecords().find(item => item.id === showId) || null;
+  }
+
+  function checklistProgress() {
+    const total = checklistState.data.items.length;
+    const done = checklistState.data.items.filter(item => item.done).length;
+    return { total, done };
+  }
+
+  function checklistSummaryText() {
+    const { total, done } = checklistProgress();
+    const show = checklistSelectedShow();
+    const showText = show ? ` · 关联 ${show.date} ${show.city || show.title}` : '';
+    return `观演备忘清单已备齐 ${done} / ${total} 项${showText}，可勾选必带物品、导入演出模板并随本机备份恢复。`;
+  }
+
+  function renderChecklist() {
+    const select = $('checklist-show-select');
+    const records = checklistShowRecords();
+    if (select) {
+      const current = checklistState.data.showId;
+      select.innerHTML = `<option value="">不关联场次</option>` + records.map(show => {
+        const label = `${show.date} ${show.city || ''} · ${show.title}`.trim();
+        const safe = esc(label);
+        return `<option value="${esc(show.id)}"${show.id === current ? ' selected' : ''}>${safe}</option>`;
+      }).join('');
+    }
+
+    const progress = checklistProgress();
+    const progressText = $('checklist-progress-text');
+    const progressBar = $('checklist-progress-bar');
+    if (progressText) progressText.textContent = `已备齐 ${progress.done} / ${progress.total} 项`;
+    if (progressBar) progressBar.style.width = progress.total ? `${Math.round(progress.done / progress.total * 100)}%` : '0%';
+    const showHint = $('checklist-show-hint');
+    const selectedShow = checklistSelectedShow();
+    if (showHint) showHint.textContent = selectedShow ? `${selectedShow.date} ${selectedShow.city || selectedShow.title}` : '';
+
+    const list = $('checklist-list');
+    if (!list) return;
+    if (!checklistState.data.items.length) {
+      list.innerHTML = `<div class="checklist-empty">还没有待办项，可先选择上方模板一键导入，或添加自己的观演必带物品。</div>`;
+      return;
+    }
+    const pending = checklistState.data.items.filter(item => !item.done);
+    const completed = checklistState.data.items.filter(item => item.done);
+    const rows = [...pending, ...completed].map(item => `
+      <div class="checklist-row${item.done ? ' is-done' : ''}" data-checklist-id="${esc(item.id)}">
+        <label class="checklist-check">
+          <input type="checkbox" data-checklist-toggle="${esc(item.id)}"${item.done ? ' checked' : ''} aria-label="勾选 ${esc(item.text)}">
+          <span>${esc(item.text)}</span>
+        </label>
+        <button type="button" class="checklist-delete" data-checklist-delete="${esc(item.id)}" aria-label="删除 ${esc(item.text)}">×</button>
+      </div>`).join('');
+    list.innerHTML = rows;
+  }
+
+  function addChecklistItem(text) {
+    const clean = String(text || '').trim().slice(0, 80);
+    if (!clean) return;
+    const norm = checklistNormalizeText(clean);
+    if (checklistState.data.items.some(item => checklistNormalizeText(item.text) === norm)) {
+      toast('这项已在清单中');
+      return;
+    }
+    checklistState.data.items.push({ id: uid(), text: clean, done: false });
+    saveChecklistData(false);
+    renderChecklist();
+  }
+
+  function mergeChecklistTemplate(texts) {
+    const existing = checklistState.data.items.map(item => checklistNormalizeText(item.text));
+    texts.forEach(text => {
+      const norm = checklistNormalizeText(text);
+      if (!existing.includes(norm)) {
+        checklistState.data.items.push({ id: uid(), text, done: false });
+        existing.push(norm);
+      }
+    });
+    saveChecklistData(false);
+    renderChecklist();
+    toast('模板已合并到备忘清单');
+  }
+
+  function resetChecklistChecks() {
+    checklistState.data.items.forEach(item => { item.done = false; });
+    saveChecklistData(false);
+    renderChecklist();
+    toast('勾选状态已重置，物品仍保留在清单中');
+  }
+
+  const CHECKLIST_TEMPLATES = {
+    indoor: ['身份证/实体票', '满电充电宝+数据线', '官方应援棒+备用电池', '纸巾/湿巾', '润喉糖/小瓶水', '折叠袋'],
+    outdoor: ['身份证/实体票', '满电充电宝+数据线', '官方应援棒+备用电池', '纸巾/湿巾', '润喉糖/小瓶水', '折叠袋', '防晒/墨镜', '折叠雨衣', '一次性坐垫/野餐垫', '驱蚊贴', '便携小风扇']
+  };
+
+  function deleteChecklistItem(id) {
+    checklistState.data.items = checklistState.data.items.filter(item => item.id !== id);
+    saveChecklistData(false);
+    renderChecklist();
   }
 
   function collectionLedgerEntries() {
@@ -557,29 +726,38 @@
   }
 
   function applyCollectionTab() {
-    const isLedger = state.activeTab === 'ledger';
+    const active = state.activeTab;
     const binderBtn = $('collection-tab-binder');
     const ledgerBtn = $('collection-tab-ledger');
+    const checklistBtn = $('collection-tab-checklist');
     const binderPane = $('collection-pane');
     const ledgerPane = $('ledger-pane');
+    const checklistPane = $('checklist-pane');
     if (binderBtn) {
-      binderBtn.classList.toggle('is-active', !isLedger);
-      binderBtn.setAttribute('aria-selected', String(!isLedger));
+      binderBtn.classList.toggle('is-active', active === 'binder');
+      binderBtn.setAttribute('aria-selected', String(active === 'binder'));
     }
     if (ledgerBtn) {
-      ledgerBtn.classList.toggle('is-active', isLedger);
-      ledgerBtn.setAttribute('aria-selected', String(isLedger));
+      ledgerBtn.classList.toggle('is-active', active === 'ledger');
+      ledgerBtn.setAttribute('aria-selected', String(active === 'ledger'));
     }
-    if (binderPane) binderPane.classList.toggle('hidden', isLedger);
-    if (ledgerPane) ledgerPane.classList.toggle('hidden', !isLedger);
+    if (checklistBtn) {
+      checklistBtn.classList.toggle('is-active', active === 'checklist');
+      checklistBtn.setAttribute('aria-selected', String(active === 'checklist'));
+    }
+    if (binderPane) binderPane.classList.toggle('hidden', active !== 'binder');
+    if (ledgerPane) ledgerPane.classList.toggle('hidden', active !== 'ledger');
+    if (checklistPane) checklistPane.classList.toggle('hidden', active !== 'checklist');
   }
 
   function switchCollectionTab(tab) {
-    state.activeTab = tab === 'ledger' ? 'ledger' : 'binder';
+    state.activeTab = tab === 'ledger' || tab === 'checklist' ? tab : 'binder';
     applyCollectionTab();
     if (state.activeTab === 'ledger') {
       syncLedgerFilters();
       renderLedger();
+    } else if (state.activeTab === 'checklist') {
+      renderChecklist();
     } else {
       renderStats();
       renderGrid();
@@ -589,7 +767,7 @@
   // 🔗 复制当前 Tab 的直达链接（卡册 / 账本）
   function copyCollectionDirectLink() {
     const base = `${window.location.origin}${window.location.pathname}`;
-    const tab = state.activeTab === 'ledger' ? 'ledger' : 'binder';
+    const tab = state.activeTab === 'ledger' || state.activeTab === 'checklist' ? state.activeTab : 'binder';
     const url = `${base}?open=${tab}`;
     const tip = '已复制直达链接，用浏览器打开后点「添加到主屏幕」即可放桌面';
     const done = () => { if (typeof showToast === 'function') showToast(`🔗 ${tip}`); };
@@ -697,9 +875,11 @@
     renderStats();
     renderGrid();
     renderLedger();
+    renderChecklist();
   }
 
-  function openCollectionModal() {
+  function openCollectionModal(tab) {
+    state.activeTab = tab === 'ledger' || tab === 'checklist' ? tab : state.activeTab;
     syncFilterControls();
     syncExportFields();
     syncLedgerFilters();
@@ -946,10 +1126,11 @@
     syncMetaFromInputs();
     const payload = {
       format: 'onerland-local-backup',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       collection: state.data,
-      ledger: ledgerState.data
+      ledger: ledgerState.data,
+      checklist: checklistState.data
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     downloadBlob(blob, `ONERLAND卡册与账本完整备份_${todayKey()}.json`);
@@ -977,8 +1158,11 @@
       const items = collectionPayload.items.map(normalizeItem).filter(Boolean);
       const ledgerPayload = parsed && parsed.ledger && Array.isArray(parsed.ledger.entries) ? parsed.ledger : null;
       const entries = ledgerPayload ? ledgerPayload.entries.map(normalizeLedgerEntry).filter(Boolean) : null;
+      const checklistPayload = parsed && parsed.checklist && Array.isArray(parsed.checklist.items) ? parsed.checklist : null;
+      const checklistItems = checklistPayload ? checklistPayload.items.map(normalizeChecklistItem).filter(Boolean) : null;
       const ledgerNote = entries ? `账本 ${entries.length} 笔流水` : '账本保持现状';
-      if (!window.confirm(`导入将覆盖当前卡册（${items.length} 条）和${ledgerNote}。确认继续？`)) return;
+      const checklistNote = checklistItems ? `备忘清单 ${checklistItems.length} 项` : '备忘清单保持现状';
+      if (!window.confirm(`导入将覆盖当前卡册（${items.length} 条）、${ledgerNote}，以及${checklistNote}。确认继续？`)) return;
       state.data.items = items;
       state.data.meta = {
         exportTitle: String(collectionPayload.meta && collectionPayload.meta.exportTitle || '').slice(0, 80),
@@ -988,6 +1172,11 @@
       if (entries) {
         ledgerState.data.entries = entries;
         saveLedgerData();
+      }
+      if (checklistItems) {
+        checklistState.data.showId = String(checklistPayload.showId || '').slice(0, 80);
+        checklistState.data.items = checklistItems;
+        saveChecklistData();
       }
       saveData();
       syncExportFields();
@@ -1485,8 +1674,44 @@
 
     const binderTab = $('collection-tab-binder');
     const ledgerTab = $('collection-tab-ledger');
+    const checklistTab = $('collection-tab-checklist');
     if (binderTab) binderTab.addEventListener('click', () => switchCollectionTab('binder'));
     if (ledgerTab) ledgerTab.addEventListener('click', () => switchCollectionTab('ledger'));
+    if (checklistTab) checklistTab.addEventListener('click', () => switchCollectionTab('checklist'));
+
+    const checklistShow = $('checklist-show-select');
+    if (checklistShow) checklistShow.addEventListener('change', () => {
+      checklistState.data.showId = checklistShow.value || '';
+      saveChecklistData(false);
+      renderChecklist();
+    });
+    const checklistForm = $('checklist-form');
+    const checklistInput = $('checklist-input');
+    if (checklistForm && checklistInput) {
+      checklistForm.addEventListener('submit', event => {
+        event.preventDefault();
+        addChecklistItem(checklistInput.value);
+        checklistInput.value = '';
+        checklistInput.focus();
+      });
+    }
+    const checklistList = $('checklist-list');
+    if (checklistList) checklistList.addEventListener('click', event => {
+      const toggle = event.target.closest('[data-checklist-toggle]');
+      const del = event.target.closest('[data-checklist-delete]');
+      if (toggle) {
+        const item = checklistState.data.items.find(entry => entry.id === toggle.dataset.checklistToggle);
+        if (item) { item.done = toggle.checked; saveChecklistData(false); renderChecklist(); }
+      } else if (del) {
+        deleteChecklistItem(del.dataset.checklistDelete);
+      }
+    });
+    const indoorTemplate = $('checklist-template-indoor');
+    const outdoorTemplate = $('checklist-template-outdoor');
+    const resetChecklist = $('checklist-reset');
+    if (indoorTemplate) indoorTemplate.addEventListener('click', () => mergeChecklistTemplate(CHECKLIST_TEMPLATES.indoor));
+    if (outdoorTemplate) outdoorTemplate.addEventListener('click', () => mergeChecklistTemplate(CHECKLIST_TEMPLATES.outdoor));
+    if (resetChecklist) resetChecklist.addEventListener('click', resetChecklistChecks);
 
     const ledgerYear = $('ledger-filter-year');
     const ledgerMonth = $('ledger-filter-month');
@@ -1529,6 +1754,7 @@
 
   loadData();
   loadLedgerData();
+  loadChecklistData();
   bind();
   window.openCollectionModal = openCollectionModal;
   window.closeCollectionModal = closeCollectionModal;
@@ -1543,4 +1769,5 @@
   window.switchCollectionTab = switchCollectionTab;
   window.copyCollectionDirectLink = copyCollectionDirectLink;
   window.submitLedgerEntry = submitLedgerEntry;
+  window.getChecklistSummaryText = checklistSummaryText;
 })();

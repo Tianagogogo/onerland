@@ -222,6 +222,22 @@
     }));
   }
 
+  function checklistRecords() {
+    const summary = typeof window.getChecklistSummaryText === 'function'
+      ? window.getChecklistSummaryText()
+      : '观演备忘清单可关联场次、勾选必带物品，并一键导入室内演唱会或户外音乐节模板。';
+    return [{
+      type: 'checklist',
+      title: '🧳 观演备忘清单',
+      text: `${summary} 清单保存在本机浏览器，可随卡册与账本 JSON 一起导出恢复。`,
+      meta: '卡册与账本 · 本地备忘',
+      action() {
+        if (typeof window.openCollectionModal === 'function') window.openCollectionModal('checklist');
+      },
+      actionLabel: '打开观演备忘清单 →'
+    }];
+  }
+
   function scoreRecord(record, query, tokens) {
     const hay = normalizeText(`${record.title} ${record.text} ${record.meta}`);
     const cleanQuery = stripQuerySuffix(query);
@@ -239,7 +255,7 @@
   async function searchRecords(query) {
     await Promise.all([ensureChantSongs(), ensureMediaRecords()]);
     const tokens = tokenize(query);
-    return [...guideRecords(), ...showRecords(), ...songRecords(), ...dailyRecords(), ...brandRecords()]
+    return [...guideRecords(), ...showRecords(), ...songRecords(), ...dailyRecords(), ...brandRecords(), ...checklistRecords()]
       .map(record => ({ record, score: scoreRecord(record, query, tokens) }))
       .filter(item => item.score > 0)
       .sort((a, b) => b.score - a.score)
@@ -250,9 +266,14 @@
   const TICKET_WORDS = ['票价', '多少钱', '档位', '开票', '抢票', '开售', '门票', '演出', '场次', '巡演', '演唱会', '什么时候卖', '什么时候开售'];
   const WEATHER_WORDS = ['天气', '温度', '气温', '下雨', '穿什么', '预报', '天晴', '降雨', '冷不冷', '下雨吗'];
   const CHANT_QUERY_WORDS = ['应援词', '应援口号', '应援', '口号', '歌词', '分part', '怎么喊', '怎么应援', '曲目', '歌曲', '歌'];
+  const CHECKLIST_WORDS = ['备忘', '清单', '带什么', '行李', '必带', '准备'];
 
   function isChantQuery(query) {
     return CHANT_QUERY_WORDS.some(word => String(query || '').includes(word));
+  }
+
+  function isChecklistQuery(query) {
+    return CHECKLIST_WORDS.some(word => String(query || '').includes(word));
   }
 
   function isTicketQuery(query) {
@@ -444,6 +465,7 @@
     }
     if (type === 'collection') return searchRecords('卡册 账本');
     if (type === 'install') return searchRecords('桌面 添加 主屏幕 离线');
+    if (type === 'checklist') return checklistRecords();
     return searchRecords(q);
   }
 
@@ -451,7 +473,7 @@
     const q = String(query || '').trim();
     if (!q) return;
     appendMessage('user', `<div class="assistant-bubble">${esc(q)}</div>`);
-    const cmdType = type || (isWeatherQuery(q) ? 'weather' : (isTicketQuery(q) ? 'ticket' : (isChantQuery(q) ? 'chant' : '')));
+    const cmdType = type || (isChecklistQuery(q) ? 'checklist' : (isWeatherQuery(q) ? 'weather' : (isTicketQuery(q) ? 'ticket' : (isChantQuery(q) ? 'chant' : ''))));
     const cmd = String(command || q).trim();
     let loadingRow = null;
     if (cmdType === 'chant' && typeof window.getChantSongs === 'function' && !window.getChantSongs().length) {
@@ -463,7 +485,7 @@
       renderResults(await weatherRecords(cmd));
     } else if (cmdType === 'ticket') {
       renderResults(await ticketRecords(cmd));
-    } else if (cmdType === 'chant' || cmdType === 'collection' || cmdType === 'install') {
+    } else if (cmdType === 'chant' || cmdType === 'collection' || cmdType === 'install' || cmdType === 'checklist') {
       renderResults(await runCommand(cmdType, cmd));
     } else {
       renderResults(await searchRecords(cmd));
