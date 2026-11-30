@@ -13682,8 +13682,8 @@ footer.site-footer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 10px;
   border: 1px solid rgba(203, 213, 225, 0.95);
   background: linear-gradient(145deg, #ffffff, #eef2f7);
@@ -13731,4 +13731,41 @@ footer.site-footer {
 @media (max-width: 639.98px) {
   #view-daily-page .daily-hero { margin-bottom: 12px !important; }
   #view-daily-page .daily-channel-row { margin-top: 0 !important; }
+}
+
+/* 🎫 足迹页折叠卡片：收起态纤细紧凑（40~44px 条状、10px 卡片间距） */
+#view-footprint-page > * {
+  margin-top: 0 !important;
+  margin-bottom: 10px !important;
+}
+#view-footprint-page > *:last-child { margin-bottom: 0 !important; }
+#view-footprint-page .fp-card-collapsed {
+  padding: 9px 14px !important;
+  space-y-0;
+}
+#view-footprint-page .fp-card-collapsed > .fp-collapse-head {
+  min-height: 26px;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+#view-footprint-page .fp-card-collapsed > .fp-collapse-body,
+#view-footprint-page .fp-card-collapsed > [hidden] {
+  display: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#view-footprint-page .fp-collapse-head { min-height: 30px; }
+#view-footprint-page .fp-collapse-title { font-size: 14px !important; line-height: 1.2 !important; }
+#view-footprint-page .fp-collapse-meta { font-size: 12px !important; }
+#view-footprint-page .fp-collapse-caret,
+#view-footprint-page .fp-collapse-head > .onb-help-dot,
+#view-footprint-page .onb-help-dot.is-inline {
+  width: 24px !important;
+  height: 24px !important;
+  font-size: 11px !important;
+}
+@media (max-width: 639.98px) {
+  #view-footprint-page .fp-card-collapsed { padding: 8px 12px !important; }
+  #view-footprint-page .fp-collapse-head { min-height: 28px; }
+  #view-footprint-page .fp-collapse-meta { font-size: 11.5px !important; }
 }

@@ -103,7 +103,7 @@ function renderFootprintNotes() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
 
-  box.innerHTML = `<div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3">
+  box.innerHTML = `<div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.notes ? '' : ' fp-card-collapsed'}">
       ${fpCollapseHead(fpSectionOpen.notes, `📝 我的观看笔记合集（${items.length} 条）`, items.length ? '本机保存 · 共 ' + items.length + ' 条' : '暂无笔记', "toggleFpSection('notes')")}
       <div class="fp-collapse-body"${fpSectionOpen.notes ? '' : ' hidden'}>
       <div class="flex items-center justify-between flex-wrap gap-2">
@@ -163,6 +163,8 @@ function toggleFpStaticSection(key) {
     const caret = head.querySelector('.fp-collapse-caret');
     if (caret) caret.textContent = open ? '▴' : '▾';
     head.classList.toggle('is-open', open);
+    const card = head.closest('.chronicle-card');
+    if (card) card.classList.toggle('fp-card-collapsed', !open);
   }
   if (k === 'map' && open) {
     window.setTimeout(() => { try { window.dispatchEvent(new Event('resize')); } catch (e) { /* ignore */ } }, 120);
@@ -225,7 +227,7 @@ function renderLocalFanPrefBox() {
   const memberCount = Array.isArray(biasMembers) ? biasMembers.length : 0;
   const prefSummary = `${biasLabel}${memberCount ? ` · 关注 ${memberCount} 位` : ''}${autoFilterShows ? ' · 仅看关注' : ''}`;
   box.innerHTML = `
-    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-4 relative z-10">
+    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-4 relative z-10${fpSectionOpen.pref ? '' : ' fp-card-collapsed'}">
       ${fpCollapseHead(fpSectionOpen.pref, '🛡️ 个人属性偏好设置', prefSummary, "toggleFpSection('pref')")}
       <div class="fp-collapse-body"${fpSectionOpen.pref ? '' : ' hidden'}>
       <div class="fan-pref-head flex items-center justify-between flex-wrap gap-2">
@@ -477,7 +479,7 @@ function renderChinaProvinceMap(list) {
 
   const mapOpen = fpSectionOpen.map === true;
   return `
-    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3 ${mapOpen ? 'is-map-open' : ''}" id="footprint-china-map-card">
+    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3 ${mapOpen ? 'is-map-open' : 'fp-card-collapsed'}" id="footprint-china-map-card">
       <div class="fp-collapse-head footprint-map-head${mapOpen ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${mapOpen ? 'true' : 'false'}" onclick="toggleFootprintMap()">
         <h3 class="fp-collapse-title footprint-map-title">🗺️ 中国足迹点亮地图</h3>
         <span class="fp-collapse-actions">
@@ -663,7 +665,7 @@ function renderFootprintMapAndList() {
 
   box.innerHTML = `
     ${renderChinaProvinceMap(list)}
-    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3">
+    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.archive ? '' : ' fp-card-collapsed'}">
       ${fpCollapseHead(fpSectionOpen.archive, `🎫 我的观演足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')")}
       <div class="fp-collapse-body"${fpSectionOpen.archive ? '' : ' hidden'}>
       <p class="footprint-archive-note">仅保存在本机 · 不做他人排名对比</p>
