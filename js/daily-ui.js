@@ -62,6 +62,7 @@ const dailyState = {
   tagFilter: '',
   tagFilterOpen: false,
   tagOpenId: '',
+  rowOpenIds: new Set(),
   tagStats: {}
 };
 
@@ -509,9 +510,23 @@ function toggleMediaTagFilterOpen() {
   renderOnerDaily();
 }
 
+function openDailyRow(id) {
+  const key = String(id || '');
+  if (key) dailyState.rowOpenIds.add(key);
+}
+
+function toggleDailyRow(id) {
+  const key = String(id || '');
+  if (!key) return;
+  if (dailyState.rowOpenIds.has(key)) dailyState.rowOpenIds.delete(key);
+  else dailyState.rowOpenIds.add(key);
+  renderOnerDaily();
+}
+
 function toggleMediaTagPanel(videoId) {
   const id = String(videoId || '');
   dailyState.tagOpenId = dailyState.tagOpenId === id ? '' : id;
+  if (dailyState.tagOpenId) openDailyRow(id);
   renderOnerDaily();
 }
 
@@ -578,6 +593,7 @@ function dailySaveNoteInput(id, value, scope) {
 
 function dailyToggleNoteEditor(id) {
   dailyState.noteEditId = String(dailyState.noteEditId) === String(id) ? '' : String(id);
+  if (dailyState.noteEditId) openDailyRow(id);
   renderOnerDaily();
   if (dailyState.noteEditId) {
     const input = document.getElementById(`daily-note-input-${id}`);
@@ -779,16 +795,19 @@ function renderOnerDaily() {
         const selected = dailyState.selected.has(String(row.id));
         const tagOpen = dailyState.tagOpenId === String(row.id);
         const hasTagVotes = ONER_MEDIA_TAGS.some(tag => mediaTagVoted(row.id, tag.key));
-        return `<article class="daily-row${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}" data-daily-id="${dailyEsc(row.id)}">
+        const rowOpen = dailyState.rowOpenIds.has(String(row.id));
+        return `<article class="daily-row${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}${rowOpen ? ' is-row-open' : ''}" data-daily-id="${dailyEsc(row.id)}">
           ${isAdmin ? `<input type="checkbox" class="daily-row-check" data-daily-select="${dailyEsc(row.id)}"${selected ? ' checked' : ''} onchange="toggleOnerDailySelection('${dailyEsc(row.id)}', this.checked)" aria-label="选择这条物料" />` : ''}
-          <div class="daily-row-main">
+          <div class="daily-row-main" role="button" tabindex="0" aria-expanded="${rowOpen}" onclick="toggleDailyRow('${dailyEsc(row.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDailyRow('${dailyEsc(row.id)}')}">
             <span class="daily-date">📅 ${dailyEsc(row.episodeDate || '日期待补')}</span>
             <div class="daily-title-line">
               <h3 class="daily-title">${dailyEsc(row.title)}</h3>
+              <span class="daily-row-status-badges">${watched ? '<span class="daily-row-dot is-watched" title="已看"></span>' : ''}${noteContent ? '<span class="daily-row-dot is-note" title="个人笔记"></span>' : ''}</span>
               ${dailyHotTagsHtml(row.id)}
             </div>
+            <span class="daily-row-toggle" aria-hidden="true">${rowOpen ? '▴' : '▾'}</span>
           </div>
-          <div class="daily-row-actions">
+          <div class="daily-row-actions" onclick="event.stopPropagation()">
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 直达B站</button>
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 小窗预览</button>
             <button type="button" id="daily-watch-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${watched ? '✅ 已看过' : '⬜ 标记已看'}</button>
@@ -990,6 +1009,7 @@ function toggleOnerDailyPreview(id) {
   }
   document.querySelectorAll('.daily-preview').forEach(el => { el.hidden = true; el.innerHTML = ''; });
   dailyState.previewId = String(id);
+  openDailyRow(id);
   renderOnerDaily();
   const newBox = document.getElementById(`daily-preview-${id}`);
   if (newBox) {
@@ -1967,6 +1987,7 @@ window.toggleMediaTagPanel = toggleMediaTagPanel;
 window.toggleMediaTagVote = toggleMediaTagVote;
 window.setMediaTagFilter = setMediaTagFilter;
 window.toggleMediaTagFilterOpen = toggleMediaTagFilterOpen;
+window.toggleDailyRow = toggleDailyRow;
 window.toggleOnerDailyPreview = toggleOnerDailyPreview;
 window.playNextOnerDaily = playNextOnerDaily;
 window.resumeOnerDaily = resumeOnerDaily;

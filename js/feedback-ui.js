@@ -94,6 +94,19 @@ const HELP_GUIDE_ITEMS = [
     ]
   },
   {
+    id: 'daily',
+    icon: '📺',
+    title: 'ONER 物料',
+    subtitle: '小日常、MV、练习室、舞台直拍与本地观看记录',
+    keywords: ['物料', '小日常', 'MV', '练习室', '舞台直拍', '播放', '已看', '笔记'],
+    actionLabel: '查看物料合集 →',
+    actionFn: () => { if (typeof switchMainTab === 'function') switchMainTab('daily'); },
+    points: [
+      { t: '📱 手机端展开操作', d: '手机端物料卡片默认只显示日期与标题，点击标题行可展开播放、小窗预览、标记已看、笔记与看点按钮；已看或存有笔记的卡片会在标题旁显示小圆点提示。' },
+      { t: '▶️ 播放与本机记录', d: '点击「直达B站」跳转观看，「小窗预览」可在页内查看片段；已看状态与个人笔记只保存在当前浏览器，不上传云端。' }
+    ]
+  },
+  {
     id: 'footprint',
     icon: '🎫',
     title: '足迹与纪念票根',
