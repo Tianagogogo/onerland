@@ -11720,3 +11720,21 @@ body.feature-modal-open { overflow: hidden; }
 @media (max-width: 640px) {
   .venue-copy-ico { font-size: 9px; margin-left: 3px; }
 }
+
+/* ================= 📱 移动端表单控件 ≥16px：阻止 iOS Safari 聚焦自动放大 ================= */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+    line-height: 1.35 !important;
+    padding: 8px 10px !important;
+    box-sizing: border-box !important;
+  }
+  /* 弹窗内多列表单：避免 16px 撑破网格，允许自然换行 */
+  .chronicle-card input,
+  .chronicle-card textarea,
+  .chronicle-card select {
+    max-width: 100% !important;
+  }
+}
