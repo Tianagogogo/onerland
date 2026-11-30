@@ -5,8 +5,8 @@
   const DB_NAME = 'onerland_ticket_wallet_v1';
   const DB_VERSION = 1;
   const STORE = 'tickets';
-  const THUMB_MAX = 520;
-  const FULL_MAX = 1600;
+  const CUSTOM_IMG_MAX = 900;
+  const CUSTOM_IMG_QUALITY = 0.82;
   const PLATFORMS = [
     { key: '坤音商城', color: '#7c3aed' },
     { key: '大麦', color: '#e11d48' },
@@ -160,15 +160,20 @@
     });
   }
 
-  async function compress(file, maxSize, quality) {
+  async function compress(file, maxSize = CUSTOM_IMG_MAX, quality = CUSTOM_IMG_QUALITY) {
     const img = await loadImage(file);
-    const scale = Math.min(1, maxSize / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-    const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
-    const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+    const nw = img.naturalWidth || img.width || 1;
+    const nh = img.naturalHeight || img.height || 1;
+    const scale = Math.min(1, maxSize / Math.max(nw, nh));
+    const w = Math.max(1, Math.round(nw * scale));
+    const h = Math.max(1, Math.round(nh * scale));
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
     const blob = await new Promise(resolve => canvas.toBlob(b => resolve(b), 'image/jpeg', quality));
     return blob ? blobToDataUrl(blob) : '';
   }
@@ -219,21 +224,79 @@
 
   let pendingImage = { thumb: '', full: '' };
 
+  function renderPendingImagePreview() {
+    const preview = document.getElementById('tk-image-preview');
+    if (!preview) return;
+    const src = pendingImage.thumb || pendingImage.full || '';
+    preview.innerHTML = src
+      ? `<img src="${esc(src)}" alt="票根预览" /><button type="button" class="tour-action-btn tour-action-btn--mini tw-clear-img-btn" onclick="clearTicketWalletImage()" title="移除自定义票面图">✕ 移除</button>`
+      : '';
+  }
+
+  function clearTicketWalletImage() {
+    pendingImage = { thumb: '', full: '' };
+    const img = document.getElementById('tk-image');
+    if (img) img.value = '';
+    renderPendingImagePreview();
+  }
+  window.clearTicketWalletImage = clearTicketWalletImage;
+
   async function handleTicketWalletImage(input) {
     const file = input && input.files && input.files[0];
-    const preview = document.getElementById('tk-image-preview');
-    if (!file) { pendingImage = { thumb: '', full: '' }; if (preview) preview.innerHTML = ''; return; }
+    if (!file) return;
     try {
-      const thumb = await compress(file, THUMB_MAX, 0.7);
-      const full = await compress(file, FULL_MAX, 0.78);
-      pendingImage = { thumb, full: full || thumb };
-      if (preview) preview.innerHTML = thumb ? `<img src="${thumb}" alt="票根预览" />` : '';
+      const compressed = await compress(file, CUSTOM_IMG_MAX, CUSTOM_IMG_QUALITY);
+      pendingImage = { thumb: compressed, full: compressed };
+      renderPendingImagePreview();
+      if (typeof showToast === 'function' && compressed) {
+        showToast(editingId ? '🖼️ 已替换票面图，点击「更新我的票夹」保存' : '🖼️ 已压缩并载入票面图');
+      }
     } catch (e) {
-      pendingImage = { thumb: '', full: '' };
       if (typeof showToast === 'function') showToast('票根图片读取失败，请换一张');
     }
   }
   window.handleTicketWalletImage = handleTicketWalletImage;
+
+  function pickQuickReplaceTicketImage(id) {
+    let input = document.getElementById('tw-quick-replace-input');
+    if (!input) {
+      input = document.createElement('input');
+      input.id = 'tw-quick-replace-input';
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.className = 'hidden';
+      document.body.appendChild(input);
+    }
+    input.dataset.recordId = String(id || '');
+    input.value = '';
+    input.onchange = () => handleQuickReplaceTicketImage(input);
+    input.click();
+  }
+  window.pickQuickReplaceTicketImage = pickQuickReplaceTicketImage;
+
+  async function handleQuickReplaceTicketImage(input) {
+    const id = input && input.dataset ? input.dataset.recordId : '';
+    const file = input && input.files && input.files[0];
+    if (!id || !file) return;
+    const record = cache.find(r => String(r.id) === String(id));
+    if (!record) return;
+    try {
+      const compressed = await compress(file, CUSTOM_IMG_MAX, CUSTOM_IMG_QUALITY);
+      if (!compressed) throw new Error('图片压缩失败');
+      record.thumb = compressed;
+      record.full = compressed;
+      await putRecord(record);
+      await loadAll();
+      renderWallet();
+      const box = document.getElementById('ticket-wallet-lightbox');
+      if (box && !box.classList.contains('hidden')) openTicketWalletLightbox(id);
+      if (typeof showToast === 'function') showToast('🖼️ 已压缩并更新票面图');
+    } catch (e) {
+      if (typeof showToast === 'function') showToast('换图失败：' + (e && e.message ? e.message : '请换一张重试'));
+    } finally {
+      if (input) input.value = '';
+    }
+  }
 
   // 清空唯一主表单：场次 / 名称 / 日期 / 场馆 / 座位 / 渠道 / 票价 + 本机票根图
   function resetTicketWalletForm() {
@@ -310,10 +373,12 @@
     // 勾选项在存库前先读，避免重置表单后失效
     const wantFootprint = syncFootprintCheckbox();
     const wantLedger = syncLedgerCheckbox();
+    const wasEditing = Boolean(editingId);
     try {
       await putRecord(record);
       await loadAll();
       resetTicketWalletForm();
+      if (wasEditing) viewMode = 'list';
       renderWallet();
       // ① 同步点亮足迹（去重，已点亮不重复写入）
       let footprintState = 'off';
@@ -365,6 +430,8 @@
     const record = cache.find(r => String(r.id) === String(id));
     if (!record) return;
     editingId = String(id);
+    viewMode = 'make';
+    renderWallet();
     // 回填唯一主表单（名称 / 日期 / 场馆 / 座位 / 渠道 / 票价），票根同步刷新
     const setVal = (elId, value) => { const el = document.getElementById(elId); if (el) el.value = value; };
     setVal('tk-show-name', record.showTitle || '');
@@ -376,9 +443,11 @@
     if (platformSel) platformSel.value = record.platform || PLATFORMS[PLATFORMS.length - 1].key;
     const pick = document.getElementById('tk-show-pick');
     if (pick) pick.value = '';
-    pendingImage = { thumb: record.thumb || '', full: record.full || record.thumb || '' };
-    const preview = document.getElementById('tk-image-preview');
-    if (preview) preview.innerHTML = record.thumb ? `<img src="${record.thumb}" alt="票根预览" />` : '';
+    const imgInput = document.getElementById('tk-image');
+    if (imgInput) imgInput.value = '';
+    const existingImg = record.thumb || record.full || '';
+    pendingImage = { thumb: existingImg, full: record.full || existingImg };
+    renderPendingImagePreview();
     const btn = document.getElementById('tw-save-btn');
     if (btn) btn.textContent = '📥 更新我的票夹';
     const form = document.getElementById('ticket-wallet-form-grid');
@@ -485,13 +554,12 @@
     try {
       if (typeof showToast === 'function') showToast('🔍 正在本机识别订单截图，请稍候…');
       // ① 压缩并本机留存凭证图（不上传服务器）
-      const thumb = await compress(file, THUMB_MAX, 0.7);
-      const full = await compress(file, FULL_MAX, 0.78);
-      pendingImage = { thumb, full: full || thumb };
-      if (preview) preview.innerHTML = thumb ? `<img src="${thumb}" alt="凭证预览" />` : '';
+      const compressed = await compress(file, CUSTOM_IMG_MAX, CUSTOM_IMG_QUALITY);
+      pendingImage = { thumb: compressed, full: compressed };
+      renderPendingImagePreview();
       // ② 前端 OCR（复用站内 Tesseract，中文 + 英文）
       let text = '';
-      try { text = await runTicketWalletOcr(full || thumb || file); } catch (e) { text = ''; }
+      try { text = await runTicketWalletOcr(compressed || file); } catch (e) { text = ''; }
       if (!text.trim()) {
         if (typeof showToast === 'function') showToast('未识别到文字，可手动填写或换一张更清晰的截图');
         return;
@@ -608,7 +676,7 @@
   function summaryHtml(list) {
     const total = list.length;
     const amount = list.reduce((sum, r) => sum + (Number(r.price) || 0), 0);
-    const withImage = list.filter(r => r.thumb).length;
+    const withImage = list.filter(r => r.thumb || r.full).length;
     const pendingCount = cache.filter(r => !isWatched(r)).length;
     const watchedCount = cache.filter(r => isWatched(r)).length;
     return `<div class="ticket-wallet-summary-main">
@@ -655,11 +723,12 @@
     if (!list.length) return `<p class="ticket-wallet-empty">票夹还是空的，先在上方选择演出并保存一张票吧。</p>`;
     return `<div class="ticket-wallet-grid">${list.map(r => {
       const meta = platformMeta(r.platform);
-      const thumb = r.thumb || r.ticketImage || r.full || '';
+      const customImg = r.thumb || r.full || '';
+      const coverImg = customImg || r.ticketImage || '';
       const watched = isWatched(r);
       return `<article class="tw-card ${watched ? 'is-watched' : 'is-pending'}" style="--tw-color:${meta.color}">
-        <button type="button" class="tw-card-cover" onclick="openTicketWalletLightbox('${esc(r.id)}')" title="点击查看票根大图">
-          ${thumb ? `<img src="${esc(thumb)}" alt="票根缩略图" loading="lazy" />` : stubCoverHtml(r)}
+        <button type="button" class="tw-card-cover ${customImg ? 'is-custom-cover' : ''}" onclick="openTicketWalletLightbox('${esc(r.id)}')" title="${customImg ? '点击查看实拍票根/订单大图' : '点击查看票根大图'}">
+          ${coverImg ? `<img src="${esc(coverImg)}" alt="${customImg ? '自定义票根图' : '纪念票根缩略图'}" loading="lazy" />` : stubCoverHtml(r)}
         </button>
         <div class="tw-card-main">
           <div class="tw-card-topline">
@@ -675,6 +744,7 @@
           </div>
           <div class="tw-card-actions">
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="editTicketWalletRecord('${esc(r.id)}')">✏️ 编辑</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="pickQuickReplaceTicketImage('${esc(r.id)}')" title="直接上传/替换这张票的实拍原图">🖼️ 换图</button>
             <button type="button" class="tour-action-btn tour-action-btn--mini tw-mem-btn" onclick="jumpTicketWalletToLiveMemory('${esc(r.id)}')" title="去足迹页打开这场的现场回忆">📖 现场回忆</button>
             <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteTicketWalletRecord('${esc(r.id)}')">🗑️ 删除</button>
           </div>
@@ -987,6 +1057,7 @@
       <div class="tw-lightbox-tools">
         <span class="tw-filter-label">🎨 这张的模版</span>
         ${TEMPLATES.map(t => `<button type="button" class="tw-chip tw-chip--tpl ${tpl === t.key ? 'is-active' : ''}" onclick="setTicketRecordTemplate('${esc(record.id)}','${t.key}')">${esc(t.label)}</button>`).join('')}
+        <button type="button" class="tw-chip" onclick="pickQuickReplaceTicketImage('${esc(record.id)}')">🖼️ 换图</button>
         <button type="button" class="tw-chip" onclick="editTicketWalletRoute('${esc(record.id)}')">✈️ 航线</button>
         <button type="button" class="tw-chip" onclick="closeTicketWalletLightbox()">关闭</button>
       </div>

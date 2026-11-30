@@ -16649,6 +16649,7 @@ footer.site-footer {
 }
 .tw-sync-check:has(input:checked) { color: #1e293b; }
 .ticket-wallet-file input[type=file] { font-size: 11px; max-width: 220px; }
+.ticket-wallet-image-preview { display: inline-flex; align-items: center; gap: 6px; }
 .ticket-wallet-image-preview img {
   width: 40px; height: 40px; object-fit: cover; border-radius: 8px;
   border: 1px solid rgba(203, 213, 225, 0.95);
@@ -16683,7 +16684,8 @@ footer.site-footer {
   display: block; width: 100%; padding: 0; border: 0; cursor: zoom-in;
   background: #f1f5f9; aspect-ratio: 16 / 9; overflow: hidden; position: relative;
 }
-.tw-card-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tw-card-cover img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.tw-card-cover.is-custom-cover { background: #0f172a; }
 .tw-card-cover .tw-stub-cover { aspect-ratio: auto; height: 100%; border-radius: 0; min-height: 100%; }
 .tw-card-main { display: flex; flex-direction: column; gap: 6px; padding: 9px 11px 10px; min-width: 0; }
 .tw-card-topline { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -16974,7 +16976,7 @@ footer.site-footer {
 
 /* 灯箱工具条 */
 .tw-lightbox-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 86vw; }
-.tw-lightbox-inner > img { max-width: 86vw; max-height: 72vh; border-radius: 12px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.35); }
+.tw-lightbox-inner > img { max-width: 92vw; max-height: 78vh; width: auto; height: auto; object-fit: contain; border-radius: 12px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.35); background: #0f172a; }
 .tw-lightbox-tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 
 /* ================= 足迹顶部：访客也可见的工具入口 ================= */
