@@ -14349,9 +14349,11 @@ footer.site-footer {
 .home-swipe-hint { display: none; }
 @media (max-width: 639.98px) {
   #home-upcoming-timeline.is-rail > .timeline-card {
-    flex: 0 0 92% !important;
-    width: 92% !important;
-    max-width: 92% !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    scroll-snap-align: start !important;
   }
   #home-upcoming-swipe-hint.home-swipe-hint:not(.hidden) {
     display: block;

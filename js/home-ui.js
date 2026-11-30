@@ -950,9 +950,9 @@ function setupHomeTimelineSwipeHint(count) {
   hintEl.classList.remove('hidden');
   const update = () => {
     const card = rail.querySelector('.timeline-card');
-    const step = card ? card.getBoundingClientRect().width + 10 : 1;
+    const step = card ? card.getBoundingClientRect().width + 8 : 1;
     const idx = Math.min(count, Math.max(1, Math.round(rail.scrollLeft / step) + 1));
-    hintEl.textContent = `👈 左右滑动 · ${idx}/${count} 👉`;
+    hintEl.textContent = `👈 左右滑动查看更多 · ${idx}/${count} 👉`;
   };
   rail._swipeHandler = update;
   rail.addEventListener('scroll', update, { passive: true });
