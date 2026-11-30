@@ -15009,3 +15009,33 @@ footer.site-footer {
   #series-stop-body { flex-direction: column; }
   .series-stop-poster { flex: none; width: 100%; max-width: 190px; align-self: center; }
 }
+
+/* ===== 手机端底栏：高透毛玻璃 + 无分层感（桌面端不受影响） ===== */
+@media (max-width: 639.98px) {
+  nav.fixed.bottom-0 {
+    background: rgba(248, 250, 252, 0.52) !important;
+    backdrop-filter: blur(20px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.35) !important;
+    box-shadow: 0 -4px 16px rgba(148, 163, 184, 0.06) !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block {
+    background: rgba(255, 255, 255, 0.24) !important;
+    background-image: none !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    box-shadow: none !important;
+  }
+  nav.fixed.bottom-0 .nav-pill {
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: #6b7688 !important;
+  }
+  nav.fixed.bottom-0 .nav-pill.nav-pill-active {
+    background: rgba(255, 255, 255, 0.85) !important;
+    background-image: none !important;
+    color: #2b3448 !important;
+    box-shadow: 0 1px 4px rgba(148, 163, 184, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  }
+}
