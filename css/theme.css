@@ -11803,3 +11803,38 @@ body.feature-modal-open { overflow: hidden; }
   font-weight: 600;
   -webkit-text-fill-color: #94a3b8;
 }
+
+/* ================= 🔄 改期信息浮层 + 海报改期条幅 ================= */
+.reschedule-tip {
+  position: fixed;
+  z-index: 260;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(255, 255, 255, 0.95);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  word-break: break-word;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  pointer-events: none;
+}
+.tour-reschedule-pill,
+.tour-reschedule-origin-pill { cursor: help; }
+
+.phd-reschedule {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  word-break: break-word;
+}

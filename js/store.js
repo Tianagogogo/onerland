@@ -1297,6 +1297,67 @@ function isShowRescheduled(show) {
   return Boolean(note && /原定|改期|延期调整/.test(note));
 }
 window.getShowRescheduleNote = getShowRescheduleNote;
+
+// 改期说明单行文本：原定 / 改期后日期 + 说明，用于胶囊 tooltip 与海报弹窗条幅
+function buildRescheduleInfoText(show) {
+  if (!show || typeof isShowRescheduled !== 'function' || !isShowRescheduled(show)) return '';
+  const note = typeof getShowRescheduleNote === 'function' ? getShowRescheduleNote(show) : '';
+  const finalDate = String(show.date || show.show_date || '').trim();
+  const parts = [];
+  if (note) parts.push(/^原定/.test(note) ? note : `原定说明：${note}`);
+  if (finalDate) parts.push(`改期后：${finalDate}`);
+  return parts.join(' → ');
+}
+window.buildRescheduleInfoText = buildRescheduleInfoText;
+
+// 改期胶囊：电脑端悬停 / 手机端点击均可查看完整内容
+(function setupRescheduleTip() {
+  if (typeof document === 'undefined') return;
+  let tip = null;
+  const ensureTip = () => {
+    if (tip) return tip;
+    tip = document.createElement('div');
+    tip.id = 'reschedule-tip';
+    tip.className = 'reschedule-tip hidden';
+    document.body.appendChild(tip);
+    return tip;
+  };
+  const hide = () => { if (tip) tip.classList.add('hidden'); };
+  const show = el => {
+    const text = String(el && (el.getAttribute('data-reschedule-text') || el.getAttribute('title')) || '').trim();
+    if (!text) return;
+    const node = ensureTip();
+    node.textContent = text;
+    node.classList.remove('hidden');
+    const rect = el.getBoundingClientRect();
+    const width = Math.min(320, Math.max(180, window.innerWidth - 32));
+    node.style.maxWidth = `${width}px`;
+    const left = Math.min(Math.max(12, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 12);
+    node.style.left = `${left}px`;
+    const below = rect.bottom + 8;
+    node.style.top = `${below + 8 > window.innerHeight ? Math.max(12, rect.top - 8 - node.offsetHeight) : below}px`;
+  };
+  const track = el => {
+    if (!el || !el.closest) return;
+    const pill = el.closest('.tour-reschedule-pill, .tour-reschedule-origin-pill');
+    if (!pill) return;
+    pill.__tipText = String(pill.getAttribute('title') || '').trim();
+    if (pill.__tipText) pill.setAttribute('data-reschedule-text', pill.__tipText);
+  };
+  document.addEventListener('pointerover', e => { const p = e.target.closest && e.target.closest('.tour-reschedule-pill, .tour-reschedule-origin-pill'); if (p) { track(p); show(p); } });
+  document.addEventListener('pointerout', e => { const p = e.target.closest && e.target.closest('.tour-reschedule-pill, .tour-reschedule-origin-pill'); if (p) hide(); });
+  document.addEventListener('click', e => {
+    const p = e.target.closest && e.target.closest('.tour-reschedule-pill, .tour-reschedule-origin-pill');
+    if (!p) { hide(); return; }
+    e.stopPropagation();
+    track(p);
+    if (p.getAttribute('data-tip-open') === '1') { p.setAttribute('data-tip-open', '0'); hide(); return; }
+    p.setAttribute('data-tip-open', '1');
+    show(p);
+  });
+  window.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('resize', hide);
+})();
 // 标题兜底：历史数据 title 只写了城市时，用巡演主题拼成「主题 · 城市站」
 function looksLikeBareCityTitle(title, city) {
   const t = String(title || '').trim();
@@ -4187,7 +4248,7 @@ function importLocalBackupFromFile(file) {
 }
 
 // ================= 海报预览灯箱 =================
-let posterLightboxVersions = { official: '', original: '', current: 'official' };
+let posterLightboxVersions = { official: '', original: '', current: 'official', info: '' };
 
 function renderPosterLightboxTabs() {
   const tabs = document.getElementById('phd-version-tabs');
@@ -4196,9 +4257,28 @@ function renderPosterLightboxTabs() {
     tabs.classList.toggle('hidden', !hasBoth);
     tabs.classList.toggle('flex', hasBoth);
   }
+  const dates = String(posterLightboxVersions.info || '').match(/\d{4}[-./]\d{1,2}[-./]\d{1,2}/g) || [];
+  const originalTab = document.getElementById('phd-tab-original');
+  const officialTab = document.getElementById('phd-tab-official');
+  if (originalTab) originalTab.textContent = dates[0] ? `改期前（原定 ${dates[0]}）` : '改期前（原定）';
+  if (officialTab) officialTab.textContent = dates[1] ? `改期后（最终 ${dates[1]}）` : '改期后（最终）';
   document.querySelectorAll('[data-phd-version]').forEach(btn => {
     btn.classList.toggle('is-active', btn.dataset.phdVersion === posterLightboxVersions.current);
   });
+}
+
+// 无初版海报时，弹窗顶部展示完整改期变更条幅
+function renderPosterLightboxReschedule() {
+  const bar = document.getElementById('phd-reschedule');
+  if (!bar) return;
+  const info = String(posterLightboxVersions.info || '').trim();
+  if (!info || (posterLightboxVersions.original && posterLightboxVersions.official)) {
+    bar.classList.add('hidden');
+    bar.textContent = '';
+    return;
+  }
+  bar.classList.remove('hidden');
+  bar.textContent = `🔄 ${info}`;
 }
 
 function setPosterLightboxImage(src) {
@@ -4226,8 +4306,10 @@ function openPosterLightbox(src, title, original, startVersion) {
   posterLightboxVersions = {
     official: String(src || ''),
     original: String(original || ''),
-    current: startVersion === 'original' && original ? 'original' : 'official'
+    current: startVersion === 'original' && original ? 'original' : 'official',
+    info: String(arguments[4] || '').trim()
   };
+  renderPosterLightboxReschedule();
   renderPosterLightboxTabs();
   setPosterLightboxImage(posterLightboxVersions[posterLightboxVersions.current]);
   box.classList.remove('hidden');
@@ -4249,7 +4331,8 @@ function openPosterLightboxFromButton(btn) {
     btn.dataset.officialPoster || '',
     btn.dataset.posterTitle || '',
     btn.dataset.originalPoster || '',
-    btn.dataset.startVersion || 'official'
+    btn.dataset.startVersion || 'official',
+    btn.dataset.rescheduleInfo || ''
   );
 }
 
