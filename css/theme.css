@@ -13781,15 +13781,39 @@ footer.site-footer {
 /* ================= 📱 手机端：首页「时光提醒」紧凑双行 ================= */
 @media (max-width: 639.98px) {
   #home-anniversary-box .anniv-card {
-    padding: 10px 14px !important;
-    row-gap: 4px;
+    padding: 10px 12px !important;
+    row-gap: 6px !important;
   }
-  #home-anniversary-box .anniv-greeting,
-  #home-anniversary-box .anniv-shortcuts,
+  #home-anniversary-box .anniv-card > .flex { row-gap: 4px; }
   #home-anniversary-box .anniv-meet-line,
   #home-anniversary-box .anniv-milestone-line { display: none !important; }
+  #home-anniversary-box .anniv-greeting {
+    gap: 6px !important;
+    font-size: 11px !important;
+    flex-wrap: wrap !important;
+  }
+  #home-anniversary-box .anniv-greeting .theme-pill {
+    height: 22px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+  }
+  #home-anniversary-box .anniv-shortcuts {
+    display: inline-flex !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    margin-top: 4px;
+  }
+  #home-anniversary-box .anniv-shortcuts .tour-action-btn {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 8px !important;
+    border-radius: 10px !important;
+    font-size: 11px !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
   #home-anniversary-box .anniv-main-line {
-    font-size: 14px !important;
+    font-size: 13px !important;
     line-height: 1.3 !important;
     white-space: nowrap;
     overflow: hidden;
@@ -13805,10 +13829,10 @@ footer.site-footer {
     flex: 1 1 auto !important;
     flex-wrap: nowrap !important;
     overflow: hidden;
-    font-size: 12px !important;
+    font-size: 11px !important;
     gap: 4px !important;
   }
-  #home-anniversary-box .anniv-day-strip > * { font-size: 12px !important; }
+  #home-anniversary-box .anniv-day-strip > * { font-size: 11px !important; }
   #home-anniversary-box .anniv-manage-link {
     width: auto !important;
     flex: 0 0 auto;
