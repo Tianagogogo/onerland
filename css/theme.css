@@ -13557,3 +13557,28 @@ footer.site-footer {
     border-radius: 10px !important;
   }
 }
+
+/* 首页「💖 特别鸣谢」超过 6 位自动折叠：展开/收起按钮 */
+.contributor-credits-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.95), 0 1px 3px rgba(15, 23, 42, 0.07);
+  transition: color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.contributor-credits-more:hover { color: #1e293b; border-color: #94a3b8; }
+.contributor-credits-more:active { box-shadow: inset 2px 2px 4px rgba(163, 177, 198, 0.3); }

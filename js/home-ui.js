@@ -7,7 +7,12 @@ function renderHomeDashboard() {
 
 // ================= 💖 特别鸣谢 =================
 const CONTRIBUTOR_CREDITS_TTL_MS = 5 * 60 * 1000;
-const contributorCreditsState = { rows: [], loadedAt: 0, loading: false, error: false };
+const contributorCreditsState = { rows: [], loadedAt: 0, loading: false, error: false, expanded: false };
+
+function toggleContributorCreditsExpanded() {
+  contributorCreditsState.expanded = !(contributorCreditsState.expanded === true);
+  renderContributorCredits();
+}
 
 function escapeContributorText(value) {
   return String(value == null ? '' : value)
@@ -33,14 +38,25 @@ function renderContributorCredits() {
     return;
   }
 
-  box.innerHTML = rows.map(item => {
+  const badges = rows.map(item => {
     const nickname = String(item && item.nickname || '').trim();
     if (!nickname) return '';
     const count = Math.max(0, Number(item && item.contrib_count || 0) || 0);
     const countText = count > 1 ? `<span class="contributor-credits-times"> · ${count}次</span>` : '';
     return `<span class="contributor-credits-badge">✨ ${escapeContributorText(nickname)}${countText}</span>`;
-  }).join('');
-  if (countEl) countEl.textContent = `已收录 ${rows.length} 位`;
+  }).filter(Boolean);
+
+  const total = badges.length;
+  const expanded = contributorCreditsState.expanded === true;
+  const collapsedLimit = 6;
+  if (total > collapsedLimit) {
+    const visible = expanded ? badges : badges.slice(0, collapsedLimit);
+    box.innerHTML = `${visible.join('')}
+      <button type="button" class="contributor-credits-more" aria-expanded="${expanded}" onclick="toggleContributorCreditsExpanded()">${expanded ? '收起 ▴' : `展开全部 ${total} 位 ▾`}</button>`;
+  } else {
+    box.innerHTML = badges.join('');
+  }
+  if (countEl) countEl.textContent = `已收录 ${total} 位`;
 }
 
 async function loadContributorCredits(force) {
@@ -1161,3 +1177,5 @@ if (window.matchMedia) {
   else if (mqHomeQuick.addListener) mqHomeQuick.addListener(syncHomeQuickToolsPlacement);
 }
 window.addEventListener('resize', syncHomeQuickToolsPlacement);
+
+window.toggleContributorCreditsExpanded = toggleContributorCreditsExpanded;
