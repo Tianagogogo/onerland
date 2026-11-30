@@ -12069,3 +12069,48 @@ body.feature-modal-open { overflow: hidden; }
 @media (min-width: 769px) {
   .ticket-price-row { cursor: pointer; }
 }
+
+/* ================= 🏛️ 往季巡演与音乐节专题：可折叠胶囊组 ================= */
+#tour-themes-bar { flex: 1 1 100%; min-width: 0; }
+.theme-collapse-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: inset 1px 1px 0 #fff, 0 1px 4px rgba(15, 23, 42, 0.05);
+}
+.theme-collapse-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.theme-collapse-action {
+  flex: 0 0 auto;
+  color: #64748b;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.theme-collapse-body {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding-top: 6px;
+}
+#tour-themes-bar.is-collapsed-open .theme-collapse-body { display: flex; }
+@media (max-width: 640px) {
+  .theme-collapse-toggle { padding: 7px 9px; font-size: 10.5px; }
+  .theme-collapse-action { font-size: 10px; }
+}

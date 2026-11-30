@@ -1590,24 +1590,29 @@ function renderThemeQuickBar() {
   const festBtn = festCount > 0
     ? `<button type="button" onclick="openSeriesModal('__ALL_FESTIVALS__')" class="text-xs tour-action-btn tour-action-btn--mini font-medium theme-fest-btn">🎪 音乐节合集（${festCount}场）↗</button>`
     : '';
-  // 手机端：默认只展示最新 1 个巡演专题 + 音乐节合集，其余折叠进「更多专题」
-  const extras = seriesBtns.slice(1).map(html => html.replace('class="', 'class="theme-extra '));
-  const moreBtn = extras.length
-    ? `<button type="button" class="theme-more-btn" onclick="toggleThemeBarExpanded(this)" aria-expanded="false">更多专题 ▾</button>`
-    : '';
-  bar.innerHTML = [seriesBtns[0] || '', festBtn, ...extras, moreBtn].join('');
+  const allBtns = [...seriesBtns, festBtn].filter(Boolean);
+  if (!allBtns.length) { bar.innerHTML = ''; return; }
+  const totalSeries = seriesBtns.length + (festCount > 0 ? 1 : 0);
+  bar.innerHTML = `
+    <button type="button" class="theme-collapse-toggle" aria-expanded="false" onclick="toggleThemeSeriesCollapse(this)">
+      <span class="theme-collapse-summary">🏛️ 往季巡演与音乐节专题合集（共 ${totalSeries} 个系列）</span>
+      <span class="theme-collapse-action">展开专题 ▾</span>
+    </button>
+    <div class="theme-collapse-body">${allBtns.join('')}</div>
+  `;
 }
 
-// 手机端「更多专题」展开/收起
-function toggleThemeBarExpanded(btn) {
+// 桌面端 / 手机端通用：巡演专题胶囊折叠
+function toggleThemeSeriesCollapse(btn) {
   const bar = document.getElementById('tour-themes-bar');
   if (!bar) return;
-  const expanded = bar.classList.toggle('is-expanded');
-  if (btn) {
-    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    btn.textContent = expanded ? '收起专题 ▴' : '更多专题 ▾';
-  }
+  const expanded = bar.classList.toggle('is-collapsed-open');
+  const toggle = btn || bar.querySelector('.theme-collapse-toggle');
+  if (toggle) toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  const action = bar.querySelector('.theme-collapse-action');
+  if (action) action.textContent = expanded ? '收起 ▴' : '展开专题 ▾';
 }
+window.toggleThemeSeriesCollapse = toggleThemeSeriesCollapse;
 
 function openSeriesModal(themeKey) {
   const isAllFest = themeKey === '__ALL_FESTIVALS__';
