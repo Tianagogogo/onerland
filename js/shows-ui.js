@@ -2894,10 +2894,10 @@ function renderTourCards() {
             <span class="sale-round-platform">${attrEsc(platformText)}</span>
           </div>
           <div class="sale-round-side">
-            <span class="sale-round-status is-${view.tone}">${view.label}</span>
-            ${canCalendar ? `<button type="button" class="sale-round-ics" data-sale-time="${attrEsc(r.sale_time)}" onclick="event.stopPropagation(); exportSaleRoundICS('${safeCloudId}', this.getAttribute('data-sale-time'))">📅 存日历提醒</button>` : ''}
+            ${canCalendar ? `<button type="button" class="sale-round-ics" title="存日历提醒" aria-label="存日历提醒" data-sale-time="${attrEsc(r.sale_time)}" onclick="event.stopPropagation(); exportSaleRoundICS('${safeCloudId}', this.getAttribute('data-sale-time'))">📅 <span class="sale-round-ics-text">存日历提醒</span></button>` : ''}
             ${view.active ? `<span class="countdown-badge countdown-value sale-round-countdown font-mono font-bold" data-time="${attrEsc(r.sale_time)}"></span>` : ''}
           </div>
+          <span class="sale-round-status is-${view.tone}">${view.label}</span>
         </div>`;
     });
     const saleRoundsFooter = st.status === SHOW_STATUS.ONGOING
