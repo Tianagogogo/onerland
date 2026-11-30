@@ -126,6 +126,8 @@ declare
   v_action text := lower(btrim(coalesce(p_action, '')));
   v_bvid text;
   v_category text;
+  v_existing_id bigint;
+  v_title text;
 begin
   perform public._media_submission_admin_ok(p_passcode);
 
@@ -147,12 +149,13 @@ begin
     update public.oner_media_submissions
        set status = 'rejected'
      where id = v_sub.id;
-    return 'rejected';
+    return '{"result":"rejected"}';
   end if;
 
   v_bvid := upper((regexp_match(coalesce(v_sub.bv_id, v_sub.video_url, ''), 'BV[0-9A-Za-z]{10}', 'i'))[1]);
-  if v_bvid is null then
-    raise exception 'invalid bvid in submission' using errcode = '22023';
+  v_title := left(coalesce(nullif(btrim(v_sub.title), ''), v_bvid), 200);
+  if v_bvid is null or v_title is null then
+    raise exception 'invalid bvid or title in submission' using errcode = '22023';
   end if;
 
   v_category := case btrim(coalesce(v_sub.category, ''))
@@ -164,18 +167,27 @@ begin
     else 'ONER小日常'
   end;
 
-  -- 同一 BV 先清理正式物料表中的旧记录，本次审核通过的记录成为最新位置。
-  delete from public.oner_daily_videos d
+  select d.id into v_existing_id
+    from public.oner_daily_videos d
    where upper(coalesce(
            (regexp_match(btrim(coalesce(d.bvid, '')), 'BV[0-9A-Za-z]{10}', 'i'))[1],
            btrim(coalesce(d.bvid, ''))
-         )) = v_bvid;
+         )) = v_bvid
+   order by d.created_at desc nulls last, d.id desc
+   limit 1;
+
+  if found then
+    update public.oner_media_submissions
+       set status = 'approved'
+     where id = v_sub.id;
+    return '{"result":"duplicate"}';
+  end if;
 
   insert into public.oner_daily_videos
     (category, title, bvid, page_num, start_sec, episode_date, episode_note, sort_order)
   values (
     v_category,
-    left(coalesce(nullif(btrim(v_sub.title), ''), v_bvid), 200),
+    v_title,
     v_bvid,
     1,
     0,
@@ -188,7 +200,7 @@ begin
      set status = 'approved'
    where id = v_sub.id;
 
-  return 'approved';
+  return '{"result":"approved"}';
 end;
 $$;
 

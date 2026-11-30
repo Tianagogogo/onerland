@@ -1855,10 +1855,44 @@ async function loadMediaSubmissions(force) {
   }
 }
 
+function validateMediaSubmission(item) {
+  const raw = String(item && (item.bv_id || item.video_url) || '').trim();
+  const bvidMatch = raw.match(/BV[0-9A-Za-z]{10}/i);
+  const bvid = bvidMatch ? bvidMatch[0].toUpperCase() : '';
+  const title = String(item && item.title || '').trim().slice(0, 200);
+  const rawCategory = String(item && item.category || '').trim();
+  const category = ONER_MEDIA_CATEGORY_OPTIONS.some(option => option.value === rawCategory)
+    ? rawCategory
+    : 'ONER小日常';
+  if (!bvid) return { ok: false, message: '链接中未识别到有效 BV 号，请核验后再入库' };
+  if (!title) return { ok: false, message: '视频标题为空，请补充标题后再入库' };
+  if (raw && !/^https?:\/\//i.test(raw) && !/^BV[0-9A-Za-z]{10}$/i.test(raw)) {
+    return { ok: false, message: '链接格式无效，请粘贴完整 B 站链接或 BV 号' };
+  }
+  return { ok: true, bvid, title, category };
+}
+
+function parseMediaReviewResult(data, action) {
+  if (data && typeof data === 'object' && data.result) return String(data.result);
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data);
+      if (parsed && parsed.result) return String(parsed.result);
+    } catch (e) { /* legacy plain-text response */ }
+    if (data === 'approved' || data === 'rejected') return data;
+  }
+  return action === 'reject' ? 'rejected' : 'approved';
+}
+
 async function reviewMediaSubmission(id, action) {
   const passcode = mediaSubmissionAdminKey();
   if (!passcode) return alert('请先用管理员口令解锁');
   if (!['approve', 'reject'].includes(action)) return;
+  const item = mediaSubmissionAdminState.pending.find(entry => String(entry.id || '') === String(id || ''));
+  if (action === 'approve') {
+    const validation = validateMediaSubmission(item);
+    if (!validation.ok) return toastError ? toastError(validation.message) : alert(validation.message);
+  }
   if (mediaSubmissionAdminState.reviewing) return;
   mediaSubmissionAdminState.reviewing = String(id || '');
   renderMediaSubmissions();
@@ -1873,8 +1907,13 @@ async function reviewMediaSubmission(id, action) {
     if (!res.ok) {
       throw new Error((data && (data.message || data.hint || data.details)) || `HTTP ${res.status}`);
     }
+    const result = parseMediaReviewResult(data, action);
     if (action === 'approve') {
-      if (typeof showToast === 'function') showToast('✅ 已通过并写入物料列表');
+      if (result === 'duplicate') {
+        if (typeof showToast === 'function') showToast('该视频已在物料库中，投稿已标记处理');
+      } else {
+        if (typeof showToast === 'function') showToast('✅ 已通过并写入物料列表');
+      }
       await loadOnerDaily(true);
     } else if (typeof showToast === 'function') {
       showToast('🗑️ 已驳回该投稿');
