@@ -6,6 +6,8 @@ const ONER_DAILY_CACHE_TTL = 10 * 60 * 1000;
 const ONER_DAILY_WATCH_KEY = 'onerland_oner_daily_watch_v1';
 const ONER_DAILY_LAST_KEY = 'onerland_oner_daily_last_v1';
 const ONER_DAILY_NOTES_KEY = 'onerland_media_notes_v1';
+// 独立观看笔记：未绑定具体物料的随手记（原「足迹 → 我的观看笔记合集」遗留数据，不自建存储、只读兼容）
+const ONER_DAILY_STANDALONE_KEY = 'onerland_footprint_notes_v1';
 const ONER_MEDIA_TAG_VOTES_KEY = 'onerland_media_tag_votes_v1';
 const ONER_MEDIA_VOTER_KEY = 'onerland_fanchant_voter_hash_v1';
 const ONER_MEDIA_TAG_STATS_TTL = 5 * 60 * 1000;
@@ -57,6 +59,8 @@ const dailyState = {
   notesOnly: false,
   noteToolsOpen: false,
   noteEditId: '',
+  // 📝 有笔记筛选：排序维度（updatedAt 最近更新 / createdAt 创建时间）
+  noteSortBy: 'updatedAt',
   selected: new Set(),
   batchCategory: 'ONER小日常',
   channel: 'all',
@@ -344,7 +348,190 @@ function dailyNoteContent(id) {
 
 function dailyNoteCount() {
   const notes = dailyReadNotes();
-  return Object.keys(notes).filter(id => String((notes[id] || {}).content || '').trim()).length;
+  const ids = new Set(Object.keys(notes).filter(id => String((notes[id] || {}).content || '').trim()));
+  dailyReadStandaloneNotes().forEach(item => ids.add(`standalone:${item.id}`));
+  return ids.size;
+}
+
+// ---------- 独立观看笔记（未绑定具体物料）----------
+// 只读兼容旧「足迹 → 我的观看笔记合集」遗留的本机数据：没有该键时自动为空，不会写入新存储。
+function dailyReadStandaloneNotes() {
+  let parsed = null;
+  try { parsed = JSON.parse(localStorage.getItem(ONER_DAILY_STANDALONE_KEY) || '{}'); } catch (e) { return []; }
+  if (!parsed || typeof parsed !== 'object') return [];
+  const list = Array.isArray(parsed) ? parsed : Object.keys(parsed).map(id => (Object.assign({ id }, parsed[id] || {})));
+  const seen = new Set();
+  return list
+    .map((item, index) => {
+      if (!item || typeof item !== 'object') return null;
+      const content = String(item.content != null ? item.content : (item.text != null ? item.text : (item.note != null ? item.note : ''))).trim();
+      if (!content) return null;
+      const key = String(item.id != null ? item.id : `standalone-${index}`);
+      if (seen.has(key)) return null;
+      seen.add(key);
+      return {
+        id: key,
+        content,
+        title: String(item.title || '独立观看笔记').trim() || '独立观看笔记',
+        episodeDate: String(item.episodeDate || item.date || '').slice(0, 10),
+        category: String(item.category || '独立笔记'),
+        updatedAt: Number(item.updatedAt || item.at || 0) || 0,
+        createdAt: Number(item.createdAt || item.at || item.updatedAt || 0) || 0
+      };
+    })
+    .filter(Boolean);
+}
+
+function dailyWriteStandaloneNotes(list) {
+  let parsed = [];
+  try { parsed = JSON.parse(localStorage.getItem(ONER_DAILY_STANDALONE_KEY) || '[]'); } catch (e) { parsed = []; }
+  if (Array.isArray(parsed)) {
+    try { localStorage.setItem(ONER_DAILY_STANDALONE_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ }
+    return;
+  }
+  const map = parsed && typeof parsed === 'object' ? Object.assign({}, parsed) : {};
+  Object.keys(map).forEach(key => { delete map[key]; });
+  list.forEach(item => { map[String(item.id)] = { content: item.content, title: item.title, episodeDate: item.episodeDate, updatedAt: item.updatedAt }; });
+  try { localStorage.setItem(ONER_DAILY_STANDALONE_KEY, JSON.stringify(map)); } catch (e) { /* ignore */ }
+}
+
+// 有笔记筛选统一数据源：绑定物料的笔记 + 未绑定物料的独立笔记
+function dailyNoteItems() {
+  const notes = dailyReadNotes();
+  const rowMap = new Map(dailyState.rows.map(row => [String(row.id), row]));
+  const items = [];
+  Object.keys(notes).forEach(id => {
+    const note = notes[id] || {};
+    const content = String(dailyNoteText(note)).trim();
+    if (!content) return;
+    const row = rowMap.get(String(id));
+    items.push({
+      key: String(id),
+      id: String(id),
+      standalone: false,
+      content,
+      row: row || null,
+      title: row ? row.title : '物料视频（信息待同步）',
+      category: row ? (row.category || 'ONER小日常') : '物料',
+      episodeDate: row ? (row.episodeDate || '') : '',
+      updatedAt: Number(note.updatedAt || 0) || 0,
+      createdAt: Number(note.createdAt || note.updatedAt || 0) || 0,
+      missing: !row
+    });
+  });
+  dailyReadStandaloneNotes().forEach(item => {
+    items.push({
+      key: `standalone:${item.id}`,
+      id: item.id,
+      standalone: true,
+      content: item.content,
+      row: null,
+      title: item.title,
+      category: item.category,
+      episodeDate: item.episodeDate,
+      updatedAt: item.updatedAt,
+      createdAt: item.createdAt,
+      missing: false
+    });
+  });
+  return items;
+}
+
+function setOnerDailyNoteSort(by) {
+  dailyState.noteSortBy = by === 'createdAt' ? 'createdAt' : 'updatedAt';
+  renderOnerDaily();
+}
+window.setOnerDailyNoteSort = setOnerDailyNoteSort;
+
+function dailyDeleteNoteItem(key, standalone) {
+  if (!confirm(standalone ? '确定删除这条独立观看笔记？' : '确定删除这条本地观看笔记？')) return;
+  if (standalone) {
+    const rest = dailyReadStandaloneNotes().filter(item => String(item.id) !== String(key));
+    dailyWriteStandaloneNotes(rest);
+  } else {
+    const notes = dailyReadNotes();
+    delete notes[String(key)];
+    dailyWriteNotes(notes);
+  }
+  renderOnerDaily();
+}
+window.dailyDeleteNoteItem = dailyDeleteNoteItem;
+
+function dailyToggleNoteItemEditor(key) {
+  dailyState.noteEditId = String(dailyState.noteEditId) === String(key) ? '' : String(key);
+  renderOnerDaily();
+  const safe = String(key).replace(/[^\w-]/g, '_');
+  if (dailyState.noteEditId) {
+    const input = document.getElementById(`daily-note-input-${safe}`);
+    if (input) { try { input.focus(); } catch (e) { /* ignore */ } }
+  }
+}
+window.dailyToggleNoteItemEditor = dailyToggleNoteItemEditor;
+
+function dailySaveStandaloneNoteInput(id, value) {
+  const rest = dailyReadStandaloneNotes();
+  const content = String(value || '');
+  const found = rest.find(item => String(item.id) === String(id));
+  if (found) {
+    found.content = content;
+    found.updatedAt = Date.now();
+  } else if (content.trim()) {
+    rest.push({ id: String(id), content, title: '独立观看笔记', category: '独立笔记', episodeDate: '', updatedAt: Date.now(), createdAt: Date.now() });
+  }
+  dailyWriteStandaloneNotes(rest.filter(item => String(item.content || '').trim()));
+  const safe = String(id).replace(/[^\w-]/g, '_');
+  const status = document.getElementById(`daily-note-status-${safe}`);
+  if (status) status.textContent = '✓ 已自动存至本机';
+  const count = document.getElementById('daily-notes-filter-count');
+  if (count) count.textContent = String(dailyNoteCount());
+}
+window.dailySaveStandaloneNoteInput = dailySaveStandaloneNoteInput;
+
+function dailyNotesFilterSortHtml(count) {
+  const by = dailyState.noteSortBy === 'createdAt' ? 'createdAt' : 'updatedAt';
+  return `<div class="daily-notes-sort-bar">
+    <span class="daily-notes-sort-label">📝 共 ${count} 条观看笔记</span>
+    <div class="daily-notes-sort-group" role="group" aria-label="笔记排序">
+      <button type="button" class="daily-notes-sort-btn${by === 'updatedAt' ? ' is-active' : ''}" aria-pressed="${by === 'updatedAt'}" onclick="setOnerDailyNoteSort('updatedAt')">⏱ 最近更新</button>
+      <button type="button" class="daily-notes-sort-btn${by === 'createdAt' ? ' is-active' : ''}" aria-pressed="${by === 'createdAt'}" onclick="setOnerDailyNoteSort('createdAt')">🆕 创建时间</button>
+    </div>
+    <button type="button" class="daily-notes-sort-btn daily-notes-export-btn" onclick="openOnerDailyNotesTool()">📤 导出/恢复</button>
+  </div>`;
+}
+
+// 有笔记筛选下：整条笔记正文直接展开，带编辑与删除
+function dailyNoteCardHtml(item) {
+  const safe = String(item.key).replace(/[^\w-]/g, '_');
+  const editing = String(dailyState.noteEditId) === String(item.key);
+  const dateText = ts => {
+    if (!ts) return '时间未知';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return '时间未知';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const actions = item.standalone
+    ? `<button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="dailyDeleteNoteItem('${dailyEsc(item.id)}', true)">🗑️ 删除笔记</button>`
+    : `<button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(item.id)}')">▶️ 跳转重温</button>
+       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="dailyToggleNoteItemEditor('${dailyEsc(item.key)}')">✏️ 编辑</button>
+       <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="dailyDeleteNoteItem('${dailyEsc(item.key)}', false)">🗑️ 删除笔记</button>`;
+  return `<article class="daily-note-card" data-note-key="${dailyEsc(item.key)}">
+    <div class="daily-note-card-head">
+      <span class="daily-note-card-cat">${item.standalone ? '📝' : '🎬'} ${dailyEsc(item.category)}</span>
+      <span class="daily-note-card-title">${dailyEsc(item.title)}</span>
+      <span class="daily-note-card-date">📅 ${dailyEsc(item.episodeDate || '日期待补')}</span>
+      <span class="daily-note-card-time">${item.standalone ? '记录于' : '更新于'} ${dateText(item.updatedAt)}</span>
+    </div>
+    <p class="daily-note-card-body">${dailyEsc(item.content)}</p>
+    ${editing ? `<div class="daily-note-editor" id="daily-note-editor-${safe}">
+      <textarea id="daily-note-input-${safe}" rows="4" class="daily-note-textarea" oninput="dailySaveStandaloneNoteInput('${dailyEsc(item.id)}', this.value)">${dailyEsc(item.content)}</textarea>
+      <div class="daily-note-foot">
+        <span id="daily-note-status-${safe}" class="daily-note-status">✓ 已自动存至本机</span>
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="dailyToggleNoteItemEditor('${dailyEsc(item.key)}')">完成</button>
+      </div>
+    </div>` : ''}
+    <div class="daily-note-card-actions">${actions}</div>
+    ${item.standalone ? '' : `<div class="daily-preview" id="daily-preview-${dailyEsc(item.id)}" hidden></div>`}
+  </article>`;
 }
 
 function dailyWriteNotes(notes) {
@@ -704,7 +891,14 @@ function importOnerDailyNotes() {
 function toggleOnerDailyNotesOnly() {
   dailyState.page = 1;
   dailyState.notesOnly = !dailyState.notesOnly;
+  dailyState.noteEditId = '';
   renderOnerDaily();
+  if (dailyState.notesOnly) {
+    const bar = document.querySelector('.daily-notes-sort-bar');
+    if (bar && bar.scrollIntoView) {
+      setTimeout(() => { try { bar.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* ignore */ } }, 60);
+    }
+  }
 }
 
 function toggleOnerDailyNoteTools() {
@@ -726,6 +920,22 @@ function renderOnerDaily() {
   const last = dailyLastWatched();
   const notes = dailyReadNotes();
   const noteCount = dailyNoteCount();
+  const noteItems = dailyNoteItems();
+  const notesOnly = Boolean(dailyState.notesOnly);
+  // 有笔记视图：独立观看笔记置顶 + 绑定物料的笔记按所选维度排序
+  const standaloneNoteItems = noteItems.filter(item => item.standalone);
+  const noteSortBy = dailyState.noteSortBy === 'createdAt' ? 'createdAt' : 'updatedAt';
+  const mediaNoteItems = noteItems.filter(item => !item.standalone).sort((a, b) => {
+    const av = Number(noteSortBy === 'createdAt' ? a.createdAt : a.updatedAt) || 0;
+    const bv = Number(noteSortBy === 'createdAt' ? b.createdAt : b.updatedAt) || 0;
+    if (av !== bv) return bv - av;
+    // 时间戳兜底按数字 id 倒序，避免字符串比较把 '999' 排在 '102' 前面
+    const na = Number(a.id);
+    const nb = Number(b.id);
+    if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return nb - na;
+    return String(b.id).localeCompare(String(a.id));
+  });
+  if (notesOnly && dailyState.page !== 1) dailyState.page = 1;
   const isAdmin = typeof canEditContent === 'function' && canEditContent();
   const rowIdSet = new Set(dailyState.rows.map(r => String(r.id)));
   dailyState.selected.forEach(id => { if (!rowIdSet.has(String(id))) dailyState.selected.delete(id); });
@@ -802,12 +1012,21 @@ function renderOnerDaily() {
     ${monthChips}
     </div>
     <div class="daily-filter-bar">
+      ${notesOnly ? dailyNotesFilterSortHtml(noteItems.length) : ''}
       ${lastRow ? `<button type="button" class="daily-resume" onclick="resumeOnerDaily('${dailyEsc(lastRow.id)}')">⏯️ 上次看到：${dailyEsc(lastRow.episodeDate || '日期待补')} ${dailyEsc(lastRow.title)}（点击继续）</button>` : ''}
       ${dailyState.invalid.size ? `<p class="text-[11px] text-rose-500">⚠️ 有 ${dailyState.invalid.size} 条视频疑似失效，已标红。</p>` : ''}
     </div>
-    <div class="daily-list">
-      ${dailyState.loading && !dailyState.rows.length ? `<div class="text-xs text-slate-400 py-6 text-center">⏳ 正在加载小日常…</div>` : ''}
-      ${!dailyState.loading && !rows.length ? `<div class="text-xs text-slate-400 py-6 text-center">这个筛选下还没有视频，换个年份或关键词试试～</div>` : ''}
+    <div class="daily-list${notesOnly ? ' is-notes-view' : ''}">
+      ${notesOnly ? (noteItems.length
+        ? `${standaloneNoteItems.length ? `<div class="daily-note-group-title">📝 独立观看笔记</div>${standaloneNoteItems.map(dailyNoteCardHtml).join('')}` : ''}
+           ${mediaNoteItems.length ? `<div class="daily-note-group-title">🎬 物料观看笔记</div>${mediaNoteItems.map(dailyNoteCardHtml).join('')}` : ''}`
+        : (dailyState.loading && !dailyState.rows.length ? '' : `<div class="daily-notes-empty">
+             <p>还没有本地观看笔记。去物料里点开视频，边看边记下高能时间点吧～</p>
+             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyNotesOnly()">← 返回全部物料</button>
+           </div>`)) : ''}
+      ${notesOnly ? '' : `<div class="daily-list-main">
+      ${dailyState.loading && !dailyState.rows.length ? '<div class="text-xs text-slate-400 py-6 text-center">⏳ 正在加载小日常…</div>' : ''}
+      ${!dailyState.loading && !rows.length ? '<div class="text-xs text-slate-400 py-6 text-center">这个筛选下还没有视频，换个年份或关键词试试～</div>' : ''}
       ${rows.map(row => {
         const watched = Boolean(watch[String(row.id)]);
         const noteContent = String((notes[String(row.id)] || {}).content || '').trim();
@@ -840,8 +1059,9 @@ function renderOnerDaily() {
           <div class="daily-preview" id="daily-preview-${dailyEsc(row.id)}" hidden></div>
         </article>`;
       }).join('')}
+      </div>`}
     </div>
-    ${dailyPagerHtml(dailyState.page, totalPages, allRows.length)}`;
+    ${notesOnly ? '' : dailyPagerHtml(dailyState.page, totalPages, allRows.length)}`;
   setupDailyYearRowCollapse();
 }
 

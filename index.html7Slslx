@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ONERLAND</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261202_2020" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261202_2020" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261202_2020" />
+  <meta name="theme-color" content="#cbd5e1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ONERLAND" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="format-detection" content="telephone=no" />
+</head>
+<body class="text-slate-800 min-h-screen antialiased selection:bg-slate-300 selection:text-slate-950">
+  <!-- 全屏开屏过渡：银白液态金属 -->
+  <div id="app-splash-screen" aria-hidden="true" onclick="if (typeof skipSplashScreen === 'function') skipSplashScreen()">
+    <div class="splash-inner">
+      <div class="splash-logo">ONERLAND</div>
+      <div class="splash-bar"><span></span></div>
+      <div class="splash-hint">轻触跳过</div>
+    </div>
+  </div>
+
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-slate-300/80">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="header-brand flex items-center gap-2 cursor-pointer select-none" onclick="handleSecretTitleTap()">
+        <span class="w-2 h-2 rounded-full bg-slate-800"></span>
+        <h1 class="font-bold text-base sm:text-lg tracking-tight text-slate-900">ONERLAND</h1>
+        <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-600 hidden sm:inline">非盈利追星工具站</span>
+      </div>
+
+      <nav class="nav-segment hidden sm:inline-flex text-xs">
+        <button type="button" id="top-tab-home" onclick="switchMainTab('home')" class="nav-pill nav-pill-active transition">🏠 首页</button>
+        <button type="button" id="top-tab-shows" onclick="switchMainTab('shows')" class="nav-pill transition">🏛️ 档案</button>
+        <button type="button" id="top-tab-chant" onclick="switchMainTab('chant')" class="nav-pill transition">📣 应援</button>
+        <button type="button" id="top-tab-daily" onclick="switchMainTab('daily')" class="nav-pill transition">🎬 物料</button>
+        <button type="button" id="top-tab-footprint" onclick="switchMainTab('footprint')" class="nav-pill transition">🎫 足迹</button>
+      </nav>
+
+      <div class="header-actions flex items-center gap-2">
+        <button type="button" id="top-postcard-btn" onclick="openPostcardMailbox()" class="tour-action-btn header-unified-btn postcard-entry-btn" title="ONERLAND 追星明信片信箱">✉️ 明信片<span id="postcard-unread-dot" class="postcard-unread-dot hidden" aria-label="有未拆的明信片"></span></button>
+        <button type="button" id="user-auth-btn" onclick="openUserAuthModal()" class="tour-action-btn header-unified-btn">👤 登录</button>
+        <button type="button" id="top-guide-btn" onclick="openFeedbackModal()" class="tour-action-btn header-unified-btn" title="30 秒上手路线图 / 分类指南 / 留言反馈">❓ 指南</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-5 space-y-6">
+    <section id="view-home-page" class="space-y-5">
+      <div id="home-anniversary-box"></div>
+      <div id="home-quick-tools-mobile" class="home-quick-tools-mobile" aria-label="快捷工具">
+        <button type="button" class="almanac-entry-pill assistant-home-entry" onclick="openAssistantPanel()">🤖 站内小助手</button>
+      </div>
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-baseline gap-2">
+            <h2 class="text-sm font-bold text-slate-900">🗓️ 近期演出微时间轴</h2>
+            <span class="text-[11px] text-slate-400">按距今时间由近到远排列</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="almanac-entry-pill" onclick="openAlmanacModal('almanac')">🔮 今日黄历与签运</button>
+            <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()">🎒 卡册与账本</button>
+            <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
+            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
+            <span class="admin-batch-only admin-batch-move-group hidden">
+              <select class="select-clean admin-batch-category-select" aria-label="目标分类" title="批量移动到的分类">
+                <option value="tour">🎤 巡演</option>
+                <option value="festival">🎪 音乐节</option>
+                <option value="anniversary">🎂 周年派对</option>
+                <option value="fanmeeting">🤝 见面会</option>
+                <option value="concert">🎶 演唱会</option>
+                <option value="other">✨ 其他演出</option>
+              </select>
+              <button type="button" class="admin-batch-move-btn tour-action-btn tour-action-btn--mini font-semibold" onclick="batchMoveAdminShowCategory()">🏷️ 批量移分类</button>
+            </span>
+            <button type="button" onclick="openPastArchiveTab()" class="tour-action-btn tour-action-btn--mini">全部档案 ↗</button>
+          </div>
+        </div>
+        <div id="home-upcoming-timeline" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        <div id="home-upcoming-swipe-hint" class="home-swipe-hint hidden"></div>
+      </div>
+
+      <section id="home-contributor-credits" class="contributor-credits-card" aria-labelledby="home-contributor-title">
+        <div class="contributor-credits-head">
+          <div>
+            <h2 id="home-contributor-title">💖 特别鸣谢</h2>
+            <p>感谢以下小伙伴投喂巡演、应援词、物料、商务归档与宝贵建议</p>
+          </div>
+          <span id="home-contributor-count" class="contributor-credits-count">整理中</span>
+        </div>
+        <div id="home-contributor-badges" class="contributor-credits-badges" aria-live="polite">
+          <span class="contributor-credits-empty">正在整理鸣谢名单…</span>
+        </div>
+      </section>
+    </section>
+
+    <section id="view-shows-page" class="hidden space-y-6">
+      <div class="shows-seg-head flex items-center justify-between flex-wrap gap-2">
+        <div class="seg-group shows-seg-group" role="tablist" aria-label="演出板块切换">
+          <button type="button" id="shows-seg-upcoming" class="seg-btn is-active" role="tab" aria-selected="true" onclick="setShowsArchiveTab('upcoming')">🎟️ 近期演出</button>
+          <button type="button" id="shows-seg-past" class="seg-btn" role="tab" aria-selected="false" onclick="setShowsArchiveTab('past')">🏛️ 往期演出</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" class="view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')">🛠️ 管理演出</button>
+          <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+          <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
+          <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
+          <span class="admin-batch-only admin-batch-move-group hidden">
+            <select class="select-clean admin-batch-category-select" aria-label="目标分类" title="批量移动到的分类">
+              <option value="tour">🎤 巡演</option>
+              <option value="festival">🎪 音乐节</option>
+              <option value="anniversary">🎂 周年派对</option>
+              <option value="fanmeeting">🤝 见面会</option>
+              <option value="concert">🎶 演唱会</option>
+              <option value="other">✨ 其他演出</option>
+            </select>
+            <button type="button" class="admin-batch-move-btn tour-action-btn tour-action-btn--mini font-semibold" onclick="batchMoveAdminShowCategory()">🏷️ 批量移分类</button>
+          </span>
+        </div>
+      </div>
+
+      <div id="shows-pane-upcoming" class="space-y-3">
+        <div id="tour-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"></div>
+      </div>
+
+      <div id="shows-pane-past" class="space-y-3 hidden">
+        <div id="tour-themes-bar" class="flex items-center gap-1.5 flex-wrap"></div>
+        <div class="archive-filter-bar flex items-center gap-2 text-xs flex-wrap">
+          <div id="arc-type-filter" class="seg-group" role="group" aria-label="演出类型筛选">
+            <button type="button" onclick="setArchiveTypeFilter('ALL')" class="seg-btn is-active">全部</button>
+          </div>
+          <div class="archive-filter-selects">
+            <select id="archive-year-filter" onchange="resetArchivePage();renderArchiveTimeline()" class="select-clean"><option value="all">全部年份</option></select>
+            <select id="archive-city-filter" onchange="resetArchivePage();renderArchiveTimeline()" class="select-clean"><option value="all">全部城市</option></select>
+          </div>
+        </div>
+        <div id="archive-timeline-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <section id="view-footprint-page" class="hidden space-y-5">
+      <div class="view-admin-shortcut-row justify-end">
+        <button type="button" class="view-admin-shortcut-btn fp-tool-btn" onclick="pickPhotoAlbumFiles()" title="纯本地读取照片拍摄时间并归类到演出相册">📷 批量导入演出相册</button>
+        <button type="button" class="view-admin-shortcut-btn fp-tool-btn" onclick="openTicketWallet()" title="纪念票夹：制票 / OCR 录票 / 票夹清单 / 4 套模版票根墙与长图导出">🎟️ 纪念票夹</button>
+        <input id="photo-album-file-input" type="file" accept="image/*" multiple class="hidden" onchange="handlePhotoAlbumInput(this)" />
+        <button type="button" class="view-admin-shortcut-btn postcard-entry-btn" onclick="openPostcardMailbox()" title="查看周报 / 月报 / 年报明信片">✉️ 追星明信片信箱<span id="postcard-unread-dot-footprint" class="postcard-unread-dot hidden" aria-label="有未拆的明信片"></span></button>
+        <button type="button" class="view-admin-shortcut-btn" data-admin-context="system" onclick="openAdminConsole('system')">🛠️ 系统与备份</button>
+      </div>
+      <div id="postcard-mailbox-slot"></div>
+      <div id="local-fan-pref-box" class="hidden" aria-hidden="true"></div>
+      <div id="footprint-map-box"></div>
+      <div class="p-4 sm:p-5 rounded-2xl chronicle-card space-y-4 fp-card-collapsed hidden" id="ticket-generator-card">
+        <div class="fp-collapse-head" id="ticket-generator-head" role="button" tabindex="0" aria-expanded="false" onclick="toggleFpStaticSection('ticket')">
+          <h3 class="fp-collapse-title">🎟️ 专属观演纪念票根生成器</h3>
+          <span class="fp-collapse-actions">
+            <span class="fp-collapse-meta">扬帆留影 · 本机生成</span>
+            <span class="fp-collapse-caret">▾</span>
+          </span>
+        </div>
+        <div id="ticket-generator-body" hidden>
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <p class="text-[11px] text-slate-500">填写信息即可生成专属票根，全部在本机完成，不上传服务器。</p>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" onclick="event.stopPropagation();syncTicketToAnniversary()" class="tour-action-btn text-xs font-semibold">🔗 同步纪念日</button>
+            <button type="button" onclick="event.stopPropagation();linkTicketToCollection('checklist')" class="tour-action-btn text-xs font-semibold">🧳 去清单</button>
+            <button type="button" onclick="event.stopPropagation();linkTicketToCollection('ledger')" class="tour-action-btn text-xs font-semibold">💰 去账本</button>
+            <button type="button" id="ticket-save-btn" onclick="event.stopPropagation();downloadSouvenirTicket()" class="tour-action-btn text-xs font-semibold">⬇️ 保存票根</button>
+          </div>
+        </div>
+        <div class="ticket-mode-switch" role="tablist" aria-label="票根样式模式">
+          <button type="button" class="ticket-mode-btn is-active" data-ticket-mode="classic" onclick="switchTicketMode('classic')" role="tab" aria-selected="true">🎟️ 经典纪念票根</button>
+          <button type="button" class="ticket-mode-btn" data-ticket-mode="journal" onclick="switchTicketMode('journal')" role="tab" aria-selected="false">📖 观演手帐拼贴</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <select id="tk-show-pick" onchange="applyTicketShowPick(this.value)" class="select-clean sm:col-span-2">
+            <option value="">选择场次自动带入</option>
+          </select>
+          <input id="tk-show-name" type="text" oninput="handleTicketFieldInput()" placeholder="演出名称" class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          <input id="tk-show-date" type="date" onchange="handleTicketFieldInput()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          <input id="tk-venue-info" type="text" oninput="renderTicketCanvasPreview()" placeholder="演出场馆（主券展示）" class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          <input id="tk-seat-info" type="text" oninput="renderTicketCanvasPreview()" placeholder="位置备注（座位大区）" class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+        </div>
+        <div id="ticket-journal-fields" class="ticket-journal-fields hidden">
+          <div class="ticket-journal-upload-row">
+            <label for="tk-journal-photos" class="ticket-photo-upload">📷 上传现场神图（1–2 张）</label>
+            <input id="tk-journal-photos" type="file" accept="image/*" multiple hidden onchange="handleTicketPhotoFiles(this)">
+            <span class="ticket-journal-hint">仅在本机内存处理，不上传服务器</span>
+          </div>
+          <div id="tk-journal-photo-preview" class="ticket-photo-grid"></div>
+          <label class="ticket-journal-note-label">
+            <span>观演心情便签</span>
+            <textarea id="tk-journal-mood" rows="3" maxlength="240" oninput="renderTicketCanvasPreview()" placeholder="写 1～3 句现场感悟 / 心动瞬间，例如：灯亮起的那一秒，终于和耳机里的人站在同一片星海里。"></textarea>
+          </label>
+          <div class="ticket-sticker-field">
+            <span class="ticket-sticker-label">情绪 / 应援印章贴纸（可多选）</span>
+            <div class="ticket-sticker-list">
+              <button type="button" class="ticket-sticker-chip" style="--sticker:#DD0514;--sticker-soft:rgba(221,5,20,0.1)" data-sticker="✨ 全开麦神级现场" onclick="toggleTicketSticker(this)" aria-pressed="false">✨ 全开麦神级现场</button>
+              <button type="button" class="ticket-sticker-chip" style="--sticker:#9C73EF;--sticker-soft:rgba(156,115,239,0.12)" data-sticker="😭 哭到隐形眼镜移位" onclick="toggleTicketSticker(this)" aria-pressed="false">😭 哭到隐形眼镜移位</button>
+              <button type="button" class="ticket-sticker-chip" style="--sticker:#F90092;--sticker-soft:rgba(249,0,146,0.1)" data-sticker="🔥 宇宙蹦迪现场" onclick="toggleTicketSticker(this)" aria-pressed="false">🔥 宇宙蹦迪现场</button>
+              <button type="button" class="ticket-sticker-chip" style="--sticker:#32B5E1;--sticker-soft:rgba(50,181,225,0.12)" data-sticker="💫 双向奔赴" onclick="toggleTicketSticker(this)" aria-pressed="false">💫 双向奔赴</button>
+              <button type="button" class="ticket-sticker-chip" style="--sticker:#10B981;--sticker-soft:rgba(16,185,129,0.11)" data-sticker="🎫 圆满解锁" onclick="toggleTicketSticker(this)" aria-pressed="false">🎫 圆满解锁</button>
+            </div>
+          </div>
+        </div>
+        <div class="w-full overflow-x-auto flex justify-center bg-slate-100/80 p-3 rounded-xl border border-slate-200">
+          <canvas id="souvenir-ticket-canvas" width="1520" height="768" class="max-w-full h-auto rounded-xl" style="border-radius:12px;box-shadow:inset 0 1px 1px rgba(255,255,255,0.9), 0 8px 20px rgba(15,23,42,0.12);"></canvas>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="chant-page-home">
+    <section id="view-chant-page" class="hidden space-y-4">      <div id="chant-list-view" class="space-y-4">
+        <div class="flex items-center justify-between gap-2 chant-page-head">
+          <h2 class="text-base font-bold text-slate-900 chant-page-title">📣 应援宝典</h2>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" class="led-entry-btn" onclick="openLedBanner()" title="全屏横屏手持弹幕灯牌"><span class="led-entry-label-long">📱 手持弹幕</span><span class="led-entry-label-short">📱 弹幕</span></button>
+            <button type="button" class="view-admin-shortcut-btn" data-admin-context="chant" onclick="openAdminConsole('chant')">🛠️ 管理应援词</button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini chant-offline-btn" onclick="saveChantsForOffline()"><span class="chant-offline-label-long">⚡ 离线保存全部应援词</span><span class="chant-offline-label-short">⚡ 离线保存全部</span></button>
+          </div>
+        </div>
+        <div class="chant-search-bar">
+          <input id="chant-search-input" type="search" autocomplete="off" placeholder="🔍 搜索歌名、成员或应援词关键词..." oninput="setChantSearchQuery(this.value)" class="chant-search-input" />
+          <button type="button" id="chant-search-clear" onclick="clearChantSearchQuery()" class="chant-search-clear hidden">清空</button>
+        </div>
+        <div id="chant-batch-bar"></div>
+        <div id="chant-admin-toolbar"></div>
+        <div id="chant-sync-status" class="hidden"></div>
+        <div class="chant-filter-bar" id="chant-difficulty-filter"></div>
+        <div id="chant-song-grid" class="chant-song-grid"></div>
+        <div id="chant-pager" class="chant-pager hidden"></div>
+      </div>
+      <div id="chant-detail-view" class="hidden"></div>
+      <div id="chant-editor-view" class="hidden"></div>
+    </section>
+
+    <section id="view-daily-page" class="hidden space-y-5">
+      <div class="view-admin-shortcut-row justify-end">
+        <button type="button" class="view-admin-shortcut-btn" data-admin-context="media" onclick="openAdminConsole('media')">🛠️ 管理物料</button>
+      </div>
+      <div id="oner-daily-root"></div>
+    </section>
+    </div>
+
+  </main>
+
+  <footer class="site-footer max-w-5xl mx-auto px-4 py-6 mt-4 border-t border-slate-300/70 text-[11px] text-slate-500 space-y-1 text-center">
+    <p>ONERLAND 为非盈利、非商业粉丝档案与观演实用工具站，不接任何广告、会员、打赏或票务交易。</p>
+    <p>站内演出海报版权归原经纪公司及主办方所有，仅作非商业信息索引展示；如有侵权请通过邮箱联系核实删除。</p>
+    <div id="footer-feedback-bar" class="flex items-center justify-center gap-2 pt-2 flex-wrap">
+      <button type="button" onclick="openFeedbackModal()" class="feedback-entry-btn">💬 帮助与反馈</button>
+      <button type="button" onclick="loadTourData(true)" class="feedback-entry-btn">🔄 刷新同步</button>
+      <button type="button" id="footer-feedback-inbox-btn" onclick="openAdminFeedbackInbox()" class="feedback-entry-btn hidden">
+        📬 查看反馈箱<span id="footer-feedback-badge" class="feedback-entry-badge hidden">0</span>
+      </button>
+    </div>
+  </footer>
+
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xl border-t border-slate-300 p-1.5 text-[11px]"><div class="nav-segment nav-segment--block">
+    <button type="button" id="bottom-tab-home" onclick="switchMainTab('home')" class="nav-pill nav-pill-active w-full">🏠 <span class="nav-label">首页</span></button>
+    <button type="button" id="bottom-tab-shows" onclick="switchMainTab('shows')" class="nav-pill w-full">🏛️ 档案</button>
+    <button type="button" id="bottom-tab-chant" onclick="switchMainTab('chant')" class="nav-pill w-full">📣 应援</button>
+    <button type="button" id="bottom-tab-daily" onclick="switchMainTab('daily')" class="nav-pill w-full">🎬 物料</button>
+    <button type="button" id="bottom-tab-footprint" onclick="switchMainTab('footprint')" class="nav-pill w-full">🎫 足迹</button>
+    </div>
+  </nav>
+
+  <!-- 管理员批量管理演出：底部悬浮操作条（仅解锁后出现） -->
+  <div id="admin-batch-bar" class="hidden fixed left-1/2 -translate-x-1/2 bottom-3 z-40 w-[min(96vw,760px)] rounded-2xl border border-white/70 bg-white/85 backdrop-blur-xl shadow-2xl p-3 space-y-2 text-xs">
+    <div class="flex items-center gap-2 flex-wrap">
+      <span id="admin-batch-count" class="font-bold text-slate-900 shrink-0">已选 0 场</span>
+      <button type="button" onclick="openAdminBatchEditor()" class="tour-action-btn tour-action-btn--mini font-semibold">📝 打开批量逐场编辑台</button>
+      <button type="button" id="admin-autocomplete-btn" onclick="autoCompleteIncompleteTourTitles()" title="扫描标题缺少巡演主题的场次，按同年份 / 同系列自动匹配，必要时用海报 OCR 补全" class="tour-action-btn tour-action-btn--mini font-semibold">🔧 自动补全残缺巡演名</button>
+      <div class="flex items-center gap-1.5 flex-wrap ml-auto">
+        <button type="button" onclick="selectAllAdminBatch()" class="tour-action-btn tour-action-btn--mini">全选当前列表</button>
+        <button type="button" onclick="clearAdminBatchSelection()" class="tour-action-btn tour-action-btn--mini">取消全选</button>
+        <button type="button" id="admin-batch-delete-btn" onclick="confirmAdminBatchDelete()" class="tour-action-btn tour-action-btn--mini text-rose-600">🗑️ 批量删除</button>
+      </div>
+    </div>
+    <div id="admin-autocomplete-status" class="hidden text-[11px] text-slate-600 leading-relaxed"></div>
+    <div id="admin-batch-progress" class="text-[11px] text-slate-500 min-h-[14px]"></div>
+  </div>
+
+  <!-- 管理员批量逐场编辑台：每一行独立编辑一场，仅提交改动项 -->
+  <div id="admin-batch-editor" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="批量逐场编辑台" onclick="if (event.target === this) closeAdminBatchEditor()">
+    <div class="mx-auto max-w-6xl max-h-[92vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-900 text-sm">📝 批量逐场编辑台</div>
+          <div id="admin-batch-editor-hint" class="text-[11px] text-slate-500">仅提交实际改动过的场次</div>
+        </div>
+        <button type="button" onclick="closeAdminBatchEditor()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium">✕ 关闭</button>
+      </div>
+      <div id="admin-batch-editor-body" class="flex-1 overflow-auto p-3 space-y-2 bg-slate-50/70"></div>
+      <div class="flex items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 bg-white">
+        <div id="admin-batch-editor-progress" class="text-[11px] text-slate-500 min-w-0 truncate"></div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="closeAdminBatchEditor()" class="tour-action-btn tour-action-btn--mini">取消</button>
+          <button type="button" id="admin-batch-editor-save" onclick="saveAdminBatchEditor()" class="tour-action-btn tour-action-btn--mini font-semibold">✅ 保存全部修改（仅提交改动项）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 海报预览灯箱：列表只加载缩略图，点开才加载完整海报 -->
+  <div id="poster-hd-lightbox" class="hidden" role="dialog" aria-modal="true" aria-label="海报预览"
+    onclick="if (event.target === this) closePosterLightbox()">
+    <div class="phd-panel" onclick="event.stopPropagation()">
+      <button type="button" class="phd-close" onclick="closePosterLightbox()" aria-label="关闭">×</button>
+      <div id="phd-reschedule" class="phd-reschedule hidden"></div>
+      <div class="phd-stage">
+        <div class="phd-loading" id="phd-loading">海报加载中...</div>
+        <img id="phd-img" alt="演出海报" referrerpolicy="no-referrer"
+          onload="if (typeof onPosterLightboxLoaded === 'function') onPosterLightboxLoaded(this)"
+          onerror="if (typeof onPosterLightboxError === 'function') onPosterLightboxError(this)" />
+      </div>
+      <div id="phd-version-tabs" class="hidden items-center justify-center gap-2 pt-2 text-[11px]">
+        <button type="button" id="phd-tab-official" data-phd-version="official" onclick="switchPosterLightboxVersion('official')" class="px-2.5 py-1 rounded-full border border-white/30 bg-white/15 text-white/80">改期正式版</button>
+        <button type="button" id="phd-tab-original" data-phd-version="original" onclick="switchPosterLightboxVersion('original')" class="px-2.5 py-1 rounded-full border border-white/30 bg-white/15 text-white/80">初版官宣海报</button>
+      </div>
+      <div class="phd-meta">
+        <div id="phd-title" class="phd-title"></div>
+        <div class="phd-tip">手机端可长按保存海报 · 点击空白处关闭</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="image-lightbox" onclick="this.classList.add('hidden')" class="fixed inset-0 z-50 hidden bg-slate-900/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 cursor-zoom-out">
+    <div class="lightbox-shell max-w-[98vw] max-h-[94vh] flex flex-col items-center gap-2" onclick="event.stopPropagation()">
+      <div id="lightbox-stage" class="lightbox-stage overflow-hidden max-w-[98vw] max-h-[80vh] sm:max-h-[82vh] flex items-center justify-center rounded-xl bg-white/5 touch-pan-x touch-pan-y">
+        <img id="lightbox-img" src="" alt="查看大图" referrerpolicy="no-referrer" class="lightbox-img max-h-[80vh] sm:max-h-[82vh] max-w-full rounded-xl shadow-2xl object-contain bg-white border border-slate-200 select-none" />
+      </div>
+      <div class="flex items-center gap-2 sm:gap-4 text-xs text-white flex-wrap justify-center px-2">
+        <span id="lightbox-caption" class="max-w-[60vw] truncate"></span>
+        <span id="lightbox-gallery-nav" class="hidden items-center gap-1.5">
+          <button type="button" onclick="event.stopPropagation(); stepLightboxGallery(-1)" class="px-2.5 py-1 rounded bg-white/20 hover:bg-white/30 text-white">‹ 上一张</button>
+          <span id="lightbox-gallery-counter" class="px-1 text-white/80 tabular-nums">1 / 1</span>
+          <button type="button" onclick="event.stopPropagation(); stepLightboxGallery(1)" class="px-2.5 py-1 rounded bg-white/20 hover:bg-white/30 text-white">下一张 ›</button>
+        </span>
+        <button type="button" onclick="resetLightboxZoom()" class="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white">↺ 重置缩放</button>
+        <button type="button" onclick="openLightboxInNewTab()" class="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white">↗ 新窗口查看海报</button>
+        <button type="button" onclick="document.getElementById('image-lightbox').classList.add('hidden')" class="px-3 py-1 rounded bg-white/20 hover:bg-white/30 text-white">关闭预览</button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- 📅 今日黄历 / 答案之书 / 今日灵感签 -->
+  <div id="almanac-modal" class="almanac-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-label="今日黄历与今日签运" onclick="if(event.target===this)closeAlmanacModal()">
+    <div class="almanac-dialog" onclick="event.stopPropagation()">
+      <div class="almanac-dialog-head">
+        <div>
+          <div class="almanac-dialog-kicker">TRADITIONAL CHINESE ALMANAC</div>
+          <h3>🗓️ 今日黄历与今日签运</h3>
+        </div>
+        <button type="button" class="almanac-close-btn" onclick="closeAlmanacModal()" aria-label="关闭">×</button>
+      </div>
+      <div class="almanac-tabs" role="tablist" aria-label="今日签运标签页">
+        <button type="button" class="almanac-tab" data-almanac-tab="answer" onclick="switchAlmanacTab('answer')">📖 答案之书</button>
+        <button type="button" class="almanac-tab" data-almanac-tab="inspiration" onclick="switchAlmanacTab('inspiration')">🎋 今日灵感签</button>
+        <button type="button" class="almanac-tab is-active" data-almanac-tab="almanac" onclick="switchAlmanacTab('almanac')">📅 今日黄历</button>
+      </div>
+      <div id="almanac-body" class="almanac-body"></div>
+    </div>
+  </div>
+
+
+  <!-- 🎒 卡册与账本（纯本地盘点） -->
+  <div id="collection-modal" class="collection-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="collection-title" onclick="if(event.target===this)closeCollectionModal()">
+    <div class="collection-dialog" onclick="event.stopPropagation()">
+      <div class="collection-head">
+        <div>
+          <div class="collection-kicker">LOCAL COLLECTION &amp; LEDGER</div>
+          <h3 id="collection-title">🎒 卡册与账本</h3>
+          <p>0 服务器存储 · 卡册与流水自动联动 · 仅保存在当前浏览器</p>
+        </div>
+        <div class="collection-head-actions">
+          <button type="button" id="collection-copy-link" class="collection-copy-link" onclick="copyCollectionDirectLink()" title="复制当前卡册 / 账本的直达链接">🔗 复制直达链接</button>
+          <button type="button" class="collection-close" onclick="closeCollectionModal()" aria-label="关闭卡册与账本">×</button>
+        </div>
+      </div>
+
+      <div class="collection-tabs" role="tablist" aria-label="卡册与账本切换">
+        <button type="button" id="collection-tab-binder" class="collection-tab is-active" role="tab" aria-selected="true" aria-controls="collection-pane">🃏 卡册与周边</button>
+        <button type="button" id="collection-tab-ledger" class="collection-tab" role="tab" aria-selected="false" aria-controls="ledger-pane">💰 追星总账本</button>
+        <button type="button" id="collection-tab-checklist" class="collection-tab" role="tab" aria-selected="false" aria-controls="checklist-pane">🧳 观演备忘清单</button>
+      </div>
+
+      <div id="collection-pane" class="collection-pane" role="tabpanel" aria-labelledby="collection-tab-binder">
+      <div class="collection-stats" aria-label="盘点统计">
+        <div><span>已拥有总件数</span><strong id="collection-stat-owned">0</strong></div>
+        <div><span>求收缺物</span><strong id="collection-stat-wanted">0</strong></div>
+        <div><span>待出件数</span><strong id="collection-stat-selling">0</strong></div>
+        <div><span>净投入</span><strong id="collection-stat-net">¥0</strong></div>
+      </div>
+
+      <div class="collection-toolbar">
+        <div class="collection-filters">
+          <select id="collection-filter-status" aria-label="按状态筛选">
+            <option value="all">全部状态</option>
+            <option value="owned">✅ 已拥有</option>
+            <option value="wanted">🔍 求收缺物</option>
+            <option value="selling">🔄 待出回血</option>
+            <option value="sold">❌ 已售出</option>
+          </select>
+          <select id="collection-filter-category" aria-label="按品类筛选">
+            <option value="all">全部品类</option>
+            <option value="card">🃏 小卡</option>
+            <option value="doll">🧸 棉花娃</option>
+            <option value="badge">📌 吧唧/立牌</option>
+            <option value="support">🧣 应援物</option>
+            <option value="other">📦 其他周边</option>
+          </select>
+          <select id="collection-filter-member" aria-label="按成员筛选">
+            <option value="all">全部成员</option>
+            <option value="yueyue">岳岳</option>
+            <option value="muziyang">木子洋</option>
+            <option value="lingchao">灵超</option>
+            <option value="yueyang">洋岳</option>
+            <option value="lingyue">灵岳</option>
+            <option value="yangling">洋灵</option>
+            <option value="group">团款</option>
+          </select>
+        </div>
+        <div class="collection-toolbar-actions">
+          <button type="button" class="collection-primary-btn" onclick="openCollectionEditor()">＋ 新增条目</button>
+          <button type="button" id="collection-export-btn">📤 导出完整 JSON</button>
+          <button type="button" id="collection-import-btn">📥 导入恢复</button>
+          <input type="file" id="collection-import-input" accept=".json,application/json" hidden>
+        </div>
+      </div>
+
+      <div id="collection-grid" class="collection-grid" aria-live="polite"></div>
+
+      <div class="collection-export-panel">
+        <div class="collection-export-fields">
+          <input id="collection-export-title" type="text" maxlength="80" placeholder="出物说明（如：ONER 巡演周边回血）" aria-label="出物说明">
+          <input id="collection-export-contact" type="text" maxlength="80" placeholder="联系暗号（如：超话 / 闲鱼同名）" aria-label="联系暗号">
+          <input id="collection-export-note" type="text" maxlength="80" placeholder="选填对外备注，如：闲鱼同名 / 满3包邮" aria-label="对外交易备注或暗号">
+        </div>
+        <div class="collection-export-actions">
+          <button type="button" id="collection-generate-btn" class="collection-primary-btn">🖼️ 生成九宫格盘点图</button>
+          <button type="button" id="collection-copy-btn">📋 复制文字清单</button>
+        </div>
+      </div>
+      </div>
+
+      <div id="ledger-pane" class="ledger-pane hidden" role="tabpanel" aria-labelledby="collection-tab-ledger">
+        <div class="ledger-stats" aria-label="追星账本汇总">
+          <div><span id="ledger-stat-year-label">本年度支出</span><strong id="ledger-stat-year">¥0</strong></div>
+          <div><span>累计总支出</span><strong id="ledger-stat-expense">¥0</strong></div>
+          <div><span>累计回血收入</span><strong id="ledger-stat-income">¥0</strong></div>
+          <div><span>真实净投入</span><strong id="ledger-stat-net">¥0</strong></div>
+          <div><span>观看场次均摊成本</span><strong id="ledger-stat-average">¥0</strong><small id="ledger-stat-ticket-count">0 场门票</small></div>
+        </div>
+
+        <div class="ledger-toolbar">
+          <div class="ledger-filters">
+            <select id="ledger-filter-year" aria-label="按年份筛选流水"><option value="all">全部年份</option></select>
+            <select id="ledger-filter-month" aria-label="按月份筛选流水">
+              <option value="all">全部月份</option>
+              <option value="1">1 月</option><option value="2">2 月</option><option value="3">3 月</option>
+              <option value="4">4 月</option><option value="5">5 月</option><option value="6">6 月</option>
+              <option value="7">7 月</option><option value="8">8 月</option><option value="9">9 月</option>
+              <option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option>
+            </select>
+          </div>
+          <div class="ledger-actions">
+            <button type="button" id="ledger-add-toggle" class="collection-primary-btn">＋ 记一笔</button>
+            <button type="button" id="ledger-export-btn">📤 导出完整 JSON</button>
+            <button type="button" id="ledger-import-btn">📥 导入恢复</button>
+            <input type="file" id="ledger-import-input" accept=".json,application/json" hidden>
+          </div>
+        </div>
+
+        <form id="ledger-form" class="ledger-form hidden" onsubmit="submitLedgerEntry(event)">
+          <div class="ledger-form-grid">
+            <label><span>分类</span><select id="ledger-category">
+              <option value="ticket">🎟️ 演出门票</option>
+              <option value="travel">✈️ 机酒交通</option>
+              <option value="support">💡 应援定制</option>
+              <option value="other">📦 周边/其他</option>
+              <option value="resale">💸 转票/回血收入</option>
+            </select></label>
+            <label><span>金额 ¥</span><input id="ledger-amount" type="number" min="0.01" step="0.01" placeholder="0" required></label>
+            <label><span>日期</span><input id="ledger-date" type="date" required></label>
+            <label class="is-wide"><span>关联演出 / 备注</span><input id="ledger-note" type="text" maxlength="120" placeholder="如：ONER 巡演上海站 / 代抢手续费"></label>
+          </div>
+          <div class="ledger-form-actions">
+            <span>门票记录会自动计入场均成本</span>
+            <button type="button" id="ledger-cancel">取消</button>
+            <button type="submit" class="collection-primary-btn">保存这笔</button>
+          </div>
+        </form>
+
+        <div id="ledger-bars" class="ledger-bars" aria-live="polite"></div>
+        <div id="ledger-list" class="ledger-list" aria-live="polite"></div>
+        <div class="ledger-footnote"><span>卡册买入与已售出回血自动同步 · 手动流水可删除 · 0 服务器</span><span id="ledger-filter-summary"></span></div>
+      </div>
+
+      <div id="checklist-pane" class="checklist-pane hidden" role="tabpanel" aria-labelledby="collection-tab-checklist">
+        <div class="checklist-toolbar">
+          <select id="checklist-show-select" aria-label="关联演出场次">
+            <option value="">不关联场次</option>
+          </select>
+          <div class="checklist-progress">
+            <span id="checklist-progress-text">已备齐 0 / 0 项</span>
+            <div class="checklist-progress-track"><div id="checklist-progress-bar"></div></div>
+            <span id="checklist-show-hint" class="checklist-show-hint"></span>
+          </div>
+        </div>
+
+        <div class="checklist-templates">
+          <button type="button" id="checklist-template-indoor" class="checklist-template-btn">🎤 室内演唱会模板</button>
+          <button type="button" id="checklist-template-outdoor" class="checklist-template-btn">🎪 户外音乐节模板</button>
+          <button type="button" id="checklist-reset" class="checklist-template-btn">🔄 重置勾选状态</button>
+        </div>
+
+        <form id="checklist-form" class="checklist-add-row">
+          <input id="checklist-input" type="text" maxlength="80" placeholder="添加自定义待办项，如：应援扇、发箍、小镜子" aria-label="新增备忘待办项">
+          <button type="submit" class="collection-primary-btn">＋ 添加</button>
+        </form>
+
+        <div id="checklist-list" class="checklist-list" aria-live="polite"></div>
+        <div class="checklist-footnote">清单仅保存在本机浏览器，可随卡册与账本 JSON 一起导出恢复。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🎒 卡册条目编辑器 -->
+  <div id="collection-editor-modal" class="collection-editor-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="collection-editor-title" onclick="if(event.target===this)closeCollectionEditor()">
+    <div class="collection-editor-dialog" onclick="event.stopPropagation()">
+      <form id="collection-form" onsubmit="submitCollectionForm(event)">
+        <div class="collection-editor-head">
+          <h3 id="collection-editor-title">新增藏品</h3>
+          <button type="button" class="collection-close" onclick="closeCollectionEditor()" aria-label="关闭编辑">×</button>
+        </div>
+        <div class="collection-form-grid">
+          <label class="is-wide"><span>物品名称</span><input id="collection-name" type="text" maxlength="60" placeholder="如：巡演限定小卡 / 20cm属性娃 / 亚克力立牌" required></label>
+          <label><span>品类</span><select id="collection-category"><option value="card">🃏 小卡</option><option value="doll">🧸 棉花娃</option><option value="badge">📌 吧唧/立牌</option><option value="support">🧣 应援物</option><option value="other">📦 其他周边</option></select></label>
+          <label><span>成员 / 属性</span><select id="collection-member"><option value="yueyue">岳岳</option><option value="muziyang">木子洋</option><option value="lingchao">灵超</option><option value="yueyang">洋岳</option><option value="lingyue">灵岳</option><option value="yangling">洋灵</option><option value="group">团款</option></select></label>
+          <label><span>状态</span><select id="collection-status"><option value="owned">✅ 已拥有</option><option value="wanted">🔍 求收缺物</option><option value="selling">🔄 待出回血</option><option value="sold">❌ 已售出</option></select></label>
+          <label><span>数量 / 已售数量</span><input id="collection-qty" type="number" min="1" max="9999" step="1" value="1"></label>
+          <label><span>买入单价 ¥</span><input id="collection-buy-price" type="number" min="0" step="0.01" placeholder="0"></label>
+          <label><span>卖出 / 期望出价 ¥</span><input id="collection-sell-price" type="number" min="0" step="0.01" placeholder="0"></label>
+          <label class="is-wide"><span>成色 / 交易备注</span><textarea id="collection-note" rows="2" maxlength="240" placeholder="仅拆检 / 不包邮 / 打包优先"></textarea></label>
+          <div class="collection-image-field is-wide">
+            <span>可选图片</span>
+            <div class="collection-image-row">
+              <label for="collection-image-input" class="collection-upload-btn">📷 从相册选择</label>
+              <input id="collection-image-input" type="file" accept="image/*" hidden>
+              <small id="collection-image-status">自动压缩至宽 280px · JPEG 0.7</small>
+            </div>
+            <div id="collection-image-preview-wrap" class="collection-image-preview-wrap hidden">
+              <img id="collection-image-preview" alt="藏品图片预览">
+              <button type="button" id="collection-image-clear">移除图片</button>
+            </div>
+          </div>
+        </div>
+        <div class="collection-editor-actions">
+          <button type="button" id="collection-delete-btn" class="collection-danger-btn hidden" onclick="deleteCollectionItem()">删除条目</button>
+          <span class="collection-editor-spacer"></span>
+          <button type="button" onclick="closeCollectionEditor()">取消</button>
+          <button type="submit" class="collection-primary-btn">保存条目</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 🎒 盘点长图预览 -->
+  <div id="collection-preview-modal" class="collection-preview-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-label="盘点长图预览" onclick="if(event.target===this)closeCollectionPreview()">
+    <div class="collection-preview-dialog" onclick="event.stopPropagation()">
+      <div class="collection-preview-head">
+        <div><strong>🖼️ 盘点长图预览</strong><span>手机端可长按图片保存，或点击下载</span></div>
+        <div>
+          <button type="button" class="collection-primary-btn" onclick="downloadCollectionCanvas()">⬇️ 下载图片</button>
+          <button type="button" class="collection-close" onclick="closeCollectionPreview()" aria-label="关闭预览">×</button>
+        </div>
+      </div>
+      <div class="collection-preview-scroll"><img id="collection-preview-img" alt="卡册与周边盘点长图"></div>
+    </div>
+  </div>
+
+  <!-- 🤖 站内小助手悬浮入口 -->
+  <div id="assistant-widget" role="group" aria-label="站内小助手">
+    <button type="button" id="assistant-fab" class="assistant-fab" aria-label="打开 ONERLAND 小助手" aria-haspopup="dialog" aria-expanded="false" title="ONERLAND 小助手">💬</button>
+    <div id="assistant-panel" class="assistant-panel hidden" role="dialog" aria-label="ONERLAND 站内小助手">
+      <div class="assistant-panel-head">
+        <span>🤖 ONERLAND 站内小助手</span>
+        <button type="button" id="assistant-close" class="assistant-close" aria-label="关闭小助手">×</button>
+      </div>
+      <div id="assistant-messages" class="assistant-messages" aria-live="polite"></div>
+      <div id="assistant-quick" class="assistant-quick"></div>
+      <form id="assistant-form" class="assistant-form">
+        <input id="assistant-input" type="text" autocomplete="off" maxlength="80" placeholder="输入歌名、城市、功能关键词…" aria-label="小助手提问输入框" />
+        <button type="submit" class="assistant-send" aria-label="发送提问">发送</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 🪵 电子木鱼悬浮入口 -->
+  <div class="woodfish-fab-wrap" role="group" aria-label="电子木鱼快捷入口">
+    <button type="button" id="woodfish-fab" class="woodfish-fab" aria-label="敲一下电子木鱼" title="电子木鱼 · 点击敲击，长按打开设置">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M12 36c0-11.2 8.4-20 21-20 11.4 0 19.6 7.2 19.6 16.2 0 9.3-7.4 15.8-18.5 15.8H21.2C15.7 48 12 44 12 36Z" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M12.8 35.4c-4.1 1.2-7.2 4.3-8.3 8.3 4.1.2 7.6-1 10.5-3.4" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M39.5 17.2c2.3-3.2 5.3-4.4 8.4-3.5-.8 3.2-3 5.6-6.5 6.7" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M26.2 25.8c4.8-1.6 9.7-.7 13.1 2.4" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M37.8 36.5c3.9-.2 7 1 9.6 3.4-2.7 1.8-5.9 2.5-9.5 2" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="43.4" cy="27.2" r="2.1" fill="#475569"/>
+        <path d="M17.8 31.2c1.5-4.4 4.8-7.4 9.6-9.1" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <button type="button" id="woodfish-fab-hide" class="woodfish-fab-hide" aria-label="收起电子木鱼" title="收起木鱼 · 左下角「🐟 木鱼」可一键唤回">–</button>
+    <button type="button" id="woodfish-fab-settings" class="woodfish-fab-settings" aria-label="打开电子木鱼设置" aria-haspopup="dialog" aria-controls="woodfish-modal" aria-expanded="false" title="木鱼设置">⚙</button>
+    <div id="woodfish-fab-float-layer" class="woodfish-fab-float-layer" aria-hidden="true"></div>
+  </div>
+
+  <!-- 🪵 电子木鱼解压弹窗 -->
+  <button type="button" id="woodfish-restore" class="woodfish-restore hidden" aria-hidden="true" title="唤回悬浮木鱼">🐟 木鱼</button>
+
+  <div id="woodfish-modal" class="woodfish-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="woodfish-title" onclick="if(event.target===this)closeWoodfish()">
+    <div class="woodfish-dialog" onclick="event.stopPropagation()">
+      <div class="woodfish-head">
+        <div>
+          <div class="woodfish-kicker">ELECTRONIC WOODEN FISH</div>
+          <h3 id="woodfish-title">🪵 电子木鱼</h3>
+        </div>
+        <button type="button" class="woodfish-close" onclick="closeWoodfish()" aria-label="关闭电子木鱼">×</button>
+      </div>
+
+      <div class="woodfish-themes" role="group" aria-label="飘字主题">
+        <button type="button" class="woodfish-theme is-active" data-woodfish-theme="merit">🧘 功德 +1</button>
+        <button type="button" class="woodfish-theme" data-woodfish-theme="luck">🍀 好运 +1</button>
+        <button type="button" class="woodfish-theme" data-woodfish-theme="gacha">🎟️ 欧气 +1</button>
+      </div>
+      <div id="woodfish-custom-wrap" class="woodfish-custom-wrap">
+        <span aria-hidden="true">✍️</span>
+        <input id="woodfish-custom-text" type="text" maxlength="10" placeholder="自定义短句（如：抢票成功）" aria-label="自定义木鱼飘字">
+      </div>
+
+      <div class="woodfish-stage">
+        <button type="button" id="woodfish-hit" class="woodfish-hit" aria-label="敲一下电子木鱼">
+          <span class="woodfish-halo" aria-hidden="true"></span>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M12 36c0-11.2 8.4-20 21-20 11.4 0 19.6 7.2 19.6 16.2 0 9.3-7.4 15.8-18.5 15.8H21.2C15.7 48 12 44 12 36Z" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M12.8 35.4c-4.1 1.2-7.2 4.3-8.3 8.3 4.1.2 7.6-1 10.5-3.4" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M39.5 17.2c2.3-3.2 5.3-4.4 8.4-3.5-.8 3.2-3 5.6-6.5 6.7" fill="#ffffff" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M26.2 25.8c4.8-1.6 9.7-.7 13.1 2.4" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M37.8 36.5c3.9-.2 7 1 9.6 3.4-2.7 1.8-5.9 2.5-9.5 2" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="43.4" cy="27.2" r="2.1" fill="#475569"/>
+            <path d="M17.8 31.2c1.5-4.4 4.8-7.4 9.6-9.1" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div id="woodfish-float-layer" class="woodfish-float-layer" aria-hidden="true"></div>
+        <div class="woodfish-hit-hint">轻点木鱼，或按空格</div>
+        <div class="woodfish-egg-hint">🥚 连击 10 / 52 / 99 / 108 有常规提示；敲到 109、421、711、830 会从对应纪念日语录池随机抽一句，并亮起对应成员 / 组合应援色。</div>
+      </div>
+
+      <div class="woodfish-stats">
+        <span>累计敲击</span>
+        <strong id="woodfish-count" aria-live="polite">0</strong>
+        <span>次</span>
+      </div>
+      <div class="woodfish-controls">
+        <button type="button" id="woodfish-sound-toggle" class="woodfish-toggle is-on" aria-pressed="true">🔊 音效开关 <span id="woodfish-sound-state">开</span></button>
+        <button type="button" id="woodfish-auto-toggle" class="woodfish-toggle" aria-pressed="false">⚡ 自动连敲 <span id="woodfish-auto-state">关</span></button>
+        <button type="button" id="woodfish-hide-btn" class="woodfish-toggle woodfish-toggle--ghost">🙈 隐藏悬浮木鱼</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="external-jump-modal" onclick="if(event.target===this)this.classList.add('hidden')" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chronicle-card rounded-2xl max-w-md w-full p-5 space-y-3 bg-white">
+      <div class="flex items-center justify-between">
+        <span class="theme-pill">外部工具站跳转提示</span>
+        <button type="button" onclick="document.getElementById('external-jump-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-800">✕</button>
+      </div>
+      <h3 id="ext-confirm-site" class="font-bold text-base text-slate-900"></h3>
+      <p id="ext-confirm-desc" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div id="ext-ticket-platforms" class="ext-ticket-platforms"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="document.getElementById('external-jump-modal').classList.add('hidden')" class="px-3.5 py-1.5 rounded-lg liquid-silver-btn text-xs">取消</button>
+        <button type="button" onclick="confirmExternalToolJump()" class="tour-action-btn text-xs font-semibold">确认前往 ↗</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="series-detail-modal" onclick="if(event.target===this)closeSeriesModal()" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chronicle-card rounded-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden bg-white">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="series-modal-title" class="font-bold text-base text-slate-900"></h3>
+          <p id="series-modal-sub" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeSeriesModal()" class="w-8 h-8 rounded-full liquid-silver-btn text-xs">✕</button>
+      </div>
+      <div id="series-modal-body" class="p-4 overflow-y-auto no-scrollbar flex-1 bg-slate-50"></div>
+    </div>
+  </div>
+
+  <div id="user-auth-modal" onclick="if(event.target===this)this.classList.add('hidden')" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chronicle-card rounded-2xl max-w-md w-full p-5 space-y-3 bg-white text-xs">
+      <div class="flex items-center justify-between">
+        <h3 id="user-auth-title" onclick="handleIdentityTitleTap()" class="font-bold text-sm text-slate-900 user-auth-title">👤 我的身份（免注册）</h3>
+        <button type="button" onclick="document.getElementById('user-auth-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-800">✕</button>
+      </div>
+      <p id="auth-current-status" class="text-slate-500 leading-relaxed"></p>
+      <div class="space-y-2">
+        <label for="guest-nickname-input" class="text-[11px] font-semibold text-slate-700">本机昵称（全站唯一，用于搭子卡片署名）：</label>
+        <div class="flex gap-2">
+          <input id="guest-nickname-input" type="text" maxlength="16" autocomplete="nickname"
+            placeholder="如 小豆 / 阿豆，最多 16 字" oninput="handleGuestNicknameInput(this)"
+            class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          <button id="guest-nickname-save-btn" type="button" data-enter-submit onclick="saveGuestNicknameFromModal()" class="px-3 py-2 rounded-lg liquid-silver-btn font-semibold shrink-0">保存昵称</button>
+        </div>
+        <p id="guest-nickname-hint" class="guest-nickname-hint" data-tone="muted">1～16 字，不能占用官方或艺人保留词。</p>
+        <p id="guest-device-hint" class="text-[11px] text-slate-400 leading-relaxed"></p>
+      </div>
+      <div class="pt-2.5 border-t border-slate-200 space-y-1.5">
+        <p class="text-[11px] font-semibold text-slate-700">📤 本机数据备份（清理缓存或换手机前请先导出）：</p>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" onclick="exportLocalBackup()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold">📤 导出本机数据</button>
+          <button type="button" onclick="triggerLocalBackupImport()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold">📥 恢复数据</button>
+        </div>
+        <input id="local-backup-input" type="file" accept="application/json,.json" class="hidden"
+          onchange="importLocalBackupFromFile(this.files && this.files[0])" />
+        <p class="text-[11px] text-slate-400 leading-relaxed">备份包含昵称、主推对象、观演足迹、计划前往、纪念日、私人安检笔记、搭子备注等全部本机数据，文件只保存在你自己设备上。</p>
+        <p id="local-backup-hint" class="text-[11px] text-emerald-600"></p>
+      </div>
+      <div id="admin-exit-row" class="hidden items-center justify-start gap-2 pt-1">
+        <button type="button" onclick="lockAdminPassword()" class="px-3 py-1.5 rounded-lg liquid-silver-btn text-[11px] font-semibold text-rose-600">🔓 退出管理模式</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 👋 申请互换联系方式（双向同意后才会展示双方联系方式） -->
+  <div id="buddy-request-modal" onclick="if(event.target===this)this.classList.add('hidden')" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chronicle-card rounded-2xl max-w-sm w-full p-5 space-y-3 bg-white text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900">👋 申请互换联系方式</h3>
+        <button type="button" onclick="document.getElementById('buddy-request-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-800">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-500 leading-relaxed">对方同意后，双方才能互相看到联系方式；公共列表不会展示任何人的社交账号。</p>
+      <div class="space-y-1">
+        <label for="buddy-req-note" class="text-[11px] font-semibold text-slate-700">简短备注（座位区域 / 行程，选填）：</label>
+        <input id="buddy-req-note" type="text" maxlength="60" autocomplete="off"
+          placeholder="如 内场 C 区 / 当天下午到" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
+      </div>
+      <div class="space-y-1">
+        <label for="buddy-req-contact" class="text-[11px] font-semibold text-slate-700">我的联系方式（必填，仅对方同意后可见）：</label>
+        <div class="buddy-contact-row">
+          <select id="buddy-req-platform" class="buddy-platform-select">
+            <option value="小红书号">小红书号</option>
+            <option value="微博ID">微博ID</option>
+            <option value="微信号">微信号</option>
+          </select>
+          <input id="buddy-req-contact" type="text" maxlength="30" autocomplete="off"
+            placeholder="账号 ID（勿填手机号/网址）" class="buddy-contact-input" />
+        </div>
+        <p class="buddy-safety-hint">⚠️ 严禁填写手机号、身份证号或转账链接，线下见面请核对票根并注意安全</p>
+      </div>
+      <button type="button" data-enter-submit onclick="submitBuddyRequestFromModal()" class="tour-action-btn w-full font-semibold">发送申请</button>
+    </div>
+  </div>
+
+  <div id="admin-unlock-modal" onclick="if(event.target===this)this.classList.add('hidden')" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chronicle-card rounded-2xl max-w-md w-full p-5 space-y-3 bg-white text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900">🔐 管理员密码解锁</h3>
+        <button type="button" onclick="document.getElementById('admin-unlock-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-800">✕</button>
+      </div>
+      <p class="text-slate-500 leading-relaxed">管理员密码用于向服务端换取临时管理令牌，令牌仅保存在本机 localStorage，可随时锁定清除；明文密码不会保存。</p>
+      <div class="flex gap-2">
+        <input id="admin-password-input" type="password" autocomplete="current-password" placeholder="输入管理员密码" onkeydown="if(event.key==='Enter')verifyAdminPassword()" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+        <button type="button" data-enter-submit onclick="verifyAdminPassword()" class="tour-action-btn font-semibold shrink-0">验证解锁</button>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button type="button" onclick="openUserAuthModal()" class="text-slate-600 hover:underline">返回身份设置</button>
+        <button type="button" onclick="lockAdminPassword()" class="text-rose-600 hover:underline">锁定密码解锁态</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hidden-admin-modal" onclick="handleAdminBackdropClick(event)" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chronicle-card rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden bg-white">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900">🛠️ 独立管理台</h3>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="lockAdminPassword(true)" class="text-[11px] text-rose-600 hover:underline">🔒 锁定并清除本机口令</button>
+          <button type="button" onclick="forceCloseAdminModal()" class="text-slate-400 hover:text-slate-800">✕</button>
+        </div>
+      </div>
+      <div class="p-4 overflow-y-auto text-xs">
+        <div id="admin-console-tabs" class="admin-console-tabs" role="tablist" aria-label="管理台板块">
+          <button type="button" class="admin-console-tab is-active" data-admin-tab="shows" role="tab" aria-selected="true" onclick="setAdminConsoleTab('shows')">🎫 演出管理</button>
+          <button type="button" class="admin-console-tab" data-admin-tab="media" role="tab" aria-selected="false" onclick="setAdminConsoleTab('media')">🎬 物料管理</button>
+          <button type="button" class="admin-console-tab" data-admin-tab="chant" role="tab" aria-selected="false" onclick="setAdminConsoleTab('chant')">🎤 应援词管理</button>
+          <button type="button" class="admin-console-tab" data-admin-tab="system" role="tab" aria-selected="false" onclick="setAdminConsoleTab('system')">⚙️ 系统与备份</button>
+        </div>
+        <div id="admin-panel-shows" class="admin-console-panel space-y-4" data-admin-panel="shows">
+        <div class="adm-form-tabs" role="tablist" aria-label="演出表单分类">
+          <button type="button" class="adm-form-tab is-active" data-adm-tab="base" onclick="setAdminFormTab('base')" role="tab" aria-selected="true">📝 基础与海报</button>
+          <button type="button" class="adm-form-tab" data-adm-tab="sale" onclick="setAdminFormTab('sale')" role="tab" aria-selected="false">🎟️ 开票与抢票</button>
+          <button type="button" class="adm-form-tab" data-adm-tab="guide" onclick="setAdminFormTab('guide')" role="tab" aria-selected="false">🚇 参演与导览</button>
+          <button type="button" class="adm-form-tab" data-adm-tab="list" onclick="setAdminFormTab('list')" role="tab" aria-selected="false">🗂️ 场次列表管理</button>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex items-center gap-2 flex-wrap" data-adm-sec="base">
+            <label class="cursor-pointer px-3 py-1.5 rounded-lg liquid-silver-btn font-medium" onclick="event.stopPropagation()">
+              上传海报图片（可多选）
+              <input type="file" accept="image/*" multiple class="hidden" onclick="event.stopPropagation()" onchange="handleAdminPosterFiles(event)" />
+            </label>
+            <button type="button" id="adm-ocr-btn" onclick="event.stopPropagation(); runPosterOCRRecognition()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold">🔍 识别海报场次</button>
+            <button type="button" onclick="resetAdminForm()" class="adm-reset-btn">重置</button>
+            <button type="button" class="admin-batch-toggle hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+            <button type="button" id="adm-poster-shrink-btn" onclick="compressLegacyCloudPosters()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">🗜️ 压缩云端历史大图</button>
+          </div>
+          <div id="adm-ocr-status" class="hidden text-[11px] text-slate-600 font-medium" data-adm-sec="base"></div>
+          <div id="adm-poster-shrink-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed" data-adm-sec="base"></div>
+          <div id="adm-ocr-batch-box" class="hidden p-2.5 rounded-lg bg-white border border-slate-200 space-y-2" data-adm-sec="base">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-bold text-slate-800">批量识别结果预览列表</span>
+              <button type="button" id="adm-ocr-batch-save" onclick="importOCRBatchShows()" class="tour-action-btn tour-action-btn--mini font-semibold">✅ 批量保存全部演出（0 场）</button>
+            </div>
+            <div class="text-[10px] text-slate-400 leading-relaxed">可逐条修改演出名称、日期、城市、场馆与艺人；取消勾选可跳过异常条目。</div>
+            <div id="adm-ocr-batch-list" class="space-y-1.5 max-h-64 overflow-y-auto no-scrollbar"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="adm-type" class="select-clean" data-adm-sec="base">
+              <option value="ticket">发布：近期演出</option>
+              <option value="archive">发布：往日档案</option>
+            </select>
+            <select id="adm-artist" class="select-clean" data-adm-sec="base">
+              <option value="ONER">ONER</option><option value="岳岳">岳岳</option><option value="木子洋">木子洋</option><option value="灵超">灵超</option><option value="坤音娱乐">坤音娱乐</option>
+            </select>
+            <select id="adm-show-status" class="select-clean col-span-2" title="演出状态" data-adm-sec="base">
+              <option value="scheduled">✅ 正常举行</option>
+              <option value="canceled">🚫 已取消</option>
+              <option value="postponed">⏳ 已延期</option>
+              <option value="rescheduled">🔄 已改期</option>
+            </select>
+            <div class="col-span-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50/80">
+              <span class="text-[11px] font-semibold text-slate-600 shrink-0">🏷️ 演出分类</span>
+              <select id="adm-category" class="select-clean flex-1 min-w-0" title="演出分类" data-adm-sec="base">
+                <option value="tour">🎤 巡演</option>
+                <option value="festival">🎪 音乐节</option>
+                <option value="anniversary">🎂 周年派对</option>
+                <option value="fanmeeting">🤝 见面会</option>
+                <option value="concert">🎶 演唱会</option>
+                <option value="other">✨ 其他演出</option>
+              </select>
+            </div>
+            <input id="adm-title" type="text" placeholder="站次标题 / 演出名称" oninput="handleAdminTitleTyping(this)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
+            <input id="adm-theme" type="text" placeholder="巡演主题（选填，如 极尽声色）" oninput="syncAdminTitleFromThemeCity()" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
+            <input id="adm-city" type="text" placeholder="城市（选填，如 北京）" oninput="syncAdminTitleFromThemeCity()" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
+            <input id="adm-date" type="text" placeholder="演出日期 YYYY-MM-DD" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
+            <div id="adm-poster-dropzone" class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5 transition" onclick="event.stopPropagation()" ondragover="handleAdminPosterDragOver(event)" ondragleave="handleAdminPosterDragLeave(event)" ondrop="handleAdminPosterDrop(event)" data-adm-sec="base">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-700">🖼️ 演出海报</span>
+                <button type="button" onclick="clearAdminPoster()" class="text-[11px] text-rose-600 hover:underline">清除图片</button>
+              </div>
+              <div class="flex gap-2 items-center">
+                <input id="adm-poster" type="text" placeholder="海报链接或 Base64（选填）" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0" onclick="event.stopPropagation()">
+                  📁 本地选择图片（可多选）
+                  <input type="file" accept="image/*" multiple class="hidden" onclick="event.stopPropagation()" onchange="handleAdminPosterFiles(event)" />
+                </label>
+              </div>
+              <div class="text-[10px] text-slate-400 leading-relaxed">支持一次多选或直接拖入多张海报；2 张及以上会自动逐张识别并生成可编辑预览列表。</div>
+              <img id="adm-poster-preview" class="hidden max-h-32 rounded-lg border border-slate-300 object-contain cursor-zoom-in" title="点击放大查看高清海报" onclick="if(!this.classList.contains('hidden') && this.src) openPosterLightbox(this.src, '演出海报')" />
+            </div>
+            <div class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5" data-adm-sec="base">
+              <div class="flex items-center justify-between" data-adm-sec="base">
+                <span class="font-semibold text-slate-700">💺 座位图 / 视野图</span>
+                <button type="button" onclick="clearAdminSeat()" class="text-[11px] text-rose-600 hover:underline">清除图片</button>
+              </div>
+              <div class="flex gap-2 items-center">
+                <input id="adm-seat" type="text" placeholder="座位图链接或 Base64（选填，列表不预加载）" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0" onclick="event.stopPropagation()">
+                  📁 本地选择图片
+                  <input type="file" accept="image/*" class="hidden" onclick="event.stopPropagation()" onchange="handleAdminSeatFile(event)" />
+                </label>
+              </div>
+              <img id="adm-seat-preview" class="hidden max-h-32 rounded-lg border border-slate-300 object-contain" />
+            </div>
+            <div class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5" data-adm-sec="base">
+              <div class="flex items-center justify-between" data-adm-sec="base">
+                <span class="font-semibold text-slate-700">🖼️ 初版官宣海报（选填）</span>
+                <button type="button" onclick="clearAdminOriginalPoster()" class="text-[11px] text-rose-600 hover:underline">清除初版海报</button>
+              </div>
+              <div class="flex gap-2 items-center">
+                <input id="adm-original-poster" type="text" placeholder="初版海报链接或 Base64（选填）" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0" onclick="event.stopPropagation()">
+                  📤 上传初版海报（选填）
+                  <input type="file" accept="image/*" class="hidden" onclick="event.stopPropagation()" onchange="handleAdminOriginalPosterFile(event)" />
+                </label>
+              </div>
+              <img id="adm-original-poster-preview" class="hidden max-h-32 rounded-lg border border-slate-300 object-contain cursor-zoom-in" title="点击放大查看高清海报" onclick="if(!this.classList.contains('hidden') && this.src) openPosterLightbox(this.src, '初版官宣海报')" />
+            </div>
+            <div class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5" data-adm-sec="base">
+              <span class="font-semibold text-slate-700">💰 票价 / 票档（选填）</span>
+              <input id="adm-prices" type="text" placeholder="如：380 / 580 / 880 / 1280 元" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+            </div>
+            <div class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5" data-adm-sec="base">
+              <span class="font-semibold text-slate-700">📝 改期说明 / 原定日期（选填，状态选「🔄 已改期」时前台展示）</span>
+              <textarea id="adm-reschedule-note" rows="2" placeholder="如：原定 2022-11-26 延期调整" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white"></textarea>
+            </div>
+            <div id="adm-merged-records" class="hidden col-span-2 p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5" data-adm-sec="base">
+              <div class="font-semibold text-slate-700">🧩 同主题同城市历史版本</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">首页与专题页仅展示最新场次；旧日期记录保留在此，可分别编辑或删除。</div>
+              <div id="adm-merged-record-list" class="space-y-1"></div>
+            </div>
+            <input id="adm-url" type="text" placeholder="原帖/购票链接 https://..." onblur="normalizeMediaUrlInput(this)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
+            <div class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5" data-adm-sec="sale">
+              <div class="flex items-center justify-between flex-wrap gap-1" data-adm-sec="sale">
+                <span class="font-semibold text-slate-700">🎟️ 多轮开票（预售 / 一开 / 二开 / 三开）</span>
+                <span class="text-[10px] text-slate-400">留空且状态为「未开票」的轮次不会保存</span>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+                <div class="flex items-center justify-between flex-wrap gap-1">
+                  <span class="font-semibold text-slate-700">📋 粘贴开票文案自动识别</span>
+                  <span class="text-[10px] text-slate-400">自动补全年份，识别后可手动微调</span>
+                </div>
+                <textarea id="adm-sale-parse-input" rows="3" oninput="refreshSaleAnnouncementShows()" placeholder="粘贴官宣开票微博/公告原文，如：预售 11月20日 12:00 大麦；一开 12月1日 20:00 大麦/猫眼；二开 待官宣。同城连开两场可整段粘贴（含 Day1 / Day2 或两个演出日期）" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs"></textarea>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button type="button" onclick="applySaleAnnouncement()" class="px-3 py-1 rounded-lg liquid-silver-btn font-medium">✨ 识别并回填</button>
+                  <button type="button" onclick="document.getElementById('adm-sale-parse-input').value=''" class="px-3 py-1 rounded-lg liquid-silver-btn font-medium">清空文案</button>
+                  <span id="adm-sale-parse-hint" class="text-[10px] text-slate-400"></span>
+                </div>
+                <div id="adm-sale-show-picks" style="display:none" class="items-center gap-1.5 flex-wrap"></div>
+              </div>
+              <div id="adm-sale-round-list" class="adm-sale-round-grid"></div>
+              <button type="button" onclick="addAdminSaleRoundRow()" class="adm-sale-round-add font-medium">+ 添加开票轮次</button>
+              <div class="text-[10px] text-slate-400 leading-relaxed">倒计时自动接力最近一轮未开始的开票；「待官宣」轮次仅展示状态，不显示倒计时。</div>
+            </div>
+          </div>
+          <input id="adm-slot" type="text" placeholder="音乐节演出时段（如：16:20-17:00，填后卡片悬停可看时间表）" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide">
+<input id="adm-merch-booth" type="text" placeholder="🛍️ 官方小卖部（选填，如：场馆东门广场 13:00-18:30 售卖官方周边）" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide">
+          <div class="p-2.5 rounded-lg bg-white border border-slate-200 space-y-2" data-adm-sec="guide">
+            <div class="flex items-center justify-between flex-wrap gap-2" data-adm-sec="guide">
+              <span class="font-semibold text-slate-700">🗓️ 音乐节时间表图片（多图）</span>
+              <label class="cursor-pointer px-2.5 py-1 rounded-lg liquid-silver-btn font-medium" onclick="event.stopPropagation()">
+                + 上传时间表图
+                <input type="file" accept="image/*" multiple class="hidden" onclick="event.stopPropagation()" onchange="handleAdminScheduleFiles(event)" />
+              </label>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="adm-schedule-url" type="text" placeholder="或粘贴单张时间表链接 https://..." onblur="normalizeMediaUrlInput(this)" class="flex-1 px-2 py-1 rounded border border-slate-300 bg-white" />
+              <button type="button" onclick="addAdminScheduleUrl()" class="px-2.5 py-1 rounded-lg liquid-silver-btn">添加</button>
+            </div>
+            <div id="adm-schedule-thumbs" class="flex gap-2 flex-wrap"></div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" onclick="manualRecognizeTimetableSlot()" class="px-2.5 py-1 rounded-lg liquid-silver-btn font-medium">🔍 手动识别时间段</button>
+              <input id="adm-schedule-slot" type="text" placeholder="演出时段（如 19:30-20:10）" class="flex-1 min-w-[150px] px-2 py-1 rounded border border-slate-300 bg-white" />
+            </div>
+            <p id="adm-schedule-ocr-status" class="hidden text-[11px] text-slate-500"></p>
+          </div>
+          <textarea id="adm-body" rows="2" placeholder="场馆名称..." class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide"></textarea>
+          <textarea id="adm-transport" rows="4" placeholder="🚇 交通与入场指南（选填，留空自动按场馆匹配内置词库；填写后优先展示云端内容）" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide"></textarea>
+          <textarea id="adm-exit-guide" rows="4" placeholder="🚇 散场避堵贴士（选填，建议分行：地铁：… / 打车：… / 注意：…）" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide"></textarea>
+          <p class="text-[10px] text-slate-400 -mt-1" data-adm-sec="guide">保存后同步到前台「散场离线避堵指南」；支持按「地铁 / 打车 / 注意」分行，缺项自动使用通用建议。</p>
+          <div class="adm-form-foot flex items-center justify-between gap-2">
+            <button id="adm-delete-btn" type="button" onclick="deleteEditingShow()" class="hidden px-3 py-2 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700">🗑️ 删除该场次</button>
+            <button id="adm-submit-btn" type="button" data-enter-submit onclick="submitAdminQuickPost()" class="tour-action-btn font-semibold ml-auto">☁️ 同步发布</button>
+          </div>
+        </div>
+        <div data-adm-sec="list" class="space-y-4">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="font-bold text-slate-700">🛡️ 脱敏票根待复核队列</div>
+            <button type="button" onclick="loadProofReviewQueue()" class="px-2.5 py-1 rounded-lg liquid-silver-btn font-medium">刷新队列</button>
+          </div>
+          <div id="admin-proof-queue" class="space-y-1.5">
+            <div class="text-xs text-slate-400 py-3">点击「刷新队列」加载待复核票根</div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="font-bold text-slate-700">📋 云端记录快捷管理队列</div>
+          <div id="admin-todo-queue" class="space-y-1.5"></div>
+        </div>
+        </div>
+        </div>
+        <div id="admin-panel-media" class="admin-console-panel space-y-4 hidden" data-admin-panel="media">
+          <div id="admin-media-submissions" class="media-submission-admin">
+            <div class="media-submission-admin-head">
+              <div id="admin-media-submissions-title">📬 待审核物料投稿（0 条）</div>
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="loadMediaSubmissions(true)">🔄 刷新队列</button>
+            </div>
+            <div id="admin-media-submissions-list" class="media-submission-admin-list">
+              <div class="media-submission-admin-empty">管理员解锁后自动加载待审核投稿。</div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+            <div class="font-bold text-slate-800">📺 导入 B 站物料合集</div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-500 shrink-0">导入频道</span>
+              <select id="daily-import-category" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]">
+                <option value="ONER小日常">小日常</option>
+                <option value="MV">MV</option>
+                <option value="练习室">练习室</option>
+                <option value="舞台直拍">舞台直拍</option>
+                <option value="综艺访谈">综艺访谈</option>
+                <option value="Aner专题">Aner专题 / 团体团综</option>
+              </select>
+            </div>
+            <input id="daily-collection-url" type="text" placeholder="B站合集 / 收藏夹链接（含 fid / media_id，或 mid 与 season_id）" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
+            <textarea id="daily-import-text" rows="3" placeholder="批量文本：一行一条「标题 | B站链接」；也可直接粘贴含 BV 号的整段收藏夹文字，自动提取标题与日期" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-[11px]"></textarea>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="importOnerDailyCollection()">🔗 解析合集链接</button>
+              <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="importOnerDailyText()">📥 导入粘贴文本</button>
+              <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="scanOnerDailyIssues()">🧹 检测重复/失效视频</button>
+            </div>
+            <div id="daily-import-status" class="text-[11px] text-slate-500"></div>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <p class="text-[10px] text-slate-400">若接口受限（跨域/私密收藏夹），可在 B 站收藏夹页面按 F12 控制台运行一键提取脚本后粘贴导入。</p>
+              <button type="button" id="daily-copy-extract-script" class="tour-action-btn tour-action-btn--mini" onclick="copyOnerDailyExtractScript()">📋 复制浏览器提取脚本</button>
+            </div>
+            <div id="daily-import-preview" hidden class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"></div>
+            <div id="daily-cleanup-panel" hidden class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 space-y-1.5"></div>
+          </div>
+        </div>
+        <div id="admin-panel-chant" class="admin-console-panel space-y-4 hidden" data-admin-panel="chant">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="font-bold text-slate-800">🎤 应援词管理</div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">新增应援词、导入 Word / PDF 双栏歌词，或直接跳到应援宝典管理全部曲目。以下入口复用现有管理功能与权限。</p>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="openChantAdminFromConsole('new')">➕ 新增应援词</button>
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openChantAdminFromConsole('import')">📄 导入 Word / PDF 自动识别</button>
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openChantAdminFromConsole('manage')">📚 管理全部应援曲目</button>
+            </div>
+            <div id="admin-chant-batch-host" class="space-y-2"></div>
+            <p class="text-[10.5px] text-slate-400">PDF 识别会自动按双栏拆分并列歌词；导入后可在应援宝典内继续编辑。</p>
+          </div>
+        </div>
+        <div id="admin-panel-system" class="admin-console-panel space-y-4 hidden" data-admin-panel="system">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="font-bold text-slate-800">⚙️ 系统与备份</div>
+            <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="configGeminiKey()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600">🔑 AI密钥 (<span id="ai-key-status">未配置</span>)</button>
+              <span class="text-[11px] text-slate-400">用于海报 OCR 与智能识别，仅保存在本机。</span>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+            <div class="font-bold text-slate-800">📦 导出全站数据备份（JSON）</div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="exportOnerlandBackup(false)">轻量结构备份（不含图片，秒级下载）</button>
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="exportOnerlandBackup(true)">全量含图备份</button>
+            </div>
+            <p class="text-[10.5px] text-slate-400">优先复用内存与本地缓存，不额外拉取 Supabase 图片。</p>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+            <div class="font-bold text-slate-800">🧹 缓存清理工具</div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="clearOnerlandAdminCaches()">🧹 清理本站缓存并刷新</button>
+            </div>
+            <p id="admin-cache-clear-status" class="text-[10.5px] text-slate-400">清理 Service Worker、页面缓存与本地临时数据，不影响 Supabase 云端内容。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="feedback-modal" onclick="if(event.target===this)closeFeedbackModal()" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chronicle-card rounded-2xl max-w-md w-full max-h-[86vh] overflow-y-auto p-5 space-y-4 bg-white text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900">💬 帮助与反馈</h3>
+        <button type="button" onclick="closeFeedbackModal()" class="text-slate-400 hover:text-slate-800">✕</button>
+      </div>
+
+      <section class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-slate-700">❓ 使用帮助</div>
+          <button type="button" id="feedback-help-toggle" class="feedback-help-toggle" onclick="toggleHelpGuideList()" aria-expanded="false" aria-controls="feedback-help-guide">展开全部目录 ▾</button>
+        </div>
+        <div class="help-guide-search">
+          <input id="feedback-help-search" type="search" autocomplete="off" placeholder="🔍 搜索功能用法，如：卡册、离线、桌面、海报、木鱼..." aria-label="搜索帮助内容" oninput="setHelpGuideQuery(this.value)" />
+          <button type="button" id="feedback-help-search-clear" class="help-guide-search-clear hidden" onclick="clearHelpGuideSearch()" aria-label="清空搜索">×</button>
+        </div>
+        <div id="help-guide-empty" class="help-guide-empty hidden">未找到相关功能说明，可清空关键词浏览全部指南</div>
+        <div id="feedback-help-guide" class="help-guide-list hidden"></div>
+      </section>
+
+      <section id="feedback-mine-section" class="space-y-1.5 pt-2 border-t border-slate-200 hidden">
+        <div class="font-bold text-slate-700">📮 我的反馈进度</div>
+        <p class="text-[10.5px] text-slate-400 leading-relaxed">仅本机可见，显示你提交过的留言处理状态与站长回复</p>
+        <div id="feedback-mine-list" class="fb-mine-list"></div>
+      </section>
+
+      <section class="space-y-2 pt-2 border-t border-slate-200">
+        <div class="font-bold text-slate-700">✍️ 提交反馈留言</div>
+        <div class="feedback-cat-row">
+          <button type="button" data-fb-cat="bug" onclick="setFeedbackCategory('bug')" class="feedback-cat-chip is-active" aria-pressed="true">🐞 问题报错</button>
+          <button type="button" data-fb-cat="idea" onclick="setFeedbackCategory('idea')" class="feedback-cat-chip" aria-pressed="false">💡 功能建议</button>
+          <button type="button" data-fb-cat="info" onclick="setFeedbackCategory('info')" class="feedback-cat-chip" aria-pressed="false">🎤 场次/信息纠错</button>
+        </div>
+        <div class="space-y-1">
+          <textarea id="feedback-content" rows="4" maxlength="500" oninput="updateFeedbackCounter()"
+            placeholder="说说遇到的问题或想法（必填，最多 500 字）"
+            class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-[12px] leading-relaxed resize-y"></textarea>
+          <div class="flex justify-end"><span id="feedback-counter" class="feedback-counter">0/500</span></div>
+        </div>
+        <div class="space-y-1">
+          <label for="feedback-nick" class="text-[11px] font-semibold text-slate-700">署名昵称（选填，审核通过后登上首页感谢名单）</label>
+          <input id="feedback-nick" type="text" maxlength="16" autocomplete="nickname" placeholder="不填则匿名，最多 16 字"
+            class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
+        </div>
+        <p class="text-[10.5px] text-slate-500 leading-relaxed">匿名提交，不上传账号信息；留言正文仅管理员可见，署名昵称仅在审核通过后进入首页感谢名单。</p>
+        <button type="button" id="feedback-submit-btn" onclick="submitSiteFeedback()" class="tour-action-btn w-full font-semibold">提交反馈</button>
+      </section>
+    </div>
+  </div>
+
+  <div id="feedback-inbox-modal" onclick="if(event.target===this)this.classList.add('hidden')" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chronicle-card rounded-2xl max-w-lg w-full max-h-[86vh] overflow-y-auto p-5 space-y-3 bg-white text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900">📬 管理员反馈箱</h3>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="loadAdminFeedbacks()" class="feedback-entry-btn">刷新</button>
+          <button type="button" onclick="document.getElementById('feedback-inbox-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-800">✕</button>
+        </div>
+      </div>
+      <p class="text-[11px] text-slate-500 leading-relaxed">仅管理员可见，用来日常维护演出信息，普通访客看不到这里的任何内容。</p>
+      <div id="feedback-inbox-tabs" class="feedback-inbox-tabs">
+        <button type="button" data-fb-tab="open" class="feedback-inbox-tab is-active" aria-selected="true" onclick="setFeedbackInboxTab('open')">🆕 未处理 (0)</button>
+        <button type="button" data-fb-tab="resolved" class="feedback-inbox-tab" aria-selected="false" onclick="setFeedbackInboxTab('resolved')">✅ 已处理 (0)</button>
+      </div>
+      <div class="fb-pending-tools">
+        <button type="button" class="fb-copy-pending-btn" onclick="copyPendingFeedbackSummary()">📋 一键复制待处理反馈</button>
+        <button type="button" id="fb-batch-resolve-btn" class="fb-copy-pending-btn fb-batch-resolve-btn" onclick="batchResolveCopiedFeedback()">✅ 批量标为已处理<span data-fb-batch-count></span></button>
+      </div>
+      <div id="feedback-inbox-list" class="space-y-2">
+        <div class="text-xs text-slate-400 py-3 text-center">正在读取…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ✉️ ONERLAND 追星明信片信箱 -->
+  <div id="postcard-modal" class="postcard-modal hidden" role="dialog" aria-modal="true" aria-label="ONERLAND 追星明信片信箱">
+    <div class="postcard-modal-backdrop" onclick="closePostcardModal()"></div>
+    <div class="postcard-modal-dialog">
+      <div class="postcard-modal-head">
+        <div>
+          <h3 class="postcard-modal-title">✉️ ONERLAND 追星明信片</h3>
+          <p class="postcard-modal-sub">每一段追星时光，都值得被好好寄出</p>
+        </div>
+        <button type="button" class="postcard-close-btn" onclick="closePostcardModal()" aria-label="关闭">✕</button>
+      </div>
+      <div id="postcard-modal-body" class="postcard-modal-body"></div>
+    </div>
+  </div>
+  <div id="postcard-reminder" class="postcard-reminder hidden" role="dialog" aria-modal="true" aria-label="新明信片送达">
+    <div class="postcard-reminder-backdrop" onclick="closePostcardReminder()"></div>
+    <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
+  </div>
+
+  <script src="./js/config.js?v=20261202_2020"></script>
+  <script src="./js/poster-local.js?v=20261202_2020"></script>
+  <script src="./js/store.js?v=20261202_2020"></script>
+  <script src="./js/weather.js?v=20261202_2020"></script>
+  <script src="./js/home-ui.js?v=20261202_2020"></script>
+  <script src="./js/shows-ui.js?v=20261202_2020"></script>
+  <script src="./js/daily-ui.js?v=20261202_2020"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
+  <script src="./js/almanac-ui.js?v=20261202_2020"></script>
+  <script src="./js/oracle-ui.js?v=20261202_2020"></script>
+  <script src="./js/woodfish-ui.js?v=20261202_2020"></script>
+  <script src="./js/collection-ui.js?v=20261202_2020"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261202_2020"></script>
+  <script src="./js/parser.js?v=20261202_2020"></script>
+  <script src="./js/china-map-data.js?v=20261202_2020"></script>
+  <script src="./js/footprint-ui.js?v=20261202_2020"></script>
+  <script src="./js/photo-album.js?v=20261202_2020"></script>
+  <script src="./js/ticket-wallet.js?v=20261202_2020"></script>
+  <script src="./js/admin-ui.js?v=20261202_2020"></script>
+  <script src="./js/auth-ui.js?v=20261202_2020"></script>
+  <script src="./js/travel-helper.js?v=20261202_2020"></script>
+  <script src="./js/chant-ui.js?v=20261202_2020"></script>
+  <script src="./js/led-banner.js?v=20261202_2020"></script>
+  <script src="./js/brand-ui.js?v=20261202_2020"></script>
+  <script src="./js/fandom-sync.js?v=20261202_2020"></script>
+  <script src="./js/feedback-ui.js?v=20261202_2020"></script>
+  <script src="./js/postcard-ui.js?v=20261202_2020"></script>
+  <script src="./js/assistant-ui.js?v=20261202_2020"></script>
+  <script src="./js/install-hint.js?v=20261202_2020"></script>
+  <script src="./js/onboarding-ui.js?v=20261202_2020"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）
+      setTimeout(() => { try { sessionStorage.removeItem('onerland_sw_reloaded'); } catch (e) {} }, 10000);
+      // 新版本 SW 接管后自动刷新一次，避免被旧缓存卡住
+      navigator.serviceWorker.addEventListener('message', event => {
+        if (event.data && event.data.type === 'SW_UPDATED' && !sessionStorage.getItem('onerland_sw_reloaded')) {
+          sessionStorage.setItem('onerland_sw_reloaded', '1');
+          location.reload();
+        }
+      });
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (sessionStorage.getItem('onerland_sw_reloaded')) return;
+        sessionStorage.setItem('onerland_sw_reloaded', '1');
+        location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+        reg.update().catch(() => {});
+        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        // 发现新版本：安装完成立即让其接管，配合 controllerchange 自动刷新
+        reg.addEventListener('updatefound', () => {
+          const incoming = reg.installing;
+          if (!incoming) return;
+          incoming.addEventListener('statechange', () => {
+            if (incoming.state === 'installed' && navigator.serviceWorker.controller) {
+              incoming.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+        // 手机端长期不关页面时，定期主动检查更新，避免滞留旧缓存
+        setInterval(() => reg.update().catch(() => {}), 5 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      }).catch(() => {});
+    }
+    updateAuthButtonUI();
+    updateAiKeyStatusUI();
+    if (location.hash === '#admin') openHiddenAdminDrawer();
+    switchMainTab('home');
+    Promise.resolve(loadTourData()).finally(() => {
+      if (typeof hideSplashScreen === 'function') hideSplashScreen();
+    });
+    setInterval(updateCountdowns, 1000);
+  </script>
+
+  <!-- 纪念日管理弹窗 -->
+  <div id="anniversary-manager-modal" onclick="if(event.target===this)closeAnniversaryManager()"
+    class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-sm p-4 flex items-center justify-center">
+    <div class="chronicle-card rounded-2xl max-w-lg w-full max-h-[88vh] flex flex-col overflow-hidden bg-white">
+      <div class="p-4 border-b border-slate-300/70 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">📅 纪念日管理</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">内置官方纪念日 + 自定义纪念日，统一按年度循环自动计算倒数</p>
+        </div>
+        <button type="button" onclick="closeAnniversaryManager()" class="tour-action-btn tour-action-btn--mini">✕ 关闭</button>
+      </div>
+      <div id="anniversary-manager-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
+    </div>
+  </div>
+</body>
+</html>
