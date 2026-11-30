@@ -2331,6 +2331,134 @@ function splitChantFormParallelLines() {
   ta.dispatchEvent(new Event('input', { bubbles: true }));
   if (typeof showToast === 'function') showToast(`✅ 已拆分并列行：${beforeLines} 行 → ${afterLines} 行`);
 }
+
+// ================= 🧹 PDF 歌词断行清洗 / 成员唱段快捷标记 =================
+let chantMergeUndoValue = null;
+
+function chantIsSpeakerLine(line) {
+  return /^\s*(?:[\[【]\s*(?:岳|洋|灵|合|岳岳|木子洋|灵超|ONER|全员|合唱)\s*[\]】]|(?:岳岳|木子洋|灵超|合唱|全员|应援口号)\s*[:：])/.test(String(line || ''));
+}
+
+function chantMergeJoinNeedsSpace(prev, next) {
+  const a = String(prev || '').slice(-1);
+  const b = String(next || '').charAt(0);
+  return /[A-Za-z0-9,.;:'"!?)\]]/.test(a) && /[A-Za-z0-9('"\[]/.test(b);
+}
+
+function chantMergeBrokenLines(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  const endsSentence = value => /[。！？!?…~～.、,，;；：:”"』」）)]\s*$/.test(String(value || '').trim());
+  const out = [];
+  lines.forEach(raw => {
+    const line = String(raw || '')
+      .replace(/\u00a0|\u200b|\ufeff/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .trim();
+    if (!line) {
+      if (out.length && out[out.length - 1] !== '') out.push('');
+      return;
+    }
+    const prev = out.length ? out[out.length - 1] : '';
+    const mergeable = prev && prev !== ''
+      && !chantIsSpeakerLine(prev)
+      && !chantIsSpeakerLine(line)
+      && !endsSentence(prev)
+      && prev.length <= 24;
+    if (mergeable) {
+      out[out.length - 1] = prev + (chantMergeJoinNeedsSpace(prev, line) ? ' ' : '') + line;
+    } else {
+      out.push(line);
+    }
+  });
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function mergeChantFormBrokenLines(silent) {
+  const ta = document.getElementById('chant-form-content');
+  if (!ta) return 0;
+  const before = String(ta.value || '');
+  const after = chantMergeBrokenLines(before);
+  if (after === before) {
+    if (!silent && typeof showToast === 'function') showToast('未检测到需要合并的断行');
+    return 0;
+  }
+  chantMergeUndoValue = before;
+  const beforeLines = before.split('\n').filter(l => l.trim()).length;
+  const afterLines = after.split('\n').filter(l => l.trim()).length;
+  ta.value = after;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  const undo = document.getElementById('chant-merge-undo-btn');
+  if (undo) undo.classList.remove('hidden');
+  if (!silent && typeof showToast === 'function') showToast(`✅ 已合并断行：${beforeLines} 行 → ${afterLines} 行`);
+  return beforeLines - afterLines;
+}
+window.mergeChantFormBrokenLines = mergeChantFormBrokenLines;
+
+function undoChantMergeBrokenLines() {
+  const ta = document.getElementById('chant-form-content');
+  if (!ta || chantMergeUndoValue == null) return;
+  ta.value = chantMergeUndoValue;
+  chantMergeUndoValue = null;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  document.getElementById('chant-merge-undo-btn')?.classList.add('hidden');
+  if (typeof showToast === 'function') showToast('已还原到合并前的歌词');
+}
+window.undoChantMergeBrokenLines = undoChantMergeBrokenLines;
+
+// 成员唱段标签：插入到当前光标所在行行首
+function insertChantSpeakerTag(tag) {
+  const ta = document.getElementById('chant-form-content');
+  if (!ta) return;
+  const marker = String(tag || '').trim();
+  if (!marker) return;
+  const value = String(ta.value || '');
+  const pos = typeof ta.selectionStart === 'number' ? ta.selectionStart : value.length;
+  const lineStart = value.lastIndexOf('\n', Math.max(0, pos - 1)) + 1;
+  const lineEndIdx = value.indexOf('\n', pos);
+  const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
+  const lineText = value.slice(lineStart, lineEnd);
+  const prefix = `${marker} `;
+  if (lineText.startsWith(prefix) || lineText.startsWith(marker)) {
+    ta.focus();
+    return;
+  }
+  const next = value.slice(0, lineStart) + prefix + value.slice(lineStart);
+  ta.value = next;
+  ta.focus();
+  const caret = pos + prefix.length;
+  try { ta.setSelectionRange(caret, caret); } catch (e) { /* ignore */ }
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+}
+window.insertChantSpeakerTag = insertChantSpeakerTag;
+
+// 复杂图片版歌词：一键复制 AI 整理提示词
+const CHANT_AI_FORMAT_PROMPT = '请把下面这张应援歌词图片整理成纯文本歌词：按主歌/副歌空行分段；演唱者标记统一写成 [岳] / [洋] / [灵] / [合]，放在对应行行首；应援口号用 [ ] 括起；不要添加任何解释说明，只输出歌词正文。';
+function copyChantAiPrompt() {
+  const text = CHANT_AI_FORMAT_PROMPT;
+  const done = () => { if (typeof showToast === 'function') showToast('📋 已复制 AI 整理歌词指令，可直接发给 AI'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackChantCopy(text, done));
+  } else {
+    fallbackChantCopy(text, done);
+  }
+}
+function fallbackChantCopy(text, done) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    done();
+  } catch (e) {
+    if (typeof toastError === 'function') toastError('复制失败，请手动选择提示词复制');
+  }
+}
+window.copyChantAiPrompt = copyChantAiPrompt;
+
 window.splitChantFormParallelLines = splitChantFormParallelLines;
 
 function chantVideoEditorRowHtml(label, url, startSeconds) {
@@ -2658,8 +2786,20 @@ function chantApplyImportedText(text) {
       bodyLines = lines.slice(1);
     }
   }
-  if (contentEl) contentEl.value = bodyLines.join('\n');
-  if (typeof showToast === 'function') showToast('已识别并填入正文，可核对微调后保存');
+  if (contentEl) {
+    contentEl.value = bodyLines.join('\n');
+    try {
+      chantMergeUndoValue = contentEl.value;
+      const merged = chantMergeBrokenLines(contentEl.value);
+      if (merged && merged !== contentEl.value) {
+        contentEl.value = merged;
+        document.getElementById('chant-merge-undo-btn')?.classList.remove('hidden');
+      } else {
+        chantMergeUndoValue = null;
+      }
+    } catch (e) { /* 合并失败不影响已识别的原文 */ }
+  }
+  if (typeof showToast === 'function') showToast('已识别并填入正文，断行已自动合并，可核对微调后保存');
 }
 
 async function handleChantImportFile(input) {
@@ -2980,7 +3120,18 @@ function renderChantEditor(songId) {
         </label>
         <div class="chant-content-toolbar">
           <button type="button" class="chant-action-btn" onclick="splitChantFormParallelLines()">🧹 一键拆分并列行</button>
-          <span class="chant-content-toolbar-tip">双栏 PDF 识别成左右并列时，点一下自动按左句在前、右句在后拆成单列</span>
+          <button type="button" class="chant-action-btn" onclick="mergeChantFormBrokenLines()">🧹 智能合并断行</button>
+          <button type="button" id="chant-merge-undo-btn" class="chant-action-btn hidden" onclick="undoChantMergeBrokenLines()">↩️ 还原</button>
+          <span class="chant-content-toolbar-tip">PDF 栏宽导致的碎片断行可一键合并；识别后会自动合并一次，可随时还原</span>
+        </div>
+        <div class="chant-speaker-bar">
+          <span class="chant-speaker-label">快捷唱段</span>
+          <button type="button" class="chant-speaker-pill" onclick="insertChantSpeakerTag('[岳]')">[岳]</button>
+          <button type="button" class="chant-speaker-pill" onclick="insertChantSpeakerTag('[洋]')">[洋]</button>
+          <button type="button" class="chant-speaker-pill" onclick="insertChantSpeakerTag('[灵]')">[灵]</button>
+          <button type="button" class="chant-speaker-pill" onclick="insertChantSpeakerTag('[合]')">[合]</button>
+          <button type="button" class="chant-speaker-pill" onclick="insertChantSpeakerTag('[应援口号]')">（应援口号）</button>
+          <button type="button" class="chant-speaker-pill chant-ai-prompt-btn" onclick="copyChantAiPrompt()">📋 复制 AI 整理歌词指令</button>
         </div>
         <textarea id="chant-form-content" class="chant-form-textarea" rows="9" required
           placeholder="示例：黑夜降临 [ONER! ONER!] 冲破迷雾 [岳岳! 木子洋! 灵超!]">${song ? travelEsc(song.content) : ''}</textarea>
