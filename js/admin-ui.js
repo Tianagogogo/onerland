@@ -455,6 +455,10 @@ function startEditShow(kind, cloudId, fallback) {
   }
   const editTitle = editableTourTitleOf(item, editKind);
   document.getElementById('adm-title').value = editTitle;
+  const themeInput = document.getElementById('adm-theme');
+  if (themeInput) themeInput.value = item.theme || '';
+  const cityInput = document.getElementById('adm-city');
+  if (cityInput) cityInput.value = item.city || '';
   document.getElementById('adm-title').dataset.originalTitle = editTitle;
   document.getElementById('adm-date').value = editKind === 'archive' ? (item.showDate || '') : String(item.show_date || '').slice(0, 10);
   document.getElementById('adm-body').value = item.venue || '';
@@ -593,7 +597,7 @@ function resetAdminForm() {
   adminScheduleImgs = [];
   renderAdminScheduleThumbs();
   resetAdminPosterBatchUI(true);
-  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-presale-time', 'adm-presale-plat', 'adm-sale-time-1', 'adm-sale-time-2', 'adm-sale-time-3', 'adm-sale-plat-1', 'adm-sale-plat-2', 'adm-sale-plat-3', 'adm-reschedule-note', 'adm-original-poster', 'adm-prices'].forEach(id => {
+  ['adm-title', 'adm-theme', 'adm-city', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-presale-time', 'adm-presale-plat', 'adm-sale-time-1', 'adm-sale-time-2', 'adm-sale-time-3', 'adm-sale-plat-1', 'adm-sale-plat-2', 'adm-sale-plat-3', 'adm-reschedule-note', 'adm-original-poster', 'adm-prices'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -638,6 +642,21 @@ async function submitAdminQuickPost() {
     titleOrPlat = originalEditTitle;
     if (titleInputEl) titleInputEl.value = originalEditTitle;
   }
+  // 海报识别失败时手动填「巡演主题 + 城市」：标题为空或只有城市时自动拼成「主题 · 城市站」
+  const composeTourTitle = (theme, city, raw) => {
+    const themeName = String(theme || '').trim();
+    const cityName = String(city || '').trim();
+    const rawTitle = String(raw || '').trim();
+    if (!themeName || !cityName) return rawTitle;
+    const norm = value => String(value || '').replace(/站$/g, '').trim();
+    if (rawTitle && norm(rawTitle) !== norm(cityName)) return rawTitle;
+    const cityStop = /站$/.test(cityName) ? cityName : `${cityName}站`;
+    return `${themeName} · ${cityStop}`;
+  };
+  titleOrPlat = composeTourTitle(themeText, cityText, titleOrPlat) || titleOrPlat;
+  if (titleInputEl && titleOrPlat) titleInputEl.value = titleOrPlat;
+  const themeText = (document.getElementById('adm-theme')?.value || '').trim();
+  const cityText = (document.getElementById('adm-city')?.value || '').trim().replace(/\s+/g, '');
   const dateOrTime = document.getElementById('adm-date').value.trim();
   const venueOrBody = document.getElementById('adm-body').value.trim();
   const posterUrl = document.getElementById('adm-poster').value.trim();
@@ -696,7 +715,8 @@ async function submitAdminQuickPost() {
           time_slot: slotText,
           merchBooth,
           scheduleImgs: adminScheduleImgs,
-          theme: normalizeSeriesKey(titleOrPlat)
+          theme: themeText || normalizeSeriesKey(titleOrPlat),
+          city: cityText
         })}`,
         url
       };
@@ -734,7 +754,8 @@ async function submitAdminQuickPost() {
           scheduleImgs: adminScheduleImgs,
           viewImgs: existing?.viewImgs || [],
           setlist: existing?.setlist || [],
-          theme: normalizeSeriesKey(titleOrPlat)
+          theme: themeText || normalizeSeriesKey(titleOrPlat),
+          city: cityText || existing?.city || ''
         })}`,
         url
       };

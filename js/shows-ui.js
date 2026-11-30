@@ -1619,6 +1619,7 @@ function openSeriesModal(themeKey) {
       status: '待开演', title: u.city || u.title, date: u.show_date, cloudId: u.cloudId, venue: u.venue,
       posterUrl: u.posterUrl, posterVersions: u.posterVersions || [], archivePosters: u.archivePosters || [],
       rescheduleHistoryText: u.rescheduleHistoryText || '', artist: u.artist,
+      theme: u.theme || '', city: u.city || '',
       canceled: typeof isTourCancelled === 'function' && isTourCancelled(u),
       postponed: typeof isShowPostponed === 'function' && isShowPostponed(u),
       rescheduled: typeof isShowRescheduled === 'function' && isShowRescheduled(u),
@@ -1630,6 +1631,7 @@ function openSeriesModal(themeKey) {
       status: '已落幕', title: p.title || p.city, date: p.showDate || p.show_date, showTime: p.showTime,
       cloudId: p.cloudId, venue: p.venue, posterUrl: p.posterUrl, posterVersions: p.posterVersions || [],
       archivePosters: p.archivePosters || [], rescheduleHistoryText: p.rescheduleHistoryText || '', artist: p.artist,
+      theme: p.theme || '', city: p.city || '',
       canceled: typeof isTourCancelled === 'function' && isTourCancelled(p),
       postponed: typeof isShowPostponed === 'function' && isShowPostponed(p),
       rescheduled: typeof isShowRescheduled === 'function' && isShowRescheduled(p),
@@ -1642,7 +1644,8 @@ function openSeriesModal(themeKey) {
   document.getElementById('series-modal-body').innerHTML = `
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
       ${stops.map(s => {
-        const safeTitle = String(s.title || '').replace(/['"<>]/g, '');
+        const displayTitle = typeof composeShowDisplayTitle === 'function' ? composeShowDisplayTitle(s, s.title) : s.title;
+        const safeTitle = String(displayTitle || '').replace(/['"<>]/g, '');
         return `
           <div class="p-3 rounded-xl bg-white border border-slate-200 flex gap-3 text-xs">
             <div class="series-poster-box poster-square-box tour-poster-wrap shrink-0${s.canceled ? ' is-cancelled' : ''}">
@@ -3134,7 +3137,8 @@ function renderArchiveTimeline() {
   const showList = filtered; // 档案页展示完整列表，不再截断
   let html = showList.map((item, idx) => {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
-    const safeTitle = String(item.title || '').replace(/['"<>]/g, '');
+    const displayArchiveTitle = typeof composeShowDisplayTitle === 'function' ? composeShowDisplayTitle(item, item.title) : item.title;
+    const safeTitle = String(displayArchiveTitle || '').replace(/['"<>]/g, '');
     const slotPopoverId = `arc-slot-pop-${item.cloudId || idx}`;
     const safeBooth = String(item.merchBooth || '').replace(/['"<>]/g, '');
     const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));

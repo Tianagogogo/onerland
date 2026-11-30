@@ -1297,6 +1297,28 @@ function isShowRescheduled(show) {
   return Boolean(note && /原定|改期|延期调整/.test(note));
 }
 window.getShowRescheduleNote = getShowRescheduleNote;
+// 标题兜底：历史数据 title 只写了城市时，用巡演主题拼成「主题 · 城市站」
+function looksLikeBareCityTitle(title, city) {
+  const t = String(title || '').trim();
+  const c = String(city || '').trim();
+  if (!t || !c) return false;
+  const norm = value => String(value || '').replace(/站$/g, '').replace(/[·・\s]/g, '');
+  return norm(t) === norm(c);
+}
+
+function composeShowDisplayTitle(show, fallbackTitle) {
+  const raw = String(fallbackTitle || (show && (show.title || show.city)) || '').trim();
+  if (!show) return raw;
+  const theme = String(show.theme || show.tour_name || show.tourName || '').trim();
+  const city = String(show.city || '').trim();
+  if (!theme || !city) return raw;
+  if (/·|・/.test(raw)) return raw;
+  if (!looksLikeBareCityTitle(raw || city, city)) return raw;
+  const cityStop = /站$/.test(city) ? city : `${city}站`;
+  return `${theme} · ${cityStop}`;
+}
+window.composeShowDisplayTitle = composeShowDisplayTitle;
+
 window.isShowRescheduled = isShowRescheduled;
 
 // 优先读取行级 status / ticket_status / tags，再回退到 platform 内的 meta.status
