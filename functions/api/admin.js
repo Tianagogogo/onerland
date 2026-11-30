@@ -235,7 +235,7 @@ function sanitizeChantPayload(payload) {
   };
 }
 
-const BRAND_CATEGORIES = new Set(['ONER全员', '岳岳', '木子洋', '灵超']);
+const BRAND_CATEGORIES = new Set(['ONER', 'ONER全员', '岳岳', '木子洋', '灵超']);
 
 // 📺 ONER 小日常：只允许轻量字段，绝不接收 base64 图片
 function sanitizeOnerDailyPayload(payload) {
@@ -266,7 +266,8 @@ function sanitizeBrandPayload(payload) {
   const p = payload || {};
   const brandName = String(p.brand_name || p.brand || '').trim().slice(0, 60);
   const title = String(p.title || '').trim().slice(0, 40);
-  const artist = String(p.artist || p.category || '').trim();
+  const rawArtist = String(p.artist || p.category || '').trim();
+  const artist = rawArtist === 'ONER全员' ? 'ONER' : rawArtist;
   const activeRaw = p.is_active;
   const isActive = !(activeRaw === false || activeRaw === 0 || activeRaw === 'false' || activeRaw === '0');
   const announceDate = String(p.announce_date || '').trim().slice(0, 10);

@@ -8,7 +8,7 @@
 
 const BRAND_TABLE = 'brand_endorsements';
 const BRAND_LOCAL_KEY = 'onerland_brand_endorsements_v1';
-const BRAND_CATEGORIES = ['ONER全员', '岳岳', '木子洋', '灵超'];
+const BRAND_CATEGORIES = ['ONER', '岳岳', '木子洋', '灵超'];
 const BRAND_STATUSES = [
   { key: 'active', label: '🟢 正在合作中' },
   { key: 'ended', label: '⚪ 合作已结束' }
@@ -50,7 +50,7 @@ function brandIsAdmin() {
 
 function brandCategoryColor(category) {
   const colors = (typeof ARTIST_COLORS !== 'undefined' && ARTIST_COLORS) || {};
-  const key = category === 'ONER全员' ? 'ONER' : category;
+  const key = (category === 'ONER全员' || category === 'ONER') ? 'ONER' : category;
   const item = colors[key] || colors['ONER'] || {};
   return {
     bg: item.bg || 'linear-gradient(135deg, #DD0514 0%, #8D0D0E 100%)',
@@ -68,7 +68,8 @@ function brandIsActiveValue(value) {
 function normalizeBrandRecord(row) {
   const r = row || {};
   const rawCategory = String(r.artist || r.category || '').trim();
-  const category = BRAND_CATEGORIES.includes(rawCategory) ? rawCategory : BRAND_CATEGORIES[0];
+  const normalizedCategory = rawCategory === 'ONER全员' ? 'ONER' : rawCategory;
+  const category = BRAND_CATEGORIES.includes(normalizedCategory) ? normalizedCategory : BRAND_CATEGORIES[0];
   const activeRaw = r.isActive !== undefined ? r.isActive : r.is_active;
   return {
     id: String(r.id || '').trim(),
@@ -1030,7 +1031,7 @@ function endorsementSubmissionListHtml() {
     const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
     const busy = state.reviewing === id;
     return `<article class="endorsement-submission-item">
-      <div class="endorsement-submission-meta"><span>${brandEsc(item.artist || 'ONER全员')}</span>${brandEsc(item.announce_date || '日期待补')}</div>
+      <div class="endorsement-submission-meta"><span>${brandEsc(item.artist === 'ONER全员' ? 'ONER' : (item.artist || 'ONER'))}</span>${brandEsc(item.announce_date || '日期待补')}</div>
       <div class="endorsement-submission-brand">${brandEsc(item.brand_name || '未命名品牌')}</div>
       <div class="endorsement-submission-role">${brandEsc(item.title_role || '商务合作')}</div>
       ${safeUrl ? `<a class="endorsement-submission-link" href="${brandEsc(safeUrl)}" target="_blank" rel="noopener noreferrer">🔗 官宣链接 ↗</a>` : ''}

@@ -35,8 +35,8 @@ create table if not exists public.brand_endorsements (
   id            uuid primary key default gen_random_uuid(),
   brand_name    text not null,
   title         text,
-  artist        text not null default 'ONER全员'
-                check (artist in ('ONER全员', '岳岳', '木子洋', '灵超')),
+  artist        text not null default 'ONER'
+                check (artist in ('ONER', '岳岳', '木子洋', '灵超')),
   is_active     boolean not null default true,
   period_text   text,
   note          text,
@@ -100,12 +100,12 @@ update public.brand_endorsements
  where brand_name is null or btrim(brand_name) = '';
 
 update public.brand_endorsements
-   set artist = 'ONER全员'
+   set artist = 'ONER'
  where artist is null or btrim(artist) = '';
 
 update public.brand_endorsements
-   set artist = 'ONER全员'
- where artist not in ('ONER全员', '岳岳', '木子洋', '灵超');
+   set artist = 'ONER'
+ where artist not in ('ONER', '岳岳', '木子洋', '灵超');
 
 update public.brand_endorsements
    set is_active = true
@@ -113,7 +113,7 @@ update public.brand_endorsements
 
 alter table public.brand_endorsements alter column title drop not null;
 alter table public.brand_endorsements alter column brand_name set not null;
-alter table public.brand_endorsements alter column artist set default 'ONER全员';
+alter table public.brand_endorsements alter column artist set default 'ONER';
 alter table public.brand_endorsements alter column artist set not null;
 alter table public.brand_endorsements alter column is_active set not null;
 alter table public.brand_endorsements alter column created_at set not null;
@@ -121,7 +121,7 @@ alter table public.brand_endorsements alter column created_at set not null;
 alter table public.brand_endorsements drop constraint if exists brand_endorsements_artist_chk;
 alter table public.brand_endorsements
   add constraint brand_endorsements_artist_chk
-  check (artist in ('ONER全员', '岳岳', '木子洋', '灵超'));
+  check (artist in ('ONER', '岳岳', '木子洋', '灵超'));
 
 create index if not exists brand_endorsements_active_date_idx
   on public.brand_endorsements (is_active desc, announce_date desc);
@@ -181,7 +181,7 @@ create or replace function public.admin_create_brand_endorsement(
   p_admin_key     text,
   p_brand_name    text,
   p_title         text default null,
-  p_artist        text default 'ONER全员',
+  p_artist        text default 'ONER',
   p_is_active     boolean default true,
   p_period_text   text default null,
   p_note          text default null,
@@ -205,9 +205,9 @@ begin
     raise exception '品牌名称不能为空' using errcode = '22023';
   end if;
 
-  v_artist := coalesce(nullif(btrim(coalesce(p_artist, '')), ''), 'ONER全员');
-  if v_artist not in ('ONER全员', '岳岳', '木子洋', '灵超') then
-    raise exception '合作对象只能是 ONER全员 / 岳岳 / 木子洋 / 灵超' using errcode = '22023';
+  v_artist := coalesce(nullif(btrim(coalesce(p_artist, '')), ''), 'ONER');
+  if v_artist not in ('ONER', '岳岳', '木子洋', '灵超') then
+    raise exception '合作对象只能是 ONER / 岳岳 / 木子洋 / 灵超' using errcode = '22023';
   end if;
 
   v_url := nullif(btrim(coalesce(p_official_url, '')), '');
@@ -239,7 +239,7 @@ create or replace function public.admin_update_brand_endorsement(
   p_id            uuid,
   p_brand_name    text,
   p_title         text default null,
-  p_artist        text default 'ONER全员',
+  p_artist        text default 'ONER',
   p_is_active     boolean default true,
   p_period_text   text default null,
   p_note          text default null,
@@ -266,9 +266,9 @@ begin
     raise exception '品牌名称不能为空' using errcode = '22023';
   end if;
 
-  v_artist := coalesce(nullif(btrim(coalesce(p_artist, '')), ''), 'ONER全员');
-  if v_artist not in ('ONER全员', '岳岳', '木子洋', '灵超') then
-    raise exception '合作对象只能是 ONER全员 / 岳岳 / 木子洋 / 灵超' using errcode = '22023';
+  v_artist := coalesce(nullif(btrim(coalesce(p_artist, '')), ''), 'ONER');
+  if v_artist not in ('ONER', '岳岳', '木子洋', '灵超') then
+    raise exception '合作对象只能是 ONER / 岳岳 / 木子洋 / 灵超' using errcode = '22023';
   end if;
 
   v_url := nullif(btrim(coalesce(p_official_url, '')), '');
@@ -388,8 +388,8 @@ begin
       raise exception '批量导入中存在品牌名称为空的记录' using errcode = '22023';
     end if;
 
-    v_artist := coalesce(nullif(btrim(coalesce(v_item->>'artist', '')), ''), 'ONER全员');
-    if v_artist not in ('ONER全员', '岳岳', '木子洋', '灵超') then
+    v_artist := coalesce(nullif(btrim(coalesce(v_item->>'artist', '')), ''), 'ONER');
+    if v_artist not in ('ONER', '岳岳', '木子洋', '灵超') then
       raise exception '批量导入中存在非法合作对象：%', v_artist using errcode = '22023';
     end if;
 
