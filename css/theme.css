@@ -3987,24 +3987,26 @@ body.phd-open { overflow: hidden; }
 }
 .onb-help-dot {
   position: absolute;
-  top: 6px;
-  right: 8px;
-  z-index: 2;
-  width: 18px;
-  height: 18px;
+  top: 14px;
+  right: 16px;
+  z-index: 10;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
   color: #64748b;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 1px 3px rgba(100, 116, 139, 0.16);
+  box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.95), 0 1px 3px rgba(100, 116, 139, 0.18);
 }
 .onb-help-dot:hover { color: #334155; border-color: #94a3b8; }
+/* 卡片头右侧为新手指引按钮留出安全区，避免与复选框等控件重叠 */
+.onb-host > .fan-pref-head { padding-right: 32px; }
 @media (max-width: 768px) {
   .onb-welcome-card { padding: 13px 12px 12px; border-radius: 16px; }
   .onb-welcome-title { font-size: 13.5px; }

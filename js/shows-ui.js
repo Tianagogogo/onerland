@@ -192,7 +192,7 @@ function switchMainTab(tabId) {
   if (tabId === 'daily' && typeof loadOnerDaily === 'function') loadOnerDaily();
   if (tabId === 'footprint' && typeof mountFeatureTip === 'function') {
     setTimeout(() => {
-      mountFeatureTip('footprints_tab', document.getElementById('view-footprint-page'));
+      mountFeatureTip('footprints_tab', document.getElementById('local-fan-pref-box') || document.getElementById('view-footprint-page'));
       const canvas = document.getElementById('souvenir-ticket-canvas');
       const ticketCard = canvas && canvas.closest('.chronicle-card');
       if (ticketCard) mountFeatureTip('ticket_generator', ticketCard);

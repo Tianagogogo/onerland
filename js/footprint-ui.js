@@ -172,7 +172,7 @@ function renderLocalFanPrefBox() {
 
   box.innerHTML = `
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-4 relative z-10">
-      <div class="flex items-center justify-between flex-wrap gap-2">
+      <div class="fan-pref-head flex items-center justify-between flex-wrap gap-2">
         <div>
           <h3 class="text-sm font-bold text-slate-900">🛡️ 个人属性偏好设置（100% 仅存本机浏览器）</h3>
           <p class="text-[11px] text-slate-500 mt-0.5">服务器零存储、零统计、不对外展示，杜绝拉踩引战。CP 模式仅使用所选两位成员的官方应援色。</p>
