@@ -3747,8 +3747,8 @@ function renderArchiveTimelineBody(box) {
 
     return `
       <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-show-card="${archiveCloudId}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="archive-card-main flex items-center gap-3.5 min-w-0 w-full sm:w-auto sm:flex-1">
+        <div class="show-card-top">
+          <div class="archive-card-main min-w-0">
             <div class="w-16 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
               ${(() => { const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl; return ps ? `<img src="${ps}" alt="${safeTitle}" data-cap="${safeTitle} · 往日海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">ONER</div>`); })()}
               ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
@@ -3773,15 +3773,18 @@ function renderArchiveTimelineBody(box) {
                   ${archiveMetaRowHtml}
                   ${archivePriceHtml}
                   ${archivePriceDesktopExtra}
-                  ${archiveVenueActionsHtml}
                 </div>
               </div>
-              ${archiveSaleRoundsHtml}
               ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
             </div>
           </div>
-          <div class="archive-actions-row${archiveActionsClass} flex items-center gap-1.5 flex-wrap justify-start sm:justify-end w-full sm:w-auto sm:shrink-0">
+        </div>
+        <div class="show-card-middle-full">
+          ${archiveVenueActionsHtml}
+          ${archiveSaleRoundsHtml}
+        </div>
+        <div class="archive-actions-row${archiveActionsClass} flex items-center gap-1.5 flex-wrap justify-start sm:justify-end w-full sm:w-auto sm:shrink-0">
             ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-official-poster="${attrEsc((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || ''))}" data-original-poster="${attrEsc(item.originalPosterUrl)}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" data-poster-title="${attrEsc(safeTitle)} · 往日海报" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
             ${archivePosterHistoryHtml}
             ${hasSeries ? `<button type="button" data-theme="${safeJumpTheme}" onclick="openSeriesModal(this.dataset.theme)" class="tour-action-btn tour-action-btn--mini font-medium">${isFest ? '🎪 音乐节合集' : `🏛️ 专题页${seriesCount > 1 ? ` (${seriesCount}场)` : ''}`} ↗</button>` : ''}
@@ -3789,7 +3792,6 @@ function renderArchiveTimelineBody(box) {
             <button type="button" class="tour-action-btn tour-action-btn--mini" data-checkin-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>
             <button type="button" data-tour-toggle="vexp-arc-drawer-${idx}" class="tour-action-btn tour-action-btn--mini">📊 场馆体验<span class="hidden sm:inline text-[10px] opacity-70 ml-1">${venueStats.total}${venueStats.unlocked ? '' : '/5'}</span></button>
           </div>
-        </div>
 
         ${buildVenueExperienceDrawerHTML(item.venue, `vexp-arc-drawer-${idx}`, `vexp-arc-${item.cloudId || idx}`, safeTitle, 'archive', { showDate: item.showDate, artist: item.artist, city: getArchiveCity(item) })}
       </div>
@@ -3800,6 +3802,9 @@ function renderArchiveTimelineBody(box) {
   function applyArchiveMobileLayout() {
     const box = document.getElementById('archive-timeline-list');
     if (!box) return;
+    // 新版 DOM 已把开票轮次 / 座位按钮组静态放在 .show-card-middle-full 通栏里，只需清理旧节点
+    box.querySelectorAll('.archive-mobile-full').forEach(el => el.remove());
+    return;
     const mobile = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 768px)').matches : false;
     box.querySelectorAll('.show-card.archive-strip[data-show-card]').forEach(card => {
       const body = card.querySelector('.archive-strip-body');

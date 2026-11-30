@@ -16987,3 +16987,46 @@ footer.site-footer {
 }
 .fp-memory-tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .fp-memory-empty { font-size: 12px; color: #64748b; line-height: 1.7; margin: 0; }
+
+/* ================= 档案卡片：上下分区（上层双栏 / 下层通栏） ================= */
+.show-card-top { display: flex; align-items: flex-start; gap: 14px; width: 100%; }
+.show-card-top .archive-card-main { display: flex; align-items: flex-start; gap: 14px; flex: 1 1 auto; min-width: 0; }
+.show-card-top .tour-poster-wrap { flex: 0 0 auto; }
+.show-card-top .archive-strip-body { flex: 1 1 auto; min-width: 0; }
+.show-card-middle-full {
+  width: 100%; display: flex; flex-direction: column; gap: 6px;
+  margin-top: 10px; padding-top: 8px;
+  border-top: 1px dashed rgba(203, 213, 225, 0.9);
+}
+.show-card-middle-full:empty { display: none; }
+.show-card-middle-full .card-venue-actions--desktop { display: flex !important; }
+.show-card-middle-full .card-venue-quick-pair { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+.show-card-middle-full .card-venue-quick-pair .tour-action-btn { flex: 0 1 auto; }
+.show-card-middle-full .archive-sale-rounds { margin: 0; }
+.show-card.archive-strip > .archive-actions-row { margin-top: 10px; }
+
+@media (max-width: 768px) {
+  .show-card.archive-strip .show-card-top {
+    display: flex; flex-direction: row; align-items: flex-start; gap: 10px;
+  }
+  .show-card.archive-strip .show-card-top .archive-card-main {
+    display: flex; flex-direction: row; align-items: flex-start; gap: 10px;
+    width: 100%; min-width: 0;
+  }
+  .show-card.archive-strip .show-card-top .tour-poster-wrap {
+    flex: 0 0 96px; width: 96px !important; height: 128px !important;
+    border-radius: 10px !important; align-self: flex-start !important;
+  }
+  .show-card.archive-strip .show-card-top .archive-strip-body {
+    flex: 1 1 auto; min-width: 0; max-width: 100%;
+  }
+  .show-card.archive-strip .show-card-middle-full {
+    width: 100%; margin-top: 8px; padding-top: 8px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .show-card.archive-strip .show-card-middle-full .archive-sale-toggle { width: 100%; justify-content: center; }
+  .show-card.archive-strip .show-card-middle-full .card-venue-quick-pair { width: 100%; }
+  .show-card.archive-strip .show-card-middle-full .card-venue-quick-pair .tour-action-btn {
+    flex: 1 1 46%; justify-content: center;
+  }
+}
