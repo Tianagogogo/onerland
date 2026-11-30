@@ -13116,3 +13116,65 @@ body.feature-modal-open { overflow: hidden; }
 .brand-name-link:hover .link-arrow { color: #475569; }
 .brand-card { padding-bottom: 10px; }
 .brand-card-foot { margin-top: 2px; padding-top: 6px; }
+
+/* ================= 🚫 交互控件防长按误选（不影响正文复制） ================= */
+#woodfish-fab,
+#woodfish-fab *,
+#woodfish-hit,
+#woodfish-hit *,
+button,
+[role="button"],
+.bottom-nav,
+.bottom-nav *,
+header button,
+header .nav-pill,
+.nav-pill,
+.nav-segment button,
+.pill,
+.tag-pill,
+.filter-chip,
+[class*="pill"],
+[class*="badge"],
+[class*="chip"],
+summary,
+details > summary,
+.card-head-clickable,
+.almanac-yiji-trigger,
+.almanac-auspicious-toggle,
+.daily-row-main,
+.ticket-mode-btn,
+.tour-action-btn {
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  touch-action: manipulation;
+}
+
+/* 明确保留可复制区域：输入框、歌词正文、地址、笔记与帮助说明 */
+input,
+textarea,
+select,
+[contenteditable="true"],
+.chant-lyrics,
+.chant-line,
+.chant-line-body,
+.chant-song-sub,
+.venue-address,
+.venue-address *,
+.footprint-address,
+.brand-note,
+.fp-address,
+.help-guide-item,
+.help-guide-item p,
+.help-guide-item span,
+.feedback-inbox-body,
+.daily-note-preview,
+.ticket-journal-hint,
+.brand-meta,
+.almanac-answer-text,
+.almanac-inspiration-verse,
+.almanac-draw-tip {
+  -webkit-touch-callout: default !important;
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}

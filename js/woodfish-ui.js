@@ -241,6 +241,13 @@
     if (longPressTimer) { window.clearTimeout(longPressTimer); longPressTimer = null; }
   }
 
+  function clearWoodfishSelection() {
+    try {
+      const selection = window.getSelection && window.getSelection();
+      if (selection && typeof selection.removeAllRanges === 'function') selection.removeAllRanges();
+    } catch (e) { /* 忽略不支持 */ }
+  }
+
   fab.addEventListener('touchstart', event => {
     const touch = event.changedTouches && event.changedTouches[0];
     if (!touch) return;
@@ -250,6 +257,7 @@
     touchStartY = touch.clientY;
     longPressTimer = window.setTimeout(() => {
       longPressFired = true;
+      clearWoodfishSelection();
       openWoodfish();
     }, 450);
   }, { passive: true });
@@ -260,14 +268,25 @@
     if (Math.abs(touch.clientX - touchStartX) > 12 || Math.abs(touch.clientY - touchStartY) > 12) clearLongPress();
   }, { passive: true });
 
-  fab.addEventListener('touchend', () => clearLongPress());
-  fab.addEventListener('touchcancel', () => clearLongPress());
+  fab.addEventListener('touchend', () => {
+    clearLongPress();
+    clearWoodfishSelection();
+  });
+  fab.addEventListener('touchcancel', () => {
+    clearLongPress();
+    clearWoodfishSelection();
+  });
   fab.addEventListener('click', () => {
     if (longPressFired) { longPressFired = false; return; }
     strike('fab');
   });
   [fab, fabSettings].forEach(node => {
-    node.addEventListener('contextmenu', event => event.preventDefault());
+    node.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      clearWoodfishSelection();
+      if (node === fab) openWoodfish();
+    });
   });
   fabSettings.addEventListener('click', event => {
     event.stopPropagation();
