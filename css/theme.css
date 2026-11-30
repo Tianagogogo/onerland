@@ -14422,3 +14422,62 @@ footer.site-footer {
     text-shadow: none !important;
   }
 }
+
+/* ===== 📱 手机端分页控件：轻量为微拟态小胶囊 ===== */
+@media (max-width: 639.98px) {
+  #chant-pager .chant-pager-inner,
+  .daily-pager .daily-pager-inner,
+  .archive-pager .archive-pager-inner {
+    gap: 6px !important;
+    padding: 2px 4px !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  #chant-pager .chant-pager-btn,
+  .daily-pager .daily-pager-btn,
+  .archive-pager .archive-pager-btn {
+    height: 28px !important;
+    min-width: auto !important;
+    padding: 0 10px !important;
+    line-height: 28px !important;
+    font-size: 11.5px !important;
+    font-weight: 500 !important;
+    color: #5a6579 !important;
+    background: rgba(241, 245, 249, 0.85) !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease !important;
+  }
+  #chant-pager .chant-pager-btn:hover:not(:disabled),
+  .daily-pager .daily-pager-btn:hover:not(:disabled),
+  .archive-pager .archive-pager-btn:hover:not(:disabled) {
+    color: #33415c !important;
+    background: rgba(248, 250, 252, 0.95) !important;
+    border-color: rgba(148, 163, 184, 0.42) !important;
+  }
+  #chant-pager .chant-pager-btn:active:not(:disabled),
+  .daily-pager .daily-pager-btn:active:not(:disabled),
+  .archive-pager .archive-pager-btn:active:not(:disabled) {
+    background: rgba(226, 232, 240, 0.9) !important;
+    box-shadow: none !important;
+  }
+  #chant-pager .chant-pager-btn:disabled,
+  .daily-pager .daily-pager-btn:disabled,
+  .archive-pager .archive-pager-btn:disabled {
+    opacity: 0.4 !important;
+    box-shadow: none !important;
+  }
+  #chant-pager .chant-pager-info,
+  .daily-pager .daily-pager-info,
+  .archive-pager .archive-pager-info {
+    font-size: 11.5px !important;
+    color: #475569 !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.2px !important;
+  }
+  .daily-pager .daily-pager-hint,
+  .archive-pager .archive-pager-hint { font-size: 10px !important; color: #9aa4b5 !important; }
+}
