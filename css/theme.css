@@ -13069,3 +13069,21 @@ body.feature-modal-open { overflow: hidden; }
   }
   .brand-toolbar-actions .brand-admin-toolbar { flex: 1 1 100%; justify-content: flex-end; }
 }
+
+/* ================= 🗓️ 商务档案：官宣年份胶囊 ================= */
+.brand-filter-years { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.brand-filter-years .brand-filter-chip { font-size: 12px; }
+@media (max-width: 639.98px) {
+  .brand-filter-years {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 6px;
+    width: 100%;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .brand-filter-years::-webkit-scrollbar { display: none; }
+  .brand-filter-years .brand-filter-chip { flex: 0 0 auto; font-size: 12px; }
+}

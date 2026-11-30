@@ -25,6 +25,7 @@ const endorsementSubmissionState = {
 const brandState = {
   status: 'all',
   category: 'all',
+  year: 'all',
   editorId: null,
   loading: false,
   syncing: false,
@@ -310,19 +311,46 @@ function brandCategoryMatches(item, category) {
   return category === 'all' || item.category === category;
 }
 
+function brandAnnounceYear(item) {
+  const digits = String(item && item.announceDate || '').replace(/[^0-9]/g, '');
+  return digits.length >= 4 ? digits.slice(0, 4) : '';
+}
+
+function brandYears() {
+  const set = new Set();
+  getBrands().forEach(item => {
+    const year = brandAnnounceYear(item);
+    if (year) set.add(year);
+  });
+  return Array.from(set).sort((a, b) => Number(b) - Number(a));
+}
+
+function brandYearMatches(item, year) {
+  return !year || year === 'all' || brandAnnounceYear(item) === year;
+}
+
 function brandFilteredList() {
   return getBrands().filter(item => brandStatusMatches(item, brandState.status)
-    && brandCategoryMatches(item, brandState.category));
+    && brandCategoryMatches(item, brandState.category)
+    && brandYearMatches(item, brandState.year));
 }
 
 function brandStatusCount(status) {
   return getBrands().filter(item => brandStatusMatches(item, status)
-    && brandCategoryMatches(item, brandState.category)).length;
+    && brandCategoryMatches(item, brandState.category)
+    && brandYearMatches(item, brandState.year)).length;
 }
 
 function brandCategoryCount(category) {
   return getBrands().filter(item => brandCategoryMatches(item, category)
-    && brandStatusMatches(item, brandState.status)).length;
+    && brandStatusMatches(item, brandState.status)
+    && brandYearMatches(item, brandState.year)).length;
+}
+
+function brandYearCount(year) {
+  return getBrands().filter(item => brandStatusMatches(item, brandState.status)
+    && brandCategoryMatches(item, brandState.category)
+    && brandYearMatches(item, year)).length;
 }
 
 function renderBrandFilters() {
@@ -447,6 +475,12 @@ function renderBrandPage() {
 
 function setBrandStatusFilter(key) {
   brandState.status = ['all', 'active', 'ended'].includes(String(key || '')) ? String(key) : 'all';
+  renderBrandPage();
+}
+
+function setBrandYearFilter(key) {
+  const year = String(key || 'all');
+  brandState.year = year === 'all' || brandYears().includes(year) ? year : 'all';
   renderBrandPage();
 }
 
@@ -1141,6 +1175,7 @@ window.closeBrandModal = closeBrandModal;
 window.renderBrandPage = renderBrandPage;
 window.setBrandStatusFilter = setBrandStatusFilter;
 window.setBrandCategoryFilter = setBrandCategoryFilter;
+window.setBrandYearFilter = setBrandYearFilter;
 window.openBrandEditor = openBrandEditor;
 window.closeBrandEditor = closeBrandEditor;
 window.submitBrandEditor = submitBrandEditor;
