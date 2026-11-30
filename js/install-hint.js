@@ -1,13 +1,25 @@
-/* 📲 添加到手机桌面：仅在手机浏览器（非全屏 App 模式）显示一条可关闭的轻量提示 */
+/* 📲 手机端首次访问的「添加到主屏幕」轻提醒；电脑端与独立模式不弹出 */
 (function () {
   'use strict';
-  const DISMISS_KEY = 'onerland_install_hint_dismissed_v1';
 
-  function isMobileBrowser() {
-    const ua = navigator.userAgent || '';
-    const mobileUa = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MiuiBrowser|MicroMessenger/i.test(ua);
-    const narrow = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
-    return mobileUa && narrow;
+  const DISMISS_KEY = 'onerland_pwa_tip_dismissed';
+  let deferredPrompt = null;
+  let banner = null;
+
+  function readDismissed() {
+    try { return window.localStorage.getItem(DISMISS_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function writeDismissed() {
+    try { window.localStorage.setItem(DISMISS_KEY, '1'); } catch (e) { /* storage disabled */ }
+  }
+
+  function clearDismissed() {
+    try { window.localStorage.removeItem(DISMISS_KEY); } catch (e) { /* storage disabled */ }
+  }
+
+  function isMobileViewport() {
+    return Boolean(window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches);
   }
 
   function isStandalone() {
@@ -15,37 +27,128 @@
       if (window.navigator.standalone) return true;
       if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
       if (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) return true;
-    } catch (e) {}
+    } catch (e) { /* ignore */ }
     return false;
   }
 
-  function dismissed() {
-    try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch (e) { return false; }
+  function embeddedBrowser() {
+    const ua = window.navigator.userAgent || '';
+    return /MicroMessenger|Weibo/i.test(ua);
   }
 
-  function build() {
-    if (dismissed() || !isMobileBrowser() || isStandalone()) return;
-    const footer = document.querySelector('footer');
-    if (!footer || document.getElementById('install-hint-bar')) return;
-    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-    const tip = isIOS
-      ? '点击 Safari 底部「分享」→「添加到主屏幕」'
-      : '浏览器菜单「⋮」→「添加到主屏幕」';
-    const bar = document.createElement('div');
-    bar.id = 'install-hint-bar';
-    bar.className = 'install-hint-bar';
-    bar.innerHTML = `
-      <span class="install-hint-icon">📲</span>
-      <span class="install-hint-text">把 ONERLAND 加到手机桌面，秒变独立 App · <span class="install-hint-steps">${tip}</span></span>
-      <button type="button" class="install-hint-close" aria-label="不再提示">×</button>`;
-    footer.parentNode.insertBefore(bar, footer);
-    bar.querySelector('.install-hint-close').addEventListener('click', event => {
-      event.stopPropagation();
-      try { localStorage.setItem(DISMISS_KEY, '1'); } catch (e) {}
-      bar.remove();
+  function iosBrowser() {
+    return /iPhone|iPad|iPod/i.test(window.navigator.userAgent || '');
+  }
+
+  function canAutoShow(force) {
+    return Boolean(force || (!readDismissed() && isMobileViewport() && !isStandalone()));
+  }
+
+  function environment() {
+    if (deferredPrompt) return 'native';
+    if (embeddedBrowser()) return 'embedded';
+    if (iosBrowser()) return 'ios';
+    return 'other';
+  }
+
+  function bannerCopy() {
+    const env = environment();
+    if (env === 'native') {
+      return {
+        text: '📲 添加 ONERLAND 到手机桌面，进场没网也能秒查应援词',
+        actionLabel: '立即添加',
+        action: 'install'
+      };
+    }
+    if (env === 'embedded') {
+      return {
+        text: '📲 点右上角 `···` 选择「在浏览器中打开」，即可添加到主屏幕离线使用',
+        actionLabel: '知道了',
+        action: 'dismiss'
+      };
+    }
+    return {
+      text: '📲 点浏览器工具栏「分享 ⍗」→「添加到主屏幕」，进场没网也能秒查应援词',
+      actionLabel: '知道了',
+      action: 'dismiss'
+    };
+  }
+
+  function dismissBanner() {
+    writeDismissed();
+    if (!banner) return;
+    banner.classList.add('is-hidden');
+    window.setTimeout(() => { if (banner) banner.remove(); banner = null; }, 220);
+  }
+
+  async function triggerNativeInstall() {
+    if (!deferredPrompt) return;
+    const prompt = deferredPrompt;
+    deferredPrompt = null;
+    try {
+      prompt.prompt();
+      const choice = await prompt.userChoice;
+      if (choice && choice.outcome === 'accepted') dismissBanner();
+    } catch (e) { /* user dismissed prompt */ }
+  }
+
+  function bindActions() {
+    if (!banner) return;
+    const action = banner.querySelector('[data-pwa-action]');
+    const close = banner.querySelector('[data-pwa-close]');
+    if (action) action.addEventListener('click', () => {
+      if (action.dataset.pwaAction === 'install') triggerNativeInstall();
+      else dismissBanner();
     });
+    if (close) close.addEventListener('click', dismissBanner);
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
-  else setTimeout(build, 0);
+  function renderBanner(force) {
+    if (!canAutoShow(force)) return;
+    const copy = bannerCopy();
+    if (banner) banner.remove();
+
+    banner = document.createElement('div');
+    banner.id = 'install-hint-bar';
+    banner.className = 'install-hint-bar pwa-install-bar';
+    banner.setAttribute('role', 'status');
+    banner.innerHTML = `
+      <span class="install-hint-icon">📲</span>
+      <span class="install-hint-text">${copy.text}</span>
+      <span class="pwa-install-actions">
+        <button type="button" class="pwa-install-action" data-pwa-action="${copy.action}">${copy.actionLabel}</button>
+        ${copy.action === 'install' ? '<button type="button" class="install-hint-close" data-pwa-close aria-label="关闭安装引导">✕</button>' : ''}
+      </span>`;
+    document.body.appendChild(banner);
+    bindActions();
+    window.setTimeout(() => banner && banner.classList.add('is-visible'), 30);
+  }
+
+  function refreshBanner() {
+    if (banner) renderBanner(true);
+  }
+
+  function showInstallTip() {
+    clearDismissed();
+    renderBanner(true);
+  }
+
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    deferredPrompt = event;
+    refreshBanner();
+  });
+
+  function scheduleAutoShow() {
+    window.setTimeout(() => renderBanner(false), 1200);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scheduleAutoShow);
+  } else {
+    scheduleAutoShow();
+  }
+
+  window.showInstallTip = showInstallTip;
+  window.reopenInstallTipGuide = showInstallTip;
 })();

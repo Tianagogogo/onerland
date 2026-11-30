@@ -181,6 +181,8 @@ const HELP_GUIDE_ITEMS = [
     title: '添加到手机桌面（秒变独立 App）',
     subtitle: 'iPhone Safari / 安卓浏览器各一步到位',
     keywords: ['桌面', '主屏幕', '安装', '离线', 'App'],
+    guideActionLabel: '🔄 重新显示桌面安装引导',
+    guideActionFn: () => { if (typeof reopenInstallTipGuide === 'function') reopenInstallTipGuide(); },
     points: [
       { t: '🍎 iPhone（Safari）', d: '用 Safari 打开本站 → 点底部「分享」按钮（方框向上箭头）→ 找到「添加到主屏幕」→ 确认名称后点右上角「添加」。之后从桌面图标进入即为全屏独立窗口，没有浏览器地址栏。' },
       { t: '🤖 安卓（Chrome / Edge / 国产浏览器）', d: '点右上角「⋮」菜单 → 选择「添加到主屏幕」或「安装应用」→ 确认即可。部分机型会提示「创建快捷方式」，效果相同。' },
@@ -254,6 +256,7 @@ function renderHelpGuide() {
           ${item.subtitle ? `<span class="help-guide-sub">${hit(item.subtitle)}</span>` : ''}
         </summary>
         <ul class="help-guide-points">${points}</ul>
+        ${item.guideActionLabel ? `<div class="help-guide-actions"><button type="button" class="help-guide-action" onclick="if(typeof reopenInstallTipGuide==='function')reopenInstallTipGuide()">${escapeFeedbackText(item.guideActionLabel)}</button></div>` : ''}
       </details>
     `;
   }).join('');
