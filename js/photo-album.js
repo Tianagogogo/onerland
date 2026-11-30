@@ -675,6 +675,7 @@
         <div class="fp-memory-tools">
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="event.stopPropagation(); pickPhotoAlbumFiles()">📷 追加导入照片</button>
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="event.stopPropagation(); openTicketWallet()">🎟️ 看这场票根</button>
+          <button type="button" class="tour-action-btn tour-action-btn--mini fp-story-neu-btn" onclick="event.stopPropagation(); openFootprintStoryEditor('${escapePhotoHtml(showKey || '')}','${escapePhotoHtml(date)}','','','${escapePhotoHtml(label || '')}')">${typeof window.fpHasShowStory === 'function' && window.fpHasShowStory(showKey) ? '📖 编辑故事' : '✍️ 写这场的故事'}</button>
         </div>
       </div>`;
       box.classList.remove('hidden');
@@ -715,6 +716,7 @@
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="deleteShowMemoryPhoto('${escapePhotoHtml(cur.id)}')">🗑️ 删除这张</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="pickPhotoAlbumFiles()">📷 追加导入</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openTicketWallet()">🎟️ 看这场票根</button>
+        <button type="button" class="tour-action-btn tour-action-btn--mini fp-story-neu-btn" onclick="openFootprintStoryEditor('${escapePhotoHtml(String(showKey || ''))}','${escapePhotoHtml(date)}','','','${escapePhotoHtml(String(label || ''))}')">${typeof window.fpHasShowStory === 'function' && window.fpHasShowStory(showKey) ? '📖 编辑故事' : '✍️ 写这场的故事'}</button>
       </div>
     </div>`;
     window.__fpMemoryWall = { items, label, showKey, date };

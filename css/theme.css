@@ -17778,3 +17778,82 @@ footer.site-footer {
   .daily-notes-sort-group { flex: 1 1 auto; }
   .daily-notes-sort-btn { flex: 1 1 0; text-align: center; }
 }
+
+/* ================= ✍️ 场次故事：冷白银灰微拟态入口 / 摘要 / 编辑弹窗 ================= */
+.fp-story-slot { margin-top: 8px; display: flex; flex-direction: column; gap: 7px; align-items: flex-start; }
+.fp-story-neu-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 6px 11px; border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.62);
+  background: linear-gradient(145deg, #ffffff, #e6ecf3);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.95), inset -1px -1px 0 rgba(148, 163, 184, 0.28), 0 2px 5px rgba(100, 116, 139, 0.16);
+  color: #334155; font-size: 11px; font-weight: 700; line-height: 1.2;
+  cursor: pointer; white-space: nowrap; transition: transform .14s ease, box-shadow .14s ease;
+}
+.fp-story-neu-btn:hover { transform: translateY(-1px); box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 rgba(148, 163, 184, 0.32), 0 4px 9px rgba(100, 116, 139, 0.24); }
+.fp-story-neu-btn:active { transform: translateY(1px); box-shadow: inset 2px 2px 4px rgba(148, 163, 184, 0.42), inset -1px -1px 0 #fff; }
+.fp-story-neu-btn.is-primary { color: #0f172a; border-color: rgba(100, 116, 139, 0.7); }
+.fp-story-neu-btn.is-edit { color: #475569; }
+.fp-story-neu-btn.is-danger { color: #9f1239; border-color: rgba(190, 18, 60, 0.32); }
+.fp-story-summary {
+  width: 100%; padding: 9px 11px; border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(226, 232, 240, 0.86));
+  box-shadow: inset 0 1px 0 #fff;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
+}
+.fp-story-summary strong { font-size: 11.5px; color: #0f172a; }
+.fp-story-summary p {
+  margin: 0; font-size: 11px; line-height: 1.6; color: #475569;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.fp-memory-tools .fp-story-neu-btn { font-size: 10.5px; }
+.fp-story-modal {
+  position: fixed; inset: 0; z-index: 13000;
+  display: flex; align-items: center; justify-content: center; padding: 18px;
+  background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(4px);
+}
+.fp-story-modal.hidden { display: none; }
+.fp-story-dialog {
+  width: min(94vw, 460px); max-height: 88vh; overflow-y: auto;
+  padding: 16px; border-radius: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(160deg, #ffffff, #e2e8f0);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.42), inset 0 1px 0 #fff;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.fp-story-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fp-story-head strong { font-size: 14px; color: #0f172a; }
+.fp-story-close {
+  width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(145deg, #fff, #e2e8f0); color: #475569; font-size: 13px;
+}
+.fp-story-meta { display: flex; align-items: center; gap: 11px; }
+.fp-story-cover {
+  width: 58px; height: 76px; flex: 0 0 58px; border-radius: 7px; overflow: hidden;
+  border: 2px solid #fff; box-shadow: 0 2px 7px rgba(15, 23, 42, 0.2);
+  background: linear-gradient(155deg, #f8fafc, #cbd5e1);
+  display: flex; align-items: center; justify-content: center;
+}
+.fp-story-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fp-story-cover-blank { font-size: 20px; }
+.fp-story-meta-lines { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fp-story-meta-lines b { font-size: 13px; color: #0f172a; font-variant-numeric: tabular-nums; }
+.fp-story-meta-lines span { font-size: 12px; color: #475569; word-break: break-all; }
+.fp-story-meta-lines small { font-size: 11px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-story-field { display: flex; flex-direction: column; gap: 6px; }
+.fp-story-field > span { font-size: 11.5px; font-weight: 700; color: #475569; }
+.fp-story-field input, .fp-story-field textarea {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.62);
+  background: #f8fafc; color: #0f172a; font-size: 12.5px; line-height: 1.6;
+  box-shadow: inset 2px 2px 4px rgba(148, 163, 184, 0.22), inset -1px -1px 0 #fff;
+  outline: none; resize: vertical;
+}
+.fp-story-field input:focus, .fp-story-field textarea:focus { border-color: #94a3b8; background: #fff; }
+.fp-story-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+@media (max-width: 639.98px) {
+  .fp-story-dialog { padding: 13px; }
+  .fp-story-actions .fp-story-neu-btn { flex: 1 1 auto; }
+}

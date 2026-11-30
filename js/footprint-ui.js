@@ -690,8 +690,16 @@ async function hydrateFootprintAlbumWallsByDate(list) {
     if (token !== fpAlbumWallToken) return;
     const row = rowOfWall(wall) || {};
     if (!photos || !photos.length) {
-      wall.innerHTML = '';
-      wall.classList.add('hidden');
+      const saved = fpGetShowStory(showKey, date, row.title);
+      if (!saved || !saved.body) {
+        wall.innerHTML = '';
+        wall.classList.add('hidden');
+        continue;
+      }
+      // 没有现场照片但已存故事时，仍保留这一行让故事与故事卡片入口可见
+      wall.classList.remove('hidden');
+      wall.innerHTML = `<div class="fp-album-head"><span>✍️ 这场的故事</span></div><div class="fp-story-slot"></div>`;
+      renderFootprintStoryInWall(wall, showKey, row, []);
       continue;
     }
     const label = String(row.title || wall.dataset.albumTitle || '这场演出');
@@ -707,10 +715,295 @@ async function hydrateFootprintAlbumWallsByDate(list) {
           <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="演出现场照片" loading="lazy" />
           <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" onclick="event.stopPropagation(); deleteFootprintPhoto('${escapeTicketHtml(p.id)}')">✕</span>
         </button>`).join('')}
-      </div>`;
+      </div>
+      <div class="fp-story-slot"></div>`;
+    renderFootprintStoryInWall(wall, showKey, row, photos);
   }
 }
 window.hydrateFootprintAlbumWallsByDate = hydrateFootprintAlbumWallsByDate;
+
+// ================= ✍️ 场次故事：本机存储 / 编辑器 / 故事卡片 =================
+const FP_SHOW_STORY_KEY = 'onerland_footprint_show_stories_v1';
+
+function fpStoryAttr(value) {
+  return escapeTicketHtml(value == null ? '' : value).replace(/'/g, '&#39;');
+}
+function fpStoryKeyOf(showKey, date, title) {
+  const key = String(showKey || '').trim();
+  return key || `${String(date || '').slice(0, 10)}|${String(title || '')}`;
+}
+function fpReadShowStories() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FP_SHOW_STORY_KEY) || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch (e) { return {}; }
+}
+function fpGetShowStory(showKey, date, title) {
+  const all = fpReadShowStories();
+  const keys = [fpStoryKeyOf(showKey, date, title), String(showKey || '')].filter(Boolean);
+  for (let i = 0; i < keys.length; i++) if (all[keys[i]]) return all[keys[i]];
+  return null;
+}
+function fpHasShowStory(showKey) {
+  return Boolean(fpGetShowStory(showKey));
+}
+window.fpHasShowStory = fpHasShowStory;
+
+function fpStoryFirstPhoto(key, date) {
+  const cache = window.__fpAlbumPhotoMap || {};
+  const hit = cache[String(key || '')];
+  if (hit && hit.thumb) return hit.thumb;
+  const index = window.photoAlbumShowIndex || {};
+  const alt = index[String(key || '')];
+  if (alt && alt.thumb) return alt.thumb;
+  return '';
+}
+function fpStoryFirstPhotoAsync(key, date) {
+  const cached = fpStoryFirstPhoto(key, date);
+  if (cached) return Promise.resolve(cached);
+  if (typeof window.getAlbumPhotosByShow !== 'function') return Promise.resolve('');
+  return window.getAlbumPhotosByShow(key, date)
+    .then(photos => (photos && photos[0] ? (photos[0].thumb || photos[0].full || '') : ''))
+    .catch(() => '');
+}
+function fpStoryRowByKey(key) {
+  const list = typeof getUnifiedFootprintList === 'function' ? getUnifiedFootprintList() : [];
+  return list.find(f => String(f && f.showKey || '') === String(key || ''))
+    || list.find(f => String(f && f.date || '').slice(0, 10) === String(key || '').slice(0, 10))
+    || null;
+}
+function fpStoryDigest(body, max) {
+  const text = String(body || '').replace(/\s+/g, ' ').trim();
+  const limit = max || 90;
+  return text.length > limit ? `${text.slice(0, limit)}…` : text;
+}
+
+function saveFootprintStory(key, meta) {
+  const all = fpReadShowStories();
+  const prev = all[key] || {};
+  const now = Date.now();
+  all[key] = {
+    key,
+    date: String(meta.date || prev.date || '').slice(0, 10),
+    city: String(meta.city || prev.city || ''),
+    venue: String(meta.venue || prev.venue || ''),
+    label: String(meta.label || prev.label || ''),
+    thumb: String(meta.thumb || prev.thumb || ''),
+    title: String(meta.title || ''),
+    body: String(meta.body || ''),
+    createdAt: prev.createdAt || now,
+    updatedAt: now
+  };
+  try { localStorage.setItem(FP_SHOW_STORY_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
+  window.__fpAlbumPhotoMap = window.__fpAlbumPhotoMap || {};
+  try { renderFootprintPage(); } catch (e) { /* ignore */ }
+  return all[key];
+}
+window.saveFootprintStory = saveFootprintStory;
+
+function deleteFootprintStoryByKey(key) {
+  const all = fpReadShowStories();
+  delete all[key];
+  try { localStorage.setItem(FP_SHOW_STORY_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
+  try { renderFootprintPage(); } catch (e) { /* ignore */ }
+}
+window.deleteFootprintStoryByKey = deleteFootprintStoryByKey;
+
+function closeFootprintStoryEditor() {
+  const box = document.getElementById('fp-story-modal');
+  if (box) box.classList.add('hidden');
+  window.__fpStoryEditorState = null;
+}
+window.closeFootprintStoryEditor = closeFootprintStoryEditor;
+
+function openFootprintStoryEditor(showKey, dateStr, city, venue, label) {
+  const key = fpStoryKeyOf(showKey, dateStr, label);
+  const row = fpStoryRowByKey(key) || {};
+  const date = String(dateStr || row.date || '').slice(0, 10);
+  const placeCity = String(city || row.city || '');
+  const placeVenue = String(venue || row.venue || '');
+  const showLabel = String(label || row.title || '这场演出');
+  const story = fpGetShowStory(key, date, showLabel) || {};
+  const thumb = fpStoryFirstPhoto(key, date) || String(story.thumb || '');
+  window.__fpStoryEditorState = { key, date, city: placeCity, venue: placeVenue, label: showLabel, thumb };
+
+  let box = document.getElementById('fp-story-modal');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'fp-story-modal';
+    box.className = 'fp-story-modal hidden';
+    document.body.appendChild(box);
+  }
+  box.onclick = closeFootprintStoryEditor;
+  box.innerHTML = `<div class="fp-story-dialog" onclick="event.stopPropagation()">
+    <div class="fp-story-head">
+      <strong>${story.body || story.title ? '📖 编辑故事' : '✍️ 写这场的故事'}</strong>
+      <button type="button" class="fp-story-close" onclick="closeFootprintStoryEditor()" aria-label="关闭">✕</button>
+    </div>
+    <div class="fp-story-meta">
+      <span class="fp-story-cover">${thumb
+        ? `<img src="${fpStoryAttr(thumb)}" alt="现场首图" />`
+        : `<span class="fp-story-cover-blank">📷</span>`}</span>
+      <span class="fp-story-meta-lines">
+        <b>${fpStoryAttr(date || '未记录日期')}</b>
+        <span>${fpStoryAttr([placeCity, placeVenue].filter(Boolean).join(' · ') || '未记录场馆')}</span>
+        <small>${fpStoryAttr(showLabel)}</small>
+      </span>
+    </div>
+    <label class="fp-story-field"><span>故事标题（选填）</span>
+      <input id="fp-story-title" type="text" maxlength="40" value="${fpStoryAttr(story.title)}" placeholder="给这场写个标题" />
+    </label>
+    <label class="fp-story-field"><span>现场故事正文</span>
+      <textarea id="fp-story-body" rows="7" maxlength="1200" placeholder="写下这一晚的灯光、合唱和心情…">${fpStoryAttr(story.body)}</textarea>
+    </label>
+    <div class="fp-story-actions">
+      <button type="button" class="fp-story-neu-btn is-primary" onclick="saveFootprintStoryFromEditor()">💾 保存到本机</button>
+      ${story.body ? `<button type="button" class="fp-story-neu-btn is-danger" onclick="deleteFootprintStoryFromEditor()">🗑️ 删除故事</button>` : ''}
+      <button type="button" class="fp-story-neu-btn" onclick="closeFootprintStoryEditor()">取消</button>
+    </div>
+  </div>`;
+  box.classList.remove('hidden');
+  fpStoryFirstPhotoAsync(key, date).then(src => {
+    if (!src || window.__fpStoryEditorState !== box.__state) return;
+    const cover = box.querySelector('.fp-story-cover');
+    if (cover && !cover.querySelector('img')) cover.innerHTML = `<img src="${fpStoryAttr(src)}" alt="现场首图" />`;
+  });
+  box.__state = window.__fpStoryEditorState;
+  setTimeout(() => { const ta = document.getElementById('fp-story-body'); if (ta && ta.focus) ta.focus(); }, 40);
+}
+window.openFootprintStoryEditor = openFootprintStoryEditor;
+
+function saveFootprintStoryFromEditor() {
+  const st = window.__fpStoryEditorState;
+  if (!st) return;
+  const titleEl = document.getElementById('fp-story-title');
+  const bodyEl = document.getElementById('fp-story-body');
+  const body = String((bodyEl && bodyEl.value) || '').trim();
+  if (!body) {
+    if (typeof showToast === 'function') showToast('先写几句现场故事再保存吧');
+    if (bodyEl && bodyEl.focus) bodyEl.focus();
+    return;
+  }
+  saveFootprintStory(st.key, {
+    date: st.date, city: st.city, venue: st.venue, label: st.label, thumb: st.thumb,
+    title: String((titleEl && titleEl.value) || '').trim(), body
+  });
+  closeFootprintStoryEditor();
+  if (typeof showToast === 'function') showToast('✍️ 故事已保存到本机');
+}
+window.saveFootprintStoryFromEditor = saveFootprintStoryFromEditor;
+
+function deleteFootprintStoryFromEditor() {
+  const st = window.__fpStoryEditorState;
+  if (!st) return;
+  if (typeof confirm === 'function' && !confirm('删除这场的故事？仅本机删除，无法恢复。')) return;
+  deleteFootprintStoryByKey(st.key);
+  closeFootprintStoryEditor();
+  if (typeof showToast === 'function') showToast('故事已删除');
+}
+window.deleteFootprintStoryFromEditor = deleteFootprintStoryFromEditor;
+
+// 相册墙底部的故事入口 + 已保存故事的摘要卡片
+function renderFootprintStoryInWall(wall, key, row, photos) {
+  const slot = wall && wall.querySelector('.fp-story-slot');
+  if (!slot) return;
+  const story = fpGetShowStory(key, row.date, row.title);
+  const date = String(row.date || '').slice(0, 10);
+  const args = `'${fpStoryAttr(key)}','${fpStoryAttr(date)}','${fpStoryAttr(row.city)}','${fpStoryAttr(row.venue)}','${fpStoryAttr(row.title || '这场演出')}'`;
+  const summary = story && story.body ? `
+    <div class="fp-story-summary">
+      <strong>📖 ${fpStoryAttr(story.title || `${row.title || '这场演出'}的故事`)}</strong>
+      <p>${fpStoryAttr(fpStoryDigest(story.body, 110))}</p>
+      <button type="button" class="fp-story-neu-btn" onclick="event.stopPropagation(); generateFootprintStoryCard('${fpStoryAttr(key)}')">🖼️ 生成故事卡片</button>
+    </div>` : '';
+  slot.innerHTML = `${summary}
+    <button type="button" class="fp-story-neu-btn${story && story.body ? ' is-edit' : ' is-primary'}" onclick="event.stopPropagation(); openFootprintStoryEditor(${args})">${story && story.body ? '📖 编辑故事' : '✍️ 写这场的故事'}</button>`;
+}
+window.renderFootprintStoryInWall = renderFootprintStoryInWall;
+
+function fpLoadStoryImage(src) {
+  return new Promise(resolve => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function generateFootprintStoryCard(key) {
+  const story = fpGetShowStory(key);
+  if (!story || !story.body) {
+    if (typeof showToast === 'function') showToast('还没有这场的故事可生成');
+    return;
+  }
+  const photo = await fpStoryFirstPhotoAsync(key, story.date);
+  const image = await fpLoadStoryImage(photo || story.thumb);
+  const canvas = document.createElement('canvas');
+  canvas.width = 750;
+  canvas.height = 1180;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const bg = ctx.createLinearGradient(0, 0, 750, 1180);
+  bg.addColorStop(0, '#f8fafc');
+  bg.addColorStop(0.55, '#e2e8f0');
+  bg.addColorStop(1, '#cbd5e1');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 750, 1180);
+  ctx.save();
+  ctx.shadowColor = 'rgba(15,23,42,0.22)';
+  ctx.shadowBlur = 30;
+  ctx.shadowOffsetY = 12;
+  drawRoundRectPath(ctx, 34, 34, 682, 1112, 28);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  drawRoundRectPath(ctx, 62, 62, 626, 420, 18);
+  ctx.clip();
+  if (image) drawJournalImageCover(ctx, image, 62, 62, 626, 420);
+  else {
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(62, 62, 626, 420);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '64px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('📷', 375, 300);
+    ctx.textAlign = 'left';
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 4;
+  drawRoundRectPath(ctx, 62, 62, 626, 420, 18);
+  ctx.stroke();
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillText(fpStoryDigest(story.date || '演出日期', 20), 70, 548);
+  ctx.fillStyle = '#475569';
+  ctx.font = '23px sans-serif';
+  ctx.fillText(fpStoryDigest([story.city, story.venue].filter(Boolean).join(' · ') || '现场', 42), 70, 590);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 42px sans-serif';
+  ctx.fillText(fpStoryDigest(story.title || '这场的故事', 26), 70, 660);
+  ctx.fillStyle = 'rgba(15,23,42,0.82)';
+  ctx.font = '25px sans-serif';
+  wrapJournalText(ctx, story.body, 610, 14).forEach((line, i) => ctx.fillText(line, 70, 718 + i * 38));
+  ctx.strokeStyle = 'rgba(148,163,184,0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(70, 1072);
+  ctx.lineTo(680, 1072);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(15,23,42,0.45)';
+  ctx.font = '19px sans-serif';
+  ctx.fillText('ONERLAND · 我的票夹 · 现场故事', 70, 1112);
+  const link = document.createElement('a');
+  link.download = `现场故事-${story.date || '演出'}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  if (typeof showToast === 'function') showToast('🖼️ 故事卡片已导出 PNG');
+}
+window.generateFootprintStoryCard = generateFootprintStoryCard;
 
 function renderChinaProvinceMap(list) {
   const map = window.CHINA_PROVINCE_MAP;
