@@ -1644,7 +1644,7 @@ function openSeriesModal(themeKey) {
   document.getElementById('series-modal-body').innerHTML = `
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
       ${stops.map(s => {
-        const displayTitle = typeof composeShowDisplayTitle === 'function' ? composeShowDisplayTitle(s, s.title) : s.title;
+        const displayTitle = typeof formatShowTitle === 'function' ? formatShowTitle(s, s.title) : s.title;
         const safeTitle = String(displayTitle || '').replace(/['"<>]/g, '');
         return `
           <div class="p-3 rounded-xl bg-white border border-slate-200 flex gap-3 text-xs">
@@ -2614,7 +2614,8 @@ function renderTourCards() {
 
   container.innerHTML = list.map((item, idx) => {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
-    const safeCity = String(item.city || '').replace(/['"<>]/g, '');
+    const displayTicketTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.city) : item.city;
+    const safeCity = String(displayTicketTitle || '').replace(/['"<>]/g, '');
     const cleanVenue = (item.venue || '').replace(/·/g, ' ').trim();
     const shiyeLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(cleanVenue || safeCity)}`;
     const slotPopoverId = `tour-slot-pop-${item.cloudId || idx}`;
@@ -3137,7 +3138,7 @@ function renderArchiveTimeline() {
   const showList = filtered; // 档案页展示完整列表，不再截断
   let html = showList.map((item, idx) => {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
-    const displayArchiveTitle = typeof composeShowDisplayTitle === 'function' ? composeShowDisplayTitle(item, item.title) : item.title;
+    const displayArchiveTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title) : item.title;
     const safeTitle = String(displayArchiveTitle || '').replace(/['"<>]/g, '');
     const slotPopoverId = `arc-slot-pop-${item.cloudId || idx}`;
     const safeBooth = String(item.merchBooth || '').replace(/['"<>]/g, '');

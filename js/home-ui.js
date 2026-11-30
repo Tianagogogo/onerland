@@ -686,7 +686,8 @@ function renderUpcomingMiniTimeline() {
         : isPostponed
           ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
           : '';
-    const safeTitle = String(item.city || '').replace(/['"<>]/g, '');
+    const displayHomeTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.city) : item.city;
+    const safeTitle = String(displayHomeTitle || '').replace(/['"<>]/g, '');
     const weatherCity = String(typeof window.extractCleanCity === 'function'
       ? window.extractCleanCity({ city: item.city, title: item.title, venue: item.venue })
       : item.city || '').replace(/['"<>]/g, '');

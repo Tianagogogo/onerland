@@ -1317,7 +1317,20 @@ function composeShowDisplayTitle(show, fallbackTitle) {
   const cityStop = /站$/.test(city) ? city : `${city}站`;
   return `${theme} · ${cityStop}`;
 }
-window.composeShowDisplayTitle = composeShowDisplayTitle;
+// 统一标题格式：老记录 title 只写了城市时，用巡演主题拼成「主题 · 城市站」
+function formatShowTitle(show, fallbackTitle) {
+  if (!show) return String(fallbackTitle || '').trim();
+  const theme = String(show.theme || show.tour_name || show.tourName || '').trim();
+  const city = String(show.city || '').trim();
+  const raw = String(fallbackTitle || show.title || city || '').trim();
+  if (!theme || !city) return raw;
+  const norm = value => String(value || '').replace(/站$/g, '').replace(/[\s·・]/g, '');
+  if (raw && norm(raw) !== norm(city)) return raw;
+  const cityStop = /站$/.test(city) ? city : `${city}站`;
+  return `${theme} · ${cityStop}`;
+}
+window.formatShowTitle = formatShowTitle;
+window.composeShowDisplayTitle = formatShowTitle;
 
 window.isShowRescheduled = isShowRescheduled;
 

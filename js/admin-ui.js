@@ -453,7 +453,8 @@ function startEditShow(kind, cloudId, fallback) {
           ? 'postponed'
           : (typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(item.status) : 'scheduled')));
   }
-  const editTitle = editableTourTitleOf(item, editKind);
+  const editTitleRaw = editableTourTitleOf(item, editKind);
+  const editTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, editTitleRaw) : editTitleRaw;
   document.getElementById('adm-title').value = editTitle;
   document.getElementById('adm-title').dataset.manualTitle = '0';
   const themeInput = document.getElementById('adm-theme');
