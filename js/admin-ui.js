@@ -1923,3 +1923,136 @@ if (document.readyState === 'loading') {
 } else {
   initAdminConsoleTabs();
 }
+
+// ================= 📋 粘贴开票文案自动识别（预售 / 一开 / 二开 / 三开） =================
+const SALE_ANNOUNCE_PLATFORMS = ['大麦网', '大麦', '猫眼', '秀动', '票星球', '纷玩岛', '摩天轮', '正在现场', '有票', '聚橙', '网易云音乐', '哔哩哔哩'];
+
+function saleAnnounceBaseYear() {
+  const dateEl = document.getElementById('adm-date');
+  const m = String(dateEl ? dateEl.value : '').match(/(20\d{2})/);
+  if (m) return Number(m[1]);
+  return new Date().getFullYear();
+}
+
+function saleAnnouncePad(n) {
+  return String(n).padStart(2, '0');
+}
+
+// 从单段文案中解析出 YYYY-MM-DDTHH:mm
+function saleAnnounceParseTime(seg, baseYear) {
+  let year = null;
+  let month = NaN;
+  let day = NaN;
+  const full = seg.match(/(20\d{2})\s*[-\/年.]\s*(\d{1,2})\s*[-\/月.]\s*(\d{1,2})/);
+  if (full) {
+    year = Number(full[1]); month = Number(full[2]); day = Number(full[3]);
+  } else {
+    const md = seg.match(/(\d{1,2})\s*[月.\/]\s*(\d{1,2})\s*[日号]?/);
+    if (!md) return '';
+    month = Number(md[1]); day = Number(md[2]);
+  }
+  if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return '';
+
+  let hour = NaN;
+  let minute = 0;
+  const tm = seg.match(/(\d{1,2})\s*[:：]\s*(\d{1,2})/);
+  if (tm) {
+    hour = Number(tm[1]);
+    minute = Number(tm[2]);
+    if (minute > 59) minute = 0;
+  } else {
+    const hm = seg.match(/(上午|下午|中午|晚上|早上|凌晨)?\s*(\d{1,2})\s*点\s*(半|\d{1,2}\s*分?)?/);
+    if (hm) {
+      hour = Number(hm[2]);
+      if (hm[1] && /下午|晚上/.test(hm[1]) && hour < 12) hour += 12;
+      if (hm[1] && /中午/.test(hm[1]) && hour < 11) hour += 12;
+      if (hm[3]) minute = /半/.test(hm[3]) ? 30 : (Number(String(hm[3]).replace(/\D/g, '')) || 0);
+    }
+  }
+  if (!(hour >= 0 && hour <= 23)) return '';
+
+  if (!year) {
+    year = baseYear;
+    const probe = new Date(year, month - 1, day, hour, minute);
+    if (probe.getTime() < Date.now() - 45 * 86400000) year += 1;
+  }
+  return `${year}-${saleAnnouncePad(month)}-${saleAnnouncePad(day)}T${saleAnnouncePad(hour)}:${saleAnnouncePad(minute)}`;
+}
+
+function parseSaleAnnouncementText(raw) {
+  const result = { 0: null, 1: null, 2: null, 3: null };
+  const text = String(raw || '').replace(/\r/g, ' ').replace(/\u3000/g, ' ');
+  if (!text.trim()) return result;
+
+  const marks = [];
+  const collect = (slot, source) => {
+    const re = new RegExp(source, 'g');
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (!marks.some(item => item.idx === m.index)) marks.push({ slot, idx: m.index });
+      if (m.index === re.lastIndex) re.lastIndex += 1;
+    }
+  };
+  collect(3, '三开|三次开票|第三轮开票|三轮开票');
+  collect(2, '二开|二次开票|第二轮开票|二轮开票|二次放票');
+  collect(1, '正式开票|首轮开票|第一轮开票|一开|首开|(?<!加)(?<!二)(?<!三)(?<!次)开票');
+  collect(0, '预售开票|预售|预约开票|预约');
+  marks.sort((a, b) => a.idx - b.idx);
+
+  const baseYear = saleAnnounceBaseYear();
+  marks.forEach((mark, i) => {
+    if (result[mark.slot]) return;
+    const end = i + 1 < marks.length ? marks[i + 1].idx : text.length;
+    const primary = text.slice(mark.idx, end);
+    const wide = text.slice(i > 0 ? marks[i - 1].idx : 0, end);
+    const pending = /待官宣|待公布|未官宣|等待官宣|待定/.test(primary);
+    const soldout = /售罄|已售完|已抢完/.test(primary);
+    const time = saleAnnounceParseTime(primary, baseYear)
+      || (!pending && !soldout ? saleAnnounceParseTime(wide, baseYear) : '');
+    const readPlatforms = (seg) => SALE_ANNOUNCE_PLATFORMS.filter(name => seg.includes(name));
+    let platforms = readPlatforms(primary);
+    if (!platforms.length && !pending) platforms = readPlatforms(wide);
+    platforms = platforms.filter((name, idx) => !platforms.some((other, oi) => oi < idx && other.includes(name)));
+    if (!time && !pending && !soldout && !platforms.length) return;
+    result[mark.slot] = {
+      time,
+      status: pending ? 'pending' : (soldout ? 'soldout' : 'upcoming'),
+      platform: platforms.join(' / ')
+    };
+  });
+  return result;
+}
+
+function applySaleAnnouncement() {
+  const input = document.getElementById('adm-sale-parse-input');
+  const hint = document.getElementById('adm-sale-parse-hint');
+  const parsed = parseSaleAnnouncementText(input ? input.value : '');
+  const defs = [
+    { slot: 0, timeId: 'adm-presale-time', statusId: 'adm-presale-status', platId: 'adm-presale-plat', name: '预售' },
+    ...[1, 2, 3].map(slot => ({
+      slot,
+      timeId: `adm-sale-time-${slot}`,
+      statusId: `adm-sale-status-${slot}`,
+      platId: `adm-sale-plat-${slot}`,
+      name: ['一开', '二开', '三开'][slot - 1]
+    }))
+  ];
+  const hits = [];
+  defs.forEach(def => {
+    const data = parsed[def.slot];
+    if (!data) return;
+    const timeEl = document.getElementById(def.timeId);
+    const statusEl = document.getElementById(def.statusId);
+    const platEl = document.getElementById(def.platId);
+    if (timeEl && data.time) timeEl.value = data.time;
+    if (statusEl) statusEl.value = data.status;
+    if (platEl && data.platform) platEl.value = data.platform;
+    hits.push(data.time ? `${def.name} ${data.time.replace('T', ' ')}` : def.name);
+  });
+  if (hint) hint.textContent = hits.length ? `已识别 ${hits.length} 轮：${hits.join(' · ')}` : '未识别到开票信息，请检查文案或手动填写';
+  if (typeof showToast === 'function') {
+    showToast(hits.length ? `✅ 已回填 ${hits.length} 轮开票信息，可手动微调` : '⚠️ 未识别到开票时间与平台，请手动填写');
+  }
+}
+window.parseSaleAnnouncementText = parseSaleAnnouncementText;
+window.applySaleAnnouncement = applySaleAnnouncement;
