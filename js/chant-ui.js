@@ -1167,7 +1167,7 @@ function renderChantPage() {
       ? `🔍 没有找到与「${travelEsc(chantState.searchQuery.trim())}」匹配的应援词，换个关键词试试～`
       : (songs.length
         ? '该难度区间下还没有曲目，去详情页给歌曲打个星级吧～'
-        : '应援词库还是空的：管理员解锁后点「+ 新增应援词」录入第一首吧～')}</div>`;
+        : '应援词库还在整理中，先去看看别的曲目吧～')}</div>`;
 }
 
 function setChantSearchQuery(value) {
@@ -3069,6 +3069,7 @@ function confirmChantAlbumTag(scope) {
 function renderChantEditor(songId) {
   const box = document.getElementById('chant-editor-view');
   if (!box) return;
+  if (!chantIsAdmin()) { box.innerHTML = ''; return; }
   const isEdit = Boolean(songId);
   const song = isEdit ? getChantSong(songId) : null;
   if (isEdit && !song) {
