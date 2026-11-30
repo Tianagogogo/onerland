@@ -16311,6 +16311,26 @@ footer.site-footer {
   text-align: center;
   cursor: pointer;
 }
+/* 「📷 现场相册墙（共 X 张）」缩略图网格 */
+.fp-album-thumbs.fp-album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+  overflow: visible;
+  padding-bottom: 0;
+}
+.fp-album-grid .fp-album-thumb { width: 100%; height: 56px; }
+.fp-album-more {
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 2px;
+  white-space: nowrap;
+}
+.fp-album-more:hover { color: #0f172a; text-decoration: underline; }
 .photo-album-lightbox {
   position: fixed;
   inset: 0;

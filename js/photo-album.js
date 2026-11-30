@@ -62,6 +62,22 @@
     }
   }
 
+  // 短 TTL 缓存：足迹档案里每张卡片都会按日期查一次照片，避免反复全表扫描 IndexedDB
+  const albumReadCache = { at: 0, list: [] };
+  const ALBUM_READ_TTL = 1200;
+  function invalidateAlbumReadCache() {
+    albumReadCache.at = 0;
+    albumReadCache.list = [];
+  }
+  async function albumPhotoPool() {
+    const now = Date.now();
+    if (albumReadCache.list.length && now - albumReadCache.at < ALBUM_READ_TTL) return albumReadCache.list;
+    const list = await allPhotos();
+    albumReadCache.list = list;
+    albumReadCache.at = now;
+    return list;
+  }
+
   async function photosOfShow(showId) {
     const list = await allPhotos();
     return list.filter(p => String(p.showId) === String(showId))
@@ -71,11 +87,13 @@
   async function addPhoto(record) {
     await withStore('readwrite', store => store.put(record));
     photoCountCache = null;
+    invalidateAlbumReadCache();
   }
 
   async function deletePhoto(id) {
     await withStore('readwrite', store => store.delete(id));
     photoCountCache = null;
+    invalidateAlbumReadCache();
   }
 
   async function refreshPhotoTotal() {
@@ -174,6 +192,7 @@
         id: showIdOf(row),
         albumKey: showAlbumKey(row),
         title,
+        venue: String(row.venue || ''),
         date,
         endDate: range ? range.end : '',
         label: `${date || '日期待定'} · ${title}`
@@ -376,61 +395,103 @@
     const btn = document.getElementById('photo-album-import-confirm');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在保存…'; }
     let saved = 0;
+    const savedRecords = [];
     try {
       for (const item of importDraft) {
         if (!item.showId) continue;
         try {
           const full = await compressImage(item.file, FULL_MAX, 0.75);
           const fullUrl = full ? await blobToDataUrl(full) : item.thumbUrl;
-          await addPhoto({
+          const record = {
             id: item.id,
             showId: String(item.showId),
-            date: item.date || '',
+            date: String(item.date || '').slice(0, 10),
             lat: item.lat,
             lng: item.lng,
-            takenAt: item.date || '',
+            takenAt: String(item.date || '').slice(0, 10),
             thumb: item.thumbUrl,
             full: fullUrl,
             createdAt: Date.now()
-          });
+          };
+          await addPhoto(record);
+          savedRecords.push(record);
           saved += 1;
         } catch (e) { /* 单张失败继续 */ }
       }
       await refreshPhotoTotal();
+      // 该日期还没点亮足迹的，入库后立刻写进 AppState.footprints（仅存本机）
+      let created = 0;
+      try { created = autoLightFootprintsForAlbumPhotos(savedRecords); } catch (e) { created = 0; }
       await refreshPhotoAlbumMapIndex();
       closePhotoAlbumImport();
       if (typeof renderFootprintPage === 'function') renderFootprintPage();
       if (typeof renderFootprintMapAndList === 'function') {
         try { renderFootprintMapAndList(); } catch (e) { /* ignore */ }
       }
-      if (typeof showToast === 'function') showToast(`📷 已把 ${saved} 张照片存入本机演出相册`);
+      if (typeof window.preloadFootprintAlbumPhotoMap === 'function') {
+        try { window.preloadFootprintAlbumPhotoMap(window.getUnifiedFootprintList ? window.getUnifiedFootprintList() : AppState.footprints); } catch (e) { /* ignore */ }
+      }
+      if (typeof showToast === 'function') {
+        showToast(created
+          ? `📷 已把 ${saved} 张照片存入本机相册，并点亮 ${created} 场足迹`
+          : `📷 已把 ${saved} 张照片存入本机演出相册`);
+      }
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '确认入库'; }
     }
   }
   window.confirmPhotoAlbumImport = confirmPhotoAlbumImport;
 
-  // 有本地相册照片但还没点亮足迹的场次：自动补亮，保证在观演足迹列表里能显示相册墙
-  let albumAutoLightDone = false;
+  // 有本地相册照片、但该日期还没点亮足迹的场次：自动补亮（按 YYYY-MM-DD 强匹配，可反复调用）
+  function albumFootprintDates() {
+    const set = new Set();
+    (Array.isArray(AppState.footprints) ? AppState.footprints : []).forEach(f => {
+      const d = String(f && f.date || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) set.add(d);
+    });
+    return set;
+  }
+
+  // 照片 → 对应场次：先按 showId / albumKey 精确命中，再按拍摄日期落在演出日期区间内
+  function resolveShowForPhoto(photo, options) {
+    const id = String((photo && photo.showId) || '');
+    if (id) {
+      const byId = (options || []).find(o => String(o.id) === id || String(o.albumKey) === id);
+      if (byId) return byId;
+    }
+    const date = String((photo && (photo.date || photo.takenAt)) || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    return (options || []).find(o => o.date && date >= o.date && date <= (o.endDate || o.date)) || null;
+  }
+
   function autoLightFootprintsForAlbumPhotos(list, options) {
-    if (albumAutoLightDone) return 0;
-    albumAutoLightDone = true;
     if (typeof recordFootprintFromShow !== 'function' || typeof findFootprintIndex !== 'function') return 0;
-    const hasPhoto = new Set((list || []).map(p => String(p.showId || '')));
-    if (!hasPhoto.size) return 0;
+    const photos = Array.isArray(list) ? list : [];
+    if (!photos.length) return 0;
+    const opts = Array.isArray(options) && options.length ? options : listShowOptions();
+    const litDates = albumFootprintDates();
+    const handled = new Set();
     let created = 0;
-    (options || []).forEach(o => {
-      const keys = [String(o.id), String(o.albumKey)];
-      if (!keys.some(k => hasPhoto.has(k))) return;
+    photos.forEach(p => {
+      const date = String((p && (p.date || p.takenAt)) || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      if (litDates.has(date) || handled.has(date)) return;
+      const show = resolveShowForPhoto(p, opts);
+      if (!show || !show.title) return;
       const payload = {
-        showKey: typeof buildShowKey === 'function' ? buildShowKey(o.venue || '', o.title || '') : '',
-        title: o.title || '演出',
-        date: String(o.date || '').slice(0, 10),
-        venue: o.venue || ''
+        showKey: typeof buildShowKey === 'function' ? buildShowKey(show.venue || '', show.title || '') : '',
+        title: show.title,
+        date,
+        venue: show.venue || ''
       };
-      if (findFootprintIndex(payload) >= 0) return;
+      if (findFootprintIndex(payload) >= 0) {
+        litDates.add(date);
+        return;
+      }
       try {
-        recordFootprintFromShow(payload.title, payload.date, payload.venue, 'ONER');
+        recordFootprintFromShow(payload.title, date, payload.venue, 'ONER');
+        litDates.add(date);
+        handled.add(date);
         created += 1;
       } catch (e) { /* 单场失败忽略 */ }
     });
@@ -489,6 +550,12 @@
     } catch (e) { /* ignore */ }
     writePinCoverMap(map);
     refreshPhotoAlbumMapIndex().then(() => {
+      // 地图气泡封面缓存在 footprint-ui，需要一并重算才会立刻换成刚选的照片
+      if (typeof window.preloadFootprintAlbumPhotoMap === 'function') {
+        try {
+          window.preloadFootprintAlbumPhotoMap(window.getUnifiedFootprintList ? window.getUnifiedFootprintList() : AppState.footprints);
+        } catch (e) { /* ignore */ }
+      }
       if (typeof showToast === 'function') showToast('📌 已设为该场地图封面');
     }).catch(() => {});
   }
@@ -507,45 +574,67 @@
   }
 
   async function hydrateFootprintAlbumWallsInner() {
+    // 足迹页卡片优先交给 footprint-ui 的「日期强匹配」实现，避免两套逻辑互相覆盖
+    if (typeof window.hydrateFootprintAlbumWallsByDate === 'function') {
+      const list = (typeof window.getUnifiedFootprintList === 'function')
+        ? window.getUnifiedFootprintList()
+        : (Array.isArray(AppState.footprints) ? AppState.footprints : []);
+      try { await refreshPhotoTotal(); } catch (e) { /* ignore */ }
+      return window.hydrateFootprintAlbumWallsByDate(list);
+    }
     const walls = Array.from(document.querySelectorAll('.fp-album-wall'));
     if (!walls.length) return;
-    const list = await allPhotos();
-    globalPhotoTotal = list.length;
-    // 相册墙用 showKey 标记，照片用云端 id / showKey 标记：两种键都要能对上
-    const options = listShowOptions();
-    const keyAlias = new Map();
-    options.forEach(o => {
-      keyAlias.set(String(o.id), [String(o.id), String(o.albumKey)]);
-      keyAlias.set(String(o.albumKey), [String(o.id), String(o.albumKey)]);
-    });
-    // 有照片但没点亮足迹的场次自动补亮（渲染一次足迹列表）
-    const created = autoLightFootprintsForAlbumPhotos(list, options);
-    if (created && typeof renderFootprintPage === 'function') {
-      setTimeout(() => { try { renderFootprintPage(); } catch (e) { /* ignore */ } }, 0);
-      return;
-    }
-    // 建立 showKey -> { count, thumb } 索引，供足迹地图海报气泡角标与封面使用
-    try { await refreshPhotoAlbumMapIndex(); } catch (e) { window.photoAlbumShowIndex = window.photoAlbumShowIndex || {}; }
-    walls.forEach(wall => {
+    for (const wall of walls) {
       const showKey = String(wall.dataset.albumShow || '');
-      const accept = new Set([showKey, ...(keyAlias.get(showKey) || [])]);
-      const items = list.filter(p => accept.has(String(p.showId)));
+      const date = String(wall.dataset.albumDate || '').slice(0, 10);
+      let items = [];
+      try { items = await getAlbumPhotosByShow(showKey, date); } catch (e) { items = []; }
       if (!items.length) {
         wall.innerHTML = '';
         wall.classList.add('hidden');
-        return;
+        continue;
       }
       wall.classList.remove('hidden');
-      wall.innerHTML = `<div class="fp-album-head"><span>📷 演出回忆相册墙</span><span class="fp-album-count">${items.length} 张 · 仅存本机</span></div>
-        <div class="fp-album-thumbs">
+      wall.innerHTML = `<div class="fp-album-head"><span>📷 现场相册墙（共 ${items.length} 张）</span><span class="fp-album-count">仅存本机</span></div>
+        <div class="fp-album-thumbs fp-album-grid">
           ${items.map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" onclick="openFootprintPhoto('${escapePhotoHtml(p.id)}')">
-            <img src="${p.thumb}" alt="演出照片" loading="lazy" />
+            <img src="${escapePhotoHtml(p.thumb || p.full || '')}" alt="演出现场照片" loading="lazy" />
             <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" onclick="event.stopPropagation(); deleteFootprintPhoto('${escapePhotoHtml(p.id)}')">✕</span>
           </button>`).join('')}
         </div>`;
-    });
+    }
   }
   window.hydrateFootprintAlbumWalls = hydrateFootprintAlbumWalls;
+
+  // ================= 🔗 按 showKey 精确 + 日期强匹配读取某场照片 =================
+  // 供「我的观演足迹档案」卡片与「中国足迹点亮地图」气泡共用：
+  // 1) 先按 showKey（含云端 id / albumKey 别名）精确匹配；
+  // 2) 再按 dateStr 前 10 位 YYYY-MM-DD 与照片拍摄日期模糊匹配；
+  // 3) 两条路径命中的照片按 id 去重后按拍摄时间排序返回。
+  async function getAlbumPhotosByShow(showKey, dateStr) {
+    const key = String(showKey || '').trim();
+    const date = String(dateStr || '').slice(0, 10);
+    if (!key && !date) return [];
+    let pool = [];
+    try { pool = await albumPhotoPool(); } catch (e) { pool = []; }
+    if (!pool.length) return [];
+    const accept = key ? albumAcceptKeysOf(key) : new Set();
+    const seen = new Set();
+    const out = [];
+    const push = p => {
+      if (!p) return;
+      const id = String(p.id || '');
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      out.push(p);
+    };
+    if (key) pool.filter(p => accept.has(String(p.showId))).forEach(push);
+    if (date) {
+      pool.filter(p => String(p.date || p.takenAt || '').slice(0, 10) === date).forEach(push);
+    }
+    return out.sort((a, b) => String(a.takenAt || a.date || '').localeCompare(String(b.takenAt || b.date || '')));
+  }
+  window.getAlbumPhotosByShow = getAlbumPhotosByShow;
 
   function i0(items) {
     const first = (items || []).find(p => p.thumb);
@@ -566,12 +655,12 @@
     return accept;
   }
 
-  // 足迹地图海报气泡点击：直接看这一场的现场回忆相册墙
+  // 足迹地图海报气泡 / 档案相册墙点击：直接看这一场的现场回忆相册墙
   let memoryWallIndex = 0;
-  async function openShowMemoryWall(showKey, label) {
-    const accept = albumAcceptKeysOf(showKey);
-    const list = await allPhotos();
-    const items = list.filter(p => accept.has(String(p.showId)));
+  async function openShowMemoryWall(showKey, label, dateStr) {
+    const date = String(dateStr || '').slice(0, 10);
+    let items = [];
+    try { items = await getAlbumPhotosByShow(showKey, date); } catch (e) { items = []; }
     let box = document.getElementById('photo-album-lightbox');
     if (!box) {
       box = document.createElement('div');
@@ -581,7 +670,7 @@
     }
     if (!items.length) {
       box.innerHTML = `<div class="fp-memory-wall" onclick="event.stopPropagation()">
-        <div class="fp-memory-head"><strong>📷 ${escapePhotoHtml(label || '这场演出')} · 现场回忆相册墙</strong><button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeShowMemoryWall()">关闭</button></div>
+        <div class="fp-memory-head"><strong>📷 ${escapePhotoHtml(label || '这场演出')}${date ? ` · ${escapePhotoHtml(date)}` : ''} · 现场相册墙</strong><button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeShowMemoryWall()">关闭</button></div>
         <p class="fp-memory-empty">这场还没有本地照片，点下面按钮把当天的照片导入进来（纯本机读取，不上传）。</p>
         <div class="fp-memory-tools">
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="event.stopPropagation(); pickPhotoAlbumFiles()">📷 追加导入照片</button>
@@ -592,7 +681,7 @@
       return;
     }
     memoryWallIndex = 0;
-    renderShowMemoryWall(items, label, showKey);
+    renderShowMemoryWall(items, label, showKey, date);
     box.classList.remove('hidden');
   }
   window.openShowMemoryWall = openShowMemoryWall;
@@ -603,12 +692,13 @@
   }
   window.closeShowMemoryWall = closeShowMemoryWall;
 
-  function renderShowMemoryWall(items, label, showKey) {
+  function renderShowMemoryWall(items, label, showKey, dateStr) {
     const box = document.getElementById('photo-album-lightbox');
     if (!box || !items.length) return;
     if (memoryWallIndex < 0) memoryWallIndex = items.length - 1;
     if (memoryWallIndex >= items.length) memoryWallIndex = 0;
     const cur = items[memoryWallIndex];
+    const date = String(dateStr || '').slice(0, 10);
     box.innerHTML = `<div class="fp-memory-wall" onclick="event.stopPropagation()">
       <div class="fp-memory-head">
         <strong>📷 ${escapePhotoHtml(label || cur.showTitle || '现场回忆')}</strong>
@@ -627,14 +717,14 @@
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openTicketWallet()">🎟️ 看这场票根</button>
       </div>
     </div>`;
-    window.__fpMemoryWall = { items, label, showKey };
+    window.__fpMemoryWall = { items, label, showKey, date };
   }
 
   function stepShowMemoryWall(step) {
     const state = window.__fpMemoryWall;
     if (!state || !state.items) return;
     memoryWallIndex += step;
-    renderShowMemoryWall(state.items, state.label, state.showKey);
+    renderShowMemoryWall(state.items, state.label, state.showKey, state.date);
   }
   window.stepShowMemoryWall = stepShowMemoryWall;
 
@@ -642,8 +732,9 @@
     if (typeof confirm === 'function' && !confirm('删除这张照片？仅从本机删除，无法恢复。')) return;
     await deletePhoto(id);
     const state = window.__fpMemoryWall;
-    if (!state || !state.showKey) return;
-    await openShowMemoryWall(state.showKey, state.label);
+    if (!state || (!state.showKey && !state.date)) return;
+    memoryWallIndex = Math.max(0, memoryWallIndex - 1);
+    await openShowMemoryWall(state.showKey, state.label, state.date);
     if (typeof renderFootprintPage === 'function') {
       try { renderFootprintPage(); } catch (e) { /* ignore */ }
     }
@@ -672,6 +763,10 @@
     await deletePhoto(id);
     await refreshPhotoTotal();
     await hydrateFootprintAlbumWalls();
+    try { await refreshPhotoAlbumMapIndex(); } catch (e) { /* ignore */ }
+    if (typeof window.preloadFootprintAlbumPhotoMap === 'function') {
+      try { window.preloadFootprintAlbumPhotoMap(window.getUnifiedFootprintList ? window.getUnifiedFootprintList() : AppState.footprints); } catch (e) { /* ignore */ }
+    }
     if (typeof renderFootprintPage === 'function') {
       // 同步刷新卡片上的照片计数（不打断滚动）
       const cards = document.querySelectorAll('.fp-album-wall');
@@ -688,5 +783,13 @@
   document.addEventListener('DOMContentLoaded', () => {
     refreshPhotoTotal().catch(() => {});
     refreshPhotoAlbumMapIndex().catch(() => {});
+    // 已有本地照片但对应日期还没点亮足迹的：在足迹页可见时补亮一次
+    albumPhotoPool().then(list => {
+      if (!Array.isArray(list) || !list.length) return;
+      const page = document.getElementById('view-footprint-page');
+      if (!page || page.classList.contains('hidden')) return;
+      const created = autoLightFootprintsForAlbumPhotos(list);
+      if (created && typeof renderFootprintPage === 'function') renderFootprintPage();
+    }).catch(() => {});
   });
 })();

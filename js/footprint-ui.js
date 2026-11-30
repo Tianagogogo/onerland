@@ -435,6 +435,9 @@ function buildFootprintRoutePoints(list) {
   const sorted = (list || []).slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
   const points = [];
   sorted.forEach(f => {
+    // 城市未识别的不参与连线，避免航线被拉回地图正中间
+    if (fpIsUnknownCity(f.city)) return;
+    if (typeof getProvinceOfCity === 'function' && !getProvinceOfCity(f.city)) return;
     const xy = citySvgPoint(f.city);
     if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return;
     const city = String(f.city || '').trim();
@@ -474,58 +477,33 @@ function toggleFootprintCityLabels() {
 window.toggleFootprintCityLabels = toggleFootprintCityLabels;
 
 // ================= 🏟️ 场馆地标 → 城市 / 省份映射 =================
-const VENUE_CITY_LANDMARKS = [
+// 字典主体在 store.js（window.VENUE_CITY_LANDMARKS），这里不再重复声明同名全局变量，
+// 只在 store.js 未加载时补一份最小兜底，避免两个脚本重复声明 const 报错。
+const FP_VENUE_LANDMARK_FALLBACK = [
   ['罗蒙环球乐园', '宁波'], ['罗蒙', '宁波'],
-  ['黄龙体育中心', '杭州'], ['黄龙体育馆', '杭州'], ['杭州奥体', '杭州'],
-  ['梅赛德斯', '上海'], ['奔驰文化中心', '上海'], ['梅赛德斯-奔驰文化中心', '上海'],
-  ['上海体育场', '上海'], ['虹口足球场', '上海'], ['东方体育中心', '上海'],
-  ['华熙live', '北京'], ['华熙LIVE', '北京'], ['五棵松', '北京'], ['凯迪拉克中心', '北京'], ['工人体育场', '北京'], ['国家体育馆', '北京'],
-  ['奥体中心', '南京'], ['凤凰山体育公园', '成都'], ['五粮液成都', '成都'],
-  ['西安奥体', '西安'], ['陕西大剧院', '西安'],
-  ['广州体育馆', '广州'], ['宝能国际体育演艺中心', '广州'], ['广州大剧院', '广州'],
-  ['深圳湾体育中心', '深圳'], ['春茧', '深圳'], ['深圳大运中心', '深圳'],
-  ['武汉体育中心', '武汉'], ['光谷国际网球中心', '武汉'],
-  ['长沙贺龙体育场', '长沙'], ['梅溪湖国际文化艺术中心', '长沙'],
-  ['重庆国际博览中心', '重庆'], ['重庆大剧院', '重庆'],
-  ['成都城市音乐厅', '成都'], ['东安湖体育公园', '成都'],
-  ['苏州奥体中心', '苏州'], ['苏州湾大剧院', '苏州'],
-  ['宁波奥体中心', '宁波'], ['宁波文化广场大剧院', '宁波'],
-  ['厦门集美', '厦门'], ['厦门体育中心', '厦门'],
-  ['青岛国信体育馆', '青岛'], ['青岛体育中心', '青岛'],
-  ['济南奥体中心', '济南'],
-  ['合肥滨湖国际会展中心', '合肥'],
-  ['郑州奥体中心', '郑州'],
-  ['昆明拓东体育场', '昆明'],
-  ['沈阳奥体中心', '沈阳'],
-  ['哈尔滨国际会展体育中心', '哈尔滨'],
-  ['天津体育馆', '天津'], ['天津奥体中心', '天津'],
-  ['佛山世纪莲', '佛山'], ['佛山国际体育文化演艺中心', '佛山'],
-  ['东莞篮球中心', '东莞'],
-  ['海口五源河体育场', '海口'],
-  ['南昌国际体育中心', '南昌'],
-  ['福州海峡奥体', '福州'],
-  ['南宁广西体育中心', '南宁'],
-  ['贵阳奥体中心', '贵阳'],
-  ['太原滨河体育中心', '太原'],
-  ['石家庄裕彤体育场', '石家庄'],
-  ['长春五环体育馆', '长春'],
-  ['大连体育中心', '大连'],
-  ['兰州奥体中心', '兰州'],
-  ['无锡太湖国际博览中心', '无锡'],
-  ['常州奥体中心', '常州'],
-  ['温州奥体中心', '温州'],
-  ['珠海大剧院', '珠海'],
-  ['中山纪念堂', '广州']
-];
+  ['黄龙体育中心', '杭州'], ['杭州奥体', '杭州'],
+  ['大草地音乐秀场', '佛山'], ['佛山世纪莲', '佛山'],
+  ['梅赛德斯', '上海'], ['奔驰文化中心', '上海'],
+  ['重庆华熙', '重庆'], ['华熙live', '北京'], ['华熙LIVE', '北京'], ['华熙', '北京'], ['五棵松', '北京']];
 
-function cityFromVenueLandmark(text) {
-  const raw = String(text || '');
-  if (!raw.trim()) return '';
-  const hit = VENUE_CITY_LANDMARKS.find(([kw]) => raw.indexOf(kw) >= 0);
-  return hit ? hit[1] : '';
+if (typeof window.cityFromVenueLandmark !== 'function') {
+  window.cityFromVenueLandmark = function (text) {
+    const raw = String(text || '').toLowerCase();
+    if (!raw.trim()) return '';
+    const list = (Array.isArray(window.VENUE_CITY_LANDMARKS) && window.VENUE_CITY_LANDMARKS.length)
+      ? window.VENUE_CITY_LANDMARKS
+      : FP_VENUE_LANDMARK_FALLBACK;
+    const hit = list.find(([kw]) => raw.indexOf(String(kw).toLowerCase()) >= 0);
+    return hit ? hit[1] : '';
+  };
 }
-window.cityFromVenueLandmark = cityFromVenueLandmark;
-window.VENUE_CITY_LANDMARKS = VENUE_CITY_LANDMARKS;
+
+function fpCityFromLandmark(text) {
+  const fn = window.cityFromVenueLandmark;
+  if (typeof fn !== 'function') return '';
+  try { return fn(text) || ''; } catch (e) { return ''; }
+}
+window.fpCityFromLandmark = fpCityFromLandmark;
 
 // 包一层：先按地标场馆识别，再走原有识别逻辑
 (function patchFootprintCityDetect() {
@@ -534,7 +512,7 @@ window.VENUE_CITY_LANDMARKS = VENUE_CITY_LANDMARKS;
   const originalDetect = typeof window.detectFootprintCity === 'function' ? window.detectFootprintCity : null;
   window.detectFootprintCity = function (payload) {
     const data = payload || {};
-    const byLandmark = cityFromVenueLandmark(`${data.venue || ''} ${data.title || ''}`);
+    const byLandmark = fpCityFromLandmark(`${data.venue || ''} ${data.title || ''}`);
     if (byLandmark) return byLandmark;
     if (originalDetect) {
       try { return originalDetect(data); } catch (e) { /* 回退 */ }
@@ -543,53 +521,130 @@ window.VENUE_CITY_LANDMARKS = VENUE_CITY_LANDMARKS;
   };
   const originalExtract = typeof window.extractCityFromVenue === 'function' ? window.extractCityFromVenue : null;
   window.extractCityFromVenue = function (venue) {
-    const byLandmark = cityFromVenueLandmark(venue);
+    const byLandmark = fpCityFromLandmark(venue);
     if (byLandmark) return byLandmark;
     return originalExtract ? originalExtract(venue) : '';
   };
 })();
 
-// 读取旧数据时自动重算「未知城市」足迹的城市 / 省份归属
+// 读取旧数据时自动重算「未知城市」足迹的城市 / 省份归属，并写回 localStorage
 let footprintCityRepairDone = false;
-function repairUnknownFootprintCities() {
-  const list = Array.isArray(AppState.footprints) ? AppState.footprints.slice() : [];
-  if (!list.length) return 0;
+
+function fpIsUnknownCity(city) {
+  if (typeof window.isUnknownFootprintCity === 'function') return window.isUnknownFootprintCity(city);
+  const name = String(city == null ? '' : city).trim();
+  return !name || /^(未知城市|未知|待定|暂无|undefined|null)$/.test(name);
+}
+window.fpIsUnknownCity = fpIsUnknownCity;
+
+function repairUnknownFootprintCities(options = {}) {
+  const list = Array.isArray(AppState.footprints) ? AppState.footprints : [];
+  if (!list.length) {
+    footprintCityRepairDone = true;
+    return 0;
+  }
   let fixed = 0;
-  list.forEach(f => {
+  const next = list.map(f => {
+    if (!f) return f;
     const current = String(f.city || '').trim();
-    if (current && current !== '未知城市') return;
+    if (current && !fpIsUnknownCity(current)) return f;
     const city = (typeof window.detectFootprintCity === 'function')
       ? window.detectFootprintCity({ city: '', title: f.title, venue: f.venue })
-      : '';
-    if (!city || city === '未知城市') return;
-    f.city = city;
-    try {
-      if (typeof window.upsertFootprintEntry === 'function') {
-        window.upsertFootprintEntry({ ...f, city });
-      } else if (Array.isArray(AppState.footprints)) {
-        const idx = AppState.footprints.findIndex(x => String(x.id) === String(f.id));
-        if (idx >= 0) AppState.footprints[idx] = { ...AppState.footprints[idx], city };
-      }
-      fixed += 1;
-    } catch (e) { /* 单条失败忽略 */ }
+      : fpCityFromLandmark(`${f.venue || ''} ${f.title || ''}`);
+    if (!city || fpIsUnknownCity(city)) return f;
+    fixed += 1;
+    return { ...f, city, cityRepairedAt: new Date().toLocaleString('zh-CN') };
   });
+  if (fixed) {
+    AppState.footprints = next;
+    try {
+      const key = (typeof LOCAL_KEYS !== 'undefined' && LOCAL_KEYS.FOOTPRINTS) || 'onerland_local_footprints_v1';
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch (e) { /* 写回失败不影响页面渲染 */ }
+    if (!options.silent && typeof showToast === 'function') {
+      showToast(`🧭 已自动修正 ${fixed} 条足迹的城市归属`);
+    }
+  }
   footprintCityRepairDone = true;
   return fixed;
 }
 window.repairUnknownFootprintCities = repairUnknownFootprintCities;
 
+// 初始化：进入站点即静默修正历史「未知城市」足迹（写回 localStorage），避免地图中央出现孤立红点
+(function initFootprintCityRepair() {
+  const run = () => {
+    try { repairUnknownFootprintCities({ silent: true }); } catch (e) { /* ignore */ }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
+  else setTimeout(run, 0);
+})();
+
 // ================= 🖼️ 足迹地图：海报卡片气泡 =================
+// 相册照片缓存（由 window.getAlbumPhotosByShow 预载）：showKey / `日期|标题` → { count, thumb, photos }
+window.__fpAlbumPhotoMap = window.__fpAlbumPhotoMap || {};
+
+function footprintPhotoCacheKeys(f) {
+  const keys = [];
+  if (!f) return keys;
+  const showKey = String(f.showKey || '');
+  if (showKey) keys.push(showKey);
+  const date = String(f.date || '').slice(0, 10);
+  const title = String(f.title || '');
+  if (date) keys.push(`${date}|${title}`);
+  return keys;
+}
+window.footprintPhotoCacheKeys = footprintPhotoCacheKeys;
+
 function footprintAlbumInfo(f) {
+  const cache = window.__fpAlbumPhotoMap || {};
+  const keys = footprintPhotoCacheKeys(f);
+  for (let i = 0; i < keys.length; i++) {
+    const hit = cache[keys[i]];
+    if (hit && hit.count) return hit;
+  }
+  // 回退：photo-album 建立的 showId 索引
   const idx = window.photoAlbumShowIndex || {};
-  const keys = [
-    f && f.showKey,
-    f ? `${String(f.date || '').slice(0, 10)}|${f.title || ''}` : '',
-  ].filter(Boolean).map(String);
   for (let i = 0; i < keys.length; i++) {
     if (idx[keys[i]]) return idx[keys[i]];
   }
   return null;
 }
+
+// 预载：按 showKey 精确 + 日期强匹配，一次性把每场照片张数 / 首图写进缓存
+let fpAlbumPreloadToken = 0;
+function fpReadPinCoverMap() {
+  try { return JSON.parse(localStorage.getItem('onerland_fp_pin_cover_v1') || '{}') || {}; } catch (e) { return {}; }
+}
+async function preloadFootprintAlbumPhotoMap(list) {
+  if (typeof window.getAlbumPhotosByShow !== 'function') return window.__fpAlbumPhotoMap || {};
+  const token = ++fpAlbumPreloadToken;
+  const cache = {};
+  const covers = fpReadPinCoverMap();
+  const rows = Array.isArray(list) ? list : [];
+  for (let i = 0; i < rows.length; i++) {
+    const f = rows[i];
+    if (!f) continue;
+    let photos = [];
+    try { photos = await window.getAlbumPhotosByShow(f.showKey, f.date); } catch (e) { photos = []; }
+    if (!photos || !photos.length) continue;
+    const keys = footprintPhotoCacheKeys(f);
+    const coverId = keys.map(k => covers[k]).find(Boolean) || '';
+    const coverPhoto = (coverId && photos.find(p => String(p.id) === String(coverId))) || photos[0];
+    const info = {
+      count: photos.length,
+      thumb: coverPhoto.thumb || coverPhoto.full || '',
+      coverId: coverPhoto.id,
+      photos
+    };
+    keys.forEach(k => { cache[k] = info; });
+  }
+  if (token !== fpAlbumPreloadToken) return window.__fpAlbumPhotoMap || {};
+  window.__fpAlbumPhotoMap = cache;
+  try { refreshFootprintMapPinBadges(); } catch (e) { /* ignore */ }
+  try { hydrateFootprintAlbumWallsByDate(rows); } catch (e) { /* ignore */ }
+  return cache;
+}
+window.preloadFootprintAlbumPhotoMap = preloadFootprintAlbumPhotoMap;
 
 function footprintPosterOf(f) {
   try {
@@ -613,6 +668,11 @@ function footprintPosterOf(f) {
 function buildFootprintMapPins(list) {
   const items = [];
   (list || []).forEach(f => {
+    if (!f) return;
+    // 城市没识别出来的一律不落点：避免全部堆在地图正中间的「未知城市」红点
+    if (typeof fpIsUnknownCity === 'function' && fpIsUnknownCity(f.city)) return;
+    const province = typeof getProvinceOfCity === 'function' ? getProvinceOfCity(f.city) : '';
+    if (!province) return;
     const xy = typeof citySvgPoint === 'function' ? citySvgPoint(f.city) : null;
     if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return;
     items.push({ f, x: xy[0], y: xy[1] });
@@ -628,6 +688,7 @@ function buildFootprintMapPins(list) {
     const dx = ((n % 3) - 1) * 24;
     const dy = -Math.floor(n / 3) * 18;
     const info = footprintAlbumInfo(f);
+    // 封面优先：本地现场照片首图 → 演出海报 → 占位
     const poster = (info && info.thumb) || footprintPosterOf(f);
     const count = info && info.count ? info.count : 0;
     const key = String(f.showKey || `${String(f.date || '').slice(0, 10)}|${f.title || ''}`);
@@ -636,8 +697,8 @@ function buildFootprintMapPins(list) {
     const imgHtml = poster
       ? `<img src="${escapeTicketHtml(poster)}" alt="${escapeTicketHtml(f.title || '演出海报')}" loading="lazy" onerror="this.style.display='none'" />`
       : `<span class="fp-pin-blank">🎤</span>`;
-    return `<foreignObject class="fp-map-pin" data-pin-key="${escapeTicketHtml(key)}" x="${(it.x + dx - W / 2).toFixed(1)}" y="${(it.y + dy - H + 6).toFixed(1)}" width="${W}" height="${H}" style="overflow:visible">
-      <div xmlns="http://www.w3.org/1999/xhtml" class="fp-pin" data-pin-key="${escapeTicketHtml(key)}" onpointerenter="raiseFootprintMapPin(this)" onclick="event.stopPropagation(); openShowMemoryWall('${keyAttr}','${label}')" title="${escapeTicketHtml(`${f.title || ''} · ${String(f.date || '').slice(0, 10)}`)}">
+    return `<foreignObject class="fp-map-pin" data-pin-key="${escapeTicketHtml(key)}" data-pin-date="${escapeTicketHtml(String(f.date || '').slice(0, 10))}" x="${(it.x + dx - W / 2).toFixed(1)}" y="${(it.y + dy - H + 6).toFixed(1)}" width="${W}" height="${H}" style="overflow:visible">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="fp-pin" data-pin-key="${escapeTicketHtml(key)}" onpointerenter="raiseFootprintMapPin(this)" onclick="event.stopPropagation(); openShowMemoryWall('${keyAttr}','${label}','${escapeTicketHtml(String(f.date || '').slice(0, 10))}')" title="${escapeTicketHtml(`${f.title || ''} · ${String(f.date || '').slice(0, 10)}`)}">
         <span class="fp-pin-card">${imgHtml}<span class="fp-pin-badge${count ? '' : ' is-check'}">${count || '✓'}</span></span>
         <span class="fp-pin-tip"></span>
         <span class="fp-pin-date">${escapeTicketHtml(String(f.date || '').slice(0, 10))}</span>
@@ -656,9 +717,12 @@ function raiseFootprintMapPin(el) {
 window.raiseFootprintMapPin = raiseFootprintMapPin;
 
 function refreshFootprintMapPinBadges() {
+  const cache = window.__fpAlbumPhotoMap || {};
   const index = window.photoAlbumShowIndex || {};
   document.querySelectorAll('.fp-map-pin[data-pin-key]').forEach(fo => {
-    const info = index[fo.dataset.pinKey];
+    const key = fo.dataset.pinKey;
+    const date = fo.dataset.pinDate || '';
+    const info = cache[key] || index[key] || (date ? Object.keys(cache).filter(k => k.indexOf(`${date}|`) === 0).map(k => cache[k])[0] : null);
     const badge = fo.querySelector('.fp-pin-badge');
     if (!badge) return;
     const count = info && info.count ? info.count : 0;
@@ -691,13 +755,63 @@ function setFootprintMapPinMode(mode) {
 }
 window.setFootprintMapPinMode = setFootprintMapPinMode;
 
+// 档案卡片下方的「📷 现场相册墙」：按 showKey + YYYY-MM-DD 强匹配 IndexedDB 照片
+let fpAlbumWallToken = 0;
+async function hydrateFootprintAlbumWallsByDate(list) {
+  const walls = Array.from(document.querySelectorAll('.fp-album-wall[data-album-date]'));
+  if (!walls.length) return;
+  const token = ++fpAlbumWallToken;
+  const rows = Array.isArray(list) ? list : [];
+  const rowOfWall = wall => rows.find(f => {
+    const key = String(wall.dataset.albumShow || '');
+    const date = String(wall.dataset.albumDate || '').slice(0, 10);
+    if (!f) return false;
+    const fKey = String(f.showKey || `${String(f.date || '').slice(0, 10)}|${f.title || ''}`);
+    return (key && fKey === key) || (date && String(f.date || '').slice(0, 10) === date && String(f.title || '') === String(wall.dataset.albumTitle || f.title || ''));
+  }) || rows.find(f => String(f.date || '').slice(0, 10) === String(wall.dataset.albumDate || '').slice(0, 10));
+
+  for (const wall of walls) {
+    const showKey = String(wall.dataset.albumShow || '');
+    const date = String(wall.dataset.albumDate || '').slice(0, 10);
+    if (!showKey && !date) continue;
+    let photos = [];
+    try { photos = await window.getAlbumPhotosByShow(showKey, date); } catch (e) { photos = []; }
+    if (token !== fpAlbumWallToken) return;
+    const row = rowOfWall(wall) || {};
+    if (!photos || !photos.length) {
+      wall.innerHTML = '';
+      wall.classList.add('hidden');
+      continue;
+    }
+    const label = String(row.title || wall.dataset.albumTitle || '这场演出');
+    const keyArg = (showKey || `${date}|${label}`).replace(/'/g, '&#39;');
+    const labelArg = label.replace(/'/g, '&#39;');
+    wall.classList.remove('hidden');
+    wall.innerHTML = `<div class="fp-album-head">
+        <span>📷 现场相册墙（共 ${photos.length} 张）</span>
+        <button type="button" class="fp-album-more" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(date)}')">看大图 ›</button>
+      </div>
+      <div class="fp-album-thumbs fp-album-grid">
+        ${photos.map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(date)}')">
+          <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="演出现场照片" loading="lazy" />
+          <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" onclick="event.stopPropagation(); deleteFootprintPhoto('${escapeTicketHtml(p.id)}')">✕</span>
+        </button>`).join('')}
+      </div>`;
+  }
+}
+window.hydrateFootprintAlbumWallsByDate = hydrateFootprintAlbumWallsByDate;
+
 function renderChinaProvinceMap(list) {
   const map = window.CHINA_PROVINCE_MAP;
   if (!map || !map.provinces) return '';
   const stats = getFootprintProvinceStats(list);
   const litProvinces = Object.keys(stats);
   const citySet = new Set();
-  (list || []).forEach(f => { if (f.city) citySet.add(String(f.city)); });
+  (list || []).forEach(f => {
+    if (!f || fpIsUnknownCity(f.city)) return;
+    const province = typeof getProvinceOfCity === 'function' ? getProvinceOfCity(f.city) : '';
+    if (province) citySet.add(String(f.city));
+  });
   const themeC1 = (getComputedStyle(document.documentElement).getPropertyValue('--footprint-theme-solid').trim()) || '#C8102E';
   const rcPair = typeof getFanThemeHexes === 'function' ? getFanThemeHexes() : [themeC1, themeC1];
   const routeGradientEnd = rcPair[1] || themeC1;
@@ -736,6 +850,10 @@ function renderChinaProvinceMap(list) {
   const pinMode = mapMode === 'pin';
   const routeMode = mapMode === 'route';
   const pinLayer = pinMode ? buildFootprintMapPins(list) : '';
+  // 气泡数量 / 城市未识别数量（未识别的绝不落在地图正中间）
+  const pinCount = (list || []).filter(f => f && !fpIsUnknownCity(f.city)
+    && (typeof getProvinceOfCity === 'function' ? getProvinceOfCity(f.city) : '')).length;
+  const unknownCount = (list || []).filter(f => f && fpIsUnknownCity(f.city)).length;
 
   const active = window.__fpActiveProvince || '';
   const activeShows = active && stats[active] ? stats[active].shows : [];
@@ -747,9 +865,9 @@ function renderChinaProvinceMap(list) {
         <h3 class="fp-collapse-title footprint-map-title">🗺️ 中国足迹点亮地图</h3>
         <span class="fp-collapse-actions">
           <span class="fp-map-mode-switch" role="group" aria-label="足迹地图视图切换">
-            <button type="button" class="fp-map-mode-btn ${mapMode === 'province' ? 'is-active' : ''}" onclick="event.stopPropagation(); setFootprintMapPinMode('province')">🗺️ 省份点亮</button>
-            <button type="button" class="fp-map-mode-btn ${mapMode === 'route' ? 'is-active' : ''}" onclick="event.stopPropagation(); setFootprintMapPinMode('route')">✈️ 航线连线</button>
-            <button type="button" class="fp-map-mode-btn ${mapMode === 'pin' ? 'is-active' : ''}" onclick="event.stopPropagation(); setFootprintMapPinMode('pin')">🖼️ 海报气泡</button>
+            <button type="button" class="fp-map-mode-btn ${mapMode === 'province' ? 'is-active' : ''}" aria-pressed="${mapMode === 'province'}" title="只看已点亮的省份高亮" onclick="event.stopPropagation(); setFootprintMapPinMode('province')">🗺️ 省份点亮</button>
+            <button type="button" class="fp-map-mode-btn ${mapMode === 'route' ? 'is-active' : ''}" aria-pressed="${mapMode === 'route'}" title="按演出日期先后连线城市" onclick="event.stopPropagation(); setFootprintMapPinMode('route')">✈️ 航线连线</button>
+            <button type="button" class="fp-map-mode-btn ${mapMode === 'pin' ? 'is-active' : ''}" aria-pressed="${mapMode === 'pin'}" title="每个城市坐标立起现场照片气泡" onclick="event.stopPropagation(); setFootprintMapPinMode('pin')">🖼️ 海报气泡</button>
           </span>
           <span class="fp-collapse-meta footprint-map-stat" style="color:${themeC1}">已点亮 ${litProvinces.length} 省 ${citySet.size} 市</span>
           <span class="fp-collapse-caret footprint-map-caret">${mapOpen ? '▴' : '▾'}</span>
@@ -774,7 +892,11 @@ function renderChinaProvinceMap(list) {
         </svg>
       </div>
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <span class="text-[10px] text-slate-400">✈️ 航线按演出日期先后连接，共 ${routePoints.length} 个城市节点</span>
+        <span class="text-[10px] text-slate-400">${mapMode === 'route'
+          ? `✈️ 航线按演出日期先后连接，共 ${routePoints.length} 个城市节点`
+          : (mapMode === 'pin'
+            ? `🖼️ 每个已点亮城市立一张现场照片气泡，点开即看该场相册（共 ${pinCount} 张气泡）`
+            : `🗺️ 只高亮去过的省份，共 ${litProvinces.length} 省`)}${unknownCount ? ` · ⚠️ ${unknownCount} 场城市未识别（不在地图落点）` : ''}</span>
         <button type="button" class="text-[10px] text-slate-500 underline" onclick="toggleFootprintCityLabels()">${showCityLabels ? '🙈 隐藏城市名' : '👁️ 显示城市名'}</button>
       </div>
       <div class="flex items-center gap-1.5 flex-wrap">
@@ -918,12 +1040,86 @@ function createBuddyAnniversary(id) {
 }
 
 function removeFootprint(id) {
-  AppState.footprints = AppState.footprints.filter(f => f.id !== id);
+  const before = (Array.isArray(AppState.footprints) ? AppState.footprints : []).length;
+  AppState.footprints = (Array.isArray(AppState.footprints) ? AppState.footprints : [])
+    .filter(f => String(f.id) !== String(id));
+  if (AppState.footprints.length === before) {
+    if (typeof toastError === 'function') toastError('这条足迹来自票夹「已观看」，请到票夹里取消已观看后再移除');
+    return;
+  }
   localStorage.setItem(LOCAL_KEYS.FOOTPRINTS, JSON.stringify(AppState.footprints));
   renderFootprintPage();
   renderAnniversaryCard();
   renderUpcomingMiniTimeline();
 }
+
+// ================= 🗂️ 地图 / 档案统一数据源 =================
+function fpNormalizeText(value) {
+  return String(value == null ? '' : value)
+    .toLowerCase()
+    .replace(/[\s·•\-—_/\\()（）【】\[\]「」]/g, '');
+}
+
+// 站内已点亮（票夹里明确标记「已观看」的场次）→ 统一成足迹结构，本地足迹缺失时兜底补进来
+function getStationLitFootprints() {
+  const out = [];
+  let records = [];
+  try {
+    records = typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : [];
+  } catch (e) { records = []; }
+  (records || []).forEach(r => {
+    if (!r || r.watched !== true) return;
+    const date = String(r.showDate || r.show_date || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const title = String(r.showTitle || r.title || '').trim();
+    if (!title) return;
+    const venue = String(r.venue || '');
+    out.push({
+      id: `station-${r.id || `${date}-${title}`}`,
+      title,
+      date,
+      venue,
+      artist: 'ONER',
+      city: (typeof window.detectFootprintCity === 'function'
+        ? window.detectFootprintCity({ city: '', title, venue })
+        : '') || '',
+      showKey: typeof buildShowKey === 'function' ? buildShowKey(venue, title) : '',
+      stationLit: true
+    });
+  });
+  return out;
+}
+window.getStationLitFootprints = getStationLitFootprints;
+
+// 「站内已点亮足迹」+「我的观演足迹档案」（含手动添加的宁波罗蒙环球乐园等）去重合并
+function getUnifiedFootprintList() {
+  const base = (typeof getActiveFootprints === 'function')
+    ? getActiveFootprints()
+    : (Array.isArray(AppState.footprints) ? AppState.footprints.slice() : []);
+  const merged = base.slice();
+  const seen = new Set();
+  const mark = f => {
+    const date = String(f && f.date || '').slice(0, 10);
+    const venue = fpNormalizeText(f && f.venue);
+    const title = fpNormalizeText(f && f.title);
+    if (f && f.showKey) seen.add(`k:${String(f.showKey)}`);
+    if (date && venue) seen.add(`v:${date}|${venue}`);
+    if (date && title) seen.add(`t:${date}|${title}`);
+  };
+  base.forEach(mark);
+  getStationLitFootprints().forEach(f => {
+    const date = String(f.date || '').slice(0, 10);
+    const venue = fpNormalizeText(f.venue);
+    const title = fpNormalizeText(f.title);
+    if ((f.showKey && seen.has(`k:${f.showKey}`))
+      || (date && venue && seen.has(`v:${date}|${venue}`))
+      || (date && title && seen.has(`t:${date}|${title}`))) return;
+    mark(f);
+    merged.push(f);
+  });
+  return merged;
+}
+window.getUnifiedFootprintList = getUnifiedFootprintList;
 
 function renderFootprintMapAndList() {
   try {
@@ -934,7 +1130,9 @@ function renderFootprintMapAndList() {
   } catch (e) { /* 修复失败不影响渲染 */ }
   const box = document.getElementById('footprint-map-box');
   if (!box) return;
-  const list = typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints;
+  const list = typeof getUnifiedFootprintList === 'function'
+    ? getUnifiedFootprintList()
+    : (typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints);
 
   const themeSolid = getComputedStyle(document.documentElement).getPropertyValue('--footprint-theme-solid').trim() || '#C8102E';
 
@@ -963,20 +1161,20 @@ function renderFootprintMapAndList() {
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="查看 / 录入这场演出的纪念票根">🎟️ 票根</button>
-                  <button type="button" onclick="removeFootprint(${f.id})" class="tour-action-btn tour-action-btn--mini">移除</button>
+                  <button type="button" onclick="removeFootprint('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')" class="tour-action-btn tour-action-btn--mini">移除</button>
                 </div>
               </div>
               <div class="fp-buddy-row">
                 <span class="shrink-0">🤝 同行搭子</span>
                 ${f.buddyName ? `<span class="fp-buddy-tag">${escapeTicketHtml(f.buddyName)}</span>` : ''}
                 <input type="text" maxlength="20" value="${escapeTicketHtml(f.buddyName || '')}"
-                  placeholder="选填，仅存本机" onchange="saveFootprintBuddy(${f.id}, this.value)" />
+                  placeholder="选填，仅存本机" onchange="saveFootprintBuddy('${escapeTicketHtml(String(f.id == null ? '' : f.id))}', this.value)" />
                 ${getBuddyNicknameSuggestions().filter(n => n !== f.buddyName).slice(0, 3).map(n =>
-                  `<button type="button" class="fp-buddy-chip" onclick="saveFootprintBuddy(${f.id}, '${escapeTicketHtml(n).replace(/'/g, "&#39;")}')">${escapeTicketHtml(n)}</button>`
+                  `<button type="button" class="fp-buddy-chip" onclick="saveFootprintBuddy('${escapeTicketHtml(String(f.id == null ? '' : f.id))}', '${escapeTicketHtml(n).replace(/'/g, "&#39;")}')">${escapeTicketHtml(n)}</button>`
                 ).join('')}
-                ${f.buddyName ? `<button type="button" class="tour-action-btn tour-action-btn--mini shrink-0" title="写入自定义纪念日（同名同日自动覆盖）" onclick="createBuddyAnniversary(${f.id})">🎂 生成搭子纪念日</button>` : ''}
+                ${f.buddyName ? `<button type="button" class="tour-action-btn tour-action-btn--mini shrink-0" title="写入自定义纪念日（同名同日自动覆盖）" onclick="createBuddyAnniversary('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')">🎂 生成搭子纪念日</button>` : ''}
               </div>
-              <div class="fp-album-wall hidden" data-album-show="${escapeTicketHtml(f.showKey || `${f.date || ''}|${f.title || ''}`)}"></div>
+              <div class="fp-album-wall hidden" data-album-show="${escapeTicketHtml(f.showKey || `${f.date || ''}|${f.title || ''}`)}" data-album-date="${escapeTicketHtml(String(f.date || '').slice(0, 10))}" data-album-title="${escapeTicketHtml(f.title || '')}"></div>
               ${(f.seatArea || scoreEntries.length || f.experienceNote) ? `
                 <details class="text-[11px] text-slate-600">
                   <summary class="cursor-pointer text-slate-500 select-none">🏟️ 场馆体验归档（${f.seatArea ? f.seatArea + ' · ' : ''}${scoreEntries.length} 项维度${f.experienceNote ? ' · 含体验记录' : ''}）</summary>
@@ -1008,13 +1206,15 @@ function renderFootprintMapAndList() {
       </div>
     </div>
   `;
-  // 地图气泡：先从 IndexedDB 拉本地照片索引，封面优先用现场照片
+  // 地图气泡 + 档案相册墙：按 showKey 精确 + 日期强匹配读取 IndexedDB 照片（异步，不阻塞列表渲染）
+  if (typeof preloadFootprintAlbumPhotoMap === 'function') {
+    setTimeout(() => { try { preloadFootprintAlbumPhotoMap(list); } catch (e) { /* ignore */ } }, 0);
+  }
   if (typeof refreshPhotoAlbumMapIndex === 'function') {
     setTimeout(() => { try { refreshPhotoAlbumMapIndex(); } catch (e) { /* ignore */ } }, 0);
   }
-  // 相册墙：IndexedDB 异步读取后再填充（不阻塞列表渲染）
-  if (typeof hydrateFootprintAlbumWalls === 'function') {
-    setTimeout(() => { try { hydrateFootprintAlbumWalls(); } catch (e) { /* ignore */ } }, 0);
+  if (typeof hydrateFootprintAlbumWallsByDate === 'function') {
+    setTimeout(() => { try { hydrateFootprintAlbumWallsByDate(list); } catch (e) { /* ignore */ } }, 0);
   }
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v414';
+const CACHE_NAME = 'onerland-pwa-v415';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -12,6 +12,8 @@ const STATIC_ASSETS = [
   './js/shows-ui.js',
   './js/parser.js',
   './js/footprint-ui.js',
+  './js/photo-album.js',
+  './js/ticket-wallet.js',
   './js/admin-ui.js',
   './js/auth-ui.js',
   './js/travel-helper.js',
