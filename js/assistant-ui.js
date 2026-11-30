@@ -263,15 +263,27 @@
     return score;
   }
 
+  function recordHasContent(record) {
+    if (!record) return false;
+    return Boolean(String(record.title || '').trim() || String(record.text || '').trim());
+  }
+
+  function pickTopResults(scored) {
+    const list = (scored || []).filter(item => item && item.score > 0 && recordHasContent(item.record));
+    if (!list.length) return [];
+    const sorted = list.slice().sort((a, b) => b.score - a.score);
+    const best = sorted[0];
+    const exact = sorted.length > 1 && sorted[1].score < best.score && best.score >= 5;
+    return sorted.slice(0, exact ? 1 : 2).map(item => item.record);
+  }
+
   async function searchRecords(query) {
     await Promise.all([ensureChantSongs(), ensureMediaRecords()]);
     const tokens = tokenize(query);
-    return [...guideRecords(), ...showRecords(), ...songRecords(), ...dailyRecords(), ...brandRecords()]
-      .map(record => ({ record, score: scoreRecord(record, query, tokens) }))
-      .filter(item => item.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3)
-      .map(item => item.record);
+    return pickTopResults(
+      [...guideRecords(), ...showRecords(), ...songRecords(), ...dailyRecords(), ...brandRecords()]
+        .map(record => ({ record, score: scoreRecord(record, query, tokens) }))
+    );
   }
 
   const TICKET_WORDS = ['票价', '多少钱', '档位', '开票', '抢票', '开售', '门票', '演出', '场次', '巡演', '演唱会', '什么时候卖', '什么时候开售'];
@@ -448,22 +460,22 @@
 
   function renderResults(results) {
     lastResults.length = 0;
-    if (!results.length) {
+    const list = (Array.isArray(results) ? results : []).filter(recordHasContent).slice(0, 2);
+    if (!list.length) {
       appendMessage('bot', `<div class="assistant-fallback">暂未检索到相关记录，你可以试试输入歌名、城市名，或点击右上角「? 指南」查看完整说明~</div>`);
       return;
     }
-    results.forEach(record => lastResults.push(record));
-    appendMessage('bot', results.map(cardHtml).join(''));
+    list.forEach(record => lastResults.push(record));
+    const row = appendMessage('bot', `<div class="assistant-cards">${list.map(cardHtml).join('')}</div>`);
+    const box = $('assistant-messages');
+    if (box && row) box.scrollTop = Math.max(0, row.offsetTop - box.offsetTop - 8);
   }
 
   function songSearchRecords(query) {
     const tokens = tokenize(query);
-    return songRecords()
-      .map(record => ({ record, score: scoreRecord(record, query, tokens) }))
-      .filter(item => item.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3)
-      .map(item => item.record);
+    return pickTopResults(
+      songRecords().map(record => ({ record, score: scoreRecord(record, query, tokens) }))
+    );
   }
 
   async function runCommand(type, command) {

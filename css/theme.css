@@ -12492,12 +12492,25 @@ body.feature-modal-open { overflow: hidden; }
   flex: 1;
   min-height: 0;
   padding: 12px;
+  padding-top: 8px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 .assistant-msg { display: flex; }
+.assistant-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  align-items: stretch;
+}
+.assistant-cards > .assistant-card {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
 .assistant-msg--user { justify-content: flex-end; }
 .assistant-bubble,
 .assistant-welcome,
@@ -12529,8 +12542,9 @@ body.feature-modal-open { overflow: hidden; }
 .assistant-card-title { font-weight: 800; color: #1e293b; }
 .assistant-card-text { margin-top: 4px; color: #475569; }
 .assistant-card-meta { margin-top: 5px; font-size: 10.5px; color: #94a3b8; }
+.assistant-card:empty { display: none; }
 .assistant-card-action {
-  margin-top: 8px;
+  margin: 8px auto 0;
   padding: 5px 10px;
   border: 1px solid rgba(148, 163, 184, 0.5);
   border-radius: 999px;
@@ -12539,6 +12553,10 @@ body.feature-modal-open { overflow: hidden; }
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .assistant-fallback { color: #64748b; font-size: 12px; line-height: 1.6; }
 .assistant-quick {
