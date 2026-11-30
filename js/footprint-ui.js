@@ -223,7 +223,9 @@ function syncFootprintVisualTheme() {
 function renderLocalFanPrefBox() {
   const box = document.getElementById('local-fan-pref-box');
   if (!box) return;
-  const { biasType, biasMembers, autoFilterShows } = AppState.fanPref;
+  const { biasType, autoFilterShows } = AppState.fanPref;
+  // 防御：历史数据里 biasMembers 可能缺失或非数组，统一兜底，避免整个面板渲染中断
+  const biasMembers = Array.isArray(AppState.fanPref.biasMembers) ? AppState.fanPref.biasMembers : [];
 
   // 唯粉模式仅显示三人，其他模式显示全员
   const allMembers = ['ONER', '岳岳', '木子洋', '灵超'];
@@ -290,6 +292,7 @@ function renderLocalFanPrefBox() {
 function updateFanPref(key, val) {
   const patch = { [key]: val };
   if (key === 'biasType') {
+    if (!Array.isArray(AppState.fanPref.biasMembers)) AppState.fanPref.biasMembers = [];
     // 逻辑联动：切换模式时修正成员选择
     if (val === 'solo') {
       if (AppState.fanPref.biasMembers.includes('ONER') || AppState.fanPref.biasMembers.length === 0) {
@@ -308,20 +311,41 @@ function updateFanPref(key, val) {
   }
   saveFanPrefState(patch);
   renderFootprintPage();
+  if (key === 'biasType' && patch.biasMembers) {
+    const label = val === 'solo' ? '唯粉模式' : (val === 'cp' ? 'CP / 双人偏好' : '团粉 / 家族粉');
+    if (typeof showToast === 'function') {
+      showToast(`已切换为${label}，关注成员：${patch.biasMembers.join(' & ')}`);
+    }
+  }
 }
 
 function toggleBiasMember(member) {
-  let nextMembers = [...AppState.fanPref.biasMembers];
+  const biasType = AppState.fanPref.biasType || 'group';
+  let nextMembers = Array.isArray(AppState.fanPref.biasMembers)
+    ? [...AppState.fanPref.biasMembers]
+    : [];
   const idx = nextMembers.indexOf(member);
+  const notify = message => {
+    if (typeof showToast === 'function') showToast(message);
+  };
 
   if (idx >= 0) {
-    if (AppState.fanPref.biasType !== 'group' && nextMembers.length <= 1) return;
+    // 至少保留一位成员，避免「一个都没选中」看起来像点不动
+    if (nextMembers.length <= 1) {
+      notify('至少保留一位关注成员，可先点其它成员再换');
+      renderFootprintPage();
+      return;
+    }
     nextMembers.splice(idx, 1);
   } else {
-    if (AppState.fanPref.biasType === 'solo') {
+    if (biasType === 'solo') {
       nextMembers = [member];
-    } else if (AppState.fanPref.biasType === 'cp') {
-      if (member === 'ONER') return; // CP 只使用两位成员的官方应援色
+    } else if (biasType === 'cp') {
+      if (member === 'ONER') {
+        notify('CP / 双人偏好请选择两位成员（ONER 为团队身份）');
+        renderFootprintPage();
+        return;
+      }
       nextMembers = nextMembers.filter(m => m !== 'ONER');
       if (nextMembers.length >= 2) nextMembers.shift();
       nextMembers.push(member);
@@ -330,8 +354,11 @@ function toggleBiasMember(member) {
     }
   }
 
+  if (!nextMembers.length) nextMembers = ['ONER'];
   saveFanPrefState({ biasMembers: nextMembers });
   renderFootprintPage();
+  const label = biasType === 'solo' ? '唯粉模式' : (biasType === 'cp' ? 'CP / 双人偏好' : '团粉 / 家族粉');
+  notify(`已更新关注成员：${nextMembers.join(' & ')}（${label}）`);
 }
 
 // 暴露函数到全局，确保 HTML onclick 能触发
