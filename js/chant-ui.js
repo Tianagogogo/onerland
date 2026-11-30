@@ -114,32 +114,41 @@ function chantMemberTypeFor(alias) {
   return hit ? hit.type : '';
 }
 
+// 粉丝群体标注（万能人）：只作为行首前缀标签，绝不从正文里模糊匹配
+const CHANT_FANDOM_NAMES = ['万能人', '万能人们'];
+
 // 拆解演唱者标注（支持 木子洋/灵超、岳岳/木子洋/灵超 及 、 & + 分隔）
 function chantSplitSingerNames(label) {
   const raw = String(label || '').trim();
   if (!raw) return [];
   return raw.split(/\s*[/／、&＋+]\s*/).map(part => {
     const name = part.replace(/^ONER\s*[·・\-]?\s*/i, '').trim() || part.trim();
-    const type = /^(合|全员|ONER)$/i.test(name) ? 'group' : (chantMemberTypeFor(name) || 'group');
+    let type;
+    if (/^(合|全员|ONER)$/i.test(name)) type = 'group';
+    else if (CHANT_FANDOM_NAMES.includes(name)) type = 'fandom';
+    else type = chantMemberTypeFor(name) || 'group';
     return { name, type };
   }).filter(p => p.name);
 }
 
-// 识别行首的演唱者段落标识：岳岳: / ONER 岳岳: / 木子洋: / 灵超鹅: / 合:
+// 识别行首的演唱者段落标识：岳岳: / ONER 岳岳: / 木子洋: / 灵超鹅: / 合: / 灵超/万能人:
+// 严格只在「行首 → 第一个冒号」的前缀内匹配，前缀长度 ≤ 12，且只允许合法角色名与分隔符
 function chantExtractSingerHeader(raw) {
-  const text = String(raw == null ? '' : raw);
+  const text = String(raw == null ? '' : raw).replace(/^[\s\u3000\u00a0]+/, '');
   if (!text) return null;
-  const one = '(?:ONER\\s*[·・\\-]?\\s*)?(?:岳明辉|岳岳|PINKRAY|木子洋|KWIN|李振洋|灵超鹅|灵超|D-I-D-I|DIDI|李英超|合|全员|ONER)';
-  const re = new RegExp(`^(${one}(?:\\s*[/／、&＋+]\\s*${one})*)\\s*[:：]\\s*`, 'i');
+  const one = '(?:ONER\\s*[·・\\-]?\\s*)?(?:岳明辉|岳岳|PINKRAY|木子洋|KWIN|李振洋|灵超鹅|灵超|D-I-D-I|DIDI|李英超|万能人|合|全员|ONER)';
+  const re = new RegExp(`^(${one}(?:\\s*[/／、&＋+]\\s*${one})*)\\s*[:：]`, 'i');
   const m = re.exec(text);
   if (!m) return null;
   const label = m[1].replace(/\s+/g, ' ').trim();
+  if (!label || label.length > 12) return null;
   const parts = chantSplitSingerNames(label);
+  if (!parts.length || parts.length > 4) return null;
   let type = parts.length > 1 ? 'multi' : 'group';
   if (parts.length === 1 && !/^(合|全员|ONER)$/i.test(parts[0].name)) {
     type = parts[0].type || 'group';
   }
-  return { label, type, parts, rest: text.slice(m[0].length) };
+  return { label, type, parts, rest: text.slice(m[0].length).replace(/^[\s\u3000\u00a0]+/, '') };
 }
 
 // 把一段文字按成员人名拆成带 type 的片段（人名优先于团红）
@@ -1016,6 +1025,7 @@ function chantSongCardHtml(song) {
         <span class="chant-song-main">
           <span class="chant-song-title">${travelEsc(song.title)}</span>
           <span class="chant-song-meta">${chantAlbumMetaHtml(song)}</span>
+          ${chantSongPartTagsHtml(song)}
           <span class="chant-song-sub">🎯 ${chantCount} 处跟喊点${song.video ? ' · 🎬 官方应援视频' : ''}</span>
           <span class="chant-song-rating ${stats ? 'is-rated' : ''}">${stats
             ? `全站难度 ★ ${stats.avg.toFixed(1)}（${stats.count}人评）`
@@ -1333,7 +1343,32 @@ function chantSegmentsHtml(segments, wholeLine) {
 function chantSingerClass(type) {
   const raw = String(type || '');
   if (!raw || raw === 'group') return 'is-group';
+  if (raw === 'fandom') return 'is-fandom';
   return `is-${raw.replace('member_', '')}`;
+}
+
+// 顶部角色标签：从每行行首前缀自动汇总（单人 / 组合 / 万能人），去重后按出现顺序展示
+function chantSongPartTags(song) {
+  const out = [];
+  const seen = new Set();
+  (song && Array.isArray(song.lines) ? song.lines : []).forEach(line => {
+    const parts = (line && Array.isArray(line.singerParts) && line.singerParts.length)
+      ? line.singerParts
+      : chantSplitSingerNames(line && line.singer ? line.singer : '');
+    parts.forEach(part => {
+      const name = String(part && part.name || '').trim();
+      if (!name || seen.has(name)) return;
+      seen.add(name);
+      out.push({ name, type: String(part.type || 'group') });
+    });
+  });
+  return out;
+}
+
+function chantSongPartTagsHtml(song) {
+  const parts = chantSongPartTags(song);
+  if (!parts.length) return '';
+  return `<div class="chant-part-tags">${parts.map(part => `<span class="chant-part-tag ${chantSingerClass(part.type)}">${travelEsc(part.name)}</span>`).join('')}</div>`;
 }
 
 function chantSingerTagHtml(line) {
@@ -1367,8 +1402,9 @@ function chantPartsBadgeHtml(text) {
   const parts = [];
   for (const piece of pieces) {
     const label = piece.trim();
-    // 仅具体成员名可成为人物胶囊；团名 ONER / 合 / 全员不算人物分 part
+    // 仅具体成员名或万能人可成为胶囊；团名 ONER / 合 / 全员不算人物分 part
     if (/^(合|全员|ONER|ONER\s*[·・\-].*)$/i.test(label) || /ONER/i.test(label)) return '';
+    if (CHANT_FANDOM_NAMES.includes(label)) { parts.push({ name: label, type: 'fandom' }); continue; }
     const type = chantMemberTypeFor(label);
     if (!type || !/^member_(yueyue|muziyang|lingchao)$/.test(type)) return '';
     parts.push({ name: label, type });
@@ -2158,6 +2194,7 @@ function renderChantDetail(song) {
       </div>` : ''}
       <h3 class="chant-detail-title">${travelEsc(song.title)}</h3>
       <p class="chant-detail-meta">${chantAlbumMetaHtml(song)}</p>
+      ${chantSongPartTagsHtml(song)}
       <div class="chant-detail-link-row">
         ${video ? `<a id="chant-detail-video-link" class="chant-video-link" href="${travelEsc(video)}" target="_blank" rel="noopener noreferrer">🎬 官方应援视频 ↗</a>` : ''}
         <button type="button" class="chant-practice-entry-btn" id="chant-practice-entry" aria-expanded="false" onclick="toggleChantPracticeBar()">🎧 跟随音乐练习</button>
