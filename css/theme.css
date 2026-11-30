@@ -1740,6 +1740,27 @@ body.travel-modal-open { overflow: hidden; }
   cursor: pointer;
 }
 .travel-close:hover { color: #0f172a; border-color: #94a3b8; }
+/* 📣 应援宝典弹窗头部：标题 / 手持弹幕 / 关闭 单行居中，不换行 */
+.chant-dict-head { align-items: center !important; flex-wrap: nowrap; gap: 8px; }
+.chant-dict-head .travel-title-wrap { flex: 1 1 auto; min-width: 0; }
+.chant-dict-head .travel-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chant-led-head-btn {
+  flex: 0 0 auto; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+  padding: 7px 12px; border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.62);
+  background: linear-gradient(145deg, #ffffff, #e6ecf3);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.95), inset -1px -1px 0 rgba(148, 163, 184, 0.28), 0 2px 5px rgba(100, 116, 139, 0.16);
+  color: #334155; font-size: 11px; font-weight: 700; cursor: pointer;
+  transition: transform .14s ease, box-shadow .14s ease;
+}
+.chant-led-head-btn:hover { transform: translateY(-1px); box-shadow: inset 1px 1px 0 #fff, 0 4px 9px rgba(100, 116, 139, 0.24); }
+.chant-led-head-btn:active { transform: translateY(1px); box-shadow: inset 2px 2px 4px rgba(148, 163, 184, 0.42), inset -1px -1px 0 #fff; }
+@media (max-width: 639.98px) {
+  .chant-dict-head { padding: 12px 12px 9px; gap: 6px; }
+  .chant-led-head-btn { padding: 6px 8px; font-size: 10px; }
+  .chant-dict-head .travel-title { font-size: 14px; }
+}
 .travel-controls {
   display: grid;
   grid-template-columns: 1.4fr 1fr 1fr;

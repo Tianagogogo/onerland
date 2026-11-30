@@ -4128,11 +4128,12 @@ function ensureChantModal() {
   modal.className = 'travel-modal chant-dict-modal hidden';
   modal.innerHTML = `
     <div class="travel-shell chant-dict-shell" role="dialog" aria-modal="true" aria-label="应援宝典">
-      <div class="travel-head">
+      <div class="travel-head chant-dict-head">
         <div class="travel-title-wrap">
           <div class="travel-title">📣 应援宝典</div>
           <div class="travel-sub">进场前速查 · 应援口令与跟喊节奏</div>
         </div>
+        <button type="button" class="chant-led-head-btn" onclick="openLedBannerFromChantDict()" title="全屏横屏手持弹幕灯牌">📱 手持弹幕</button>
         <button type="button" class="travel-close" data-chant-close aria-label="关闭">✕</button>
       </div>
       <div class="travel-body chant-dict-body" id="chant-modal-body"></div>
@@ -4184,6 +4185,16 @@ function closeChantDictModal() {
   if (modal) modal.classList.add('hidden');
   document.body.classList.remove('travel-modal-open');
 }
+
+// 📱 应援宝典标题栏的手持弹幕入口：先收起弹窗（它锁了 body 滚动），再复用现有全屏灯牌
+function openLedBannerFromChantDict() {
+  try { closeChantDictModal(); } catch (e) { /* ignore */ }
+  if (typeof openLedBanner === 'function') { openLedBanner(); return; }
+  const fn = window.openLedBanner;
+  if (typeof fn === 'function') fn();
+  else if (typeof showToast === 'function') showToast('当前浏览器暂不支持手持弹幕');
+}
+window.openLedBannerFromChantDict = openLedBannerFromChantDict;
 
 window.renderChantPage = renderChantPage;
 window.setChantFilter = setChantFilter;
