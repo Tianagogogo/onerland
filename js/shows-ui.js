@@ -2881,7 +2881,7 @@ function renderTourCards() {
 
     // 多轮开票：永久展示预售 / 一开 / 二开 / 三开全量状态，当前最近未开始轮次高亮倒计时
     const allSaleRounds = Array.isArray(st.allRounds) ? st.allRounds : [];
-    const saleRoundRowsHtml = allSaleRounds.map(r => {
+    const saleRoundRowList = allSaleRounds.map(r => {
       const view = getSaleRoundView(r, st.nextRound, now);
       const whenText = r.sale_time ? String(r.sale_time) : '时间待官宣';
       const platformText = String(r.platform || '大麦');
@@ -2899,12 +2899,22 @@ function renderTourCards() {
             ${view.active ? `<span class="countdown-badge countdown-value sale-round-countdown font-mono font-bold" data-time="${attrEsc(r.sale_time)}"></span>` : ''}
           </div>
         </div>`;
-    }).join('');
+    });
     const saleRoundsFooter = st.status === SHOW_STATUS.ONGOING
       ? `<div class="sale-round-footer">🎤 正在开演 · Live 进行中</div>`
       : st.status === SHOW_STATUS.WAITING_SHOW
         ? `<div class="sale-round-footer">🎫 已开票 · 距开演还有 <strong class="countdown-value font-mono">${daysToShow === null ? '待定' : daysToShow}</strong> 天</div>`
         : '';
+    let saleRoundRowsHtml = saleRoundRowList.join('');
+    if (saleRoundRowList.length > 1) {
+      const activeIdx = allSaleRounds.findIndex(r => getSaleRoundView(r, st.nextRound, now).active);
+      const primaryIdx = activeIdx >= 0 ? activeIdx : 0;
+      const rows = saleRoundRowList.map((html, i) => ({ html, i, active: i === primaryIdx }));
+      const total = saleRoundRowList.length;
+      saleRoundRowsHtml = rows.filter(row => row.active).map(row => row.html).join('')
+        + `<div class="sale-rounds-more">${rows.filter(row => !row.active).map(row => row.html).join('')}</div>`
+        + `<button type="button" class="sale-rounds-toggle" aria-expanded="false" data-total="${total}" onclick="event.stopPropagation(); toggleSaleRoundsPanel(this)">展开全部 ${total} 轮 ▾</button>`;
+    }
     const saleRoundsPanelHtml = allSaleRounds.length
       ? `<div class="countdown-glass sale-rounds-panel p-2 space-y-1">${saleRoundRowsHtml}${saleRoundsFooter}</div>`
       : '';
@@ -3120,6 +3130,26 @@ function showDateLabel(item, fallback) {
     }
   } catch (e) { /* ignore */ }
   return String(fallback == null ? '' : fallback);
+}
+
+// 档案卡片开票明细：展开 / 收起其余轮次
+function toggleArchiveSaleRounds(btn) {
+  const box = btn && btn.closest ? btn.closest('.archive-sale-rounds') : null;
+  if (!box) return;
+  const open = box.classList.toggle('is-open');
+  btn.setAttribute('aria-expanded', String(open));
+  const total = btn.dataset.total || '';
+  btn.textContent = open ? '收起 ▴' : `展开全部 ${total} 条 ▾`;
+}
+
+// 近期卡片开票明细：展开 / 收起其余轮次
+function toggleSaleRoundsPanel(btn) {
+  const panel = btn && btn.closest ? btn.closest('.sale-rounds-panel') : null;
+  if (!panel) return;
+  const open = panel.classList.toggle('is-open');
+  btn.setAttribute('aria-expanded', String(open));
+  const total = btn.dataset.total || '';
+  btn.textContent = open ? '收起 ▴' : `展开全部 ${total} 轮 ▾`;
 }
 
 function updateCountdowns() {
@@ -3448,33 +3478,66 @@ function renderArchiveTimelineBody(box) {
     const archiveCanEdit = canEditContent();
     const archiveEditTopHtml = archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn card-head-edit--desktop">✏️ 编辑</button>` : '';
     const archiveMetaRowHtml = archiveShowtimePillHtml ? `<div class="showtime-meta-row">${archiveShowtimePillHtml}</div>` : '';
-    // 多轮开票明细：未开始轮次高亮并实时倒计时，已过 / 已开票轮次用轻量银灰小标签留档
+    // 多轮开票明细：保留真实轮次名（两场连开同为预售时都显示「预售」+场次标签），默认只显示最优先的 1~2 条
     const archiveRoundsRaw = Array.isArray(item.rounds) ? item.rounds.filter(Boolean) : [];
-    const archiveRoundList = archiveRoundsRaw.map((round, i) => ({
-      ...round,
-      index: i,
-      ts: parseLocalTime(round.sale_time),
-      status: normalizeSaleRoundStatus(round.status),
-      displayName: saleRoundDisplayName(round, i)
-    }));
+    const archiveRoundList = archiveRoundsRaw.map((round, i) => {
+      const rawPlatform = String(round.platform || '').trim();
+      const tagMatch = rawPlatform.match(/^(.*?)(?:\\s*·\\s*)?(第\\s*\\d\\s*场\\s*\\d{2}-\\d{2})\\s*$/);
+      return {
+        ...round,
+        index: i,
+        ts: parseLocalTime(round.sale_time),
+        status: normalizeSaleRoundStatus(round.status),
+        roundLabel: saleRoundDisplayName(round, i),
+        platformText: tagMatch ? tagMatch[1].trim() : rawPlatform.replace(/\\s*·\\s*第\\s*\\d\\s*场.*$/, '').trim(),
+        showTag: tagMatch ? tagMatch[2] : String(round.show_tag || round.showTag || '').trim()
+      };
+    });
     const archiveNextRound = archiveRoundList
       .filter(r => !isNaN(r.ts) && r.ts > Date.now() && r.status !== 'soldout' && r.status !== 'pending')
       .sort((a, b) => a.ts - b.ts)[0] || null;
-    const archiveSaleRoundsHtml = archiveRoundList.length
-      ? `<div class="archive-sale-rounds">${archiveRoundList.map(r => {
-          const view = getSaleRoundView(r, archiveNextRound, Date.now());
-          const whenText = r.sale_time ? String(r.sale_time).slice(0, 16).replace('T', ' ') : '时间待官宣';
-          const platformText = String(r.platform || '').replace(/\s*·\s*第\d场.*$/, '').trim();
-          return `<div class="archive-sale-round is-${view.tone}${view.active ? ' is-active' : ''}">
-            <span class="archive-sale-name">${attrEsc(r.displayName)}</span>
-            <span class="archive-sale-time">${attrEsc(whenText)}</span>
-            ${platformText ? `<span class="archive-sale-plat">${attrEsc(platformText)}</span>` : ''}
-            ${view.active
-              ? `<span class="countdown-badge archive-sale-countdown font-mono" data-time="${attrEsc(r.sale_time)}"></span>`
-              : `<span class="archive-sale-status">${view.label}</span>`}
-          </div>`;
-        }).join('')}</div>`
-      : '';
+    const archiveRoundRows = archiveRoundList.map(r => {
+      const view = getSaleRoundView(r, archiveNextRound, Date.now());
+      const whenText = r.sale_time ? String(r.sale_time).slice(0, 16).replace('T', ' ') : '时间待官宣';
+      return `<div class="archive-sale-round is-${view.tone}${view.active ? ' is-active' : ''}">
+        <span class="archive-sale-name">${attrEsc(r.roundLabel)}</span>
+        ${r.showTag ? `<span class="archive-sale-tag">${attrEsc(r.showTag)}</span>` : ''}
+        <span class="archive-sale-time">${attrEsc(whenText)}</span>
+        ${r.platformText ? `<span class="archive-sale-plat">${attrEsc(r.platformText)}</span>` : ''}
+        ${view.active
+          ? `<span class="countdown-badge archive-sale-countdown font-mono" data-time="${attrEsc(r.sale_time)}"></span>`
+          : `<span class="archive-sale-status">${view.label}</span>`}
+      </div>`;
+    });
+    let archiveSaleRoundsHtml = '';
+    if (archiveRoundRows.length) {
+      const groups = new Map();
+      archiveRoundList.forEach((r, i) => {
+        const key = r.showTag || '__single__';
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(i);
+      });
+      const pickOf = indexes => {
+        const entries = indexes.map(i => ({ i, r: archiveRoundList[i] })).filter(entry => entry.r);
+        const active = entries.find(entry => getSaleRoundView(entry.r, archiveNextRound, Date.now()).active);
+        if (active) return active.i;
+        const timed = entries.filter(entry => !isNaN(entry.r.ts)).sort((a, b) => b.r.ts - a.r.ts);
+        return timed.length ? timed[0].i : entries[0].i;
+      };
+      const primaryIdx = [...groups.values()].slice(0, 2).map(pickOf);
+      const primaryRows = primaryIdx.map(i => archiveRoundRows[i]);
+      const extraRows = archiveRoundRows.filter((_, i) => !primaryIdx.includes(i));
+      if (!extraRows.length) {
+        archiveSaleRoundsHtml = `<div class="archive-sale-rounds">${primaryRows.join('')}</div>`;
+      } else {
+        const total = archiveRoundRows.length;
+        archiveSaleRoundsHtml = `<div class="archive-sale-rounds">
+          ${primaryRows.join('')}
+          <div class="archive-sale-more">${extraRows.join('')}</div>
+          <button type="button" class="archive-sale-toggle" aria-expanded="false" data-total="${total}" onclick="event.stopPropagation(); toggleArchiveSaleRounds(this)">展开全部 ${total} 条 ▾</button>
+        </div>`;
+      }
+    }
     const archiveTopTagsHtml = (lifecycleChip || planChipHtml || footprintChipHtml) ? `<div class="tour-top-tags">${lifecycleChip}${planChipHtml}${footprintChipHtml}</div>` : '';
     const archivePosterHistoryHtml = typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle) : '';
     const archiveActionCount = [

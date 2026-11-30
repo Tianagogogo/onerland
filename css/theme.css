@@ -15071,3 +15071,46 @@ footer.site-footer {
   .archive-sale-round { font-size: 10.5px; padding: 2px 7px; gap: 5px; }
   .archive-sale-round .archive-sale-countdown { font-size: 10.5px; }
 }
+
+/* ===== 档案开票明细：场次标签与折叠 ===== */
+.archive-sale-round .archive-sale-tag {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgba(241, 245, 249, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+}
+.archive-sale-more { display: none; }
+.archive-sale-rounds.is-open .archive-sale-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1 0 100%;
+}
+.archive-sale-toggle {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  color: #64748b;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.archive-sale-toggle:hover { color: #334155; background: #ffffff; }
+.sale-rounds-panel .sale-rounds-more { display: none; }
+.sale-rounds-panel.is-open .sale-rounds-more { display: block; }
+.sale-rounds-toggle {
+  width: 100%;
+  margin-top: 2px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  color: #64748b;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+.sale-rounds-toggle:hover { color: #334155; background: #ffffff; }
