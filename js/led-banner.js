@@ -533,10 +533,5 @@ function closeLedBanner() {
   }, 220);
 }
 
-// 应援宝典每句口号旁的快捷投屏入口
-function openLedBannerFromChant(text) {
-  openLedBanner(String(text || '').trim() || 'ONER');
-}
-
 // 启动即恢复上次的自定义文字 / 颜色 / 字号 / 速度
 ledBannerLoadPrefs();

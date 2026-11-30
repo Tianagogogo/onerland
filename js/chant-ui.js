@@ -1466,12 +1466,7 @@ function chantLineHtml(line) {
   const hasBody = segs.some(seg => String(seg && seg.text || '').trim());
   if (!hasBody) return singer;
   const body = `<span class="chant-line-body">${inner}</span>`;
-  const lineHtml = `<p class="chant-line">${body}</p>`;
-  // 含应援片段的口号行：右侧挂一个「📲 弹幕」快捷投屏按钮，直接带入本句
-  const lineText = chantLinePlain({ segments: segs }).trim();
-  const chantable = lineText && segs.some(seg => !!(seg && seg.chant));
-  if (!chantable) return singer + lineHtml;
-  return singer + `<div class="chant-led-row">${lineHtml}<button type="button" class="chant-led-btn" data-led-text="${travelEsc(lineText)}" title="把这句口号投到手持弹幕" aria-label="用手持弹幕展示这句口号" onclick="event.stopPropagation(); openLedBannerFromChant(this.dataset.ledText)">📲<span class="chant-led-btn-text"> 弹幕</span></button></div>`;
+  return singer + lineHtml;
 }
 
 function chantLinesHtml(song) {
