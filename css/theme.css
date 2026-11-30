@@ -13362,3 +13362,76 @@ footer.site-footer {
     padding-bottom: 20px !important;
   }
 }
+
+/* ================= 📱 手机端顶栏下方留白最终收敛（消除巨大空白断层） ================= */
+@media (max-width: 639.98px) {
+  main.max-w-5xl {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+    padding-bottom: 18px !important;
+  }
+  #view-home-page,
+  #view-shows-page,
+  #view-chant-page,
+  #view-daily-page,
+  #view-footprint-page {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  main > section > :first-child { margin-top: 0 !important; }
+  main > section > div:empty { display: none !important; }
+  /* 管理入口行在没有可见按钮时彻底不占高 */
+  .view-admin-shortcut-row:not(:has(button:not(.hidden))) { display: none !important; }
+  /* 各标签页首张卡片紧贴标题 */
+  #view-home-page > div:first-child,
+  #view-daily-page #oner-daily-root,
+  #view-daily-page .daily-hero,
+  #view-chant-page > div:first-child,
+  #view-shows-page > div:first-child,
+  #view-footprint-page > div:first-child { margin-top: 0 !important; }
+
+  /* 物料顶栏按钮：小圆角矩形，不再被拉宽 */
+  #view-daily-page .daily-hero-btn-group { width: auto !important; flex: 0 0 auto !important; }
+  #view-daily-page .daily-hero-btn-group .tour-action-btn.daily-hero-btn,
+  #view-daily-page .daily-submit-entry {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 12px !important;
+    border-radius: 10px !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+  }
+
+  /* 热门看点折叠条：收起时彻底不占位，杜绝半透明重影与空占位 */
+  .daily-tag-filter-wrap { gap: 0; }
+  .daily-tag-filter-wrap.is-open { gap: 10px; }
+  .daily-tag-filter-wrap:not(.is-open) .daily-tag-filter-row {
+    display: none !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  .daily-tag-filter-wrap:not(.is-open) .daily-tag-filter-chips { display: none !important; }
+  .daily-tag-filter-wrap.is-open .daily-tag-filter-row {
+    border: 1px solid #dbe3eb;
+    background: linear-gradient(145deg, #ffffff 0%, #f4f7fa 55%, #eaf0f6 100%);
+    box-shadow: inset 0 1px 0 #ffffff, 0 2px 7px rgba(15, 23, 42, 0.04);
+    padding: 0;
+  }
+  .daily-tag-filter-row,
+  .daily-tag-filter-chips {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  /* 折叠条与下方「最新在前 + 搜索框」保持 10px 干净间距 */
+  .daily-filter-bar { gap: 6px; }
+  .daily-tag-filter-wrap + .daily-tool-row,
+  .daily-tag-filter-wrap + .daily-tag-filter-tool-row { margin-top: 4px; }
+}
