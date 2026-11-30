@@ -288,7 +288,7 @@ function normalizeChantRecord(row) {
   const id = String(r.id || '').trim();
   const content = String(r.content != null ? r.content : (r.body || '')).trim();
   const lines = Array.isArray(r.lines) && r.lines.length
-    ? r.lines.map(normalizeChantLine)
+    ? r.lines.map(normalizeChantLine).filter(line => line.singer || (line.segments || []).some(seg => String(seg && seg.text || '').trim()))
     : parseChantContent(content);
   const category = CHANT_CATEGORIES.includes(String(r.category || '').trim()) ? String(r.category).trim() : 'ONER团歌';
   return {
@@ -1347,7 +1347,10 @@ function chantLineHtml(line) {
 }
 
 function chantLinesHtml(song) {
-  return song.lines.map(chantLineHtml).join('');
+  return (song.lines || [])
+    .filter(line => line && (line.singer || (line.segments || []).some(seg => String(seg && seg.text || '').trim())))
+    .map(chantLineHtml)
+    .join('');
 }
 
 function chantVideoEntries(raw) {

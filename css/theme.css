@@ -5212,7 +5212,7 @@ body.feature-modal-open { overflow: hidden; }
 .chant-singer {
   display: flex;
   align-items: center;
-  margin: 14px 0 4px;
+  margin: 12px 0 0;
 }
 .chant-singer:first-child { margin-top: 0; }
 .chant-singer-tag {
