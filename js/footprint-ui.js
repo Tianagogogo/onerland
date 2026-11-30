@@ -630,12 +630,38 @@ function refreshFootprintMapPinBadges() {
 }
 window.refreshFootprintMapPinBadges = refreshFootprintMapPinBadges;
 
+// 等价于 ECharts setOption(option, true)：切模式前把旧图层整包清掉，不做增量合并
+function clearFootprintMapLayers() {
+  const frame = document.querySelector('#footprint-map-box .footprint-map-frame');
+  if (!frame) return;
+  const overlay = frame.querySelector('.fp-map-pin-overlay');
+  if (overlay) {
+    overlay.innerHTML = '';
+    overlay.classList.add('is-hidden');
+    overlay.setAttribute('aria-hidden', 'true');
+  }
+  const svg = frame.querySelector('.footprint-map-canvas');
+  if (svg) svg.querySelectorAll('.footprint-route-layer, #fp-pin-layer, .fp-map-pin').forEach(el => el.remove());
+}
+window.clearFootprintMapLayers = clearFootprintMapLayers;
+
+// 三档按钮严格单选：只保留当前模式的 is-active / aria-pressed=true
+function syncFootprintMapModeButtons() {
+  const mode = ['province', 'route', 'pin'].indexOf(window.__fpMapMode) >= 0 ? window.__fpMapMode : 'pin';
+  document.querySelectorAll('#footprint-map-box .fp-map-mode-btn').forEach(btn => {
+    const on = btn.dataset.mapMode === mode;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+window.syncFootprintMapModeButtons = syncFootprintMapModeButtons;
+
 function setFootprintMapPinMode(mode) {
   window.__fpMapMode = ['province', 'route', 'pin'].indexOf(mode) >= 0 ? mode : 'pin';
   window.__fpMapPinMode = window.__fpMapMode === 'pin';
-  // 先就地隐藏浮层，再重绘地图，避免切模式瞬间残留气泡
-  const overlay = document.getElementById('fp-map-pin-overlay');
-  if (overlay) overlay.classList.toggle('is-hidden', !window.__fpMapPinMode);
+  // 先清空旧图层并纠正按钮态，再整包重绘，避免切模式瞬间叠加残留
+  clearFootprintMapLayers();
+  syncFootprintMapModeButtons();
   renderFootprintMapAndList();
 }
 window.setFootprintMapPinMode = setFootprintMapPinMode;
@@ -698,6 +724,11 @@ function renderChinaProvinceMap(list) {
     if (province) citySet.add(String(f.city));
   });
   const themeC1 = (getComputedStyle(document.documentElement).getPropertyValue('--footprint-theme-solid').trim()) || '#C8102E';
+  // 三档严格互斥：province / route / pin 中只有一个图层参与渲染
+  const mapMode = ['province', 'route', 'pin'].indexOf(window.__fpMapMode) >= 0 ? window.__fpMapMode : 'pin';
+  const provinceMode = mapMode === 'province';
+  const routeMode = mapMode === 'route';
+  const pinMode = mapMode === 'pin';
   const rcPair = typeof getFanThemeHexes === 'function' ? getFanThemeHexes() : [themeC1, themeC1];
   const routeGradientEnd = rcPair[1] || themeC1;
   const routePoints = buildFootprintRoutePoints(list);
@@ -712,7 +743,7 @@ function renderChinaProvinceMap(list) {
         <g>
           <circle cx="${p.x}" cy="${p.y}" r="8" fill="${themeC1}" opacity="0.16" />
           <circle cx="${p.x}" cy="${p.y}" r="5.6" fill="#ffffff" opacity="0.95" />
-          <circle cx="${p.x}" cy="${p.y}" r="3.6" fill="url(#fp-route-grad)" />
+          <circle cx="${p.x}" cy="${p.y}" r="3.6" fill="${themeC1}" />
           ${showCityLabels ? `<text x="${p.x}" y="${p.y - 11}" text-anchor="middle" font-size="11" font-weight="700"
             fill="#0f172a" stroke="#ffffff" stroke-width="2.6" style="paint-order:stroke">${escapeTicketHtml(p.city)}</text>` : ''}
           <title>${escapeTicketHtml(p.city)} · 第 ${i + 1} 站</title>
@@ -723,7 +754,8 @@ function renderChinaProvinceMap(list) {
   const paths = Object.entries(map.provinces).map(([geoName, geo]) => {
     const short = Object.keys(PROVINCE_GEO_KEY).find(k => PROVINCE_GEO_KEY[k] === geoName) || geoName;
     const st = stats[short];
-    const lit = Boolean(st);
+    // 只有「省份点亮」模式着色；航线 / 海报模式下所有省份统一浅灰底，杜绝图层叠加
+    const lit = Boolean(st) && provinceMode;
     return `<path d="${geo.d}" data-province="${short}"
       fill="${lit ? 'url(#fp-province-lit)' : '#eef2f7'}"
       stroke="${lit ? themeC1 : '#cfd8e3'}" stroke-width="${lit ? 1.1 : 0.6}"
@@ -731,9 +763,6 @@ function renderChinaProvinceMap(list) {
       ${lit ? `onclick="showProvinceFootprints('${short}')"` : ''}><title>${short}${lit ? ` · 已点亮 ${st.cities.size} 座城市 / ${st.shows.length} 场` : ''}</title></path>`;
   }).join('');
 
-  const mapMode = ['province', 'route', 'pin'].indexOf(window.__fpMapMode) >= 0 ? window.__fpMapMode : 'pin';
-  const pinMode = mapMode === 'pin';
-  const routeMode = mapMode === 'route';
   const pinLayer = pinMode ? buildFootprintMapPins(list) : '';
   // 气泡数量 / 城市未识别数量（未识别的绝不落在地图正中间）
   const pinCount = (list || []).filter(f => f && !fpIsUnknownCity(f.city)
@@ -750,9 +779,9 @@ function renderChinaProvinceMap(list) {
         <h3 class="fp-collapse-title footprint-map-title">🗺️ 中国足迹点亮地图</h3>
         <span class="fp-collapse-actions">
           <span class="fp-map-mode-switch" role="group" aria-label="足迹地图视图切换">
-            <button type="button" class="fp-map-mode-btn ${mapMode === 'province' ? 'is-active' : ''}" aria-pressed="${mapMode === 'province'}" title="只看已点亮的省份高亮" onclick="event.stopPropagation(); setFootprintMapPinMode('province')">🗺️ 省份点亮</button>
-            <button type="button" class="fp-map-mode-btn ${mapMode === 'route' ? 'is-active' : ''}" aria-pressed="${mapMode === 'route'}" title="按演出日期先后连线城市" onclick="event.stopPropagation(); setFootprintMapPinMode('route')">✈️ 航线连线</button>
-            <button type="button" class="fp-map-mode-btn ${mapMode === 'pin' ? 'is-active' : ''}" aria-pressed="${mapMode === 'pin'}" title="每个城市坐标立起现场照片气泡" onclick="event.stopPropagation(); setFootprintMapPinMode('pin')">🖼️ 海报气泡</button>
+            <button type="button" class="fp-map-mode-btn ${mapMode === 'province' ? 'is-active' : ''}" data-map-mode="province" aria-pressed="${mapMode === 'province'}" title="只看已点亮的省份高亮" onclick="event.stopPropagation(); setFootprintMapPinMode('province')">🗺️ 省份点亮</button>
+            <button type="button" class="fp-map-mode-btn ${mapMode === 'route' ? 'is-active' : ''}" data-map-mode="route" aria-pressed="${mapMode === 'route'}" title="按演出日期先后连线城市" onclick="event.stopPropagation(); setFootprintMapPinMode('route')">✈️ 航线连线</button>
+            <button type="button" class="fp-map-mode-btn ${mapMode === 'pin' ? 'is-active' : ''}" data-map-mode="pin" aria-pressed="${mapMode === 'pin'}" title="每个城市坐标立起现场照片气泡" onclick="event.stopPropagation(); setFootprintMapPinMode('pin')">🖼️ 海报气泡</button>
           </span>
           <span class="fp-collapse-meta footprint-map-stat" style="color:${themeC1}">已点亮 ${litProvinces.length} 省 ${citySet.size} 市</span>
           <span class="fp-collapse-caret footprint-map-caret">${mapOpen ? '▴' : '▾'}</span>
@@ -1064,7 +1093,7 @@ function renderFootprintMapAndList() {
               <div class="flex items-center justify-between gap-2 text-xs">
                 <div class="truncate flex items-center gap-2 min-w-0">
                   <span class="w-2 h-2 rounded-full shrink-0" style="background:${mColor}"></span>
-                  <span class="font-bold text-slate-900 truncate">第 ${list.length - idx} 面 · ${fpStripStrayGlyphs(f.title)}</span>
+                  <span class="font-bold text-slate-900 truncate" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">第 ${list.length - idx} 面 · ${fpStripStrayGlyphs(f.title)}</span>
                   <span class="text-slate-400 shrink-0">${fpStripStrayGlyphs(String(f.date || '').slice(0, 10))} · ${fpStripStrayGlyphs(f.venue)}</span>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
@@ -1124,6 +1153,8 @@ function renderFootprintMapAndList() {
   if (typeof hydrateFootprintAlbumWallsByDate === 'function') {
     setTimeout(() => { try { hydrateFootprintAlbumWallsByDate(list); } catch (e) { /* ignore */ } }, 0);
   }
+  // 重绘后强制同步一次按钮单选态，防止残留高亮
+  try { syncFootprintMapModeButtons(); } catch (e) { /* ignore */ }
   // SVG 浮层落点需要在 DOM 插入后按实际尺寸换算；同步一次 + 下一帧兜底一次
   try { layoutFootprintMapPins(); } catch (e) { /* ignore */ }
   requestAnimationFrame(() => { try { layoutFootprintMapPins(); } catch (e) { /* ignore */ } });
@@ -1137,10 +1168,11 @@ function escapeTicketHtml(text) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// 档案卡片标题里偶发的控制字符 / 替代符 / 零宽符会在窄列里被挤成裁切残影，渲染前统一清掉
+// 档案卡片标题里偶发的控制字符 / 替代符 / 零宽符 / 首尾图形符号会在窄列里被挤成裁切残影，渲染前统一清掉
 function fpStripStrayGlyphs(value) {
   return String(value == null ? '' : value)
     .replace(/[\u0000-\u001F\u007F-\u009F\uFFFD\uE000-\uF8FF\u200B-\u200F\uFEFF]/g, '')
+    .replace(/^[\p{Extended_Pictographic}\p{So}\uFE0F\u200D]+|[\p{Extended_Pictographic}\p{So}\uFE0F\u200D]+$/gu, '')
     .trim();
 }
 window.fpStripStrayGlyphs = fpStripStrayGlyphs;
