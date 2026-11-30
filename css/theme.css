@@ -11794,3 +11794,12 @@ body.feature-modal-open { overflow: hidden; }
   .chant-speaker-bar { gap: 5px; }
   .chant-speaker-pill { height: 28px; padding: 0 9px; font-size: 12px; }
 }
+
+/* 多人合唱演唱者标注：分隔符保持默认灰色，人名各自应援色 */
+.chant-singer-sep {
+  margin: 0 3px;
+  color: #94a3b8;
+  font-size: 0.9em;
+  font-weight: 600;
+  -webkit-text-fill-color: #94a3b8;
+}

@@ -86,7 +86,7 @@ const CHANT_COLOR_TOKENS = (function () {
     members: {
       member_yueyue: ['岳岳', 'PINKRAY', '岳明辉'],
       member_muziyang: ['木子洋', 'KWIN', '李振洋'],
-      member_lingchao: ['灵超鹅', '灵超', 'DIDI', '李英超']
+      member_lingchao: ['灵超鹅', '灵超', 'DIDI', 'D-I-D-I', 'didi', '李英超']
     }
   };
 })();
@@ -114,27 +114,42 @@ function chantMemberTypeFor(alias) {
   return hit ? hit.type : '';
 }
 
+// 拆解演唱者标注（支持 木子洋/灵超、岳岳/木子洋/灵超 及 、 & + 分隔）
+function chantSplitSingerNames(label) {
+  const raw = String(label || '').trim();
+  if (!raw) return [];
+  return raw.split(/\s*[/／、&＋+]\s*/).map(part => {
+    const name = part.replace(/^ONER\s*[·・\-]?\s*/i, '').trim() || part.trim();
+    const type = /^(合|全员|ONER)$/i.test(name) ? 'group' : (chantMemberTypeFor(name) || 'group');
+    return { name, type };
+  }).filter(p => p.name);
+}
+
 // 识别行首的演唱者段落标识：岳岳: / ONER 岳岳: / 木子洋: / 灵超鹅: / 合:
 function chantExtractSingerHeader(raw) {
   const text = String(raw == null ? '' : raw);
   if (!text) return null;
-  const re = /^((?:ONER\s*[·・\-]?\s*)?(?:岳明辉|岳岳|PINKRAY|木子洋|KWIN|李振洋|灵超鹅|灵超|DIDI|李英超|合|全员|ONER))\s*[:：]\s*/i;
+  const one = '(?:ONER\\s*[·・\\-]?\\s*)?(?:岳明辉|岳岳|PINKRAY|木子洋|KWIN|李振洋|灵超鹅|灵超|D-I-D-I|DIDI|李英超|合|全员|ONER)';
+  const re = new RegExp(`^(${one}(?:\\s*[/／、&＋+]\\s*${one})*)\\s*[:：]\\s*`, 'i');
   const m = re.exec(text);
   if (!m) return null;
   const label = m[1].replace(/\s+/g, ' ').trim();
-  const name = label.replace(/^ONER\s*[·・\-]?\s*/i, '').trim() || label;
-  let type = 'group';
-  if (!/^(合|全员|ONER)$/i.test(name)) {
-    type = chantMemberTypeFor(name) || 'group';
+  const parts = chantSplitSingerNames(label);
+  let type = parts.length > 1 ? 'multi' : 'group';
+  if (parts.length === 1 && !/^(合|全员|ONER)$/i.test(parts[0].name)) {
+    type = parts[0].type || 'group';
   }
-  return { label, type, rest: text.slice(m[0].length) };
+  return { label, type, parts, rest: text.slice(m[0].length) };
 }
 
 // 把一段文字按成员人名拆成带 type 的片段（人名优先于团红）
 function chantExpandSegment(text, chant) {
   const src = String(text == null ? '' : text);
   if (!src) return [];
-  const pattern = CHANT_MEMBER_ALIASES.map(item => item.alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const pattern = CHANT_MEMBER_ALIASES.map(item => {
+    const escaped = item.alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return /^[A-Za-z0-9\-]+$/.test(item.alias) ? `(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])` : escaped;
+  }).join('|');
   const re = new RegExp(pattern, 'gi');
   const out = [];
   let last = 0;
@@ -228,7 +243,8 @@ function parseChantContent(text) {
       chant: chantIsWholeLineChant(segments),
       text: plainText,
       singer: singer ? singer.label : '',
-      singerType: singer ? singer.type : ''
+      singerType: singer ? singer.type : '',
+      singerParts: singer && singer.parts ? singer.parts : []
     });
   });
   return lines;
@@ -244,6 +260,9 @@ function chantLinePlain(line) {
 function normalizeChantLine(line) {
   const singer = line && line.singer ? String(line.singer) : '';
   const singerType = line && line.singerType ? String(line.singerType) : '';
+  const singerParts = (line && Array.isArray(line.singerParts) && line.singerParts.length
+    ? line.singerParts
+    : chantSplitSingerNames(singer)).map(p => ({ name: String(p && p.name || '').trim(), type: String(p && p.type || '') })).filter(p => p.name);
   if (line && Array.isArray(line.segments)) {
     const segments = [];
     line.segments.forEach(seg => {
@@ -256,12 +275,12 @@ function normalizeChantLine(line) {
       else segments.push(...chantExpandSegment(txt, chant));
     });
     if (!segments.length) segments.push({ text: '', chant: false, type: 'normal' });
-    return { segments, chant: chantIsWholeLineChant(segments), text: chantLinePlain({ segments }), singer, singerType };
+    return { segments, chant: chantIsWholeLineChant(segments), text: chantLinePlain({ segments }), singer, singerType, singerParts };
   }
   const plain = chantLinePlain(line);
   const forced = !!(line && line.chant);
   const segments = plain ? chantExpandSegment(plain, forced) : [{ text: '', chant: forced, type: forced ? 'chant' : 'normal' }];
-  return { segments, chant: forced, text: plain, singer, singerType };
+  return { segments, chant: forced, text: plain, singer, singerType, singerParts };
 }
 
 function normalizeChantRecord(row) {
@@ -1274,7 +1293,22 @@ function chantSingerClass(type) {
 
 function chantSingerTagHtml(line) {
   if (!line || !line.singer) return '';
-  return `<p class="chant-singer"><span class="chant-singer-tag ${chantSingerClass(line.singerType)}">${travelEsc(line.singer)}</span></p>`;
+  return `<p class="chant-singer">${chantSingerInnerHtml(line)}</p>`;
+}
+
+function chantSingerInnerHtml(line) {
+  const parts = (line && Array.isArray(line.singerParts) && line.singerParts.length)
+    ? line.singerParts
+    : chantSplitSingerNames(line && line.singer ? line.singer : '');
+  if (!parts.length) {
+    return `<span class="chant-singer-tag ${chantSingerClass(line && line.singerType)}">${travelEsc(line && line.singer)}</span>`;
+  }
+  const seps = String((line && line.singer) || '').match(/[/／、&＋+]/g) || [];
+  return parts.map((part, idx) => {
+    const mark = idx ? (seps[idx - 1] || '/') : '';
+    const sep = idx ? `<span class="chant-singer-sep">${travelEsc(mark)}</span>` : '';
+    return `${sep}<span class="chant-singer-tag ${chantSingerClass(part.type)}">${travelEsc(part.name)}</span>`;
+  }).join('');
 }
 
 function chantLineHtml(line) {
@@ -3868,7 +3902,7 @@ function chantPrintLineHtml(line) {
   });
   if (opened) inner += '</span>';
   const singer = line.singer
-    ? `<p class="chant-print-singer"><span class="chant-singer-tag ${chantSingerClass(line.singerType)}">${travelEsc(line.singer)}</span></p>`
+    ? `<p class="chant-print-singer">${chantSingerInnerHtml(line)}</p>`
     : '';
   const hasBody = segs.some(seg => String(seg && seg.text || '').trim());
   if (!hasBody) return singer;
