@@ -13912,3 +13912,27 @@ footer.site-footer {
   box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.95), 0 2px 8px rgba(13, 148, 136, 0.18);
 }
 .fb-batch-resolve-btn[disabled] { cursor: default; }
+
+/* ✨ 时光提醒：生日倒计时紧凑单段文案（单行不挤压右侧「管理 ›」） */
+.anniv-bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.anniv-day-strip {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.anniv-day-item--compact {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.anniv-day-item--compact .anniv-days { font-weight: 800; }
+.anniv-manage-link { flex-shrink: 0; white-space: nowrap; }

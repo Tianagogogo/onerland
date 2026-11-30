@@ -250,31 +250,18 @@ function renderAnniversaryCard() {
     : `与 ${targetLabel} 暂无待开演场次 · 期待下一次线下奔赴`;
 
   const microList = getMergedAnniversaryList().slice(0, 3);
-  const microHtml = microList.length
-    ? microList.map(ev => {
-        const accent = getAnniversaryAccentColor(ev);
-        // 统一文案：距X N 天；标题若自带「距」字先剥离，避免出现两个「距」
-        const rawTitle = String(ev.title || '').trim();
-        const cleanTitle = rawTitle.replace(/^距\s*/, '');
-        const dayText = Number(ev.diffDays) === 0 ? '0 天（就是今天）' : `${ev.diffDays} 天`;
-        // 成员生日周 / 生日当天轻量祝福小字（仅三位成员生日触发，其余纪念日保持简洁）
-        const BIRTHDAY_KEYS = ['yueyue_birthday', 'muziyang_birthday', 'lingchao_birthday'];
-        let birthdayNote = '';
-        if (BIRTHDAY_KEYS.includes(ev.builtinKey)) {
-          const memberName = cleanTitle.replace(/生日$/, '').trim();
-          const diff = Number(ev.diffDays);
-          if (diff === 0) {
-            birthdayNote = `🎉 今天是${escapeAnnivText(memberName)}生日，生日快乐！`;
-          } else if (diff >= 1 && diff <= 7) {
-            birthdayNote = `🎂 生日周倒计时 ${diff} 天 · 准备迎接新的一岁`;
-          }
-        }
-        return `<span class="anniv-day-item shrink-0${birthdayNote ? ' anniv-day-item--note' : ''}">
-          <strong>距${escapeAnnivText(cleanTitle)}</strong>
-          <span class="anniv-days" style="color:${accent}">${dayText}</span>
-          ${birthdayNote ? `<span class="anniv-day-note">${birthdayNote}</span>` : ''}
-        </span>`;
-      }).join('<span class="shrink-0 text-slate-300">·</span>')
+  // 紧凑单一文案：距{人名} {天数} {人名} {天数} …天（数字保留各自高亮色）
+  const microItems = microList.map(ev => {
+    const color = getAnniversaryAccentColor(ev);
+    const rawTitle = String(ev.title || '').trim().replace(/^距\s*/, '').replace(/生日$/, '').trim();
+    const diff = Number(ev.diffDays);
+    return { name: rawTitle || '纪念日', days: Number.isFinite(diff) ? diff : 0, color };
+  });
+  const microTitle = microItems.map(it => `距${it.name} ${it.days} 天`).join(' · ');
+  const microHtml = microItems.length
+    ? `<span class="anniv-day-item anniv-day-item--compact" title="${escapeAnnivAttr(microTitle)}">距${microItems.map(it =>
+        `${escapeAnnivText(it.name)} <strong class="anniv-days" style="color:${it.color}">${it.days}</strong>`
+      ).join(' ')}天</span>`
     : '<span class="text-[11px] text-slate-400">暂无纪念日，点击右侧管理添加</span>';
 
   const editingField = anniversaryEditState.field;
