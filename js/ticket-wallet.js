@@ -105,7 +105,8 @@
       const key = `${date}|${title}`;
       if (seen.has(key)) return;
       seen.add(key);
-      out.push({ key, title, date, venue: String(row.venue || ''), id: row.cloudId != null ? String(row.cloudId) : key });
+      const endDate = String(row.endDate || row.end_date || '').slice(0, 10) || date;
+      out.push({ key, title, date, endDate, venue: String(row.venue || ''), id: row.cloudId != null ? String(row.cloudId) : key });
     });
     return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
@@ -177,6 +178,8 @@
             <span>🖼️ 上传票根 / 订单截图（仅存本机）</span>
           </label>
           <span id="tw-image-preview" class="ticket-wallet-image-preview"></span>
+          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="pickTicketWalletOcrImage()" title="上传订单 / 电子票截图，本机 OCR 识别后自动回填">🔍 上传订单/电子票截图自动识别</button>
+          <input id="tw-ocr-image" type="file" accept="image/*" class="hidden" onchange="handleTicketWalletOcr(this)" />
           <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="saveTicketWalletRecord()" id="tw-save-btn">保存到票夹</button>
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetTicketWalletForm()">清空</button>
         </div>
@@ -287,6 +290,151 @@
   window.editTicketWalletRecord = editTicketWalletRecord;
 
   // ================= 渲染 =================
+  // ================= 🔍 订单截图本机 OCR 自动回填 =================
+  let ocrRunning = false;
+
+  function pickTicketWalletOcrImage() {
+    const input = document.getElementById('tw-ocr-image');
+    if (!input) return;
+    input.value = '';
+    input.click();
+  }
+  window.pickTicketWalletOcrImage = pickTicketWalletOcrImage;
+
+  function detectPlatformFromText(text) {
+    const src = String(text || '');
+    if (/坤音|oner\.?mall/i.test(src)) return '坤音商城';
+    if (/大麦|damai/i.test(src)) return '大麦';
+    if (/猫眼|maoyan/i.test(src)) return '猫眼';
+    if (/秀动|showstart/i.test(src)) return '秀动';
+    if (/携程|ctrip|trip\.com/i.test(src)) return '携程';
+    return '';
+  }
+
+  function detectSeatFromText(text) {
+    const src = String(text || '').replace(/\s+/g, ' ');
+    const patterns = [
+      /((?:内场|看台|VIP|vip|包厢|二层|三层|一层)[^\n，,。;；]{0,14}?(?:区|排|座|号)[^\n，,。;；]{0,10})/,
+      /([A-Za-z]?\d{1,2}区\s*\d{1,3}排\s*\d{1,3}号?)/,
+      /(\d{1,3}排\s*\d{1,3}号?)/,
+      /((?:内场|看台|VIP|vip|包厢)[^\n]{0,10})/
+    ];
+    for (const re of patterns) {
+      const m = src.match(re);
+      if (m && m[1]) return String(m[1]).replace(/\s+/g, ' ').trim().slice(0, 40);
+    }
+    return '';
+  }
+
+  function detectPriceFromText(text) {
+    const src = String(text || '');
+    const labeled = src.match(/(?:实付|实付款|支付金额|订单金额|票价|票面价|总价|合计)[^\d]{0,8}(\d{2,6}(?:\.\d{1,2})?)/);
+    if (labeled && labeled[1]) return Number(labeled[1]) || 0;
+    const yen = src.match(/[¥￥]\s*(\d{2,6}(?:\.\d{1,2})?)/);
+    if (yen && yen[1]) return Number(yen[1]) || 0;
+    return 0;
+  }
+
+  function detectShowFromText(text, options) {
+    const src = String(text || '');
+    const iso = src.match(/(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+    if (iso) {
+      const isoDate = `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`;
+      const exact = options.find(o => o.date === isoDate);
+      if (exact) return exact;
+    }
+    const cn = src.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+    if (cn) {
+      const nowYear = new Date().getFullYear();
+      const candidates = [nowYear, nowYear + 1].map(y => `${y}-${String(cn[1]).padStart(2, '0')}-${String(cn[2]).padStart(2, '0')}`);
+      for (const d of candidates) {
+        const hit = options.find(o => o.date === d);
+        if (hit) return hit;
+      }
+    }
+    // 关键词：巡演专题名 / 城市站
+    const tokens = ['极尽声色', '极致声色', 'ChillParty', 'Chill Party', '无限未来', '燃点'];
+    for (const token of tokens) {
+      if (!src.includes(token)) continue;
+      const hit = options.find(o => String(o.title || '').includes(token));
+      if (hit) return hit;
+    }
+    const cityMatch = src.match(/(北京|上海|广州|深圳|成都|西安|杭州|南京|武汉|重庆|天津|长沙|苏州|郑州|青岛|沈阳|大连|厦门|福州|合肥|济南|昆明|宁波|无锡|东莞|佛山)站?/);
+    if (cityMatch) {
+      const city = cityMatch[1];
+      const pool = options.filter(o => String(o.title || '').includes(city) || String(o.venue || '').includes(city));
+      if (pool.length) return pool[0];
+    }
+    return null;
+  }
+
+  async function runTicketWalletOcr(source) {
+    if (typeof Tesseract === 'undefined') {
+      if (typeof showToast === 'function') showToast('OCR 引擎尚未加载，请稍后重试或手动填写');
+      return '';
+    }
+    const res = await Tesseract.recognize(source, 'chi_sim+eng');
+    const data = res && res.data ? res.data : {};
+    return String(data.text || '');
+  }
+
+  async function handleTicketWalletOcr(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    if (ocrRunning) return;
+    ocrRunning = true;
+    const preview = document.getElementById('tw-image-preview');
+    try {
+      if (typeof showToast === 'function') showToast('🔍 正在本机识别订单截图，请稍候…');
+      // ① 压缩并本机留存凭证图（不上传服务器）
+      const thumb = await compress(file, THUMB_MAX, 0.7);
+      const full = await compress(file, FULL_MAX, 0.78);
+      pendingImage = { thumb, full: full || thumb };
+      if (preview) preview.innerHTML = thumb ? `<img src="${thumb}" alt="凭证预览" />` : '';
+      // ② 前端 OCR（复用站内 Tesseract，中文 + 英文）
+      let text = '';
+      try { text = await runTicketWalletOcr(full || thumb || file); } catch (e) { text = ''; }
+      if (!text.trim()) {
+        if (typeof showToast === 'function') showToast('未识别到文字，可手动填写或换一张更清晰的截图');
+        return;
+      }
+      // ③ 规则解析回填（识别后仍可手动修改）
+      const options = showOptions();
+      const platform = detectPlatformFromText(text);
+      const show = detectShowFromText(text, options);
+      const seat = detectSeatFromText(text);
+      const price = detectPriceFromText(text);
+      const filled = [];
+      if (platform) {
+        const sel = document.getElementById('tw-platform');
+        if (sel) { sel.value = platform; filled.push(`平台 ${platform}`); }
+      }
+      if (show && show.key) {
+        const sel = document.getElementById('tw-show');
+        if (sel) { sel.value = show.key; filled.push(`场次 ${show.date || ''} ${show.title || ''}`.trim()); }
+      }
+      if (seat) {
+        const el = document.getElementById('tw-seat');
+        if (el) { el.value = seat; filled.push(`座位 ${seat}`); }
+      }
+      if (price > 0) {
+        const el = document.getElementById('tw-price');
+        if (el) { el.value = String(price); filled.push(`票价 ¥${price}`); }
+      }
+      if (typeof showToast === 'function') {
+        showToast(filled.length
+          ? `✅ 已自动识别：${filled.join(' · ')}（可手动修改后保存）`
+          : '已读取截图，但没匹配到关键信息，请手动填写');
+      }
+    } catch (e) {
+      if (typeof showToast === 'function') showToast('识别失败，可手动填写或换一张截图');
+    } finally {
+      ocrRunning = false;
+      if (input) input.value = '';
+    }
+  }
+  window.handleTicketWalletOcr = handleTicketWalletOcr;
+
   function filtered() {
     return cache.filter(r => platformFilter === 'all' || String(r.platform) === platformFilter);
   }
