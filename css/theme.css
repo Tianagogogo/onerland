@@ -14046,3 +14046,30 @@ footer.site-footer {
   #chant-pager .chant-pager-btn { height: 28px; min-width: 56px; padding: 0 8px; line-height: 28px; font-size: 11px; }
   #chant-pager .chant-pager-info { font-size: 11px; }
 }
+
+/* ===== ONER 物料单页浏览分页条 ===== */
+.daily-pager { display: flex; flex-direction: column; align-items: center; gap: 5px; margin: 10px 0 4px; }
+.daily-pager .daily-pager-inner {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 8px; border-radius: 12px;
+  background: #eef1f6;
+  box-shadow: 2px 2px 5px rgba(163, 177, 198, .45), -2px -2px 5px rgba(255, 255, 255, .9);
+}
+.daily-pager .daily-pager-btn {
+  height: 30px; min-width: 62px; padding: 0 10px;
+  border: none; border-radius: 10px; cursor: pointer;
+  font-size: 12px; line-height: 30px; color: #46516a; background: #eef1f6;
+  box-shadow: 2px 2px 4px rgba(163, 177, 198, .45), -2px -2px 4px rgba(255, 255, 255, .9);
+  transition: all .16s ease;
+}
+.daily-pager .daily-pager-btn:hover:not(:disabled) { color: #2b6cf6; }
+.daily-pager .daily-pager-btn:active:not(:disabled) { box-shadow: inset 1px 1px 3px rgba(163, 177, 198, .55), inset -1px -1px 3px rgba(255, 255, 255, .9); }
+.daily-pager .daily-pager-btn:disabled { opacity: .42; cursor: default; }
+.daily-pager .daily-pager-info { font-size: 12px; color: #6b7688; letter-spacing: .3px; }
+.daily-pager .daily-pager-hint { font-size: 10.5px; color: #97a1b1; }
+@media (max-width: 639.98px) {
+  .daily-pager { margin: 8px 0 2px; gap: 4px; }
+  .daily-pager .daily-pager-inner { gap: 6px; padding: 3px 6px; }
+  .daily-pager .daily-pager-btn { height: 28px; min-width: 56px; padding: 0 8px; line-height: 28px; font-size: 11px; }
+  .daily-pager .daily-pager-info { font-size: 11px; }
+}

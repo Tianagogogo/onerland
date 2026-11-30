@@ -64,8 +64,11 @@ const dailyState = {
   tagFilterOpen: false,
   tagOpenId: '',
   rowOpenIds: new Set(),
-  tagStats: {}
+  tagStats: {},
+  page: 1
 };
+
+const DAILY_PAGE_SIZE = 15;
 
 function dailyEsc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -501,6 +504,7 @@ async function toggleMediaTagVote(videoId, tagKey) {
 }
 
 function setMediaTagFilter(tagKey) {
+  dailyState.page = 1;
   const key = String(tagKey || '');
   dailyState.tagFilter = dailyState.tagFilter === key ? '' : key;
   renderOnerDaily();
@@ -698,6 +702,7 @@ function importOnerDailyNotes() {
 }
 
 function toggleOnerDailyNotesOnly() {
+  dailyState.page = 1;
   dailyState.notesOnly = !dailyState.notesOnly;
   renderOnerDaily();
 }
@@ -710,7 +715,12 @@ function toggleOnerDailyNoteTools() {
 function renderOnerDaily() {
   const host = document.getElementById('oner-daily-root');
   if (!host) return;
-  const rows = dailyFilteredRows();
+  const allRows = dailyFilteredRows();
+  const totalPages = Math.max(1, Math.ceil(allRows.length / DAILY_PAGE_SIZE));
+  if (!Number.isFinite(dailyState.page) || dailyState.page < 1) dailyState.page = 1;
+  if (dailyState.page > totalPages) dailyState.page = totalPages;
+  const pageStart = (dailyState.page - 1) * DAILY_PAGE_SIZE;
+  const rows = allRows.slice(pageStart, pageStart + DAILY_PAGE_SIZE);
   const years = dailyYearCounts();
   const watch = dailyReadWatch();
   const last = dailyLastWatched();
@@ -829,16 +839,45 @@ function renderOnerDaily() {
           <div class="daily-preview" id="daily-preview-${dailyEsc(row.id)}" hidden></div>
         </article>`;
       }).join('')}
-    </div>`;
+    </div>
+    ${dailyPagerHtml(dailyState.page, totalPages, allRows.length)}`;
 }
 
+function dailyPagerHtml(page, total, count) {
+  if (total <= 1) return '';
+  const from = (page - 1) * DAILY_PAGE_SIZE + 1;
+  const to = Math.min(count, page * DAILY_PAGE_SIZE);
+  return `<div class="daily-pager">
+    <div class="daily-pager-inner">
+      <button type="button" class="daily-pager-btn" ${page <= 1 ? 'disabled' : ''} onclick="gotoOnerDailyPage(${page - 1})">上一页</button>
+      <span class="daily-pager-info">${page} / ${total}</span>
+      <button type="button" class="daily-pager-btn" ${page >= total ? 'disabled' : ''} onclick="gotoOnerDailyPage(${page + 1})">下一页</button>
+    </div>
+    <div class="daily-pager-hint">第 ${from}-${to} 条 / 共 ${count} 条</div>
+  </div>`;
+}
+
+function gotoOnerDailyPage(page) {
+  const next = Math.max(1, Math.floor(Number(page) || 1));
+  if (next === dailyState.page) return;
+  dailyState.page = next;
+  renderOnerDaily();
+  const anchor = document.getElementById('oner-daily-root');
+  if (anchor && typeof anchor.scrollIntoView === 'function') {
+    try { anchor.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ }
+  }
+}
+window.gotoOnerDailyPage = gotoOnerDailyPage;
+
 function setOnerDailyChannel(key) {
+  dailyState.page = 1;
   dailyState.channel = ONER_DAILY_CHANNELS.some(channel => channel.key === key) ? key : 'all';
   dailyState.month = 'all';
   renderOnerDaily();
 }
 
 function setOnerDailyYear(year) {
+  dailyState.page = 1;
   dailyState.year = String(year || 'all');
   dailyState.month = 'all';
   renderOnerDaily();
@@ -846,6 +885,7 @@ function setOnerDailyYear(year) {
 
 function setOnerDailyMonth(month) {
   if (dailyState.year === 'all') return;
+  dailyState.page = 1;
   dailyState.month = String(month || 'all');
   renderOnerDaily();
 }
@@ -865,6 +905,7 @@ function handleOnerDailySearchCompositionEnd(e, input) {
 }
 
 function setOnerDailyQuery(q) {
+  dailyState.page = 1;
   dailyState.query = String(q || '');
   const active = document.activeElement;
   const pos = active && active.id === 'oner-daily-search' ? active.selectionStart : null;
@@ -876,6 +917,7 @@ function setOnerDailyQuery(q) {
 }
 
 function toggleOnerDailySort() {
+  dailyState.page = 1;
   dailyState.sort = dailyState.sort === 'desc' ? 'asc' : 'desc';
   renderOnerDaily();
 }
@@ -901,7 +943,9 @@ function toggleOnerDailySelection(id, checked) {
 }
 
 function selectAllOnerDailyRows() {
-  dailyState.selected = new Set(dailyFilteredRows().map(row => String(row.id)));
+  dailyState.selected = new Set(dailyFilteredRows()
+    .slice((dailyState.page - 1) * DAILY_PAGE_SIZE, dailyState.page * DAILY_PAGE_SIZE)
+    .map(row => String(row.id)));
   renderOnerDaily();
 }
 
