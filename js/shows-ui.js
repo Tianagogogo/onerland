@@ -354,9 +354,24 @@ const SHOW_STATUS = {
 };
 
 // 安全解析日期字符串为时间戳。兼容 "2026-11-27 13:14" / "2026-11-27T13:14" / "2026-12-05"
+// 以及无横杠紧凑日期 "20261205 19:30" / "20261205-20261206 19:30"（范围取首日）。
 function parseLocalTime(raw) {
   if (!raw) return NaN;
   const s = String(raw).trim().replace('T', ' ');
+  // 统一走 store.js 的紧凑日期规范化，避免 new Date("20261205-20261206") 直接 Invalid Date。
+  if (typeof normalizeShowDate === 'function') {
+    const compact = normalizeShowDate(s);
+    if (compact.standardized && compact.date) {
+      const ymd = compact.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const hm = String(compact.time || '').match(/^(\d{1,2}):(\d{2})$/);
+      if (ymd) {
+        return new Date(
+          Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]),
+          Number(hm ? hm[1] : 0), Number(hm ? hm[2] : 0), 0, 0
+        ).getTime();
+      }
+    }
+  }
   // 范围日期取首日，兼容 "2026-12-05 ~ 12-06 (连演2天)" 等后台录入格式。
   const datePart = s.split(/\s*(?:~|～|至|到|—|–)\s*/)[0];
   const m = datePart.match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})[日号]?(?:[ ](\d{1,2}):(\d{2}))?/);

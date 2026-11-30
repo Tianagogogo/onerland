@@ -332,7 +332,8 @@ function todayYmd() {
 
 // 演出日期 >= 今天 → 未来未开演场次（含今天）
 function isShowUpcomingOrToday(dateStr) {
-  const ymd = String(dateStr || '').slice(0, 10);
+  const parsed = typeof getShowDateRange === 'function' ? getShowDateRange(dateStr) : null;
+  const ymd = (parsed && parsed.startDate) || String(dateStr || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
   return ymd >= todayYmd();
 }
@@ -1607,7 +1608,7 @@ function buildTourStateFromRows(list) {
           const showTimeMatch = String(row.ticket_time || '').match(/[T ](\d{1,2}):(\d{2})/);
           const showTime = showTimeMatch
             ? `${showTimeMatch[1].padStart(2, '0')}:${showTimeMatch[2]}`
-            : '';
+            : (archiveDateInfo.time || '');
           const theme = meta.theme == null ? '' : String(meta.theme);
           let seriesKey = theme;
           if (typeof normalizeSeriesKey === 'function') {
@@ -1626,7 +1627,7 @@ function buildTourStateFromRows(list) {
             date: showDate,
             endDate: archiveDateInfo.endDate || '',
             dateRangeText: archiveDateInfo.isRange ? archiveDateInfo.raw : '',
-            dateRangeRepair: archiveDateInfo.isRange,
+            dateRangeRepair: archiveDateInfo.isRange || archiveDateInfo.standardized,
             showTime,
             status: resolveRowLifecycleStatus(row, meta),
             rounds: Array.isArray(meta.rounds) ? meta.rounds : [],
@@ -1691,7 +1692,7 @@ function buildTourStateFromRows(list) {
           date: showDate,
           endDate: ticketDateInfo.endDate || '',
           dateRangeText: ticketDateInfo.isRange ? ticketDateInfo.raw : '',
-          dateRangeRepair: ticketDateInfo.isRange,
+          dateRangeRepair: ticketDateInfo.isRange || ticketDateInfo.standardized,
           status: resolveRowLifecycleStatus(row, meta),
           subType: metaCategory,
           category: metaCategory,
@@ -1705,7 +1706,7 @@ function buildTourStateFromRows(list) {
           prices: meta.prices || '',
           transport: pickTransportText(meta, row),
           exitGuide: pickExitGuideText(meta, row),
-          slot: pickSlotText(meta, row) || slotFromTitle || '',
+          slot: pickSlotText(meta, row) || slotFromTitle || ticketDateInfo.time || '',
           merchBooth: meta.merchBooth || '',
           scheduleImgs: Array.isArray(meta.scheduleImgs) ? meta.scheduleImgs : [],
           theme: meta.theme == null ? '' : String(meta.theme),
@@ -1758,6 +1759,9 @@ async function loadLocalTourData() {
 
 function normalizeShowDateKey(value) {
   const str = String(value || '');
+  // 无横杠 8 位日期先走统一规范化，避免去重键拿到「20261205-2」这种半截字符串
+  const parsed = typeof getShowDateRange === 'function' ? getShowDateRange(str) : null;
+  if (parsed && parsed.startDate) return parsed.startDate;
   const m = str.match(/\d{4}-\d{2}-\d{2}/);
   return m ? m[0] : '';
 }
@@ -1819,7 +1823,10 @@ function tourStopDateOf(item, isArchive) {
   const raw = isArchive
     ? (item.showDate || item.show_date || item.date || '')
     : (item.show_date || item.showDate || item.date || '');
-  return String(raw || '').slice(0, 10);
+  const normalized = typeof normalizeShowDateFields === 'function'
+    ? normalizeShowDateFields(raw)
+    : null;
+  return (normalized && normalized.date) || String(raw || '').slice(0, 10);
 }
 
 function tourStopTimestampOf(item, isArchive) {
@@ -3345,10 +3352,61 @@ function deletePrivateShowNote(showKey, noteId) {
 
 // ================= 0. 演出日期区间解析（单日 / 连开区间） =================
 // 兼容：2026-12-12 / 2026-12-26 (周六) / 2026-12-05 ~ 12-06 (连演2天) / 2026/12/05-2026/12/06
+// 无横杠 8 位连写日期标准化：20261205 → 2026-12-05；20261205-20261206 19:30 → 起止日期 + 时间
+// 只处理紧凑格式；标准日期仍交给 getShowDateRange，避免两套规则互相递归
+function normalizeShowDate(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  const base = { date: '', endDate: '', time: '', isRange: false, standardized: false, raw: text };
+  if (!text) return base;
+  const compactIso = (value) => {
+    const m = /^(\d{4})(\d{2})(\d{2})$/.exec(String(value || ''));
+    if (!m) return '';
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return '';
+    return `${m[1]}-${m[2]}-${m[3]}`;
+  };
+  const compactRange = text.match(/(\d{8})\s*(?:~|～|-|—|–|至|到|\/)\s*(\d{8})(?:\s+(\d{1,2}:\d{2}))?/);
+  if (compactRange) {
+    const start = compactIso(compactRange[1]);
+    const end = compactIso(compactRange[2]);
+    if (start && end) {
+      return {
+        date: start,
+        endDate: end > start ? end : '',
+        time: compactRange[3] || '',
+        isRange: true,
+        standardized: true,
+        raw: text
+      };
+    }
+  }
+  const compactSingle = text.match(/^(\d{8})(?:\s+(\d{1,2}:\d{2}))?/);
+  if (compactSingle) {
+    const start = compactIso(compactSingle[1]);
+    if (start) {
+      return {
+        date: start,
+        endDate: '',
+        time: compactSingle[2] || '',
+        isRange: false,
+        standardized: true,
+        raw: text
+      };
+    }
+  }
+  return base;
+}
+
 function getShowDateRange(raw) {
   const text = String(raw == null ? '' : raw).trim();
   const empty = { startDate: '', endDate: '' };
   if (!text) return empty;
+  const compact = normalizeShowDate(text);
+  if (compact.standardized) {
+    return { startDate: compact.date, endDate: compact.endDate || compact.date };
+  }
   const pattern = /(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/g;
   const matches = [...text.matchAll(pattern)];
   if (!matches.length) return empty;
@@ -3382,18 +3440,33 @@ function getShowDateRange(raw) {
 // 绝不把「2026-12-05 ~ 2026-12-06」这类范围字符串塞进 date（否则 new Date 变 Invalid Date 无法归类）
 function normalizeShowDateFields(raw, extraEnd) {
   const text = String(raw == null ? '' : raw).trim();
-  const range = getShowDateRange(text);
-  const isoHead = /^(\d{4}-\d{2}-\d{2})/.exec(text);
+  const compact = normalizeShowDate(text);
+  // 紧凑日期先转成标准格式，再走原有区间解析；绝不把 8 位连写数字留在 date 里
+  const normalizedText = compact.standardized
+    ? `${compact.date}${compact.endDate ? ` ~ ${compact.endDate}` : ''}${compact.time ? ` ${compact.time}` : ''}`
+    : text;
+  const range = getShowDateRange(normalizedText);
+  const isoHead = /^(\d{4}-\d{2}-\d{2})/.exec(normalizedText);
   const date = range.startDate || (isoHead ? isoHead[1] : '');
   let endDate = range.endDate || '';
   const extra = String(extraEnd == null ? '' : extraEnd).trim();
   if (extra) {
-    const extraRange = getShowDateRange(extra);
-    const extraIso = extraRange.startDate || (/^\d{4}-\d{2}-\d{2}$/.test(extra) ? extra : '');
+    const extraCompact = normalizeShowDate(extra);
+    const extraRange = extraCompact.standardized
+      ? { startDate: extraCompact.date, endDate: extraCompact.endDate }
+      : getShowDateRange(extra);
+    const extraIso = extraRange.endDate || extraRange.startDate || '';
     if (extraIso && (!endDate || extraIso > endDate)) endDate = extraIso;
   }
   if (endDate && date && endDate <= date) endDate = '';
-  return { date, endDate, isRange: Boolean(endDate && date), raw: text };
+  return {
+    date,
+    endDate,
+    time: compact.standardized ? compact.time : '',
+    isRange: compact.isRange || Boolean(endDate && date && endDate !== date),
+    standardized: compact.standardized,
+    raw: text
+  };
 }
 
 // 残缺日期兜底：只填了年月（2025-08）或只填了年份（2025）时，按整月 / 整年给出区间。
@@ -3419,7 +3492,11 @@ function getShowPartialDateRange(raw) {
 
 // 健壮解析演出结束日：支持 2026-11-20 / 2026-11-20 ~ 11-21 / 2026/11/20-21 等写法
 function getShowEndDay(rawDate) {
-  const text = String(rawDate == null ? '' : rawDate).replace(/[／.]/g, '/').replace(/\//g, '-');
+  const compact = typeof normalizeShowDate === 'function' ? normalizeShowDate(rawDate) : null;
+  const normalizedInput = compact && compact.standardized
+    ? `${compact.date}${compact.endDate ? ` ~ ${compact.endDate}` : ''}${compact.time ? ` ${compact.time}` : ''}`
+    : String(rawDate == null ? '' : rawDate);
+  const text = normalizedInput.replace(/[／.]/g, '/').replace(/\//g, '-');
   const full = [];
   const reFull = /(\d{4})-(\d{1,2})-(\d{1,2})/g;
   let m;
