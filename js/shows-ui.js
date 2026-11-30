@@ -3169,9 +3169,12 @@ function getArchiveSourceList() {
         : (typeof isShowPostponed === 'function' && isShowPostponed(t) ? 'postponed' : '已落幕'),
       archivedFromTicket: true
     }));
-  const merged = typeof mergeTourStopRecords === 'function'
-    ? mergeTourStopRecords(archives.concat(endedTickets), true)
-    : archives.concat(endedTickets);
+  const rawList = archives.concat(endedTickets);
+  let merged = typeof mergeTourStopRecords === 'function'
+    ? mergeTourStopRecords(rawList, true)
+    : rawList;
+  // 合并结果为空但原始记录存在时，直接使用原始记录，避免档案页被历史合并规则清空
+  if (!Array.isArray(merged) || !merged.length) merged = rawList;
   const seen = new Set();
   return merged.filter(item => {
     const datePart = String(item.showDate || item.show_date || item.date || '').slice(0, 10);

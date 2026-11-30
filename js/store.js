@@ -2281,7 +2281,36 @@ function removeAdminShowRowLocal(id) {
 }
 window.removeAdminShowRowLocal = removeAdminShowRowLocal;
 
+// 兜底：若云端档案表没有 ARCHIVE 行，则把已落幕的票务记录补成档案，保证「往日演出」不空
+function ensureArchiveFallbackFromTickets() {
+  const archives = Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : [];
+  if (archives.length) return archives;
+  const tickets = Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [];
+  if (!tickets.length) return archives;
+  const ended = tickets.filter(item => {
+    if (!item) return false;
+    const dateText = String(item.show_date || item.showDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) return false;
+    if (typeof isShowEnded === 'function') {
+      try { return Boolean(isShowEnded(item)); } catch (e) { /* ignore */ }
+    }
+    const ts = new Date(`${dateText}T23:59:59`).getTime();
+    return Number.isFinite(ts) && ts < Date.now();
+  }).map(item => ({
+    ...item,
+    title: item.title || item.city || '往日场次',
+    showDate: String(item.show_date || item.showDate || '').slice(0, 10),
+    showTime: item.showTime || item.show_time || '',
+    year: String(item.show_date || item.showDate || '').slice(0, 4),
+    archivedFromTicket: true,
+    derivedArchive: true
+  }));
+  if (ended.length) AppState.cloudArchives = ended;
+  return AppState.cloudArchives;
+}
+
 function renderLoadedTourData() {
+  ensureArchiveFallbackFromTickets();
   if (typeof renderThemeQuickBar === 'function') renderThemeQuickBar();
   if (typeof renderTourCards === 'function') renderTourCards();
   if (typeof updateArchiveYearOptions === 'function') updateArchiveYearOptions();

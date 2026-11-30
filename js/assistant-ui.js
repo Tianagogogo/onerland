@@ -172,6 +172,16 @@
     }
   }
 
+  // 成员项可能是字符串，也可能是 {name,type} 对象，统一取出可读名称，避免出现 [object Object]
+  function memberDisplayName(item) {
+    if (!item) return '';
+    if (typeof item === 'string') return item.trim();
+    if (typeof item === 'object') {
+      return String(item.name || item.label || item.title || item.member || '').trim();
+    }
+    return String(item).trim();
+  }
+
   function songRecords() {
     if (typeof window.getChantSongs !== 'function') return [];
     const songs = window.getChantSongs() || [];
@@ -179,7 +189,7 @@
       const singers = Array.from(new Set((song.lines || []).flatMap(line => {
         const parts = line && line.singerParts && line.singerParts.length ? line.singerParts : (line.singer ? [line.singer] : []);
         return parts;
-      }).filter(Boolean)));
+      }).map(memberDisplayName).filter(Boolean)));
       const snippet = (song.lines || []).map(line => line.text || '').find(text => text && text.trim()) || '';
       return {
         type: 'song',
@@ -277,8 +287,10 @@
     return sorted.slice(0, exact ? 1 : 2).map(item => item.record);
   }
 
-  async function searchRecords(query) {
+  async function searchRecords(rawQuery) {
     await Promise.all([ensureChantSongs(), ensureMediaRecords()]);
+    const cleaned = (typeof effectiveQuery === 'function' ? effectiveQuery(rawQuery) : '') || String(rawQuery || '');
+    const query = cleaned;
     const tokens = tokenize(query);
     return pickTopResults(
       [...guideRecords(), ...showRecords(), ...songRecords(), ...dailyRecords(), ...brandRecords()]
@@ -290,6 +302,24 @@
   const WEATHER_WORDS = ['天气', '温度', '气温', '下雨', '穿什么', '预报', '天晴', '降雨', '冷不冷', '下雨吗'];
   const CHANT_QUERY_WORDS = ['应援词', '应援口号', '应援', '口号', '歌词', '分part', '怎么喊', '怎么应援', '曲目', '歌曲', '歌'];
   const CHECKLIST_WORDS = ['备忘', '清单', '带什么', '行李', '必带', '准备'];
+
+  // 常见引导问句（“怎么查歌曲应援词？”之类）只保留真正的检索词
+  const GUIDE_NOISE_PATTERNS = [
+    /怎么查(?:一下)?/g, /怎么查询/g, /怎么查看/g, /怎么找/g, /怎么用/g, /怎么添加/g, /怎么设置/g,
+    /如何查(?:询|看)?/g, /如何用/g, /请问/g, /帮我查(?:一下)?/g, /我想查/g, /想看/g, /查一下/g,
+    /有什么用/g, /咋查/g, /在哪(?:里)?看/g
+  ];
+
+  function stripGuidePhrases(query) {
+    let text = String(query || '');
+    GUIDE_NOISE_PATTERNS.forEach(pattern => { text = text.replace(pattern, ' '); });
+    return text.replace(/[？?！!。，,、；;：:]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function effectiveQuery(query) {
+    const cleaned = stripGuidePhrases(query);
+    return stripQuerySuffix(cleaned) ? cleaned : '';
+  }
 
   function isChantQuery(query) {
     return CHANT_QUERY_WORDS.some(word => String(query || '').includes(word));
@@ -471,7 +501,8 @@
     if (box && row) box.scrollTop = Math.max(0, row.offsetTop - box.offsetTop - 8);
   }
 
-  function songSearchRecords(query) {
+  function songSearchRecords(rawQuery) {
+    const query = (typeof effectiveQuery === 'function' ? effectiveQuery(rawQuery) : '') || String(rawQuery || '');
     const tokens = tokenize(query);
     return pickTopResults(
       songRecords().map(record => ({ record, score: scoreRecord(record, query, tokens) }))
@@ -484,7 +515,10 @@
     if (type === 'weather') return weatherRecords(q);
     if (type === 'chant') {
       await ensureChantSongs();
-      return stripQuerySuffix(q) ? songSearchRecords(q) : chantSummaryRecords();
+      const chantQuery = effectiveQuery(q);
+      const results = chantQuery ? songSearchRecords(chantQuery) : [];
+      if (results && results.length) return results;
+      return chantSummaryRecords();
     }
     if (type === 'collection') return searchRecords('卡册 账本');
     if (type === 'install') return searchRecords('桌面 添加 主屏幕 离线');

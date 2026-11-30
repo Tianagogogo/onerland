@@ -14740,3 +14740,52 @@ footer.site-footer {
 @media (max-width: 639.98px) {
   .anniv-baseline-chip { height: 28px; font-size: 11.5px; border-radius: 10px; }
 }
+
+/* ===== 📱 手机端底栏：彻底隔离粉籍应援色，避免串色/泛黄 ===== */
+@media (max-width: 639.98px) {
+  nav.fixed.bottom-0 .nav-segment--block,
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill,
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill:link,
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill:visited {
+    --fan-theme: transparent;
+    --fan-theme-solid: #33415c;
+    --fan-theme-bg: transparent;
+    background-color: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block {
+    background-color: #eef2f7 !important;
+    background-image: linear-gradient(180deg, #ebeff5 0%, #f3f6fa 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.9) !important;
+    box-shadow: inset 0 1px 2px rgba(163, 177, 198, 0.26), inset 0 -1px 1px rgba(255, 255, 255, 0.8) !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill {
+    color: #7b869a !important;
+    font-weight: 500 !important;
+    text-shadow: none !important;
+    filter: none !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill.nav-pill-active,
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill[aria-current="page"],
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill.active {
+    color: #2b3a52 !important;
+    font-weight: 600 !important;
+    background-color: #ffffff !important;
+    background-image: linear-gradient(180deg, #ffffff 0%, #f7fafd 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.98) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 2px 6px rgba(100, 116, 139, 0.2) !important;
+    filter: none !important;
+  }
+  /* 手机上其它“会亮起应援色”的小按钮统一走银灰，避免颜色渗到相邻元素 */
+  nav.fixed.bottom-0 .nav-segment--block .theme-pill,
+  nav.fixed.bottom-0 .nav-segment--block .colored-pill {
+    background: transparent !important;
+    background-image: none !important;
+    color: inherit !important;
+    box-shadow: none !important;
+  }
+}
