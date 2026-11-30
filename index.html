@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261201_0010" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261201_0035" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_0010" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_0035" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_0010" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_0035" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -69,7 +69,7 @@
             <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
             <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
             <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
-            <button type="button" onclick="switchMainTab('shows')" class="tour-action-btn tour-action-btn--mini">全部档案 ↗</button>
+            <button type="button" onclick="openPastArchiveTab()" class="tour-action-btn tour-action-btn--mini">全部档案 ↗</button>
           </div>
         </div>
         <div id="home-upcoming-timeline" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -91,41 +91,37 @@
     </section>
 
     <section id="view-shows-page" class="hidden space-y-6">
-      <div class="space-y-3">
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <h2 class="text-base font-bold text-slate-900">🎫 近期演出与参演指南</h2>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" class="view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')">🛠️ 管理演出</button>
-            <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
-            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
-            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
-          </div>
+      <div class="shows-seg-head flex items-center justify-between flex-wrap gap-2">
+        <div class="seg-group shows-seg-group" role="tablist" aria-label="演出板块切换">
+          <button type="button" id="shows-seg-upcoming" class="seg-btn is-active" role="tab" aria-selected="true" onclick="setShowsArchiveTab('upcoming')">🎟️ 近期演出</button>
+          <button type="button" id="shows-seg-past" class="seg-btn" role="tab" aria-selected="false" onclick="setShowsArchiveTab('past')">🏛️ 往期演出</button>
         </div>
-        <div id="tour-themes-bar" class="flex items-center gap-1.5 flex-wrap"></div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" class="view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')">🛠️ 管理演出</button>
+          <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+          <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
+          <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
+        </div>
+      </div>
+
+      <div id="shows-pane-upcoming" class="space-y-3">
         <div id="tour-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"></div>
       </div>
 
-      <div class="space-y-3">
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <h2 class="text-base font-bold text-slate-900">🏛️ 往日演出回顾档案</h2>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
-            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
-            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
-          <div class="archive-filter-bar flex items-center gap-2 text-xs flex-wrap">
-            <div class="seg-group">
-              <button type="button" onclick="setArchiveTypeFilter('ALL')" id="arc-filter-ALL" class="seg-btn is-active">全部</button>
-              <button type="button" onclick="setArchiveTypeFilter('tour')" id="arc-filter-tour" class="seg-btn">巡演</button>
-              <button type="button" onclick="setArchiveTypeFilter('festival')" id="arc-filter-festival" class="seg-btn">音乐节</button>
-            </div>
-            <div class="archive-filter-selects">
-              <select id="archive-year-filter" onchange="resetArchivePage();renderArchiveTimeline()" class="select-clean"><option value="all">全部年份</option></select>
-              <select id="archive-city-filter" onchange="resetArchivePage();renderArchiveTimeline()" class="select-clean"><option value="all">全部城市</option></select>
-            </div>
+      <div id="shows-pane-past" class="space-y-3 hidden">
+        <div class="archive-filter-bar flex items-center gap-2 text-xs flex-wrap">
+          <div class="seg-group">
+            <button type="button" onclick="setArchiveTypeFilter('ALL')" id="arc-filter-ALL" class="seg-btn is-active">全部</button>
+            <button type="button" onclick="setArchiveTypeFilter('tour')" id="arc-filter-tour" class="seg-btn">巡演</button>
+            <button type="button" onclick="setArchiveTypeFilter('festival')" id="arc-filter-festival" class="seg-btn">音乐节</button>
           </div>
+          <div class="archive-filter-selects">
+            <select id="archive-year-filter" onchange="resetArchivePage();renderArchiveTimeline()" class="select-clean"><option value="all">全部年份</option></select>
+            <select id="archive-city-filter" onchange="resetArchivePage();renderArchiveTimeline()" class="select-clean"><option value="all">全部城市</option></select>
           </div>
         </div>
         <div id="archive-timeline-list" class="space-y-3"></div>
+        <div id="tour-themes-bar" class="flex items-center gap-1.5 flex-wrap"></div>
       </div>
     </section>
 
@@ -1134,32 +1130,32 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261201_0010"></script>
-  <script src="./js/poster-local.js?v=20261201_0010"></script>
-  <script src="./js/store.js?v=20261201_0010"></script>
-  <script src="./js/weather.js?v=20261201_0010"></script>
-  <script src="./js/home-ui.js?v=20261201_0010"></script>
-  <script src="./js/shows-ui.js?v=20261201_0010"></script>
-  <script src="./js/daily-ui.js?v=20261201_0010"></script>
+  <script src="./js/config.js?v=20261201_0035"></script>
+  <script src="./js/poster-local.js?v=20261201_0035"></script>
+  <script src="./js/store.js?v=20261201_0035"></script>
+  <script src="./js/weather.js?v=20261201_0035"></script>
+  <script src="./js/home-ui.js?v=20261201_0035"></script>
+  <script src="./js/shows-ui.js?v=20261201_0035"></script>
+  <script src="./js/daily-ui.js?v=20261201_0035"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261201_0010"></script>
-  <script src="./js/oracle-ui.js?v=20261201_0010"></script>
-  <script src="./js/woodfish-ui.js?v=20261201_0010"></script>
-  <script src="./js/collection-ui.js?v=20261201_0010"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261201_0010"></script>
-  <script src="./js/parser.js?v=20261201_0010"></script>
-  <script src="./js/china-map-data.js?v=20261201_0010"></script>
-  <script src="./js/footprint-ui.js?v=20261201_0010"></script>
-  <script src="./js/admin-ui.js?v=20261201_0010"></script>
-  <script src="./js/auth-ui.js?v=20261201_0010"></script>
-  <script src="./js/travel-helper.js?v=20261201_0010"></script>
-  <script src="./js/chant-ui.js?v=20261201_0010"></script>
-  <script src="./js/brand-ui.js?v=20261201_0010"></script>
-  <script src="./js/fandom-sync.js?v=20261201_0010"></script>
-  <script src="./js/feedback-ui.js?v=20261201_0010"></script>
-  <script src="./js/assistant-ui.js?v=20261201_0010"></script>
-  <script src="./js/install-hint.js?v=20261201_0010"></script>
-  <script src="./js/onboarding-ui.js?v=20261201_0010"></script>
+  <script src="./js/almanac-ui.js?v=20261201_0035"></script>
+  <script src="./js/oracle-ui.js?v=20261201_0035"></script>
+  <script src="./js/woodfish-ui.js?v=20261201_0035"></script>
+  <script src="./js/collection-ui.js?v=20261201_0035"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261201_0035"></script>
+  <script src="./js/parser.js?v=20261201_0035"></script>
+  <script src="./js/china-map-data.js?v=20261201_0035"></script>
+  <script src="./js/footprint-ui.js?v=20261201_0035"></script>
+  <script src="./js/admin-ui.js?v=20261201_0035"></script>
+  <script src="./js/auth-ui.js?v=20261201_0035"></script>
+  <script src="./js/travel-helper.js?v=20261201_0035"></script>
+  <script src="./js/chant-ui.js?v=20261201_0035"></script>
+  <script src="./js/brand-ui.js?v=20261201_0035"></script>
+  <script src="./js/fandom-sync.js?v=20261201_0035"></script>
+  <script src="./js/feedback-ui.js?v=20261201_0035"></script>
+  <script src="./js/assistant-ui.js?v=20261201_0035"></script>
+  <script src="./js/install-hint.js?v=20261201_0035"></script>
+  <script src="./js/onboarding-ui.js?v=20261201_0035"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

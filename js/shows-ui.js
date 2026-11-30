@@ -198,6 +198,7 @@ function switchMainTab(tabId) {
   if (tabId === 'shows') {
     if (typeof renderTourCards === 'function') renderTourCards();
     if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+    if (typeof setShowsArchiveTab === 'function') setShowsArchiveTab(AppState.showsArchiveTab || 'upcoming');
   }
   if (tabId === 'footprint' && typeof renderFootprintPage === 'function') renderFootprintPage();
   if (tabId === 'chant' && typeof renderChantPage === 'function') renderChantPage();
@@ -216,13 +217,43 @@ function switchMainTab(tabId) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// 空档期引导：一键跳到往期巡演档案
-function goToPastArchive() {
+// 档案页顶部并列切换：近期演出 / 往期演出
+function setShowsArchiveTab(tab) {
+  const next = tab === 'past' ? 'past' : 'upcoming';
+  AppState.showsArchiveTab = next;
+  const upPane = document.getElementById('shows-pane-upcoming');
+  const pastPane = document.getElementById('shows-pane-past');
+  if (upPane) upPane.classList.toggle('hidden', next !== 'upcoming');
+  if (pastPane) pastPane.classList.toggle('hidden', next !== 'past');
+  [['upcoming', 'shows-seg-upcoming'], ['past', 'shows-seg-past']].forEach(([key, id]) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    const active = key === next;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  if (next === 'past') {
+    if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+  } else if (typeof renderTourCards === 'function') {
+    renderTourCards();
+  }
+}
+window.setShowsArchiveTab = setShowsArchiveTab;
+
+// 任意入口直达「往期演出」标签
+function openPastArchiveTab() {
   switchMainTab('shows');
+  setShowsArchiveTab('past');
   window.setTimeout(() => {
     const target = document.getElementById('archive-timeline-list') || document.getElementById('view-shows-page');
     if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, 160);
+  }, 120);
+}
+window.openPastArchiveTab = openPastArchiveTab;
+
+// 空档期引导：一键跳到往期巡演档案
+function goToPastArchive() {
+  openPastArchiveTab();
 }
 window.goToPastArchive = goToPastArchive;
 
@@ -296,6 +327,7 @@ function focusAssistantShowRecord(raw) {
   AppState.activeArchiveType = 'ALL';
   AppState.activeArchiveYear = 'ALL';
   AppState.activeArchiveCity = matchedArchive ? getArchiveCity(matchedArchive) : (city || 'ALL');
+  if (typeof setShowsArchiveTab === 'function') setShowsArchiveTab('past');
   renderArchiveTimeline();
   window.setTimeout(() => {
     const card = Array.from(document.querySelectorAll('#archive-timeline-list [data-show-card], #archive-timeline-list [data-batch-card]')).find(matchCard);

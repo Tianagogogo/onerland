@@ -14893,3 +14893,35 @@ footer.site-footer {
     margin-top: 2px;
   }
 }
+
+/* ===== 档案页顶部并列切换：近期演出 / 往期演出 ===== */
+.shows-seg-head { margin-bottom: 2px; }
+.shows-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #eef2f7, #f6f9fc);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(148, 163, 184, 0.12);
+}
+.shows-seg-group .seg-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #62708a;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.shows-seg-group .seg-btn.is-active {
+  color: #1F2A44;
+  background: linear-gradient(180deg, #ffffff, #f1f5f9);
+  box-shadow: 0 1px 3px rgba(148, 163, 184, 0.24), inset 0 1px 0 #ffffff;
+}
+@media (max-width: 639.98px) {
+  .shows-seg-group { width: 100%; justify-content: center; }
+  .shows-seg-group .seg-btn { flex: 1 1 0; min-width: 0; height: 29px; padding: 0 6px; font-size: 11.5px; }
+}
