@@ -17,11 +17,18 @@
     return String(v || '').toLowerCase().replace(/\s+/g, '');
   }
 
-  const ASSISTANT_STOP_WORDS = ['怎么', '如何', '哪里', '哪儿', '可以', '能够', '吗', '呢', '啊', '呀', '什么', '有没有', '一下', '我们', '这个', '那个', '查看', '查询', '怎么查'];
+  const ASSISTANT_STOP_WORDS = ['怎么', '如何', '哪里', '哪儿', '可以', '能够', '吗', '呢', '啊', '呀', '什么', '有没有', '一下', '我们', '这个', '那个', '查看', '查询', '怎么查', '的'];
+  const CHANT_SUFFIX_WORDS = ['应援口号', '应援词', '怎么应援', '怎么喊', '分part', '应援', '口号', '歌词', '曲目', '歌曲', '歌'];
+
+  function stripQuerySuffix(query) {
+    let text = String(query || '').trim().toLowerCase();
+    CHANT_SUFFIX_WORDS.forEach(word => { text = text.split(word).join(''); });
+    ASSISTANT_STOP_WORDS.forEach(word => { text = text.split(word).join(''); });
+    return text.replace(/[`*《》？?！!，,、/｜|：:；;（）()\[\]「」“”‘’'’\s]/g, '');
+  }
 
   function tokenize(query) {
-    const clean = String(query || '').trim()
-      .toLowerCase()
+    const clean = stripQuerySuffix(query)
       .replace(/[`*？?！!，,、/｜|：:；;（）()\[\]「」“”‘’'’]/g, ' ');
     const tokens = clean.split(/\s+/)
       .map(t => t.trim())
@@ -123,6 +130,14 @@
     return showPool().find(item => showIsUpcoming(item)) || null;
   }
 
+  async function ensureChantSongs() {
+    if (typeof window.loadChantSongs === 'function') {
+      try {
+        await window.loadChantSongs(false);
+      } catch (e) { /* keep local/offline fallback */ }
+    }
+  }
+
   function songRecords() {
     if (typeof window.getChantSongs !== 'function') return [];
     const songs = window.getChantSongs() || [];
@@ -165,6 +180,7 @@
 
   function scoreRecord(record, query, tokens) {
     const hay = normalizeText(`${record.title} ${record.text} ${record.meta}`);
+    const cleanQuery = stripQuerySuffix(query);
     if (!tokens.length) return 1;
     let score = 0;
     tokens.forEach(token => {
@@ -172,11 +188,12 @@
       if (!tk) return;
       if (hay.includes(tk)) score += tk.length >= 3 ? 3 : 1;
     });
-    if (hay.includes(normalizeText(query))) score += 5;
+    if (cleanQuery && hay.includes(cleanQuery)) score += 5;
     return score;
   }
 
-  function searchRecords(query) {
+  async function searchRecords(query) {
+    await ensureChantSongs();
     const tokens = tokenize(query);
     return [...guideRecords(), ...showRecords(), ...songRecords()]
       .map(record => ({ record, score: scoreRecord(record, query, tokens) }))
@@ -188,6 +205,11 @@
 
   const TICKET_WORDS = ['票价', '多少钱', '档位', '开票', '抢票', '开售', '门票', '什么时候卖', '什么时候开售'];
   const WEATHER_WORDS = ['天气', '下雨', '穿什么', '气温', '预报', '天晴', '降雨', '冷不冷', '下雨吗'];
+  const CHANT_QUERY_WORDS = ['应援词', '应援口号', '应援', '口号', '歌词', '分part', '怎么喊', '怎么应援', '曲目', '歌曲', '歌'];
+
+  function isChantQuery(query) {
+    return CHANT_QUERY_WORDS.some(word => String(query || '').includes(word));
+  }
 
   function isTicketQuery(query) {
     return TICKET_WORDS.some(word => String(query || '').includes(word));
@@ -316,12 +338,13 @@
 
   function appendMessage(role, html) {
     const box = $('assistant-messages');
-    if (!box) return;
+    if (!box) return null;
     const row = document.createElement('div');
     row.className = `assistant-msg assistant-msg--${role}`;
     row.innerHTML = html;
     box.appendChild(row);
     box.scrollTop = box.scrollHeight;
+    return row;
   }
 
   function cardHtml(record, index) {
@@ -355,7 +378,10 @@
     const q = String(command || '').trim();
     if (type === 'ticket') return ticketRecords(q || '票价 开票 演出');
     if (type === 'weather') return weatherRecords(q);
-    if (type === 'chant') return chantSummaryRecords();
+    if (type === 'chant') {
+      await ensureChantSongs();
+      return chantSummaryRecords();
+    }
     if (type === 'collection') return searchRecords('卡册 账本');
     if (type === 'install') return searchRecords('桌面 添加 主屏幕 离线');
     return searchRecords(q);
@@ -365,8 +391,14 @@
     const q = String(query || '').trim();
     if (!q) return;
     appendMessage('user', `<div class="assistant-bubble">${esc(q)}</div>`);
-    const cmdType = type || (isWeatherQuery(q) ? 'weather' : (isTicketQuery(q) ? 'ticket' : ''));
+    const cmdType = type || (isWeatherQuery(q) ? 'weather' : (isTicketQuery(q) ? 'ticket' : (isChantQuery(q) ? 'chant' : '')));
     const cmd = String(command || q).trim();
+    let loadingRow = null;
+    if (cmdType === 'chant' && typeof window.getChantSongs === 'function' && !window.getChantSongs().length) {
+      loadingRow = appendMessage('bot', '<div class="assistant-fallback">正在检索应援曲库…</div>');
+      await ensureChantSongs();
+    }
+    if (loadingRow) loadingRow.remove();
     if (cmdType === 'weather') {
       renderResults(await weatherRecords(cmd));
     } else if (cmdType === 'ticket') {
@@ -374,7 +406,7 @@
     } else if (cmdType === 'chant' || cmdType === 'collection' || cmdType === 'install') {
       renderResults(await runCommand(cmdType, cmd));
     } else {
-      renderResults(searchRecords(cmd));
+      renderResults(await searchRecords(cmd));
     }
   }
 
