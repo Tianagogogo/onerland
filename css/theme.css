@@ -14362,3 +14362,11 @@ footer.site-footer {
     color: #8b95a5;
   }
 }
+
+/* ===== 📱 手机端底栏：上边缘柔化，无生硬分割线 ===== */
+@media (max-width: 639.98px) {
+  nav.fixed.bottom-0 {
+    border-top: 1px solid rgba(255, 255, 255, 0.35) !important;
+    box-shadow: 0 -4px 16px rgba(148, 163, 184, 0.14) !important;
+  }
+}
