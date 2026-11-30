@@ -473,6 +473,109 @@ function toggleFootprintCityLabels() {
 
 window.toggleFootprintCityLabels = toggleFootprintCityLabels;
 
+// ================= 🖼️ 足迹地图：海报卡片气泡 =================
+function footprintAlbumInfo(f) {
+  const idx = window.photoAlbumShowIndex || {};
+  const keys = [
+    f && f.showKey,
+    f ? `${String(f.date || '').slice(0, 10)}|${f.title || ''}` : '',
+  ].filter(Boolean).map(String);
+  for (let i = 0; i < keys.length; i++) {
+    if (idx[keys[i]]) return idx[keys[i]];
+  }
+  return null;
+}
+
+function footprintPosterOf(f) {
+  try {
+    const title = String((f && f.title) || '');
+    const date = String((f && f.date) || '').slice(0, 10);
+    const rows = []
+      .concat(Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [])
+      .concat(Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : []);
+    const hit = rows.find(r => {
+      const t = String(r.title || r.city || '');
+      const d = String(r.show_date || r.showDate || r.date || '').slice(0, 10);
+      return t && title && (t === title || t.indexOf(title) >= 0 || title.indexOf(t) >= 0) && (!date || !d || d === date);
+    }) || rows.find(r => String(r.title || r.city || '') === title);
+    if (!hit) return '';
+    const raw = hit.posterUrl || hit.poster_url || hit.poster || '';
+    if (!raw) return '';
+    return typeof posterSrcFor === 'function' ? posterSrcFor(hit, raw) : raw;
+  } catch (e) { return ''; }
+}
+
+function buildFootprintMapPins(list) {
+  const items = [];
+  (list || []).forEach(f => {
+    const xy = typeof citySvgPoint === 'function' ? citySvgPoint(f.city) : null;
+    if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return;
+    items.push({ f, x: xy[0], y: xy[1] });
+  });
+  if (!items.length) return '';
+  items.sort((a, b) => String(a.f.date || '').localeCompare(String(b.f.date || '')));
+  const citySeen = {};
+  const W = 58, H = 96;
+  const html = items.map(it => {
+    const f = it.f;
+    const city = String(f.city || '');
+    const n = (citySeen[city] = (citySeen[city] || 0) + 1) - 1;
+    const dx = ((n % 3) - 1) * 24;
+    const dy = -Math.floor(n / 3) * 18;
+    const info = footprintAlbumInfo(f);
+    const poster = (info && info.thumb) || footprintPosterOf(f);
+    const count = info && info.count ? info.count : 0;
+    const key = String(f.showKey || `${String(f.date || '').slice(0, 10)}|${f.title || ''}`);
+    const label = String(f.title || '这场演出').replace(/'/g, '&#39;');
+    const keyAttr = key.replace(/'/g, '&#39;');
+    const imgHtml = poster
+      ? `<img src="${escapeTicketHtml(poster)}" alt="${escapeTicketHtml(f.title || '演出海报')}" loading="lazy" onerror="this.style.display='none'" />`
+      : `<span class="fp-pin-blank">🎤</span>`;
+    return `<foreignObject class="fp-map-pin" data-pin-key="${escapeTicketHtml(key)}" x="${(it.x + dx - W / 2).toFixed(1)}" y="${(it.y + dy - H + 6).toFixed(1)}" width="${W}" height="${H}" style="overflow:visible">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="fp-pin" data-pin-key="${escapeTicketHtml(key)}" onpointerenter="raiseFootprintMapPin(this)" onclick="event.stopPropagation(); openShowMemoryWall('${keyAttr}','${label}')" title="${escapeTicketHtml(`${f.title || ''} · ${String(f.date || '').slice(0, 10)}`)}">
+        <span class="fp-pin-card">${imgHtml}<span class="fp-pin-badge${count ? '' : ' is-check'}">${count || '✓'}</span></span>
+        <span class="fp-pin-tip"></span>
+        <span class="fp-pin-date">${escapeTicketHtml(String(f.date || '').slice(0, 10))}</span>
+      </div>
+    </foreignObject>`;
+  }).join('');
+  return `<g id="fp-pin-layer" class="fp-pin-layer">${html}</g>`;
+}
+
+function raiseFootprintMapPin(el) {
+  const fo = el && el.closest ? el.closest('foreignObject') : null;
+  const layer = document.getElementById('fp-pin-layer');
+  if (!fo || !layer) return;
+  if (layer.lastElementChild !== fo) layer.appendChild(fo);
+}
+window.raiseFootprintMapPin = raiseFootprintMapPin;
+
+function refreshFootprintMapPinBadges() {
+  const index = window.photoAlbumShowIndex || {};
+  document.querySelectorAll('.fp-map-pin[data-pin-key]').forEach(fo => {
+    const info = index[fo.dataset.pinKey];
+    const badge = fo.querySelector('.fp-pin-badge');
+    if (!badge) return;
+    const count = info && info.count ? info.count : 0;
+    badge.textContent = count || '✓';
+    badge.classList.toggle('is-check', !count);
+    const img = fo.querySelector('.fp-pin-card img');
+    if (!img && info && info.thumb) {
+      const card = fo.querySelector('.fp-pin-card');
+      if (card) card.insertAdjacentHTML('afterbegin', `<img src="${escapeTicketHtml(info.thumb)}" alt="演出照片" />`);
+      const blank = fo.querySelector('.fp-pin-blank');
+      if (blank) blank.remove();
+    }
+  });
+}
+window.refreshFootprintMapPinBadges = refreshFootprintMapPinBadges;
+
+function setFootprintMapPinMode(mode) {
+  window.__fpMapPinMode = mode !== 'province';
+  renderFootprintMapAndList();
+}
+window.setFootprintMapPinMode = setFootprintMapPinMode;
+
 function renderChinaProvinceMap(list) {
   const map = window.CHINA_PROVINCE_MAP;
   if (!map || !map.provinces) return '';
@@ -514,6 +617,9 @@ function renderChinaProvinceMap(list) {
       ${lit ? `onclick="showProvinceFootprints('${short}')"` : ''}><title>${short}${lit ? ` · 已点亮 ${st.cities.size} 座城市 / ${st.shows.length} 场` : ''}</title></path>`;
   }).join('');
 
+  const pinMode = window.__fpMapPinMode !== false;
+  const pinLayer = pinMode ? buildFootprintMapPins(list) : '';
+
   const active = window.__fpActiveProvince || '';
   const activeShows = active && stats[active] ? stats[active].shows : [];
 
@@ -523,6 +629,10 @@ function renderChinaProvinceMap(list) {
       <div class="fp-collapse-head footprint-map-head${mapOpen ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${mapOpen ? 'true' : 'false'}" onclick="toggleFootprintMap()">
         <h3 class="fp-collapse-title footprint-map-title">🗺️ 中国足迹点亮地图</h3>
         <span class="fp-collapse-actions">
+          <span class="fp-map-mode-switch" role="group" aria-label="足迹地图视图切换">
+            <button type="button" class="fp-map-mode-btn ${pinMode ? 'is-active' : ''}" onclick="event.stopPropagation(); setFootprintMapPinMode('pin')">🖼️ 海报气泡</button>
+            <button type="button" class="fp-map-mode-btn ${pinMode ? '' : 'is-active'}" onclick="event.stopPropagation(); setFootprintMapPinMode('province')">🗺️ 省份点亮</button>
+          </span>
           <span class="fp-collapse-meta footprint-map-stat" style="color:${themeC1}">已点亮 ${litProvinces.length} 省 ${citySet.size} 市</span>
           <span class="fp-collapse-caret footprint-map-caret">${mapOpen ? '▴' : '▾'}</span>
         </span>
@@ -541,7 +651,8 @@ function renderChinaProvinceMap(list) {
             </linearGradient>
           </defs>
           ${paths}
-          ${routeLayer}
+          ${pinMode ? '' : routeLayer}
+          ${pinLayer}
         </svg>
       </div>
       <div class="flex items-center justify-between gap-2 flex-wrap">

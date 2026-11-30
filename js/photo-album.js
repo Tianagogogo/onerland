@@ -454,6 +454,21 @@
       setTimeout(() => { try { renderFootprintPage(); } catch (e) { /* ignore */ } }, 0);
       return;
     }
+    // 建立 showKey -> { count, thumb } 索引，供足迹地图海报气泡角标使用
+    try {
+      const index = {};
+      options.forEach(o => {
+        const keys = [String(o.id), String(o.albumKey)];
+        const items = list.filter(p => keys.includes(String(p.showId)));
+        if (!items.length) return;
+        const info = { count: items.length, thumb: items[i0(items)] };
+        keys.forEach(k => { if (k && k !== 'undefined') index[k] = info; });
+      });
+      window.photoAlbumShowIndex = index;
+    } catch (e) { window.photoAlbumShowIndex = window.photoAlbumShowIndex || {}; }
+    if (typeof refreshFootprintMapPinBadges === 'function') {
+      try { refreshFootprintMapPinBadges(); } catch (e) { /* ignore */ }
+    }
     walls.forEach(wall => {
       const showKey = String(wall.dataset.albumShow || '');
       const accept = new Set([showKey, ...(keyAlias.get(showKey) || [])]);
@@ -474,6 +489,108 @@
     });
   }
   window.hydrateFootprintAlbumWalls = hydrateFootprintAlbumWalls;
+
+  function i0(items) {
+    const first = (items || []).find(p => p.thumb);
+    return first ? first.thumb : '';
+  }
+
+  function albumAcceptKeysOf(showKey) {
+    const key = String(showKey || '');
+    const accept = new Set([key]);
+    try {
+      (listShowOptions() || []).forEach(o => {
+        if (String(o.id) === key || String(o.albumKey) === key) {
+          accept.add(String(o.id));
+          accept.add(String(o.albumKey));
+        }
+      });
+    } catch (e) { /* ignore */ }
+    return accept;
+  }
+
+  // 足迹地图海报气泡点击：直接看这一场的现场回忆相册墙
+  let memoryWallIndex = 0;
+  async function openShowMemoryWall(showKey, label) {
+    const accept = albumAcceptKeysOf(showKey);
+    const list = await allPhotos();
+    const items = list.filter(p => accept.has(String(p.showId)));
+    let box = document.getElementById('photo-album-lightbox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'photo-album-lightbox';
+      box.className = 'photo-album-lightbox hidden';
+      document.body.appendChild(box);
+    }
+    if (!items.length) {
+      box.innerHTML = `<div class="fp-memory-wall" onclick="event.stopPropagation()">
+        <div class="fp-memory-head"><strong>📷 ${escapePhotoHtml(label || '这场演出')} · 现场回忆相册墙</strong><button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeShowMemoryWall()">关闭</button></div>
+        <p class="fp-memory-empty">这场还没有本地照片，点下面按钮把当天的照片导入进来（纯本机读取，不上传）。</p>
+        <div class="fp-memory-tools">
+          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="event.stopPropagation(); pickPhotoAlbumFiles()">📷 追加导入照片</button>
+          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="event.stopPropagation(); openTicketWallet()">🎟️ 看这场票根</button>
+        </div>
+      </div>`;
+      box.classList.remove('hidden');
+      return;
+    }
+    memoryWallIndex = 0;
+    renderShowMemoryWall(items, label, showKey);
+    box.classList.remove('hidden');
+  }
+  window.openShowMemoryWall = openShowMemoryWall;
+
+  function closeShowMemoryWall() {
+    const box = document.getElementById('photo-album-lightbox');
+    if (box) box.classList.add('hidden');
+  }
+  window.closeShowMemoryWall = closeShowMemoryWall;
+
+  function renderShowMemoryWall(items, label, showKey) {
+    const box = document.getElementById('photo-album-lightbox');
+    if (!box || !items.length) return;
+    if (memoryWallIndex < 0) memoryWallIndex = items.length - 1;
+    if (memoryWallIndex >= items.length) memoryWallIndex = 0;
+    const cur = items[memoryWallIndex];
+    box.innerHTML = `<div class="fp-memory-wall" onclick="event.stopPropagation()">
+      <div class="fp-memory-head">
+        <strong>📷 ${escapePhotoHtml(label || cur.showTitle || '现场回忆')}</strong>
+        <span class="fp-memory-count">${memoryWallIndex + 1} / ${items.length}</span>
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeShowMemoryWall()">关闭</button>
+      </div>
+      <div class="fp-memory-stage">
+        <button type="button" class="fp-memory-nav" aria-label="上一张" onclick="stepShowMemoryWall(-1)">‹</button>
+        <img src="${escapePhotoHtml(cur.full || cur.thumb)}" alt="演出现场照片大图" />
+        <button type="button" class="fp-memory-nav" aria-label="下一张" onclick="stepShowMemoryWall(1)">›</button>
+      </div>
+      <div class="fp-memory-tools">
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="deleteShowMemoryPhoto('${escapePhotoHtml(cur.id)}')">🗑️ 删除这张</button>
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="pickPhotoAlbumFiles()">📷 追加导入</button>
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openTicketWallet()">🎟️ 看这场票根</button>
+      </div>
+    </div>`;
+    window.__fpMemoryWall = { items, label, showKey };
+  }
+
+  function stepShowMemoryWall(step) {
+    const state = window.__fpMemoryWall;
+    if (!state || !state.items) return;
+    memoryWallIndex += step;
+    renderShowMemoryWall(state.items, state.label, state.showKey);
+  }
+  window.stepShowMemoryWall = stepShowMemoryWall;
+
+  async function deleteShowMemoryPhoto(id) {
+    if (typeof confirm === 'function' && !confirm('删除这张照片？仅从本机删除，无法恢复。')) return;
+    await deletePhoto(id);
+    const state = window.__fpMemoryWall;
+    if (!state || !state.showKey) return;
+    await openShowMemoryWall(state.showKey, state.label);
+    if (typeof renderFootprintPage === 'function') {
+      try { renderFootprintPage(); } catch (e) { /* ignore */ }
+    }
+  }
+  window.deleteShowMemoryPhoto = deleteShowMemoryPhoto;
 
   async function openFootprintPhoto(id) {
     const list = await allPhotos();
