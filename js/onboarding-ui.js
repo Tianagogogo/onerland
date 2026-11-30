@@ -90,8 +90,11 @@
       const head = container.querySelector('.fp-collapse-head');
       if (head) {
         dot.classList.add('is-inline');
+        const group = head.querySelector('.fp-collapse-actions');
         const caret = head.querySelector('.fp-collapse-caret');
-        if (caret) head.insertBefore(dot, caret); else head.appendChild(dot);
+        if (group) group.insertBefore(dot, group.querySelector('.fp-collapse-caret') || null);
+        else if (caret) head.insertBefore(dot, caret);
+        else head.appendChild(dot);
       } else {
         container.insertBefore(dot, container.firstChild);
       }

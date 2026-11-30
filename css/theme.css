@@ -13646,7 +13646,17 @@ footer.site-footer {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+.fp-collapse-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
 .fp-collapse-title {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 14px;
   font-weight: 800;
   color: #0f172a;

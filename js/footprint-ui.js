@@ -188,8 +188,10 @@ window.toggleFpSection = toggleFpSection;
 function fpCollapseHead(open, titleHtml, metaHtml, handler) {
   return `<div class="fp-collapse-head${open ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${open ? 'true' : 'false'}" onclick="${handler}">
     <h3 class="fp-collapse-title">${titleHtml}</h3>
-    <span class="fp-collapse-meta">${metaHtml || ''}</span>
-    <span class="fp-collapse-caret">${open ? '▴' : '▾'}</span>
+    <span class="fp-collapse-actions">
+      <span class="fp-collapse-meta">${metaHtml || ''}</span>
+      <span class="fp-collapse-caret">${open ? '▴' : '▾'}</span>
+    </span>
   </div>`;
 }
 
@@ -478,8 +480,10 @@ function renderChinaProvinceMap(list) {
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3 ${mapOpen ? 'is-map-open' : ''}" id="footprint-china-map-card">
       <div class="fp-collapse-head footprint-map-head${mapOpen ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${mapOpen ? 'true' : 'false'}" onclick="toggleFootprintMap()">
         <h3 class="fp-collapse-title footprint-map-title">🗺️ 中国足迹点亮地图</h3>
-        <span class="fp-collapse-meta footprint-map-stat" style="color:${themeC1}">已点亮 ${litProvinces.length} 省 ${citySet.size} 市</span>
-        <span class="fp-collapse-caret footprint-map-caret">${mapOpen ? '▴' : '▾'}</span>
+        <span class="fp-collapse-actions">
+          <span class="fp-collapse-meta footprint-map-stat" style="color:${themeC1}">已点亮 ${litProvinces.length} 省 ${citySet.size} 市</span>
+          <span class="fp-collapse-caret footprint-map-caret">${mapOpen ? '▴' : '▾'}</span>
+        </span>
       </div>
       <div class="footprint-map-body ${mapOpen ? 'is-open' : ''}">
       <div class="footprint-map-frame w-full rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 to-slate-100 p-2 flex justify-center">
