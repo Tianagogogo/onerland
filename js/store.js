@@ -1816,11 +1816,12 @@ function getMergedShowRecords() {
   const visibleArchives = typeof filterVisibleShowRecords === 'function'
     ? filterVisibleShowRecords(AppState.cloudArchives)
     : (AppState.cloudArchives || []);
+  // 直接拼接云端票务与档案（各自硬去重），不再走语义合并，避免把多场真实记录合并吞掉
   const tagged = [
-    ...visibleTickets.map(item => Object.assign({}, item, { __tourArchive: false })),
-    ...visibleArchives.map(item => Object.assign({}, item, { __tourArchive: true }))
+    ...dedupeCloudShowList(visibleTickets, false).map(item => Object.assign({}, item, { __tourArchive: false })),
+    ...dedupeCloudShowList(visibleArchives, true).map(item => Object.assign({}, item, { __tourArchive: true }))
   ];
-  return mergeTourStopRecords(tagged).map(item => ({
+  return tagged.map(item => ({
     item,
     isArchive: Boolean(item && item.__tourArchive)
   }));
@@ -2160,6 +2161,26 @@ function isHiddenMarkerItem(item) {
     || venue.startsWith('HIDDEN|');
 }
 
+// 云端列表轻量归一：只做「同一场」的硬去重，不做同城/同前缀语义合并。
+// 本地预置演出已全部移除，历史 mergeShowRecords 的语义去重会把同城同前缀的多场档案误判为重复而吞掉。
+function dedupeCloudShowList(list, isArchive) {
+  const rows = Array.isArray(list) ? list : [];
+  const seen = new Set();
+  const out = [];
+  rows.forEach(item => {
+    if (!item) return;
+    const idKey = item.cloudId == null ? '' : String(item.cloudId).trim();
+    const dateKey = String((isArchive ? item.showDate : (item.show_date || item.showDate)) || '').slice(0, 10);
+    const textKey = `${item.artist || ''}|${isArchive ? (item.title || '') : (item.city || '')}|${item.venue || ''}`;
+    const timeKey = String(item.showTime || item.show_time || '').trim();
+    const key = idKey ? `id:${idKey}` : `${dateKey}|${textKey}|${timeKey}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(item);
+  });
+  return out;
+}
+
 function filterVisibleShowRecords(list) {
   return (Array.isArray(list) ? list : []).filter(item =>
     !isHiddenMarkerItem(item) && !isDeletedTourItem(item) && !isOcrPlaceholderTour(item)
@@ -2347,8 +2368,8 @@ async function loadTourData(force) {
   const cachedFull = publicDataCacheRead('tour:full');
   if (Array.isArray(cachedFull)) {
     const cachedState = buildTourStateFromRows(cachedFull);
-    AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], cachedState.tickets, false));
-    AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], cachedState.archives, true));
+    AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(cachedState.tickets, false));
+    AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(cachedState.archives, true));
     AppState.showLoadError = '';
     renderLoadedTourData();
     writeOfflineTourSnapshot(cachedFull);
@@ -2360,8 +2381,8 @@ async function loadTourData(force) {
   const cachedLite = publicDataCacheRead('tour:lite');
   if (Array.isArray(cachedLite)) {
     const cachedState = buildTourStateFromRows(cachedLite);
-    AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], cachedState.tickets, false));
-    AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], cachedState.archives, true));
+    AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(cachedState.tickets, false));
+    AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(cachedState.archives, true));
     liteOk = true;
     renderLoadedTourData();
   }
@@ -2373,8 +2394,8 @@ async function loadTourData(force) {
       || publicDataCacheReadStale('tour:lite');
     if (Array.isArray(offlineRows) && offlineRows.length) {
       const offlineState = buildTourStateFromRows(offlineRows);
-      AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], offlineState.tickets, false));
-      AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], offlineState.archives, true));
+      AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(offlineState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(offlineState.archives, true));
       AppState.showLoadError = '';
       renderLoadedTourData();
       return;
@@ -2392,8 +2413,8 @@ async function loadTourData(force) {
       || publicDataCacheReadStale('tour:lite');
     if (Array.isArray(staleRows) && staleRows.length) {
       const staleState = buildTourStateFromRows(staleRows);
-      AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], staleState.tickets, false));
-      AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], staleState.archives, true));
+      AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(staleState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(staleState.archives, true));
       AppState.showLoadError = '';
       liteOk = true;
       renderLoadedTourData();
@@ -2407,8 +2428,8 @@ async function loadTourData(force) {
     publicDataCacheWrite('tour:lite', liteRows);
     try { localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(liteRows)); } catch (e) { /* 配额满忽略 */ }
     const liteState = buildTourStateFromRows(liteRows);
-    AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], liteState.tickets, false));
-    AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], liteState.archives, true));
+    AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(liteState.tickets, false));
+    AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(liteState.archives, true));
     AppState.showLoadError = '';
     liteOk = true;
     renderLoadedTourData();
@@ -2417,8 +2438,8 @@ async function loadTourData(force) {
     const offlineRows = readOfflineTourSnapshot();
     if (offlineRows) {
       const offlineState = buildTourStateFromRows(offlineRows);
-      AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], offlineState.tickets, false));
-      AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], offlineState.archives, true));
+      AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(offlineState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(offlineState.archives, true));
       AppState.showLoadError = '';
       liteOk = true;
       renderLoadedTourData();
@@ -2430,16 +2451,16 @@ async function loadTourData(force) {
     const list = await fetchTicketRows();
     publicDataCacheWrite('tour:full', list);
     const fullState = buildTourStateFromRows(list);
-    AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], fullState.tickets, false));
-    AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], fullState.archives, true));
+    AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(fullState.tickets, false));
+    AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(fullState.archives, true));
     AppState.showLoadError = '';
     writeOfflineTourSnapshot(list);
   } catch (err) {
     const fallbackRows = readOfflineTourSnapshot() || publicDataCacheReadStale('tour:full');
     if (Array.isArray(fallbackRows) && fallbackRows.length) {
       const fallbackState = buildTourStateFromRows(fallbackRows);
-      AppState.cloudTickets = filterVisibleShowRecords(mergeShowRecords([], fallbackState.tickets, false));
-      AppState.cloudArchives = filterVisibleShowRecords(mergeShowRecords([], fallbackState.archives, true));
+      AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(fallbackState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(fallbackState.archives, true));
       AppState.showLoadError = '';
       console.warn('loadTourData full failed, 已回退本地离线快照:', err);
       renderLoadedTourData();

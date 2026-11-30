@@ -3169,19 +3169,18 @@ function getArchiveSourceList() {
         : (typeof isShowPostponed === 'function' && isShowPostponed(t) ? 'postponed' : '已落幕'),
       archivedFromTicket: true
     }));
+  // 不再走语义合并（同城/同前缀会把多场档案误判为同一场），只按「云端 ID 或 场馆+日期+场次」硬去重
   const rawList = archives.concat(endedTickets);
-  let merged = typeof mergeTourStopRecords === 'function'
-    ? mergeTourStopRecords(rawList, true)
-    : rawList;
-  // 合并结果为空但原始记录存在时，直接使用原始记录，避免档案页被历史合并规则清空
-  if (!Array.isArray(merged) || !merged.length) merged = rawList;
   const seen = new Set();
-  return merged.filter(item => {
+  return rawList.filter(item => {
+    if (!item) return false;
+    const idKey = item.cloudId == null ? '' : String(item.cloudId).trim();
     const datePart = String(item.showDate || item.show_date || item.date || '').slice(0, 10);
     const venueKey = typeof buildShowKey === 'function'
       ? buildShowKey(item.venue || '', item.title || '')
       : `${item.venue || ''}|${item.title || ''}`;
-    const key = `${venueKey}|${datePart}`;
+    const timePart = String(item.showTime || item.show_time || '').trim();
+    const key = idKey ? `id:${idKey}` : `${venueKey}|${datePart}|${timePart}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
