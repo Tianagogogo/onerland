@@ -1338,8 +1338,8 @@ function adminBatchCheckboxHtml(kind, id) {
   if (!isAdminBatchMode()) return '';
   const safeKind = kind === 'archive' ? 'archive' : 'ticket';
   const rawId = String(id == null ? '' : id);
-  // 本机足迹（fp-*）或临时 ID 不属于云端演出，不提供勾选，避免批量写入 400
-  if (!rawId || !isCloudTicketId(rawId)) return '';
+  // 本机足迹（fp-*）不属于演出记录，不提供勾选；其余有效演出（含仅本机存在的记录）都可勾选删除
+  if (!rawId || /^fp[-_]/i.test(rawId)) return '';
   const safeId = rawId.replace(/"/g, '&quot;');
   const checked = isAdminBatchSelected(safeKind, safeId) ? 'checked' : '';
   return `<label class="adm-batch-check" title="勾选该场演出" onclick="event.stopPropagation()"><input type="checkbox" class="adm-batch-checkbox" data-batch-kind="${safeKind}" data-batch-id="${safeId}" ${checked} onchange="handleAdminBatchCheckbox(this)"><span>选择</span></label>`;

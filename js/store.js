@@ -1866,7 +1866,8 @@ function buildTourStateFromRows(list) {
   normalizeUpcomingShowStatusRows(archives);
   return {
     // 云端真实记录（有 id）绝不在初始化阶段被占位词过滤掉，字段异常交给渲染层兜底
-    tickets: tickets.filter(item => !isOcrPlaceholderTour(item) || (item.cloudId != null && String(item.cloudId).trim() !== '')),
+    // 同时剔除内置无海报占位卡片（幽灵记录），初始化不再注入任何默认演出
+    tickets: tickets.filter(item => !isPhantomPlaceholderShow(item)).filter(item => !isOcrPlaceholderTour(item) || (item.cloudId != null && String(item.cloudId).trim() !== '')),
     archives: archives.filter(item => !isOcrPlaceholderTour(item) || (item.cloudId != null && String(item.cloudId).trim() !== ''))
   };
 }
@@ -2581,6 +2582,83 @@ function removeTourShowRecordsByIds(ids) {
 }
 
 // 本地先清：页面加载后即可让重复卡片消失（云端删除由管理员自愈任务补）
+// ================= 🧹 内置无海报占位卡片清理 =================
+// 历史版本曾把一条「「极尽声色」巡回演唱会·北京站」占位记录写进本地缓存：
+// 无云端 id、无海报、无座位图，刷新后会与真实北京站重复出现。这里按特征彻底清除，
+// 并保证初始化逻辑在已有云端 / 本地数据时不再注入任何内置默认演出。
+const PLACEHOLDER_BEIJING_SHOW_RE = /「?极尽声色」?\s*巡回演唱会\s*[·・]\s*北京站|「?极致声色」?\s*[·・]\s*北京站/;
+
+function isPhantomPlaceholderShow(item) {
+  if (!item) return false;
+  const cloudId = String(item.cloudId == null ? '' : item.cloudId).trim();
+  if (cloudId) return false; // 有云端 id 的真实记录一律保留
+  const label = `${item.title || ''} ${item.city || ''} ${item.theme || ''}`;
+  if (!PLACEHOLDER_BEIJING_SHOW_RE.test(label)) return false;
+  const hasPoster = typeof showHasPoster === 'function' ? showHasPoster(item) : Boolean(item.posterUrl);
+  const hasSeat = Boolean(item.seatUrl || item.hasSeatMap);
+  return !hasPoster && !hasSeat;
+}
+
+// 无 id 的幽灵记录（内置占位 / 本地残留）不该出现在任何列表里
+function isPhantomTourRecord(item) {
+  if (!item) return true;
+  const cloudId = String(item.cloudId == null ? '' : item.cloudId).trim();
+  const localId = String(item.id == null ? '' : item.id).trim();
+  if (cloudId || localId) return false;
+  return isPhantomPlaceholderShow(item) || !(item.show_date || item.date || item.showDate);
+}
+
+function purgePhantomPlaceholderShows() {
+  let removed = 0;
+  try { if (typeof stripPlaceholderRowsFromTourCaches === 'function') stripPlaceholderRowsFromTourCaches(); } catch (e) { /* ignore */ }
+  const keep = list => (Array.isArray(list) ? list.filter(item => {
+    if (isPhantomPlaceholderShow(item)) {
+      const id = String(item.cloudId == null ? '' : item.cloudId).trim();
+      if (id) rememberDeletedTourId(id);
+      removed += 1;
+      return false;
+    }
+    return true;
+  }) : list);
+  AppState.cloudTickets = keep(AppState.cloudTickets);
+  AppState.cloudArchives = keep(AppState.cloudArchives);
+  if (Array.isArray(AppState.shows)) AppState.shows = keep(AppState.shows);
+  return removed;
+}
+window.isPhantomPlaceholderShow = isPhantomPlaceholderShow;
+window.purgePhantomPlaceholderShows = purgePhantomPlaceholderShows;
+// 连本地缓存一起清：无 id 的占位行从 lite / full / 离线快照里直接抹掉，刷新不再复活
+function stripPlaceholderRowsFromTourCaches() {
+  const isPhantomRow = row => row && !String(row.id == null ? '' : row.id).trim()
+    && PLACEHOLDER_BEIJING_SHOW_RE.test(`${row.title || ''} ${row.city || ''}`);
+  let changed = 0;
+  const keepRows = rows => {
+    if (!Array.isArray(rows)) return rows;
+    const next = rows.filter(row => !isPhantomRow(row));
+    if (next.length !== rows.length) changed += rows.length - next.length;
+    return next;
+  };
+  try {
+    if (typeof publicDataCacheRead === 'function' && typeof publicDataCacheWrite === 'function') {
+      const lite = publicDataCacheRead('tour:lite');
+      if (Array.isArray(lite)) publicDataCacheWrite('tour:lite', keepRows(lite));
+      const full = publicDataCacheRead('tour:full');
+      if (Array.isArray(full)) publicDataCacheWrite('tour:full', keepRows(full));
+    }
+    const rawLite = JSON.parse(localStorage.getItem(LITE_ROWS_CACHE_KEY) || 'null');
+    if (Array.isArray(rawLite)) localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(keepRows(rawLite)));
+    const snapshot = JSON.parse(localStorage.getItem(OFFLINE_TOUR_SNAPSHOT_KEY) || 'null');
+    if (snapshot && Array.isArray(snapshot.rows)) {
+      const nextRows = keepRows(snapshot.rows);
+      if (nextRows !== snapshot.rows && nextRows.length !== snapshot.rows.length) {
+        localStorage.setItem(OFFLINE_TOUR_SNAPSHOT_KEY, JSON.stringify({ ...snapshot, rows: nextRows }));
+      }
+    }
+  } catch (e) { /* 缓存清理失败不影响页面 */ }
+  return changed;
+}
+window.stripPlaceholderRowsFromTourCaches = stripPlaceholderRowsFromTourCaches;
+
 function cleanupPosterlessDuplicateShows() {
   const targets = collectPosterlessDuplicateShows();
   if (!targets.length) return { ids: [], removed: 0 };
@@ -2777,6 +2855,8 @@ function renderLoadedTourData() {
   try { ensureArchiveFallbackFromTickets(); } catch (e) { console.warn('archive fallback failed:', e); }
   // 日期优先：缓存 / 云端里被存成档案的未来场次，渲染前先挪回近期演出
   try { repartitionFutureArchivesToTickets(); } catch (e) { console.warn('future archive repartition failed:', e); }
+  // 内置无海报占位卡片：渲染前彻底剔除，且不再从缓存复活
+  try { purgePhantomPlaceholderShows(); } catch (e) { console.warn('phantom placeholder purge failed:', e); }
   // 各渲染器互相隔离：任一区块出错都不能连累其它区块（尤其不能拖垮往日档案）
   const run = (name, fn) => {
     if (typeof fn !== 'function') return;
