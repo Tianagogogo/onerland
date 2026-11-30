@@ -593,7 +593,7 @@ function resetAdminForm() {
   adminScheduleImgs = [];
   renderAdminScheduleThumbs();
   resetAdminPosterBatchUI(true);
-  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-presale-time', 'adm-presale-plat', 'adm-sale-time-1', 'adm-sale-time-2', 'adm-sale-time-3', 'adm-sale-plat-1', 'adm-sale-plat-2', 'adm-sale-plat-3', 'adm-reschedule-note', 'adm-original-poster'].forEach(id => {
+  ['adm-title', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-presale-time', 'adm-presale-plat', 'adm-sale-time-1', 'adm-sale-time-2', 'adm-sale-time-3', 'adm-sale-plat-1', 'adm-sale-plat-2', 'adm-sale-plat-3', 'adm-reschedule-note', 'adm-original-poster', 'adm-prices'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -648,6 +648,7 @@ async function submitAdminQuickPost() {
     || document.getElementById('adm-slot')?.value || '').trim();
   const merchBooth = (document.getElementById('adm-merch-booth')?.value || '').trim();
   const rescheduleNote = (document.getElementById('adm-reschedule-note')?.value || '').trim();
+  const pricesText = (document.getElementById('adm-prices')?.value || '').trim();
   const originalPosterUrl = (document.getElementById('adm-original-poster')?.value || '').trim();
   const urlEl = document.getElementById('adm-url');
   const url = typeof normalizeMediaUrl === 'function'
@@ -687,6 +688,7 @@ async function submitAdminQuickPost() {
           posterUrl,
           original_poster_url: originalPosterUrl,
           reschedule_note: rescheduleNote,
+          prices: pricesText,
           seatUrl,
           transport: transportText,
           exit_guide: exitGuideText,
@@ -722,7 +724,7 @@ async function submitAdminQuickPost() {
           posterUrl,
           original_poster_url: originalPosterUrl,
           reschedule_note: rescheduleNote,
-          prices: existing?.prices || '',
+          prices: pricesText || existing?.prices || '',
           seatUrl: seatUrl || existing?.seatUrl || '',
           transport: transportText || existing?.transport || '',
           exit_guide: exitGuideText,
