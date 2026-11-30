@@ -92,16 +92,25 @@ function syncAuthState() {
 
   // 顶部按钮：仅展示本机昵称与解锁态，不再暴露邮箱信息。
   const nickname = typeof getGuestNickname === 'function' ? getGuestNickname() : '';
+  const unlocked = Boolean(AppState.isAdminPasswordVerified || AppState.isAdmin);
   const topBtn = document.getElementById('user-auth-btn');
   if (topBtn) {
     topBtn.textContent = nickname ? `👤 ${nickname}` : '👤 登录';
+    if (unlocked) {
+      // 管理态角标：仅一个微小 🔓，不新增可见入口
+      const badge = document.createElement('span');
+      badge.className = 'admin-state-badge';
+      badge.textContent = '🔓';
+      badge.setAttribute('aria-label', '管理模式已开启');
+      badge.title = '管理模式已开启';
+      topBtn.appendChild(badge);
+    }
   }
-  const adminTopBtn = document.getElementById('admin-unlock-top-btn');
-  if (adminTopBtn) {
-    const unlocked = Boolean(AppState.isAdminPasswordVerified || AppState.isAdmin);
-    adminTopBtn.textContent = unlocked ? '🔓 已解锁' : '🔒 未解锁';
-    adminTopBtn.classList.toggle('is-unlocked', unlocked);
-    adminTopBtn.title = unlocked ? '打开管理员管理台' : '点击输入管理员口令';
+
+  // 退出管理模式：仅管理态下出现在身份弹窗内，未解锁时完全隐形
+  const exitRow = document.getElementById('admin-exit-row');
+  if (exitRow) {
+    exitRow.classList.toggle('hidden', !unlocked);
   }
 
   // 弹窗内状态文案
@@ -502,6 +511,26 @@ function getAuthHeaders() {
     'Content-Type': 'application/json',
     'Prefer': 'return=representation'
   };
+}
+
+// 隐形管理员入口：1.5 秒内连点「👤 我的身份（免注册）」标题 5 次
+let identityTitleTapCount = 0;
+let identityTitleTapTimer = null;
+
+function handleIdentityTitleTap() {
+  identityTitleTapCount += 1;
+  if (identityTitleTapTimer) clearTimeout(identityTitleTapTimer);
+  identityTitleTapTimer = setTimeout(() => {
+    identityTitleTapCount = 0;
+    identityTitleTapTimer = null;
+  }, 1500);
+
+  if (identityTitleTapCount >= 5) {
+    identityTitleTapCount = 0;
+    clearTimeout(identityTitleTapTimer);
+    identityTitleTapTimer = null;
+    openAdminUnlockModal();
+  }
 }
 
 // 隐藏管理员入口：连点页面标题 7 次

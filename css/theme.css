@@ -8599,6 +8599,30 @@ body.feature-modal-open { overflow: hidden; }
   border-color: rgba(71, 85, 105, 0.55);
   color: #0f172a;
 }
+
+/* ================= 🤫 隐形管理员入口：身份弹窗标题热区 / 管理态角标 ================= */
+/* 标题保持普通文字样式：无边框、无按钮感、无提示语 */
+.user-auth-title {
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#admin-exit-row { display: none; }
+#admin-exit-row.hidden { display: none !important; }
+#admin-exit-row:not(.hidden) { display: flex; }
+#user-auth-btn .admin-state-badge {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 9px;
+  line-height: 1;
+  vertical-align: 1px;
+  opacity: 0.75;
+  pointer-events: none;
+}
+/* 视图内「🛠️ 管理…」快捷键：仅管理态可见，访客界面不留任何管理员入口痕迹 */
+.view-admin-shortcut-btn { display: none; }
+.view-admin-shortcut-btn.is-unlocked { display: inline-flex; }
 @media (max-width: 640px) {
   header .nav-segment { display: none !important; }
   header .max-w-5xl {
