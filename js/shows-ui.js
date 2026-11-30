@@ -3735,8 +3735,7 @@ function renderArchiveTimelineBody(box) {
     ].filter(Boolean).length;
     const archiveActionsClass = archiveActionCount === 4 ? ' is-four-actions' : '';
     const archivePrice = String(item.prices || item.price || '').trim();
-    const archivePriceHtml = (archivePrice && !archiveShowtimePillHtml) ? `<p class="archive-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
-    const archivePriceDesktopExtra = (archivePrice && archiveShowtimePillHtml) ? `<p class="archive-price-row archive-price-row--desktop meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
+    const archivePriceHtml = archivePrice ? `<p class="archive-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
     const archiveSeatUrl = String(item.seatMapUrl || item.seat_url || item.seatUrl || '').trim();
     const archiveCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
     const archiveLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(item.venue || safeTitle)}`;
@@ -3770,9 +3769,7 @@ function renderArchiveTimelineBody(box) {
                     : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${item.showTime ? ` ${attrEsc(item.showTime)}` : ''}</button>`}</p>
                   ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                   <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
-                  ${archiveMetaRowHtml}
                   ${archivePriceHtml}
-                  ${archivePriceDesktopExtra}
                 </div>
               </div>
               ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
@@ -3781,6 +3778,7 @@ function renderArchiveTimelineBody(box) {
           </div>
         </div>
         <div class="show-card-middle-full">
+          ${archiveMetaRowHtml}
           ${archiveVenueActionsHtml}
           ${archiveSaleRoundsHtml}
         </div>
@@ -3798,135 +3796,9 @@ function renderArchiveTimelineBody(box) {
     `;
   };
 
-  // ================= 📱 档案卡片手机端重排（按真实 DOM 结构定位） =================
-  function archiveCardTopRowOf(card) {
-    const direct = card.querySelector(':scope > .show-card-top');
-    if (direct) return direct;
-    const poster = card.querySelector('.tour-poster-wrap, .poster-square-box');
-    if (poster) {
-      const row = poster.closest('.flex, .show-card-top') || poster.parentElement;
-      if (row && row !== card) return row;
-    }
-    return card.firstElementChild || null;
-  }
-
-  function findArchiveRoundsContainer(card) {
-    const byClass = card.querySelector('.archive-sale-rounds, [class*="sale-round"], [class*="saleRound"]');
-    if (byClass) return byClass;
-    const nodes = Array.from(card.querySelectorAll('div, section, details'));
-    return nodes.find(el => {
-      const txt = String(el.textContent || '');
-      if (!/开票|售罄|展开全部|二开|三开/.test(txt)) return false;
-      if (el.querySelector('.archive-mobile-full')) return false;
-      return /开票|售罄|展开全部|二开|三开/.test(String(el.className || '')) || el.querySelector('button');
-    }) || null;
-  }
-
-  function findArchiveVenueActionsContainer(card) {
-    const btn = Array.from(card.querySelectorAll('button')).find(b => /查看座位图|视野\s*live/i.test(String(b.textContent || '')));
-    if (!btn) return null;
-    return btn.closest('.card-venue-quick-pair')
-      || btn.closest('.card-venue-actions--desktop')
-      || btn.closest('[class*="card-venue-actions"]')
-      || btn.parentElement;
-  }
-
-  function ensureArchiveMobileFull(card, topRow) {
-    let full = card.querySelector(':scope > .archive-mobile-full');
-    if (!full) {
-      full = document.createElement('div');
-      full.className = 'archive-mobile-full';
-      if (topRow && topRow.parentElement === card) topRow.insertAdjacentElement('afterend', full);
-      else card.appendChild(full);
-    }
-    return full;
-  }
-
-  function restoreArchiveNode(el) {
-    if (!el) return;
-    const parent = el._archiveHomeParent;
-    if (!parent || !parent.isConnected) return;
-    const next = el._archiveHomeNext && el._archiveHomeNext.isConnected ? el._archiveHomeNext : null;
-    parent.insertBefore(el, next);
-    el._archiveHomeParent = null;
-    el._archiveHomeNext = null;
-  }
-
-  function applyArchiveCardLayout(card, mobile) {
-    if (!card || !card.classList || !card.classList.contains('archive-strip')) return;
-    const topRow = archiveCardTopRowOf(card);
-    const rounds = findArchiveRoundsContainer(card);
-    const actions = findArchiveVenueActionsContainer(card);
-    const nodes = [actions, rounds].filter(Boolean);
-    if (!nodes.length) return;
-
-    if (mobile) {
-      const full = ensureArchiveMobileFull(card, topRow);
-      nodes.forEach(el => {
-        if (!el._archiveHomeParent) {
-          el._archiveHomeParent = el.parentNode;
-          el._archiveHomeNext = el.nextSibling;
-        }
-        if (el.parentNode !== full) full.appendChild(el);
-      });
-    } else {
-      nodes.forEach(restoreArchiveNode);
-      const full = card.querySelector(':scope > .archive-mobile-full');
-      if (full && !full.children.length) full.remove();
-    }
-  }
-
-  function applyArchiveMobileLayout() {
-    const containers = [document.getElementById('archive-timeline-list'), document.getElementById('tour-grid')].filter(Boolean);
-    if (!containers.length) return;
-    const mobile = (typeof window.innerWidth === 'number' ? window.innerWidth : 1024) <= 768;
-    containers.forEach(box => {
-      box.querySelectorAll('.show-card.archive-strip').forEach(card => {
-        try { applyArchiveCardLayout(card, mobile); } catch (e) { /* 单卡失败不影响其它卡 */ }
-      });
-    });
-  }
+  // 档案卡片结构已在模板里静态分为「上层双栏 + 中间通栏 + 底部按钮」，无需再搬运 DOM
+  function applyArchiveMobileLayout() { /* no-op：结构由 HTML 模板保证 */ }
   window.applyArchiveMobileLayout = applyArchiveMobileLayout;
-
-  // 异步渲染（切 Tab / 筛选 / Supabase 数据回填）也要重排：MutationObserver + 防抖
-  let archiveLayoutTimer = null;
-  function scheduleArchiveLayout() {
-    if (archiveLayoutTimer) clearTimeout(archiveLayoutTimer);
-    archiveLayoutTimer = setTimeout(() => {
-      archiveLayoutTimer = null;
-      try { applyArchiveMobileLayout(); } catch (e) { /* ignore */ }
-    }, 120);
-  }
-  window.scheduleArchiveLayout = scheduleArchiveLayout;
-
-  function ensureArchiveLayoutObserver() {
-    if (window.__archiveLayoutObserverReady) return;
-    if (typeof MutationObserver !== 'function') return;
-    const targets = [document.getElementById('archive-timeline-list'), document.getElementById('tour-grid')].filter(Boolean);
-    if (!targets.length) return;
-    const observer = new MutationObserver(mutations => {
-      for (let i = 0; i < mutations.length; i++) {
-        if (mutations[i].type === 'childList' && (mutations[i].addedNodes || []).length) { scheduleArchiveLayout(); return; }
-      }
-    });
-    targets.forEach(t => observer.observe(t, { childList: true, subtree: false }));
-    window.__archiveLayoutObserver = observer;
-    window.__archiveLayoutObserverReady = true;
-  }
-  window.ensureArchiveLayoutObserver = ensureArchiveLayoutObserver;
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { try { ensureArchiveLayoutObserver(); scheduleArchiveLayout(); } catch (e) { /* ignore */ } });
-  } else {
-    try { ensureArchiveLayoutObserver(); } catch (e) { /* ignore */ }
-  }
-  let archiveLayoutResizeTimer = null;
-  window.addEventListener('resize', () => {
-    if (archiveLayoutResizeTimer) clearTimeout(archiveLayoutResizeTimer);
-    archiveLayoutResizeTimer = setTimeout(() => {
-      try { ensureArchiveLayoutObserver(); applyArchiveMobileLayout(); } catch (e) { /* ignore */ }
-    }, 160);
-  });
 
   // 单张卡片渲染异常时降级为精简卡，避免整段档案列表因一处报错而空白
   const html = showList.map((item, idx) => {
@@ -3946,9 +3818,7 @@ function renderArchiveTimelineBody(box) {
 
   box.innerHTML = html + archivePagerHtml(archivePage, totalPages, filtered.length);
 
-  // 手机端：把「开票轮次折叠面板」与「座位图 / 视野 live」下移成通栏，右侧只留紧凑信息
-  try { applyArchiveMobileLayout(); } catch (e) { /* 布局增强失败不影响列表 */ }
-  try { ensureArchiveLayoutObserver(); scheduleArchiveLayout(); } catch (e) { /* ignore */ }
+  // 结构已由模板保证：上层双栏 + 中间通栏（倒计时 / 座位按钮）+ 底部功能按钮
 
   try { restoreOpenTourDrawers(); } catch (e) { /* ignore */ }
   try { hydrateSecurityVoteBlocks(); } catch (e) { /* ignore */ }

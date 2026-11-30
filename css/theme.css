@@ -17047,3 +17047,43 @@ footer.site-footer {
   .show-card.archive-strip .show-card-top { display: flex !important; flex-direction: row !important; align-items: flex-start !important; gap: 10px !important; }
   .show-card.archive-strip .show-card-top .archive-strip-body { min-width: 0 !important; flex: 1 1 auto !important; }
 }
+
+/* ================= 档案卡片：中间通栏（倒计时 / 开票轮次 / 座位按钮）完整显示 ================= */
+.show-card.archive-strip > .show-card-middle-full {
+  width: 100%;
+  display: flex; flex-direction: column; gap: 6px;
+  margin-top: 10px; padding-top: 8px;
+  border-top: 1px dashed rgba(203, 213, 225, 0.9);
+}
+.show-card.archive-strip > .show-card-middle-full:empty { display: none; }
+.show-card.archive-strip > .show-card-middle-full .showtime-meta-row,
+.show-card.archive-strip > .show-card-middle-full .archive-sale-rounds { width: 100%; margin: 0; }
+.show-card.archive-strip > .show-card-middle-full .archive-sale-round {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  white-space: normal;
+}
+.show-card.archive-strip > .show-card-middle-full .archive-sale-time,
+.show-card.archive-strip > .show-card-middle-full .archive-sale-plat,
+.show-card.archive-strip > .show-card-middle-full .countdown-badge,
+.show-card.archive-strip > .show-card-middle-full .archive-sale-status {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  max-width: 100%;
+  word-break: break-word;
+}
+.show-card.archive-strip > .show-card-middle-full .archive-sale-time .sale-round-time-short { display: none; }
+.show-card.archive-strip > .show-card-middle-full .archive-sale-time .sale-round-time-full { display: inline; }
+.show-card.archive-strip > .show-card-middle-full .archive-sale-toggle { align-self: flex-start; }
+.show-card.archive-strip > .show-card-middle-full .card-venue-actions--desktop { display: flex !important; }
+.show-card.archive-strip > .show-card-middle-full .card-venue-quick-pair { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+.show-card.archive-strip > .show-card-middle-full .card-venue-quick-pair .tour-action-btn { flex: 0 1 auto; }
+
+@media (max-width: 768px) {
+  .show-card.archive-strip > .show-card-top { display: flex !important; flex-direction: row !important; align-items: flex-start !important; gap: 10px !important; }
+  .show-card.archive-strip > .show-card-top .archive-card-main { display: flex !important; flex-direction: row !important; align-items: flex-start !important; gap: 10px !important; width: 100%; min-width: 0; }
+  .show-card.archive-strip > .show-card-top .tour-poster-wrap { flex: 0 0 84px !important; width: 84px !important; height: 112px !important; align-self: flex-start !important; border-radius: 10px !important; }
+  .show-card.archive-strip > .show-card-top .archive-strip-body { flex: 1 1 auto !important; min-width: 0 !important; }
+  .show-card.archive-strip > .show-card-middle-full .archive-sale-toggle { width: 100%; justify-content: center; }
+  .show-card.archive-strip > .show-card-middle-full .card-venue-quick-pair .tour-action-btn { flex: 1 1 46%; justify-content: center; }
+}
