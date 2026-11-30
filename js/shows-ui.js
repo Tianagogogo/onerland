@@ -1723,169 +1723,43 @@ function buildVenueExperienceDrawerHTML(venueName, drawerId, formPrefix, showTit
 }
 
 
-function seriesWallStopOf(item, isArchive) {
-  return {
-    item,
-    isArchive: Boolean(isArchive),
-    title: String(item.title || item.city || ''),
-    city: String(item.city || '').trim(),
-    venue: String(item.venue || ''),
-    date: String(isArchive ? (item.showDate || '') : (item.show_date || item.showDate || '')).slice(0, 10),
-    artist: String(item.artist || 'ONER'),
-    cloudId: item.cloudId == null ? '' : String(item.cloudId),
-    posterUrl: item.posterUrl || '',
-    seatUrl: item.seatUrl || '',
-    hasSeatMap: Boolean(item.hasSeatMap),
-    prices: String(item.prices || ''),
-    transport: String(item.transport || ''),
-    slot: String(item.slot || ''),
-    status: String(item.status || '')
-  };
-}
-
-function seriesWallCardHtml(stop, idx) {
-  const caption = `${stop.city || stop.title || '场次'} · ${stop.date || '日期待补'}`;
-  const safeCap = String(caption).replace(/['"<>]/g, '');
-  const src = typeof posterSrcFor === 'function' ? posterSrcFor(stop.item, stop.posterUrl) : stop.posterUrl;
-  const poster = src
-    ? `<img src="${src}" alt="${safeCap}" loading="lazy" decoding="async" onerror="this.classList.add('is-failed');this.removeAttribute('src')" />`
-    : `<span class="series-wall-ph">ONER</span>`;
-  return `<button type="button" class="series-wall-card" onclick="openSeriesStopModal(${idx})">
-    <span class="series-wall-poster">${poster}</span>
-    <span class="series-wall-cap">${safeCap}</span>
-  </button>`;
-}
-
 function renderThemeQuickBar() {
   const bar = document.getElementById('tour-themes-bar');
   if (!bar) return;
-  const groups = new Map();
-  const festStops = [];
+  const themeMap = new Map();
+  let festCount = 0;
 
   listAllShowRecords().forEach(({ item, isArchive }) => {
-    if (!item) return;
-    const stop = seriesWallStopOf(item, isArchive);
-    if (isFestivalShow(item)) { festStops.push(stop); return; }
-    const rawKey = resolveShowSeriesKey(item, isArchive);
-    const canonKey = canonicalSeriesKey(rawKey);
+    if (isFestivalShow(item)) { festCount++; return; }
+    const seriesKey = resolveShowSeriesKey(item, isArchive);
+    const canonKey = canonicalSeriesKey(seriesKey);
     if (!canonKey) return;
-    const entry = groups.get(canonKey) || { label: rawKey || canonKey, stops: [] };
-    entry.stops.push(stop);
-    groups.set(canonKey, entry);
+    const entry = themeMap.get(canonKey) || { label: seriesKey, count: 0 };
+    entry.count += 1;
+    themeMap.set(canonKey, entry);
   });
 
-  window.__seriesWallStops = [];
-  const sections = [];
-  const pushWall = (label, stops) => {
-    if (!stops || stops.length < 2) return;
-    const start = window.__seriesWallStops.length;
-    window.__seriesWallStops.push(...stops);
-    const cards = stops.map((s, i) => seriesWallCardHtml(s, start + i)).join('');
-    const more = stops.length > 4
-      ? `<button type="button" class="series-wall-more" onclick="toggleSeriesWallMore(this)" data-more="${stops.length - 4}">展开其余 ${stops.length - 4} 张 ▾</button>`
-      : '';
-    sections.push(`<section class="series-wall-sec">
-      <p class="series-wall-head">🏛️ ${String(label).replace(/['"<>]/g, '')} · 共 ${stops.length} 站</p>
-      <div class="series-wall-grid">${cards}</div>
-      ${more}
-    </section>`);
-  };
-
-  groups.forEach(entry => pushWall(entry.label, entry.stops));
-  if (festStops.length) pushWall('音乐节合集', festStops);
-
-  if (!sections.length) { bar.innerHTML = ''; return; }
+  const seriesBtns = [];
+  themeMap.forEach(entry => {
+    if (entry.count >= 2) {
+      const safe = String(entry.label).replace(/['"<>"]/g, '');
+      seriesBtns.push(`<button type="button" data-theme="${safe}" onclick="openSeriesModal(this.dataset.theme)" class="text-xs px-2.5 py-1 rounded-full liquid-silver-btn font-medium theme-series-btn">🏛️ ${safe}（${entry.count}场）↗</button>`);
+    }
+  });
+  const festBtn = festCount > 0
+    ? `<button type="button" onclick="openSeriesModal('__ALL_FESTIVALS__')" class="text-xs px-2.5 py-1 rounded-full liquid-silver-btn font-medium theme-fest-btn">🎪 音乐节合集（${festCount}场）↗</button>`
+    : '';
+  const allBtns = [...seriesBtns, festBtn].filter(Boolean);
+  if (!allBtns.length) { bar.innerHTML = ''; return; }
+  const totalSeries = seriesBtns.length + (festCount > 0 ? 1 : 0);
   bar.innerHTML = `
     <button type="button" class="theme-collapse-toggle" aria-expanded="false" onclick="toggleThemeSeriesCollapse(this)">
-      <span class="theme-collapse-summary">🏛️ 往季巡演与音乐节专题合集（共 ${sections.length} 个系列）</span>
+      <span class="theme-collapse-summary">🏛️ 往季巡演与音乐节专题合集（共 ${totalSeries} 个系列）</span>
       <span class="theme-collapse-action">展开专题 ▾</span>
     </button>
-    <div class="theme-collapse-body series-wall-body">${sections.join('')}</div>
+    <div class="theme-collapse-body">${allBtns.join('')}</div>
   `;
 }
-
-// 手机端单个系列多于 4 张时折叠，展开后随整页自然撑高（无内部滚动条）
-function toggleSeriesWallMore(btn) {
-  const sec = btn && btn.closest('.series-wall-sec');
-  if (!sec) return;
-  const open = sec.classList.toggle('is-wall-open');
-  const total = Number(btn.getAttribute('data-more') || 0);
-  btn.textContent = open ? '收起 ▴' : `展开其余 ${total} 张 ▾`;
-}
-window.toggleSeriesWallMore = toggleSeriesWallMore;
-
-// 点击海报：打开单站完整详情弹窗（记录滚动位置，关闭后回原处）
-let seriesStopScrollY = 0;
-function openSeriesStopModal(idx) {
-  const stop = (window.__seriesWallStops || [])[Number(idx)];
-  const modal = document.getElementById('series-stop-modal');
-  const body = document.getElementById('series-stop-body');
-  if (!stop || !modal || !body) return;
-  const item = stop.item;
-  seriesStopScrollY = window.scrollY || 0;
-  const title = String(typeof formatShowTitle === 'function' ? formatShowTitle(item, stop.title) : stop.title).replace(/['"<>]/g, '');
-  const color = (ARTIST_COLORS[stop.artist] || ARTIST_COLORS['ONER']).bg;
-  const src = typeof posterSrcFor === 'function' ? posterSrcFor(item, stop.posterUrl) : stop.posterUrl;
-  const planKey = typeof planShowKeyOf === 'function' ? planShowKeyOf(stop.cloudId, stop.venue, stop.city || stop.title, stop.date) : '';
-  const planned = typeof isShowPlanned === 'function' && planKey ? isShowPlanned(planKey) : false;
-  const footKeyTitle = String(stop.city || stop.title || '').replace(/['"<>]/g, '');
-  const seatBtn = (stop.seatUrl || stop.hasSeatMap)
-    ? `<button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openSeatMapForShow('${stop.cloudId}', '${String(stop.seatUrl || '').replace(/['"<>]/g, '')}', '座位图')">💺 查看座位图</button>`
-    : '';
-  const liveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(stop.venue || stop.city || title)}`;
-  const liveBtn = `<button type="button" class="tour-action-btn tour-action-btn--mini" onclick="requestExternalToolJump('${liveUrl}', '视野 live（非官方座位视野工具站）', '${String(stop.venue || '').replace(/['"<>]/g, '')}')">🔭 视野 live ↗</button>`;
-  const editBtn = (typeof canEditContent === 'function' && canEditContent())
-    ? `<button type="button" data-edit-show="${stop.cloudId}" data-edit-kind="${stop.isArchive ? 'archive' : 'ticket'}" data-edit-title="${title.replace(/"/g, '&quot;')}" data-edit-date="${stop.date}" class="tour-action-btn tour-action-btn--mini">✏️ 编辑</button>`
-    : '';
-  body.innerHTML = `
-    <div class="series-stop-poster">
-      ${src ? `<img src="${src}" alt="${title}" loading="lazy" decoding="async" data-cap="${title} · 海报" onclick="openPosterLightbox(this.src, this.dataset.cap)" class="cursor-zoom-in" />` : `<span class="series-wall-ph">ONER</span>`}
-    </div>
-    <div class="series-stop-info">
-      <span class="series-artist-badge" style="background:${color}">${stop.artist}</span>
-      <h3 class="series-stop-title">${title}</h3>
-      <p class="series-stop-meta">🗓️ ${stop.date || '日期待补'}${stop.slot ? ` ${stop.slot}` : ''}</p>
-      <p class="series-stop-meta">📍 ${String(stop.venue || '场馆待补充')}
-        <button type="button" class="series-stop-copy" data-venue="${String(stop.venue || '').replace(/"/g, '&quot;')}" onclick="event.stopPropagation();copySeriesStopVenue(this)">📋 复制</button>
-      </p>
-      ${stop.prices ? `<p class="series-stop-meta">💰 ${String(stop.prices).replace(/[<>]/g, '')}</p>` : ''}
-      ${stop.transport ? `<p class="series-stop-meta">🚇 ${String(stop.transport).replace(/[<>]/g, '')}</p>` : ''}
-      <div class="series-stop-actions">
-        <button type="button" class="tour-action-btn tour-action-btn--mini${planned ? ' is-active' : ''}" onclick="togglePlannedShowFromCard(this, '${String(planKey).replace(/['"<>]/g, '')}')">${planned ? '✓ 想去' : '+ 想去'}</button>
-        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="recordFootprintFromShow('${footKeyTitle}', '${stop.date}', '${String(stop.venue || '').replace(/['"<>]/g, '')}', '${stop.artist.replace(/['"<>]/g, '')}')">+ 足迹</button>
-        ${seatBtn}
-        ${liveBtn}
-        ${editBtn}
-      </div>
-    </div>
-  `;
-  modal.classList.remove('hidden');
-  document.body.classList.add('series-stop-open');
-}
-window.openSeriesStopModal = openSeriesStopModal;
-
-function copySeriesStopVenue(btn) {
-  const text = btn && btn.getAttribute('data-venue');
-  if (!text) return;
-  const done = () => { if (typeof showToast === 'function') showToast('场馆地址已复制'); };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done).catch(() => {});
-  }
-}
-window.copySeriesStopVenue = copySeriesStopVenue;
-
-function closeSeriesStopModal() {
-  const modal = document.getElementById('series-stop-modal');
-  if (!modal || modal.classList.contains('hidden')) return;
-  modal.classList.add('hidden');
-  document.body.classList.remove('series-stop-open');
-  window.scrollTo({ top: seriesStopScrollY, behavior: 'auto' });
-}
-window.closeSeriesStopModal = closeSeriesStopModal;
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeSeriesStopModal();
-});
 
 // 桌面端 / 手机端通用：巡演专题胶囊折叠
 function toggleThemeSeriesCollapse(btn) {
