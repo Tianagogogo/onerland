@@ -7,6 +7,8 @@
   const LEDGER_KEY = 'onerland_ledger_v1';
   const WATCH_KEY = 'onerland_oner_daily_watch_v1';
   const WOODFISH_KEY = 'onerland_woodfish_count_v1';
+  const NOTE_KEY = 'onerland_postcard_notes_v1';
+  const CAPSULE_KEY = 'onerland_time_capsules_v1';
 
   const MODAL = () => document.getElementById('postcard-modal');
   const BODY = () => document.getElementById('postcard-modal-body');
@@ -18,7 +20,9 @@
     preview: false,
     previewYear: new Date().getFullYear(),
     hideAmounts: (() => { try { return localStorage.getItem(PRIVACY_KEY) === '1'; } catch (e) { return false; } })(),
-    reminderShown: false
+    reminderShown: false,
+    capsuleReminderShown: false,
+    openedCapsuleId: ''
   };
 
   function readJson(key, fallback) {
@@ -30,6 +34,12 @@
   function writeJson(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 隐私模式忽略 */ }
   }
+  function readNotes() { return readJson(NOTE_KEY, {}); }
+  function readCapsules() {
+    const value = readJson(CAPSULE_KEY, []);
+    return Array.isArray(value) ? value : [];
+  }
+  function writeCapsules(list) { writeJson(CAPSULE_KEY, list); }
   function pad(n) { return String(n).padStart(2, '0'); }
   function iso(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
   function dayStart(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
@@ -274,10 +284,13 @@
   function receipts() { return readJson(RECEIPT_KEY, {}); }
   function saveReceipts(value) { writeJson(RECEIPT_KEY, value); }
   function refreshUnreadDots() {
-    const pending = Object.keys(receipts()).some(key => {
-      const r = receipts()[key];
+    const all = receipts();
+    const pendingPostcard = Object.keys(all).some(key => {
+      const r = all[key];
       return r && r.deliveredAt && !r.remindedAt;
     });
+    const pendingCapsule = readCapsules().some(letter => capsuleIsOpen(letter) && !letter.openedAt);
+    const pending = pendingPostcard || pendingCapsule;
     ['postcard-unread-dot', 'postcard-unread-dot-footprint'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('hidden', !pending);
@@ -299,7 +312,9 @@
     refreshUnreadDots();
     const modalEl = MODAL();
     const modalClosed = !modalEl || modalEl.classList.contains('hidden');
-    if (autoPop && pendingKey && !state.reminderShown && modalClosed) {
+    const reminderEl = REMINDER();
+    const reminderClosed = !reminderEl || reminderEl.classList.contains('hidden');
+    if (autoPop && pendingKey && !state.reminderShown && modalClosed && reminderClosed) {
       state.reminderShown = true;
       const meta = all[pendingKey];
       const period = meta.type === 'week'
@@ -330,8 +345,12 @@
   function cardHtml(period, stats) {
     const theme = postcardTheme(period);
     const dist = stats.distribution || {};
+    const noteText = String(readNotes()[period.key] || '').trim();
     const anniversaryHtml = theme.anniversary
       ? `<div class="postcard-anniversary-stamp">🎉 ${esc(theme.anniversary.label)}限定邮戳 · ${esc(theme.anniversary.date)}</div>`
+      : '';
+    const noteHtml = noteText
+      ? `<div class="postcard-note"><div class="postcard-note-label">✍️ 手写追星寄语</div><div class="postcard-note-text">${esc(noteText)}</div></div>`
       : '';
     return `<div class="postcard-paper${theme.anniversary ? ' is-anniversary' : ''}" style="--postcard-accent:${esc(theme.color)}">
       <div class="postcard-paper-top">
@@ -342,6 +361,7 @@
       <div class="postcard-heading">${esc(titleFor(stats, period.type))}</div>
       <div class="postcard-period">${esc(period.label)} · ${esc(period.start)} — ${esc(period.end)}</div>
       <p class="postcard-message">${esc(messageFor(stats, period.type))}</p>
+      ${noteHtml}
       ${statsHtml(stats)}
       <div class="postcard-distribution">🎤 巡演 ${dist.tour || 0} · 🎪 音乐节 ${dist.festival || 0} · 🎂 周年派对 ${dist.anniversary || 0} · ✨ 其他 ${dist.other || 0}</div>
       <div class="postcard-paper-foot">ONERLAND · 追星明信片 · 本机生成</div>
@@ -351,9 +371,13 @@
   function renderMailbox() {
     const body = BODY();
     if (!body) return;
+    if (state.tab === 'future') {
+      body.innerHTML = renderFutureTab();
+      return;
+    }
     const periods = currentPeriods(state.tab, 12);
     const all = receipts();
-    const tabs = [['week', '🗓️ 周报'], ['month', '📅 月报'], ['year', '🎆 年报']];
+    const tabs = [['week', '🗓️ 周报'], ['month', '📅 月报'], ['year', '🎆 年报'], ['future', '📮 时光信']];
     const list = periods.map(period => {
       const stats = collectStats(period);
       const receipt = all[period.key];
@@ -368,7 +392,13 @@
     let detail = '';
     const selected = periods.find(p => p.key === state.key);
     if (selected) {
+      const currentNote = String(readNotes()[selected.key] || '');
       detail = `${cardHtml(selected, collectStats(selected))}
+        <div class="postcard-note-editor">
+          <label for="postcard-note-input">✍️ 写下本周期追星寄语</label>
+          <textarea id="postcard-note-input" rows="3" maxlength="300" placeholder="写给这一程的自己：想记住的舞台、灯海与心动…" oninput="savePostcardNote(this.value)">${esc(currentNote)}</textarea>
+          <span class="postcard-note-hint">输入即自动保存到本机 · 会一并写入导出的明信片长图</span>
+        </div>
         <div class="postcard-detail-actions">
           <button type="button" class="tour-action-btn" onclick="togglePostcardAmounts()">${state.hideAmounts ? '👁️ 显示金额' : '🙈 隐藏金额'}</button>
           <button type="button" class="tour-action-btn" onclick="downloadPostcardImage('${esc(selected.type)}','${esc(selected.key)}')">⬇️ 保存明信片长图</button>
@@ -389,11 +419,194 @@
       <div class="postcard-mailbox-layout"><div class="postcard-list">${list}</div><div class="postcard-detail">${detail}</div></div>`;
   }
 
+  // ================= ✍️ 手写追星寄语 =================
+  function savePostcardNote(text) {
+    const period = currentPeriods(state.tab, 12).find(p => p.key === state.key);
+    if (!period) return;
+    const notes = readNotes();
+    const value = String(text || '').slice(0, 300);
+    if (value.trim()) notes[period.key] = value;
+    else delete notes[period.key];
+    writeJson(NOTE_KEY, notes);
+    // 实时更新卡片上的信笺区，不重绘整个弹窗（避免输入框失焦）
+    const detail = document.querySelector('.postcard-detail');
+    if (!detail) return;
+    let note = detail.querySelector('.postcard-note');
+    if (!value.trim()) {
+      if (note) note.remove();
+      return;
+    }
+    if (!note) {
+      note = document.createElement('div');
+      note.className = 'postcard-note';
+      note.innerHTML = '<div class="postcard-note-label">✍️ 手写追星寄语</div><div class="postcard-note-text"></div>';
+      const stats = detail.querySelector('.postcard-stat-grid');
+      if (stats) stats.parentNode.insertBefore(note, stats);
+    }
+    const textNode = note.querySelector('.postcard-note-text');
+    if (textNode) textNode.textContent = value;
+  }
+
+  // ================= 📮 写给未来自己的时光信 =================
+  function capsuleQuickDates() {
+    const today = new Date();
+    const out = [];
+    const shows = (Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [])
+      .map(s => String(s.show_date || s.date || '').slice(0, 10))
+      .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= iso(today))
+      .sort()[0];
+    if (shows) out.push({ label: '下一场演出', value: shows });
+    (builtinBaselines() || []).forEach(item => {
+      if (!/^\d{2}-\d{2}$/.test(String(item.monthDay || ''))) return;
+      const label = item.kind === 'birthday' ? `${item.title}生日` : String(item.title || '纪念日');
+      let year = today.getFullYear();
+      let value = `${year}-${item.monthDay}`;
+      if (value < iso(today)) {
+        year += 1;
+        value = `${year}-${item.monthDay}`;
+      }
+      out.push({ label, value });
+    });
+    const seen = {};
+    return out.filter(item => {
+      if (seen[item.value] || item.value <= iso(today)) return false;
+      seen[item.value] = true;
+      return true;
+    }).slice(0, 6);
+  }
+
+  function capsuleIsOpen(letter) {
+    return String(letter.unlockDate || '') <= iso(new Date());
+  }
+  function capsuleDaysLeft(letter) {
+    const target = tsOf(letter.unlockDate);
+    if (!Number.isFinite(target)) return 0;
+    return Math.max(0, Math.ceil((target - dayStart(new Date()).getTime()) / 86400000));
+  }
+
+  function renderFutureTab() {
+    const letters = readCapsules().slice().sort((a, b) => String(a.unlockDate || '').localeCompare(String(b.unlockDate || '')));
+    const quick = capsuleQuickDates().map(item =>
+      `<button type="button" class="postcard-quick-date" onclick="setCapsuleQuickDate('${esc(item.value)}')">${esc(item.label)} · ${esc(item.value)}</button>`).join('');
+    const minDate = iso(addDays(new Date(), 1));
+    const compose = `<div class="postcard-compose">
+      <div class="postcard-compose-title">📮 写给未来的自己</div>
+      <p class="postcard-compose-desc">把想说的话封进时光信封，选一个值得期待的日子再拆开。</p>
+      <input id="capsule-title" class="postcard-input" maxlength="60" placeholder="信件标题，例如：给一年后的我" />
+      <textarea id="capsule-body" class="postcard-input" rows="5" maxlength="3000" placeholder="此刻想对未来的自己说些什么？"></textarea>
+      <div class="postcard-quick-dates"><span>解锁日期快捷选项</span><div>${quick || '<span class="postcard-note-hint">暂无内置日期可选，请自定义</span>'}</div></div>
+      <label class="postcard-year-pick">自定义解锁日期 <input type="date" id="capsule-date" class="postcard-input" min="${esc(minDate)}" /></label>
+      <div class="postcard-compose-actions"><button type="button" class="tour-action-btn" onclick="submitTimeCapsule()">✉️ 封存投递</button></div>
+    </div>`;
+    const list = letters.length
+      ? letters.map(letter => {
+        const open = capsuleIsOpen(letter);
+        const opened = Boolean(letter.openedAt);
+        const expanded = String(state.openedCapsuleId) === String(letter.id) && open;
+        const body = expanded ? `<div class="capsule-letter-body">${esc(letter.body)}</div>
+          <div class="postcard-detail-actions"><button type="button" class="tour-action-btn" onclick="saveCapsuleImage('${esc(letter.id)}')">⬇️ 保存信件长图</button></div>` : '';
+        return `<div class="capsule-item${open ? ' is-openable' : ''}${expanded ? ' is-expanded' : ''}" style="--postcard-accent:${esc(letter.color || memberColor('ONER'))}">
+          <div class="capsule-item-head">
+            <span class="capsule-seal">${open ? (opened ? '✦' : '✨') : '🔒'}</span>
+            <div class="capsule-item-main">
+              <div class="capsule-item-title">${open ? esc(letter.title) : '🔒 已封存的时光信'}</div>
+              <div class="capsule-item-meta">写于 ${esc(String(letter.createdAt || '').slice(0, 10))} · 解锁 ${esc(letter.unlockDate)} · ${open ? (opened ? '已拆封' : '✨ 可拆封') : `还需 ${capsuleDaysLeft(letter)} 天`}</div>
+            </div>
+            <button type="button" class="tour-action-btn" onclick="openTimeCapsule('${esc(letter.id)}')">${open ? (opened ? '查看信件' : '拆封') : '尚未到期'}</button>
+          </div>
+          ${body}
+        </div>`;
+      }).join('')
+      : '<div class="postcard-empty">还没有时光信，写下第一封给未来的自己吧 ✉️</div>';
+    return `<div class="postcard-tabs">${[['week', '🗓️ 周报'], ['month', '📅 月报'], ['year', '🎆 年报'], ['future', '📮 时光信']]
+      .map(([key, label]) => `<button type="button" class="postcard-tab${state.tab === key ? ' is-active' : ''}" onclick="setPostcardTab('${key}')">${label}</button>`).join('')}</div>
+      <div class="postcard-future-layout">${compose}<div class="capsule-list-title">🗂️ 时光信封列表（${letters.length}）</div><div class="capsule-list">${list}</div></div>`;
+  }
+
+  function setCapsuleQuickDate(value) {
+    const el = document.getElementById('capsule-date');
+    if (el) {
+      el.value = value;
+      el.focus();
+    }
+  }
+  function submitTimeCapsule() {
+    const titleEl = document.getElementById('capsule-title');
+    const bodyEl = document.getElementById('capsule-body');
+    const dateEl = document.getElementById('capsule-date');
+    const title = String(titleEl && titleEl.value || '').trim();
+    const body = String(bodyEl && bodyEl.value || '').trim();
+    const unlockDate = String(dateEl && dateEl.value || '').trim();
+    if (!title) { if (typeof toastError === 'function') toastError('请填写信件标题'); return; }
+    if (!body) { if (typeof toastError === 'function') toastError('请写下信件正文'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(unlockDate) || unlockDate <= iso(new Date())) {
+      if (typeof toastError === 'function') toastError('请选择未来的解锁日期');
+      return;
+    }
+    const letters = readCapsules();
+    letters.push({
+      id: `capsule-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title, body, unlockDate,
+      createdAt: Date.now(),
+      openedAt: 0,
+      color: fanColor()
+    });
+    writeCapsules(letters);
+    if (titleEl) titleEl.value = '';
+    if (bodyEl) bodyEl.value = '';
+    if (dateEl) dateEl.value = '';
+    renderMailbox();
+    if (typeof showToast === 'function') showToast('📮 时光信已封存，到期后再拆开吧');
+  }
+  function openTimeCapsule(id) {
+    const letters = readCapsules();
+    const letter = letters.find(item => String(item.id) === String(id));
+    if (!letter) return;
+    if (!capsuleIsOpen(letter)) {
+      if (typeof showToast === 'function') showToast(`🔒 还剩 ${capsuleDaysLeft(letter)} 天，先别偷看哦`);
+      return;
+    }
+    if (!letter.openedAt) letter.openedAt = Date.now();
+    writeCapsules(letters);
+    state.openedCapsuleId = String(id);
+    state.tab = 'future';
+    renderMailbox();
+    refreshUnreadDots();
+  }
+  function checkCapsuleReminders() {
+    if (state.capsuleReminderShown) return;
+    const visible = REMINDER();
+    if (visible && !visible.classList.contains('hidden')) return;
+    const pending = readCapsules().filter(letter => capsuleIsOpen(letter) && !letter.openedAt);
+    if (!pending.length) return;
+    state.capsuleReminderShown = true;
+    const wrap = REMINDER();
+    const host = document.getElementById('postcard-reminder-envelope');
+    if (!wrap || !host) return;
+    host.innerHTML = `<div class="postcard-reminder-card" style="--postcard-accent:${esc(fanColor())}">
+      <div class="postcard-reminder-seal">✦</div>
+      <div class="postcard-reminder-kicker">📮 时光信箱 · ${pending.length} 封可拆封</div>
+      <h4>${esc(pending[0].title)}</h4>
+      <p>当初写下的话，等到兑现的日子了。去信箱拆开看看，也给那一年的自己一个回应。</p>
+      <div class="postcard-reminder-actions">
+        <button type="button" class="tour-action-btn" onclick="closePostcardReminder()">稍后再拆</button>
+        <button type="button" class="tour-action-btn" onclick="openFutureCapsules()">去拆封 →</button>
+      </div>
+    </div>`;
+    wrap.classList.remove('hidden');
+  }
+  function openFutureCapsules() {
+    closePostcardReminder();
+    state.tab = 'future';
+    state.openedCapsuleId = '';
+    openPostcardMailbox();
+  }
+
   function openPostcardMailbox() {
     const modal = MODAL();
     if (!modal) return;
     modal.classList.remove('hidden');
-    state.key = state.preview ? previewPeriod(state.tab).key : '';
+    state.key = state.preview && state.tab !== 'future' ? previewPeriod(state.tab).key : '';
     renderMailbox();
   }
   function closePostcardModal() {
@@ -401,11 +614,12 @@
     if (modal) modal.classList.add('hidden');
   }
   function setPostcardTab(type) {
-    state.tab = ['week', 'month', 'year'].includes(type) ? type : 'week';
-    state.key = state.preview ? previewPeriod(state.tab).key : '';
+    state.tab = ['week', 'month', 'year', 'future'].includes(type) ? type : 'week';
+    state.key = state.preview && state.tab !== 'future' ? previewPeriod(state.tab).key : '';
     renderMailbox();
   }
   function togglePostcardPreview() {
+    if (state.tab === 'future') return;
     state.preview = !state.preview;
     state.key = state.preview ? previewPeriod(state.tab).key : '';
     renderMailbox();
@@ -583,7 +797,17 @@
 
     ctx.fillStyle = '#334155';
     ctx.font = '25px -apple-system, BlinkMacSystemFont, sans-serif';
-    wrapText(ctx, messageFor(stats, period.type), 112, 490, W - 224, 42, 4);
+    wrapText(ctx, messageFor(stats, period.type), 112, 490, W - 224, 42, 3);
+
+    const note = String(readNotes()[period.key] || '').trim();
+    if (note) {
+      ctx.fillStyle = color;
+      ctx.font = 'bold 19px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText('✍️ 手写追星寄语', 112, 606);
+      ctx.fillStyle = '#475569';
+      ctx.font = 'italic 22px -apple-system, BlinkMacSystemFont, sans-serif';
+      wrapText(ctx, note, 112, 640, W - 224, 34, 2);
+    }
 
     const rows = [
       ['🎤 观演场次', String(stats.visits)],
@@ -630,6 +854,89 @@
     }
   }
 
+  // 拆封后的时光信长图（3:4，纯本机 Canvas 绘制）
+  function saveCapsuleImage(id) {
+    const letter = readCapsules().find(item => String(item.id) === String(id));
+    if (!letter) return;
+    const color = safeHex(letter.color, memberColor('ONER'));
+    const W = 900;
+    const H = 1200;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#f8fafc');
+    bg.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.shadowColor = 'rgba(71,85,105,0.28)';
+    ctx.shadowBlur = 42;
+    ctx.shadowOffsetY = 18;
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, 52, 54, W - 104, H - 108, 32);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(148,163,184,0.6)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, 78, 80, W - 156, H - 160, 22);
+    ctx.stroke();
+
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 25px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('ONERLAND POST · TIME CAPSULE', 110, 150);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 21px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(`解锁日 ${letter.unlockDate}`, 112, 184);
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(W - 158, 162, 52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 36px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✦', W - 158, 175);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 44px -apple-system, BlinkMacSystemFont, sans-serif';
+    wrapText(ctx, String(letter.title || '给未来的自己'), 110, 290, W - 220, 60, 2);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '21px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(`写于 ${String(letter.createdAt || '').slice(0, 10)} · 拆封于 ${iso(new Date())}`, 112, 410);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(110, 440);
+    ctx.lineTo(238, 440);
+    ctx.stroke();
+    ctx.fillStyle = '#334155';
+    ctx.font = '26px -apple-system, BlinkMacSystemFont, sans-serif';
+    wrapText(ctx, String(letter.body || ''), 112, 505, W - 224, 44, 12);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '20px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('ONERLAND · 给未来自己的时光信', 112, H - 116);
+
+    try {
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `ONERLAND-时光信-${letter.unlockDate}.png`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }, 'image/png');
+    } catch (e) { /* ignore */ }
+  }
+
   // ================= 指南同步 =================
   function registerGuide() {
     const items = window.HELP_GUIDE_ITEMS || (typeof HELP_GUIDE_ITEMS !== 'undefined' ? HELP_GUIDE_ITEMS : null);
@@ -638,9 +945,11 @@
       id: 'postcard',
       icon: '✉️',
       title: '追星明信片',
-      subtitle: '定期派件 · 立即预览 · 内置纪念日配色',
-      keywords: ['明信片', '信箱', '周报', '月报', '年报', '邮戳', '火漆', '长图', '隐藏金额', '立即预览', '纪念日', '应援色'],
+      subtitle: '定期派件 · 手写寄语 · 给未来自己的时光信',
+      keywords: ['明信片', '信箱', '周报', '月报', '年报', '邮戳', '火漆', '长图', '隐藏金额', '立即预览', '纪念日', '应援色', '寄语', '时光信', '慢递', '拆封'],
       points: [
+        { t: '✍️ 手写追星寄语', d: '每张明信片下方都有「✍️ 写下本周期追星寄语」输入框，输入即自动存到本机并实时渲染在信笺区；导出的 3:4 长图会一并带上你的手写寄语、邮戳与粉籍 / 纪念日火漆印章。' },
+        { t: '📮 给未来自己的时光信', d: '信箱切到「📮 时光信」页写标题、正文并选解锁日期：可一键选下一场待开演演出、内置纪念日 / 成员生日，或自定义未来日期。投递后未到期的信是火漆封印状态，只显示写信日、解锁日与倒计时，正文不可偷看；到期自动标「✨ 可拆封」，打开网站时弹未读提醒，拆封后展现全文并可保存长图。' },
         { t: '✉️ 自动派件与未读提醒', d: '周报在每周日 20:00 起（或下周首次打开页面时）派件，月报在每月 1 日首次打开时派上月，年报从 12 月 31 日起或次年 1 月首次打开时派发。到点后会显示带红点的「✉️ 明信片」入口并弹出一次拆信浮窗，关闭即标记本期已提醒，不重复打扰。' },
         { t: '👁️ 立即预览当期', d: '信箱顶部点「👁️ 立即预览当期明信片」即可不等待派件时间，实时查看本周 / 本月 / 年度明信片；年报预览可右侧选年份。预览可直接导出长图，不会写入派件与已签收记录。' },
         { t: '📬 信箱与隐私', d: '「🎫 足迹」页顶部或首页右上角的「✉️ 追星明信片」都可打开信箱，切换周报 / 月报 / 年报查看当期与历史明信片；周期花销可点「🙈 隐藏金额」切换为圆点，设置只存本机。' },
@@ -663,11 +972,19 @@
   window.openPostcardReminder = openPostcardReminder;
   window.closePostcardReminder = closePostcardReminder;
   window.openPostcardFromReminder = openPostcardFromReminder;
+  window.savePostcardNote = savePostcardNote;
+  window.setCapsuleQuickDate = setCapsuleQuickDate;
+  window.submitTimeCapsule = submitTimeCapsule;
+  window.openTimeCapsule = openTimeCapsule;
+  window.saveCapsuleImage = saveCapsuleImage;
+  window.openFutureCapsules = openFutureCapsules;
   window.ensurePostcardDelivery = ensureDelivery;
 
   function boot() {
     registerGuide();
+    refreshUnreadDots();
     setTimeout(() => { try { ensureDelivery(true); } catch (e) { /* ignore */ } }, 900);
+    setTimeout(() => { try { checkCapsuleReminders(); } catch (e) { /* ignore */ } }, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
