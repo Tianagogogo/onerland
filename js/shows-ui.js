@@ -327,11 +327,48 @@ function getEventStatus(item, now = Date.now()) {
   };
 }
 
-function requestExternalToolJump(url, siteName, venueName = '') {
+function ticketPlatformSearchKeyword(item) {
+  const parts = [
+    item && item.artist,
+    item && item.title,
+    item && item.city,
+    item && item.venue,
+    item && String(item.show_date || item.date || '').slice(0, 10)
+  ].map(v => String(v || '').trim()).filter(Boolean);
+  return [...new Set(parts)].join(' ');
+}
+
+function ticketPlatformLinks(item) {
+  const keyword = encodeURIComponent(ticketPlatformSearchKeyword(item) || 'ONER');
+  return [
+    { name: '大麦', url: `https://search.damai.cn/search.htm?keyword=${keyword}` },
+    { name: '猫眼', url: `https://www.maoyan.com/search?keyword=${keyword}` },
+    { name: '秀动', url: `https://www.showstart.com/search?keyword=${keyword}` },
+    { name: '票星球', url: `https://m.piaoxingqiu.com/search?keyword=${keyword}` }
+  ];
+}
+
+function ticketPlatformPillsHtml(item, extraClass = '') {
+  if (!item) return '';
+  const official = String(item.url || item.source_url || item.ticket_url || '').trim();
+  const pills = [];
+  if (/^https?:\/\//i.test(official)) {
+    pills.push(`<a class="ext-ticket-pill ${extraClass}" href="${showInfoEscape(official)}" target="_blank" rel="noopener noreferrer">官方直达 ↗</a>`);
+  }
+  ticketPlatformLinks(item).forEach(link => {
+    pills.push(`<a class="ext-ticket-pill ${extraClass}" href="${showInfoEscape(link.url)}" target="_blank" rel="noopener noreferrer">${link.name} ↗</a>`);
+  });
+  return `<div class="ext-ticket-platforms ${extraClass}">${pills.join('')}</div>`;
+}
+
+function requestExternalToolJump(url, siteName, venueName = '', showItem = null) {
   AppState.pendingExternalUrl = url;
+  if (showItem) AppState.pendingTicketItem = showItem;
   document.getElementById('ext-confirm-site').textContent = siteName;
   document.getElementById('ext-confirm-desc').textContent =
     `即将离开 ONERLAND 前往「${siteName}」检索${venueName ? `【${venueName}】` : ''}座位视野参考（非官方工具站）。请勿在外部页面泄露订单号或支付定金。`;
+  const platformBox = document.getElementById('ext-ticket-platforms');
+  if (platformBox) platformBox.innerHTML = ticketPlatformPillsHtml(AppState.pendingTicketItem || showItem);
   document.getElementById('external-jump-modal').classList.remove('hidden');
 }
 
@@ -2678,7 +2715,7 @@ function renderTourCards() {
     const ticketMetaRowHtml = ticketShowtimePillHtml ? `<div class="showtime-meta-row">${ticketShowtimePillHtml}</div>` : '';
     const ticketSeatBtnHtml = (seatUrl || item.hasSeatMap) ? `<button type="button" onclick="openSeatMapForShow('${item.cloudId || ''}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${seatUrl}" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">💺 查看座位图</button>` : '';
     const ticketCanShowLive = isUpcomingShow && !isCanceled;
-    const ticketLiveBtnHtml = ticketCanShowLive ? `<button type="button" onclick="requestExternalToolJump('${shiyeLiveUrl}', '视野 live（非官方座位视野工具站）', '${cleanVenue || safeCity}')" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">🔭 视野 live ↗</button>` : '';
+    const ticketLiveBtnHtml = ticketCanShowLive ? `<button type="button" onclick="requestExternalToolJump('${shiyeLiveUrl}', '视野 live（非官方座位视野工具站）', '${cleanVenue || safeCity}', findShowRecordById('${safeCloudId}'))" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">🔭 视野 live ↗</button>` : '';
     const ticketMobileVenueActionsHtml = (ticketSeatBtnHtml || ticketLiveBtnHtml) ? `<div class="card-venue-actions--mobile card-venue-actions--desktop"><div class="card-venue-quick-pair">${ticketSeatBtnHtml}${ticketLiveBtnHtml}</div></div>` : '';
     const ticketPriceText = String(item.prices || '').trim();
     const ticketPriceInline = (ticketPriceText && !ticketShowtimePillHtml && !(seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
@@ -3216,7 +3253,7 @@ function renderArchiveTimeline() {
     const archiveLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(item.venue || safeTitle)}`;
     const archiveCanShowLive = !isCanceled && typeof isShowUpcomingOrToday === 'function' && isShowUpcomingOrToday(item.showDate);
     const archiveSeatBtnHtml = (archiveSeatUrl || item.hasSeatMap) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${archiveCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${attrEsc(archiveSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : '';
-    const archiveLiveBtnHtml = archiveCanShowLive ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${archiveLiveUrl}', '视野 live（非官方座位视野工具站）', '${attrEsc(item.venue)}')" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button>` : '';
+    const archiveLiveBtnHtml = archiveCanShowLive ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${archiveLiveUrl}', '视野 live（非官方座位视野工具站）', '${attrEsc(item.venue)}', findShowRecordById('${archiveCloudId}'))" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button>` : '';
     const archiveVenueActionsHtml = (!isCanceled && (archiveSeatBtnHtml || archiveLiveBtnHtml)) ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${archiveSeatBtnHtml}${archiveLiveBtnHtml}</div></div>` : '';
 
     return `
@@ -3603,3 +3640,4 @@ document.addEventListener('keydown', function (event) {
 
 window.openShowInfoModal = openShowInfoModal;
 window.exportShowInfoCalendar = exportShowInfoCalendar;
+window.ticketPlatformPillsHtml = ticketPlatformPillsHtml;

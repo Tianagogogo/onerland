@@ -275,12 +275,16 @@
     const action = record.actionLabel
       ? `<button type="button" class="assistant-card-action" onclick="assistantRunAction(${index})">${esc(record.actionLabel)}</button>`
       : '';
+    const pills = record.type === 'show' && typeof window.ticketPlatformPillsHtml === 'function'
+      ? window.ticketPlatformPillsHtml(record.raw, 'assistant-ticket-pills')
+      : '';
     return `
       <div class="assistant-card">
         <div class="assistant-card-title">${esc(record.title)}</div>
         ${record.text ? `<div class="assistant-card-text">${esc(record.text)}</div>` : ''}
         <div class="assistant-card-meta">${esc(record.meta)}</div>
         ${action}
+        ${pills}
       </div>`;
   }
 
