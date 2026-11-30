@@ -9,26 +9,85 @@
     gacha: '欧气 +1'
   };
 
-  // ================= 🥚 连击彩蛋规则表（唯一维护入口，随时增删） =================
+  // ================= 🥚 连击彩蛋规则表（常规节点 + 内置纪念日动态生成） =================
   // count：连击次数（两次敲击间隔 ≤ MOKUGYO_COMBO_WINDOW 才计入连击）
-  // kind：combo = 常规连击节点；oner = ONER 专属纪念数字
-  // color：飘字与光效颜色（粉籍应援色）；label：弹窗内高光提示的短标题
+  // kind：combo = 常规连击节点；anniversary = 由项目内置纪念日/生日基准库动态派生
+  // color：飘字与光效颜色（应援色）；label：弹窗内高光提示的短标题
   const MOKUGYO_COMBO_WINDOW = 1200;
-  const MOKUGYO_EASTER_EGGS = [
-    // —— 常规连击节点 ——
-    { count: 10, text: '功德 +1 · 抢票必中', kind: 'combo', glow: 'silver' },
-    { count: 52, text: '连击 ×52 · 前排降临', kind: 'combo', glow: 'gold' },
-    { count: 99, text: '连击 ×99 · 欧气拉满', kind: 'combo', glow: 'gold' },
-    { count: 108, text: '功德圆满 ×108 · 场场有票', kind: 'combo', glow: 'gold' },
-    // —— ONER 专属纪念数字（成员生日 / 出道纪念） ——
-    { count: 414, text: '414 · 岳岳生日 · 紫色应援', kind: 'oner', color: '#9C73EF', label: '岳岳生日' },
-    { count: 709, text: '709 · 木子洋生日 · 玫红应援', kind: 'oner', color: '#F90092', label: '木子洋生日' },
-    { count: 818, text: '818 · 灵超生日 · 天蓝应援', kind: 'oner', color: '#32B5E1', label: '灵超生日' },
-    { count: 830, text: '830 · ONER 出道纪念 · 团红应援', kind: 'oner', color: '#DD0514', label: 'ONER 出道纪念' },
-    { count: 921, text: '921 · ONER 团魂纪念 · 团红应援', kind: 'oner', color: '#DD0514', label: 'ONER 团魂纪念' }
+  // 常规连击节点（唯一需要手写的部分）
+  const MOKUGYO_COMBO_NODES = [
+    { count: 10, text: '功德 +1 · 抢票必中', glow: 'silver' },
+    { count: 52, text: '连击 ×52 · 前排降临', glow: 'gold' },
+    { count: 99, text: '连击 ×99 · 欧气拉满', glow: 'gold' },
+    { count: 108, text: '功德圆满 ×108 · 场场有票', glow: 'gold' }
   ];
-  window.MOKUGYO_EASTER_EGGS = MOKUGYO_EASTER_EGGS;
+  const MOKUGYO_TEAM_COLOR = '#DD0514';
+
+  // 内置纪念日 → MMDD 整数（如 08-30 → 830）：直接读项目基准库，不在这里另写一份日期
+  function builtinAnniversaryEggs() {
+    let list = [];
+    try {
+      if (typeof window.getBuiltinDateBaselines === 'function') {
+        list = window.getBuiltinDateBaselines() || [];
+      }
+    } catch (e) {
+      list = [];
+    }
+    const eggs = [];
+    (Array.isArray(list) ? list : []).forEach(item => {
+      const monthDay = String(item && item.monthDay || '').trim();
+      const m = monthDay.match(/^(\d{1,2})-(\d{1,2})$/);
+      if (!m) return;
+      const count = Number(m[1]) * 100 + Number(m[2]);
+      if (!count) return;
+      const isBirthday = item.kind === 'birthday';
+      const label = isBirthday ? `${item.title}生日` : String(item.title || '纪念日');
+      let color = MOKUGYO_TEAM_COLOR;
+      try {
+        if (isBirthday && typeof window.getMemberHex === 'function') {
+          color = window.getMemberHex(item.title) || MOKUGYO_TEAM_COLOR;
+        }
+      } catch (e) { /* 取色失败回落到团红 */ }
+      eggs.push({
+        count,
+        kind: 'anniversary',
+        label,
+        date: monthDay,
+        color,
+        text: `连击×${count} · ${label}快乐 · 抢票必中`
+      });
+    });
+    return eggs;
+  }
+
+  function buildEasterEggTable() {
+    const table = MOKUGYO_COMBO_NODES.map(node => ({ ...node, kind: 'combo' }));
+    const used = {};
+    table.forEach(egg => { used[egg.count] = true; });
+    builtinAnniversaryEggs().forEach(egg => {
+      if (used[egg.count]) return;
+      used[egg.count] = true;
+      table.push(egg);
+    });
+    table.sort((a, b) => a.count - b.count);
+    return table;
+  }
+
+  let easterEggTable = null;
+  function getEasterEggs() {
+    if (!easterEggTable) {
+      easterEggTable = buildEasterEggTable();
+      window.MOKUGYO_EASTER_EGGS = easterEggTable;
+    }
+    return easterEggTable;
+  }
+  // 初始化时尽量先算一次，方便控制台直接查看（内置日期库此时通常已就绪）
+  window.MOKUGYO_EASTER_EGGS = getEasterEggs();
   window.MOKUGYO_COMBO_WINDOW = MOKUGYO_COMBO_WINDOW;
+  window.MOKUGYO_REFRESH_EGGS = function () {
+    easterEggTable = null;
+    return getEasterEggs();
+  };
 
   const state = {
     count: 0,
@@ -224,9 +283,11 @@
     const dialog = modal.querySelector('.woodfish-dialog');
     if (!dialog) return;
     const node = document.createElement('div');
-    node.className = `woodfish-egg-toast${egg.kind === 'oner' ? ' is-oner' : ''}`;
+    node.className = `woodfish-egg-toast${egg.kind !== 'combo' ? ' is-oner' : ''}`;
     if (egg.color) node.style.setProperty('--woodfish-egg-glow', egg.color);
-    node.textContent = egg.kind === 'oner' ? `✨ ${egg.label || 'ONER 纪念彩蛋'} · ${egg.count} 连击` : `✨ ${egg.text}`;
+    node.textContent = egg.kind !== 'combo'
+      ? `✨ ${egg.label || '内置纪念日'} · ${egg.count} 连击`
+      : `✨ ${egg.text}`;
     dialog.appendChild(node);
     window.setTimeout(() => node.remove(), 2300);
   }
@@ -238,7 +299,7 @@
     playEggGlow(fromFab ? fab : hit, egg.color || (egg.glow === 'gold' ? '#D4A017' : '#94A3B8'));
     showEggToast(egg);
     try {
-      if (navigator.vibrate) navigator.vibrate(egg.kind === 'oner' ? [18, 40, 18] : 22);
+      if (navigator.vibrate) navigator.vibrate(egg.kind !== 'combo' ? [18, 40, 18] : 22);
     } catch (e) { /* 不支持震动则忽略 */ }
   }
 
@@ -252,7 +313,17 @@
 
   function findEasterEgg(combo) {
     if (!combo) return null;
-    return MOKUGYO_EASTER_EGGS.find(egg => Number(egg.count) === Number(combo)) || null;
+    const match = (table) => table.find(egg => Number(egg.count) === Number(combo)) || null;
+    let table = getEasterEggs();
+    const hit = match(table);
+    if (hit) return hit;
+    // 首次构建时内置日期库若尚未就绪，命中失败后补一次重建，避免纪念日彩蛋整轮失效
+    if (!table.some(egg => egg.kind !== 'combo')) {
+      easterEggTable = null;
+      table = getEasterEggs();
+      return match(table);
+    }
+    return null;
   }
 
   function strike(origin) {
