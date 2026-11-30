@@ -13858,3 +13858,25 @@ footer.site-footer {
   #footprint-map-box.fp-card-collapsed,
   #footprint-china-map-card { padding: 8px 12px !important; }
 }
+
+/* 📋 管理员反馈箱：一键复制待处理反馈按钮 */
+.fb-pending-tools { display: flex; justify-content: flex-end; }
+.fb-copy-pending-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  background: linear-gradient(145deg, #ffffff, #eef2f7);
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.95), 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+.fb-copy-pending-btn:active { transform: translateY(1px); }

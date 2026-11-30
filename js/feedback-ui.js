@@ -678,6 +678,44 @@ function renderAdminFeedbackTabs(items) {
   box.classList.remove('hidden');
 }
 
+// 管理员：一键复制全部待处理反馈纯文本（含 iOS / 微信内置浏览器降级方案）
+function copyPendingFeedbackSummary() {
+  const all = Array.isArray(feedbackState.items) ? feedbackState.items : [];
+  const pending = all.filter(it => !isFeedbackResolved(it));
+  if (!pending.length) return showToast('当前暂无待处理反馈 ✨');
+  const lines = [`【ONERLAND 访客待处理反馈汇总（共 ${pending.length} 条）】`];
+  pending.forEach((item, idx) => {
+    const cat = feedbackCategoryLabel(item.category) || '未分类';
+    const time = formatFeedbackTime(item.created_at) || '时间未知';
+    const body = String(item.content || '').replace(/\s+/g, ' ').trim() || '（无正文）';
+    lines.push(`${idx + 1}. [${cat}] ${body}（提交时间：${time}）`);
+  });
+  const text = lines.join('\n');
+  const done = () => showToast(`✅ 已复制 ${pending.length} 条待处理反馈，可直接粘贴发送`);
+  const fallback = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.cssText = 'position:fixed;top:-1000px;left:-1000px;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (ok) done(); else showToast('复制失败，请长按选择文本手动复制');
+    } catch (e) {
+      showToast('复制失败，请长按选择文本手动复制');
+    }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(fallback);
+  } else {
+    fallback();
+  }
+}
+window.copyPendingFeedbackSummary = copyPendingFeedbackSummary;
+
 function feedbackReplyButtons(item) {
   const id = String(item.id || '');
   const current = String(item.admin_reply || '');
