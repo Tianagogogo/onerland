@@ -7556,17 +7556,38 @@ body.feature-modal-open { overflow: hidden; }
 }
 
 /* 🏷️ 物料全站看点标签 */
+.daily-tag-filter-wrap { display: flex; flex-direction: column; gap: 6px; }
 .daily-tag-filter-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-  padding: 6px 8px;
   border-radius: 11px;
   border: 1px solid #dbe3eb;
   background: linear-gradient(145deg, #ffffff 0%, #f4f7fa 55%, #eaf0f6 100%);
   box-shadow: inset 0 1px 0 #ffffff, 0 2px 7px rgba(15, 23, 42, 0.04);
 }
+.daily-tag-filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+}
+.daily-tag-filter-toggle {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 1px solid #dbe3eb;
+  background: linear-gradient(145deg, #ffffff 0%, #f4f7fa 55%, #eaf0f6 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 7px rgba(15, 23, 42, 0.04);
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.daily-tag-filter-toggle-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.daily-tag-filter-toggle-arrow { flex: 0 0 auto; color: #64748b; font-size: 10px; font-weight: 700; }
 .daily-tag-filter-label {
   font-size: 10px;
   font-weight: 800;
@@ -7689,8 +7710,20 @@ body.feature-modal-open { overflow: hidden; }
   text-align: center;
 }
 .daily-tag-chip.is-active .daily-tag-chip-count { background: #fecdd3; color: #9f1239; }
+@media (max-width: 639.98px) {
+  .daily-tag-filter-toggle { display: flex; }
+  .daily-tag-filter-row {
+    display: grid;
+    grid-template-rows: 0fr;
+    overflow: hidden;
+    transition: grid-template-rows 0.22s ease, padding 0.22s ease;
+    padding: 0;
+  }
+  .daily-tag-filter-wrap.is-open .daily-tag-filter-row { grid-template-rows: 1fr; }
+  .daily-tag-filter-chips { min-height: 0; overflow: hidden; }
+}
 @media (max-width: 720px) {
-  .daily-tag-filter-row { padding: 6px 7px; gap: 4px; }
+  .daily-tag-filter-chips { padding: 6px 7px; gap: 4px; }
   .daily-tag-filter { height: 24px; padding: 0 7px; font-size: 10px; }
   .daily-title-line { width: 100%; }
   .daily-tag-panel { padding: 6px 7px; gap: 5px; }

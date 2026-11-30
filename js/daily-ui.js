@@ -60,6 +60,7 @@ const dailyState = {
   batchCategory: 'ONER小日常',
   channel: 'all',
   tagFilter: '',
+  tagFilterOpen: false,
   tagOpenId: '',
   tagStats: {}
 };
@@ -503,6 +504,11 @@ function setMediaTagFilter(tagKey) {
   renderOnerDaily();
 }
 
+function toggleMediaTagFilterOpen() {
+  dailyState.tagFilterOpen = !dailyState.tagFilterOpen;
+  renderOnerDaily();
+}
+
 function toggleMediaTagPanel(videoId) {
   const id = String(videoId || '');
   dailyState.tagOpenId = dailyState.tagOpenId === id ? '' : id;
@@ -511,10 +517,21 @@ function toggleMediaTagPanel(videoId) {
 
 function dailyTagFilterHtml() {
   const active = dailyState.tagFilter;
-  return `<div class="daily-tag-filter-row">
-    <span class="daily-tag-filter-label">热门看点</span>
-    ${ONER_MEDIA_TAGS.map(tag => `<button type="button" class="daily-tag-filter${active === tag.key ? ' is-active' : ''}" onclick="setMediaTagFilter('${tag.key}')">${dailyEsc(tag.label)}<span>${mediaTagTotal(tag.key)}</span></button>`).join('')}
-    ${active ? `<button type="button" class="daily-tag-filter-clear" onclick="setMediaTagFilter('')">清除</button>` : ''}
+  const activeTag = ONER_MEDIA_TAGS.find(tag => tag.key === active);
+  const summary = activeTag ? activeTag.label : `${ONER_MEDIA_TAGS.length} 个标签`;
+  const open = Boolean(dailyState.tagFilterOpen);
+  return `<div class="daily-tag-filter-wrap${open ? ' is-open' : ''}">
+    <button type="button" class="daily-tag-filter-toggle" aria-expanded="${open}" onclick="toggleMediaTagFilterOpen()">
+      <span class="daily-tag-filter-toggle-title">🏷️ 热门看点 · ${dailyEsc(summary)}</span>
+      <span class="daily-tag-filter-toggle-arrow">${open ? '收起 ▴' : '展开 ▾'}</span>
+    </button>
+    <div class="daily-tag-filter-row">
+      <div class="daily-tag-filter-chips">
+        <span class="daily-tag-filter-label">热门看点</span>
+        ${ONER_MEDIA_TAGS.map(tag => `<button type="button" class="daily-tag-filter${active === tag.key ? ' is-active' : ''}" onclick="setMediaTagFilter('${tag.key}')">${dailyEsc(tag.label)}<span>${mediaTagTotal(tag.key)}</span></button>`).join('')}
+        ${active ? `<button type="button" class="daily-tag-filter-clear" onclick="setMediaTagFilter('')">清除</button>` : ''}
+      </div>
+    </div>
   </div>`;
 }
 
@@ -1949,6 +1966,7 @@ window.openOnerDailyApp = openOnerDailyApp;
 window.toggleMediaTagPanel = toggleMediaTagPanel;
 window.toggleMediaTagVote = toggleMediaTagVote;
 window.setMediaTagFilter = setMediaTagFilter;
+window.toggleMediaTagFilterOpen = toggleMediaTagFilterOpen;
 window.toggleOnerDailyPreview = toggleOnerDailyPreview;
 window.playNextOnerDaily = playNextOnerDaily;
 window.resumeOnerDaily = resumeOnerDaily;
