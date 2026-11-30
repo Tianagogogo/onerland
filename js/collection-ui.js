@@ -13,7 +13,7 @@
     { id: 'muziyang', label: '木子洋', color: '#F90092' },
     { id: 'lingchao', label: '灵超', color: '#32B5E1' },
     { id: 'yueyang', label: '岳洋', color: '#9C73EF', colors: ['#9C73EF', '#F90092'] },
-    { id: 'yueling', label: '岳灵', color: '#9C73EF', colors: ['#9C73EF', '#32B5E1'] },
+    { id: 'lingyue', label: '灵岳', color: '#32B5E1', colors: ['#32B5E1', '#9C73EF'] },
     { id: 'yangling', label: '洋灵', color: '#F90092', colors: ['#F90092', '#32B5E1'] },
     { id: 'group', label: '团款', color: '#DD0514' }
   ];
@@ -95,7 +95,9 @@
     if (!raw || typeof raw !== 'object') return null;
     const status = STATUS_MAP[raw.status] ? raw.status : 'owned';
     const category = CAT_MAP[raw.category] ? raw.category : 'other';
-    const member = MEMBER_MAP[raw.member] ? raw.member : 'group';
+    const rawMember = String(raw.member || '').trim();
+    const legacyMember = rawMember === 'yueling' || rawMember === '岳灵' ? 'lingyue' : rawMember;
+    const member = MEMBER_MAP[legacyMember] ? legacyMember : 'group';
     const name = String(raw.name || '').trim().slice(0, 60) || '未命名藏品';
     let qty = int(raw.qty, 0, 9999, 0);
     let soldQty = int(raw.soldQty, 0, 9999, 0);
