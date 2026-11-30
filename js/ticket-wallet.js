@@ -21,6 +21,13 @@
   let viewMode = 'list';
   let platformFilter = 'all';
   let statusFilter = 'all'; // all | pending | watched
+  const TEMPLATES = [
+    { key: 'silver', label: '液态银白灰', short: '银白' },
+    { key: 'glow', label: '应援色高光', short: '应援' },
+    { key: 'receipt', label: '热敏打印小票', short: '小票' },
+    { key: 'boarding', label: '跨城奔赴登机牌', short: '登机牌' }
+  ];
+  let templateMode = 'silver'; // 整墙默认模版
   let editingId = '';
 
   function openDb() {
@@ -87,6 +94,22 @@
 
   function platformMeta(name) {
     return PLATFORMS.find(p => p.key === String(name || '')) || PLATFORMS[PLATFORMS.length - 1];
+  }
+
+  function templateMeta(key) {
+    return TEMPLATES.find(t => t.key === String(key || '')) || TEMPLATES[0];
+  }
+
+  // 单条记录可独立指定模版，未指定则跟随整墙模版
+  function templateOf(record) {
+    const key = record && record.template;
+    return TEMPLATES.some(t => t.key === key) ? key : templateMode;
+  }
+
+  function boardingRouteText(record) {
+    const from = String((record && record.fromCity) || '').trim() || '出发地';
+    const to = String((record && (record.toCity || record.city)) || '').trim() || '演出城市';
+    return `${from} → ${to}`;
   }
 
   function money(value) {
@@ -533,6 +556,10 @@
       <button type="button" class="tw-chip ${statusFilter === 'pending' ? 'is-active' : ''}" onclick="setTicketWalletStatus('pending')">⏳ 待观看 ${pendingCount}</button>
       <button type="button" class="tw-chip ${statusFilter === 'watched' ? 'is-active' : ''}" onclick="setTicketWalletStatus('watched')">✓ 已观看 ${watchedCount}</button>
     </div>
+    <div class="ticket-wallet-filter ticket-wallet-filter--tpl">
+      <span class="tw-filter-label">🎨 票根模版</span>
+      ${TEMPLATES.map(t => `<button type="button" class="tw-chip tw-chip--tpl ${templateMode === t.key ? 'is-active' : ''}" onclick="setTicketWalletTemplate('${t.key}')" title="一键切换整墙票根风格">${esc(t.label)}</button>`).join('')}
+    </div>
     <div class="ticket-wallet-filter">
       <button type="button" class="tw-chip ${platformFilter === 'all' ? 'is-active' : ''}" onclick="setTicketWalletPlatform('all')">全部</button>
       ${PLATFORMS.map(p => `<button type="button" class="tw-chip ${platformFilter === p.key ? 'is-active' : ''}" style="--tw-color:${p.color}" onclick="setTicketWalletPlatform('${esc(p.key)}')">${esc(p.key)}</button>`).join('')}
@@ -565,14 +592,21 @@
 
   function stubCoverHtml(r) {
     const meta = platformMeta(r.platform);
-    return `<div class="tw-stub-cover" style="--tw-color:${meta.color}">
+    const tpl = templateOf(r);
+    const route = boardingRouteText(r);
+    const code = (String(r.id || '') + String(r.showDate || '')).replace(/[^0-9a-zA-Z]/g, '').slice(-10) || '0000000000';
+    return `<div class="tw-stub-cover tw-tpl-${tpl}" style="--tw-color:${meta.color}">
       <div class="tw-stub-notch"></div>
+      <div class="tw-stub-perf"></div>
+      ${tpl === 'boarding' ? `<div class="tw-stub-route">${esc(route)}</div>` : ''}
       <div class="tw-stub-platform">${esc(r.platform || '其他')}</div>
       <div class="tw-stub-title">${esc(r.showTitle || '未关联演出')}</div>
       <div class="tw-stub-date">${esc(r.showDate || '日期待定')}</div>
       <div class="tw-stub-seat">${esc(r.seat || '座位待补充')}</div>
       <div class="tw-stub-price">${money(r.price)}</div>
+      ${tpl === 'receipt' ? `<div class="tw-stub-barcode" aria-hidden="true"><span>${esc(code)}</span></div>` : ''}
       <div class="tw-stub-status ${isWatched(r) ? 'is-watched' : 'is-pending'}">${isWatched(r) ? '已观看 · USED' : `待观看${daysToShowText(r) ? ` · ${daysToShowText(r)}` : ''}`}</div>
+      <div class="tw-stub-tpl-tag">${esc(templateMeta(tpl).short)}</div>
     </div>`;
   }
 
@@ -580,7 +614,7 @@
     if (!list.length) return `<p class="ticket-wallet-empty">还没有票根，可先保存记录或上传实拍票根图。</p>`;
     return `<div class="ticket-wallet-wall">${list.map(r => `
       <div class="tw-wall-item">
-        <button type="button" class="tw-wall-card ${isWatched(r) ? 'is-watched' : 'is-pending'}" onclick="openTicketWalletLightbox('${esc(r.id)}')" title="点击查看大图">
+        <button type="button" class="tw-wall-card tw-card-tpl-${templateOf(r)} ${isWatched(r) ? 'is-watched' : 'is-pending'}" onclick="openTicketWalletLightbox('${esc(r.id)}')" title="点击查看大图">
           ${r.thumb ? `<img src="${r.thumb}" alt="票根实拍" />` : stubCoverHtml(r)}
           ${isWatched(r) ? '<span class="tw-used-stamp" aria-hidden="true">已核销<br><em>USED</em></span>' : `<span class="tw-pending-ribbon">⏳ 待观看${daysToShowText(r) ? ` · ${daysToShowText(r)}` : ''}</span>`}
           <span class="tw-wall-meta">${esc(r.platform || '其他')} · ${esc(r.showDate || '')}</span>
@@ -618,6 +652,41 @@
   }
   window.setTicketWalletPlatform = setTicketWalletPlatform;
 
+  function setTicketWalletTemplate(key) {
+    templateMode = TEMPLATES.some(t => t.key === key) ? key : 'silver';
+    renderWallet();
+  }
+  window.setTicketWalletTemplate = setTicketWalletTemplate;
+
+  // 单张票根独立指定模版
+  async function setTicketRecordTemplate(id, key) {
+    const record = cache.find(r => String(r.id) === String(id));
+    if (!record) return;
+    record.template = TEMPLATES.some(t => t.key === key) ? key : '';
+    try { await putRecord(record); } catch (e) { /* 存储失败仍然更新视图 */ }
+    renderWallet();
+    openTicketWalletLightbox(id);
+  }
+  window.setTicketRecordTemplate = setTicketRecordTemplate;
+
+  // 跨城登机牌：填写出发地 / 演出城市
+  async function editTicketWalletRoute(id) {
+    const record = cache.find(r => String(r.id) === String(id));
+    if (!record) return;
+    const from = window.prompt('出发地（如 上海 / 杭州）', record.fromCity || '');
+    if (from === null) return;
+    const to = window.prompt('目的地 · 演出城市（如 北京 / 西安）', record.toCity || record.venue || '');
+    if (to === null) return;
+    record.fromCity = String(from).trim();
+    record.toCity = String(to).trim();
+    if (!record.template) record.template = 'boarding';
+    try { await putRecord(record); } catch (e) { /* 忽略 */ }
+    renderWallet();
+    openTicketWalletLightbox(id);
+    if (typeof showToast === 'function') showToast('✈️ 航线已更新');
+  }
+  window.editTicketWalletRoute = editTicketWalletRoute;
+
   async function openTicketWallet() {
     const modal = ensureModal();
     const sel = document.getElementById('tw-show');
@@ -649,12 +718,27 @@
       box.onclick = () => box.classList.add('hidden');
       document.body.appendChild(box);
     }
-    box.innerHTML = record.full || record.thumb
-      ? `<img src="${record.full || record.thumb}" alt="票根大图" />`
-      : `<div class="tw-lightbox-stub">${stubCoverHtml(record)}</div>`;
+    const tpl = templateOf(record);
+    box.innerHTML = `<div class="tw-lightbox-inner" onclick="event.stopPropagation()">
+      ${record.full || record.thumb
+        ? `<img src="${record.full || record.thumb}" alt="票根大图" />`
+        : `<div class="tw-lightbox-stub tw-card-tpl-${tpl}">${stubCoverHtml(record)}</div>`}
+      <div class="tw-lightbox-tools">
+        <span class="tw-filter-label">🎨 这张的模版</span>
+        ${TEMPLATES.map(t => `<button type="button" class="tw-chip tw-chip--tpl ${tpl === t.key ? 'is-active' : ''}" onclick="setTicketRecordTemplate('${esc(record.id)}','${t.key}')">${esc(t.label)}</button>`).join('')}
+        <button type="button" class="tw-chip" onclick="editTicketWalletRoute('${esc(record.id)}')">✈️ 航线</button>
+        <button type="button" class="tw-chip" onclick="closeTicketWalletLightbox()">关闭</button>
+      </div>
+    </div>`;
     box.classList.remove('hidden');
   }
   window.openTicketWalletLightbox = openTicketWalletLightbox;
+
+  function closeTicketWalletLightbox() {
+    const box = document.getElementById('ticket-wallet-lightbox');
+    if (box) box.classList.add('hidden');
+  }
+  window.closeTicketWalletLightbox = closeTicketWalletLightbox;
 
   // ================= 📸 导出票根墙长图 =================
   async function exportTicketWalletWall() {
@@ -710,7 +794,7 @@
     ctx.font = '18px -apple-system, "PingFang SC", sans-serif';
     ctx.fillStyle = '#64748b';
     const amount = list.reduce((sum, r) => sum + (Number(r.price) || 0), 0);
-    ctx.fillText(`${themeInfo.sub} · ${platformText} · 票面合计 ${amount ? `¥${amount.toFixed(0)}` : '—'}`, padX, 118);
+    ctx.fillText(`${themeInfo.sub} · ${platformText} · ${templateMeta(templateMode).label} · 票面合计 ${amount ? `¥${amount.toFixed(0)}` : '—'}`, padX, 118);
     const coverCache = new Map();
     const loadCover = src => new Promise(resolve => {
       if (!src) return resolve(null);
@@ -726,59 +810,7 @@
       const row = Math.floor(i / cols);
       const x = padX + col * (cardW + gap);
       const y = 160 + row * (cardH + gap);
-      const meta = platformMeta(r.platform);
-      // 卡片底
-      ctx.save();
-      ctx.shadowColor = 'rgba(15,23,42,0.16)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 6;
-      ctx.fillStyle = '#ffffff';
-      roundRect(ctx, x, y, cardW, cardH, 18);
-      ctx.fill();
-      ctx.restore();
-      const img = await loadCover(r.thumb || r.full);
-      if (img) {
-        ctx.save();
-        roundRect(ctx, x + 12, y + 12, cardW - 24, cardH - 108, 12);
-        ctx.clip();
-        const iw = img.naturalWidth || img.width;
-        const ih = img.naturalHeight || img.height;
-        const scale = Math.max((cardW - 24) / iw, (cardH - 108) / ih);
-        const dw = iw * scale;
-        const dh = ih * scale;
-        ctx.drawImage(img, x + 12 + ((cardW - 24) - dw) / 2, y + 12 + ((cardH - 108) - dh) / 2, dw, dh);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = '#f1f5f9';
-        roundRect(ctx, x + 12, y + 12, cardW - 24, cardH - 108, 12);
-        ctx.fill();
-        ctx.fillStyle = meta.color;
-        ctx.font = 'bold 26px -apple-system, "PingFang SC", sans-serif';
-        ctx.fillText(String(r.platform || '其他'), x + 28, y + 62);
-        ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 22px -apple-system, "PingFang SC", sans-serif';
-        wrapCanvasText(ctx, String(r.showTitle || '未关联演出'), x + 28, y + 106, cardW - 56, 30, 3);
-        ctx.fillStyle = '#64748b';
-        ctx.font = '17px -apple-system, "PingFang SC", sans-serif';
-        ctx.fillText(String(r.showDate || '日期待定'), x + 28, y + cardH - 132);
-        ctx.fillText(String(r.seat || '座位待补充'), x + 28, y + cardH - 104);
-        ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 20px -apple-system, "PingFang SC", sans-serif';
-        ctx.fillText(money(r.price), x + 28, y + cardH - 70);
-      }
-      // 底部信息条
-      ctx.fillStyle = meta.color;
-      roundRect(ctx, x, y + cardH - 76, cardW, 76, 18);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 20px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText(String(r.platform || '其他'), x + 20, y + cardH - 44);
-      ctx.font = '16px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText(`${r.showDate || ''}`, x + 20, y + cardH - 20);
-      ctx.textAlign = 'right';
-      ctx.font = 'bold 20px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText(money(r.price), x + cardW - 20, y + cardH - 44);
-      ctx.textAlign = 'left';
+      drawWalletCard(ctx, r, x, y, cardW, cardH, await loadCover(r.thumb || r.full));
     }
     ctx.fillStyle = '#94a3b8';
     ctx.font = '15px -apple-system, "PingFang SC", sans-serif';
@@ -798,6 +830,349 @@
   }
   window.exportTicketWalletWall = exportTicketWalletWall;
 
+  // ================= 🎨 票根模版 Canvas 绘制引擎 =================
+  function tplFont(tpl, weight, size) {
+    return tpl === 'receipt'
+      ? `${weight} ${size}px ui-monospace, "SFMono-Regular", Menlo, "Courier New", monospace`
+      : `${weight} ${size}px -apple-system, "PingFang SC", "Helvetica Neue", sans-serif`;
+  }
+
+  function hexToRgba(hex, alpha) {
+    const h = String(hex || '#64748b').replace('#', '');
+    const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+    const num = parseInt(full.slice(0, 6), 16);
+    if (!isFinite(num)) return `rgba(100,116,139,${alpha})`;
+    return `rgba(${(num >> 16) & 255},${(num >> 8) & 255},${num & 255},${alpha})`;
+  }
+
+  function notch(ctx, cx, cy, radius, color) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  // 上下锯齿边纸片（热敏小票）
+  function receiptPath(ctx, x, y, w, h, zig) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    let up = true;
+    for (let i = 0; i < w; i += zig) {
+      ctx.lineTo(x + Math.min(i + zig / 2, w), y + (up ? 0 : 7));
+      up = !up;
+    }
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+    up = true;
+    for (let i = w; i > 0; i -= zig) {
+      ctx.lineTo(x + Math.max(i - zig / 2, 0), y + h - (up ? 0 : 7));
+      up = !up;
+    }
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+  }
+
+  function drawWalletCard(ctx, r, x, y, w, h, img) {
+    const meta = platformMeta(r.platform);
+    const tpl = templateOf(r);
+    const pad = 20;
+    const title = String(r.showTitle || '未关联演出');
+    const dateText = String(r.showDate || '日期待定');
+    const seatText = String(r.seat || '座位待补充');
+    const priceText = money(r.price);
+    const platformText = String(r.platform || '其他');
+    const innerW = w - pad * 2;
+    const imgH = h - 128;
+
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
+    if (tpl === 'receipt') {
+      // —— 热敏打印小票：黑白 + 锯齿边 + 等宽点阵字 + 条形码
+      ctx.shadowColor = 'rgba(15,23,42,0.14)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 5;
+      receiptPath(ctx, x, y + 6, w, h - 12, 11);
+      ctx.fillStyle = '#fffef7';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      receiptPath(ctx, x, y + 6, w, h - 12, 11);
+      ctx.strokeStyle = 'rgba(15,23,42,0.22)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = tplFont('receipt', 'bold', 17);
+      ctx.fillText(`* ${platformText} *`, x + pad, y + 44);
+      if (img) {
+        ctx.save();
+        roundRect(ctx, x + pad, y + 58, innerW, 120, 4);
+        ctx.clip();
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        const sc = Math.max(innerW / iw, 120 / ih);
+        ctx.drawImage(img, x + pad + (innerW - iw * sc) / 2, y + 58 + (120 - ih * sc) / 2, iw * sc, ih * sc);
+        ctx.restore();
+      }
+      ctx.strokeStyle = 'rgba(15,23,42,0.5)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x + pad, y + (img ? 192 : 60));
+      ctx.lineTo(x + w - pad, y + (img ? 192 : 60));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      let cursorY = y + (img ? 220 : 82);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = tplFont('receipt', 'bold', 20);
+      cursorY = wrapCanvasText(ctx, title, x + pad, cursorY, innerW, 26, 2);
+      ctx.font = tplFont('receipt', 'normal', 15);
+      ctx.fillStyle = '#334155';
+      ctx.fillText(`日期 ...... ${dateText}`, x + pad, cursorY + 22);
+      ctx.fillText(`座位 ...... ${seatText}`, x + pad, cursorY + 44);
+      ctx.fillText(`票价 ...... ${priceText}`, x + pad, cursorY + 66);
+      // 条形码
+      const barY = y + h - 74;
+      let barX = x + pad;
+      const seed = String(r.id || platformText + dateText);
+      while (barX < x + w - pad - 4) {
+        const wBar = 2 + (seed.charCodeAt(barX % seed.length) % 4);
+        ctx.fillStyle = 'rgba(15,23,42,0.86)';
+        ctx.fillRect(barX, barY, wBar, 26);
+        barX += wBar + 3;
+      }
+      ctx.fillStyle = '#475569';
+      ctx.font = tplFont('receipt', 'normal', 11);
+      ctx.textAlign = 'center';
+      ctx.fillText(`NO.${seed.replace(/[^0-9a-zA-Z]/g, '').slice(-12).toUpperCase()}`, x + w / 2, y + h - 30);
+      ctx.textAlign = 'left';
+      ctx.restore();
+      ctx.save();
+    } else if (tpl === 'glow') {
+      // —— 应援色高光：渐变压印 + 镭射高光边 + 成员应援色副票
+      const g = ctx.createLinearGradient(x, y, x + w, y + h);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.55, hexToRgba(meta.color, 0.1));
+      g.addColorStop(1, hexToRgba(meta.color, 0.26));
+      ctx.save();
+      ctx.shadowColor = hexToRgba(meta.color, 0.36);
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 7;
+      roundRect(ctx, x, y, w, h, 18);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.restore();
+      roundRect(ctx, x, y, w, h, 18);
+      const rim = ctx.createLinearGradient(x, y, x + w, y + h);
+      rim.addColorStop(0, 'rgba(255,255,255,0.95)');
+      rim.addColorStop(0.4, hexToRgba(meta.color, 0.9));
+      rim.addColorStop(0.75, 'rgba(255,255,255,0.85)');
+      rim.addColorStop(1, hexToRgba(meta.color, 0.75));
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // 镭射斜光
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 18);
+      ctx.clip();
+      const laser = ctx.createLinearGradient(x, y + h, x + w, y);
+      laser.addColorStop(0, 'rgba(255,255,255,0)');
+      laser.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+      laser.addColorStop(0.5, hexToRgba(meta.color, 0.35));
+      laser.addColorStop(0.55, 'rgba(255,255,255,0.5)');
+      laser.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = laser;
+      ctx.fillRect(x, y, w, h);
+      ctx.restore();
+      if (img) {
+        ctx.save();
+        roundRect(ctx, x + 12, y + 12, w - 24, imgH, 12);
+        ctx.clip();
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        const sc = Math.max((w - 24) / iw, imgH / ih);
+        ctx.drawImage(img, x + 12 + ((w - 24) - iw * sc) / 2, y + 12 + (imgH - ih * sc) / 2, iw * sc, ih * sc);
+        ctx.restore();
+      }
+      // 副票渐变色带
+      const band = ctx.createLinearGradient(x, y, x + w, y);
+      band.addColorStop(0, meta.color);
+      band.addColorStop(1, hexToRgba(meta.color, 0.62));
+      ctx.fillStyle = band;
+      ctx.save();
+      roundRect(ctx, x, y + h - 96, w, 96, 18);
+      ctx.fill();
+      ctx.restore();
+      notch(ctx, x, y + h - 96, 9, 'rgba(248,250,252,1)');
+      notch(ctx, x + w, y + h - 96, 9, 'rgba(248,250,252,1)');
+      ctx.strokeStyle = 'rgba(255,255,255,0.82)';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(x + 14, y + h - 96);
+      ctx.lineTo(x + w - 14, y + h - 96);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 18);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      roundRect(ctx, x + 14, y + h - 84, 96, 26, 13);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = meta.color;
+      ctx.font = 'bold 15px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(platformText, x + 26, y + h - 66);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 17px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(dateText, x + 20, y + h - 34);
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 24px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(priceText, x + w - 20, y + h - 34);
+      ctx.textAlign = 'left';
+    } else if (tpl === 'boarding') {
+      // —— 跨城奔赴登机牌：横向联票 + 航线标签 + 竖向撕裂虚线
+      const route = boardingRouteText(r);
+      ctx.save();
+      ctx.shadowColor = 'rgba(15,23,42,0.16)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 6;
+      roundRect(ctx, x, y, w, h, 14);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 14);
+      ctx.clip();
+      const head = ctx.createLinearGradient(x, y, x + w, y + 78);
+      head.addColorStop(0, meta.color);
+      head.addColorStop(1, hexToRgba(meta.color, 0.55));
+      ctx.fillStyle = head;
+      ctx.fillRect(x, y, w, 78);
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.font = 'bold 15px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(`${platformText} · BOARDING PASS`, x + pad, y + 30);
+      ctx.font = 'bold 21px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(route, x + pad, y + 60);
+      // 主体图
+      if (img) {
+        ctx.save();
+        roundRect(ctx, x + pad, y + 92, innerW, 120, 8);
+        ctx.clip();
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        const sc = Math.max(innerW / iw, 120 / ih);
+        ctx.drawImage(img, x + pad + (innerW - iw * sc) / 2, y + 92 + (120 - ih * sc) / 2, iw * sc, ih * sc);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 21px -apple-system, "PingFang SC", sans-serif';
+      wrapCanvasText(ctx, title, x + pad, y + (img ? 244 : 124), innerW, 27, 2);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '15px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(`${dateText}`, x + pad, y + (img ? 300 : 176));
+      ctx.fillText(seatText, x + pad, y + (img ? 322 : 198));
+      // 竖向撕裂虚线 + 半圆切口
+      const tearX = x + w - 74;
+      ctx.strokeStyle = 'rgba(148,163,184,0.85)';
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(tearX, y + 78);
+      ctx.lineTo(tearX, y + h - 16);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#f8fafc';
+      notch(ctx, tearX, y + 78, 9, '#f8fafc');
+      notch(ctx, tearX, y + h, 9, '#f8fafc');
+      ctx.save();
+      ctx.translate(x + w - 37, y + h / 2 + 30);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = meta.color;
+      ctx.font = 'bold 18px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(priceText, 0, 0);
+      ctx.restore();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px -apple-system, "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ONERLAND', x + w - 37, y + h - 24);
+      ctx.textAlign = 'left';
+      ctx.restore();
+      ctx.save();
+    } else {
+      // —— 液态银白灰（默认）：金属渐变 + 压印边框
+      ctx.save();
+      ctx.shadowColor = 'rgba(15,23,42,0.18)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 6;
+      roundRect(ctx, x, y, w, h, 18);
+      const metal = ctx.createLinearGradient(x, y, x + w, y + h);
+      metal.addColorStop(0, '#ffffff');
+      metal.addColorStop(0.42, '#f1f5f9');
+      metal.addColorStop(0.72, '#e2e8f0');
+      metal.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = metal;
+      ctx.fill();
+      ctx.restore();
+      roundRect(ctx, x + 6, y + 6, w - 12, h - 12, 14);
+      ctx.strokeStyle = 'rgba(148,163,184,0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      roundRect(ctx, x + 10, y + 10, w - 20, h - 20, 12);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (img) {
+        ctx.save();
+        roundRect(ctx, x + 14, y + 14, w - 28, imgH, 12);
+        ctx.clip();
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        const sc = Math.max((w - 28) / iw, imgH / ih);
+        ctx.drawImage(img, x + 14 + ((w - 28) - iw * sc) / 2, y + 14 + (imgH - ih * sc) / 2, iw * sc, ih * sc);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = 'rgba(226,232,240,0.7)';
+        roundRect(ctx, x + 14, y + 14, w - 28, imgH, 12);
+        ctx.fill();
+        ctx.fillStyle = meta.color;
+        ctx.font = 'bold 24px -apple-system, "PingFang SC", sans-serif';
+        ctx.fillText(platformText, x + 28, y + 62);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 21px -apple-system, "PingFang SC", sans-serif';
+        wrapCanvasText(ctx, title, x + 28, y + 104, w - 56, 28, 3);
+      }
+      // 银色副票带
+      const bandG = ctx.createLinearGradient(x, y + h - 90, x + w, y + h);
+      bandG.addColorStop(0, '#f8fafc');
+      bandG.addColorStop(1, '#cbd5e1');
+      ctx.save();
+      roundRect(ctx, x, y + h - 90, w, 90, 18);
+      ctx.fillStyle = bandG;
+      ctx.fill();
+      ctx.restore();
+      notch(ctx, x, y + h - 90, 9, '#e2e8f0');
+      notch(ctx, x + w, y + h - 90, 9, '#e2e8f0');
+      ctx.strokeStyle = 'rgba(148,163,184,0.75)';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(x + 16, y + h - 90);
+      ctx.lineTo(x + w - 16, y + h - 90);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = meta.color;
+      ctx.font = 'bold 15px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(platformText, x + 20, y + h - 58);
+      ctx.fillStyle = '#334155';
+      ctx.font = '14px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(dateText, x + 20, y + h - 32);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 22px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(priceText, x + w - 20, y + h - 32);
+      ctx.textAlign = 'left';
+    }
+    ctx.restore();
+  }
+
   function roundRect(ctx, x, y, w, h, r) {
     const radius = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
@@ -816,7 +1191,10 @@
     for (let i = 0; i < chars.length; i++) {
       const test = line + chars[i];
       if (ctx.measureText(test).width > maxWidth && line) {
-        if (lines + 1 >= maxLines) { ctx.fillText(line + '…', x, y + lines * lineHeight); return; }
+        if (lines + 1 >= maxLines) {
+          ctx.fillText(line + '…', x, y + lines * lineHeight);
+          return y + lines * lineHeight;
+        }
         ctx.fillText(line, x, y + lines * lineHeight);
         lines += 1;
         line = chars[i];
@@ -825,6 +1203,8 @@
       }
     }
     if (line) ctx.fillText(line, x, y + lines * lineHeight);
+    // 返回最后一行基线，便于后续排版
+    return y + lines * lineHeight;
   }
 
   document.addEventListener('DOMContentLoaded', () => { loadAll().catch(() => {}); });

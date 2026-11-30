@@ -16641,3 +16641,127 @@ footer.site-footer {
 }
 .tw-wall-status.is-watched { color: #047857; border-color: rgba(16, 185, 129, 0.45); }
 .tw-wall-status.is-pending { color: #b45309; border-color: rgba(245, 158, 11, 0.45); }
+
+/* ================= 🎨 票夹：4 套票根模版 ================= */
+.tw-filter-label { font-size: 11px; font-weight: 700; color: #64748b; align-self: center; }
+.tw-chip--tpl { border-style: dashed; }
+.tw-chip--tpl.is-active { background: linear-gradient(135deg, #fff, #f1f5f9); border-style: solid; border-color: #334155; color: #0f172a; }
+.tw-stub-perf { display: none; }
+.tw-stub-tpl-tag {
+  position: absolute; right: 8px; top: 8px; z-index: 2;
+  padding: 1px 6px; border-radius: 999px;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.72); color: #475569;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+}
+
+/* ① 液态银白灰（默认） */
+.tw-stub-cover.tw-tpl-silver {
+  background:
+    linear-gradient(160deg, #ffffff 0%, #f1f5f9 42%, #e2e8f0 72%, #cbd5e1 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.95), inset 0 0 0 6px rgba(148, 163, 184, 0.18), 0 8px 20px rgba(15, 23, 42, 0.16);
+  border-color: rgba(148, 163, 184, 0.6);
+}
+.tw-stub-cover.tw-tpl-silver::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.7) 50%, transparent 60%);
+  pointer-events: none;
+}
+/* 主副票半圆切口 + 撕裂虚线 */
+.tw-stub-cover .tw-stub-notch::before,
+.tw-stub-cover .tw-stub-notch::after {
+  content: ''; position: absolute; width: 18px; height: 18px; border-radius: 50%;
+  bottom: 22px; background: #ffffff;
+}
+.tw-stub-cover .tw-stub-notch::before { left: -10px; }
+.tw-stub-cover .tw-stub-notch::after { right: -10px; }
+.tw-stub-cover .tw-stub-notch {
+  position: absolute; left: 0; right: 0; bottom: 30px; height: 0;
+  background-image: repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.85) 0 5px, transparent 5px 10px);
+  background-size: 100% 1px; background-repeat: no-repeat; background-position: 14px 0;
+}
+
+/* ② 应援色高光版 */
+.tw-stub-cover.tw-tpl-glow {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.95), transparent 55%),
+    linear-gradient(150deg, #ffffff 0%, color-mix(in srgb, var(--tw-color) 16%, #ffffff) 55%, color-mix(in srgb, var(--tw-color) 34%, #ffffff) 100%);
+  border: 1px solid color-mix(in srgb, var(--tw-color) 55%, #ffffff);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--tw-color) 32%, transparent), inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+.tw-stub-cover.tw-tpl-glow::after {
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.85) 45%, color-mix(in srgb, var(--tw-color) 45%, transparent) 52%, rgba(255, 255, 255, 0.7) 60%, rgba(255, 255, 255, 0) 100%);
+  height: 100%; opacity: 0.55; mix-blend-mode: screen;
+}
+.tw-stub-cover.tw-tpl-glow .tw-stub-platform {
+  display: inline-block; align-self: flex-start;
+  padding: 1px 8px; border-radius: 999px;
+  background: #fff; color: var(--tw-color); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+.tw-stub-cover.tw-tpl-glow .tw-stub-price { color: var(--tw-color); }
+.tw-stub-cover.tw-tpl-glow .tw-stub-notch {
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.9) 0 5px, transparent 5px 10px);
+}
+
+/* ③ 热敏打印小票 */
+.tw-stub-cover.tw-tpl-receipt {
+  background: #fffef7;
+  border: 1px dashed rgba(15, 23, 42, 0.35);
+  border-radius: 4px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, "Courier New", monospace;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+}
+.tw-stub-cover.tw-tpl-receipt::after {
+  display: none;
+}
+.tw-stub-cover.tw-tpl-receipt .tw-stub-perf {
+  display: block; height: 0; margin: 2px 0 4px;
+  border-top: 1px dashed rgba(15, 23, 42, 0.45);
+}
+.tw-stub-cover.tw-tpl-receipt .tw-stub-platform { color: #0f172a; letter-spacing: 0.1em; }
+.tw-stub-cover.tw-tpl-receipt .tw-stub-title { font-family: inherit; letter-spacing: -0.01em; }
+.tw-stub-cover.tw-tpl-receipt .tw-stub-date,
+.tw-stub-cover.tw-tpl-receipt .tw-stub-seat,
+.tw-stub-cover.tw-tpl-receipt .tw-stub-price { color: #1f2937; font-variant-numeric: tabular-nums; }
+.tw-stub-cover.tw-tpl-receipt .tw-stub-notch { display: none; }
+.tw-stub-barcode {
+  margin-top: 2px; height: 26px; display: flex; align-items: flex-end; gap: 1px;
+  background: repeating-linear-gradient(90deg, #111827 0 2px, transparent 2px 5px);
+  background-size: 100% 100%; position: relative;
+}
+.tw-stub-barcode span {
+  position: absolute; left: 0; right: 0; bottom: -11px;
+  font-size: 8px; letter-spacing: 0.18em; color: #475569; text-align: center;
+}
+.tw-stub-cover.tw-tpl-receipt { padding-bottom: 26px; }
+
+/* ④ 跨城奔赴登机牌 */
+.tw-stub-cover.tw-tpl-boarding {
+  background: #ffffff;
+  border-radius: 10px;
+  justify-content: flex-start;
+  padding-top: 12px;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+}
+.tw-stub-cover.tw-tpl-boarding::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 52px;
+  background: linear-gradient(100deg, var(--tw-color), color-mix(in srgb, var(--tw-color) 58%, #ffffff));
+}
+.tw-stub-cover.tw-tpl-boarding::after {
+  background: repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.6) 0 5px, transparent 5px 10px);
+  height: 1px; bottom: 0; top: auto; transform: none; opacity: 0.4;
+}
+.tw-stub-route {
+  position: relative; z-index: 1;
+  font-size: 13px; font-weight: 800; color: #fff; letter-spacing: 0.02em;
+  margin-bottom: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tw-stub-cover.tw-tpl-boarding .tw-stub-platform { position: relative; z-index: 1; color: rgba(255, 255, 255, 0.92); margin-top: -26px; }
+.tw-stub-cover.tw-tpl-boarding .tw-stub-notch { display: none; }
+.tw-stub-cover.tw-tpl-boarding .tw-stub-price { margin-top: auto; color: var(--tw-color); }
+
+/* 灯箱工具条 */
+.tw-lightbox-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 86vw; }
+.tw-lightbox-inner > img { max-width: 86vw; max-height: 72vh; border-radius: 12px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.35); }
+.tw-lightbox-tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
