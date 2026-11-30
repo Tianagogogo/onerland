@@ -5330,9 +5330,9 @@ body.feature-modal-open { overflow: hidden; }
   color: #32B5E1;
 }
 .chant-singer-tag.is-fandom {
-  border-color: rgba(148, 163, 184, 0.55);
-  background: linear-gradient(135deg, #ffffff, #eef2f7);
-  color: #475569;
+  border-color: rgba(221, 5, 20, 0.28);
+  background: rgba(221, 5, 20, 0.08);
+  color: #8D0D0E;
 }
 .chant-part-tags {
   display: flex;
@@ -5356,7 +5356,8 @@ body.feature-modal-open { overflow: hidden; }
 .chant-part-tag.is-yueyue { border-color: rgba(156, 115, 239, 0.4); background: rgba(156, 115, 239, 0.13); color: #9C73EF; }
 .chant-part-tag.is-muziyang { border-color: rgba(249, 0, 146, 0.34); background: rgba(249, 0, 146, 0.09); color: #F90092; }
 .chant-part-tag.is-lingchao { border-color: rgba(50, 181, 225, 0.4); background: rgba(50, 181, 225, 0.13); color: #32B5E1; }
-.chant-part-tag.is-group { border-color: rgba(221, 5, 20, 0.32); background: rgba(221, 5, 20, 0.08); color: #BE123C; }
+.chant-part-tag.is-group,
+.chant-part-tag.is-fandom { border-color: rgba(221, 5, 20, 0.32); background: rgba(221, 5, 20, 0.08); color: #BE123C; }
 .chant-detail-actions {
   display: flex;
   gap: 6px;
