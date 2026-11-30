@@ -103,7 +103,8 @@
       meta: series || '演出档案',
       raw: item,
       action() {
-        if (typeof switchMainTab === 'function') switchMainTab('shows');
+        if (typeof window.focusAssistantShowRecord === 'function') window.focusAssistantShowRecord(item);
+        else if (typeof switchMainTab === 'function') switchMainTab('shows');
       },
       actionLabel: '去对应板块查看 →'
     };
@@ -360,16 +361,15 @@
     const dailyText = (forecast.daily || []).map(day =>
       `${day.date} ${day.text} ${Math.round(day.min)}~${Math.round(day.max)}°C`
     ).join('；');
-    const upcoming = showPool().find(item => {
-      const itemCity = String(item.city || '');
-      const date = String(item.show_date || item.date || '');
-      return itemCity.includes(city) && date && new Date(`${date.slice(0, 10)}T00:00:00`) >= new Date();
-    });
+    const matchedShow = showPool().find(item => {
+      const itemCity = String(item.city || item.title || '');
+      return itemCity.includes(city);
+    }) || null;
     let showWeather = '';
-    if (upcoming && typeof window.fetchTourCityWeather === 'function') {
+    if (matchedShow && typeof window.fetchTourCityWeather === 'function') {
       try {
-        const w = await window.fetchTourCityWeather(String(upcoming.city), String(upcoming.show_date || upcoming.date || ''));
-        if (w) showWeather = `｜${upcoming.show_date || upcoming.date} 演出当日：${w}`;
+        const w = await window.fetchTourCityWeather(String(matchedShow.city), String(matchedShow.show_date || matchedShow.date || ''));
+        if (w) showWeather = `｜${matchedShow.show_date || matchedShow.date} 演出当日：${w}`;
       } catch (e) { /* ignore */ }
     }
     return [{
@@ -377,8 +377,10 @@
       title: `${forecast.name} 天气`,
       text: `当前：${current.text || ''} ${current.temp ?? ''}°C${current.wind ? `，${current.wind}` : ''}${dailyText ? `｜未来 3 天：${dailyText}` : ''}${showWeather}｜穿衣：${dressingHint((forecast.daily || [])[0])}`,
       meta: 'Open-Meteo 免费天气',
+      raw: matchedShow,
       action() {
-        if (typeof switchMainTab === 'function') switchMainTab('shows');
+        if (matchedShow && typeof window.focusAssistantShowRecord === 'function') window.focusAssistantShowRecord(matchedShow);
+        else if (typeof switchMainTab === 'function') switchMainTab('shows');
       },
       actionLabel: '查看对应演出 →'
     }];

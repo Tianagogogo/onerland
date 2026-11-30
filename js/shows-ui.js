@@ -214,6 +214,84 @@ function goToPastArchive() {
 }
 window.goToPastArchive = goToPastArchive;
 
+function assistantShowDate(item) {
+  return String(item && (item.show_date || item.showDate || item.date || '') || '').slice(0, 10);
+}
+
+function assistantShowId(item) {
+  return String(item && (item.cloudId || item.id) || '');
+}
+
+function assistantShowMatches(a, b) {
+  if (!a || !b) return false;
+  const aId = assistantShowId(a);
+  const bId = assistantShowId(b);
+  if (aId && bId && aId === bId) return true;
+  const aDate = assistantShowDate(a);
+  const bDate = assistantShowDate(b);
+  const aCity = String(a.city || a.title || '').trim();
+  const bCity = String(b.city || b.title || '').trim();
+  return Boolean(aDate && bDate === aDate && aCity && bCity.includes(aCity));
+}
+
+function highlightAssistantCard(card) {
+  if (!card) return;
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  card.classList.add('assistant-focus-card');
+  window.setTimeout(() => card.classList.remove('assistant-focus-card'), 2000);
+}
+
+function focusAssistantShowRecord(raw) {
+  if (!raw) {
+    if (typeof switchMainTab === 'function') switchMainTab('shows');
+    return;
+  }
+  if (typeof switchMainTab === 'function') switchMainTab('shows');
+
+  const ended = typeof isShowEnded === 'function' && isShowEnded(raw);
+  const date = assistantShowDate(raw);
+  const city = String(raw.city || raw.title || '').trim();
+  const matchCard = card => {
+    const cardId = String(card.dataset.showCard || card.dataset.batchCard || '');
+    const rawId = assistantShowId(raw);
+    if (rawId && cardId === rawId) return true;
+    const text = card.textContent || '';
+    return Boolean(city && text.includes(city) && date && text.includes(date));
+  };
+
+  if (!ended) {
+    const prevArtist = AppState.activeArtistId;
+    const prevPref = getFanPrefState();
+    const prevSaved = localStorage.getItem('onerland_fan_pref_v1');
+    AppState.activeArtistId = 'ALL';
+    AppState.fanPref = { ...prevPref, biasType: 'group', biasMembers: [], autoFilterShows: false };
+    localStorage.setItem('onerland_fan_pref_v1', JSON.stringify(AppState.fanPref));
+    renderTourCards();
+    AppState.activeArtistId = prevArtist;
+    AppState.fanPref = prevPref;
+    if (prevSaved == null) localStorage.removeItem('onerland_fan_pref_v1');
+    else localStorage.setItem('onerland_fan_pref_v1', prevSaved);
+    requestAnimationFrame(() => {
+      const card = Array.from(document.querySelectorAll('#tour-grid [data-show-card], #tour-grid [data-batch-card]')).find(matchCard);
+      highlightAssistantCard(card);
+    });
+    return;
+  }
+
+  const archiveSource = getArchiveSourceList();
+  const matchedArchive = archiveSource.find(item => assistantShowMatches(raw, item))
+    || archiveSource.find(item => String(getArchiveCity(item) || '').includes(city));
+  AppState.activeArchiveType = 'ALL';
+  AppState.activeArchiveYear = 'ALL';
+  AppState.activeArchiveCity = matchedArchive ? getArchiveCity(matchedArchive) : (city || 'ALL');
+  renderArchiveTimeline();
+  window.setTimeout(() => {
+    const card = Array.from(document.querySelectorAll('#archive-timeline-list [data-show-card], #archive-timeline-list [data-batch-card]')).find(matchCard);
+    highlightAssistantCard(card || document.getElementById('archive-timeline-list'));
+  }, 160);
+}
+window.focusAssistantShowRecord = focusAssistantShowRecord;
+
 // ================= 演出状态机 =================
 // 统一计算单场演出的生命周期状态，避免各处零散 if/else 判断不一致。
 // 返回 { status, saleTs, showTs, nextRound, futureRounds }
@@ -3257,7 +3335,7 @@ function renderArchiveTimeline() {
     const archiveVenueActionsHtml = (!isCanceled && (archiveSeatBtnHtml || archiveLiveBtnHtml)) ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${archiveSeatBtnHtml}${archiveLiveBtnHtml}</div></div>` : '';
 
     return `
-      <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
+      <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-show-card="${archiveCloudId}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="archive-card-main flex items-center gap-3.5 min-w-0 w-full sm:w-auto sm:flex-1">
             <div class="w-16 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
