@@ -1455,7 +1455,7 @@ function renderFootprintMapAndList() {
       ${fpCollapseHead(fpSectionOpen.archive, `🎫 足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button><button type="button" class="fp-story-neu-btn is-memoir" title="查看全部写过的现场回忆" onclick="event.stopPropagation(); openFootprintMemoir()">📖 回忆录 (${memoirCount})</button>`)}
       <div class="fp-collapse-body"${fpSectionOpen.archive ? '' : ' hidden'}>
       <p class="footprint-archive-note">仅保存在本机</p>
-      <div class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
+      <div class="fp-archive-list space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
         ${list.map((f, idx) => {
           const mColor = ARTIST_COLORS[f.artist]?.hex || themeSolid;
           const scoreEntries = Object.entries(f.venueScores || {});
@@ -1465,13 +1465,13 @@ function renderFootprintMapAndList() {
             updatedAt: f.securityUpdatedAt || ''
           } : null);
           return `
-            <div class="px-3 py-2 rounded-lg bg-white border border-slate-200 hover:footprint-active-border transition-colors space-y-1.5">
-              <div class="flex items-center justify-between gap-2 text-xs">
-                <div class="truncate flex items-center gap-2 min-w-0">
-                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${mColor}"></span>
-                  <span class="text-slate-400 shrink-0" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${fpStripStrayGlyphs(f.date).slice(0, 10)} · ${fpStripStrayGlyphs(f.venue)}</span>
+            <div class="fp-record-card px-3 py-2 rounded-lg bg-white border border-slate-200 hover:footprint-active-border transition-colors space-y-1.5">
+              <div class="fp-record-row flex items-center justify-between gap-2 text-xs">
+                <div class="fp-record-main flex items-center gap-2 min-w-0">
+                  <span class="fp-record-dot w-2 h-2 rounded-full shrink-0" style="background:${mColor}"></span>
+                  <span class="fp-record-text text-slate-400" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${fpStripStrayGlyphs(f.date).slice(0, 10)} · ${fpStripStrayGlyphs(f.venue)}</span>
                 </div>
-                <div class="flex items-center gap-1 shrink-0">
+                <div class="fp-record-actions flex items-center gap-1 shrink-0">
                   <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="在「我的票夹」中查看 / 录入这场演出的票根">🎟️ 票根</button>
                   <button type="button" onclick="removeFootprint('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')" class="tour-action-btn tour-action-btn--mini">移除</button>
                 </div>
