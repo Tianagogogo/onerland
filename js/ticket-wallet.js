@@ -658,11 +658,35 @@
 
   // ================= 📸 导出票根墙长图 =================
   async function exportTicketWalletWall() {
+    // 严格按当前筛选维度（观看状态 + 购票平台）导出，不硬编码全部记录
     const list = filtered();
     if (!list.length) {
-      if (typeof showToast === 'function') showToast('票夹里还没有可导出的票根');
+      if (typeof showToast === 'function') showToast('当前筛选下暂无可导出的票根');
       return;
     }
+    const themeOf = () => {
+      if (statusFilter === 'watched') {
+        return {
+          title: 'ONERLAND 已观看纪念票根墙',
+          sub: `共 ${list.length} 场 · 已核销 USED`,
+          file: 'onerland-tickets-watched'
+        };
+      }
+      if (statusFilter === 'pending') {
+        return {
+          title: 'ONERLAND 待奔赴演出票根墙',
+          sub: `共 ${list.length} 场 · 等你奔赴`,
+          file: 'onerland-tickets-upcoming'
+        };
+      }
+      return {
+        title: 'ONERLAND 我的票根墙',
+        sub: `共 ${list.length} 张票`,
+        file: 'onerland-tickets-all'
+      };
+    };
+    const themeInfo = themeOf();
+    const platformText = platformFilter === 'all' ? '全部平台' : String(platformFilter);
     const cols = 3;
     const cardW = 300;
     const cardH = 380;
@@ -682,11 +706,11 @@
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 34px -apple-system, "PingFang SC", sans-serif';
-    ctx.fillText('我的票根墙', padX, 82);
+    ctx.fillText(themeInfo.title, padX, 82);
     ctx.font = '18px -apple-system, "PingFang SC", sans-serif';
     ctx.fillStyle = '#64748b';
     const amount = list.reduce((sum, r) => sum + (Number(r.price) || 0), 0);
-    ctx.fillText(`共 ${list.length} 张票 · 票面合计 ${amount ? `¥${amount.toFixed(0)}` : '—'} · ONERLAND`, padX, 118);
+    ctx.fillText(`${themeInfo.sub} · ${platformText} · 票面合计 ${amount ? `¥${amount.toFixed(0)}` : '—'}`, padX, 118);
     const coverCache = new Map();
     const loadCover = src => new Promise(resolve => {
       if (!src) return resolve(null);
@@ -763,7 +787,7 @@
       const dataUrl = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = dataUrl;
-      a.download = `ONERLAND_票根墙_${new Date().toISOString().slice(0, 10)}.png`;
+      a.download = `${themeInfo.file}-${new Date().toISOString().slice(0, 10)}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
