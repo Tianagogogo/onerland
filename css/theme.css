@@ -11546,3 +11546,55 @@ body.feature-modal-open { overflow: hidden; }
   .exit-guide-copy { grid-column: 2; justify-self: start; margin-top: 2px; }
   .exit-guide-item p { font-size: 8.5px; }
 }
+
+/* ================= 📱 手机端演出卡片：+想去 常显 + 标题完整折行 / › 箭头内联 ================= */
+@media (max-width: 768px) {
+  /* 顶部标签行自然换行：ONER / + 想去 / + 足迹 / 状态徽章完整展示 */
+  #home-upcoming-timeline .timeline-title-row,
+  .show-card-top-row,
+  .archive-title-row {
+    flex-wrap: wrap !important;
+    row-gap: 5px !important;
+    align-items: center !important;
+  }
+  .tour-top-tags {
+    flex-wrap: wrap !important;
+    row-gap: 5px !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* 覆盖旧规则：手机端不再隐藏「+ 想去」 */
+  #home-upcoming-timeline .tl-plan-action,
+  .tour-top-tags .tl-plan-action,
+  .tour-top-tags .plan-chip.tour-top-badge {
+    display: inline-flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* 标题完整自然折行，取消截断，避免 › 被吞成 >... */
+  #home-upcoming-timeline .timeline-card-title,
+  .show-card-title,
+  .archive-strip-title {
+    display: block !important;
+    -webkit-line-clamp: unset !important;
+    -webkit-box-orient: initial !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+  #home-upcoming-timeline .timeline-card-title .title-chevron,
+  .show-card-title .title-chevron,
+  .archive-strip-title .title-chevron {
+    display: inline-block !important;
+    white-space: nowrap !important;
+    margin-left: 4px !important;
+    opacity: 0.65;
+    vertical-align: baseline;
+  }
+}
