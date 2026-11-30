@@ -1313,7 +1313,7 @@ function chantSingerInnerHtml(line) {
 
 // 整行仅由成员名组成（支持 / 、 & + 分隔与末尾中英文冒号）时，渲染为应援色胶囊标签
 function chantPartsBadgeHtml(text) {
-  const raw = String(text || '').trim().replace(/\s*[:：]\s*$/, '').trim();
+  const raw = String(text || '').replace(/[\u200b-\u200d\ufeff]/g, '').trim().replace(/\s*[:：]\s*$/, '').trim();
   if (!raw) return '';
   const pieces = raw.split(/\s*[/／、&＋+]\s*/).filter(Boolean);
   if (!pieces.length) return '';
