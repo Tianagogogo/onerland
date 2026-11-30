@@ -195,7 +195,10 @@ function switchMainTab(tabId) {
   const target = document.getElementById(sections[tabId]);
   if (target) target.classList.remove('hidden');
   if (tabId === 'home' && typeof renderHomeDashboard === 'function') renderHomeDashboard();
-  if (tabId === 'shows' && typeof renderTourCards === 'function') renderTourCards();
+  if (tabId === 'shows') {
+    if (typeof renderTourCards === 'function') renderTourCards();
+    if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+  }
   if (tabId === 'footprint' && typeof renderFootprintPage === 'function') renderFootprintPage();
   if (tabId === 'chant' && typeof renderChantPage === 'function') renderChantPage();
   if (tabId === 'daily' && typeof loadOnerDaily === 'function') loadOnerDaily();
@@ -3272,6 +3275,15 @@ function getShowLoadErrorText() {
 function renderArchiveTimeline() {
   const box = document.getElementById('archive-timeline-list');
   if (!box) return;
+  try {
+    renderArchiveTimelineBody(box);
+  } catch (err) {
+    if (window.console && console.warn) console.warn('[archive] 渲染失败', err);
+    box.innerHTML = `<div class="text-xs text-rose-600 py-4">⚠️ 往日演出档案渲染出错，请刷新页面或点击页脚「刷新同步」重试。</div>`;
+  }
+}
+
+function renderArchiveTimelineBody(box) {
   updateArchiveFilterOptions();
   // 筛选默认值统一归一：'' / null / 'all' 一律视为「全部」，避免默认状态误过滤掉全部演出。
   const rawYear = document.getElementById('archive-year-filter')?.value;
@@ -3306,9 +3318,16 @@ function renderArchiveTimeline() {
 
   if (!filtered.length) {
     const loadErr = getShowLoadErrorText();
-    box.innerHTML = loadErr
-      ? `<div class="text-xs text-rose-600 py-4">⚠️ 往日演出档案加载失败：${loadErr}。请点击页脚「刷新同步」重试。</div>`
-      : `<div class="text-xs text-slate-400 py-4">暂无符合筛选条件的往日演出档案</div>`;
+    if (loadErr) {
+      box.innerHTML = `<div class="text-xs text-rose-600 py-4">⚠️ 往日演出档案加载失败：${loadErr}。请点击页脚「刷新同步」重试。</div>`;
+    } else if (!source.length) {
+      box.innerHTML = `<div class="archive-empty-state">
+        <p class="text-sm text-slate-500">📭 还没有往日演出档案</p>
+        <p class="text-[11px] text-slate-400 mt-1">已落幕的场次会自动归入这里，稍后重新同步或稍等片刻再看看。</p>
+      </div>`;
+    } else {
+      box.innerHTML = `<div class="text-xs text-slate-400 py-4">暂无符合筛选条件的往日演出档案，可切换「全部年份 / 全部城市」再试。</div>`;
+    }
     return;
   }
 
@@ -3317,7 +3336,7 @@ function renderArchiveTimeline() {
   if (archivePage > totalPages) archivePage = totalPages;
   const pageStart = (archivePage - 1) * ARCHIVE_PAGE_SIZE;
   const showList = filtered.slice(pageStart, pageStart + ARCHIVE_PAGE_SIZE); // 档案页单页展示，其余翻页查看
-  let html = showList.map((item, idx) => {
+  const buildArchiveCardHtml = (item, idx) => {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
     const displayArchiveTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title) : item.title;
     const safeTitle = String(displayArchiveTitle || '').replace(/['"<>]/g, '');
@@ -3429,12 +3448,28 @@ function renderArchiveTimeline() {
         ${buildVenueExperienceDrawerHTML(item.venue, `vexp-arc-drawer-${idx}`, `vexp-arc-${item.cloudId || idx}`, safeTitle, 'archive', { showDate: item.showDate, artist: item.artist, city: getArchiveCity(item) })}
       </div>
     `;
+  };
+
+  // 单张卡片渲染异常时降级为精简卡，避免整段档案列表因一处报错而空白
+  const html = showList.map((item, idx) => {
+    try {
+      return buildArchiveCardHtml(item, idx);
+    } catch (err) {
+      if (window.console && console.warn) console.warn('[archive] 卡片渲染降级', err);
+      const fbTitle = String(item.title || item.city || '往日演出').replace(/['"<>]/g, '');
+      const fbVenue = String(item.venue || '').replace(/['"<>]/g, '');
+      const fbDate = String(item.showDate || '').slice(0, 10);
+      return `<div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-2">
+        <p class="font-bold text-sm text-slate-900">${fbTitle}</p>
+        <p class="text-xs text-slate-500">📅 ${fbDate}　📍 ${fbVenue}</p>
+      </div>`;
+    }
   }).join('');
 
   box.innerHTML = html + archivePagerHtml(archivePage, totalPages, filtered.length);
 
-  restoreOpenTourDrawers();
-  hydrateSecurityVoteBlocks();
+  try { restoreOpenTourDrawers(); } catch (e) { /* ignore */ }
+  try { hydrateSecurityVoteBlocks(); } catch (e) { /* ignore */ }
 }
 
 window.openShowFeatureModal = openShowFeatureModal;

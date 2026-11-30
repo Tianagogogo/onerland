@@ -14646,3 +14646,12 @@ footer.site-footer {
   box-shadow: none !important;
   border: 1px solid rgba(148, 163, 184, 0.26) !important;
 }
+
+/* ===== 🏛️ 往日演出档案：空状态 ===== */
+.archive-empty-state {
+  padding: 22px 16px;
+  text-align: center;
+  border-radius: 14px;
+  background: rgba(248, 250, 252, 0.72);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+}
