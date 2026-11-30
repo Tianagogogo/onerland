@@ -259,9 +259,9 @@ function renderAnniversaryCard() {
   });
   const microTitle = microItems.map(it => `距${it.name} ${it.days} 天`).join(' · ');
   const microHtml = microItems.length
-    ? `<span class="anniv-day-item anniv-day-item--compact" title="${escapeAnnivAttr(microTitle)}">距${microItems.map(it =>
+    ? `<span class="anniv-day-item anniv-day-item--compact" title="${escapeAnnivAttr(microTitle)}"><span class="anniv-day-prefix">距</span>${microItems.map(it =>
         `${escapeAnnivText(it.name)} <strong class="anniv-days" style="color:${it.color}">${it.days}</strong>`
-      ).join(' <span class="anniv-day-sep">·</span> ')}天</span>`
+      ).join(' <span class="anniv-day-sep">·</span> ')}<span class="anniv-day-suffix">天</span></span>`
     : '<span class="text-[11px] text-slate-400">暂无纪念日，点击右侧管理添加</span>';
 
   const editingField = anniversaryEditState.field;

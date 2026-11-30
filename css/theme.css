@@ -14143,3 +14143,7 @@ footer.site-footer {
 .anniv-day-item--compact .anniv-day-sep { color: #b6bfcd; margin: 0 1px; font-weight: 600; }
 .anniv-bottom-bar .anniv-day-strip { display: flex; flex-wrap: nowrap !important; align-items: center; overflow: hidden; }
 .anniv-bottom-bar .anniv-day-item--compact { flex: 1 1 auto; min-width: 0; }
+
+/* ✨ 时光提醒：倒计时首尾呼吸间距（距 / 天） */
+.anniv-day-item--compact .anniv-day-prefix { margin-right: 2px; }
+.anniv-day-item--compact .anniv-day-suffix { margin-left: 2px; }
