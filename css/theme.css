@@ -1715,7 +1715,8 @@ body.travel-modal-open { overflow: hidden; }
   top: 14px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 10050;
+  /* 全局提示必须高于卡册 / 海报 / 指南等所有弹窗遮罩（最高 100050） */
+  z-index: 2147483000;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1747,7 +1748,10 @@ body.travel-modal-open { overflow: hidden; }
 .global-toast--info { border-color: rgba(147, 197, 253, 0.9); color: #1e3a8a; }
 
 @media (max-width: 640px) {
-  .global-toast-host { top: 10px; max-width: 94vw; }
+  .global-toast-host {
+    top: max(12px, env(safe-area-inset-top, 0px) + 8px);
+    max-width: 94vw;
+  }
   .global-toast { font-size: 11.5px; padding: 7px 12px; }
 }
 
