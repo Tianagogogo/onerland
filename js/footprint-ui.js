@@ -223,6 +223,11 @@ function syncFootprintVisualTheme() {
 function renderLocalFanPrefBox() {
   const box = document.getElementById('local-fan-pref-box');
   if (!box) return;
+  // 「个人属性偏好设置」卡片改为前台不展示：仅隐藏 UI，配色/模式/关注成员逻辑全部照旧运行
+  box.classList.add('hidden');
+  box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = '';
+  return;
   const { biasType, autoFilterShows } = AppState.fanPref;
   // 防御：历史数据里 biasMembers 可能缺失或非数组，统一兜底，避免整个面板渲染中断
   const biasMembers = Array.isArray(AppState.fanPref.biasMembers) ? AppState.fanPref.biasMembers : [];
