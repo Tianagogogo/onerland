@@ -455,6 +455,7 @@ function startEditShow(kind, cloudId, fallback) {
   }
   const editTitle = editableTourTitleOf(item, editKind);
   document.getElementById('adm-title').value = editTitle;
+  document.getElementById('adm-title').dataset.manualTitle = '0';
   const themeInput = document.getElementById('adm-theme');
   if (themeInput) themeInput.value = item.theme || '';
   const cityInput = document.getElementById('adm-city');
@@ -588,6 +589,45 @@ function setAdminShowCategory(category) {
 window.setAdminShowCategory = setAdminShowCategory;
 window.adminCategoryForShow = adminCategoryForShow;
 
+// 🏷️ 主题 + 城市 → 主标题实时联动（手动改写后锁定，清空恢复联动）
+function adminComposeShowTitle(theme, city) {
+  const themeName = String(theme || '').trim();
+  const cityName = String(city || '').trim().replace(/\s+/g, '');
+  if (!themeName && !cityName) return '';
+  const cityStop = cityName ? (/站$/.test(cityName) ? cityName : `${cityName}站`) : '';
+  if (themeName && cityStop) return `${themeName} · ${cityStop}`;
+  return themeName || cityStop;
+}
+
+function syncAdminTitleFromThemeCity() {
+  const titleEl = document.getElementById('adm-title');
+  if (!titleEl) return;
+  if (titleEl.dataset.manualTitle === '1') return;
+  const themeEl = document.getElementById('adm-theme');
+  const cityEl = document.getElementById('adm-city');
+  const auto = adminComposeShowTitle(themeEl ? themeEl.value : '', cityEl ? cityEl.value : '');
+  titleEl.dataset.autoTitle = auto;
+  titleEl.value = auto;
+}
+window.syncAdminTitleFromThemeCity = syncAdminTitleFromThemeCity;
+
+function handleAdminTitleTyping(el) {
+  if (!el) return;
+  const auto = String(el.dataset.autoTitle || '');
+  const value = String(el.value || '');
+  if (!value.trim()) {
+    el.dataset.manualTitle = '0';
+    syncAdminTitleFromThemeCity();
+    return;
+  }
+  if (value === auto) {
+    el.dataset.manualTitle = '0';
+    return;
+  }
+  el.dataset.manualTitle = '1';
+}
+window.handleAdminTitleTyping = handleAdminTitleTyping;
+
 function resetAdminForm() {
   AppState.editingTicketId = null;
   AppState.editingKind = null;
@@ -606,7 +646,11 @@ function resetAdminForm() {
     if (statusEl) statusEl.value = 'upcoming';
   });
   const admTitleEl = document.getElementById('adm-title');
-  if (admTitleEl && admTitleEl.dataset) delete admTitleEl.dataset.originalTitle;
+  if (admTitleEl && admTitleEl.dataset) {
+    delete admTitleEl.dataset.originalTitle;
+    admTitleEl.dataset.manualTitle = '0';
+    delete admTitleEl.dataset.autoTitle;
+  }
   document.getElementById('adm-merged-records')?.classList.add('hidden');
   const mergedListEl = document.getElementById('adm-merged-record-list');
   if (mergedListEl) mergedListEl.innerHTML = '';
