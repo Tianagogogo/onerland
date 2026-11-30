@@ -13585,8 +13585,8 @@ footer.site-footer {
 
 /* 🗺️ 足迹点亮地图：收紧容器高度，放大主体轮廓、减少底部与两侧空白 */
 .footprint-map-frame {
-  height: 350px;
-  max-height: 350px;
+  height: 380px;
+  max-height: 380px;
   overflow: hidden;
   padding: 6px !important;
 }
@@ -13596,18 +13596,18 @@ footer.site-footer {
   width: 100% !important;
   max-width: none !important;
   height: 100% !important;
-  max-height: 350px;
+  max-height: 380px;
 }
 @media (max-width: 639.98px) {
   .footprint-map-frame {
-    height: 250px;
-    max-height: 250px;
+    height: 260px;
+    max-height: 260px;
     padding: 4px !important;
   }
   .footprint-map-frame .footprint-map-canvas,
   .footprint-map-canvas {
     height: 100% !important;
-    max-height: 250px;
+    max-height: 260px;
   }
 }
 
