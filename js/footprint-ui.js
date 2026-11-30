@@ -696,9 +696,9 @@ async function hydrateFootprintAlbumWallsByDate(list) {
         wall.classList.add('hidden');
         continue;
       }
-      // 没有现场照片但已存故事时，仍保留这一行让故事与故事卡片入口可见
+      // 没有现场照片但已存记忆时，仍保留这一行让记忆与记忆卡片入口可见
       wall.classList.remove('hidden');
-      wall.innerHTML = `<div class="fp-album-head"><span>✍️ 这场的故事</span></div><div class="fp-story-slot"></div>`;
+      wall.innerHTML = `<div class="fp-album-head"><span>✍️ 我的记忆</span></div><div class="fp-story-slot"></div>`;
       renderFootprintStoryInWall(wall, showKey, row, []);
       continue;
     }
@@ -722,7 +722,7 @@ async function hydrateFootprintAlbumWallsByDate(list) {
 }
 window.hydrateFootprintAlbumWallsByDate = hydrateFootprintAlbumWallsByDate;
 
-// ================= ✍️ 场次故事：本机存储 / 编辑器 / 故事卡片 =================
+// ================= ✍️ 我的记忆：本机存储 / 编辑器 / 记忆卡片 =================
 const FP_SHOW_STORY_KEY = 'onerland_footprint_show_stories_v1';
 
 function fpStoryAttr(value) {
@@ -796,6 +796,7 @@ function saveFootprintStory(key, meta) {
   };
   try { localStorage.setItem(FP_SHOW_STORY_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
   window.__fpAlbumPhotoMap = window.__fpAlbumPhotoMap || {};
+  try { refreshFootprintMemoir(); } catch (e) { /* ignore */ }
   try { renderFootprintPage(); } catch (e) { /* ignore */ }
   return all[key];
 }
@@ -805,6 +806,7 @@ function deleteFootprintStoryByKey(key) {
   const all = fpReadShowStories();
   delete all[key];
   try { localStorage.setItem(FP_SHOW_STORY_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
+  try { refreshFootprintMemoir(); } catch (e) { /* ignore */ }
   try { renderFootprintPage(); } catch (e) { /* ignore */ }
 }
 window.deleteFootprintStoryByKey = deleteFootprintStoryByKey;
@@ -816,12 +818,85 @@ function closeFootprintStoryEditor() {
 }
 window.closeFootprintStoryEditor = closeFootprintStoryEditor;
 
-// 供相册灯箱判断：故事编辑弹窗盖在灯箱之上时，方向键不应穿透翻页
+// 供相册灯箱判断：记忆编辑弹窗盖在灯箱之上时，方向键不应穿透翻页
 function fpStoryModalIsOpen() {
   const box = document.getElementById('fp-story-modal');
   return Boolean(box && !box.classList.contains('hidden'));
 }
 window.fpStoryModalIsOpen = fpStoryModalIsOpen;
+
+// 📖 回忆录：按日期倒序汇总本机所有写过的现场记忆
+function fpMemoirStories() {
+  return Object.values(fpReadShowStories())
+    .filter(s => s && String(s.body || '').trim())
+    .sort((a, b) => {
+      const byDate = String(b.date || '').localeCompare(String(a.date || ''));
+      if (byDate) return byDate;
+      return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
+    });
+}
+function closeFootprintMemoir() {
+  const box = document.getElementById('fp-memoir-modal');
+  if (box) box.classList.add('hidden');
+}
+window.closeFootprintMemoir = closeFootprintMemoir;
+
+function renderFootprintMemoirContent() {
+  const box = document.getElementById('fp-memoir-modal');
+  if (!box) return;
+  const stories = fpMemoirStories();
+  const list = stories.length ? stories.map(s => {
+    const key = String(s.key || '');
+    const thumb = fpStoryFirstPhoto(key, s.date) || String(s.thumb || '');
+    const args = `'${fpStoryAttr(key)}','${fpStoryAttr(s.date)}','${fpStoryAttr(s.city)}','${fpStoryAttr(s.venue)}','${fpStoryAttr(s.title || s.label || '这场演出')}'`;
+    return `<article class="fp-memoir-card">
+      <div class="fp-memoir-cover">${thumb
+        ? `<img src="${fpStoryAttr(thumb)}" alt="现场首图" />`
+        : `<span class="fp-memoir-cover-blank">📷</span>`}</div>
+      <div class="fp-memoir-main">
+        <div class="fp-memoir-meta">
+          <b>${fpStoryAttr(s.date || '未记录日期')}</b>
+          <span>${fpStoryAttr([s.city, s.venue].filter(Boolean).join(' · ') || '未记录场馆')}</span>
+        </div>
+        <h4 class="fp-memoir-title">${fpStoryAttr(s.title || `${s.label || '这场演出'}的记忆`)}</h4>
+        <p class="fp-memoir-body">${fpStoryAttr(s.body)}</p>
+        <div class="fp-memoir-actions">
+          <button type="button" class="fp-story-neu-btn" onclick="openFootprintStoryEditor(${args})">编辑</button>
+          <button type="button" class="fp-story-neu-btn is-primary" onclick="generateFootprintStoryCard('${fpStoryAttr(key)}')">🖼️ 生成记忆卡片</button>
+        </div>
+      </div>
+    </article>`;
+  }).join('') : `<div class="fp-memoir-empty">还没有写过现场记忆。去「📷 现场相册墙」底部点「✍️ 我的记忆」，把这一晚记下来吧～</div>`;
+  box.innerHTML = `<div class="fp-memoir-dialog" onclick="event.stopPropagation()">
+    <div class="fp-memoir-head">
+      <strong>📖 回忆录</strong>
+      <span>共 ${stories.length} 场记忆</span>
+      <button type="button" class="fp-story-close" onclick="closeFootprintMemoir()" aria-label="关闭">✕</button>
+    </div>
+    <div class="fp-memoir-list">${list}</div>
+  </div>`;
+}
+window.renderFootprintMemoirContent = renderFootprintMemoirContent;
+
+function refreshFootprintMemoir() {
+  const box = document.getElementById('fp-memoir-modal');
+  if (box && !box.classList.contains('hidden')) renderFootprintMemoirContent();
+}
+window.refreshFootprintMemoir = refreshFootprintMemoir;
+
+function openFootprintMemoir() {
+  let box = document.getElementById('fp-memoir-modal');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'fp-memoir-modal';
+    box.className = 'fp-memoir-modal hidden';
+    document.body.appendChild(box);
+  }
+  box.onclick = closeFootprintMemoir;
+  renderFootprintMemoirContent();
+  box.classList.remove('hidden');
+}
+window.openFootprintMemoir = openFootprintMemoir;
 
 function openFootprintStoryEditor(showKey, dateStr, city, venue, label) {
   const key = fpStoryKeyOf(showKey, dateStr, label);
@@ -844,7 +919,7 @@ function openFootprintStoryEditor(showKey, dateStr, city, venue, label) {
   box.onclick = closeFootprintStoryEditor;
   box.innerHTML = `<div class="fp-story-dialog" onclick="event.stopPropagation()">
     <div class="fp-story-head">
-      <strong>${story.body || story.title ? '📖 编辑故事' : '✍️ 写这场的故事'}</strong>
+      <strong>${story.body || story.title ? '📖 我的记忆' : '✍️ 我的记忆'}</strong>
       <button type="button" class="fp-story-close" onclick="closeFootprintStoryEditor()" aria-label="关闭">✕</button>
     </div>
     <div class="fp-story-meta">
@@ -857,15 +932,15 @@ function openFootprintStoryEditor(showKey, dateStr, city, venue, label) {
         <small>${fpStoryAttr(showLabel)}</small>
       </span>
     </div>
-    <label class="fp-story-field"><span>故事标题（选填）</span>
+    <label class="fp-story-field"><span>记忆标题（选填）</span>
       <input id="fp-story-title" type="text" maxlength="40" value="${fpStoryAttr(story.title)}" placeholder="给这场写个标题" />
     </label>
-    <label class="fp-story-field"><span>现场故事正文</span>
+    <label class="fp-story-field"><span>现场记忆正文</span>
       <textarea id="fp-story-body" rows="7" maxlength="1200" placeholder="写下这一晚的灯光、合唱和心情…">${fpStoryAttr(story.body)}</textarea>
     </label>
     <div class="fp-story-actions">
       <button type="button" class="fp-story-neu-btn is-primary" onclick="saveFootprintStoryFromEditor()">💾 保存到本机</button>
-      ${story.body ? `<button type="button" class="fp-story-neu-btn is-danger" onclick="deleteFootprintStoryFromEditor()">🗑️ 删除故事</button>` : ''}
+      ${story.body ? `<button type="button" class="fp-story-neu-btn is-danger" onclick="deleteFootprintStoryFromEditor()">🗑️ 删除记忆</button>` : ''}
       <button type="button" class="fp-story-neu-btn" onclick="closeFootprintStoryEditor()">取消</button>
     </div>
   </div>`;
@@ -887,7 +962,7 @@ function saveFootprintStoryFromEditor() {
   const bodyEl = document.getElementById('fp-story-body');
   const body = String((bodyEl && bodyEl.value) || '').trim();
   if (!body) {
-    if (typeof showToast === 'function') showToast('先写几句现场故事再保存吧');
+    if (typeof showToast === 'function') showToast('先写几句现场记忆再保存吧');
     if (bodyEl && bodyEl.focus) bodyEl.focus();
     return;
   }
@@ -896,21 +971,21 @@ function saveFootprintStoryFromEditor() {
     title: String((titleEl && titleEl.value) || '').trim(), body
   });
   closeFootprintStoryEditor();
-  if (typeof showToast === 'function') showToast('✍️ 故事已保存到本机');
+  if (typeof showToast === 'function') showToast('✍️ 记忆已保存到本机');
 }
 window.saveFootprintStoryFromEditor = saveFootprintStoryFromEditor;
 
 function deleteFootprintStoryFromEditor() {
   const st = window.__fpStoryEditorState;
   if (!st) return;
-  if (typeof confirm === 'function' && !confirm('删除这场的故事？仅本机删除，无法恢复。')) return;
+  if (typeof confirm === 'function' && !confirm('删除这场记忆？仅本机删除，无法恢复。')) return;
   deleteFootprintStoryByKey(st.key);
   closeFootprintStoryEditor();
-  if (typeof showToast === 'function') showToast('故事已删除');
+  if (typeof showToast === 'function') showToast('记忆已删除');
 }
 window.deleteFootprintStoryFromEditor = deleteFootprintStoryFromEditor;
 
-// 相册墙底部的故事入口 + 已保存故事的摘要卡片
+// 相册墙底部的记忆入口 + 已保存记忆的摘要卡片
 function renderFootprintStoryInWall(wall, key, row, photos) {
   const slot = wall && wall.querySelector('.fp-story-slot');
   if (!slot) return;
@@ -919,12 +994,12 @@ function renderFootprintStoryInWall(wall, key, row, photos) {
   const args = `'${fpStoryAttr(key)}','${fpStoryAttr(date)}','${fpStoryAttr(row.city)}','${fpStoryAttr(row.venue)}','${fpStoryAttr(row.title || '这场演出')}'`;
   const summary = story && story.body ? `
     <div class="fp-story-summary">
-      <strong>📖 ${fpStoryAttr(story.title || `${row.title || '这场演出'}的故事`)}</strong>
+      <strong>📖 ${fpStoryAttr(story.title || `${row.title || '这场演出'}的记忆`)}</strong>
       <p>${fpStoryAttr(fpStoryDigest(story.body, 110))}</p>
-      <button type="button" class="fp-story-neu-btn" onclick="event.stopPropagation(); generateFootprintStoryCard('${fpStoryAttr(key)}')">🖼️ 生成故事卡片</button>
+      <button type="button" class="fp-story-neu-btn" onclick="event.stopPropagation(); generateFootprintStoryCard('${fpStoryAttr(key)}')">🖼️ 生成记忆卡片</button>
     </div>` : '';
   slot.innerHTML = `${summary}
-    <button type="button" class="fp-story-neu-btn${story && story.body ? ' is-edit' : ' is-primary'}" onclick="event.stopPropagation(); openFootprintStoryEditor(${args})">${story && story.body ? '📖 编辑故事' : '✍️ 写这场的故事'}</button>`;
+    <button type="button" class="fp-story-neu-btn${story && story.body ? ' is-edit' : ' is-primary'}" onclick="event.stopPropagation(); openFootprintStoryEditor(${args})">${story && story.body ? '📖 我的记忆' : '✍️ 我的记忆'}</button>`;
 }
 window.renderFootprintStoryInWall = renderFootprintStoryInWall;
 
@@ -941,7 +1016,7 @@ function fpLoadStoryImage(src) {
 async function generateFootprintStoryCard(key) {
   const story = fpGetShowStory(key);
   if (!story || !story.body) {
-    if (typeof showToast === 'function') showToast('还没有这场的故事可生成');
+    if (typeof showToast === 'function') showToast('还没有这场的记忆可生成');
     return;
   }
   const photo = await fpStoryFirstPhotoAsync(key, story.date);
@@ -991,7 +1066,7 @@ async function generateFootprintStoryCard(key) {
   ctx.fillText(fpStoryDigest([story.city, story.venue].filter(Boolean).join(' · ') || '现场', 42), 70, 590);
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 42px sans-serif';
-  ctx.fillText(fpStoryDigest(story.title || '这场的故事', 26), 70, 660);
+  ctx.fillText(fpStoryDigest(story.title || '这场记忆', 26), 70, 660);
   ctx.fillStyle = 'rgba(15,23,42,0.82)';
   ctx.font = '25px sans-serif';
   wrapJournalText(ctx, story.body, 610, 14).forEach((line, i) => ctx.fillText(line, 70, 718 + i * 38));
@@ -1003,12 +1078,12 @@ async function generateFootprintStoryCard(key) {
   ctx.stroke();
   ctx.fillStyle = 'rgba(15,23,42,0.45)';
   ctx.font = '19px sans-serif';
-  ctx.fillText('ONERLAND · 我的票夹 · 现场故事', 70, 1112);
+  ctx.fillText('ONERLAND · 我的票夹 · 我的记忆', 70, 1112);
   const link = document.createElement('a');
-  link.download = `现场故事-${story.date || '演出'}.png`;
+  link.download = `我的记忆-${story.date || '演出'}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
-  if (typeof showToast === 'function') showToast('🖼️ 故事卡片已导出 PNG');
+  if (typeof showToast === 'function') showToast('🖼️ 记忆卡片已导出 PNG');
 }
 window.generateFootprintStoryCard = generateFootprintStoryCard;
 
@@ -1372,11 +1447,12 @@ function renderFootprintMapAndList() {
     : (typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints);
 
   const themeSolid = getComputedStyle(document.documentElement).getPropertyValue('--footprint-theme-solid').trim() || '#C8102E';
+  const memoirCount = Object.values(fpReadShowStories()).filter(s => s && String(s.body || '').trim()).length;
 
   box.innerHTML = `
     ${renderChinaProvinceMap(list)}
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.archive ? '' : ' fp-card-collapsed'}">
-      ${fpCollapseHead(fpSectionOpen.archive, `🎫 足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button>`)}
+      ${fpCollapseHead(fpSectionOpen.archive, `🎫 足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button><button type="button" class="fp-story-neu-btn is-memoir" title="查看全部写过的现场记忆" onclick="event.stopPropagation(); openFootprintMemoir()">📖 回忆录 (${memoirCount})</button>`)}
       <div class="fp-collapse-body"${fpSectionOpen.archive ? '' : ' hidden'}>
       <p class="footprint-archive-note">仅保存在本机</p>
       <div class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
