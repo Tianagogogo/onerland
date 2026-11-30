@@ -47,6 +47,15 @@ const HELP_GUIDE_ITEMS = [
     ]
   },
   {
+    id: 'assistant',
+    icon: '🤖',
+    title: '站内小助手',
+    subtitle: '右下角快速问答气泡',
+    points: [
+      { t: '💬 一键检索本站内容', d: '点击右下角 💬 气泡打开站内小助手；可直接点高频问题，或输入歌名、城市、年份、功能关键词，助手会在卡册账本、演出档案、应援宝典与使用指南中检索最多 3 条相关结果，并可一键跳转对应板块。' }
+    ]
+  },
+  {
     id: 'shows',
     icon: '🏛️',
     title: '档案',
@@ -863,3 +872,4 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshFeedbackEntryPoints();
   updateFeedbackCounter();
 });
+window.HELP_GUIDE_ITEMS = HELP_GUIDE_ITEMS;
