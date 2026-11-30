@@ -1676,7 +1676,7 @@ function openSeriesModal(themeKey) {
               <p class="text-slate-500">🗓️ ${s.date}${s.showTime ? ` ${s.showTime}` : ''}</p>
               ${s.rescheduleNote ? `<div class="tour-reschedule-origin"><span class="tour-reschedule-origin-pill" title="${String(s.rescheduleNote).replace(/"/g, '&quot;')}">🕒 ${/^原定/.test(s.rescheduleNote) ? s.rescheduleNote : `原定 ${s.rescheduleNote}`}</span></div>` : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(s) : ''}
-              <p class="text-slate-500 truncate">📍 ${s.venue}</p>
+              <p class="text-slate-500 truncate meta-expandable series-venue-row" data-full-text="${String(s.venue || '').replace(/"/g, '&quot;')}" title="${String(s.venue || '').replace(/"/g, '&quot;')}">📍 ${s.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
             </div>
           </div>
         `;
@@ -2767,7 +2767,7 @@ function renderTourCards() {
                   ? `<span class="show-canceled-date">📅 ${item.show_date}</span>`
                   : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${item.show_date}</button>`}</p>
                 ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
-                <p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}</p>
+                <p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
                 ${ticketMobileVenueActionsHtml}
                 ${ticketMetaRowHtml}
               </div>
@@ -3218,7 +3218,7 @@ function renderArchiveTimeline() {
                   <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</span>`
                     : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${item.showDate}${item.showTime ? ` ${item.showTime}` : ''}</button>`}</p>
                   ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
-                  <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}</p>
+                  <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
                   ${archivePriceHtml}
                   ${archivePriceDesktopExtra}
                   ${archiveMetaRowHtml}
@@ -3258,6 +3258,59 @@ window.exportShowICS = exportShowICS;
 window.exportSaleRoundICS = exportSaleRoundICS;
 window.handleShowCalendarClick = handleShowCalendarClick;
 
+// ================= 📋 全站通用：一键复制场馆全称 =================
+function copyPlainTextToClipboard(text) {
+  const value = String(text || '');
+  if (!value) return Promise.resolve(false);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(value).then(() => true).catch(() => copyPlainTextFallback(value));
+  }
+  return Promise.resolve(copyPlainTextFallback(value));
+}
+
+function copyPlainTextFallback(value) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    ta.style.pointerEvents = 'none';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, value.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+// 任意卡片 / 详情页：点击场馆名称或 📋 微图标即可复制全称
+function copyVenueName(venueText, triggerEl) {
+  const text = String(venueText || (triggerEl && triggerEl.dataset ? triggerEl.dataset.venue || triggerEl.dataset.fullText : '') || '').trim();
+  if (!text) return Promise.resolve(false);
+  return copyPlainTextToClipboard(text).then(ok => {
+    if (ok) {
+      if (typeof showToast === 'function') showToast(`✅ 已复制场馆：${text}`);
+    } else if (typeof toastError === 'function') {
+      toastError('复制失败，请长按场馆名称手动复制');
+    }
+    return ok;
+  });
+}
+window.copyVenueName = copyVenueName;
+
+// 详情弹窗等非 data-full-text 节点：统一委托复制，阻止冒泡误触
+document.addEventListener('click', function (event) {
+  const el = event.target && event.target.closest ? event.target.closest('[data-copy-venue]') : null;
+  if (!el) return;
+  event.preventDefault();
+  event.stopPropagation();
+  copyVenueName(el.dataset.copyVenue || el.dataset.fullText || '', el);
+}, true);
+
 // ================= 💬 场馆地址 / 票价完整信息浮层 =================
 (function initMetaFullTextPopover() {
   let popover = null;
@@ -3288,50 +3341,8 @@ window.handleShowCalendarClick = handleShowCalendarClick;
   function isVenueEl(el) {
     return Boolean(el && el.classList && (el.classList.contains('timeline-meta-venue')
       || el.classList.contains('show-card-venue')
-      || el.classList.contains('archive-venue-row')));
-  }
-
-  function copyPlainText(text) {
-    const value = String(text || '');
-    if (!value) return Promise.resolve(false);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(value).then(() => true).catch(() => fallbackCopy(value));
-    }
-    return Promise.resolve(fallbackCopy(value));
-  }
-
-  function fallbackCopy(value) {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = value;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      ta.style.pointerEvents = 'none';
-      document.body.appendChild(ta);
-      ta.select();
-      ta.setSelectionRange(0, value.length);
-      const ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      return ok;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function copyVenueName(btn, text) {
-    copyPlainText(text).then(ok => {
-      if (!ok) {
-        if (typeof toastError === 'function') toastError('复制失败，请长按气泡手动复制');
-        return;
-      }
-      if (btn) {
-        btn.textContent = '✅ 已复制场馆名';
-        btn.classList.add('is-copied');
-      }
-      window.clearTimeout(hideTimer);
-      hideTimer = window.setTimeout(hidePopover, 1500);
-    });
+      || el.classList.contains('archive-venue-row')
+      || el.classList.contains('series-venue-row')));
   }
 
   function showPopover(el) {
@@ -3362,7 +3373,11 @@ window.handleShowCalendarClick = handleShowCalendarClick;
       copyBtn.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
-        copyVenueName(copyBtn, fullText);
+        copyVenueName(fullText, copyBtn);
+        copyBtn.textContent = '✅ 已复制场馆名';
+        copyBtn.classList.add('is-copied');
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(hidePopover, 1500);
       });
       tip.appendChild(line);
       tip.appendChild(copyBtn);
@@ -3394,6 +3409,12 @@ window.handleShowCalendarClick = handleShowCalendarClick;
     if (target) {
       event.preventDefault();
       event.stopPropagation();
+      if (isVenueEl(target)) {
+        // 无论长短：点击即复制全称；仅真实截断时才额外展开完整气泡
+        copyVenueName(target.dataset.fullText || '', target);
+        if (target.scrollWidth > target.clientWidth + 1) showPopover(target);
+        return;
+      }
       showPopover(target);
       return;
     }
@@ -3449,7 +3470,7 @@ function openShowInfoModal(titleEl) {
       </div>
       <div class="show-info-list">
         <div class="show-info-row"><span>📅 演出日期</span><strong>${showInfoEscape(payload.date || '待公布')}</strong></div>
-        <div class="show-info-row"><span>📍 完整场馆</span><strong>${showInfoEscape(payload.venue || '待公布')}</strong></div>
+        <div class="show-info-row"><span>📍 完整场馆</span><strong class="show-info-venue-copy" data-copy-venue="${showInfoEscape(payload.venue || '')}" title="点击复制完整场馆名称">${showInfoEscape(payload.venue || '待公布')}<span class="venue-copy-ico" aria-hidden="true">📋</span></strong></div>
         <div class="show-info-row"><span>💰 完整票价</span><strong>${showInfoEscape(payload.price || '暂未公布')}</strong></div>
         <div class="show-info-row"><span>⏰ 演出时段</span><strong>${showInfoEscape(payload.slot || '待公布')}</strong></div>
         <div class="show-info-row"><span>🎟️ 开票信息</span><strong>${showInfoEscape(payload.sale || '以官方开票公告为准')}</strong></div>

@@ -11700,3 +11700,23 @@ body.feature-modal-open { overflow: hidden; }
     margin-top: 7px !important;
   }
 }
+
+/* ================= 📋 全站场馆名一键复制：微图标 / 详情弹窗可点态 ================= */
+.venue-copy-ico {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 9.5px;
+  line-height: 1;
+  opacity: 0.55;
+  vertical-align: 1px;
+  pointer-events: none;
+}
+.meta-expandable .venue-copy-ico { pointer-events: none; }
+.show-info-venue-copy {
+  cursor: pointer;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.6);
+}
+.show-info-venue-copy:hover { color: #0f172a; }
+@media (max-width: 640px) {
+  .venue-copy-ico { font-size: 9px; margin-left: 3px; }
+}

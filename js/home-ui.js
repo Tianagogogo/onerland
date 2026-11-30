@@ -769,7 +769,7 @@ function renderUpcomingMiniTimeline() {
               </div>
               ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
-              <div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue || '场馆待定')}" title="${escapeContributorText(item.venue || '场馆待定')}">📍 ${item.venue || '场馆待定'}</div>
+              <div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue || '场馆待定')}" title="${escapeContributorText(item.venue || '场馆待定')}">📍 ${item.venue || '场馆待定'}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>
               ${homePriceHtml}
               ${showtimeRowHtml}
               ${homeVenueActionsHtml}
