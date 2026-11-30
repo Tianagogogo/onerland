@@ -182,14 +182,21 @@
       <div class="ticket-wallet-head">
         <h3>🎟️ 我的票夹</h3>
         <div class="ticket-wallet-head-actions">
-          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="exportTicketWalletWall()">📸 导出票根墙长图</button>
+          <button type="button" class="tour-action-btn tour-action-btn--mini hidden" data-export-wall onclick="exportTicketWalletWall()">📸 导出票根墙长图</button>
           <button type="button" class="ticket-wallet-close" onclick="closeTicketWallet()" aria-label="关闭">✕</button>
         </div>
       </div>
       <div class="ticket-wallet-tabs">
+        <button type="button" data-wallet-view="make" class="ticket-wallet-tab" onclick="switchTicketWalletView('make')">✨ 制作/录票</button>
         <button type="button" data-wallet-view="list" class="ticket-wallet-tab is-active" onclick="switchTicketWalletView('list')">📋 票夹清单</button>
         <button type="button" data-wallet-view="wall" class="ticket-wallet-tab" onclick="switchTicketWalletView('wall')">🧱 票根海报墙</button>
       </div>
+      <div id="tw-pane-make" class="tw-pane hidden">
+        <div id="tw-generator-slot" class="tw-generator-slot"></div>
+        <p class="tw-pane-tip">上方可直接选演出生成 4 套模版的复古纪念票并下载单张长图；下面这张表用于录入 / 收藏票据，上传订单截图可本机 OCR 自动填表。</p>
+        <div class="ticket-wallet-form-actions">
+          <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="saveGeneratorTicketToWallet()" title="把上方生成器当前的演出 / 座位写成一条票夹记录">📥 把上面生成的票存进票夹</button>
+        </div>
       <div class="ticket-wallet-form">
         <div class="ticket-wallet-form-grid">
           <select id="tw-show" class="select-clean"></select>
@@ -211,8 +218,11 @@
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetTicketWalletForm()">清空</button>
         </div>
       </div>
-      <div id="ticket-wallet-summary" class="ticket-wallet-summary"></div>
-      <div id="ticket-wallet-body" class="ticket-wallet-body"></div>
+      </div>
+      <div id="tw-pane-browse">
+        <div id="ticket-wallet-summary" class="ticket-wallet-summary"></div>
+        <div id="ticket-wallet-body" class="ticket-wallet-body"></div>
+      </div>
     </div>`;
     document.body.appendChild(modal);
     return modal;
@@ -627,15 +637,28 @@
     const summary = document.getElementById('ticket-wallet-summary');
     const body = document.getElementById('ticket-wallet-body');
     const list = filtered();
-    if (summary) summary.innerHTML = summaryHtml(list);
-    if (body) body.innerHTML = viewMode === 'wall' ? wallHtml(list) : listHtml(list);
+    const makePane = document.getElementById('tw-pane-make');
+    const browsePane = document.getElementById('tw-pane-browse');
+    const isMake = viewMode === 'make';
+    if (makePane) makePane.classList.toggle('hidden', !isMake);
+    if (browsePane) browsePane.classList.toggle('hidden', isMake);
+    if (isMake) {
+      if (summary) summary.innerHTML = '';
+      if (body) body.innerHTML = '';
+    } else {
+      if (summary) summary.innerHTML = summaryHtml(list);
+      if (body) body.innerHTML = viewMode === 'wall' ? wallHtml(list) : listHtml(list);
+    }
     document.querySelectorAll('.ticket-wallet-tab').forEach(tab => {
       tab.classList.toggle('is-active', tab.dataset.walletView === viewMode);
+    });
+    document.querySelectorAll('.ticket-wallet-head-actions [data-export-wall]').forEach(btn => {
+      btn.classList.toggle('hidden', viewMode !== 'wall');
     });
   }
 
   function switchTicketWalletView(mode) {
-    viewMode = mode === 'wall' ? 'wall' : 'list';
+    viewMode = mode === 'make' ? 'make' : (mode === 'wall' ? 'wall' : 'list');
     renderWallet();
   }
   window.switchTicketWalletView = switchTicketWalletView;
@@ -687,6 +710,77 @@
   }
   window.editTicketWalletRoute = editTicketWalletRoute;
 
+  // ================= 🔗 纪念票根生成器并入票夹面板 =================
+  let generatorMounted = false;
+  function mountTicketGenerator() {
+    if (generatorMounted) return;
+    const body = document.getElementById('ticket-generator-body');
+    const slot = document.getElementById('tw-generator-slot');
+    if (!body || !slot) return;
+    body.hidden = false;
+    body.removeAttribute('hidden');
+    slot.appendChild(body);
+    // 移除足迹页上重复的旧入口卡片
+    const head = document.getElementById('ticket-generator-head');
+    const card = head && head.closest ? head.closest('.chronicle-card') : null;
+    if (card && card.parentNode) card.remove();
+    generatorMounted = true;
+    try { if (typeof renderTicketCanvasPreview === 'function') renderTicketCanvasPreview(); } catch (e) { /* ignore */ }
+    try { if (typeof refreshTicketShowOptions === 'function') refreshTicketShowOptions(); } catch (e) { /* ignore */ }
+  }
+  window.mountTicketGenerator = mountTicketGenerator;
+
+  // 把生成器当前填写的内容存成一条票夹记录
+  async function saveGeneratorTicketToWallet() {
+    const nameEl = document.getElementById('tk-show-name');
+    const dateEl = document.getElementById('tk-show-date');
+    const seatEl = document.getElementById('tk-seat-info');
+    const venueEl = document.getElementById('tk-venue-info');
+    const title = nameEl ? String(nameEl.value || '').trim() : '';
+    const date = dateEl ? String(dateEl.value || '').slice(0, 10) : '';
+    if (!title) {
+      if (typeof showToast === 'function') showToast('先在上方生成器里选择或填写演出名称');
+      return;
+    }
+    const options = showOptions();
+    const match = options.find(o => String(o.date || '').slice(0, 10) === date && o.title === title)
+      || options.find(o => o.title === title)
+      || null;
+    const showSel = document.getElementById('tw-show');
+    if (showSel && match) showSel.value = match.key;
+    const seatInput = document.getElementById('tw-seat');
+    if (seatInput && seatEl) seatInput.value = String(seatEl.value || '').trim();
+    const record = {
+      id: `tw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      showKey: match ? match.key : `${date}|${title}`,
+      showTitle: title,
+      showDate: match ? match.date : date,
+      venue: match ? match.venue : (venueEl ? String(venueEl.value || '').trim() : ''),
+      platform: '其他',
+      seat: seatEl ? String(seatEl.value || '').trim() : '',
+      price: Number(String(document.getElementById('tw-price') ? document.getElementById('tw-price').value : '') || 0) || 0,
+      thumb: '',
+      full: '',
+      template: templateMode,
+      watched: (() => {
+        const today = (typeof getLocalTodayIso === 'function' ? getLocalTodayIso() : new Date().toISOString().slice(0, 10));
+        const d = match ? match.date : date;
+        return Boolean(d) && String(d) < today;
+      })(),
+      createdAt: Date.now()
+    };
+    try {
+      await putRecord(record);
+      await loadAll();
+      viewMode = 'list';
+      renderWallet();
+      if (typeof showToast === 'function') showToast('🎟️ 已把这张纪念票存进票夹清单');
+    } catch (e) {
+      if (typeof showToast === 'function') showToast('存进票夹失败：' + (e && e.message ? e.message : '未知错误'));
+    }
+  }
+  window.saveGeneratorTicketToWallet = saveGeneratorTicketToWallet;
+
   async function openTicketWallet() {
     const modal = ensureModal();
     const sel = document.getElementById('tw-show');
@@ -695,6 +789,7 @@
         `<option value="${esc(o.key)}">${esc(`${o.date || '日期待定'} · ${o.title}`)}</option>`
       ).join('');
     }
+    mountTicketGenerator();
     await loadAll();
     renderWallet();
     modal.classList.remove('hidden');

@@ -726,7 +726,10 @@ function renderFootprintMapAndList() {
                   <span class="font-bold text-slate-900 truncate">第 ${list.length - idx} 面 · ${f.title}</span>
                   <span class="text-slate-400 shrink-0">${f.date} · ${f.venue}</span>
                 </div>
-                <button type="button" onclick="removeFootprint(${f.id})" class="tour-action-btn tour-action-btn--mini shrink-0">移除</button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="查看 / 录入这场演出的纪念票根">🎟️ 票根</button>
+                  <button type="button" onclick="removeFootprint(${f.id})" class="tour-action-btn tour-action-btn--mini">移除</button>
+                </div>
               </div>
               <div class="fp-buddy-row">
                 <span class="shrink-0">🤝 同行搭子</span>

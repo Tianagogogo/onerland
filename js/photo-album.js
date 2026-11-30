@@ -396,8 +396,47 @@
   }
   window.confirmPhotoAlbumImport = confirmPhotoAlbumImport;
 
+  // 有本地相册照片但还没点亮足迹的场次：自动补亮，保证在观演足迹列表里能显示相册墙
+  let albumAutoLightDone = false;
+  function autoLightFootprintsForAlbumPhotos(list, options) {
+    if (albumAutoLightDone) return 0;
+    albumAutoLightDone = true;
+    if (typeof recordFootprintFromShow !== 'function' || typeof findFootprintIndex !== 'function') return 0;
+    const hasPhoto = new Set((list || []).map(p => String(p.showId || '')));
+    if (!hasPhoto.size) return 0;
+    let created = 0;
+    (options || []).forEach(o => {
+      const keys = [String(o.id), String(o.albumKey)];
+      if (!keys.some(k => hasPhoto.has(k))) return;
+      const payload = {
+        showKey: typeof buildShowKey === 'function' ? buildShowKey(o.venue || '', o.title || '') : '',
+        title: o.title || '演出',
+        date: String(o.date || '').slice(0, 10),
+        venue: o.venue || ''
+      };
+      if (findFootprintIndex(payload) >= 0) return;
+      try {
+        recordFootprintFromShow(payload.title, payload.date, payload.venue, 'ONER');
+        created += 1;
+      } catch (e) { /* 单场失败忽略 */ }
+    });
+    return created;
+  }
+  window.autoLightFootprintsForAlbumPhotos = autoLightFootprintsForAlbumPhotos;
+
   // ================= 相册墙渲染 =================
+  let albumWallsHydrating = false;
   async function hydrateFootprintAlbumWalls() {
+    if (albumWallsHydrating) return;
+    albumWallsHydrating = true;
+    try {
+      await hydrateFootprintAlbumWallsInner();
+    } finally {
+      albumWallsHydrating = false;
+    }
+  }
+
+  async function hydrateFootprintAlbumWallsInner() {
     const walls = Array.from(document.querySelectorAll('.fp-album-wall'));
     if (!walls.length) return;
     const list = await allPhotos();
@@ -409,6 +448,12 @@
       keyAlias.set(String(o.id), [String(o.id), String(o.albumKey)]);
       keyAlias.set(String(o.albumKey), [String(o.id), String(o.albumKey)]);
     });
+    // 有照片但没点亮足迹的场次自动补亮（渲染一次足迹列表）
+    const created = autoLightFootprintsForAlbumPhotos(list, options);
+    if (created && typeof renderFootprintPage === 'function') {
+      setTimeout(() => { try { renderFootprintPage(); } catch (e) { /* ignore */ } }, 0);
+      return;
+    }
     walls.forEach(wall => {
       const showKey = String(wall.dataset.albumShow || '');
       const accept = new Set([showKey, ...(keyAlias.get(showKey) || [])]);

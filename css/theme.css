@@ -16912,3 +16912,12 @@ footer.site-footer {
   }
   .show-card.archive-strip .archive-actions-row .tour-action-btn { font-size: 10.5px !important; padding: 3px 7px !important; }
 }
+
+/* ================= 🎟️ 纪念票夹合并面板（制作/录票 · 清单 · 海报墙） ================= */
+.tw-pane-tip { margin: 10px 0 0; font-size: 11px; line-height: 1.6; color: #64748b; }
+.tw-generator-slot { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.tw-generator-slot .ticket-mode-switch { margin-top: 0; }
+.tw-generator-slot canvas { max-width: 100%; height: auto; }
+.ticket-wallet-form-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.ticket-wallet-form-actions .tour-action-btn { font-size: 11px; }
+#tw-pane-browse { margin-top: 4px; }
