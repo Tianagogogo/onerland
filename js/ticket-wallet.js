@@ -1,4 +1,4 @@
-/* ================= 🎟️ 我的票夹与票根墙（纯本机 / IndexedDB） ================= */
+/* ================= 🎟️ 我的票夹（纯本机 / IndexedDB） ================= */
 // 支持汇总各平台购票记录：关联站内演出场次、平台、座位、票面价格与本机票根实拍图。
 // 所有图片仅在本机压缩存储，不上传任何服务器。
 (function () {
@@ -178,7 +178,7 @@
     modal = document.createElement('div');
     modal.id = 'ticket-wallet-modal';
     modal.className = 'ticket-wallet-modal hidden';
-    modal.innerHTML = `<div class="ticket-wallet-panel" role="dialog" aria-modal="true" aria-label="我的票夹与票根墙">
+    modal.innerHTML = `<div class="ticket-wallet-panel" role="dialog" aria-modal="true" aria-label="我的票夹">
       <div class="ticket-wallet-head">
         <h3>🎟️ 我的票夹</h3>
         <div class="ticket-wallet-head-actions">

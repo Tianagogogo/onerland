@@ -1096,7 +1096,7 @@ function renderFootprintMapAndList() {
                   <span class="text-slate-400 shrink-0" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${fpStripStrayGlyphs(f.date).slice(0, 10)} · ${fpStripStrayGlyphs(f.venue)}</span>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="查看 / 录入这场演出的纪念票根">🎟️ 票根</button>
+                  <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="在「我的票夹」中查看 / 录入这场演出的票根">🎟️ 票根</button>
                   <button type="button" onclick="removeFootprint('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')" class="tour-action-btn tour-action-btn--mini">移除</button>
                 </div>
               </div>
