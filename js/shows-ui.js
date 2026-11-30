@@ -3777,11 +3777,7 @@ function renderArchiveTimelineBody(box) {
             </div>
           </div>
         </div>
-        <div class="archive-card-full-row">
-          ${archiveMetaRowHtml}
-          ${archiveVenueActionsHtml}
-          ${archiveSaleRoundsHtml}
-        </div>
+        ${(archiveMetaRowHtml || archiveSaleRoundsHtml || archiveVenueActionsHtml) ? `<div class="archive-card-full-row">${archiveMetaRowHtml}${archiveSaleRoundsHtml}${archiveVenueActionsHtml}</div>` : ''}
         <div class="archive-actions-row${archiveActionsClass} flex items-center gap-1.5 flex-wrap justify-start sm:justify-end w-full sm:w-auto sm:shrink-0">
             ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-official-poster="${attrEsc((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || ''))}" data-original-poster="${attrEsc(item.originalPosterUrl)}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" data-poster-title="${attrEsc(safeTitle)} · 往日海报" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
             ${archivePosterHistoryHtml}
