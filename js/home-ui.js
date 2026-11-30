@@ -725,7 +725,7 @@ function buildHomeTimelineList() {
 function renderUpcomingMiniTimeline() {
   const box = document.getElementById('home-upcoming-timeline');
   if (!box) return;
-  // 排序规则：按「距今（今天）由近到远」——未开演/进行中按日期升序在前，已落幕历史场次按日期降序紧随其后
+  // 规则：仅展示未开演 / 当天进行中的场次；已落幕、已取消、已过日期的场次一律不进首页时间轴（仍完整保留在「档案」）
   const all = buildHomeTimelineList().slice();
   const todayCN = typeof getBeijingNow === 'function' ? getBeijingNow().ymd : todayYmd();
   const todayTs = new Date(todayCN + 'T00:00:00').getTime();
@@ -734,18 +734,22 @@ function renderUpcomingMiniTimeline() {
     const t = new Date(raw + 'T00:00:00').getTime();
     return isNaN(t) ? NaN : t;
   };
-  const valid = all.filter(item => !isNaN(tsOf(item)));
-  const upcoming = valid
+  const isEndedShow = item => {
+    if (typeof isShowEnded === 'function' && isShowEnded(item)) return true;
+    const statusRaw = String(item.status || '').toLowerCase();
+    return /(ended|已落幕|已结束|已收官|finished|past)/.test(statusRaw);
+  };
+  const isCanceledShow = item => (typeof isTourCancelled === 'function' ? isTourCancelled(item) : false);
+  const upcoming = all
+    .filter(item => !isNaN(tsOf(item)))
     .filter(item => tsOf(item) >= todayTs)
+    .filter(item => !isCanceledShow(item) && !isEndedShow(item))
     .sort((a, b) => tsOf(a) - tsOf(b)); // 由近到远：越临近今天越靠前
-  const past = valid
-    .filter(item => tsOf(item) < todayTs)
-    .sort((a, b) => tsOf(b) - tsOf(a)); // 同样由近到远：最近落幕的排更早历史场次之前
   const pinned = upcoming.length ? upcoming[0] : null;
-  const list = [...upcoming, ...past].slice(0, 4);
+  const list = upcoming.slice(0, 4);
   if (!list.length) {
     box.innerHTML = `<div class="p-4 rounded-xl metal-card text-xs text-slate-400 show-empty-upcoming">
-      <p class="show-empty-upcoming-text">暂未官宣新场次，静候下一次舞台相见</p>
+      <p class="show-empty-upcoming-text">✨ 近期暂无待演场次，去「档案」回顾往期巡演吧</p>
       <button type="button" class="show-empty-archive-btn" onclick="goToPastArchive()">🏛️ 浏览往期巡演档案 →</button>
     </div>`;
     return;
