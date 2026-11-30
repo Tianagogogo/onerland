@@ -18095,76 +18095,12 @@ footer.site-footer {
   50% { box-shadow: 0 0 0 6px rgba(200, 16, 46, 0.1); }
 }
 
-/* ================= 🖼️ 档案 -> 往期演出：按原图横竖比例完整展示海报 ================= */
-.show-card.archive-strip .archive-card-main {
-  align-items: flex-start !important;
-  max-width: 100%;
-}
-.show-card.archive-strip .archive-strip-body {
-  min-width: 0 !important;
-  flex: 1 1 0% !important;
-}
-.show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap {
-  width: 136px !important;
-  min-width: 136px !important;
-  max-width: 136px !important;
-  flex: 0 0 136px !important;
-  height: auto !important;
-  min-height: 64px !important;
-  max-height: 240px !important;
-  align-self: flex-start !important;
-  overflow: hidden !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-.show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap.is-landscape {
-  max-height: 160px !important;
-}
-.show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap.is-poster-fallback,
-.show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap:not(:has(img)) {
-  height: 136px !important;
-  aspect-ratio: 1 / 1 !important;
-}
-.show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap img {
+/* ================= 🖼️ 档案 -> 往期演出：统一竖图容器 + 横图居中裁切 ================= */
+.show-card.archive-strip .archive-card-main > .poster-square-box img {
   width: 100% !important;
   height: 100% !important;
-  max-height: 240px !important;
-  object-fit: contain !important;
+  object-fit: cover !important;
   object-position: center !important;
-  display: block !important;
-}
-.show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap.is-landscape img {
-  max-height: 160px !important;
-}
-@media (max-width: 768px) {
-  .show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap {
-    width: 78px !important;
-    min-width: 78px !important;
-    max-width: 78px !important;
-    flex: 0 0 78px !important;
-    height: auto !important;
-    min-height: 44px !important;
-    max-height: 140px !important;
-  }
-  .show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap.is-landscape {
-    width: 88px !important;
-    min-width: 88px !important;
-    max-width: 88px !important;
-    flex: 0 0 88px !important;
-    max-height: 100px !important;
-  }
-  .show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap.is-poster-fallback,
-  .show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap:not(:has(img)) {
-    height: 78px !important;
-    aspect-ratio: 1 / 1 !important;
-  }
-  .show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap img {
-    max-height: 140px !important;
-  }
-  .show-card.archive-strip .archive-card-main > .poster-square-box.tour-poster-wrap.is-landscape img {
-    max-height: 100px !important;
-  }
 }
 
 /* ================= 🎟️ 「我的票夹」弹窗：iOS Safari 日期框溢出与横向边界锁死 ================= */
