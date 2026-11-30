@@ -11547,21 +11547,26 @@ body.feature-modal-open { overflow: hidden; }
   .exit-guide-item p { font-size: 8.5px; }
 }
 
-/* ================= 📱 手机端演出卡片：+想去 常显 + 标题完整折行 / › 箭头内联 ================= */
+/* ================= 📱 手机端演出卡片：顶部四胶囊单行 / 标题留白 / › 内联 ================= */
 @media (max-width: 768px) {
-  /* 顶部标签行自然换行：ONER / + 想去 / + 足迹 / 状态徽章完整展示 */
+  /* 顶部标签行：ONER / + 想去 / + 足迹 / ⚡ 下一场 强制同一行，禁止折行 */
   #home-upcoming-timeline .timeline-title-row,
   .show-card-top-row,
   .archive-title-row {
-    flex-wrap: wrap !important;
-    row-gap: 5px !important;
+    flex-wrap: nowrap !important;
     align-items: center !important;
+    gap: 3px !important;
+    row-gap: 0 !important;
+    margin-bottom: 8px !important;
+    min-width: 0;
+    overflow: hidden;
   }
   .tour-top-tags {
-    flex-wrap: wrap !important;
-    row-gap: 5px !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
     min-width: 0;
     max-width: 100%;
+    overflow: hidden;
   }
   /* 覆盖旧规则：手机端不再隐藏「+ 想去」 */
   #home-upcoming-timeline .tl-plan-action,
@@ -11573,8 +11578,43 @@ body.feature-modal-open { overflow: hidden; }
     white-space: nowrap !important;
     flex-shrink: 0 !important;
   }
-
-  /* 标题完整自然折行，取消截断，避免 › 被吞成 >... */
+  /* 四枚胶囊紧凑化：窄屏也不挤出第二行 */
+  #home-upcoming-timeline .timeline-title-row .timeline-artist-badge,
+  #home-upcoming-timeline .timeline-title-row .plan-chip,
+  #home-upcoming-timeline .timeline-title-row .tl-state-chip,
+  #home-upcoming-timeline .timeline-title-row .show-status-chip,
+  .show-card-top-row .show-card-artist-badge,
+  .show-card-top-row .plan-chip,
+  .show-card-top-row .tl-state-chip,
+  .show-card-top-row .show-status-chip,
+  .archive-title-row .archive-artist-badge,
+  .archive-title-row .plan-chip,
+  .archive-title-row .tl-state-chip,
+  .archive-title-row .show-status-chip {
+    height: 20px !important;
+    min-height: 20px !important;
+    max-height: 20px !important;
+    padding: 0 4px !important;
+    border-radius: 6px !important;
+    font-size: 10px !important;
+    letter-spacing: -0.2px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    box-sizing: border-box !important;
+  }
+  #home-upcoming-timeline .timeline-title-row .card-head-right,
+  .show-card-top-row .card-head-right,
+  .archive-title-row .card-head-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    margin-left: auto !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    flex-wrap: nowrap !important;
+  }
+  /* 标签行与主标题之间留白，避免紧贴 */
   #home-upcoming-timeline .timeline-card-title,
   .show-card-title,
   .archive-strip-title {
@@ -11587,13 +11627,15 @@ body.feature-modal-open { overflow: hidden; }
     word-break: break-word !important;
     overflow-wrap: anywhere;
     line-height: 1.4;
+    margin-top: 6px !important;
   }
+  /* › 箭头紧跟标题最后一个字，纯内联，绝不掉行 */
   #home-upcoming-timeline .timeline-card-title .title-chevron,
   .show-card-title .title-chevron,
   .archive-strip-title .title-chevron {
-    display: inline-block !important;
+    display: inline !important;
     white-space: nowrap !important;
-    margin-left: 4px !important;
+    margin-left: 3px !important;
     opacity: 0.65;
     vertical-align: baseline;
   }
