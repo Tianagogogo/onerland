@@ -16537,13 +16537,61 @@ footer.site-footer {
   font-size: 11px; color: #64748b;
 }
 .ticket-wallet-file { display: inline-flex; align-items: center; gap: 6px; }
+/* 🔗 统一表单：场次 / 渠道 / 座位 / 票价 与票根画布同源 */
+.tw-sync-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.tw-sync-tools select, .tw-sync-tools input {
+  width: 100%; min-width: 0; padding: 7px 9px; border-radius: 9px;
+  border: 1px solid rgba(203, 213, 225, 0.95); background: #fff;
+  font-size: 12px; color: #334155;
+}
+.tw-sync-tools select:focus, .tw-sync-tools input:focus {
+  outline: none; border-color: rgba(200, 16, 46, 0.45);
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.08);
+}
+.tw-save-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px dashed rgba(203, 213, 225, 0.9);
+}
+/* 冷白银灰微拟态小复选框：默认勾选 */
+.tw-sync-check {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px 5px 8px; border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(145deg, #ffffff, #e8edf3);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.95), inset -1px -1px 0 rgba(148, 163, 184, 0.22), 0 2px 4px rgba(100, 116, 139, 0.14);
+  font-size: 11px; font-weight: 600; color: #475569; cursor: pointer;
+  transition: box-shadow .14s ease, color .14s ease, transform .14s ease;
+  -webkit-user-select: none; user-select: none;
+}
+.tw-sync-check:hover { color: #0f172a; transform: translateY(-1px); }
+.tw-sync-check input[type="checkbox"] {
+  width: 14px; height: 14px; margin: 0; flex: 0 0 auto;
+  appearance: none; -webkit-appearance: none;
+  border-radius: 4px; cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.75);
+  background: #f8fafc;
+  box-shadow: inset 1px 1px 2px rgba(148, 163, 184, 0.45);
+  position: relative;
+  transition: background .14s ease, border-color .14s ease;
+}
+.tw-sync-check input[type="checkbox"]:checked {
+  background: #475569; border-color: #475569;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(71, 85, 105, 0.3);
+}
+.tw-sync-check input[type="checkbox"]:checked::after {
+  content: '✓';
+  position: absolute; inset: -2px 0 0 0;
+  font-size: 12px; line-height: 14px; font-weight: 700;
+  color: #fff; text-align: center;
+}
+.tw-sync-check:has(input:checked) { color: #1e293b; }
 .ticket-wallet-file input[type=file] { font-size: 11px; max-width: 220px; }
 .ticket-wallet-image-preview img {
   width: 40px; height: 40px; object-fit: cover; border-radius: 8px;
   border: 1px solid rgba(203, 213, 225, 0.95);
 }
-.ticket-wallet-summary { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
-.ticket-wallet-summary-main { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #475569; }
+.ticket-wallet-summary { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }.ticket-wallet-summary-main { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #475569; }
 .ticket-wallet-summary-main b { color: #0f172a; }
 .ticket-wallet-filter { display: flex; gap: 6px; flex-wrap: wrap; }
 .tw-chip {
@@ -16614,6 +16662,11 @@ footer.site-footer {
 .tw-lightbox-stub { width: min(78vw, 320px); }
 @media (max-width: 640px) {
   .ticket-wallet-form-grid { grid-template-columns: 1fr; }
+  .tw-sync-tools { grid-template-columns: 1fr; }
+  .tw-sync-tools select, .tw-sync-tools input { min-height: 42px; font-size: 13px; }
+  .tw-save-bar { gap: 6px; }
+  .tw-save-bar .tour-action-btn { flex: 1 1 100%; }
+  .tw-sync-check { flex: 1 1 auto; justify-content: center; font-size: 10.5px; }
   .ticket-wallet-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ticket-wallet-panel { padding: 14px 12px; }
   .ticket-wallet-row-actions .tour-action-btn { padding: 2px 6px; font-size: 10px; }

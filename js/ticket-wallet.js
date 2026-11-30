@@ -193,31 +193,36 @@
       </div>
       <div id="tw-pane-make" class="tw-pane hidden">
         <div id="tw-generator-slot" class="tw-generator-slot"></div>
-        <p class="tw-pane-tip">上方可直接选演出生成 4 套模版的复古纪念票并下载单张长图；下面这张表用于录入 / 收藏票据，上传订单截图可本机 OCR 自动填表。</p>
-        <div class="ticket-wallet-form-actions">
-          <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="saveGeneratorTicketToWallet()" title="把上方生成器当前的演出 / 座位写成一条票夹记录">📥 把上面生成的票存进票夹</button>
-        </div>
-      <div class="ticket-wallet-form">
-        <div class="ticket-wallet-form-grid">
-          <select id="tw-show" class="select-clean"></select>
-          <select id="tw-platform" class="select-clean">
+        <p class="tw-pane-tip">选演出或直接填写，即可生成 4 套模版的复古纪念票并下载长图；下面同一张表既是票根内容，也是票夹记录——上传订单截图可本机 OCR 自动填表，字段一改上方票根立即更新。</p>
+        <div id="tw-sync-tools" class="tw-sync-tools">
+          <select id="tw-show" class="select-clean" onchange="applyTicketWalletShowPick(this.value)" title="选择关联演出场次"></select>
+          <select id="tw-platform" class="select-clean" onchange="syncTicketWalletPlatform(this.value)" title="购票渠道">
             ${PLATFORMS.map(p => `<option value="${esc(p.key)}">${esc(p.key)}</option>`).join('')}
           </select>
-          <input id="tw-seat" type="text" placeholder="座位信息（如 内场B区 12排）" maxlength="40" />
-          <input id="tw-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="票面价格（元）" />
+          <input id="tw-seat" type="text" placeholder="座位信息（如 内场B区 12排，选填）" maxlength="40" oninput="syncTicketWalletSeat(this.value)" />
+          <input id="tw-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="票面价格（元，选填）" oninput="syncTicketWalletPrice(this.value)" />
         </div>
-        <div class="ticket-wallet-form-foot">
-          <label class="ticket-wallet-file">
-            <input id="tw-image" type="file" accept="image/*" onchange="handleTicketWalletImage(this)" />
-            <span>🖼️ 上传票根 / 订单截图（仅存本机）</span>
-          </label>
-          <span id="tw-image-preview" class="ticket-wallet-image-preview"></span>
+        <div class="ticket-wallet-form-actions">
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="pickTicketWalletOcrImage()" title="上传订单 / 电子票截图，本机 OCR 识别后自动回填">🔍 上传订单/电子票截图自动识别</button>
           <input id="tw-ocr-image" type="file" accept="image/*" class="hidden" onchange="handleTicketWalletOcr(this)" />
-          <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="saveTicketWalletRecord()" id="tw-save-btn">保存到票夹</button>
+          <label class="ticket-wallet-file">
+            <input id="tw-image" type="file" accept="image/*" onchange="handleTicketWalletImage(this)" />
+            <span>🖼️ 上传票根 / 订单原图（仅存本机）</span>
+          </label>
+          <span id="tw-image-preview" class="ticket-wallet-image-preview"></span>
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetTicketWalletForm()">清空</button>
         </div>
-      </div>
+        <div id="tw-save-bar" class="tw-save-bar">
+          <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" id="tw-save-btn" onclick="saveTicketWalletRecord()">📥 存入我的票夹</button>
+          <label class="tw-sync-check" title="存入时自动把这场写入足迹档案，并刷新足迹地图（已点亮则跳过）">
+            <input type="checkbox" id="tw-sync-footprint" checked />
+            <span>同步点亮足迹</span>
+          </label>
+          <label class="tw-sync-check" title="存入时把票面价格记入本机账本；未填票价则自动跳过">
+            <input type="checkbox" id="tw-sync-ledger" checked />
+            <span>同步记入账本</span>
+          </label>
+        </div>
       </div>
       <div id="tw-pane-browse">
         <div id="ticket-wallet-summary" class="ticket-wallet-summary"></div>
@@ -255,7 +260,7 @@
     const preview = document.getElementById('tw-image-preview');
     if (preview) preview.innerHTML = '';
     const btn = document.getElementById('tw-save-btn');
-    if (btn) btn.textContent = '保存到票夹';
+    if (btn) btn.textContent = '📥 存入我的票夹';
   }
   window.resetTicketWalletForm = resetTicketWalletForm;
 
@@ -266,21 +271,35 @@
     const priceEl = document.getElementById('tw-price');
     const option = showSel && showSel.value ? showOptions().find(o => o.key === showSel.value) : null;
     const platform = platformSel ? platformSel.value : '其他';
-    if (!option && !editingId) {
-      if (typeof showToast === 'function') showToast('请先选择关联的演出场次');
+    // 没在统一表单里选场次时，回落到生成器里手填的演出名称 / 日期
+    const tkName = String((document.getElementById('tk-show-name') || {}).value || '').trim();
+    const tkDate = String((document.getElementById('tk-show-date') || {}).value || '').slice(0, 10);
+    const tkVenue = String((document.getElementById('tk-venue-info') || {}).value || '').trim();
+    if (!option && !editingId && !tkName) {
+      if (typeof showToast === 'function') showToast('请先选择关联的演出场次，或在上方填写演出名称');
       return;
     }
+    const price = twNum(priceEl ? priceEl.value : 0);
+    const seat = String((seatEl && seatEl.value) || (document.getElementById('tk-seat-info') || {}).value || '').trim();
+    const ticketImage = (() => {
+      try {
+        if (typeof ticketCanvasDataUrl === 'function') return ticketCanvasDataUrl() || '';
+      } catch (e) { /* ignore */ }
+      return '';
+    })();
     const record = {
       id: editingId || `tw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      showKey: option ? option.key : '',
-      showTitle: option ? option.title : '',
-      showDate: option ? option.date : '',
-      venue: option ? option.venue : '',
+      showKey: option ? option.key : `${tkDate}|${tkName}`,
+      showTitle: option ? option.title : tkName,
+      showDate: option ? option.date : tkDate,
+      venue: option ? option.venue : tkVenue,
       platform,
-      seat: seatEl ? seatEl.value.trim() : '',
-      price: Number(priceEl ? priceEl.value : 0) || 0,
+      seat,
+      price,
       thumb: pendingImage.thumb,
       full: pendingImage.full,
+      // 票根长图（生成器当前画面）随记录一起存进本机票夹
+      ticketImage,
       // 已观看 / 待观看：默认按关联演出日期与今天比较（演出当天视为待观看）
       watched: (() => {
         const keep = editingId ? (cache.find(x => String(x.id) === String(editingId)) || {}).watched : undefined;
@@ -291,21 +310,54 @@
       })(),
       createdAt: Date.now()
     };
+    // 勾选项在存库前先读，避免重置表单后失效
+    const wantFootprint = syncFootprintCheckbox();
+    const wantLedger = syncLedgerCheckbox();
     try {
       await putRecord(record);
       await loadAll();
       resetTicketWalletForm();
       renderWallet();
-      if (typeof showToast === 'function') showToast('🎟️ 已保存到我的票夹（仅存本机）');
+      // ① 同步点亮足迹（去重，已点亮不重复写入）
+      let footprintState = 'off';
+      if (wantFootprint) {
+        footprintState = syncRecordToFootprint(record);
+        if (footprintState === 'added') {
+          try { if (typeof renderFootprintPage === 'function') renderFootprintPage(); } catch (e) { /* ignore */ }
+          try { if (typeof renderFootprintMapAndList === 'function') renderFootprintMapAndList(); } catch (e) { /* ignore */ }
+        }
+      }
+      // ② 同步记入账本：票价为空 / <= 0 时跳过并温和提示
+      let ledgerState = 'off';
+      if (wantLedger) ledgerState = syncRecordToLedger(record);
+      if (ledgerState === 'added' || ledgerState === 'updated') {
+        try { if (typeof renderLedger === 'function') renderLedger(); } catch (e) { /* ignore */ }
+      }
+      if (typeof showToast === 'function') {
+        const extra = [];
+        if (footprintState === 'added') extra.push('已点亮足迹');
+        else if (footprintState === 'exists') extra.push('足迹已存在');
+        if (ledgerState === 'added') extra.push(`已记账 ¥${price.toFixed(price % 1 === 0 ? 0 : 2)}`);
+        else if (ledgerState === 'updated') extra.push('账本已更新');
+        else if (ledgerState === 'skip') extra.push('未填票价已跳过记账');
+        else if (ledgerState === 'fail') extra.push('账本写入失败');
+        showToast(`🎟️ 已存入我的票夹${extra.length ? ' · ' + extra.join(' · ') : ''}`);
+      }
     } catch (e) {
       if (typeof showToast === 'function') showToast('保存失败：' + (e && e.message ? e.message : '未知错误'));
     }
   }
   window.saveTicketWalletRecord = saveTicketWalletRecord;
+  window.syncRecordToFootprint = syncRecordToFootprint;
+  window.syncRecordToLedger = syncRecordToLedger;
+  window.removeRecordFromLedger = removeRecordFromLedger;
 
   async function deleteTicketWalletRecord(id) {
+    const record = cache.find(r => String(r.id) === String(id));
     if (typeof confirm === 'function' && !confirm('从票夹删除这条记录？仅本机删除，无法恢复。')) return;
     await deleteRecord(id);
+    // 由这条票夹记录生成的账本流水一并回滚，避免账本留下孤儿支出
+    removeRecordFromLedger(record);
     await loadAll();
     renderWallet();
     if (typeof showToast === 'function') showToast('已删除票夹记录');
@@ -328,7 +380,7 @@
     const preview = document.getElementById('tw-image-preview');
     if (preview) preview.innerHTML = record.thumb ? `<img src="${record.thumb}" alt="票根预览" />` : '';
     const btn = document.getElementById('tw-save-btn');
-    if (btn) btn.textContent = '更新票夹记录';
+    if (btn) btn.textContent = '📥 更新我的票夹';
     const form = document.querySelector('.ticket-wallet-form');
     if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -466,6 +518,10 @@
         const el = document.getElementById('tw-price');
         if (el) { el.value = String(price); filled.push(`票价 ¥${price}`); }
       }
+      // 识别结果同步进纪念票根：场次回填演出名 / 日期 / 场馆，座位回填位置备注
+      if (show && show.key) { try { applyTicketWalletShowPick(show.key); } catch (e) { /* ignore */ } }
+      if (seat) { try { syncTicketWalletSeat(seat); } catch (e) { /* ignore */ } }
+      redrawTicketPreview();
       if (typeof showToast === 'function') {
         showToast(filled.length
           ? `✅ 已自动识别：${filled.join(' · ')}（可手动修改后保存）`
@@ -781,13 +837,172 @@
   }
   window.saveGeneratorTicketToWallet = saveGeneratorTicketToWallet;
 
+  // ================= 🔗 统一表单 ⇄ 纪念票根实时联动 =================
+  function twEl(id) { return document.getElementById(id); }
+
+  // 单次刷新票根画布（表单输入时高频调用，合并到下一帧）
+  let twRedrawTimer = 0;
+  function redrawTicketPreview() {
+    if (twRedrawTimer) return;
+    twRedrawTimer = setTimeout(() => {
+      twRedrawTimer = 0;
+      try { if (typeof renderTicketCanvasPreview === 'function') renderTicketCanvasPreview(); } catch (e) { /* ignore */ }
+    }, 60);
+  }
+
+  // 统一表单选场次 → 回填生成器的演出名称 / 日期 / 场馆
+  function applyTicketWalletShowPick(key) {
+    const opt = showOptions().find(o => String(o.key) === String(key));
+    const setVal = (id, v) => { const el = twEl(id); if (el) el.value = v; };
+    if (!opt) { redrawTicketPreview(); return; }
+    setVal('tk-show-name', opt.title || '');
+    setVal('tk-show-date', String(opt.date || '').slice(0, 10));
+    setVal('tk-venue-info', opt.venue || '');
+    const seat = twEl('tw-seat');
+    const tkSeat = twEl('tk-seat-info');
+    if (seat && tkSeat && String(seat.value || '').trim()) tkSeat.value = String(seat.value).trim();
+    const pick = twEl('tk-show-pick');
+    if (pick && Array.isArray(ticketShowRecords)) {
+      const i = ticketShowRecords.findIndex(r => r.name === opt.title && (!opt.date || r.date === opt.date));
+      if (i >= 0) pick.value = String(i);
+    }
+    try { if (typeof handleTicketFieldInput === 'function') handleTicketFieldInput(); } catch (e) { /* ignore */ }
+    redrawTicketPreview();
+  }
+  window.applyTicketWalletShowPick = applyTicketWalletShowPick;
+
+  function syncTicketWalletSeat(value) {
+    const el = twEl('tk-seat-info');
+    if (el) el.value = String(value || '');
+    redrawTicketPreview();
+  }
+  window.syncTicketWalletSeat = syncTicketWalletSeat;
+
+  // 渠道不直接显示在票面，但写入记录并刷新预览（部分模版会带渠道角标）
+  function syncTicketWalletPlatform() {
+    redrawTicketPreview();
+  }
+  window.syncTicketWalletPlatform = syncTicketWalletPlatform;
+
+  // 票价：票面主券不展示价格，这里只保证记录与预览同步
+  function syncTicketWalletPrice() {
+    redrawTicketPreview();
+  }
+  window.syncTicketWalletPrice = syncTicketWalletPrice;
+
+  // ================= 🧾 存入票夹：同步足迹 / 账本 =================
+  const LEDGER_KEY = 'onerland_ledger_v1';
+
+  function twTodayKey() {
+    try { if (typeof getLocalTodayIso === 'function') return getLocalTodayIso(); } catch (e) { /* ignore */ }
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function twNum(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  // 同步点亮足迹：已点亮则跳过（去重），返回 'added' | 'exists' | 'skip'
+  function syncRecordToFootprint(record) {
+    if (!record) return 'skip';
+    const title = String(record.showTitle || '').trim();
+    const date = String(record.showDate || '').slice(0, 10);
+    if (!title || !date) return 'skip';
+    const showKey = typeof buildShowKey === 'function'
+      ? buildShowKey(record.venue || '', title)
+      : `${date}|${title}`;
+    const payload = { showKey, title, date, venue: record.venue || '' };
+    try {
+      if (typeof findFootprintIndex === 'function' && findFootprintIndex(payload) >= 0) return 'exists';
+      if (typeof recordFootprintFromShow === 'function') {
+        recordFootprintFromShow(title, date, record.venue || '', 'ONER');
+        return 'added';
+      }
+    } catch (e) { /* 足迹同步失败不影响票夹 */ }
+    return 'skip';
+  }
+
+  // 记录里带上的账本标记（删除票夹记录时据此回滚）
+  const LEDGER_TAG = '[票夹]';
+
+  function ledgerEntryIdOf(record) {
+    return `ticket-${String(record && record.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)}`;
+  }
+
+  // 同步记入账本：金额 <= 0 跳过；按票夹记录 id 去重（编辑不会重复记账）
+  function syncRecordToLedger(record) {
+    const price = twNum(record && record.price);
+    if (!(price > 0)) return 'skip';
+    let raw = null;
+    try { raw = JSON.parse(window.localStorage.getItem(LEDGER_KEY) || 'null'); } catch (e) { raw = null; }
+    const data = raw && typeof raw === 'object' && Array.isArray(raw.entries)
+      ? raw
+      : { version: 1, entries: [], updatedAt: 0 };
+    const id = ledgerEntryIdOf(record);
+    const now = Date.now();
+    const note = `${LEDGER_TAG} ${record.showTitle || '演出'}${record.seat ? ' · ' + record.seat : ''}${record.platform ? ' · ' + record.platform : ''}`.slice(0, 120);
+    const existed = data.entries.find(item => item && item.id === id);
+    if (existed) {
+      existed.amount = price;
+      existed.date = String(record.showDate || '').slice(0, 10) || twTodayKey();
+      existed.note = note;
+      existed.updatedAt = now;
+    } else {
+      data.entries.push({
+        id,
+        category: 'ticket',
+        type: 'expense',
+        amount: price,
+        date: String(record.showDate || '').slice(0, 10) || twTodayKey(),
+        note,
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+    data.version = 1;
+    data.updatedAt = now;
+    try {
+      window.localStorage.setItem(LEDGER_KEY, JSON.stringify(data));
+      return existed ? 'updated' : 'added';
+    } catch (e) {
+      return 'fail';
+    }
+  }
+
+  // 删除票夹记录时回滚账本里由它生成的那一笔
+  function removeRecordFromLedger(record) {
+    if (!record) return;
+    let raw = null;
+    try { raw = JSON.parse(window.localStorage.getItem(LEDGER_KEY) || 'null'); } catch (e) { return; }
+    if (!raw || !Array.isArray(raw.entries)) return;
+    const id = ledgerEntryIdOf(record);
+    const next = raw.entries.filter(item => !item || item.id !== id);
+    if (next.length === raw.entries.length) return;
+    raw.entries = next;
+    raw.updatedAt = Date.now();
+    try { window.localStorage.setItem(LEDGER_KEY, JSON.stringify(raw)); } catch (e) { /* ignore */ }
+  }
+
+  function syncFootprintCheckbox() {
+    const el = twEl('tw-sync-footprint');
+    return !el || el.checked !== false;
+  }
+  function syncLedgerCheckbox() {
+    const el = twEl('tw-sync-ledger');
+    return !el || el.checked !== false;
+  }
+
   async function openTicketWallet() {
     const modal = ensureModal();
     const sel = document.getElementById('tw-show');
     if (sel) {
+      const keep = sel.value;
       sel.innerHTML = `<option value="">选择关联演出场次</option>` + showOptions().map(o =>
         `<option value="${esc(o.key)}">${esc(`${o.date || '日期待定'} · ${o.title}`)}</option>`
       ).join('');
+      if (keep) sel.value = keep;
     }
     mountTicketGenerator();
     await loadAll();
@@ -814,9 +1029,11 @@
       document.body.appendChild(box);
     }
     const tpl = templateOf(record);
+    // 优先展示上传的订单原图；没有原图时回落到存入时一并保存的票根长图
+    const bigImg = record.full || record.thumb || record.ticketImage || '';
     box.innerHTML = `<div class="tw-lightbox-inner" onclick="event.stopPropagation()">
-      ${record.full || record.thumb
-        ? `<img src="${record.full || record.thumb}" alt="票根大图" />`
+      ${bigImg
+        ? `<img src="${bigImg}" alt="票根大图" />`
         : `<div class="tw-lightbox-stub tw-card-tpl-${tpl}">${stubCoverHtml(record)}</div>`}
       <div class="tw-lightbox-tools">
         <span class="tw-filter-label">🎨 这张的模版</span>

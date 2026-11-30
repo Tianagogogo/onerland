@@ -1614,7 +1614,7 @@ function switchTicketMode(mode) {
   const fields = document.getElementById('ticket-journal-fields');
   if (fields) fields.classList.toggle('hidden', ticketMode !== 'journal');
   const saveBtn = document.getElementById('ticket-save-btn');
-  if (saveBtn) saveBtn.textContent = ticketMode === 'journal' ? '⬇️ 保存手帐长图 PNG' : '⬇️ 保存纪念票根 PNG';
+  if (saveBtn) saveBtn.textContent = ticketMode === 'journal' ? '⬇️ 下载手帐长图' : '⬇️ 下载票根长图';
   const canvas = document.getElementById('souvenir-ticket-canvas');
   if (canvas) canvas.setAttribute('aria-label', ticketMode === 'journal' ? '观演手帐拼贴长图预览' : '经典纪念票根预览');
   renderTicketJournalPhotos();
