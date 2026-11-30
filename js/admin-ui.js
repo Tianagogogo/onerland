@@ -1291,6 +1291,9 @@ function updateAdminBatchBar() {
   if (countEl) countEl.textContent = `已选 ${count} 场`;
   const delBtn = document.getElementById('admin-batch-delete-btn');
   if (delBtn) delBtn.disabled = Boolean(AppState.adminBatchSaving);
+  document.querySelectorAll('.admin-batch-move-btn, .admin-batch-category-select').forEach(el => {
+    el.disabled = Boolean(AppState.adminBatchSaving);
+  });
 }
 
 function updateAdminBatchVisibility() {
@@ -1309,6 +1312,12 @@ function updateAdminBatchVisibility() {
   });
   if (wasMode && !isAdminBatchMode()) rerenderAdminBatchLists();
   updateAdminBatchBar();
+  // 解锁后顺带校准历史误判分类（有节流，不会反复请求）
+  if (canUse && typeof reconcileAnniversaryCategoryMisclassifications === 'function') {
+    setTimeout(() => {
+      try { reconcileAnniversaryCategoryMisclassifications(); } catch (e) { /* ignore */ }
+    }, 400);
+  }
 }
 
 function rerenderAdminBatchLists() {
@@ -1408,6 +1417,139 @@ async function refreshAfterAdminBatch() {
   // 原地刷新：不再清缓存重拉，保持筛选词与滚动位置
   if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
 }
+
+// ================= 🎂 周年派对误判校准：CHILL PARTY / 万能狂欢派对 → 巡演 =================
+let anniversaryCategoryReconciling = false;
+let anniversaryCategoryReconciledAt = 0;
+
+// 只有「明确周年」才允许留在周年派对；普通派对 / 狂欢 / CHILL PARTY / 巡回 / 演唱会 一律按巡演
+function anniversaryCategoryNeedsFix(item) {
+  if (!item) return false;
+  const raw = String(item.categoryRaw || item.category || item.subType || '').toLowerCase();
+  if (!/anniversary|party|派对|周年/.test(raw)) return false;
+  const label = `${item.title || ''} ${item.city || ''} ${item.theme || ''} ${item.venue || ''}`;
+  if (/周年|anniversary/i.test(label)) return false;
+  return /chill\s*party|万能狂欢派对|狂欢|派对|party|巡演|巡回|演唱会|concert|tour/i.test(label);
+}
+
+function collectAnniversaryCategoryFixTargets() {
+  const out = [];
+  [['ticket', AppState.cloudTickets], ['archive', AppState.cloudArchives]].forEach(([kind, list]) => {
+    (Array.isArray(list) ? list : []).forEach(item => {
+      if (!anniversaryCategoryNeedsFix(item)) return;
+      const id = String(item.cloudId != null ? item.cloudId : (item.id != null ? item.id : ''));
+      out.push({ kind, id, item });
+    });
+  });
+  return out;
+}
+
+async function reconcileAnniversaryCategoryMisclassifications(force) {
+  if (anniversaryCategoryReconciling) return;
+  if (!force && Date.now() - anniversaryCategoryReconciledAt < 8000) return;
+  anniversaryCategoryReconciledAt = Date.now();
+  const targets = collectAnniversaryCategoryFixTargets();
+  if (!targets.length) return;
+  anniversaryCategoryReconciling = true;
+  let fixed = 0;
+  try {
+    const canWrite = typeof canEditContent === 'function' && canEditContent();
+    for (const target of targets) {
+      // 先改本地：即使没有管理权限，列表也不再显示成周年派对
+      target.item.category = 'tour';
+      target.item.subType = 'tour';
+      target.item.categoryRaw = 'tour';
+      if (!canWrite || !isCloudTicketId(target.id)) continue;
+      try {
+        const row = await fetchAdminBatchShowRow(target.id);
+        if (!row) continue;
+        const parsed = adminBatchParsePlatform(row.platform);
+        const prefix = parsed.prefix || (target.kind === 'archive' ? 'ARCHIVE:' : 'META:');
+        const platform = `${prefix}${JSON.stringify({ ...parsed.meta, subType: 'tour', category: 'tour' })}`;
+        await adminApi('updateTicket', { platform }, target.id);
+        if (typeof applyAdminShowRowPatch === 'function') applyAdminShowRowPatch(target.id, { platform });
+        fixed += 1;
+      } catch (e) { /* 单条失败不影响其它场次 */ }
+    }
+    if (fixed) {
+      if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
+      if (typeof showToast === 'function') showToast(`🔧 已把 ${fixed} 场派对误判场次纠正回「巡演」`);
+    }
+  } finally {
+    anniversaryCategoryReconciling = false;
+    anniversaryCategoryReconciledAt = Date.now();
+  }
+}
+window.reconcileAnniversaryCategoryMisclassifications = reconcileAnniversaryCategoryMisclassifications;
+
+// 首屏数据就绪后校准一次（store.js 的渲染钩子可能早于本文件加载，这里补一次兜底）
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => { try { reconcileAnniversaryCategoryMisclassifications(true); } catch (e) { /* ignore */ } }, 1200);
+  });
+} else {
+  setTimeout(() => { try { reconcileAnniversaryCategoryMisclassifications(true); } catch (e) { /* ignore */ } }, 1200);
+}
+
+// ================= 🏷️ 批量移动分类 =================
+function adminBatchCategorySelect() {
+  const root = typeof adminBatchScopeRoot === 'function' ? adminBatchScopeRoot() : null;
+  const scoped = root && root.querySelector ? root.querySelector('.admin-batch-category-select') : null;
+  return scoped || document.querySelector('.admin-batch-category-select');
+}
+
+async function batchMoveAdminShowCategory() {
+  if (!isAdminBatchMode()) return;
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('管理员权限已失效，请重新解锁。');
+  if (AppState.adminBatchSaving) return;
+  const selected = Array.from(adminBatchSelection().values());
+  if (!selected.length) return alert('请先勾选要移动分类的演出。');
+  const selectEl = adminBatchCategorySelect();
+  const targetCategory = typeof normalizeShowCategory === 'function'
+    ? normalizeShowCategory(selectEl ? selectEl.value : 'tour')
+    : (selectEl ? selectEl.value : 'tour');
+  const meta = typeof getShowCategoryMeta === 'function' ? getShowCategoryMeta(targetCategory) : { label: targetCategory };
+  if (!confirm(`确认把选中的 ${selected.length} 场演出移动到「${meta.label || targetCategory}」？`)) return;
+
+  AppState.adminBatchSaving = true;
+  updateAdminBatchBar();
+  let moved = 0;
+  const failed = [];
+  const total = selected.length;
+  try {
+    for (let i = 0; i < selected.length; i += 1) {
+      const { id, kind } = selected[i];
+      adminBatchSetProgress(`正在移动分类 第 ${i + 1} / ${total} 场…`);
+      if (!isCloudTicketId(id)) {
+        failed.push(`#${id}：本地记录无法写入云端`);
+        continue;
+      }
+      try {
+        const row = await fetchAdminBatchShowRow(id);
+        if (!row) throw new Error('云端未找到该场次');
+        const parsed = adminBatchParsePlatform(row.platform);
+        const prefix = parsed.prefix || (kind === 'archive' ? 'ARCHIVE:' : 'META:');
+        const platform = `${prefix}${JSON.stringify({ ...parsed.meta, subType: targetCategory, category: targetCategory })}`;
+        await adminApi('updateTicket', { platform }, id);
+        if (typeof applyAdminShowRowPatch === 'function') applyAdminShowRowPatch(id, { platform });
+        moved += 1;
+      } catch (err) {
+        failed.push(`#${id}：${err && err.message ? err.message : '写入失败'}`);
+      }
+    }
+    adminBatchSetProgress(`完成：移动 ${moved} 场${failed.length ? `，失败 ${failed.length} 场` : ''}`);
+    await refreshAfterAdminBatch();
+    // 分类统计即时刷新（专题胶囊 + 档案类型胶囊）
+    if (typeof renderThemeQuickBar === 'function') renderThemeQuickBar();
+    if (typeof renderArchiveTypeFilterChips === 'function') renderArchiveTypeFilterChips();
+    if (failed.length) alert(`批量移动完成：成功 ${moved} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`);
+    else if (typeof showToast === 'function') showToast(`✅ 已把 ${moved} 场演出移动到「${meta.label || targetCategory}」`);
+  } finally {
+    AppState.adminBatchSaving = false;
+    updateAdminBatchBar();
+  }
+}
+window.batchMoveAdminShowCategory = batchMoveAdminShowCategory;
 
 function adminBatchEditorRows() {
   if (!Array.isArray(AppState.adminBatchEditorRows)) AppState.adminBatchEditorRows = [];

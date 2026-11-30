@@ -1525,15 +1525,15 @@ const SHOW_CATEGORY_ALIASES = {
 };
 
 // 仅按文案推断分类：识别不到返回 ''（交给调用方决定默认值）
-// 顺序很重要：「10 周年巡回演唱会」应判为巡演，「周年派对」才判为派对。
+// 收紧规则：「周年派对」只认「周年 / anniversary」；CHILL PARTY、万能狂欢派对、巡回、演唱会
+// 只要不含「周年」一律归巡演，避免把普通派对场误判成周年场。
 function detectShowCategoryFromText(text) {
   const probe = String(text == null ? '' : text);
   if (!probe.trim()) return '';
   if (/音乐节|嘉年华|music\s*fest(?:ival)?|festival/i.test(probe)) return 'festival';
-  if (/巡演|巡回|tour/i.test(probe)) return 'tour';
+  if (/周年|anniversary/i.test(probe)) return 'anniversary';
+  if (/巡演|巡回|演唱会|concert|tour|派对|party|狂欢|chill/i.test(probe)) return 'tour';
   if (/见面会|签售|fan\s*meeting|fansign/i.test(probe)) return 'fanmeeting';
-  if (/演唱会|concert/i.test(probe)) return 'concert';
-  if (/周年|派对|生日会|anniversary|birthday\s*party/i.test(probe)) return 'anniversary';
   return '';
 }
 
@@ -1542,7 +1542,11 @@ function normalizeShowCategory(raw, fallbackText) {
   const text = String(raw == null ? '' : raw).trim();
   const key = SHOW_CATEGORY_ALIASES[text] || SHOW_CATEGORY_ALIASES[text.toLowerCase()] || '';
   const detected = detectShowCategoryFromText(fallbackText);
+  const label = String(fallbackText == null ? '' : fallbackText);
   if (!key) return detected || 'tour';
+  // 历史误判纠正：标着「周年派对」但标题只是 CHILL PARTY / 万能狂欢派对 / 巡回 / 演唱会（无「周年」）→ 回巡演
+  if (key === 'anniversary' && !/周年|anniversary/i.test(label)
+    && /派对|party|狂欢|chill|巡演|巡回|演唱会|concert|tour/i.test(label)) return 'tour';
   if (key === 'tour' && detected && detected !== 'tour') return detected;
   return key;
 }
@@ -1618,6 +1622,7 @@ function buildTourStateFromRows(list) {
             year: showDate.slice(0, 4) || '',
             subType: archiveCategory,
             category: archiveCategory,
+            categoryRaw: String(meta.category || meta.subType || ''),
             venue: meta.venue || '演出现场',
             posterUrl: pickPosterUrl(meta, row),
             originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
@@ -1671,6 +1676,7 @@ function buildTourStateFromRows(list) {
           status: resolveRowLifecycleStatus(row, meta),
           subType: metaCategory,
           category: metaCategory,
+          categoryRaw: String(meta.category || meta.subType || ''),
           rounds,
           posterUrl: pickPosterUrl(meta, row),
           originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
@@ -2325,6 +2331,7 @@ function applyAdminShowRowPatch(id, patch) {
       );
       item.subType = category;
       item.category = category;
+      item.categoryRaw = String(meta.category || meta.subType || '');
     }
   };
   (AppState.cloudTickets || []).forEach(item => applyItem(item, false));
@@ -2431,6 +2438,12 @@ function renderLoadedTourData() {
   run('upcomingMiniTimeline', typeof renderUpcomingMiniTimeline === 'function' ? renderUpcomingMiniTimeline : null);
   run('homeDashboard', typeof renderHomeDashboard === 'function' ? renderHomeDashboard : null);
   run('adminTodoQueue', typeof renderAdminTodoQueue === 'function' ? renderAdminTodoQueue : null);
+  // 数据加载后校准分类：把历史误判成「周年派对」的 CHILL PARTY / 万能狂欢派对 场次纠正回巡演
+  if (typeof window.reconcileAnniversaryCategoryMisclassifications === 'function') {
+    setTimeout(() => {
+      try { window.reconcileAnniversaryCategoryMisclassifications(); } catch (e) { /* 校准失败不影响渲染 */ }
+    }, 0);
+  }
 }
 
 async function loadTourData(force) {

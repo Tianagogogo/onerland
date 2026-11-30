@@ -15294,3 +15294,29 @@ footer.site-footer {
     font-size: 11px;
   }
 }
+
+/* ================= 🏷️ 批量管理：批量移动分类控件 ================= */
+.admin-batch-move-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.admin-batch-move-group.hidden {
+  display: none !important;
+}
+.admin-batch-move-group .admin-batch-category-select {
+  height: 26px;
+  padding: 0 6px;
+  font-size: 11px;
+  max-width: 120px;
+}
+@media (max-width: 640px) {
+  .admin-batch-move-group {
+    flex: 1 1 100%;
+  }
+  .admin-batch-move-group .admin-batch-category-select {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+}
