@@ -11646,3 +11646,22 @@ body.feature-modal-open { overflow: hidden; }
     vertical-align: baseline;
   }
 }
+
+/* ================= 🖥️ 桌面端演出卡片：标签行与主标题拉开呼吸间距（手机端不受影响） ================= */
+@media (min-width: 641px) {
+  #home-upcoming-timeline .timeline-title-row,
+  .show-card-top-row,
+  .archive-title-row {
+    margin-bottom: 10px !important;
+  }
+  #home-upcoming-timeline .timeline-card-title,
+  .show-card-title,
+  .archive-strip-title {
+    margin-top: 0 !important;
+  }
+  #home-upcoming-timeline .timeline-card-meta,
+  .show-card-body .card-venue-meta,
+  .archive-strip-body .card-venue-meta {
+    margin-top: 7px !important;
+  }
+}
