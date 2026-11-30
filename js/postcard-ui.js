@@ -23,8 +23,58 @@
     hideAmounts: (() => { try { return localStorage.getItem(PRIVACY_KEY) === '1'; } catch (e) { return false; } })(),
     reminderShown: false,
     capsuleReminderShown: false,
-    openedCapsuleId: ''
+    openedCapsuleId: '',
+    reminderPeriod: null
   };
+
+  // ================= 💌 收件人昵称（To:） =================
+  // 复用全站统一的本机昵称（onerland_guest_nickname_v1），未设置时默认「万能人」
+  const RECIPIENT_FALLBACK = '万能人';
+  const RECIPIENT_KEY = 'onerland_guest_nickname_v1';
+
+  function recipientName() {
+    let name = '';
+    try {
+      name = typeof getGuestNickname === 'function'
+        ? getGuestNickname()
+        : (localStorage.getItem(RECIPIENT_KEY) || '');
+    } catch (e) { name = ''; }
+    name = String(name || '').trim();
+    return name || RECIPIENT_FALLBACK;
+  }
+
+  // 弹窗 / 卡片顶部的「To: 昵称」，点昵称即可改名（同一份本地昵称，全站共用）
+  function recipientHtml(extraClass) {
+    return `<div class="postcard-recipient${extraClass ? ` ${extraClass}` : ''}">
+        <span class="postcard-recipient-label">To</span>
+        <button type="button" class="postcard-recipient-name" title="点击修改收件人昵称" onclick="editPostcardRecipient()">
+          <span>${esc(recipientName())}</span><i class="postcard-recipient-edit" aria-hidden="true">✎</i>
+        </button>
+      </div>`;
+  }
+
+  function titleBadgeHtml(label) {
+    return `<span class="postcard-title-badge">${esc(label)}</span>`;
+  }
+
+  function editPostcardRecipient() {
+    const current = recipientName();
+    const input = window.prompt('修改明信片收件人昵称（最多 16 字，留空恢复「万能人」）', current === RECIPIENT_FALLBACK ? '' : current);
+    if (input === null) return;
+    const clean = String(input || '').trim().slice(0, 16);
+    try {
+      if (typeof saveGuestNickname === 'function') saveGuestNickname(clean);
+      else if (clean) localStorage.setItem(RECIPIENT_KEY, clean);
+      else localStorage.removeItem(RECIPIENT_KEY);
+    } catch (e) { /* 存储失败时仅提示 */ }
+    // 已打开的信箱 / 派件浮窗就地刷新昵称，不关闭弹窗
+    renderMailbox();
+    const reminder = REMINDER();
+    if (reminder && !reminder.classList.contains('hidden') && state.reminderPeriod) {
+      renderReminderCard(state.reminderPeriod, false);
+    }
+    if (typeof showToast === 'function') showToast(`💌 收件人昵称已更新为「${recipientName()}」`);
+  }
 
   function readJson(key, fallback) {
     try {
@@ -412,8 +462,11 @@
         <div class="postcard-wax" title="${theme.anniversary ? esc(theme.anniversary.label) : '粉籍应援色火漆'}">✦</div>
       </div>
       ${anniversaryHtml}
-      <div class="postcard-heading">${esc(titleFor(stats, period.type))}</div>
-      <div class="postcard-period">${esc(period.label)} · ${esc(period.start)} — ${esc(period.end)}</div>
+      ${recipientHtml('postcard-recipient--paper')}
+      <div class="postcard-badge-row">
+        ${titleBadgeHtml(titleFor(stats, period.type))}
+        <span class="postcard-period">${esc(period.label)} · ${esc(period.start)} — ${esc(period.end)}</span>
+      </div>
       <p class="postcard-message">${esc(messageFor(stats, period.type))}</p>
       ${noteHtml}
       ${statsHtml(stats)}
@@ -757,19 +810,32 @@
   }
 
   function openPostcardReminder(period) {
+    renderReminderCard(period, true);
+  }
+
+  // 派件浮窗内容：顶部 To: 昵称，周期称号降级为小胶囊徽章，与副标题并列
+  function renderReminderCard(period, greet) {
     const wrap = REMINDER();
     const host = document.getElementById('postcard-reminder-envelope');
-    if (!wrap || !host) return;
+    if (!wrap || !host || !period) return;
+    state.reminderPeriod = period;
     const stats = collectStats(period);
     const theme = postcardTheme(period);
     const noteInfo = postcardNoteInfo(period, theme);
     const quoteHtml = noteInfo.isDefault
       ? `<p class="postcard-reminder-quote">“${esc(noteInfo.text)}”</p>`
       : '';
+    const periodText = period.start && period.end
+      ? `${period.label} · ${period.start} — ${period.end}`
+      : String(period.label || '');
     host.innerHTML = `<div class="postcard-reminder-card${theme.anniversary ? ' is-anniversary' : ''}" style="--postcard-accent:${esc(theme.color)}">
       <div class="postcard-reminder-seal">✦</div>
       <div class="postcard-reminder-kicker">✉️ 新明信片送达 · ${esc(theme.stamp)}</div>
-      <h4>${esc(titleFor(stats, period.type))}</h4>
+      ${recipientHtml('postcard-recipient--reminder')}
+      <div class="postcard-badge-row">
+        ${titleBadgeHtml(titleFor(stats, period.type))}
+        ${periodText ? `<span class="postcard-reminder-period">${esc(periodText)}</span>` : ''}
+      </div>
       <p>${esc(messageFor(stats, period.type))}</p>
       ${quoteHtml}
       <div class="postcard-reminder-actions">
@@ -778,6 +844,7 @@
       </div>
     </div>`;
     wrap.classList.remove('hidden');
+    if (greet === false) return;
     const all = receipts();
     if (all[period.key]) all[period.key].remindedAt = Date.now();
     saveReceipts(all);
@@ -893,9 +960,41 @@
     ctx.fillText('✦', W - 158, 175);
     ctx.textAlign = 'left';
 
+    // 收件人：To: 昵称，放在邮戳下方最醒目的位置（点击弹窗内同名位置可改名）
+    const nameText0 = recipientName();
+    ctx.fillStyle = '#64748b';
+    ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('To', 112, 292);
+    const toWidth = ctx.measureText('To').width;
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 48px -apple-system, BlinkMacSystemFont, sans-serif';
-    wrapText(ctx, titleFor(stats, period.type), 110, 282, W - 220, 62, 2);
+    ctx.font = 'bold 44px -apple-system, BlinkMacSystemFont, sans-serif';
+    let nameText = nameText0;
+    while (nameText.length > 1 && ctx.measureText(nameText).width > W - 300) nameText = nameText.slice(0, -1);
+    if (nameText !== nameText0) nameText = `${nameText}…`;
+    ctx.fillText(nameText, 112 + toWidth + 14, 292);
+
+    // 周期称号降级为小胶囊徽章，不再占据主标题位
+    const badgeText = titleFor(stats, period.type);
+    ctx.font = 'bold 19px -apple-system, BlinkMacSystemFont, sans-serif';
+    const badgeW = Math.min(ctx.measureText(badgeText).width + 38, W - 224);
+    const badgeTop = 320;
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = color;
+    roundRect(ctx, 110, badgeTop, badgeW, 38, 19);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, 110, badgeTop, badgeW, 38, 19);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = color;
+    ctx.font = 'bold 19px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(badgeText, 129, badgeTop + 26);
+
     ctx.fillStyle = '#64748b';
     ctx.font = '22px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.fillText(`${period.label} · ${period.start} — ${period.end}`, 112, 400);
@@ -1060,7 +1159,7 @@
       icon: '✉️',
       title: '追星明信片',
       subtitle: '定期派件 · 手写寄语 · 给未来自己的时光信',
-      keywords: ['明信片', '信箱', '周报', '月报', '年报', '邮戳', '火漆', '长图', '隐藏金额', '立即预览', '纪念日', '应援色', '寄语', '时光信', '慢递', '拆封'],
+      keywords: ['明信片', '信箱', '周报', '月报', '年报', '邮戳', '火漆', '长图', '隐藏金额', '立即预览', '纪念日', '应援色', '寄语', '时光信', '慢递', '拆封', '收件人', '昵称'],
       points: [
         { t: '✍️ 手写追星寄语 / 🎐 纪念日语录', d: '每张明信片下方都有「✍️ 写下本周期追星寄语」输入框，输入即自动存到本机并实时渲染在信笺区；若统计周期命中 01-09 灵超、04-21 木子洋、07-11 岳岳或 08-30 ONER 出道纪念日，信笺区会先从对应语录池随机抽一句展示，输入框可直接改成你的手写版本，点「🔄 换一句」则在同一池中切换下一句。导出的 3:4 长图会一并带上当前寄语、邮戳与粉籍 / 纪念日火漆印章。' },
         { t: '📮 给未来自己的时光信', d: '信箱切到「📮 时光信」页写标题、正文并选解锁日期：可一键选下一场待开演演出、内置纪念日 / 成员生日，或自定义未来日期。投递后未到期的信是火漆封印状态，只显示写信日、解锁日与倒计时，正文不可偷看；到期自动标「✨ 可拆封」，打开网站时弹未读提醒，拆封后展现全文并可保存长图。' },
@@ -1068,7 +1167,7 @@
         { t: '👁️ 立即预览当期', d: '信箱顶部点「👁️ 立即预览当期明信片」即可不等待派件时间，实时查看本周 / 本月 / 年度明信片；年报预览可右侧选年份。预览可直接导出长图，不会写入派件与已签收记录。' },
         { t: '📬 信箱与隐私', d: '「🎫 足迹」页顶部或首页右上角的「✉️ 追星明信片」都可打开信箱，切换周报 / 月报 / 年报查看当期与历史明信片；周期花销可点「🙈 隐藏金额」切换为圆点，设置只存本机。' },
         { t: '🎨 配色与内置纪念日', d: '常规明信片的火漆印章、邮戳与边框光晕跟随本地粉籍应援色（团粉默认全员心跳红，唯粉 / CP 取对应成员色）；若统计周期包含 01-09、04-21、07-11 或 08-30（以首页时光提醒的内置日期库为准），则该张明信片自动切换为对应成员 / ONER 组合应援色，并加盖「XX 限定邮戳」、从对应数字语录池随机展示一句。颜色与日期都读项目配置，语录池与电子木鱼共用同一份，不在明信片里另写一份。' },
-        { t: '🖼️ 明信片内容与长图', d: '冷白银灰微拟态纸张，右上角带 ONERLAND POST 邮戳；自动汇总该周期足迹场次与城市、巡演/音乐节/周年派对分布、新增小卡与花销、物料观看条数、电子木鱼累计功德，并生成专属称号与寄语。点「⬇️ 保存明信片长图」在本机生成 3:4 高清竖版 PNG，不上传服务器。' }
+        { t: '🖼️ 明信片内容与长图', d: '冷白银灰微拟态纸张，右上角带 ONERLAND POST 邮戳；卡片顶部以「To: 昵称」作为主标题，昵称读取本机已保存的称呼（未设置默认「万能人」），点昵称即可改名并同步保存到本机；周期称号改为昵称下方的小胶囊徽章，与周期副标题并列。自动汇总该周期足迹场次与城市、巡演/音乐节/周年派对分布、新增小卡与花销、物料观看条数、电子木鱼累计功德，并生成寄语。点「⬇️ 保存明信片长图」在本机生成 3:4 高清竖版 PNG（顶部同样带 To: 昵称），不上传服务器。' }
       ]
     });
     if (typeof renderHelpGuide === 'function') renderHelpGuide();
@@ -1094,6 +1193,7 @@
   window.saveCapsuleImage = saveCapsuleImage;
   window.openFutureCapsules = openFutureCapsules;
   window.ensurePostcardDelivery = ensureDelivery;
+  window.editPostcardRecipient = editPostcardRecipient;
 
   function boot() {
     registerGuide();
