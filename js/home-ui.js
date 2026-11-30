@@ -540,6 +540,12 @@ function renderAnniversaryManager() {
         <div class="text-[11px] font-semibold text-slate-700">➕ 新增纪念日（年度循环）</div>
         ${deletedBuiltinCount ? `<button type="button" onclick="restoreAllBuiltinAnniversariesUI()" class="text-[10.5px] text-slate-500 hover:text-slate-900 underline underline-offset-2">↺ 恢复全部内置纪念日</button>` : ''}
       </div>
+      <div class="anniv-baseline-chips">
+        <span class="anniv-baseline-label">内置日期基准（点一下填入，可再改）：</span>
+        ${(typeof getBuiltinDateBaselines === 'function' ? getBuiltinDateBaselines() : []).map(b =>
+          `<button type="button" class="anniv-baseline-chip" data-anniv-baseline="${escapeAnnivAttr(b.title)}" data-anniv-baseline-date="${escapeAnnivAttr(b.fullDate)}" onclick="managerQuickFillBaseline(this.dataset.annivBaseline, this.dataset.annivBaselineDate)">${escapeAnnivText(b.title)} · ${escapeAnnivText(b.fullDate)}</button>`
+        ).join('')}
+      </div>
       <div class="flex items-center gap-1.5 flex-wrap" data-enter-scope>
         <input id="anniv-new-title" type="text" placeholder="纪念日名称（如：初遇 / 双向奔赴）" class="flex-1 min-w-[8rem] px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
         <input id="anniv-new-date" type="date" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
@@ -549,6 +555,19 @@ function renderAnniversaryManager() {
     </div>
   `;
 }
+
+// 内置日期基准快捷填充：仅把日期代入表单，用户仍可修改后保存
+function managerQuickFillBaseline(title, fullDate) {
+  const titleInput = document.getElementById('anniv-new-title');
+  const dateInput = document.getElementById('anniv-new-date');
+  if (titleInput) titleInput.value = String(title || '');
+  if (dateInput) dateInput.value = String(fullDate || '').slice(0, 10);
+  if (titleInput && typeof titleInput.focus === 'function') titleInput.focus();
+  if (typeof showToast === 'function') {
+    showToast(`已填入「${title}」${fullDate}，可修改后添加`);
+  }
+}
+window.managerQuickFillBaseline = managerQuickFillBaseline;
 
 function managerSaveCountdownLabel(value) {
   const clean = String(value || '').trim();

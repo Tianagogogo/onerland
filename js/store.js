@@ -481,13 +481,39 @@ window.getFanPrefThemeColor = getFanPrefThemeColor;
 window.syncGlobalFanTheme = syncGlobalFanTheme;
 
 // ================= 纪念日配置（内置官方 + 用户自定义，年度循环） =================
-const BUILTIN_ANNIVERSARIES = [
-  { key: 'oner_debut', title: 'ONER 出道纪念日', date: '08-30', official: true },
-  { key: 'wannengren_birthday', title: '万能人生日', date: '08-30', official: true },
-  { key: 'yueyue_birthday', title: '岳岳生日', date: '07-11', official: true },
-  { key: 'muziyang_birthday', title: '木子洋生日', date: '04-21', official: true },
-  { key: 'lingchao_birthday', title: '灵超生日', date: '01-09', official: true }
+// 🗓️ 站内内置日期基准库：完整日期（含年份）作为默认值与快捷选项，用户仍可自行修改并本机持久化
+const BUILTIN_DATE_BASELINES = [
+  { key: 'wannengren', title: '万能人', fullDate: '2018-08-27', monthDay: '08-27', kind: 'official' },
+  { key: 'oner_debut', title: 'ONER出道纪念日', fullDate: '2018-08-30', monthDay: '08-30', kind: 'debut' },
+  { key: 'yueyue', title: '岳岳', fullDate: '1992-07-11', monthDay: '07-11', kind: 'birthday' },
+  { key: 'muziyang', title: '木子洋', fullDate: '1994-04-21', monthDay: '04-21', kind: 'birthday' },
+  { key: 'lingchao', title: '灵超', fullDate: '2001-01-09', monthDay: '01-09', kind: 'birthday' }
 ];
+
+function getBuiltinDateBaselines() {
+  return BUILTIN_DATE_BASELINES.map(item => ({ ...item }));
+}
+
+function getBuiltinDateBaseline(keyOrTitle) {
+  const needle = String(keyOrTitle || '').trim();
+  if (!needle) return null;
+  const hit = BUILTIN_DATE_BASELINES.find(item =>
+    item.key === needle || item.title === needle
+    || item.title.replace(/生日$/, '') === needle.replace(/生日$/, '')
+  );
+  return hit ? { ...hit } : null;
+}
+
+window.getBuiltinDateBaselines = getBuiltinDateBaselines;
+window.getBuiltinDateBaseline = getBuiltinDateBaseline;
+
+// 内置纪念日由基准库派生，保证日期只维护一处
+const BUILTIN_ANNIVERSARIES = BUILTIN_DATE_BASELINES.map(item => ({
+  key: item.kind === 'birthday' ? `${item.key}_birthday` : item.key,
+  title: item.kind === 'birthday' ? `${item.title}生日` : item.title,
+  date: item.monthDay,
+  official: true
+}));
 
 const ANNIVERSARY_TARGET_OPTIONS = ['ONER', '岳岳', '木子洋', '灵超'];
 
