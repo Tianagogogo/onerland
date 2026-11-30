@@ -791,11 +791,12 @@ if (typeof window.updateAuthButtonUI !== 'function') {
 
 // ================= 图片压缩工具 =================
 // 入库图片统一：最长边 ≤640px、JPEG q=0.72、单张 ≤60KB（约 40–60KB），避免原图 Base64 撑爆数据库与出站流量。
-function compressImageToDataURL(file, maxWidth = 640, quality = 0.72, maxBytes = 60 * 1024) {
+// source 支持 File / Blob / 已经是 dataURL 的字符串（手机端预压缩后的结果可直接复用，避免二次读盘）
+function compressImageToDataURL(source, maxWidth = 640, quality = 0.72, maxBytes = 60 * 1024) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = ev => {
+    const handleDataUrl = dataUrl => {
       const img = new Image();
+      img.decoding = 'async';
       img.onload = () => {
         // 统一按「最大边长」限制（长图/竖图不再只卡宽度）
         const longEdge = Math.max(img.width, img.height);
@@ -844,10 +845,17 @@ function compressImageToDataURL(file, maxWidth = 640, quality = 0.72, maxBytes =
         resolve(out);
       };
       img.onerror = reject;
-      img.src = ev.target.result;
+      img.src = dataUrl;
     };
+    if (typeof source === 'string') {
+      if (/^data:image\//i.test(source)) handleDataUrl(source);
+      else reject(new Error('无效的图片来源'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = ev => handleDataUrl(ev.target.result);
     reader.onerror = reject;
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(source);
   });
 }
 

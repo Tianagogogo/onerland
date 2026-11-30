@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261130_2318" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261130_2328" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_2318" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261130_2328" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_2318" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261130_2328" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -761,13 +761,13 @@
     </div>
   </div>
 
-  <div id="hidden-admin-modal" onclick="if(event.target===this)this.classList.add('hidden')" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="hidden-admin-modal" onclick="handleAdminBackdropClick(event)" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="chronicle-card rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden bg-white">
       <div class="p-4 border-b border-slate-200 flex items-center justify-between">
         <h3 class="font-bold text-sm text-slate-900">🛠️ 独立管理台</h3>
         <div class="flex items-center gap-2">
           <button type="button" onclick="lockAdminPassword(true)" class="text-[11px] text-rose-600 hover:underline">🔒 锁定并清除本机口令</button>
-          <button type="button" onclick="document.getElementById('hidden-admin-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-800">✕</button>
+          <button type="button" onclick="forceCloseAdminModal()" class="text-slate-400 hover:text-slate-800">✕</button>
         </div>
       </div>
       <div class="p-4 overflow-y-auto text-xs">
@@ -786,11 +786,11 @@
         </div>
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <div class="flex items-center gap-2 flex-wrap" data-adm-sec="base">
-            <label class="cursor-pointer px-3 py-1.5 rounded-lg liquid-silver-btn font-medium">
+            <label class="cursor-pointer px-3 py-1.5 rounded-lg liquid-silver-btn font-medium" onclick="event.stopPropagation()">
               上传海报图片（可多选）
-              <input type="file" accept="image/*" multiple class="hidden" onchange="handleAdminPosterFiles(event)" />
+              <input type="file" accept="image/*" multiple class="hidden" onclick="event.stopPropagation()" onchange="handleAdminPosterFiles(event)" />
             </label>
-            <button type="button" id="adm-ocr-btn" onclick="runPosterOCRRecognition()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold">🔍 识别海报场次</button>
+            <button type="button" id="adm-ocr-btn" onclick="event.stopPropagation(); runPosterOCRRecognition()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold">🔍 识别海报场次</button>
             <button type="button" onclick="resetAdminForm()" class="px-2.5 py-1.5 rounded-lg text-slate-500 hover:text-slate-900">重置</button>
             <button type="button" class="admin-batch-toggle hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
             <button type="button" id="adm-poster-shrink-btn" onclick="compressLegacyCloudPosters()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">🗜️ 压缩云端历史大图</button>
@@ -834,16 +834,16 @@
             <input id="adm-theme" type="text" placeholder="巡演主题（选填，如 极尽声色）" oninput="syncAdminTitleFromThemeCity()" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
             <input id="adm-city" type="text" placeholder="城市（选填，如 北京）" oninput="syncAdminTitleFromThemeCity()" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
             <input id="adm-date" type="text" placeholder="演出日期 YYYY-MM-DD" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
-            <div id="adm-poster-dropzone" class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5 transition" ondragover="handleAdminPosterDragOver(event)" ondragleave="handleAdminPosterDragLeave(event)" ondrop="handleAdminPosterDrop(event)" data-adm-sec="base">
+            <div id="adm-poster-dropzone" class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5 transition" onclick="event.stopPropagation()" ondragover="handleAdminPosterDragOver(event)" ondragleave="handleAdminPosterDragLeave(event)" ondrop="handleAdminPosterDrop(event)" data-adm-sec="base">
               <div class="flex items-center justify-between">
                 <span class="font-semibold text-slate-700">🖼️ 演出海报</span>
                 <button type="button" onclick="clearAdminPoster()" class="text-[11px] text-rose-600 hover:underline">清除图片</button>
               </div>
               <div class="flex gap-2 items-center">
                 <input id="adm-poster" type="text" placeholder="海报链接或 Base64（选填）" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
-                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0">
+                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0" onclick="event.stopPropagation()">
                   📁 本地选择图片（可多选）
-                  <input type="file" accept="image/*" multiple class="hidden" onchange="handleAdminPosterFiles(event)" />
+                  <input type="file" accept="image/*" multiple class="hidden" onclick="event.stopPropagation()" onchange="handleAdminPosterFiles(event)" />
                 </label>
               </div>
               <div class="text-[10px] text-slate-400 leading-relaxed">支持一次多选或直接拖入多张海报；2 张及以上会自动逐张识别并生成可编辑预览列表。</div>
@@ -856,9 +856,9 @@
               </div>
               <div class="flex gap-2 items-center">
                 <input id="adm-seat" type="text" placeholder="座位图链接或 Base64（选填，列表不预加载）" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
-                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0">
+                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0" onclick="event.stopPropagation()">
                   📁 本地选择图片
-                  <input type="file" accept="image/*" class="hidden" onchange="handleAdminSeatFile(event)" />
+                  <input type="file" accept="image/*" class="hidden" onclick="event.stopPropagation()" onchange="handleAdminSeatFile(event)" />
                 </label>
               </div>
               <img id="adm-seat-preview" class="hidden max-h-32 rounded-lg border border-slate-300 object-contain" />
@@ -870,9 +870,9 @@
               </div>
               <div class="flex gap-2 items-center">
                 <input id="adm-original-poster" type="text" placeholder="初版海报链接或 Base64（选填）" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
-                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0">
+                <label class="cursor-pointer px-2.5 py-1.5 rounded-lg liquid-silver-btn font-semibold shrink-0" onclick="event.stopPropagation()">
                   📤 上传初版海报（选填）
-                  <input type="file" accept="image/*" class="hidden" onchange="handleAdminOriginalPosterFile(event)" />
+                  <input type="file" accept="image/*" class="hidden" onclick="event.stopPropagation()" onchange="handleAdminOriginalPosterFile(event)" />
                 </label>
               </div>
               <img id="adm-original-poster-preview" class="hidden max-h-32 rounded-lg border border-slate-300 object-contain cursor-zoom-in" title="点击放大查看高清海报" onclick="if(!this.classList.contains('hidden') && this.src) openPosterLightbox(this.src, '初版官宣海报')" />
@@ -919,9 +919,9 @@
           <div class="p-2.5 rounded-lg bg-white border border-slate-200 space-y-2" data-adm-sec="guide">
             <div class="flex items-center justify-between flex-wrap gap-2" data-adm-sec="guide">
               <span class="font-semibold text-slate-700">🗓️ 音乐节时间表图片（多图）</span>
-              <label class="cursor-pointer px-2.5 py-1 rounded-lg liquid-silver-btn font-medium">
+              <label class="cursor-pointer px-2.5 py-1 rounded-lg liquid-silver-btn font-medium" onclick="event.stopPropagation()">
                 + 上传时间表图
-                <input type="file" accept="image/*" multiple class="hidden" onchange="handleAdminScheduleFiles(event)" />
+                <input type="file" accept="image/*" multiple class="hidden" onclick="event.stopPropagation()" onchange="handleAdminScheduleFiles(event)" />
               </label>
             </div>
             <div class="flex gap-1.5">
@@ -1114,32 +1114,32 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261130_2318"></script>
-  <script src="./js/poster-local.js?v=20261130_2318"></script>
-  <script src="./js/store.js?v=20261130_2318"></script>
-  <script src="./js/weather.js?v=20261130_2318"></script>
-  <script src="./js/home-ui.js?v=20261130_2318"></script>
-  <script src="./js/shows-ui.js?v=20261130_2318"></script>
-  <script src="./js/daily-ui.js?v=20261130_2318"></script>
+  <script src="./js/config.js?v=20261130_2328"></script>
+  <script src="./js/poster-local.js?v=20261130_2328"></script>
+  <script src="./js/store.js?v=20261130_2328"></script>
+  <script src="./js/weather.js?v=20261130_2328"></script>
+  <script src="./js/home-ui.js?v=20261130_2328"></script>
+  <script src="./js/shows-ui.js?v=20261130_2328"></script>
+  <script src="./js/daily-ui.js?v=20261130_2328"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261130_2318"></script>
-  <script src="./js/oracle-ui.js?v=20261130_2318"></script>
-  <script src="./js/woodfish-ui.js?v=20261130_2318"></script>
-  <script src="./js/collection-ui.js?v=20261130_2318"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261130_2318"></script>
-  <script src="./js/parser.js?v=20261130_2318"></script>
-  <script src="./js/china-map-data.js?v=20261130_2318"></script>
-  <script src="./js/footprint-ui.js?v=20261130_2318"></script>
-  <script src="./js/admin-ui.js?v=20261130_2318"></script>
-  <script src="./js/auth-ui.js?v=20261130_2318"></script>
-  <script src="./js/travel-helper.js?v=20261130_2318"></script>
-  <script src="./js/chant-ui.js?v=20261130_2318"></script>
-  <script src="./js/brand-ui.js?v=20261130_2318"></script>
-  <script src="./js/fandom-sync.js?v=20261130_2318"></script>
-  <script src="./js/feedback-ui.js?v=20261130_2318"></script>
-  <script src="./js/assistant-ui.js?v=20261130_2318"></script>
-  <script src="./js/install-hint.js?v=20261130_2318"></script>
-  <script src="./js/onboarding-ui.js?v=20261130_2318"></script>
+  <script src="./js/almanac-ui.js?v=20261130_2328"></script>
+  <script src="./js/oracle-ui.js?v=20261130_2328"></script>
+  <script src="./js/woodfish-ui.js?v=20261130_2328"></script>
+  <script src="./js/collection-ui.js?v=20261130_2328"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261130_2328"></script>
+  <script src="./js/parser.js?v=20261130_2328"></script>
+  <script src="./js/china-map-data.js?v=20261130_2328"></script>
+  <script src="./js/footprint-ui.js?v=20261130_2328"></script>
+  <script src="./js/admin-ui.js?v=20261130_2328"></script>
+  <script src="./js/auth-ui.js?v=20261130_2328"></script>
+  <script src="./js/travel-helper.js?v=20261130_2328"></script>
+  <script src="./js/chant-ui.js?v=20261130_2328"></script>
+  <script src="./js/brand-ui.js?v=20261130_2328"></script>
+  <script src="./js/fandom-sync.js?v=20261130_2328"></script>
+  <script src="./js/feedback-ui.js?v=20261130_2328"></script>
+  <script src="./js/assistant-ui.js?v=20261130_2328"></script>
+  <script src="./js/install-hint.js?v=20261130_2328"></script>
+  <script src="./js/onboarding-ui.js?v=20261130_2328"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

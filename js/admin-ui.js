@@ -45,6 +45,12 @@ function initAdminConsoleTabs() {
       if (modal.dataset && modal.dataset.editingId) setAdminConsoleTab('shows');
       else restoreAdminConsoleTab();
     } else if (!wasHidden && hidden && modal.dataset) {
+      // 上传 / OCR 期间被任何逻辑隐藏：立即拉回来，并保持原分类标签
+      if (adminPanelLock.busy) {
+        keepAdminPanelOpen();
+        wasHidden = modal.classList.contains('hidden');
+        return;
+      }
       modal.dataset.editingId = '';
     }
     wasHidden = hidden;
@@ -150,6 +156,104 @@ function addAdminScheduleUrl() {
   renderAdminScheduleThumbs();
 }
 
+// ================= 📌 操作台锁定：上传 / OCR 期间绝不被遮罩点击、resize 或局部刷新收起 =================
+const adminPanelLock = { busy: false, formTab: 'base', consoleTab: 'shows', reason: '', reopening: false };
+// 手机端预压缩后的 1200px 版本：只用于预览与 OCR，不写入存储（入库仍走 640px / ≤60KB）
+let adminPosterOcrSource = '';
+
+function currentAdminFormTab() {
+  const panel = document.getElementById('admin-panel-shows');
+  return (panel && panel.dataset && panel.dataset.admFormTab) || 'base';
+}
+
+function beginAdminPanelLock(reason) {
+  if (!adminPanelLock.busy) {
+    adminPanelLock.formTab = currentAdminFormTab();
+    adminPanelLock.consoleTab = typeof getAdminConsoleTab === 'function' ? getAdminConsoleTab() : 'shows';
+  }
+  adminPanelLock.busy = true;
+  adminPanelLock.reason = String(reason || '');
+}
+
+function endAdminPanelLock() {
+  adminPanelLock.busy = false;
+  adminPanelLock.reason = '';
+}
+
+// 把操作台拉回「展开 + 原分类标签」状态（上传返回 / 旋转屏幕 / resize 后调用）
+function keepAdminPanelOpen() {
+  const modal = document.getElementById('hidden-admin-modal');
+  if (!modal) return;
+  if (modal.classList.contains('hidden') && !adminPanelLock.reopening) {
+    adminPanelLock.reopening = true;
+    modal.classList.remove('hidden');
+    adminPanelLock.reopening = false;
+  }
+  if (typeof setAdminConsoleTab === 'function') setAdminConsoleTab(adminPanelLock.consoleTab || 'shows', false);
+  if (typeof setAdminFormTab === 'function') setAdminFormTab(adminPanelLock.formTab || 'base');
+}
+
+// 背景遮罩点击关闭：上传 / 识别中一律忽略，避免选图返回的那一下点掉整个面板
+function handleAdminBackdropClick(event) {
+  const modal = event && event.currentTarget;
+  if (!modal || event.target !== modal) return;
+  if (adminPanelLock.busy) return;
+  modal.classList.add('hidden');
+}
+
+// 显式关闭（✕ 按钮）：用户主动点才允许，同时解除上传锁，避免被观察器拉回
+function forceCloseAdminModal() {
+  endAdminPanelLock();
+  const modal = document.getElementById('hidden-admin-modal');
+  if (modal) modal.classList.add('hidden');
+}
+window.forceCloseAdminModal = forceCloseAdminModal;
+
+function getAdminPosterOcrSource() {
+  if (adminPosterOcrSource) return adminPosterOcrSource;
+  return String((document.getElementById('adm-poster')?.value || '')).trim();
+}
+
+window.beginAdminPanelLock = beginAdminPanelLock;
+window.endAdminPanelLock = endAdminPanelLock;
+window.keepAdminPanelOpen = keepAdminPanelOpen;
+window.handleAdminBackdropClick = handleAdminBackdropClick;
+window.getAdminPosterOcrSource = getAdminPosterOcrSource;
+window.isAdminPanelBusy = () => adminPanelLock.busy;
+
+window.addEventListener('resize', () => { if (adminPanelLock.busy) keepAdminPanelOpen(); });
+window.addEventListener('orientationchange', () => {
+  if (!adminPanelLock.busy) return;
+  setTimeout(keepAdminPanelOpen, 120);
+});
+// 从系统相册返回 / 切回前台时兜底：操作台必须还在
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && adminPanelLock.busy) setTimeout(keepAdminPanelOpen, 60);
+});
+window.addEventListener('focus', () => { if (adminPanelLock.busy) setTimeout(keepAdminPanelOpen, 60); });
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// 手机端大图预压缩：离屏 Canvas 等比缩到最大边 ≤1200px、JPEG 0.85，
+// 再交给预览 / OCR，避免 iOS Safari 因原图过大触发页面静默重载（表现为面板“自己关掉”）。
+async function prepareAdminImageSource(file, maxEdge = 1200, quality = 0.85) {
+  if (!file) return '';
+  try {
+    if (typeof compressImageToDataURL === 'function') {
+      const prepared = await compressImageToDataURL(file, maxEdge, quality, Infinity);
+      if (prepared) return prepared;
+    }
+  } catch (e) { /* 压缩失败则回退原图，保证仍能上传 */ }
+  try { return await readFileAsDataUrl(file); } catch (e) { return ''; }
+}
+
 async function handleAdminSeatFile(event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -163,6 +267,7 @@ async function handleAdminSeatFile(event) {
 }
 
 function clearAdminPoster() {
+  adminPosterOcrSource = '';
   const input = document.getElementById('adm-poster');
   if (input) input.value = '';
   const prev = document.getElementById('adm-poster-preview');
@@ -201,6 +306,7 @@ let adminPosterBatchToken = 0;
 function resetAdminPosterBatchUI(hideStatus) {
   adminPosterBatchToken += 1;
   ocrBatchDrafts = [];
+  adminPosterOcrSource = '';
   const box = document.getElementById('adm-ocr-batch-box');
   const listEl = document.getElementById('adm-ocr-batch-list');
   if (box) box.classList.add('hidden');
@@ -216,24 +322,41 @@ function resetAdminPosterBatchUI(hideStatus) {
 
 async function setAdminPosterFromSingleFile(file) {
   resetAdminPosterBatchUI(true);
-  // 海报：最长边 640px、JPEG 0.72、单张 ≤60KB
-  const dataUrl = await compressImageToDataURL(file, 640, 0.72, 60 * 1024);
-  document.getElementById('adm-poster').value = dataUrl;
+  // 1) 先做手机端预压缩（最大边 1200px / JPEG 0.85）：预览与 OCR 都用这一份，防止原图过大拖垮 iOS
+  const prepared = await prepareAdminImageSource(file);
+  adminPosterOcrSource = prepared;
   const prev = document.getElementById('adm-poster-preview');
-  if (prev) {
-    prev.src = dataUrl;
+  if (prev && prepared) {
+    prev.src = prepared;
     prev.classList.remove('hidden');
   }
+  // 2) 入库仍走 640px / 0.72 / ≤60KB，控制 Supabase 行体积
+  let stored = prepared;
+  try {
+    if (prepared && typeof compressImageToDataURL === 'function') {
+      stored = await compressImageToDataURL(prepared, 640, 0.72, 60 * 1024) || prepared;
+    }
+  } catch (e) { /* 压缩失败则直接用预压缩版本 */ }
+  const input = document.getElementById('adm-poster');
+  if (input) input.value = stored || '';
 }
 
 async function processAdminPosterFiles(files) {
   const list = Array.from(files || []).filter(file => file && (!file.type || /^image\//i.test(file.type)));
   if (!list.length) return;
-  if (list.length === 1) {
-    await setAdminPosterFromSingleFile(list[0]);
-    return;
+  // 选图 / 识别全过程锁定操作台：这期间任何遮罩点击、resize、局部刷新都不允许收起面板
+  beginAdminPanelLock(list.length > 1 ? 'batch' : 'upload');
+  try {
+    if (list.length === 1) {
+      await setAdminPosterFromSingleFile(list[0]);
+    } else {
+      await startAdminPosterBatch(list);
+    }
+  } finally {
+    // 用户中途点 ✕ 主动关闭（已解锁）时不再强行拉回
+    if (adminPanelLock.busy) keepAdminPanelOpen();
+    endAdminPanelLock();
   }
-  await startAdminPosterBatch(list);
 }
 
 async function startAdminPosterBatch(files) {
@@ -244,6 +367,7 @@ async function startAdminPosterBatch(files) {
   const listEl = document.getElementById('adm-ocr-batch-list');
 
   ocrBatchDrafts = [];
+  adminPosterOcrSource = '';
   const posterInput = document.getElementById('adm-poster');
   const posterPrev = document.getElementById('adm-poster-preview');
   if (posterInput) posterInput.value = '';
@@ -268,8 +392,10 @@ async function startAdminPosterBatch(files) {
 
     let dataUrl = '';
     try {
-      dataUrl = await compressImageToDataURL(file, 640, 0.72, 60 * 1024);
-      const shows = await recognizePosterShows(dataUrl);
+      // 预压缩到 1200px 再识别：手机原图直接进 OCR 极易触发 Safari 内存重载
+      const ocrSource = await prepareAdminImageSource(file);
+      dataUrl = await compressImageToDataURL(ocrSource, 640, 0.72, 60 * 1024);
+      const shows = await recognizePosterShows(ocrSource);
       const drafts = makeOCRBatchDrafts(shows, dataUrl, sourceName)
         .filter(item => item.title && !/^场次 #\d+$/.test(item.title));
       if (!drafts.length) throw new Error('未识别到明确场次');
@@ -300,6 +426,8 @@ async function startAdminPosterBatch(files) {
 }
 
 async function handleAdminPosterFile(event) {
+  // 选图返回的这一下点击不再向上冒泡，避免误触背景遮罩把操作台关掉
+  if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
   const files = Array.from(event.target.files || []);
   try {
     await processAdminPosterFiles(files);
@@ -325,6 +453,7 @@ function handleAdminPosterDragLeave(event) {
 
 async function handleAdminPosterDrop(event) {
   event.preventDefault();
+  if (typeof event.stopPropagation === 'function') event.stopPropagation();
   event.currentTarget.classList.remove('is-drag');
   const files = Array.from(event.dataTransfer?.files || []);
   if (files.length) await processAdminPosterFiles(files);

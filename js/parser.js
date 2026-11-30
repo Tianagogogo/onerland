@@ -148,8 +148,11 @@ async function recognizePosterShows(posterUrl, onStatus) {
 }
 
 async function runPosterOCRRecognition() {
-  const posterUrl = (document.getElementById('adm-poster')?.value || '').trim();
+  const inputPoster = (document.getElementById('adm-poster')?.value || '').trim();
+  // 优先用手机端预压缩后的 1200px 版本识别；入库仍用 640px 小图
+  const posterUrl = (typeof getAdminPosterOcrSource === 'function' ? getAdminPosterOcrSource() : '') || inputPoster;
   if (!posterUrl) return alert('请先上传或填写海报图片！');
+  if (typeof beginAdminPanelLock === 'function') beginAdminPanelLock('ocr');
 
   const statusEl = document.getElementById('adm-ocr-status');
   const btn = document.getElementById('adm-ocr-btn');
@@ -174,13 +177,17 @@ async function runPosterOCRRecognition() {
     if (first.venue) document.getElementById('adm-body').value = first.venue;
     if (typeof setAdminShowCategory === 'function') setAdminShowCategory(first.category || 'tour');
 
-    renderOCRBatchList(shows, { posterUrl, sourceName: '当前海报' });
+    renderOCRBatchList(shows, { posterUrl: inputPoster || posterUrl, sourceName: '当前海报' });
     statusEl.textContent = `✅ 识别完成（共 ${shows.length} 场），请核对后保存。`;
   } catch (e) {
     statusEl.textContent = `❌ 识图失败：${e.message}`;
   } finally {
     btn.disabled = false;
     btn.textContent = '🔍 识别海报场次';
+    if (typeof isAdminPanelBusy === 'function' && isAdminPanelBusy() && typeof keepAdminPanelOpen === 'function') {
+      keepAdminPanelOpen();
+    }
+    if (typeof endAdminPanelLock === 'function') endAdminPanelLock();
   }
 }
 
