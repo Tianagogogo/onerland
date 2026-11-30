@@ -20,6 +20,7 @@
   let cache = [];
   let viewMode = 'list';
   let platformFilter = 'all';
+  let statusFilter = 'all'; // all | pending | watched
   let editingId = '';
 
   function openDb() {
@@ -244,6 +245,14 @@
       price: Number(priceEl ? priceEl.value : 0) || 0,
       thumb: pendingImage.thumb,
       full: pendingImage.full,
+      // 已观看 / 待观看：默认按关联演出日期与今天比较（演出当天视为待观看）
+      watched: (() => {
+        const keep = editingId ? (cache.find(x => String(x.id) === String(editingId)) || {}).watched : undefined;
+        if (typeof keep === 'boolean') return keep;
+        if (!option || !option.date) return false;
+        const today = (typeof getLocalTodayIso === 'function' ? getLocalTodayIso() : new Date().toISOString().slice(0, 10));
+        return String(option.date) < today;
+      })(),
       createdAt: Date.now()
     };
     try {
@@ -435,18 +444,91 @@
   }
   window.handleTicketWalletOcr = handleTicketWalletOcr;
 
+  function todayIso() {
+    try {
+      if (typeof getLocalTodayIso === 'function') return getLocalTodayIso();
+    } catch (e) { /* ignore */ }
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function defaultWatchedOf(record) {
+    if (record && typeof record.watched === 'boolean') return record.watched;
+    const date = String(record && record.showDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+    return date < todayIso();
+  }
+
+  function isWatched(record) {
+    return defaultWatchedOf(record);
+  }
+
+  function daysToShowText(record) {
+    const date = String(record && record.showDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+    const today = todayIso();
+    const diff = Math.round((new Date(`${date}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86400000);
+    if (!isFinite(diff)) return '';
+    if (diff === 0) return '今日开演';
+    return diff > 0 ? `距开演 ${diff} 天` : `已过 ${Math.abs(diff)} 天`;
+  }
+
   function filtered() {
-    return cache.filter(r => platformFilter === 'all' || String(r.platform) === platformFilter);
+    return cache.filter(r => {
+      if (platformFilter !== 'all' && String(r.platform) !== platformFilter) return false;
+      if (statusFilter === 'watched' && !isWatched(r)) return false;
+      if (statusFilter === 'pending' && isWatched(r)) return false;
+      return true;
+    });
+  }
+
+  async function toggleTicketWalletWatched(id) {
+    const record = cache.find(r => String(r.id) === String(id));
+    if (!record) return;
+    const next = !isWatched(record);
+    record.watched = next;
+    try { await putRecord(record); } catch (e) { /* 本地写失败时也先更新界面 */ }
+    await loadAll();
+    renderWallet();
+    if (next) syncWatchedToFootprint(record);
+    if (typeof showToast === 'function') showToast(next ? '✓ 已标记为已观看' : '⏳ 已改回待观看');
+  }
+  window.toggleTicketWalletWatched = toggleTicketWalletWatched;
+
+  // 标记已观看时，自动点亮对应站内演出的「✓ 足迹」
+  function syncWatchedToFootprint(record) {
+    if (!record || !record.showDate) return;
+    try {
+      const showKey = typeof buildShowKey === 'function'
+        ? buildShowKey(record.venue || '', record.showTitle || '')
+        : '';
+      const payload = {
+        showKey,
+        title: record.showTitle || '演出',
+        date: String(record.showDate || '').slice(0, 10),
+        venue: record.venue || ''
+      };
+      if (typeof findFootprintIndex === 'function' && findFootprintIndex(payload) >= 0) return;
+      if (typeof recordFootprintFromShow === 'function') {
+        recordFootprintFromShow(payload.title, payload.date, payload.venue, 'ONER');
+      }
+    } catch (e) { /* 足迹同步失败不影响票夹 */ }
   }
 
   function summaryHtml(list) {
     const total = list.length;
     const amount = list.reduce((sum, r) => sum + (Number(r.price) || 0), 0);
     const withImage = list.filter(r => r.thumb).length;
+    const pendingCount = cache.filter(r => !isWatched(r)).length;
+    const watchedCount = cache.filter(r => isWatched(r)).length;
     return `<div class="ticket-wallet-summary-main">
       <span>共 <b>${total}</b> 张票</span>
       <span>票面合计 <b>${amount ? `¥${amount.toFixed(amount % 1 === 0 ? 0 : 2)}` : '—'}</b></span>
       <span>实拍票根 <b>${withImage}</b> 张</span>
+    </div>
+    <div class="ticket-wallet-filter ticket-wallet-filter--status">
+      <button type="button" class="tw-chip ${statusFilter === 'all' ? 'is-active' : ''}" onclick="setTicketWalletStatus('all')">全部</button>
+      <button type="button" class="tw-chip ${statusFilter === 'pending' ? 'is-active' : ''}" onclick="setTicketWalletStatus('pending')">⏳ 待观看 ${pendingCount}</button>
+      <button type="button" class="tw-chip ${statusFilter === 'watched' ? 'is-active' : ''}" onclick="setTicketWalletStatus('watched')">✓ 已观看 ${watchedCount}</button>
     </div>
     <div class="ticket-wallet-filter">
       <button type="button" class="tw-chip ${platformFilter === 'all' ? 'is-active' : ''}" onclick="setTicketWalletPlatform('all')">全部</button>
@@ -467,6 +549,7 @@
             <span>📅 ${esc(r.showDate || '日期待定')}</span>
             <span>💺 ${esc(r.seat || '未填写座位')}</span>
             <span>💰 ${money(r.price)}</span>
+            <button type="button" class="tw-status-pill ${isWatched(r) ? 'is-watched' : 'is-pending'}" onclick="event.stopPropagation(); toggleTicketWalletWatched('${esc(r.id)}')" title="点击切换已观看 / 待观看">${isWatched(r) ? '✓ 已观看' : `⏳ 待观看${daysToShowText(r) ? ` · ${daysToShowText(r)}` : ''}`}</button>
           </div>
         </div>
         <div class="ticket-wallet-row-actions">
@@ -486,16 +569,21 @@
       <div class="tw-stub-date">${esc(r.showDate || '日期待定')}</div>
       <div class="tw-stub-seat">${esc(r.seat || '座位待补充')}</div>
       <div class="tw-stub-price">${money(r.price)}</div>
+      <div class="tw-stub-status ${isWatched(r) ? 'is-watched' : 'is-pending'}">${isWatched(r) ? '已观看 · USED' : `待观看${daysToShowText(r) ? ` · ${daysToShowText(r)}` : ''}`}</div>
     </div>`;
   }
 
   function wallHtml(list) {
     if (!list.length) return `<p class="ticket-wallet-empty">还没有票根，可先保存记录或上传实拍票根图。</p>`;
     return `<div class="ticket-wallet-wall">${list.map(r => `
-      <button type="button" class="tw-wall-card" onclick="openTicketWalletLightbox('${esc(r.id)}')" title="点击查看大图">
-        ${r.thumb ? `<img src="${r.thumb}" alt="票根实拍" />` : stubCoverHtml(r)}
-        <span class="tw-wall-meta">${esc(r.platform || '其他')} · ${esc(r.showDate || '')}</span>
-      </button>`).join('')}</div>`;
+      <div class="tw-wall-item">
+        <button type="button" class="tw-wall-card ${isWatched(r) ? 'is-watched' : 'is-pending'}" onclick="openTicketWalletLightbox('${esc(r.id)}')" title="点击查看大图">
+          ${r.thumb ? `<img src="${r.thumb}" alt="票根实拍" />` : stubCoverHtml(r)}
+          ${isWatched(r) ? '<span class="tw-used-stamp" aria-hidden="true">已核销<br><em>USED</em></span>' : `<span class="tw-pending-ribbon">⏳ 待观看${daysToShowText(r) ? ` · ${daysToShowText(r)}` : ''}</span>`}
+          <span class="tw-wall-meta">${esc(r.platform || '其他')} · ${esc(r.showDate || '')}</span>
+        </button>
+        <button type="button" class="tw-wall-status ${isWatched(r) ? 'is-watched' : 'is-pending'}" onclick="event.stopPropagation(); toggleTicketWalletWatched('${esc(r.id)}')" title="点击切换已观看 / 待观看">${isWatched(r) ? '✓ 已观看' : '⏳ 待观看'}</button>
+      </div>`).join('')}</div>`;
   }
 
   function renderWallet() {
@@ -514,6 +602,12 @@
     renderWallet();
   }
   window.switchTicketWalletView = switchTicketWalletView;
+
+  function setTicketWalletStatus(name) {
+    statusFilter = ['pending', 'watched'].includes(name) ? name : 'all';
+    renderWallet();
+  }
+  window.setTicketWalletStatus = setTicketWalletStatus;
 
   function setTicketWalletPlatform(name) {
     platformFilter = !name || name === 'all' ? 'all' : String(name);

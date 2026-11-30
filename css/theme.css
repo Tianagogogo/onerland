@@ -16575,3 +16575,69 @@ footer.site-footer {
   .ticket-wallet-panel { padding: 14px 12px; }
   .ticket-wallet-row-actions .tour-action-btn { padding: 2px 6px; font-size: 10px; }
 }
+
+/* ================= 🎟️ 票夹：已观看 / 待观看状态 ================= */
+.ticket-wallet-filter--status { padding-bottom: 2px; }
+.tw-status-pill {
+  padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 700;
+  border: 1px solid transparent; cursor: pointer; line-height: 1.6;
+}
+.tw-status-pill.is-watched {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #047857;
+}
+.tw-status-pill.is-pending {
+  background: rgba(245, 158, 11, 0.13);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #b45309;
+}
+.tw-stub-status {
+  margin-top: 4px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
+}
+.tw-stub-status.is-watched { color: #047857; }
+.tw-stub-status.is-pending { color: #b45309; }
+.tw-wall-item { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tw-wall-card { position: relative; }
+.tw-wall-card.is-watched > img { filter: saturate(0.82) brightness(0.96); }
+.tw-used-stamp {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%) rotate(-14deg);
+  padding: 6px 12px;
+  border: 2.4px double rgba(4, 120, 87, 0.82);
+  border-radius: 8px;
+  color: rgba(4, 120, 87, 0.88);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-align: center;
+  line-height: 1.25;
+  background: rgba(255, 255, 255, 0.16);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.tw-used-stamp em { font-style: normal; font-size: 9px; letter-spacing: 0.22em; }
+.tw-pending-ribbon {
+  position: absolute;
+  left: 8px; bottom: 30px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.92);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  pointer-events: none;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tw-wall-status {
+  align-self: flex-start;
+  padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 700;
+  border: 1px solid rgba(203, 213, 225, 0.95); background: #fff; color: #475569; cursor: pointer;
+}
+.tw-wall-status.is-watched { color: #047857; border-color: rgba(16, 185, 129, 0.45); }
+.tw-wall-status.is-pending { color: #b45309; border-color: rgba(245, 158, 11, 0.45); }
