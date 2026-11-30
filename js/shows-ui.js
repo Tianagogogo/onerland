@@ -1617,7 +1617,7 @@ function openSeriesModal(themeKey) {
     .filter(({ item, isArchive }) => !isArchive && !ended(item) && matchFn(item, false))
     .map(({ item: u }) => ({
       status: '待开演', title: u.city || u.title, date: u.show_date, cloudId: u.cloudId, venue: u.venue,
-      posterUrl: u.posterUrl, posterVersions: u.posterVersions || [], archivePosters: u.archivePosters || [],
+      posterUrl: u.posterUrl, originalPosterUrl: u.originalPosterUrl || '', posterVersions: u.posterVersions || [], archivePosters: u.archivePosters || [],
       rescheduleHistoryText: u.rescheduleHistoryText || '', artist: u.artist,
       theme: u.theme || '', city: u.city || '',
       canceled: typeof isTourCancelled === 'function' && isTourCancelled(u),
@@ -1629,7 +1629,7 @@ function openSeriesModal(themeKey) {
     .filter(({ item, isArchive }) => (isArchive || ended(item)) && matchFn(item, isArchive))
     .map(({ item: p }) => ({
       status: '已落幕', title: p.title || p.city, date: p.showDate || p.show_date, showTime: p.showTime,
-      cloudId: p.cloudId, venue: p.venue, posterUrl: p.posterUrl, posterVersions: p.posterVersions || [],
+      cloudId: p.cloudId, venue: p.venue, posterUrl: p.posterUrl, originalPosterUrl: p.originalPosterUrl || '', posterVersions: p.posterVersions || [],
       archivePosters: p.archivePosters || [], rescheduleHistoryText: p.rescheduleHistoryText || '', artist: p.artist,
       theme: p.theme || '', city: p.city || '',
       canceled: typeof isTourCancelled === 'function' && isTourCancelled(p),
@@ -1649,7 +1649,7 @@ function openSeriesModal(themeKey) {
         return `
           <div class="p-3 rounded-xl bg-white border border-slate-200 flex gap-3 text-xs">
             <div class="series-poster-box poster-square-box tour-poster-wrap shrink-0${s.canceled ? ' is-cancelled' : ''}">
-              ${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl) ? `<img src="${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl)}" alt="${safeTitle}" data-cap="${safeTitle} · 海报" ${(typeof posterAttrsFor === 'function' ? posterAttrsFor(s, s.posterUrl, stops.indexOf(s)) : posterImgAttrs(s.posterUrl, stops.indexOf(s)))} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap)" class="cursor-zoom-in" />` : `<div class="w-full h-full flex items-center justify-center text-[10px] text-slate-400">ONER</div>`}
+              ${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl) ? `<img src="${(typeof posterSrcFor === 'function' ? posterSrcFor(s, s.posterUrl) : s.posterUrl)}" alt="${safeTitle}" data-cap="${safeTitle} · 海报" data-original-poster="${attrEsc(s.originalPosterUrl || '')}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(s) : '')}" ${(typeof posterAttrsFor === 'function' ? posterAttrsFor(s, s.posterUrl, stops.indexOf(s)) : posterImgAttrs(s.posterUrl, stops.indexOf(s)))} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" />` : `<div class="w-full h-full flex items-center justify-center text-[10px] text-slate-400">ONER</div>`}
               ${s.canceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (s.rescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
             </div>
             <div class="min-w-0 flex-1 space-y-1">
