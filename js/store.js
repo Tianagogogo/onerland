@@ -93,6 +93,7 @@ function publicDataCacheRead(key, ttlMs = PUBLIC_DATA_CACHE_TTL_MS) {
     const ts = Number(entry && entry.ts);
     if (!entry || !Object.prototype.hasOwnProperty.call(entry, 'data') || !Number.isFinite(ts)) return null;
     if (Date.now() - ts > Math.max(0, Number(ttlMs) || 0)) return null;
+    if (Array.isArray(entry.data) && !entry.data.length) return null;
     return entry.data;
   } catch (e) {
     return null;
@@ -105,6 +106,7 @@ function publicDataCacheReadStale(key) {
     if (!raw) return null;
     const entry = JSON.parse(raw);
     if (!entry || !Object.prototype.hasOwnProperty.call(entry, 'data')) return null;
+    if (Array.isArray(entry.data) && !entry.data.length) return null;
     return entry.data;
   } catch (e) {
     return null;
@@ -162,6 +164,8 @@ function readOfflineTourSnapshot() {
 }
 
 function publicDataCacheWrite(key, data) {
+  // 空数组绝不入缓存：否则一次失败会把「空演出列表」固化住，后续刷新都直接命中空缓存
+  if (Array.isArray(data) && !data.length) return false;
   try {
     const payload = JSON.stringify({ ts: Date.now(), data });
     if (payload.length > PUBLIC_DATA_CACHE_MAX_CHARS) return false;
@@ -2366,7 +2370,7 @@ async function loadTourData(force) {
 
   // ===== 阶段零：10 分钟内直接使用完整快照，访客刷新 / 切页不再重复拉取 =====
   const cachedFull = publicDataCacheRead('tour:full');
-  if (Array.isArray(cachedFull)) {
+  if (Array.isArray(cachedFull) && cachedFull.length) {
     const cachedState = buildTourStateFromRows(cachedFull);
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(cachedState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(cachedState.archives, true));
@@ -2379,7 +2383,7 @@ async function loadTourData(force) {
   // ===== 阶段一：先看轻量快照，老访客几乎 0 等待 =====
   let liteOk = false;
   const cachedLite = publicDataCacheRead('tour:lite');
-  if (Array.isArray(cachedLite)) {
+  if (Array.isArray(cachedLite) && cachedLite.length) {
     const cachedState = buildTourStateFromRows(cachedLite);
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(cachedState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(cachedState.archives, true));
@@ -2425,12 +2429,13 @@ async function loadTourData(force) {
   // platform 里塞了大量 base64 海报，整表查询可达 20s+；首屏绝不等它。
   try {
     const liteRows = await fetchTicketRowsLite();
-    publicDataCacheWrite('tour:lite', liteRows);
+    if (liteRows.length) publicDataCacheWrite('tour:lite', liteRows);
     try { localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(liteRows)); } catch (e) { /* 配额满忽略 */ }
     const liteState = buildTourStateFromRows(liteRows);
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(liteState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(liteState.archives, true));
     AppState.showLoadError = '';
+    AppState.lastTourSyncAt = Date.now();
     liteOk = true;
     renderLoadedTourData();
   } catch (e) {
@@ -2454,6 +2459,7 @@ async function loadTourData(force) {
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(fullState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(fullState.archives, true));
     AppState.showLoadError = '';
+    AppState.lastTourSyncAt = Date.now();
     writeOfflineTourSnapshot(list);
   } catch (err) {
     const fallbackRows = readOfflineTourSnapshot() || publicDataCacheReadStale('tour:full');

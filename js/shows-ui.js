@@ -3270,6 +3270,13 @@ function setArchiveTypeFilter(type) {
 }
 
 // 数据加载失败时的可见提示（接口报错不能静默显示成“暂无演出”）。
+function formatClockHm(ts) {
+  const d = new Date(Number(ts) || 0);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function getShowLoadErrorText() {
   return String(AppState.showLoadError || '').replace(/[<>]/g, '').trim();
 }
@@ -3323,9 +3330,13 @@ function renderArchiveTimelineBody(box) {
     if (loadErr) {
       box.innerHTML = `<div class="text-xs text-rose-600 py-4">⚠️ 往日演出档案加载失败：${loadErr}。请点击页脚「刷新同步」重试。</div>`;
     } else if (!source.length) {
+      const syncLabel = AppState.lastTourSyncAt
+        ? `最近同步 ${formatClockHm(AppState.lastTourSyncAt)}`
+        : '尚未完成同步';
       box.innerHTML = `<div class="archive-empty-state">
-        <p class="text-sm text-slate-500">📭 还没有往日演出档案</p>
-        <p class="text-[11px] text-slate-400 mt-1">已落幕的场次会自动归入这里，稍后重新同步或稍等片刻再看看。</p>
+        <p class="text-sm text-slate-500">📭 暂无已归档的往日场次</p>
+        <p class="text-[11px] text-slate-400 mt-1">已落幕的场次会自动归入这里（${syncLabel}）。如确信有旧场次，可重新同步一次。</p>
+        <button type="button" class="tour-action-btn tour-action-btn--mini mt-2" onclick="loadTourData(true)">🔄 重新同步演出数据</button>
       </div>`;
     } else {
       box.innerHTML = `<div class="text-xs text-slate-400 py-4">暂无符合筛选条件的往日演出档案，可切换「全部年份 / 全部城市」再试。</div>`;
