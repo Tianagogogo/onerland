@@ -17207,3 +17207,76 @@ footer.site-footer {
   .archive-full-venue-bar .card-venue-quick-pair { flex-wrap: nowrap; }
   .archive-full-venue-bar .card-venue-quick-pair .tour-action-btn { flex: 1 1 0%; font-size: 10.5px; padding: 3px 4px; }
 }
+
+/* ================= 近期演出卡片：与往期一致（倒计时整行 + 座位按钮均分整行 + 海报齐平票价） ================= */
+.show-card-main > .poster-square-box,
+.archive-card-main > .poster-square-box {
+  width: 94px !important;
+  min-width: 94px !important;
+  max-width: 94px !important;
+  height: 124px !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  flex: 0 0 94px !important;
+  border-radius: 10px !important;
+  align-self: flex-start !important;
+}
+
+.archive-full-countdown,
+.archive-full-countdown > div {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box;
+  margin-top: 8px;
+}
+.archive-full-countdown .show-card-sale-status,
+.archive-full-countdown .sale-round,
+.archive-full-countdown .showtime-meta-row { width: 100% !important; max-width: 100% !important; white-space: normal !important; }
+.archive-full-countdown .sale-time,
+.archive-full-countdown .sale-plat,
+.archive-full-countdown .sale-time *,
+.archive-full-countdown .sale-plat * {
+  text-overflow: clip !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.archive-full-venue-bar,
+.archive-full-venue-bar > div,
+.archive-full-venue-bar .card-venue-actions--mobile,
+.archive-full-venue-bar .card-venue-actions--desktop,
+.archive-full-venue-bar .card-venue-quick-pair {
+  width: 100% !important;
+  max-width: 100% !important;
+  display: flex !important;
+  gap: 8px;
+  box-sizing: border-box;
+  overflow: visible !important;
+  white-space: normal !important;
+  text-overflow: clip !important;
+}
+.archive-full-venue-bar { margin-top: 6px; }
+.archive-full-venue-bar .card-venue-quick-pair { flex-wrap: nowrap !important; align-items: stretch; }
+.archive-full-venue-bar .card-venue-quick-pair .tour-action-btn,
+.archive-full-venue-bar .tour-action-btn {
+  flex: 1 1 0% !important;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+}
+
+@media (max-width: 768px) {
+  .show-card-main > .poster-square-box,
+  .archive-card-main > .poster-square-box {
+    width: 84px !important;
+    min-width: 84px !important;
+    max-width: 84px !important;
+    height: 112px !important;
+    max-height: 112px !important;
+    flex: 0 0 84px !important;
+  }
+  .archive-full-venue-bar .card-venue-quick-pair .tour-action-btn { font-size: 10.5px; padding: 3px 4px; }
+}

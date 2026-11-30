@@ -3126,8 +3126,6 @@ function renderTourCards() {
                 ${ticketMetaRowHtml}
                 ${ticketPriceInline}
                 ${ticketPriceDesktopExtra}
-                <div class="show-card-sale-status">${timePanel}</div>
-                ${ticketMobileVenueActionsHtml}
               </div>
             </div>
             ${safeBooth ? `<p class="text-[11px] text-slate-500 truncate" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
@@ -3139,6 +3137,8 @@ function renderTourCards() {
             </div>
           </div>
         </div>
+        ${timePanel ? `<div class="archive-full-countdown">${timePanel}</div>` : ''}
+        ${ticketMobileVenueActionsHtml ? `<div class="archive-full-venue-bar">${ticketMobileVenueActionsHtml}</div>` : ''}
 
         <div class="tour-actions-row pt-2 border-t border-slate-200/70">
           <button type="button" data-footer-tab="traffic" data-tour-toggle="guide-drawer-${idx}" class="tour-action-btn" aria-expanded="false">🚇 交通</button>
