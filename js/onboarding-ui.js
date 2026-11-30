@@ -87,7 +87,14 @@
         const node = wrap.firstElementChild;
         if (node) container.insertBefore(node, container.firstChild);
       });
-      container.insertBefore(dot, container.firstChild);
+      const head = container.querySelector('.fp-collapse-head');
+      if (head) {
+        dot.classList.add('is-inline');
+        const caret = head.querySelector('.fp-collapse-caret');
+        if (caret) head.insertBefore(dot, caret); else head.appendChild(dot);
+      } else {
+        container.insertBefore(dot, container.firstChild);
+      }
     }
 
     if (!force && tipSeen(featureKey)) return;
