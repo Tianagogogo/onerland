@@ -13087,3 +13087,32 @@ body.feature-modal-open { overflow: hidden; }
   .brand-filter-years::-webkit-scrollbar { display: none; }
   .brand-filter-years .brand-filter-chip { flex: 0 0 auto; font-size: 12px; }
 }
+
+/* ================= 💼 商务档案：品牌名内嵌官宣外链 ================= */
+.brand-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.brand-name-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  color: #0f172a;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color 0.16s ease, border-color 0.16s ease, text-shadow 0.16s ease;
+}
+.brand-name-link:hover,
+.brand-name-link:focus-visible {
+  color: #475569;
+  border-bottom-color: rgba(148, 163, 184, 0.85);
+  text-shadow: 0 0 8px rgba(148, 163, 184, 0.35);
+  outline: none;
+}
+.brand-name-link .link-arrow {
+  font-size: 10px;
+  color: #94a3b8;
+  line-height: 1;
+  transform: translateY(-1px);
+}
+.brand-name-link:hover .link-arrow { color: #475569; }
+.brand-card { padding-bottom: 10px; }
+.brand-card-foot { margin-top: 2px; padding-top: 6px; }

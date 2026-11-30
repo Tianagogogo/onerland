@@ -28,6 +28,7 @@ const brandState = {
   year: 'all',
   editorId: null,
   loading: false,
+  linkChecking: false,
   syncing: false,
   error: ''
 };
@@ -397,9 +398,129 @@ function brandMetaText(item) {
   return `官宣：${date} · 合作周期：${period}`;
 }
 
-function brandOfficialUrl(item) {
-  const url = String(item.officialUrl || '').trim();
+const BRAND_LINK_CHECK_KEY = 'onerland_endorse_link_checked_at';
+const BRAND_LINK_DEAD_KEY = 'onerland_endorse_dead_links';
+const BRAND_LINK_DEAD_HINTS = ['微博不存在', '该微博已被作者删除', '暂无查看权限', '微博已删除', '内容不存在', '抱歉，此页面暂时找不到', '页面不存在或已删除'];
+
+function brandRawOfficialUrl(item) {
+  const url = String(item && item.officialUrl || '').trim();
   return /^https?:\/\//i.test(url) ? url : '';
+}
+
+function brandDeadLinkSet() {
+  try {
+    const list = JSON.parse(localStorage.getItem(BRAND_LINK_DEAD_KEY) || '[]');
+    return new Set(Array.isArray(list) ? list.map(String) : []);
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function brandMarkDeadLink(url) {
+  const key = String(url || '').trim();
+  if (!key) return;
+  const set = brandDeadLinkSet();
+  if (set.has(key)) return;
+  set.add(key);
+  try { localStorage.setItem(BRAND_LINK_DEAD_KEY, JSON.stringify(Array.from(set).slice(-300))); } catch (e) { /* 忽略配额 */ }
+}
+
+function brandOfficialUrl(item) {
+  const url = brandRawOfficialUrl(item);
+  if (!url) return '';
+  return brandDeadLinkSet().has(url) ? '' : url;
+}
+
+async function brandProbeLink(url) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return { state: 'skip' };
+  try {
+    const res = await fetch(url, { method: 'GET', mode: 'cors', redirect: 'follow', cache: 'no-store', credentials: 'omit' });
+    if (!res || res.type === 'opaque') return { state: 'skip' };
+    if (res.status === 404 || res.status === 410) return { state: 'dead' };
+    if (!res.ok) return { state: 'skip' };
+    let text = '';
+    try { text = String(await res.text()).slice(0, 20000); } catch (e) { return { state: 'valid' }; }
+    if (BRAND_LINK_DEAD_HINTS.some(hint => text.includes(hint))) return { state: 'dead' };
+    return { state: 'valid' };
+  } catch (e) {
+    // 跨域被拦截 / 网络受限：一律跳过，绝不误删
+    return { state: 'skip' };
+  }
+}
+
+async function brandClearDeadLink(item) {
+  const url = brandRawOfficialUrl(item);
+  if (!item || !item.id || !url) return false;
+  if (brandIsAdmin()) {
+    try {
+      const record = normalizeBrandRecord(Object.assign({}, item, { official_url: null }));
+      const params = brandRpcParams(record);
+      params.p_id = item.id;
+      await brandAdminRpc('admin_update_brand_endorsement', params);
+      brandUpsertRemote(Object.assign({}, item, { officialUrl: '' }));
+      publicDataCacheClear('brand:list');
+      return true;
+    } catch (e) {
+      brandMarkDeadLink(url);
+      return false;
+    }
+  }
+  brandMarkDeadLink(url);
+  return false;
+}
+
+async function brandRunLinkCheck(options) {
+  const manual = Boolean(options && options.manual);
+  if (brandState.linkChecking) return { valid: 0, cleaned: 0, skipped: 0, total: 0 };
+  const targets = getBrands().filter(item => brandRawOfficialUrl(item));
+  if (!targets.length) {
+    if (manual && typeof showToast === 'function') showToast('当前没有可检测的官宣链接');
+    return { valid: 0, cleaned: 0, skipped: 0, total: 0 };
+  }
+  brandState.linkChecking = true;
+  if (manual) renderBrandPage();
+  let valid = 0;
+  let cleaned = 0;
+  let skipped = 0;
+  try {
+    for (const item of targets) {
+      const url = brandRawOfficialUrl(item);
+      const result = await brandProbeLink(url);
+      if (result.state === 'dead') {
+        await brandClearDeadLink(item);
+        cleaned += 1;
+      } else if (result.state === 'valid') {
+        valid += 1;
+      } else {
+        skipped += 1;
+      }
+    }
+  } finally {
+    brandState.linkChecking = false;
+    try { localStorage.setItem(BRAND_LINK_CHECK_KEY, String(Date.now())); } catch (e) { /* 忽略 */ }
+  }
+  if (brandState.editorId === null) renderBrandPage();
+  if (manual && typeof showToast === 'function') {
+    showToast(`🔍 链接检测完成：有效 ${valid} 条 / 已自动清理失效 ${cleaned} 条${skipped ? ` / 跨域跳过 ${skipped} 条` : ''}`);
+  }
+  return { valid, cleaned, skipped, total: targets.length };
+}
+
+function brandLinkCheckDue() {
+  try {
+    const last = Number(localStorage.getItem(BRAND_LINK_CHECK_KEY) || 0);
+    return !last || Date.now() - last > 24 * 60 * 60 * 1000;
+  } catch (e) {
+    return false;
+  }
+}
+
+function brandCheckLinksManually() {
+  if (!brandIsAdmin()) {
+    if (typeof toastError === 'function') toastError('请先解锁管理员口令后再检测链接');
+    return;
+  }
+  brandRunLinkCheck({ manual: true });
 }
 
 function brandCardHtml(item) {
@@ -412,7 +533,9 @@ function brandCardHtml(item) {
         <div class="brand-identity">
           ${brandBadgeHtml(item)}
           <div class="brand-name-wrap">
-            <h3 class="brand-name">${brandEsc(item.brand)}</h3>
+            <h3 class="brand-name">${official
+              ? `<a class="brand-name-link" href="${brandEsc(official)}" target="_blank" rel="noopener noreferrer">${brandEsc(item.brand)}<span class="link-arrow">↗</span></a>`
+              : brandEsc(item.brand)}</h3>
             <p class="brand-role">${brandEsc(item.title || '品牌合作')}</p>
           </div>
         </div>
@@ -420,14 +543,13 @@ function brandCardHtml(item) {
       </div>
       <p class="brand-meta">📅 ${brandEsc(brandMetaText(item))}</p>
       ${item.note ? `<p class="brand-note">📝 ${brandEsc(item.note)}</p>` : ''}
-      <div class="brand-card-foot">
-        ${official ? `<a class="brand-official-link" href="${brandEsc(official)}" target="_blank" rel="noopener noreferrer">🔗 官方链接 ↗</a>` : '<span class="brand-official-empty">暂无官方链接</span>'}
-        ${admin ? `<div class="brand-card-admin">
+      ${admin ? `<div class="brand-card-foot">
+        <div class="brand-card-admin">
           <button type="button" class="brand-mini-btn" onclick="openBrandEditor('${idAttr}')">✏️ 编辑</button>
           <button type="button" class="brand-mini-btn" onclick="toggleBrandStatus('${idAttr}')">🔄 ${item.isActive ? '标记已结束' : '恢复合作中'}</button>
           <button type="button" class="brand-mini-btn is-danger" onclick="deleteBrand('${idAttr}')">🗑️ 删除</button>
-        </div>` : ''}
-      </div>
+        </div>
+      </div>` : ''}
     </article>`;
 }
 
@@ -451,6 +573,7 @@ function renderBrandPage() {
         <button type="button" class="brand-submit-btn" onclick="openEndorsementSubmissionModal()">➕ 补充商务</button>
         ${brandIsAdmin() ? `<div class="brand-admin-toolbar">
           <button type="button" class="brand-add-btn" onclick="openBrandEditor()">+ 新增商务合作</button>
+          <button type="button" class="brand-add-btn" onclick="brandCheckLinksManually()" ${brandState.linkChecking ? 'disabled' : ''}>🔍 ${brandState.linkChecking ? '检测中…' : '检测链接有效性'}</button>
           ${localDraftCount ? `<button type="button" class="brand-sync-btn" onclick="syncLocalBrandsToCloud()">☁️ 将本机商务记录一键同步到云端（${localDraftCount}）</button>` : ''}
           <button type="button" class="brand-refresh-btn" onclick="loadBrands(true)">🔄 刷新云端</button>
           <span class="brand-admin-hint">🔓 管理员已解锁</span>
@@ -849,6 +972,9 @@ function openBrandModal(status) {
   // 打开弹窗必须以云端为准重新拉取；若已有请求在途则复用它，避免重复请求。
   loadBrands(!brandLoadPromise);
   if (brandIsAdmin()) loadEndorsementSubmissions(true);
+  if (brandLinkCheckDue()) {
+    window.setTimeout(() => { brandRunLinkCheck({ manual: false }); }, 1600);
+  }
   const body = modal.querySelector('#brand-modal-body');
   if (body) body.scrollTop = 0;
 }
@@ -1176,6 +1302,7 @@ window.renderBrandPage = renderBrandPage;
 window.setBrandStatusFilter = setBrandStatusFilter;
 window.setBrandCategoryFilter = setBrandCategoryFilter;
 window.setBrandYearFilter = setBrandYearFilter;
+window.brandCheckLinksManually = brandCheckLinksManually;
 window.openBrandEditor = openBrandEditor;
 window.closeBrandEditor = closeBrandEditor;
 window.submitBrandEditor = submitBrandEditor;
