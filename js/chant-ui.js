@@ -2150,6 +2150,10 @@ function chantPracticeBarHtml(song) {
         ${videoEntries.length > 1 ? `<div class="chant-video-switch" id="chant-video-switch">
           ${videoEntries.map((entry, idx) => `<button type="button" class="chant-video-switch-btn${idx === defaultVideoIndex ? ' is-active' : ''}" data-video-index="${idx}" onclick="switchChantVideo(${idx})">🎬 ${travelEsc(entry.label || chantVideoDefaultLabel(idx))}</button>`).join('')}
         </div>` : ''}
+        <div class="chant-audio-only-note" id="chant-audio-only-note" hidden>
+          <span class="chant-audio-only-text">🎧 仅听音频模式 · 可直接点下方暂停/拖进度</span>
+          <button type="button" class="chant-audio-only-expand" onclick="toggleChantPracticeAudioOnly()">展开画面 ▾</button>
+        </div>
         ${biliInfo ? `
         <div class="chant-practice-video-embed" id="chant-practice-bili-embed"${biliReady ? '' : ' hidden'}>
           <iframe id="chant-practice-bili-frame" class="chant-practice-video-frame" width="100%"
@@ -2158,7 +2162,6 @@ function chantPracticeBarHtml(song) {
             allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="eager"
             title="B站官方应援视频：${travelEsc(song.title || '')}"></iframe>
         </div>` : ''}
-        <div class="chant-audio-only-note" id="chant-audio-only-note" hidden>🎧 正在后台播放应援音频 · 点击右侧可随时展开视频画面</div>
         <div class="chant-practice-status" id="chant-practice-status">${statusText}</div>
         ${biliInfo ? `
         <details class="chant-practice-fallback" id="chant-practice-fallback">
