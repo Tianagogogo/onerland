@@ -2099,8 +2099,92 @@ function saleAnnounceSplitBlocks(raw) {
   return blocks;
 }
 
+// 官方微博「演出日期 —— 开票月日时分」成对格式：12月5日（周六）——11月16日13:14开票
+function saleAnnounceParsePaired(raw) {
+  const text = String(raw || '').replace(/\r/g, '');
+  if (!text.trim()) return null;
+  const lines = text.split('\n');
+  const baseYear = saleAnnounceBaseYear();
+  const groups = [];
+  const ensure = (label, labelText) => {
+    let group = groups.find(item => item.label === label);
+    if (!group) {
+      group = { label, labelText, rounds: {} };
+      groups.push(group);
+    }
+    return group;
+  };
+  let platforms = [];
+  let curRound = 0;
+
+  lines.forEach(line => {
+    const t = line.trim();
+    if (!t) return;
+    const platLine = t.match(/(?:购票|售票|开票|购票渠道|售票渠道)?平台\s*[:：]\s*(.+)$/);
+    if (platLine) {
+      const tokens = platLine[1]
+        .split(/[｜|、,，\/;；]+/)
+        .map(item => item.trim().replace(/^[-·\s]+/, ''))
+        .filter(item => item && !/^等$/.test(item));
+      if (tokens.length) platforms = tokens;
+      return;
+    }
+    const head = t.match(/(预售时间|预售|正式开票|首轮开票|第一轮开票|一开|首开|二开|二次开票|三开|三次开票)/);
+    if (head && /[:：]\s*$/.test(t) && !/—|——|\d{1,2}月\d{1,2}日/.test(t)) {
+      const key = head[1];
+      curRound = /三开|三次开票/.test(key) ? 3 : (/二开|二次开票/.test(key) ? 2 : (/预售/.test(key) ? 0 : 1));
+      return;
+    }
+    const pair = t.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号][^—\d]{0,8}?—{1,2}[^0-9]{0,8}(\d{1,2})\s*月\s*(\d{1,2})\s*[日号][^0-9]{0,8}(\d{1,2})\s*[:：]\s*(\d{2})/);
+    if (!pair) return;
+    const showMonth = Number(pair[1]);
+    const showDay = Number(pair[2]);
+    const saleMonth = Number(pair[3]);
+    const saleDay = Number(pair[4]);
+    const saleHour = Number(pair[5]);
+    const saleMinute = Number(pair[6]);
+    if (!(saleMonth >= 1 && saleMonth <= 12 && saleDay >= 1 && saleDay <= 31)) return;
+    const time = saleAnnounceParseTime(`${saleMonth}月${saleDay}日 ${saleHour}:${saleMinute}`, baseYear);
+    if (!time) return;
+    const label = `${String(showMonth).padStart(2, '0')}-${String(showDay).padStart(2, '0')}`;
+    const group = ensure(label, `${showMonth}月${showDay}日`);
+    if (group.rounds[curRound]) return;
+    group.rounds[curRound] = { time, status: 'upcoming', platform: platforms.join(' / ') };
+  });
+
+  // 平台行若出现在场次行之后，补回没有平台信息的轮次
+  if (platforms.length) {
+    groups.forEach(group => {
+      Object.keys(group.rounds).forEach(key => {
+        if (!group.rounds[key].platform) group.rounds[key].platform = platforms.join(' / ');
+      });
+    });
+  }
+  const valid = groups.filter(group => Object.keys(group.rounds).length);
+  return valid.length ? valid : null;
+}
+
 // 生成回填计划：单场 → 4 个槽位；两场连开 → 按时间先后依次排入槽位并标注场次
 function saleAnnounceBuildFills(raw) {
+  const paired = saleAnnounceParsePaired(raw);
+  if (paired && paired.length) {
+    const groups = paired.map((group, index) => ({ index, label: group.label, labelText: group.labelText, rounds: group.rounds }));
+    const ordered = [];
+    groups.forEach(group => {
+      [0, 1, 2, 3].forEach(slot => {
+        if (group.rounds[slot]) ordered.push({ data: group.rounds[slot], group });
+      });
+    });
+    ordered.sort((a, b) => (a.data.time < b.data.time ? -1 : (a.data.time > b.data.time ? 1 : 0)));
+    const fills = ordered.slice(0, 4).map((entry, idx) => ({
+      slot: idx,
+      roundName: SALE_ROUND_SLOT_DEFS[idx].name,
+      data: entry.data,
+      showLabel: entry.group.label,
+      groupIndex: entry.group.index
+    }));
+    return { multi: groups.length > 1, pairs: true, groups, fills };
+  }
   const blocks = saleAnnounceSplitBlocks(raw);
   const baseYear = saleAnnounceBaseYear();
   const groups = blocks.map((block, index) => ({
@@ -2181,8 +2265,12 @@ function refreshSaleAnnouncementShows() {
     return;
   }
   box.innerHTML = plan.groups.map((group, idx) => {
-    const tag = saleAnnounceShowTag(group.label, idx);
-    return `<button type="button" onclick="applySaleAnnouncement(${idx})" class="px-3 py-1 rounded-lg liquid-silver-btn font-medium">填入${tag}</button>`;
+    const presale = group.rounds[0] || group.rounds[1] || group.rounds[2] || group.rounds[3];
+    const timeHint = presale && presale.time
+      ? `（${presale.time.slice(5, 10)} ${presale.time.slice(11, 16)}）`
+      : '';
+    const name = group.labelText ? `${group.labelText}场` : `第${idx + 1}场`;
+    return `<button type="button" onclick="applySaleAnnouncement(${idx})" class="px-3 py-1 rounded-lg liquid-silver-btn font-medium">填入 ${name}${timeHint}</button>`;
   }).join('');
   box.style.display = 'flex';
 }
@@ -2193,6 +2281,17 @@ function applySaleAnnouncement(showIndex) {
   const plan = saleAnnounceBuildFills(input ? input.value : '');
   let fills = plan.fills;
 
+  if (plan.multi && plan.pairs && Number.isInteger(showIndex) && plan.groups[showIndex]) {
+    const group = plan.groups[showIndex];
+    const presale = group.rounds[0] || group.rounds[1] || group.rounds[2] || group.rounds[3];
+    fills = presale ? [{ slot: 0, data: presale }] : [];
+    const name = group.labelText ? `${group.labelText}场` : `第${showIndex + 1}场`;
+    const hitsText = presale ? `已填入 ${name}：预售 ${presale.time.replace('T', ' ')}${presale.platform ? ' · ' + presale.platform : ''}` : '';
+    if (hint) hint.textContent = hitsText || '该场未解析到开票时间';
+    if (hitsText && typeof showToast === 'function') showToast(`✅ ${hitsText}`);
+    refreshSaleAnnouncementShows();
+    return;
+  }
   if (plan.multi && Number.isInteger(showIndex) && plan.groups[showIndex]) {
     const group = plan.groups[showIndex];
     const tag = saleAnnounceShowTag(group.label, showIndex);
