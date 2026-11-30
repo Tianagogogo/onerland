@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261201_0235" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261201_0300" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_0235" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_0300" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_0235" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_0300" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -665,14 +665,14 @@
     </div>
   </div>
 
-  <div id="series-detail-modal" onclick="if(event.target===this)this.classList.add('hidden')" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="series-detail-modal" onclick="if(event.target===this)closeSeriesModal()" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="chronicle-card rounded-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden bg-white">
       <div class="p-4 border-b border-slate-200 flex items-center justify-between">
         <div>
           <h3 id="series-modal-title" class="font-bold text-base text-slate-900"></h3>
           <p id="series-modal-sub" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
-        <button type="button" onclick="document.getElementById('series-detail-modal').classList.add('hidden')" class="w-8 h-8 rounded-full liquid-silver-btn text-xs">✕</button>
+        <button type="button" onclick="closeSeriesModal()" class="w-8 h-8 rounded-full liquid-silver-btn text-xs">✕</button>
       </div>
       <div id="series-modal-body" class="p-4 overflow-y-auto no-scrollbar flex-1 bg-slate-50"></div>
     </div>
@@ -1130,32 +1130,32 @@
     </div>
   </div>
 
-  <script src="./js/config.js?v=20261201_0235"></script>
-  <script src="./js/poster-local.js?v=20261201_0235"></script>
-  <script src="./js/store.js?v=20261201_0235"></script>
-  <script src="./js/weather.js?v=20261201_0235"></script>
-  <script src="./js/home-ui.js?v=20261201_0235"></script>
-  <script src="./js/shows-ui.js?v=20261201_0235"></script>
-  <script src="./js/daily-ui.js?v=20261201_0235"></script>
+  <script src="./js/config.js?v=20261201_0300"></script>
+  <script src="./js/poster-local.js?v=20261201_0300"></script>
+  <script src="./js/store.js?v=20261201_0300"></script>
+  <script src="./js/weather.js?v=20261201_0300"></script>
+  <script src="./js/home-ui.js?v=20261201_0300"></script>
+  <script src="./js/shows-ui.js?v=20261201_0300"></script>
+  <script src="./js/daily-ui.js?v=20261201_0300"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261201_0235"></script>
-  <script src="./js/oracle-ui.js?v=20261201_0235"></script>
-  <script src="./js/woodfish-ui.js?v=20261201_0235"></script>
-  <script src="./js/collection-ui.js?v=20261201_0235"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261201_0235"></script>
-  <script src="./js/parser.js?v=20261201_0235"></script>
-  <script src="./js/china-map-data.js?v=20261201_0235"></script>
-  <script src="./js/footprint-ui.js?v=20261201_0235"></script>
-  <script src="./js/admin-ui.js?v=20261201_0235"></script>
-  <script src="./js/auth-ui.js?v=20261201_0235"></script>
-  <script src="./js/travel-helper.js?v=20261201_0235"></script>
-  <script src="./js/chant-ui.js?v=20261201_0235"></script>
-  <script src="./js/brand-ui.js?v=20261201_0235"></script>
-  <script src="./js/fandom-sync.js?v=20261201_0235"></script>
-  <script src="./js/feedback-ui.js?v=20261201_0235"></script>
-  <script src="./js/assistant-ui.js?v=20261201_0235"></script>
-  <script src="./js/install-hint.js?v=20261201_0235"></script>
-  <script src="./js/onboarding-ui.js?v=20261201_0235"></script>
+  <script src="./js/almanac-ui.js?v=20261201_0300"></script>
+  <script src="./js/oracle-ui.js?v=20261201_0300"></script>
+  <script src="./js/woodfish-ui.js?v=20261201_0300"></script>
+  <script src="./js/collection-ui.js?v=20261201_0300"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261201_0300"></script>
+  <script src="./js/parser.js?v=20261201_0300"></script>
+  <script src="./js/china-map-data.js?v=20261201_0300"></script>
+  <script src="./js/footprint-ui.js?v=20261201_0300"></script>
+  <script src="./js/admin-ui.js?v=20261201_0300"></script>
+  <script src="./js/auth-ui.js?v=20261201_0300"></script>
+  <script src="./js/travel-helper.js?v=20261201_0300"></script>
+  <script src="./js/chant-ui.js?v=20261201_0300"></script>
+  <script src="./js/brand-ui.js?v=20261201_0300"></script>
+  <script src="./js/fandom-sync.js?v=20261201_0300"></script>
+  <script src="./js/feedback-ui.js?v=20261201_0300"></script>
+  <script src="./js/assistant-ui.js?v=20261201_0300"></script>
+  <script src="./js/install-hint.js?v=20261201_0300"></script>
+  <script src="./js/onboarding-ui.js?v=20261201_0300"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

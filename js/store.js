@@ -4392,6 +4392,72 @@ function setPosterLightboxImage(src) {
   img.setAttribute('src', src);
 }
 
+// ===== 弹窗打开时锁定底层页面滚动（防滚动穿透），关闭后恢复原滚动位置 =====
+let __scrollLockY = 0;
+let __scrollLocked = false;
+
+function lockBodyScroll() {
+  if (__scrollLocked) return;
+  __scrollLockY = window.scrollY || window.pageYOffset || 0;
+  const body = document.body;
+  body.style.position = 'fixed';
+  body.style.top = `-${__scrollLockY}px`;
+  body.style.left = '0';
+  body.style.right = '0';
+  body.style.width = '100%';
+  body.style.overflow = 'hidden';
+  __scrollLocked = true;
+}
+
+function unlockBodyScroll() {
+  if (!__scrollLocked) return;
+  const body = document.body;
+  body.style.position = '';
+  body.style.top = '';
+  body.style.left = '';
+  body.style.right = '';
+  body.style.width = '';
+  body.style.overflow = '';
+  __scrollLocked = false;
+  window.scrollTo({ top: __scrollLockY, left: 0, behavior: 'auto' });
+}
+
+// 需要锁定滚动的弹窗集合：专题档案、单站详情、海报大图、外部跳转确认等
+const SCROLL_LOCK_MODAL_IDS = [
+  'series-detail-modal',
+  'series-stop-modal',
+  'poster-hd-lightbox',
+  'external-jump-modal'
+];
+
+function syncBodyScrollLock() {
+  const anyOpen = SCROLL_LOCK_MODAL_IDS.some(id => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
+  });
+  if (anyOpen) lockBodyScroll();
+  else unlockBodyScroll();
+}
+
+function watchScrollLockModals() {
+  if (typeof MutationObserver === 'undefined' || !document.body) return;
+  const observer = new MutationObserver(syncBodyScrollLock);
+  SCROLL_LOCK_MODAL_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+  syncBodyScrollLock();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', watchScrollLockModals);
+} else {
+  setTimeout(watchScrollLockModals, 0);
+}
+window.lockBodyScroll = lockBodyScroll;
+window.unlockBodyScroll = unlockBodyScroll;
+window.syncBodyScrollLock = syncBodyScrollLock;
+
 function openPosterLightbox(src, title, original, startVersion) {
   const box = document.getElementById('poster-hd-lightbox');
   const img = document.getElementById('phd-img');

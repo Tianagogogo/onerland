@@ -14925,3 +14925,26 @@ footer.site-footer {
   .shows-seg-group { width: 100%; justify-content: center; }
   .shows-seg-group .seg-btn { flex: 1 1 0; min-width: 0; height: 29px; padding: 0 6px; font-size: 11.5px; }
 }
+
+/* ===== 巡演卡天气信息：字号/行高/颜色与同区域日期、场馆完全统一 ===== */
+.timeline-card-meta .timeline-weather-badge,
+.timeline-meta-head .timeline-weather-badge,
+.archive-strip .timeline-weather-badge,
+.show-card .timeline-weather-badge {
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 1.55 !important;
+  color: #5b6777 !important;
+  letter-spacing: normal !important;
+  vertical-align: baseline;
+}
+@media (max-width: 639.98px) {
+  .timeline-card-meta .timeline-weather-badge,
+  .timeline-meta-head .timeline-weather-badge,
+  .archive-strip .timeline-weather-badge,
+  .show-card .timeline-weather-badge {
+    font-size: 12px !important;
+    line-height: 1.55 !important;
+    color: #5b6777 !important;
+  }
+}

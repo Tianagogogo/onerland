@@ -1863,6 +1863,19 @@ function openSeriesModal(themeKey) {
   document.getElementById('series-detail-modal').classList.remove('hidden');
 }
 
+// 专题档案弹窗：关闭时解除滚动锁定并恢复原位置
+function closeSeriesModal() {
+  const modal = document.getElementById('series-detail-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  modal.classList.add('hidden');
+  if (typeof window.syncBodyScrollLock === 'function') window.syncBodyScrollLock();
+}
+window.closeSeriesModal = closeSeriesModal;
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeSeriesModal();
+});
+
 function changeBuddyBiasMode(mode, event) {
   if (event && event.stopPropagation) event.stopPropagation();
   const patch = { biasType: mode };
