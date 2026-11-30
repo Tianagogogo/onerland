@@ -13582,3 +13582,31 @@ footer.site-footer {
 }
 .contributor-credits-more:hover { color: #1e293b; border-color: #94a3b8; }
 .contributor-credits-more:active { box-shadow: inset 2px 2px 4px rgba(163, 177, 198, 0.3); }
+
+/* 🗺️ 足迹点亮地图：收紧容器高度，放大主体轮廓、减少底部与两侧空白 */
+.footprint-map-frame {
+  height: 350px;
+  max-height: 350px;
+  overflow: hidden;
+  padding: 6px !important;
+}
+.footprint-map-frame .footprint-map-canvas,
+.footprint-map-canvas {
+  display: block;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: 350px;
+}
+@media (max-width: 639.98px) {
+  .footprint-map-frame {
+    height: 250px;
+    max-height: 250px;
+    padding: 4px !important;
+  }
+  .footprint-map-frame .footprint-map-canvas,
+  .footprint-map-canvas {
+    height: 100% !important;
+    max-height: 250px;
+  }
+}

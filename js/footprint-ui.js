@@ -428,8 +428,8 @@ function renderChinaProvinceMap(list) {
         <button type="button" class="footprint-map-toggle" aria-expanded="${mapOpen ? 'true' : 'false'}" onclick="event.stopPropagation();toggleFootprintMap()"><span class="footprint-map-toggle-text" style="color:${themeC1}">已点亮 ${litProvinces.length} 省 ${citySet.size} 市</span> <span class="footprint-map-caret">${mapOpen ? '▴' : '▾'}</span></button>
       </div>
       <div class="footprint-map-body ${mapOpen ? 'is-open' : ''}">
-      <div class="w-full rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 to-slate-100 p-2 flex justify-center">
-        <svg viewBox="0 0 ${map.width} ${map.height}" class="w-full max-w-xl h-auto" role="img" aria-label="中国省份足迹点亮地图与个人奔赴航线">
+      <div class="footprint-map-frame w-full rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 to-slate-100 p-2 flex justify-center">
+        <svg viewBox="0 0 ${map.width} ${map.height}" preserveAspectRatio="xMidYMid slice" class="footprint-map-canvas w-full h-full" role="img" aria-label="中国省份足迹点亮地图与个人奔赴航线">
           <defs>
             <linearGradient id="fp-province-lit" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stop-color="${themeC1}" stop-opacity="0.92" />
