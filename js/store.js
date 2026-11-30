@@ -1590,12 +1590,14 @@ function buildTourStateFromRows(list) {
 
           // 统一修正「极尽声色」巡演艺人标签为 ONER
           if (title.includes('极尽声色')) artist = 'ONER';
-          const showDate = parts[3] || (row.ticket_time || '').slice(0, 10) || '';
-          title = normalizeMirrorTour2022Title(title, showDate.slice(0, 4) || String(row.ticket_time || '').slice(0, 4));
           let meta = {};
           if (rawPlat.startsWith('ARCHIVE:')) {
             try { meta = JSON.parse(rawPlat.slice(8)); } catch (e) { meta = {}; }
           }
+          // 日期规范化：date 只留 YYYY-MM-DD，连开结束日放 endDate（兼容历史上写进 title 的范围文案）
+          const archiveDateInfo = normalizeShowDateFields(parts[3] || (row.ticket_time || '').slice(0, 10), meta.endDate || meta.end_date);
+          const showDate = archiveDateInfo.date || String(parts[3] || '').trim();
+          title = normalizeMirrorTour2022Title(title, showDate.slice(0, 4) || String(row.ticket_time || '').slice(0, 4));
           // 同一天可能有多场（如连开两天），需要保留具体开场时间用于时间线排序。
           const showTimeMatch = String(row.ticket_time || '').match(/[T ](\d{1,2}):(\d{2})/);
           const showTime = showTimeMatch
@@ -1616,6 +1618,10 @@ function buildTourStateFromRows(list) {
             artist,
             title,
             showDate,
+            date: showDate,
+            endDate: archiveDateInfo.endDate || '',
+            dateRangeText: archiveDateInfo.isRange ? archiveDateInfo.raw : '',
+            dateRangeRepair: archiveDateInfo.isRange,
             showTime,
             status: resolveRowLifecycleStatus(row, meta),
             rounds: Array.isArray(meta.rounds) ? meta.rounds : [],
@@ -1646,19 +1652,23 @@ function buildTourStateFromRows(list) {
         }
 
         const parts = rawTitle.split('|');
-        if (parts.length < 4) continue;
+        // 标题残缺（段数不足）也不能让整张卡片消失：缺的段补空，日期回落到 ticket_time
+        if (parts.length < 3) continue;
+        while (parts.length < 5) parts.push('');
         let artist = parts[0] || 'ONER';
         let city = parts[1] || '待定场次';
         const venue = parts[2] || '场馆待定';
         const showDateRaw = parts[3] || '';
-        const showDate = getShowDateRange(showDateRaw).startDate || showDateRaw || (row.ticket_time || '').slice(0, 10);
-        city = normalizeMirrorTour2022Title(city, showDate.slice(0, 4) || String(row.ticket_time || '').slice(0, 4));
-        const showDateFull = showDateRaw || showDate;
-        const slotFromTitle = parts[4] || '';
 
         let meta = {};
         const platformText = rawPlat.startsWith('META:') ? rawPlat.slice(5) : rawPlat;
         try { meta = JSON.parse(platformText); } catch (e) { meta = {}; }
+
+        // 日期规范化：date 只留 YYYY-MM-DD，连开结束日放 endDate
+        const ticketDateInfo = normalizeShowDateFields(showDateRaw, meta.endDate || meta.end_date);
+        const showDate = ticketDateInfo.date || String(showDateRaw || '').trim() || (row.ticket_time || '').slice(0, 10);
+        city = normalizeMirrorTour2022Title(city, showDate.slice(0, 4) || String(row.ticket_time || '').slice(0, 4));
+        const slotFromTitle = parts[4] || '';
 
         const rounds = Array.isArray(meta.rounds) ? meta.rounds : [];
         if (String(city).includes('极尽声色')) artist = 'ONER';
@@ -1672,7 +1682,11 @@ function buildTourStateFromRows(list) {
           artist,
           city,
           venue,
-          show_date: showDateFull,
+          show_date: showDate,
+          date: showDate,
+          endDate: ticketDateInfo.endDate || '',
+          dateRangeText: ticketDateInfo.isRange ? ticketDateInfo.raw : '',
+          dateRangeRepair: ticketDateInfo.isRange,
           status: resolveRowLifecycleStatus(row, meta),
           subType: metaCategory,
           category: metaCategory,
@@ -2306,6 +2320,18 @@ function applyAdminShowRowPatch(id, patch) {
         else item.show_date = String(patch.ticket_time).replace('T', ' ').slice(0, 16) || item.show_date;
       }
     }
+    // 日期字段统一规范化：date / show_date 只留 YYYY-MM-DD，连开结束日写 endDate
+    if (patch.endDate) item.endDate = String(patch.endDate).slice(0, 10);
+    const rawDate = isArchive ? item.showDate : item.show_date;
+    if (rawDate) {
+      const dateInfo = normalizeShowDateFields(rawDate, item.endDate);
+      if (dateInfo.date) {
+        if (isArchive) item.showDate = dateInfo.date;
+        else item.show_date = dateInfo.date;
+        item.date = dateInfo.date;
+      }
+      if (dateInfo.endDate) item.endDate = dateInfo.endDate;
+    }
     if (patch.status != null && typeof normalizeShowLifecycleStatus === 'function') {
       item.status = normalizeShowLifecycleStatus(patch.status);
     }
@@ -2320,6 +2346,8 @@ function applyAdminShowRowPatch(id, patch) {
         if (Object.prototype.hasOwnProperty.call(item, 'seriesKey')) item.seriesKey = item.theme;
       }
       if (Array.isArray(meta.rounds)) item.rounds = meta.rounds;
+      const metaEnd = String(meta.endDate || meta.end_date || '').slice(0, 10);
+      if (metaEnd) item.endDate = metaEnd;
       if (typeof pickPosterUrl === 'function') item.posterUrl = pickPosterUrl(meta, { title: patch.title || '', platform: raw });
       item.originalPosterUrl = meta.original_poster_url || meta.originalPosterUrl || '';
       item.rescheduleNote = meta.reschedule_note || meta.rescheduleNote || '';
@@ -2446,6 +2474,12 @@ function renderLoadedTourData() {
   if (typeof window.reconcileAnniversaryCategoryMisclassifications === 'function') {
     setTimeout(() => {
       try { window.reconcileAnniversaryCategoryMisclassifications(); } catch (e) { /* 校准失败不影响渲染 */ }
+    }, 0);
+  }
+  // 数据加载后校准日期：把 title 里的「2026-12-05 ~ 2026-12-06」拆成 date + endDate 并写回云端
+  if (typeof window.reconcileInvalidShowDateRecords === 'function') {
+    setTimeout(() => {
+      try { window.reconcileInvalidShowDateRecords(); } catch (e) { /* 校准失败不影响渲染 */ }
     }, 0);
   }
 }
@@ -3332,6 +3366,24 @@ function getShowDateRange(raw) {
   return { startDate, endDate };
 }
 
+// 日期字段规范化：单日 date 必须是 YYYY-MM-DD，连开结束日单独放 endDate，
+// 绝不把「2026-12-05 ~ 2026-12-06」这类范围字符串塞进 date（否则 new Date 变 Invalid Date 无法归类）
+function normalizeShowDateFields(raw, extraEnd) {
+  const text = String(raw == null ? '' : raw).trim();
+  const range = getShowDateRange(text);
+  const isoHead = /^(\d{4}-\d{2}-\d{2})/.exec(text);
+  const date = range.startDate || (isoHead ? isoHead[1] : '');
+  let endDate = range.endDate || '';
+  const extra = String(extraEnd == null ? '' : extraEnd).trim();
+  if (extra) {
+    const extraRange = getShowDateRange(extra);
+    const extraIso = extraRange.startDate || (/^\d{4}-\d{2}-\d{2}$/.test(extra) ? extra : '');
+    if (extraIso && (!endDate || extraIso > endDate)) endDate = extraIso;
+  }
+  if (endDate && date && endDate <= date) endDate = '';
+  return { date, endDate, isRange: Boolean(endDate && date), raw: text };
+}
+
 // 残缺日期兜底：只填了年月（2025-08）或只填了年份（2025）时，按整月 / 整年给出区间。
 // 仅用于「是否已落幕 / 归档」判定，不影响卡片上的日期文案（文案仍展示原始输入）。
 function getShowPartialDateRange(raw) {
@@ -3407,10 +3459,21 @@ function getShowRoundDateList(show) {
 }
 
 function getShowRangeInfo(show) {
-  const raw = String((show && (show.end_date || show.endDate || show.show_date || show.showDate || show.date)) || '').trim();
-  const base = typeof getShowDateRange === 'function' ? getShowDateRange(raw) : { startDate: '', endDate: '' };
+  if (!show || typeof show !== 'object') {
+    const only = typeof getShowDateRange === 'function' ? getShowDateRange(String(show || '')) : { startDate: '', endDate: '' };
+    return { startDate: only.startDate || '', endDate: only.endDate || only.startDate || '' };
+  }
+  // 起始日取 date / show_date，结束日单独取 endDate：绝不能把 endDate 当成起始日
+  const startRaw = String(show.date || show.show_date || show.showDate || show.start_date || show.startDate || '').trim();
+  const endRaw = String(show.endDate || show.end_date || '').trim();
+  const base = typeof getShowDateRange === 'function' ? getShowDateRange(startRaw) : { startDate: '', endDate: '' };
   let startDate = base.startDate || '';
-  let endDate = base.endDate || startDate;
+  let endDate = base.endDate || '';
+  if (endRaw) {
+    const endParsed = typeof getShowDateRange === 'function' ? getShowDateRange(endRaw) : { startDate: '', endDate: '' };
+    const endIso = endParsed.endDate || endParsed.startDate || '';
+    if (endIso && (!endDate || endIso > endDate)) endDate = endIso;
+  }
   getShowRoundDateList(show).forEach(dateText => {
     if (!startDate || dateText < startDate) startDate = dateText;
     if (!endDate || dateText > endDate) endDate = dateText;

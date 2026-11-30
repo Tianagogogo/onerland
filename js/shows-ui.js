@@ -2889,8 +2889,13 @@ function renderTourCards() {
         sortKey: !isNaN(state.showTs) ? state.showTs : Infinity
       };
     })
-    .filter(item => item.showState.status !== SHOW_STATUS.ENDED)
-    .filter(item => !(typeof isShowEnded === 'function' && isShowEnded(item)))
+    // 兜底：日期异常 / 为空的记录即使被判为落幕，也留在近期列表里，避免整张卡片凭空消失
+    .filter(item => {
+      if (item.showState.status !== SHOW_STATUS.ENDED) return true;
+      if (typeof isShowEnded === 'function' && !isShowEnded(item)) return true;
+      const range = typeof getShowRangeInfo === 'function' ? getShowRangeInfo(item) : { startDate: '' };
+      return !range || !range.startDate;
+    })
     .sort((a, b) => {
       // 待开票优先（有抢票紧迫感），其次按演出时间由近到远
       const aSale = a.showState.status === SHOW_STATUS.UPCOMING_SALE ? 0 : 1;
