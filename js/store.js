@@ -2335,14 +2335,19 @@ function ensureArchiveFallbackFromTickets() {
 }
 
 function renderLoadedTourData() {
-  ensureArchiveFallbackFromTickets();
-  if (typeof renderThemeQuickBar === 'function') renderThemeQuickBar();
-  if (typeof renderTourCards === 'function') renderTourCards();
-  if (typeof updateArchiveYearOptions === 'function') updateArchiveYearOptions();
-  if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
-  if (typeof renderUpcomingMiniTimeline === 'function') renderUpcomingMiniTimeline();
-  if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
-  if (typeof renderAdminTodoQueue === 'function') renderAdminTodoQueue();
+  try { ensureArchiveFallbackFromTickets(); } catch (e) { console.warn('archive fallback failed:', e); }
+  // 各渲染器互相隔离：任一区块出错都不能连累其它区块（尤其不能拖垮往日档案）
+  const run = (name, fn) => {
+    if (typeof fn !== 'function') return;
+    try { fn(); } catch (e) { console.warn(`render step failed: ${name}`, e); }
+  };
+  run('themeQuickBar', typeof renderThemeQuickBar === 'function' ? renderThemeQuickBar : null);
+  run('tourCards', typeof renderTourCards === 'function' ? renderTourCards : null);
+  run('archiveYearOptions', typeof updateArchiveYearOptions === 'function' ? updateArchiveYearOptions : null);
+  run('archiveTimeline', typeof renderArchiveTimeline === 'function' ? renderArchiveTimeline : null);
+  run('upcomingMiniTimeline', typeof renderUpcomingMiniTimeline === 'function' ? renderUpcomingMiniTimeline : null);
+  run('homeDashboard', typeof renderHomeDashboard === 'function' ? renderHomeDashboard : null);
+  run('adminTodoQueue', typeof renderAdminTodoQueue === 'function' ? renderAdminTodoQueue : null);
 }
 
 async function loadTourData(force) {

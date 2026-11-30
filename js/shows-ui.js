@@ -2761,6 +2761,8 @@ function renderTourCards() {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
     const displayTicketTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.city) : item.city;
     const safeCity = String(displayTicketTitle || '').replace(/['"<>]/g, '');
+    // 提前声明，供下方「视野 live」按钮使用（原先在函数体中后段才声明，模板求值时触发 TDZ 报错，整页渲染中断）
+    const safeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '');
     const cleanVenue = (item.venue || '').replace(/·/g, ' ').trim();
     const shiyeLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(cleanVenue || safeCity)}`;
     const slotPopoverId = `tour-slot-pop-${item.cloudId || idx}`;
@@ -2833,7 +2835,6 @@ function renderTourCards() {
                 : '';
 
     // 多轮开票：永久展示预售 / 一开 / 二开 / 三开全量状态，当前最近未开始轮次高亮倒计时
-    const safeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '');
     const allSaleRounds = Array.isArray(st.allRounds) ? st.allRounds : [];
     const saleRoundRowsHtml = allSaleRounds.map(r => {
       const view = getSaleRoundView(r, st.nextRound, now);
@@ -3334,8 +3335,8 @@ function renderArchiveTimelineBody(box) {
         ? `最近同步 ${formatClockHm(AppState.lastTourSyncAt)}`
         : '尚未完成同步';
       box.innerHTML = `<div class="archive-empty-state">
-        <p class="text-sm text-slate-500">📭 暂无已归档的往日场次</p>
-        <p class="text-[11px] text-slate-400 mt-1">已落幕的场次会自动归入这里（${syncLabel}）。如确信有旧场次，可重新同步一次。</p>
+        <p class="text-sm text-slate-500">📭 暂无已落幕的往日场次</p>
+        <p class="text-[11px] text-slate-400 mt-1">已落幕的场次会自动归入这里（${syncLabel}）。若确信有旧场次，多为数据尚未同步，可点下方重新同步。</p>
         <button type="button" class="tour-action-btn tour-action-btn--mini mt-2" onclick="loadTourData(true)">🔄 重新同步演出数据</button>
       </div>`;
     } else {
