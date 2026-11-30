@@ -584,6 +584,37 @@
     }
   }
 
+  // 🔗 复制当前 Tab 的直达链接（卡册 / 账本）
+  function copyCollectionDirectLink() {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const tab = state.activeTab === 'ledger' ? 'ledger' : 'binder';
+    const url = `${base}?open=${tab}`;
+    const tip = '已复制直达链接，用浏览器打开后点「添加到主屏幕」即可放桌面';
+    const done = () => { if (typeof showToast === 'function') showToast(`🔗 ${tip}`); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(() => fallback());
+      } else {
+        fallback();
+      }
+    } catch (e) { fallback(); }
+    function fallback() {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        done();
+      } catch (err) {
+        if (typeof toastError === 'function') toastError(`复制失败，请手动打开：${url}`);
+      }
+    }
+  }
+
   function openLedgerForm() {
     const panel = $('ledger-form');
     if (!panel) return;
@@ -1508,5 +1539,6 @@
   window.generateCollectionCanvas = generateCollectionCanvas;
   window.copyCollectionText = copyCollectionText;
   window.switchCollectionTab = switchCollectionTab;
+  window.copyCollectionDirectLink = copyCollectionDirectLink;
   window.submitLedgerEntry = submitLedgerEntry;
 })();
