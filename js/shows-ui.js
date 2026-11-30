@@ -3536,7 +3536,8 @@ function renderArchiveTimelineBody(box) {
     const footprintChipHtml = `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${item.showDate}', '${item.venue}', '${item.artist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
     const archiveShowtimePillHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `archive-showtime-${idx}`, title: safeTitle });
     const archiveCanEdit = canEditContent();
-    const archiveEditTopHtml = archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn card-head-edit--desktop">✏️ 编辑</button>` : '';
+    // 编辑按钮固定在卡片第一行最右侧（与艺人标签 / + 足迹 同行左右两端对齐，电脑与手机端一致）
+    const archiveEditTopHtml = archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn archive-head-edit">✏️ 编辑</button>` : '';
     const archiveMetaRowHtml = archiveShowtimePillHtml ? `<div class="showtime-meta-row">${archiveShowtimePillHtml}</div>` : '';
     // 多轮开票明细：保留真实轮次名（两场连开同为预售时都显示「预售」+场次标签）
     const archiveRoundsRaw = Array.isArray(item.rounds) ? item.rounds.filter(Boolean) : [];
@@ -3589,8 +3590,7 @@ function renderArchiveTimelineBody(box) {
       hasSeries,
       !isCanceled,
       true,
-      true,
-      archiveCanEdit
+      true
     ].filter(Boolean).length;
     const archiveActionsClass = archiveActionCount === 4 ? ' is-four-actions' : '';
     const archivePrice = String(item.prices || item.price || '').trim();
@@ -3614,10 +3614,12 @@ function renderArchiveTimelineBody(box) {
             </div>
             <div class="min-w-0 flex-1 space-y-1 archive-strip-body">
               <div class="archive-title-row">
-                ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('archive', item.cloudId) : '')}
-                <span class="archive-artist-badge text-[10px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
-                ${archiveTopTagsHtml}
-                <div class="card-head-right">${archiveEditTopHtml}</div>
+                <div class="archive-head-left">
+                  ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('archive', item.cloudId) : '')}
+                  <span class="archive-artist-badge text-[10px] px-2 py-0.5 rounded text-white font-semibold shrink-0" style="background:${badge}">${item.artist}</span>
+                  ${archiveTopTagsHtml}
+                </div>
+                ${archiveEditTopHtml ? `<div class="card-head-right archive-head-edit-wrap">${archiveEditTopHtml}</div>` : ''}
               </div>
               <span class="archive-strip-title title-clickable font-bold text-sm text-slate-900 leading-snug" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${attrEsc(safeTitle)}" data-info-venue="${attrEsc(item.venue)}" data-info-price="${attrEsc(archivePrice)}" data-info-date="${attrEsc(`${item.showDate || ''}${item.showTime ? ` ${item.showTime}` : ''}`)}" data-info-slot="${attrEsc(item.slot)}" data-info-sale="${attrEsc(item.saleInfo || item.sale_note || '')}" data-info-cloud-id="${attrEsc(item.cloudId)}">${safeTitle}<span class="title-chevron" aria-hidden="true">›</span></span>
               ${safeBooth ? `<p class="archive-booth-row text-[10px] text-slate-500" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
@@ -3645,7 +3647,6 @@ function renderArchiveTimelineBody(box) {
             ${isCanceled ? '' : `<button type="button" class="tour-action-btn tour-action-btn--mini" data-travel-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>`}
             <button type="button" class="tour-action-btn tour-action-btn--mini" data-checkin-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>
             <button type="button" data-tour-toggle="vexp-arc-drawer-${idx}" class="tour-action-btn tour-action-btn--mini">📊 场馆体验<span class="hidden sm:inline text-[10px] opacity-70 ml-1">${venueStats.total}${venueStats.unlocked ? '' : '/5'}</span></button>
-            ${archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn archive-edit-mobile">✏️ 编辑</button>` : ''}
           </div>
         </div>
 

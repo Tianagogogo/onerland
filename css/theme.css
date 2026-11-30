@@ -15187,3 +15187,84 @@ footer.site-footer {
   border: 1px solid rgba(148, 163, 184, 0.3);
 }
 .sale-rounds-toggle:hover { color: #334155; background: #ffffff; }
+
+/* ================= 🏛️ 往期演出卡片顶行：艺人标签 + 足迹 居左，✏️ 编辑 居右，两端对齐且永不换行 ================= */
+.archive-strip .archive-title-row {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  row-gap: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+/* 左侧标签组：艺人徽章 + 状态 / 想去 / 足迹胶囊，内部也不换行 */
+.archive-strip .archive-title-row > .archive-head-left {
+  display: flex !important;
+  flex: 0 1 auto !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden;
+}
+.archive-strip .archive-title-row > .archive-head-left > * {
+  flex: 0 0 auto !important;
+}
+.archive-strip .archive-title-row > .archive-head-left .tour-top-tags {
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  min-width: 0;
+  overflow: hidden;
+}
+/* 右侧编辑按钮容器：始终贴齐卡片右边缘，消除中间悬空与右侧留白 */
+.archive-strip .archive-title-row > .archive-head-edit-wrap {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  margin-left: auto !important;
+  margin-right: 0 !important;
+}
+.archive-strip .archive-title-row > .archive-head-edit-wrap > .archive-head-edit {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 8px !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+@media (max-width: 768px) {
+  .archive-strip .archive-title-row {
+    gap: 4px !important;
+    margin-bottom: 4px !important;
+  }
+  .archive-strip .archive-title-row > .archive-head-left {
+    gap: 4px !important;
+  }
+  .archive-strip .archive-title-row > .archive-head-edit-wrap > .archive-head-edit {
+    height: 20px !important;
+    min-height: 20px !important;
+    max-height: 20px !important;
+    padding: 0 6px !important;
+    font-size: 10px !important;
+    opacity: 0.82;
+  }
+}
