@@ -15,6 +15,8 @@
   const state = {
     tab: 'week',
     key: '',
+    preview: false,
+    previewYear: new Date().getFullYear(),
     hideAmounts: (() => { try { return localStorage.getItem(PRIVACY_KEY) === '1'; } catch (e) { return false; } })(),
     reminderShown: false
   };
@@ -117,6 +119,23 @@
     return list;
   }
 
+  // 立即预览：用「进行中」的当期（上周日 20:00 前则用刚过去的上一周），年度可选年份
+  function previewPeriod(type) {
+    const now = new Date();
+    if (type === 'week') {
+      const w = isoWeekParts(now);
+      const cutoff = new Date(w.sunday.getFullYear(), w.sunday.getMonth(), w.sunday.getDate(), 20, 0, 0);
+      return periodFor('week', now.getTime() >= cutoff.getTime() ? now : addDays(w.monday, -1));
+    }
+    if (type === 'month') return periodFor('month', now);
+    const year = Number(state.previewYear) || now.getFullYear();
+    return periodFor('year', new Date(year, 6, 1));
+  }
+
+  function currentPeriods(type, count) {
+    return state.preview ? [previewPeriod(type)] : recentPeriods(type, count);
+  }
+
   // ================= 数据聚合 =================
   function collectStats(period) {
     const footprints = Array.isArray(AppState.footprints) ? AppState.footprints : [];
@@ -178,15 +197,77 @@
     return `${scope}${cityText}，看了 ${stats.visits} 场演出，收下 ${stats.cardCount} 张小卡。愿下一程仍有灯海与回应。`;
   }
   function money(value) { return `¥${Number(value || 0).toLocaleString('zh-CN')}`; }
+
+  function safeHex(value, fallback) {
+    const hex = String(value || '').trim();
+    return /^#[0-9a-f]{6}$/i.test(hex) ? hex : fallback;
+  }
+  function memberColor(name) {
+    const fallback = (typeof ARTIST_COLORS !== 'undefined' && ARTIST_COLORS.ONER && ARTIST_COLORS.ONER.hex)
+      ? ARTIST_COLORS.ONER.hex : '#DD0514';
+    try {
+      if (typeof getMemberHex === 'function') return safeHex(getMemberHex(name), fallback);
+      if (typeof ARTIST_COLORS !== 'undefined' && ARTIST_COLORS[name] && ARTIST_COLORS[name].hex) {
+        return safeHex(ARTIST_COLORS[name].hex, fallback);
+      }
+    } catch (e) { /* ignore */ }
+    return fallback;
+  }
+  // 常规周期：跟随本地粉籍配色（getFanThemeHexes 已按 group / 唯粉 / CP 计算），默认团红
   function fanColor() {
     try {
-      if (typeof getMemberHex === 'function') {
-        const hex = getMemberHex('ONER');
-        if (/^#[0-9a-f]{3,8}$/i.test(String(hex || ''))) return hex;
+      if (typeof getFanThemeHexes === 'function') {
+        const hexes = getFanThemeHexes();
+        if (Array.isArray(hexes) && hexes.length) return safeHex(hexes[0], memberColor('ONER'));
       }
-      if (typeof ARTIST_COLORS !== 'undefined' && ARTIST_COLORS.ONER && ARTIST_COLORS.ONER.hex) return ARTIST_COLORS.ONER.hex;
     } catch (e) { /* ignore */ }
-    return '#DD0514';
+    return memberColor('ONER');
+  }
+
+  // 纪念日命中：读取项目内置日期基准库（绝不在这里硬编日期 / 颜色）
+  function builtinBaselines() {
+    try {
+      if (typeof window.getBuiltinDateBaselines === 'function') return window.getBuiltinDateBaselines() || [];
+    } catch (e) { /* ignore */ }
+    return [];
+  }
+  function postcardTheme(period) {
+    const base = fanColor();
+    const startYear = Number(String(period.start || '').slice(0, 4));
+    const endYear = Number(String(period.end || '').slice(0, 4));
+    const hits = [];
+    (builtinBaselines() || []).forEach(item => {
+      if (!item || !/^\d{2}-\d{2}$/.test(String(item.monthDay || ''))) return;
+      for (let year = startYear; year <= endYear; year += 1) {
+        const date = `${year}-${item.monthDay}`;
+        if (!inRange(date, period)) continue;
+        const isBirthday = item.kind === 'birthday';
+        hits.push({
+          key: item.key,
+          title: String(item.title || ''),
+          kind: String(item.kind || ''),
+          isBirthday,
+          label: isBirthday ? `${item.title}生日` : String(item.title || '纪念日'),
+          date,
+          color: isBirthday ? memberColor(item.title) : memberColor('ONER')
+        });
+        break;
+      }
+    });
+    // 多个命中（尤其年报覆盖全年）时，优先选本地粉籍对应的成员生日，其次是组合出道纪念，最后取第一个
+    let hit = hits[0] || null;
+    if (hits.length > 1) {
+      let members = [];
+      try { if (typeof getFanPrefState === 'function') members = getFanPrefState().biasMembers || []; } catch (e) { /* ignore */ }
+      hit = hits.find(item => item.isBirthday && members.includes(item.title))
+        || hits.find(item => item.kind === 'debut')
+        || hit;
+    }
+    return {
+      color: hit ? hit.color : base,
+      anniversary: hit,
+      stamp: hit ? `${period.stamp || period.key} · ${hit.label}` : (period.stamp || period.key)
+    };
   }
 
   // ================= 派件与未读 =================
@@ -247,13 +328,17 @@
   }
 
   function cardHtml(period, stats) {
-    const color = fanColor();
+    const theme = postcardTheme(period);
     const dist = stats.distribution || {};
-    return `<div class="postcard-paper" style="--postcard-accent:${esc(color)}">
+    const anniversaryHtml = theme.anniversary
+      ? `<div class="postcard-anniversary-stamp">🎉 ${esc(theme.anniversary.label)}限定邮戳 · ${esc(theme.anniversary.date)}</div>`
+      : '';
+    return `<div class="postcard-paper${theme.anniversary ? ' is-anniversary' : ''}" style="--postcard-accent:${esc(theme.color)}">
       <div class="postcard-paper-top">
-        <div class="postcard-postmark"><strong>ONERLAND POST</strong><span>${esc(period.stamp || period.key)}</span></div>
-        <div class="postcard-wax" title="粉籍应援色火漆">✦</div>
+        <div class="postcard-postmark"><strong>ONERLAND POST</strong><span>${esc(theme.stamp)}</span></div>
+        <div class="postcard-wax" title="${theme.anniversary ? esc(theme.anniversary.label) : '粉籍应援色火漆'}">✦</div>
       </div>
+      ${anniversaryHtml}
       <div class="postcard-heading">${esc(titleFor(stats, period.type))}</div>
       <div class="postcard-period">${esc(period.label)} · ${esc(period.start)} — ${esc(period.end)}</div>
       <p class="postcard-message">${esc(messageFor(stats, period.type))}</p>
@@ -266,16 +351,17 @@
   function renderMailbox() {
     const body = BODY();
     if (!body) return;
-    const periods = recentPeriods(state.tab, 12);
+    const periods = currentPeriods(state.tab, 12);
     const all = receipts();
     const tabs = [['week', '🗓️ 周报'], ['month', '📅 月报'], ['year', '🎆 年报']];
     const list = periods.map(period => {
       const stats = collectStats(period);
       const receipt = all[period.key];
       const unread = receipt && receipt.deliveredAt && !receipt.remindedAt;
-      return `<button type="button" class="postcard-list-item${state.key === period.key ? ' is-active' : ''}" onclick="openPostcardPeriod('${esc(period.type)}','${esc(period.key)}')">
+      const theme = postcardTheme(period);
+      return `<button type="button" class="postcard-list-item${state.key === period.key ? ' is-active' : ''}" style="--postcard-accent:${esc(theme.color)}" onclick="openPostcardPeriod('${esc(period.type)}','${esc(period.key)}')">
         <span class="postcard-list-stamp">${esc(period.stamp || period.key)}</span>
-        <span class="postcard-list-label">${esc(period.label)}${unread ? ' <i class="postcard-mini-dot"></i>' : ''}</span>
+        <span class="postcard-list-label">${esc(period.label)}${theme.anniversary ? ' 🎉' : ''}${unread ? ' <i class="postcard-mini-dot"></i>' : ''}</span>
         <span class="postcard-list-meta">${stats.visits} 场 · ${stats.cities.length} 城</span>
       </button>`;
     }).join('');
@@ -290,7 +376,16 @@
     } else {
       detail = '<div class="postcard-empty">点击左侧邮戳，拆开这一期的明信片 ✉️</div>';
     }
-    body.innerHTML = `<div class="postcard-tabs">${tabs.map(([key, label]) => `<button type="button" class="postcard-tab${state.tab === key ? ' is-active' : ''}" onclick="setPostcardTab('${key}')">${label}</button>`).join('')}</div>
+    const nowYear = new Date().getFullYear();
+    const yearOptions = [nowYear, nowYear - 1, nowYear - 2, nowYear - 3, nowYear - 4]
+      .filter((value, idx, arr) => arr.indexOf(value) === idx)
+      .map(value => `<option value="${value}"${Number(state.previewYear) === value ? ' selected' : ''}>${value} 年</option>`).join('');
+    const previewBar = `<div class="postcard-preview-bar">
+      <button type="button" class="postcard-preview-btn${state.preview ? ' is-active' : ''}" onclick="togglePostcardPreview()">${state.preview ? '✅ 预览中 · 点此退出' : '👁️ 立即预览当期明信片'}</button>
+      ${state.preview && state.tab === 'year' ? `<label class="postcard-year-pick">年份 <select id="postcard-preview-year" onchange="setPostcardPreviewYear(this.value)">${yearOptions}</select></label>` : ''}
+      ${state.preview ? `<span class="postcard-preview-hint">实时预览 · 可直接导出长图，不影响已派件记录</span>` : ''}
+    </div>`;
+    body.innerHTML = `${previewBar}<div class="postcard-tabs">${tabs.map(([key, label]) => `<button type="button" class="postcard-tab${state.tab === key ? ' is-active' : ''}" onclick="setPostcardTab('${key}')">${label}</button>`).join('')}</div>
       <div class="postcard-mailbox-layout"><div class="postcard-list">${list}</div><div class="postcard-detail">${detail}</div></div>`;
   }
 
@@ -298,7 +393,7 @@
     const modal = MODAL();
     if (!modal) return;
     modal.classList.remove('hidden');
-    state.key = '';
+    state.key = state.preview ? previewPeriod(state.tab).key : '';
     renderMailbox();
   }
   function closePostcardModal() {
@@ -307,19 +402,31 @@
   }
   function setPostcardTab(type) {
     state.tab = ['week', 'month', 'year'].includes(type) ? type : 'week';
-    state.key = '';
+    state.key = state.preview ? previewPeriod(state.tab).key : '';
+    renderMailbox();
+  }
+  function togglePostcardPreview() {
+    state.preview = !state.preview;
+    state.key = state.preview ? previewPeriod(state.tab).key : '';
+    renderMailbox();
+  }
+  function setPostcardPreviewYear(value) {
+    state.previewYear = Number(value) || new Date().getFullYear();
+    state.key = previewPeriod('year').key;
     renderMailbox();
   }
   function openPostcardPeriod(type, key) {
-    const period = recentPeriods(type, 12).find(p => p.key === key);
+    const period = currentPeriods(type, 12).find(p => p.key === key);
     if (!period) return;
     state.tab = type;
     state.key = key;
-    const all = receipts();
-    if (!all[key]) all[key] = { deliveredAt: Date.now(), remindedAt: Date.now(), type, label: period.label };
-    else if (!all[key].remindedAt) all[key].remindedAt = Date.now();
-    saveReceipts(all);
-    refreshUnreadDots();
+    if (!state.preview) {
+      const all = receipts();
+      if (!all[key]) all[key] = { deliveredAt: Date.now(), remindedAt: Date.now(), type, label: period.label };
+      else if (!all[key].remindedAt) all[key].remindedAt = Date.now();
+      saveReceipts(all);
+      refreshUnreadDots();
+    }
     renderMailbox();
   }
   function togglePostcardAmounts() {
@@ -333,9 +440,10 @@
     const host = document.getElementById('postcard-reminder-envelope');
     if (!wrap || !host) return;
     const stats = collectStats(period);
-    host.innerHTML = `<div class="postcard-reminder-card" style="--postcard-accent:${esc(fanColor())}">
+    const theme = postcardTheme(period);
+    host.innerHTML = `<div class="postcard-reminder-card${theme.anniversary ? ' is-anniversary' : ''}" style="--postcard-accent:${esc(theme.color)}">
       <div class="postcard-reminder-seal">✦</div>
-      <div class="postcard-reminder-kicker">✉️ 新明信片送达 · ${esc(period.stamp || period.key)}</div>
+      <div class="postcard-reminder-kicker">✉️ 新明信片送达 · ${esc(theme.stamp)}</div>
       <h4>${esc(titleFor(stats, period.type))}</h4>
       <p>${esc(messageFor(stats, period.type))}</p>
       <div class="postcard-reminder-actions">
@@ -390,16 +498,17 @@
   }
 
   function downloadPostcardImage(type, key) {
-    const period = recentPeriods(type, 12).find(p => p.key === key);
+    const period = currentPeriods(type, 12).find(p => p.key === key);
     if (!period) return;
     const stats = collectStats(period);
+    const theme = postcardTheme(period);
     const W = 900;
     const H = 1200;
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
-    const color = fanColor();
+    const color = theme.color;
 
     const bg = ctx.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, '#f8fafc');
@@ -431,11 +540,17 @@
     ctx.fillText('ONERLAND POST', 110, 150);
     ctx.fillStyle = '#64748b';
     ctx.font = '20px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillText(period.stamp || period.key, 112, 182);
+    ctx.fillText(theme.stamp, 112, 182);
     ctx.setLineDash([8, 7]);
+    ctx.strokeStyle = color;
     roundRect(ctx, 96, 116, 330, 88, 12);
     ctx.stroke();
     ctx.setLineDash([]);
+    if (theme.anniversary) {
+      ctx.fillStyle = color;
+      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, sans-serif';
+      wrapText(ctx, `🎉 ${theme.anniversary.label}限定邮戳 · ${theme.anniversary.date}`, 112, 240, W - 240, 26, 1);
+    }
 
     // 火漆印章
     ctx.save();
@@ -523,12 +638,14 @@
       id: 'postcard',
       icon: '✉️',
       title: '追星明信片',
-      subtitle: '每周日 20:00 / 每月 1 日 / 12 月 31 日起自动派件',
-      keywords: ['明信片', '信箱', '周报', '月报', '年报', '邮戳', '火漆', '长图', '隐藏金额'],
+      subtitle: '定期派件 · 立即预览 · 内置纪念日配色',
+      keywords: ['明信片', '信箱', '周报', '月报', '年报', '邮戳', '火漆', '长图', '隐藏金额', '立即预览', '纪念日', '应援色'],
       points: [
         { t: '✉️ 自动派件与未读提醒', d: '周报在每周日 20:00 起（或下周首次打开页面时）派件，月报在每月 1 日首次打开时派上月，年报从 12 月 31 日起或次年 1 月首次打开时派发。到点后会显示带红点的「✉️ 明信片」入口并弹出一次拆信浮窗，关闭即标记本期已提醒，不重复打扰。' },
+        { t: '👁️ 立即预览当期', d: '信箱顶部点「👁️ 立即预览当期明信片」即可不等待派件时间，实时查看本周 / 本月 / 年度明信片；年报预览可右侧选年份。预览可直接导出长图，不会写入派件与已签收记录。' },
         { t: '📬 信箱与隐私', d: '「🎫 足迹」页顶部或首页右上角的「✉️ 追星明信片」都可打开信箱，切换周报 / 月报 / 年报查看当期与历史明信片；周期花销可点「🙈 隐藏金额」切换为圆点，设置只存本机。' },
-        { t: '🎨 明信片内容与长图', d: '冷白银灰微拟态纸张，右上角带 ONERLAND POST 邮戳（如 2026-W48 / 2026-11）与粉籍应援色火漆印章；自动汇总该周期足迹场次与城市、巡演/音乐节/周年派对分布、新增小卡与花销、物料观看条数、电子木鱼累计功德，并生成专属称号与寄语。点「⬇️ 保存明信片长图」在本机生成 3:4 高清竖版 PNG，不上传服务器。' }
+        { t: '🎨 配色与内置纪念日', d: '常规明信片的火漆印章、邮戳与高光点缀跟随本地粉籍应援色（团粉默认全员心跳红，唯粉 / CP 取对应成员色）；若统计周期包含项目内置纪念日或成员生日（以首页时光提醒的内置日期库为准），则该张明信片自动切换为对应成员 / 组合应援色，并加盖「XX 限定邮戳」。颜色与日期都读项目配置，不在明信片里另写一份。' },
+        { t: '🖼️ 明信片内容与长图', d: '冷白银灰微拟态纸张，右上角带 ONERLAND POST 邮戳；自动汇总该周期足迹场次与城市、巡演/音乐节/周年派对分布、新增小卡与花销、物料观看条数、电子木鱼累计功德，并生成专属称号与寄语。点「⬇️ 保存明信片长图」在本机生成 3:4 高清竖版 PNG，不上传服务器。' }
       ]
     });
     if (typeof renderHelpGuide === 'function') renderHelpGuide();
@@ -538,6 +655,8 @@
   window.openPostcardMailbox = openPostcardMailbox;
   window.closePostcardModal = closePostcardModal;
   window.setPostcardTab = setPostcardTab;
+  window.togglePostcardPreview = togglePostcardPreview;
+  window.setPostcardPreviewYear = setPostcardPreviewYear;
   window.openPostcardPeriod = openPostcardPeriod;
   window.togglePostcardAmounts = togglePostcardAmounts;
   window.downloadPostcardImage = downloadPostcardImage;
