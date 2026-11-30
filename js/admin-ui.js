@@ -974,6 +974,16 @@ async function submitAdminQuickPostInner() {
   const dateFields = (typeof normalizeShowDateFields === 'function')
     ? normalizeShowDateFields(dateOrTime, prevItem && (prevItem.endDate || prevItem.end_date))
     : { date: String(dateOrTime || '').slice(0, 10), endDate: '', isRange: false, raw: String(dateOrTime || '') };
+  // 保存前强制校验：date / endDate 必须是标准 YYYY-MM-DD，范围文案一律拆开，异常值回落到原记录
+  const isoOf = v => {
+    const m = String(v == null ? '' : v).match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : '';
+  };
+  const prevDateIso = isoOf(prevItem && (prevItem.date || prevItem.show_date || prevItem.showDate));
+  const startIso = isoOf(dateFields.date) || prevDateIso || '';
+  const endIsoRaw = isoOf(dateFields.endDate);
+  dateFields.date = startIso;
+  dateFields.endDate = (endIsoRaw && startIso && endIsoRaw > startIso) ? endIsoRaw : '';
   const mergedArtist = keepIfEmpty(artist, prevItem && prevItem.artist) || 'ONER';
   const mergedTitle = keepIfEmpty(titleOrPlat, prevItem && (prevItem.city || prevItem.title));
   const mergedVenue = keepIfEmpty(venueOrBody, prevItem && prevItem.venue);
@@ -995,6 +1005,33 @@ async function submitAdminQuickPostInner() {
     if (editingId && !/^local/i.test(editingId) && !isCloudTicketId(editingId)) {
       throw new Error(`该场次尚未同步云端真实 ID（${editingId}），已阻止更新以避免 Supabase 400。请点击页脚「刷新同步」后重试。`);
     }
+    const isPatchTarget = Boolean(editingId) && !/^local/i.test(editingId) && isCloudTicketId(editingId);
+    // 保存前先取原始行：以原 meta 为底做浅合并（{ ...existingMeta, ...updatedFields }），
+    // 未渲染 / 未展开的标签页字段（viewImgs、setlist、未知自定义键）一律保留
+    let existingMeta = {};
+    let metaPrefix = type === 'ticket' ? 'META:' : 'ARCHIVE:';
+    if (isPatchTarget) {
+      try {
+        const row = await fetchAdminBatchShowRow(editingId);
+        if (row) {
+          const parsed = adminBatchParsePlatform(row.platform);
+          if (parsed.meta && typeof parsed.meta === 'object') existingMeta = parsed.meta;
+          if (parsed.prefix) metaPrefix = parsed.prefix;
+        }
+      } catch (e) { /* 读原行失败时用表单值 + 内存记录兜底 */ }
+    }
+    // 空字符串不覆盖原值（endDate / date 例外：需要能被清空）
+    const compactMeta = (fields) => {
+      const out = {};
+      Object.keys(fields).forEach(key => {
+        const value = fields[key];
+        if (typeof value === 'string' && !value.trim() && key !== 'endDate' && key !== 'date') return;
+        if (value === undefined || value === null) return;
+        out[key] = value;
+      });
+      return out;
+    };
+    const buildPlatform = (fields) => `${metaPrefix}${JSON.stringify({ ...existingMeta, ...compactMeta(fields) })}`;
     if (type === 'ticket') {
       const showDate = dateFields.date || new Date().toISOString().slice(0, 10);
       const rounds = saleRounds;
@@ -1002,7 +1039,7 @@ async function submitAdminQuickPostInner() {
         title: `${mergedArtist}|${mergedTitle}|${mergedVenue || '场馆待补充'}|${showDate}|${mergedSlot}`,
         ticket_time: firstSaleRound ? firstSaleRound.sale_time.replace(' ', 'T') : `${adminShowDateStart(showDate)}T19:30`,
         status: showStatus,
-        platform: `META:${JSON.stringify({
+        platform: buildPlatform({
           rounds,
           status: showStatus,
           subType: mergedCategory,
@@ -1022,10 +1059,10 @@ async function submitAdminQuickPostInner() {
           scheduleImgs: adminScheduleImgs,
           theme: mergedTheme || normalizeSeriesKey(mergedTitle),
           city: cityText || (prevTicket && prevTicket.city) || ''
-        })}`,
+        }),
         url
       };
-      const isPatch = Boolean(editingId) && !/^local/i.test(editingId) && isCloudTicketId(editingId);
+      const isPatch = isPatchTarget;
       if (isPatch) {
         await adminApi('updateTicket', payload, editingId);
       } else {
@@ -1040,7 +1077,7 @@ async function submitAdminQuickPostInner() {
         title: `ARCHIVE|${mergedArtist}|${mergedTitle}|${showDate}`,
         ticket_time: `${adminShowDateStart(showDate)}T19:30`,
         status: showStatus,
-        platform: `ARCHIVE:${JSON.stringify({
+        platform: buildPlatform({
           subType: mergedCategory,
           category: mergedCategory,
           status: showStatus,
@@ -1059,14 +1096,18 @@ async function submitAdminQuickPostInner() {
           time_slot: mergedSlot,
           merchBooth: mergedBooth,
           scheduleImgs: adminScheduleImgs,
-          viewImgs: existing?.viewImgs || [],
-          setlist: existing?.setlist || [],
+          viewImgs: (existing && Array.isArray(existing.viewImgs) && existing.viewImgs.length)
+            ? existing.viewImgs
+            : (Array.isArray(existingMeta.viewImgs) ? existingMeta.viewImgs : []),
+          setlist: (existing && Array.isArray(existing.setlist) && existing.setlist.length)
+            ? existing.setlist
+            : (Array.isArray(existingMeta.setlist) ? existingMeta.setlist : []),
           theme: mergedTheme || normalizeSeriesKey(mergedTitle),
           city: cityText || existing?.city || ''
-        })}`,
+        }),
         url
       };
-      const isPatch = Boolean(editingId) && !/^local/i.test(editingId) && isCloudTicketId(editingId);
+      const isPatch = isPatchTarget;
       if (isPatch) {
         await adminApi('updateTicket', payload, editingId);
       } else {
@@ -1539,9 +1580,19 @@ let invalidDateReconciledAt = 0;
 function collectInvalidDateFixTargets() {
   const out = [];
   const push = (list, kind) => (Array.isArray(list) ? list : []).forEach(item => {
-    if (!item || !item.dateRangeRepair) return;
+    if (!item) return;
+    const text = [item.title, item.city, item.theme, item.seriesKey, item.venue].filter(Boolean).join(' ');
+    // ① title 里的范围日期待拆分；② 分类缺失 / 非标准枚举；③「极尽声色」专题被写成别的分类
+    const needDate = Boolean(item.dateRangeRepair);
+    const rawCategory = String(item.categoryRaw || '').trim();
+    const knownCategory = typeof SHOW_CATEGORY_ALIASES === 'object'
+      ? Boolean(SHOW_CATEGORY_ALIASES[rawCategory] || SHOW_CATEGORY_ALIASES[rawCategory.toLowerCase()])
+      : false;
+    const needCategory = (rawCategory && !knownCategory)
+      || (/极尽声色/.test(text) && item.category !== 'tour');
+    if (!needDate && !needCategory) return;
     const id = String(item.cloudId == null ? '' : item.cloudId);
-    out.push({ id, kind, item });
+    out.push({ id, kind, item, needDate, needCategory });
   });
   push(AppState.cloudTickets, 'ticket');
   push(AppState.cloudArchives, 'archive');
@@ -1560,28 +1611,37 @@ async function reconcileInvalidShowDateRecords(force) {
     const canWrite = typeof canEditContent === 'function' && canEditContent();
     for (const target of targets) {
       const item = target.item;
-      // 本地已在解析层拆分：date 单日 + endDate，这里只清标记
+      // 先改本地：即使没有管理权限，列表也立刻恢复正常显示
       item.dateRangeRepair = false;
+      const localCategory = (typeof normalizeShowCategory === 'function')
+        ? normalizeShowCategory(item.category || item.categoryRaw, [item.title, item.city, item.theme, item.venue].filter(Boolean).join(' '))
+        : (item.category || 'tour');
+      if (target.needCategory) {
+        item.category = localCategory;
+        item.subType = localCategory;
+        item.categoryRaw = localCategory;
+      }
       if (!canWrite || !isCloudTicketId(target.id)) continue;
       try {
         const row = await fetchAdminBatchShowRow(target.id);
         if (!row) continue;
         const parts = String(row.title || '').split('|');
-        if (parts.length < 4) continue;
+        if (parts.length < 3) continue;
+        while (parts.length < 4) parts.push('');
         const info = typeof normalizeShowDateFields === 'function'
           ? normalizeShowDateFields(parts[3], item.endDate)
           : { date: String(parts[3] || '').slice(0, 10), endDate: '' };
-        if (!info.date) continue;
         const nextParts = parts.slice();
-        nextParts[3] = info.date;
+        if (info.date) nextParts[3] = info.date;
         const parsed = adminBatchParsePlatform(row.platform);
         const prefix = parsed.prefix || (target.kind === 'archive' ? 'ARCHIVE:' : 'META:');
         const platform = `${prefix}${JSON.stringify({
           ...parsed.meta,
-          date: info.date,
-          endDate: info.endDate || ''
+          ...(info.date ? { date: info.date, endDate: info.endDate || '' } : {}),
+          ...(target.needCategory ? { subType: localCategory, category: localCategory } : {})
         })}`;
-        const patch = { title: nextParts.join('|'), platform };
+        const patch = { platform };
+        if (info.date) patch.title = nextParts.join('|');
         await adminApi('updateTicket', patch, target.id);
         if (typeof applyAdminShowRowPatch === 'function') applyAdminShowRowPatch(target.id, patch);
         fixed += 1;
@@ -1589,7 +1649,7 @@ async function reconcileInvalidShowDateRecords(force) {
     }
     if (fixed) {
       if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
-      if (typeof showToast === 'function') showToast(`🩹 已修复 ${fixed} 场演出日期格式（拆分为单日 + 结束日）`);
+      if (typeof showToast === 'function') showToast(`🩹 已修复 ${fixed} 场演出的日期 / 分类格式`);
     }
   } finally {
     invalidDateReconciling = false;

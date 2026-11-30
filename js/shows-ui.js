@@ -2870,12 +2870,15 @@ function renderTourCards() {
     : filterVisibleShowRecords(AppState.cloudTickets);
   const list = rawTicketList
     .filter(t => {
+      // 艺人字段异常（空 / 未知）时按 ONER 处理，绝不因为字段缺失把整场演出过滤掉
+      const artistKey = String(t.artist || '').trim() || 'ONER';
       if (AppState.activeArtistId !== 'ALL') {
-        const meta = ARTIST_COLORS[t.artist];
+        const meta = ARTIST_COLORS[artistKey];
         if (meta && meta.id !== AppState.activeArtistId) return false;
+        if (!meta && artistKey !== 'ONER') return false;
       }
       if (autoFilterShows && biasType !== 'group' && biasMembers.length) {
-        return biasMembers.includes(t.artist) || t.artist === 'ONER';
+        return biasMembers.includes(artistKey) || artistKey === 'ONER';
       }
       return true;
     })
@@ -3558,8 +3561,15 @@ function renderArchiveTimelineBody(box) {
   const filtered = source
     .filter(a => {
       if (!inType(a)) return false;
-      if (year !== 'ALL' && getArchiveYear(a) !== year) return false;
-      if (city !== 'ALL' && getArchiveCity(a) !== city) return false;
+      // 年份 / 城市识别不出来（日期或城市字段异常）时不做筛选丢弃，交给「全部」兜底渲染
+      if (year !== 'ALL') {
+        const archiveYear = getArchiveYear(a);
+        if (archiveYear && archiveYear !== year) return false;
+      }
+      if (city !== 'ALL') {
+        const archiveCity = getArchiveCity(a);
+        if (archiveCity && archiveCity !== city) return false;
+      }
       return true;
     })
     .sort((a, b) => compareShowChronology(b, a)); // 按演出日期降序：最新场次在最前

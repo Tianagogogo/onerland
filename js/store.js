@@ -1531,6 +1531,8 @@ function detectShowCategoryFromText(text) {
   const probe = String(text == null ? '' : text);
   if (!probe.trim()) return '';
   if (/音乐节|嘉年华|music\s*fest(?:ival)?|festival/i.test(probe)) return 'festival';
+  // 「极尽声色」是 ONER 巡演专题，历史上被写进过各种字段，统一归为巡演
+  if (/极尽声色/.test(probe)) return 'tour';
   if (/周年|anniversary/i.test(probe)) return 'anniversary';
   if (/巡演|巡回|演唱会|concert|tour|派对|party|狂欢|chill/i.test(probe)) return 'tour';
   if (/见面会|签售|fan\s*meeting|fansign/i.test(probe)) return 'fanmeeting';
@@ -1544,6 +1546,9 @@ function normalizeShowCategory(raw, fallbackText) {
   const detected = detectShowCategoryFromText(fallbackText);
   const label = String(fallbackText == null ? '' : fallbackText);
   if (!key) return detected || 'tour';
+  // 非标准枚举（脏数据）不参与判断，直接按标题识别结果归类
+  if (!SHOW_CATEGORY_META[key]) return detected || 'tour';
+  if (/极尽声色/.test(label)) return 'tour';
   // 历史误判纠正：标着「周年派对」但标题只是 CHILL PARTY / 万能狂欢派对 / 巡回 / 演唱会（无「周年」）→ 回巡演
   if (key === 'anniversary' && !/周年|anniversary/i.test(label)
     && /派对|party|狂欢|chill|巡演|巡回|演唱会|concert|tour/i.test(label)) return 'tour';
@@ -1712,8 +1717,9 @@ function buildTourStateFromRows(list) {
       }
     }
   return {
-    tickets: tickets.filter(item => !isOcrPlaceholderTour(item)),
-    archives: archives.filter(item => !isOcrPlaceholderTour(item))
+    // 云端真实记录（有 id）绝不在初始化阶段被占位词过滤掉，字段异常交给渲染层兜底
+    tickets: tickets.filter(item => !isOcrPlaceholderTour(item) || (item.cloudId != null && String(item.cloudId).trim() !== '')),
+    archives: archives.filter(item => !isOcrPlaceholderTour(item) || (item.cloudId != null && String(item.cloudId).trim() !== ''))
   };
 }
 
@@ -2285,9 +2291,15 @@ function dedupeCloudShowList(list, isArchive) {
 }
 
 function filterVisibleShowRecords(list) {
-  return (Array.isArray(list) ? list : []).filter(item =>
-    !isHiddenMarkerItem(item) && !isDeletedTourItem(item) && !isOcrPlaceholderTour(item)
-  );
+  return (Array.isArray(list) ? list : []).filter(item => {
+    if (!item) return false;
+    if (isHiddenMarkerItem(item) || isDeletedTourItem(item)) return false;
+    // 云端真实记录一律保留：字段异常（日期 / 分类 / 场馆占位）由渲染层兜底，
+    // 绝不因为占位场馆或缺字段就把整条演出记录过滤丢弃
+    const hasCloudId = item.cloudId != null && String(item.cloudId).trim() !== '';
+    if (hasCloudId) return true;
+    return !isOcrPlaceholderTour(item);
+  });
 }
 
 // 管理员保存后原地刷新：只改内存与缓存，整页重载 / 重新拉全表一律不做
