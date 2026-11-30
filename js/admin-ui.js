@@ -2224,3 +2224,36 @@ window.parseSaleAnnouncementText = parseSaleAnnouncementText;
 window.saleAnnounceBuildFills = saleAnnounceBuildFills;
 window.refreshSaleAnnouncementShows = refreshSaleAnnouncementShows;
 window.applySaleAnnouncement = applySaleAnnouncement;
+
+// ================= 🗂️ 管理演出表单：四分类标签切换（仅控制显隐，不丢数据） =================
+const ADMIN_FORM_TABS = ['base', 'sale', 'guide', 'list'];
+
+function setAdminFormTab(tab) {
+  const target = ADMIN_FORM_TABS.includes(tab) ? tab : 'base';
+  const panel = document.getElementById('admin-panel-shows');
+  if (!panel) return;
+  panel.querySelectorAll('[data-adm-tab]').forEach(btn => {
+    const active = btn.dataset.admTab === target;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  panel.querySelectorAll('[data-adm-sec]').forEach(el => {
+    el.classList.toggle('adm-sec-off', el.dataset.admSec !== target);
+  });
+  panel.dataset.admFormTab = target;
+}
+window.setAdminFormTab = setAdminFormTab;
+
+function initAdminFormTabs() {
+  const panel = document.getElementById('admin-panel-shows');
+  if (!panel || panel.dataset.admTabsReady === '1') return;
+  panel.dataset.admTabsReady = '1';
+  setAdminFormTab(panel.dataset.admFormTab || 'base');
+}
+window.initAdminFormTabs = initAdminFormTabs;
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initAdminFormTabs);
+} else {
+  initAdminFormTabs();
+}
