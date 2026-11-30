@@ -14150,3 +14150,6 @@ footer.site-footer {
 /* ✨ 时光提醒：倒计时首尾呼吸间距（距 / 天） */
 .anniv-day-item--compact .anniv-day-prefix { margin-right: 2px; }
 .anniv-day-item--compact .anniv-day-suffix { margin-left: 2px; }
+
+/* ✨ 时光提醒：成员倒计时后缀词（默认「生日」） */
+.anniv-day-item--compact .anniv-day-label { color: #7b8698; margin-right: 1px; }

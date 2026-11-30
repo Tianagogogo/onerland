@@ -250,17 +250,27 @@ function renderAnniversaryCard() {
     : `与 ${targetLabel} 暂无待开演场次 · 期待下一次线下奔赴`;
 
   const microList = getMergedAnniversaryList().slice(0, 3);
-  // 紧凑单一文案：距{人名} {天数} {人名} {天数} …天（数字保留各自高亮色）
+  // 紧凑单一文案：距{人名}{后缀} {天数} · …天（数字保留各自高亮色）
+  const countdownLabel = typeof AppState !== 'undefined' && AppState.anniversary && typeof AppState.anniversary.countdownLabel === 'string'
+    ? AppState.anniversary.countdownLabel
+    : '生日';
   const microItems = microList.map(ev => {
     const color = getAnniversaryAccentColor(ev);
-    const rawTitle = String(ev.title || '').trim().replace(/^距\s*/, '').replace(/生日$/, '').trim();
+    const rawFullTitle = String(ev.title || '').trim();
+    const isBirthday = /生日$/.test(rawFullTitle);
+    const rawTitle = rawFullTitle.replace(/^距\s*/, '').replace(/生日$/, '').trim();
     const diff = Number(ev.diffDays);
-    return { name: rawTitle || '纪念日', days: Number.isFinite(diff) ? diff : 0, color };
+    return {
+      name: rawTitle || '纪念日',
+      label: isBirthday ? countdownLabel.trim() : '',
+      days: Number.isFinite(diff) ? diff : 0,
+      color
+    };
   });
-  const microTitle = microItems.map(it => `距${it.name} ${it.days} 天`).join(' · ');
+  const microTitle = microItems.map(it => `距${it.name}${it.label || ''} ${it.days} 天`).join(' · ');
   const microHtml = microItems.length
     ? `<span class="anniv-day-item anniv-day-item--compact" title="${escapeAnnivAttr(microTitle)}"><span class="anniv-day-prefix">距</span>${microItems.map(it =>
-        `${escapeAnnivText(it.name)} <strong class="anniv-days" style="color:${it.color}">${it.days}</strong>`
+        `${escapeAnnivText(it.name)}${it.label ? `<span class="anniv-day-label">${escapeAnnivText(it.label)}</span>` : ''} <strong class="anniv-days" style="color:${it.color}">${it.days}</strong>`
       ).join(' <span class="anniv-day-sep">·</span> ')}<span class="anniv-day-suffix">天</span></span>`
     : '<span class="text-[11px] text-slate-400">暂无纪念日，点击右侧管理添加</span>';
 
@@ -503,6 +513,17 @@ function renderAnniversaryManager() {
       </div>
     </div>
 
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+      <div class="text-[11px] font-semibold text-slate-700">🏷️ 成员倒计时后缀词（默认「生日」）</div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <input id="anniv-countdown-label" type="text" value="${escapeAnnivAttr(ann.countdownLabel || '')}" placeholder="留空则不显示后缀" maxlength="6"
+          class="flex-1 min-w-[7rem] px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+          onchange="managerSaveCountdownLabel(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" />
+        <button type="button" onclick="managerResetCountdownLabel()" class="tour-action-btn tour-action-btn--mini">↺ 恢复默认</button>
+      </div>
+      <p class="text-[10px] text-slate-400 leading-relaxed">显示为「距岳岳生日 142 天」；留空则显示「距岳岳 142 天」，只影响成员生日倒计时。</p>
+    </div>
+
     <div class="space-y-1.5">
       <div class="text-[11px] font-semibold text-slate-700">🎂 内置官方纪念日（8/30 出道日、万能人生日、7/11、4/21、1/9）与自定义纪念日</div>
       <div class="space-y-1.5 max-h-64 overflow-y-auto no-scrollbar pr-0.5">${rows || '<div class="text-[11px] text-slate-400">暂无纪念日</div>'}</div>
@@ -521,6 +542,19 @@ function renderAnniversaryManager() {
       <p class="text-[10px] text-slate-400 leading-relaxed">纪念票根生成器里的「同步记录为纪念日」也会写入这里，同日期同名自动覆盖，不会重复。</p>
     </div>
   `;
+}
+
+function managerSaveCountdownLabel(value) {
+  const clean = String(value || '').trim();
+  saveAnniversaryState({ countdownLabel: clean });
+  renderAnniversaryManager();
+  if (typeof showToast === 'function') showToast(clean ? `倒计时后缀已设为「${clean}」` : '已设为不显示倒计时后缀');
+}
+
+function managerResetCountdownLabel() {
+  saveAnniversaryState({ countdownLabel: '生日' });
+  renderAnniversaryManager();
+  if (typeof showToast === 'function') showToast('已恢复后缀词「生日」');
 }
 
 function managerRenameAnniversary(key, value) {

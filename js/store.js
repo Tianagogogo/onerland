@@ -354,6 +354,7 @@ const AppState = {
     fanNickname: '小伙伴',
     targets: ['ONER'],
     actionWord: '相识',
+    countdownLabel: '生日',
     customEvents: [],
     builtinOverrides: {}
   },
@@ -379,6 +380,7 @@ try {
 if (!AppState.anniversary.firstMeetDate) AppState.anniversary.firstMeetDate = '2018-08-30';
 if (!AppState.anniversary.fanNickname) AppState.anniversary.fanNickname = '小伙伴';
 if (!AppState.anniversary.actionWord) AppState.anniversary.actionWord = '相识';
+if (typeof AppState.anniversary.countdownLabel !== 'string') AppState.anniversary.countdownLabel = '生日';
 if (!Array.isArray(AppState.anniversary.targets) || !AppState.anniversary.targets.length) {
   AppState.anniversary.targets = ['ONER'];
 }
