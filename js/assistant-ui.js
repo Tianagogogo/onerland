@@ -20,24 +20,27 @@
   const ASSISTANT_STOP_WORDS = ['怎么', '如何', '哪里', '哪儿', '可以', '能够', '吗', '呢', '啊', '呀', '什么', '有没有', '一下', '我们', '这个', '那个', '查看', '查询', '怎么查', '的'];
   const CHANT_SUFFIX_WORDS = ['应援口号', '应援词', '怎么应援', '怎么喊', '分part', '应援', '口号', '歌词', '曲目', '歌曲', '歌'];
 
-  function stripQuerySuffix(query) {
+  function splitQueryWords(query) {
     let text = String(query || '').trim().toLowerCase();
-    CHANT_SUFFIX_WORDS.forEach(word => { text = text.split(word).join(''); });
-    ASSISTANT_STOP_WORDS.forEach(word => { text = text.split(word).join(''); });
-    return text.replace(/[`*《》？?！!，,、/｜|：:；;（）()\[\]「」“”‘’'’\s]/g, '');
+    CHANT_SUFFIX_WORDS.concat(ASSISTANT_STOP_WORDS, TICKET_WORDS).forEach(word => {
+      text = text.split(word).join(` ${word} `);
+    });
+    return text.split(/[`*《》？?！!，,、/｜|：:；;（）()\[\]「」“”‘’'’\s]+/)
+      .map(t => t.trim())
+      .filter(t => t && !ASSISTANT_STOP_WORDS.includes(t));
+  }
+
+  function stripQuerySuffix(query) {
+    return splitQueryWords(query).join('').replace(/[`*《》？?！!，,、/｜|：:；;（）()\[\]「」“”‘’'’\s]/g, '');
   }
 
   function tokenize(query) {
-    const clean = stripQuerySuffix(query)
-      .replace(/[`*？?！!，,、/｜|：:；;（）()\[\]「」“”‘’'’]/g, ' ');
-    const tokens = clean.split(/\s+/)
-      .map(t => t.trim())
-      .filter(t => t && !ASSISTANT_STOP_WORDS.includes(t));
-    return tokens.length ? tokens : [clean.replace(/\s+/g, '')].filter(Boolean);
+    const tokens = splitQueryWords(query);
+    return tokens.length ? tokens : [stripQuerySuffix(query)].filter(Boolean);
   }
 
   function showPool() {
-    const app = typeof AppState !== 'undefined' ? AppState : {};
+    const app = (typeof window !== 'undefined' && window.AppState) || (typeof AppState !== 'undefined' ? AppState : {});
     return [
       ...(app.cloudTickets || []),
       ...(app.cloudArchives || []),
@@ -47,18 +50,21 @@
 
   function guideRecords() {
     const items = Array.isArray(window.HELP_GUIDE_ITEMS) ? window.HELP_GUIDE_ITEMS : [];
-    return items.flatMap(item => (item.points || []).map(point => ({
-      type: 'guide',
-      guideId: item.id || '',
-      section: item.title || '使用指南',
-      title: `${item.icon || ''} ${point.t || item.title || '使用说明'}`.trim(),
-      text: String(point.d || ''),
-      meta: item.title || '使用指南',
-      action() {
-        if (typeof window.openFeedbackModal === 'function') window.openFeedbackModal();
-      },
-      actionLabel: '查看指南 →'
-    })));
+    return items.flatMap(item => (item.points || []).map(point => {
+      const pointText = typeof point === 'string' ? { t: point, d: point } : (point || {});
+      return {
+        type: 'guide',
+        guideId: item.id || '',
+        section: item.title || '使用指南',
+        title: `${item.icon || ''} ${pointText.t || item.title || '使用说明'}`.trim(),
+        text: String(pointText.d || ''),
+        meta: item.title || '使用指南',
+        action() {
+          if (typeof window.openFeedbackModal === 'function') window.openFeedbackModal();
+        },
+        actionLabel: '查看指南 →'
+      };
+    }));
   }
 
   function saleSummary(item) {
@@ -203,8 +209,8 @@
       .map(item => item.record);
   }
 
-  const TICKET_WORDS = ['票价', '多少钱', '档位', '开票', '抢票', '开售', '门票', '什么时候卖', '什么时候开售'];
-  const WEATHER_WORDS = ['天气', '下雨', '穿什么', '气温', '预报', '天晴', '降雨', '冷不冷', '下雨吗'];
+  const TICKET_WORDS = ['票价', '多少钱', '档位', '开票', '抢票', '开售', '门票', '演出', '场次', '巡演', '演唱会', '什么时候卖', '什么时候开售'];
+  const WEATHER_WORDS = ['天气', '温度', '气温', '下雨', '穿什么', '预报', '天晴', '降雨', '冷不冷', '下雨吗'];
   const CHANT_QUERY_WORDS = ['应援词', '应援口号', '应援', '口号', '歌词', '分part', '怎么喊', '怎么应援', '曲目', '歌曲', '歌'];
 
   function isChantQuery(query) {
@@ -221,7 +227,7 @@
 
   function extractCity(query) {
     let city = String(query || '');
-    WEATHER_WORDS.concat(['站', '城市', '怎么样', '吗', '呢', '情况']).forEach(word => {
+    WEATHER_WORDS.concat(['站', '城市', '当天', '会', '怎么样', '吗', '呢', '情况']).forEach(word => {
       city = city.replace(word, '');
     });
     city = city.replace(/[^\u4e00-\u9fa5A-Za-z]/g, '');
