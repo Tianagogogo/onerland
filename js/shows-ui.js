@@ -3437,6 +3437,33 @@ function renderArchiveTimelineBody(box) {
     const archiveCanEdit = canEditContent();
     const archiveEditTopHtml = archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="tour-action-btn tour-action-btn--mini edit-soft-btn card-head-edit--desktop">✏️ 编辑</button>` : '';
     const archiveMetaRowHtml = archiveShowtimePillHtml ? `<div class="showtime-meta-row">${archiveShowtimePillHtml}</div>` : '';
+    // 多轮开票明细：未开始轮次高亮并实时倒计时，已过 / 已开票轮次用轻量银灰小标签留档
+    const archiveRoundsRaw = Array.isArray(item.rounds) ? item.rounds.filter(Boolean) : [];
+    const archiveRoundList = archiveRoundsRaw.map((round, i) => ({
+      ...round,
+      index: i,
+      ts: parseLocalTime(round.sale_time),
+      status: normalizeSaleRoundStatus(round.status),
+      displayName: saleRoundDisplayName(round, i)
+    }));
+    const archiveNextRound = archiveRoundList
+      .filter(r => !isNaN(r.ts) && r.ts > Date.now() && r.status !== 'soldout' && r.status !== 'pending')
+      .sort((a, b) => a.ts - b.ts)[0] || null;
+    const archiveSaleRoundsHtml = archiveRoundList.length
+      ? `<div class="archive-sale-rounds">${archiveRoundList.map(r => {
+          const view = getSaleRoundView(r, archiveNextRound, Date.now());
+          const whenText = r.sale_time ? String(r.sale_time).slice(0, 16).replace('T', ' ') : '时间待官宣';
+          const platformText = String(r.platform || '').replace(/\s*·\s*第\d场.*$/, '').trim();
+          return `<div class="archive-sale-round is-${view.tone}${view.active ? ' is-active' : ''}">
+            <span class="archive-sale-name">${attrEsc(r.displayName)}</span>
+            <span class="archive-sale-time">${attrEsc(whenText)}</span>
+            ${platformText ? `<span class="archive-sale-plat">${attrEsc(platformText)}</span>` : ''}
+            ${view.active
+              ? `<span class="countdown-badge archive-sale-countdown font-mono" data-time="${attrEsc(r.sale_time)}"></span>`
+              : `<span class="archive-sale-status">${view.label}</span>`}
+          </div>`;
+        }).join('')}</div>`
+      : '';
     const archiveTopTagsHtml = (lifecycleChip || planChipHtml || footprintChipHtml) ? `<div class="tour-top-tags">${lifecycleChip}${planChipHtml}${footprintChipHtml}</div>` : '';
     const archivePosterHistoryHtml = typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle) : '';
     const archiveActionCount = [
@@ -3489,6 +3516,7 @@ function renderArchiveTimelineBody(box) {
                   ${archiveVenueActionsHtml}
                 </div>
               </div>
+              ${archiveSaleRoundsHtml}
               ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
             </div>

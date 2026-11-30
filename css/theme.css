@@ -14999,3 +14999,75 @@ footer.site-footer {
   .adm-form-tabs { gap: 5px; padding: 5px; border-radius: 12px; }
   .adm-form-tab { padding: 6px 10px; font-size: 11.5px; }
 }
+
+/* ===== 档案卡片：多轮开票明细（冷白银灰） ===== */
+.archive-sale-rounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.archive-sale-round {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #64748b;
+  background: rgba(248, 250, 252, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.archive-sale-round .archive-sale-name {
+  font-weight: 600;
+  color: #475569;
+  flex: 0 0 auto;
+}
+.archive-sale-round .archive-sale-time {
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+.archive-sale-round .archive-sale-plat {
+  color: #94a3b8;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.archive-sale-round .archive-sale-status {
+  flex: 0 0 auto;
+  color: #94a3b8;
+}
+.archive-sale-round.is-past {
+  opacity: 0.78;
+  background: rgba(241, 245, 249, 0.85);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+.archive-sale-round.is-soldout .archive-sale-status,
+.archive-sale-round.is-pending .archive-sale-status { color: #b45309; }
+.archive-sale-round.is-upcoming {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+.archive-sale-round.is-active {
+  color: #1e293b;
+  background: #ffffff;
+  border-color: rgba(148, 163, 184, 0.45);
+  box-shadow: 0 2px 8px rgba(148, 163, 184, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.archive-sale-round.is-active .archive-sale-name { color: #0f172a; }
+.archive-sale-round .archive-sale-countdown {
+  font-weight: 700;
+  color: var(--fan-theme-solid, #C8102E);
+  font-size: 11px;
+}
+@media (max-width: 639.98px) {
+  .archive-sale-round { font-size: 10.5px; padding: 2px 7px; gap: 5px; }
+  .archive-sale-round .archive-sale-countdown { font-size: 10.5px; }
+}
