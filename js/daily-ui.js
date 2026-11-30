@@ -1570,6 +1570,7 @@ function exportOnerlandBackup(full) {
 
 window.loadOnerDaily = loadOnerDaily;
 window.renderOnerDaily = renderOnerDaily;
+window.getOnerDailyRows = () => dailyState.rows.slice();
 
 /* ================= ➕ 物料访客投稿 ================= */
 function mediaSubmissionExtractBvid(text) {

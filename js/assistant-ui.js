@@ -17,7 +17,7 @@
     return String(v || '').toLowerCase().replace(/\s+/g, '');
   }
 
-  const ASSISTANT_STOP_WORDS = ['怎么', '如何', '哪里', '哪儿', '可以', '能够', '吗', '呢', '啊', '呀', '什么', '有没有', '一下', '我们', '这个', '那个', '查看', '查询', '怎么查', '的'];
+  const ASSISTANT_STOP_WORDS = ['怎么', '如何', '哪里', '哪儿', '可以', '能够', '吗', '呢', '啊', '呀', '什么', '哪些', '有没有', '一下', '有', '近期', '最近', '全部', '与', '和', '及', '生成', '制作', '打开', '找', '我们', '这个', '那个', '查看', '查询', '怎么查', '的', '时间', '当天'];
   const CHANT_SUFFIX_WORDS = ['应援口号', '应援词', '怎么应援', '怎么喊', '分part', '应援', '口号', '歌词', '曲目', '歌曲', '歌'];
 
   function splitQueryWords(query) {
@@ -184,6 +184,43 @@
     return [...guide, summary].slice(0, 3);
   }
 
+  async function ensureMediaRecords() {
+    const tasks = [];
+    if (typeof window.loadOnerDaily === 'function') tasks.push(Promise.resolve(window.loadOnerDaily(false)).catch(() => {}));
+    if (typeof window.loadBrands === 'function') tasks.push(Promise.resolve(window.loadBrands(false)).catch(() => {}));
+    await Promise.all(tasks);
+  }
+
+  function dailyRecords() {
+    if (typeof window.getOnerDailyRows !== 'function') return [];
+    const rows = window.getOnerDailyRows() || [];
+    return rows.map(row => ({
+      type: 'media',
+      title: String(row.title || '未命名物料'),
+      text: [row.episodeDate || '', row.category || '', row.episodeNote || ''].filter(Boolean).join('｜'),
+      meta: 'ONER 物料合集',
+      action() {
+        if (typeof switchMainTab === 'function') switchMainTab('daily');
+      },
+      actionLabel: '查看物料合集 →'
+    }));
+  }
+
+  function brandRecords() {
+    if (typeof window.getBrands !== 'function') return [];
+    const brands = window.getBrands() || [];
+    return brands.map(item => ({
+      type: 'brand',
+      title: `${item.brand || '商务合作'}${item.title ? ` · ${item.title}` : ''}`.trim(),
+      text: [item.category || '', item.announceDate || '', item.period || '', item.note || ''].filter(Boolean).join('｜'),
+      meta: item.isActive ? '商务代言 · 合作中' : '商务代言档案',
+      action() {
+        if (typeof window.openBrandModal === 'function') window.openBrandModal();
+      },
+      actionLabel: '查看商务档案 →'
+    }));
+  }
+
   function scoreRecord(record, query, tokens) {
     const hay = normalizeText(`${record.title} ${record.text} ${record.meta}`);
     const cleanQuery = stripQuerySuffix(query);
@@ -199,9 +236,9 @@
   }
 
   async function searchRecords(query) {
-    await ensureChantSongs();
+    await Promise.all([ensureChantSongs(), ensureMediaRecords()]);
     const tokens = tokenize(query);
-    return [...guideRecords(), ...showRecords(), ...songRecords()]
+    return [...guideRecords(), ...showRecords(), ...songRecords(), ...dailyRecords(), ...brandRecords()]
       .map(record => ({ record, score: scoreRecord(record, query, tokens) }))
       .filter(item => item.score > 0)
       .sort((a, b) => b.score - a.score)
@@ -251,14 +288,19 @@
 
   async function ticketRecords(query) {
     const tokens = tokenize(query);
-    const scored = showPool()
-      .map(item => {
-        const record = baseShowRecord(item);
-        return { record, item, score: scoreRecord(record, query, tokens) };
-      })
-      .filter(item => item.score > 0 || query === '票价 开票 演出');
-    const upcoming = scored.filter(entry => showIsUpcoming(entry.item));
-    const source = upcoming.length ? upcoming : scored.slice().sort((a, b) => {
+    const specificTokens = tokens.filter(token => !TICKET_WORDS.includes(normalizeText(token)));
+    const scoredAll = showPool().map(item => {
+      const record = baseShowRecord(item);
+      return { record, item, score: scoreRecord(record, query, tokens) };
+    });
+    const matched = scoredAll.filter(entry => entry.score > 0 || query === '票价 开票 演出');
+    const specificMatched = matched.filter(entry => specificTokens.some(token => {
+      const hay = normalizeText(`${entry.record.title} ${entry.record.text} ${entry.record.meta}`);
+      return hay.includes(normalizeText(token));
+    }));
+    const selected = specificTokens.length ? specificMatched : matched;
+    const upcoming = selected.filter(entry => showIsUpcoming(entry.item));
+    const source = upcoming.length ? upcoming : selected.slice().sort((a, b) => {
       const ad = showDateText(a.item);
       const bd = showDateText(b.item);
       return bd.localeCompare(ad);
@@ -380,13 +422,23 @@
     appendMessage('bot', results.map(cardHtml).join(''));
   }
 
+  function songSearchRecords(query) {
+    const tokens = tokenize(query);
+    return songRecords()
+      .map(record => ({ record, score: scoreRecord(record, query, tokens) }))
+      .filter(item => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(item => item.record);
+  }
+
   async function runCommand(type, command) {
     const q = String(command || '').trim();
     if (type === 'ticket') return ticketRecords(q || '票价 开票 演出');
     if (type === 'weather') return weatherRecords(q);
     if (type === 'chant') {
       await ensureChantSongs();
-      return chantSummaryRecords();
+      return stripQuerySuffix(q) ? songSearchRecords(q) : chantSummaryRecords();
     }
     if (type === 'collection') return searchRecords('卡册 账本');
     if (type === 'install') return searchRecords('桌面 添加 主屏幕 离线');
