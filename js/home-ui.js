@@ -114,6 +114,12 @@ function startAnniversaryEdit(field) {
   if (input) {
     input.focus();
     if (input.setSelectionRange) input.setSelectionRange(input.value.length, input.value.length);
+    const isMobile = window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches;
+    if (isMobile && typeof input.scrollIntoView === 'function') {
+      window.setTimeout(() => {
+        try { input.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+      }, 90);
+    }
   }
 }
 
@@ -276,13 +282,13 @@ function renderAnniversaryCard() {
 
   const editingField = anniversaryEditState.field;
   const nicknameHtml = editingField === 'fanNickname'
-    ? `<input data-anniv-input="fanNickname" class="anniv-inline-input w-24" value="${escapeAnnivAttr(nickname)}"
+    ? `<input data-anniv-input="fanNickname" class="anniv-inline-input w-24" enterkeyhint="done" autocomplete="off" value="${escapeAnnivAttr(nickname)}"
          onkeydown="if(event.key==='Enter'){this.blur();} if(event.key==='Escape'){cancelAnniversaryEdit();}"
          onblur="commitAnniversaryEdit('fanNickname', this.value)" />`
     : `<button type="button" class="anniv-editable" title="点击修改昵称" onclick="startAnniversaryEdit('fanNickname')">${escapeAnnivText(nickname)}</button>`;
 
   const actionHtml = editingField === 'actionWord'
-    ? `<input data-anniv-input="actionWord" class="anniv-inline-input w-24" value="${escapeAnnivAttr(actionWord)}"
+    ? `<input data-anniv-input="actionWord" class="anniv-inline-input w-24" enterkeyhint="done" autocomplete="off" value="${escapeAnnivAttr(actionWord)}"
          onkeydown="if(event.key==='Enter'){this.blur();} if(event.key==='Escape'){cancelAnniversaryEdit();}"
          onblur="commitAnniversaryEdit('actionWord', this.value)" />`
     : `<button type="button" class="anniv-editable" title="点击修改动作词（如 同行 / 初遇 / 双向奔赴）" onclick="startAnniversaryEdit('actionWord')">${escapeAnnivText(actionWord)}</button>`;

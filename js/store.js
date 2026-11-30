@@ -500,8 +500,18 @@ function saveAnniversaryState(patch = {}) {
     ? (AppState.anniversary.targets[0] || '')
     : '';
   AppState.anniversary = { ...AppState.anniversary, ...patch };
-  localStorage.setItem(LOCAL_KEYS.ANNIVERSARY, JSON.stringify(AppState.anniversary));
+  // 兜底修正：字段类型异常（老数据 / 手工写入）时回落到默认值，避免两端渲染不一致
+  if (AppState.anniversary && typeof AppState.anniversary.countdownLabel !== 'string') {
+    AppState.anniversary.countdownLabel = '生日';
+  }
+  try {
+    localStorage.setItem(LOCAL_KEYS.ANNIVERSARY, JSON.stringify(AppState.anniversary));
+  } catch (e) { /* 隐私模式等写入失败时保留内存态 */ }
   if (typeof renderAnniversaryCard === 'function') renderAnniversaryCard();
+  // 手机端与网页版共用同一份状态：保存后广播一次，便于其他视图（首页/足迹）同步刷新
+  try {
+    document.dispatchEvent(new CustomEvent('onerland:anniversary-change', { detail: { patch: patch } }));
+  } catch (e) { /* ignore */ }
   if (typeof renderAnniversaryManager === 'function' &&
       !document.getElementById('anniversary-manager-modal')?.classList.contains('hidden')) {
     renderAnniversaryManager();
