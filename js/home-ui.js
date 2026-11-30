@@ -750,6 +750,8 @@ function renderUpcomingMiniTimeline() {
     .sort((a, b) => tsOf(a) - tsOf(b)); // 由近到远：越临近今天越靠前
   const pinned = upcoming.length ? upcoming[0] : null;
   const list = upcoming.slice(0, 4);
+  // 手机端：多于 1 场时改为横向滑动轨道，首屏只完整展示 1 场
+  box.classList.toggle('is-rail', list.length > 1);
   if (!list.length) {
     box.innerHTML = `<div class="p-4 rounded-xl metal-card text-xs text-slate-400 show-empty-upcoming">
       <p class="show-empty-upcoming-text">✨ 近期暂无待演场次，去「档案」回顾往期巡演吧</p>

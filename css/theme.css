@@ -14100,3 +14100,30 @@ footer.site-footer {
   .archive-pager .archive-pager-btn { height: 28px; min-width: 56px; padding: 0 8px; line-height: 28px; font-size: 11px; }
   .archive-pager .archive-pager-info { font-size: 11px; }
 }
+
+/* ===== 首页近期演出微时间轴：手机端单卡主位 + 横向滑动 ===== */
+@media (max-width: 639.98px) {
+  #home-upcoming-timeline.is-rail {
+    display: flex !important;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    grid-template-columns: none !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 2px;
+  }
+  #home-upcoming-timeline.is-rail::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  #home-upcoming-timeline.is-rail > .timeline-card {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    scroll-snap-align: start;
+    box-sizing: border-box;
+  }
+}
