@@ -3211,7 +3211,42 @@ function updateArchiveYearOptions() {
   updateArchiveFilterOptions();
 }
 
+let archivePage = 1;
+const ARCHIVE_PAGE_SIZE = 8;
+
+function resetArchivePage() {
+  archivePage = 1;
+}
+window.resetArchivePage = resetArchivePage;
+
+function gotoArchivePage(page) {
+  const next = Math.max(1, Math.floor(Number(page) || 1));
+  if (next === archivePage) return;
+  archivePage = next;
+  renderArchiveTimeline();
+  const anchor = document.getElementById('archive-timeline-list');
+  if (anchor && typeof anchor.scrollIntoView === 'function') {
+    try { anchor.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ }
+  }
+}
+window.gotoArchivePage = gotoArchivePage;
+
+function archivePagerHtml(page, total, count) {
+  if (total <= 1) return '';
+  const from = (page - 1) * ARCHIVE_PAGE_SIZE + 1;
+  const to = Math.min(count, page * ARCHIVE_PAGE_SIZE);
+  return `<div class="archive-pager">
+    <div class="archive-pager-inner">
+      <button type="button" class="archive-pager-btn" ${page <= 1 ? 'disabled' : ''} onclick="gotoArchivePage(${page - 1})">上一页</button>
+      <span class="archive-pager-info">${page} / ${total}</span>
+      <button type="button" class="archive-pager-btn" ${page >= total ? 'disabled' : ''} onclick="gotoArchivePage(${page + 1})">下一页</button>
+    </div>
+    <div class="archive-pager-hint">第 ${from}-${to} 场 / 共 ${count} 场</div>
+  </div>`;
+}
+
 function setArchiveTypeFilter(type) {
+  archivePage = 1;
   AppState.activeArchiveType = type;
   ['ALL', 'tour', 'festival'].forEach(t => {
     const btn = document.getElementById(`arc-filter-${t}`);
@@ -3268,7 +3303,11 @@ function renderArchiveTimeline() {
     return;
   }
 
-  const showList = filtered; // 档案页展示完整列表，不再截断
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ARCHIVE_PAGE_SIZE));
+  if (!Number.isFinite(archivePage) || archivePage < 1) archivePage = 1;
+  if (archivePage > totalPages) archivePage = totalPages;
+  const pageStart = (archivePage - 1) * ARCHIVE_PAGE_SIZE;
+  const showList = filtered.slice(pageStart, pageStart + ARCHIVE_PAGE_SIZE); // 档案页单页展示，其余翻页查看
   let html = showList.map((item, idx) => {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
     const displayArchiveTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title) : item.title;
@@ -3383,7 +3422,7 @@ function renderArchiveTimeline() {
     `;
   }).join('');
 
-  box.innerHTML = html;
+  box.innerHTML = html + archivePagerHtml(archivePage, totalPages, filtered.length);
 
   restoreOpenTourDrawers();
   hydrateSecurityVoteBlocks();

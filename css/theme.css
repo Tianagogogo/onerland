@@ -14073,3 +14073,30 @@ footer.site-footer {
   .daily-pager .daily-pager-btn { height: 28px; min-width: 56px; padding: 0 8px; line-height: 28px; font-size: 11px; }
   .daily-pager .daily-pager-info { font-size: 11px; }
 }
+
+/* ===== 档案页单页浏览分页条 ===== */
+.archive-pager { display: flex; flex-direction: column; align-items: center; gap: 5px; margin: 8px 0 2px; }
+.archive-pager .archive-pager-inner {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 8px; border-radius: 12px;
+  background: #eef1f6;
+  box-shadow: 2px 2px 5px rgba(163, 177, 198, .45), -2px -2px 5px rgba(255, 255, 255, .9);
+}
+.archive-pager .archive-pager-btn {
+  height: 30px; min-width: 62px; padding: 0 10px;
+  border: none; border-radius: 10px; cursor: pointer;
+  font-size: 12px; line-height: 30px; color: #46516a; background: #eef1f6;
+  box-shadow: 2px 2px 4px rgba(163, 177, 198, .45), -2px -2px 4px rgba(255, 255, 255, .9);
+  transition: all .16s ease;
+}
+.archive-pager .archive-pager-btn:hover:not(:disabled) { color: #2b6cf6; }
+.archive-pager .archive-pager-btn:active:not(:disabled) { box-shadow: inset 1px 1px 3px rgba(163, 177, 198, .55), inset -1px -1px 3px rgba(255, 255, 255, .9); }
+.archive-pager .archive-pager-btn:disabled { opacity: .42; cursor: default; }
+.archive-pager .archive-pager-info { font-size: 12px; color: #6b7688; letter-spacing: .3px; }
+.archive-pager .archive-pager-hint { font-size: 10.5px; color: #97a1b1; }
+@media (max-width: 639.98px) {
+  .archive-pager { margin: 6px 0 0; gap: 4px; }
+  .archive-pager .archive-pager-inner { gap: 6px; padding: 3px 6px; }
+  .archive-pager .archive-pager-btn { height: 28px; min-width: 56px; padding: 0 8px; line-height: 28px; font-size: 11px; }
+  .archive-pager .archive-pager-info { font-size: 11px; }
+}
