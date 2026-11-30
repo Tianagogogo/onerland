@@ -122,13 +122,37 @@ const HELP_GUIDE_ITEMS = [
   }
 ];
 
+let helpGuideQuery = '';
+
+function helpGuideTokens() {
+  return String(helpGuideQuery || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+function helpGuideHighlight(escapedText) {
+  const tokens = helpGuideTokens();
+  if (!tokens.length) return escapedText;
+  const pattern = tokens
+    .slice()
+    .sort((a, b) => b.length - a.length)
+    .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
+  if (!pattern) return escapedText;
+  return String(escapedText || '').replace(new RegExp(`(${pattern})`, 'gi'), '<mark class="help-guide-hit">$1</mark>');
+}
+
 function renderHelpGuide() {
   const box = document.getElementById('feedback-help-guide');
   if (!box) return;
-  const fmt = (text) => escapeFeedbackText(text).replace(/`([^`]+)`/g, '<code class="help-guide-code">$1</code>');
-  box.innerHTML = HELP_GUIDE_ITEMS.map((item, idx) => {
-    // 默认全部折叠：访客点标题后再展开对应分类
-    const open = false;
+  const tokens = helpGuideTokens();
+  const hit = text => helpGuideHighlight(escapeFeedbackText(text));
+  const fmt = (text) => hit(text).replace(/`([^`]+)`/g, '<code class="help-guide-code">$1</code>');
+  let matchedCount = 0;
+  box.innerHTML = HELP_GUIDE_ITEMS.map(item => {
+    const haystack = [item.title, item.subtitle, ...(item.points || []).map(pt => pt && typeof pt === 'object' ? `${pt.t || ''} ${pt.d || ''}` : String(pt || ''))]
+      .join(' ').toLowerCase();
+    const matched = !tokens.length || tokens.every(token => haystack.includes(token));
+    if (matched) matchedCount += 1;
+    const open = Boolean(tokens.length) && matched;
     const points = (item.points || []).map(pt => {
       if (pt && typeof pt === 'object') {
         return `<li><strong class="help-guide-pt-title">${fmt(pt.t || '')}</strong><span class="help-guide-pt-sep">：</span><span class="help-guide-pt-desc">${fmt(pt.d || '')}</span></li>`;
@@ -136,16 +160,38 @@ function renderHelpGuide() {
       return `<li><span class="help-guide-pt-desc">${fmt(pt || '')}</span></li>`;
     }).join('');
     return `
-      <details class="help-guide-item"${open ? ' open' : ''}>
+      <details class="help-guide-item"${open ? ' open' : ''}${matched ? '' : ' hidden'}>
         <summary class="help-guide-summary">
           <span class="help-guide-icon">${escapeFeedbackText(item.icon)}</span>
-          <span class="help-guide-title">${escapeFeedbackText(item.title)}</span>
-          ${item.subtitle ? `<span class="help-guide-sub">${escapeFeedbackText(item.subtitle)}</span>` : ''}
+          <span class="help-guide-title">${hit(item.title)}</span>
+          ${item.subtitle ? `<span class="help-guide-sub">${hit(item.subtitle)}</span>` : ''}
         </summary>
         <ul class="help-guide-points">${points}</ul>
       </details>
     `;
   }).join('');
+  const empty = document.getElementById('help-guide-empty');
+  if (empty) empty.classList.toggle('hidden', matchedCount > 0 || !tokens.length);
+  const clearBtn = document.getElementById('feedback-help-search-clear');
+  if (clearBtn) clearBtn.classList.toggle('hidden', !tokens.length);
+}
+
+function setHelpGuideQuery(value) {
+  helpGuideQuery = String(value || '');
+  renderHelpGuide();
+}
+
+function clearHelpGuideSearch() {
+  helpGuideQuery = '';
+  const input = document.getElementById('feedback-help-search');
+  if (input) input.value = '';
+  renderHelpGuide();
+}
+
+function resetHelpGuideSearch() {
+  helpGuideQuery = '';
+  const input = document.getElementById('feedback-help-search');
+  if (input) input.value = '';
 }
 
 function feedbackCategoryLabel(id) {
@@ -220,6 +266,7 @@ function openFeedbackModal() {
   if (ta) ta.value = '';
   const nick = document.getElementById('feedback-nick');
   if (nick) nick.value = (typeof getGuestNickname === 'function' ? getGuestNickname() : '') || getSavedFeedbackNick();
+  resetHelpGuideSearch();
   renderHelpGuide();
   setFeedbackCategory(feedbackState.category);
   updateFeedbackCounter();
@@ -230,6 +277,7 @@ function openFeedbackModal() {
 
 function closeFeedbackModal() {
   document.getElementById('feedback-modal')?.classList.add('hidden');
+  resetHelpGuideSearch();
 }
 
 function ensureFeedbackClientToken() {
@@ -798,6 +846,8 @@ window.markFeedbackRead = markFeedbackRead;
 window.deleteFeedbackAsAdmin = deleteFeedbackAsAdmin;
 window.refreshFeedbackEntryPoints = refreshFeedbackEntryPoints;
 window.renderHelpGuide = renderHelpGuide;
+window.setHelpGuideQuery = setHelpGuideQuery;
+window.clearHelpGuideSearch = clearHelpGuideSearch;
 window.showFeedbackThanksModal = showFeedbackThanksModal;
 window.closeFeedbackThanksModal = closeFeedbackThanksModal;
 window.loadPublicThanksList = loadPublicThanksList;
