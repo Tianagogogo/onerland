@@ -37,6 +37,9 @@ const HELP_GUIDE_ITEMS = [
     icon: '🏠',
     title: '首页',
     subtitle: '时光提醒、纪念日与近期微时间轴',
+    keywords: ['首页', '倒计时', '纪念日', '票根', '提醒', '时间轴'],
+    actionLabel: '查看首页 →',
+    actionFn: () => { if (typeof switchMainTab === 'function') switchMainTab('home'); },
     points: [
       { t: '✨ 自定义时光提醒', d: '点击顶部「昵称 / 对象 / 动作词」可随时修改文案；切换主推对象（ONER / 岳岳 / 木子洋 / 灵超）后，会同步联动足迹页的默认属性与应援色主题。' },
       { t: '⏳ 见面与演出倒计时', d: '为未来演出点亮 `🎫 计划前往` 后，副标题自动切换为「距与 X 下次见面还有 X 天」；未点亮时客观显示「距 X 下一场演出还有 X 天」。' },
@@ -47,10 +50,23 @@ const HELP_GUIDE_ITEMS = [
     ]
   },
   {
+    id: 'almanac',
+    icon: '🧭',
+    title: '今日黄历与签运',
+    subtitle: '日期宜忌、出行提示与每日签运参考',
+    keywords: ['黄历', '签运', '运势', '今日', '宜忌', '出行'],
+    actionLabel: '打开今日黄历 →',
+    actionFn: () => { if (typeof openAlmanacModal === 'function') openAlmanacModal('almanac'); },
+    points: [
+      { t: '🧭 今日宜忌与签运', d: '在首页时间轴上方进入今日黄历与签运，可查看当日宜忌、出行提示与每日签运参考；日期选择仅用于本机查看，不会上传个人行程。' }
+    ]
+  },
+  {
     id: 'assistant',
     icon: '🤖',
     title: '站内小助手',
     subtitle: '桌面右下角气泡，手机端从首页快捷工具或顶部图标打开',
+    keywords: ['小助手', '助手', '检索', '搜索', '问答'],
     points: [
       { t: '💬 一键检索本站内容', d: '桌面端点击右下角 💬 气泡；手机端可从首页快捷工具区或顶部 🤖 图标打开站内小助手。可直接点高频问题，或输入歌名、城市、年份、功能关键词，助手会在卡册账本、演出档案、应援宝典与使用指南中检索最多 3 条相关结果，也能查询巡演票价、开票时间和城市天气；输入「备忘 / 清单 / 行李 / 必带 / 准备」可直达观演备忘清单并查看当前完成进度；演出结果可一键直达大麦、猫眼、秀动、票星球搜索页。' }
     ]
@@ -60,6 +76,9 @@ const HELP_GUIDE_ITEMS = [
     icon: '🏛️',
     title: '档案',
     subtitle: '全量演出检索、专题聚合与参演指南',
+    keywords: ['档案', '演出', '场次', '巡演', '音乐节', '专题'],
+    actionLabel: '查看演出档案 →',
+    actionFn: () => { if (typeof switchMainTab === 'function') switchMainTab('shows'); },
     points: [
       { t: '🔍 多维筛选与专题聚合', d: '支持按艺人 / 成员筛选，也可按巡演专题（「极尽声色」、ChillParty、无限未来、「燃点」）或「音乐节合集」一键聚合查看全部历史与待开演场次，专题入口默认折叠在「🏛️ 往季巡演与音乐节专题合集」里，点「展开专题 ▾」即可选择；筛选只展示有内容的分类，不会点进空列表；手机端票价只有被截断时才需点开查看完整明细，完整显示时点卡片可直接进入详情。' },
       { t: '🏛️ 空档期也能回顾', d: '没有待开演场次时，会提示「暂未官宣新场次」，点 `🏛️ 浏览往期巡演档案 →` 直接跳到历史场次与歌单。' },
@@ -77,8 +96,11 @@ const HELP_GUIDE_ITEMS = [
   {
     id: 'footprint',
     icon: '🎫',
-    title: '足迹',
-    subtitle: '个人观演统计、属性同步与搭子纪念日',
+    title: '足迹与纪念票根',
+    subtitle: '个人观演统计、属性同步、搭子纪念日与票根生成',
+    keywords: ['足迹', '观演', '统计', '搭子', '纪念日', '票根'],
+    actionLabel: '查看足迹与票根 →',
+    actionFn: () => { if (typeof switchMainTab === 'function') switchMainTab('footprint'); },
     points: [
       { t: '📊 线下见面总览与时间轴', d: '自动汇总你点亮的所有历史观演场次，完整记录每一场线下奔赴的日期、城市与场馆。' },
       { t: '🎨 属性与应援色联动', d: '默认与首页「时光提醒」选择的人物及应援色保持一致，也支持在足迹页内独立切换属性；当两端设置不一致时，系统会弹出提醒供一键统一。' },
@@ -90,6 +112,9 @@ const HELP_GUIDE_ITEMS = [
     icon: '🎒',
     title: '卡册与账本',
     subtitle: '小卡周边盘点、收支回血、观演备忘与出物清单',
+    keywords: ['卡册', '账本', '周边', '小卡', '回血', '备份'],
+    actionLabel: '打开卡册与账本 →',
+    actionFn: () => { if (typeof openCollectionModal === 'function') openCollectionModal(); },
     points: [
       { t: '🎒 卡册与周边盘点箱', d: '支持按单人及双人属性（`洋岳` / `灵岳` / `洋灵`）归档小卡与周边，记录每件物品的入手价、数量与「🟢 在册 / 已售出」状态，售出时回填成交价即可自动回血记账。' },
       { t: '💰 隐藏私人账本', d: '汇总全部收支与当前持仓估值，可切换隐藏金额模式；账本与卡册均不公开、不上传云端。' },
@@ -99,10 +124,25 @@ const HELP_GUIDE_ITEMS = [
     ]
   },
   {
+    id: 'checklist',
+    icon: '🧳',
+    title: '观演备忘清单',
+    subtitle: '关联场次、勾选必带物品并保存本机进度',
+    keywords: ['备忘', '清单', '带什么', '行李', '必带', '准备'],
+    actionLabel: '打开观演备忘清单 →',
+    actionFn: () => { if (typeof openCollectionModal === 'function') openCollectionModal('checklist'); },
+    points: [
+      { t: '🧳 演出随身物品核对', d: '在卡册与账本弹窗内切换到「观演备忘清单」，可选择关联演出场次并勾选必带物品；支持一键导入室内演唱会或户外音乐节模板、自定义增删待办、重置勾选状态。清单仅保存在本机浏览器，可随完整 JSON 导出恢复。' }
+    ]
+  },
+  {
     id: 'chant',
     icon: '📣',
     title: '应援宝典',
     subtitle: '成员应援色标注、跟练视频与离线速查',
+    keywords: ['应援', '宝典', '歌词', '口号', '曲目', '跟练'],
+    actionLabel: '打开应援宝典 →',
+    actionFn: () => { if (typeof switchMainTab === 'function') switchMainTab('chant'); },
     points: [
       { t: '🎨 歌词分区与应援色', d: '点开曲目即可查看完整歌词：中括号内的应援句会用红色加粗或团红渐变标出，岳岳 / 木子洋 / 灵超的唱段自动点亮各自应援色，多人合唱按人名分别上色。' },
       { t: '🎬 跟练与难度', d: '每首应援词配有应援口号与官方跟练视频，可跟着音乐逐句练习；也能给曲目打 1~5 星难度，方便按熟练度复习。' },
@@ -114,6 +154,7 @@ const HELP_GUIDE_ITEMS = [
     icon: '📲',
     title: '添加到手机桌面（秒变独立 App）',
     subtitle: 'iPhone Safari / 安卓浏览器各一步到位',
+    keywords: ['桌面', '主屏幕', '安装', '离线', 'App'],
     points: [
       { t: '🍎 iPhone（Safari）', d: '用 Safari 打开本站 → 点底部「分享」按钮（方框向上箭头）→ 找到「添加到主屏幕」→ 确认名称后点右上角「添加」。之后从桌面图标进入即为全屏独立窗口，没有浏览器地址栏。' },
       { t: '🤖 安卓（Chrome / Edge / 国产浏览器）', d: '点右上角「⋮」菜单 → 选择「添加到主屏幕」或「安装应用」→ 确认即可。部分机型会提示「创建快捷方式」，效果相同。' },
@@ -125,6 +166,7 @@ const HELP_GUIDE_ITEMS = [
     icon: '🔒',
     title: '身份与隐私',
     subtitle: '数据安全与留言反馈',
+    keywords: ['隐私', '本地存储', '备份', '反馈', '留言'],
     points: [
       { t: '👤 免注册本地存储', d: '全站无需注册账号，昵称、足迹、计划前往、私人安检笔记、搭子备注、卡册账本与自定义抢票倒计时均 100% 保存在当前浏览器的本地存储（`localStorage`）中，不上传云端。' },
       { t: '💾 定期导出备份', d: '清理浏览器缓存或更换设备前，请先在「👤 我的身份」弹窗里导出本机 JSON 备份，换机后一键恢复即可找回全部个人数据。' },
@@ -132,6 +174,14 @@ const HELP_GUIDE_ITEMS = [
     ]
   }
 ];
+
+function getHelpGuideItems() {
+  return HELP_GUIDE_ITEMS.map(item => ({
+    ...item,
+    keywords: Array.isArray(item.keywords) ? [...item.keywords] : [],
+    points: Array.isArray(item.points) ? item.points.map(point => point && typeof point === 'object' ? { ...point } : point) : []
+  }));
+}
 
 let helpGuideQuery = '';
 
@@ -159,7 +209,7 @@ function renderHelpGuide() {
   const fmt = (text) => hit(text).replace(/`([^`]+)`/g, '<code class="help-guide-code">$1</code>');
   let matchedCount = 0;
   box.innerHTML = HELP_GUIDE_ITEMS.map(item => {
-    const haystack = [item.title, item.subtitle, ...(item.points || []).map(pt => pt && typeof pt === 'object' ? `${pt.t || ''} ${pt.d || ''}` : String(pt || ''))]
+    const haystack = [item.title, item.subtitle, ...(item.keywords || []), ...(item.points || []).map(pt => pt && typeof pt === 'object' ? `${pt.t || ''} ${pt.d || ''}` : String(pt || ''))]
       .join(' ').toLowerCase();
     const matched = !tokens.length || tokens.every(token => haystack.includes(token));
     if (matched) matchedCount += 1;
@@ -874,3 +924,4 @@ document.addEventListener('DOMContentLoaded', () => {
   updateFeedbackCounter();
 });
 window.HELP_GUIDE_ITEMS = HELP_GUIDE_ITEMS;
+window.getHelpGuideItems = getHelpGuideItems;

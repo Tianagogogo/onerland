@@ -14,7 +14,7 @@
   }
 
   function normalizeText(v) {
-    return String(v || '').toLowerCase().replace(/\s+/g, '');
+    return String(v || '').toLowerCase().replace(/`/g, '').replace(/\*\*/g, '').replace(/\*/g, '').replace(/\s+/g, '');
   }
 
   const ASSISTANT_STOP_WORDS = ['怎么', '如何', '哪里', '哪儿', '可以', '能够', '吗', '呢', '啊', '呀', '什么', '哪些', '有没有', '一下', '有', '近期', '最近', '全部', '与', '和', '及', '生成', '制作', '打开', '找', '我们', '这个', '那个', '查看', '查询', '怎么查', '的', '时间', '当天'];
@@ -48,23 +48,50 @@
     ];
   }
 
+  function guideItems() {
+    if (typeof window.getHelpGuideItems === 'function') return window.getHelpGuideItems();
+    return Array.isArray(window.HELP_GUIDE_ITEMS) ? window.HELP_GUIDE_ITEMS : [];
+  }
+
+  function openFeedbackGuide(guideId) {
+    const item = guideItems().find(entry => entry.id === guideId);
+    if (typeof window.openFeedbackModal === 'function') window.openFeedbackModal();
+    if (item && typeof window.setHelpGuideQuery === 'function') window.setHelpGuideQuery(item.title || '');
+  }
+
   function guideRecords() {
-    const items = Array.isArray(window.HELP_GUIDE_ITEMS) ? window.HELP_GUIDE_ITEMS : [];
-    return items.flatMap(item => (item.points || []).map(point => {
-      const pointText = typeof point === 'string' ? { t: point, d: point } : (point || {});
-      return {
-        type: 'guide',
-        guideId: item.id || '',
-        section: item.title || '使用指南',
-        title: `${item.icon || ''} ${pointText.t || item.title || '使用说明'}`.trim(),
-        text: String(pointText.d || ''),
-        meta: item.title || '使用指南',
-        action() {
-          if (typeof window.openFeedbackModal === 'function') window.openFeedbackModal();
-        },
-        actionLabel: '查看指南 →'
-      };
-    }));
+    return guideItems().flatMap(item => {
+      const points = item.points || [];
+      if (!points.length) {
+        return [{
+          type: 'guide',
+          guideId: item.id || '',
+          section: item.title || '使用指南',
+          title: `${item.icon || ''} ${item.title || '使用说明'}`.trim(),
+          text: String(item.subtitle || ''),
+          meta: item.title || '使用指南',
+          keywords: Array.isArray(item.keywords) ? item.keywords : [],
+          action: item.actionFn || (() => openFeedbackGuide(item.id)),
+          actionLabel: item.actionLabel || '查看完整指南 →'
+        }];
+      }
+      return points.map(point => {
+        const pointText = typeof point === 'string' ? { t: point, d: point } : (point || {});
+        const actionFn = pointText.actionFn || item.actionFn;
+        const actionLabel = pointText.actionLabel || item.actionLabel;
+        return {
+          type: 'guide',
+          guideId: item.id || '',
+          section: item.title || '使用指南',
+          title: `${item.icon || ''} ${pointText.t || item.title || '使用说明'}`.trim(),
+          text: String(pointText.d || item.subtitle || ''),
+          meta: item.title || '使用指南',
+          keywords: Array.isArray(item.keywords) ? item.keywords : [],
+          action: actionFn || (() => openFeedbackGuide(item.id)),
+          actionLabel: actionLabel || '查看完整指南 →'
+        };
+      });
+    });
   }
 
   function saleSummary(item) {
@@ -222,24 +249,8 @@
     }));
   }
 
-  function checklistRecords() {
-    const summary = typeof window.getChecklistSummaryText === 'function'
-      ? window.getChecklistSummaryText()
-      : '观演备忘清单可关联场次、勾选必带物品，并一键导入室内演唱会或户外音乐节模板。';
-    return [{
-      type: 'checklist',
-      title: '🧳 观演备忘清单',
-      text: `${summary} 清单保存在本机浏览器，可随卡册与账本 JSON 一起导出恢复。`,
-      meta: '卡册与账本 · 本地备忘',
-      action() {
-        if (typeof window.openCollectionModal === 'function') window.openCollectionModal('checklist');
-      },
-      actionLabel: '打开观演备忘清单 →'
-    }];
-  }
-
   function scoreRecord(record, query, tokens) {
-    const hay = normalizeText(`${record.title} ${record.text} ${record.meta}`);
+    const hay = normalizeText(`${record.title} ${record.text} ${record.meta} ${(record.keywords || []).join(' ')}`);
     const cleanQuery = stripQuerySuffix(query);
     if (!tokens.length) return 1;
     let score = 0;
@@ -255,7 +266,7 @@
   async function searchRecords(query) {
     await Promise.all([ensureChantSongs(), ensureMediaRecords()]);
     const tokens = tokenize(query);
-    return [...guideRecords(), ...showRecords(), ...songRecords(), ...dailyRecords(), ...brandRecords(), ...checklistRecords()]
+    return [...guideRecords(), ...showRecords(), ...songRecords(), ...dailyRecords(), ...brandRecords()]
       .map(record => ({ record, score: scoreRecord(record, query, tokens) }))
       .filter(item => item.score > 0)
       .sort((a, b) => b.score - a.score)
@@ -465,7 +476,7 @@
     }
     if (type === 'collection') return searchRecords('卡册 账本');
     if (type === 'install') return searchRecords('桌面 添加 主屏幕 离线');
-    if (type === 'checklist') return checklistRecords();
+    if (type === 'checklist') return searchRecords('备忘 清单 带什么 行李 必带 准备');
     return searchRecords(q);
   }
 
