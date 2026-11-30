@@ -1575,6 +1575,140 @@ window.normalizeShowCategory = normalizeShowCategory;
 window.getShowCategoryKey = getShowCategoryKey;
 window.getShowCategoryMeta = getShowCategoryMeta;
 
+// ================= 演出标题纠错：「极尽声色」系列错别字与命名统一 =================
+// OCR / 手工录入常把「极尽声色」写成「极致声色」，且只写「极致声色 · 北京站」而漏掉巡演全名，
+// 导致同一巡演在北京站被拆成独立专题。这里集中做错字替换 + 站次标题补全，读写两端共用。
+const SHOW_TITLE_TYPO_RULES = [
+  { from: /极致声色/g, to: '极尽声色' },
+  { from: /极至声色/g, to: '极尽声色' },
+  { from: /极尽生色/g, to: '极尽声色' }
+];
+const JIJIN_TOUR_SERIES_NAME = '「极尽声色」巡回演唱会';
+
+// 只做错别字替换，不改动其它文案，可安全用于任意字段
+function fixShowTitleTypos(value) {
+  let text = String(value == null ? '' : value);
+  if (!text) return '';
+  SHOW_TITLE_TYPO_RULES.forEach(rule => { text = text.replace(rule.from, rule.to); });
+  return text;
+}
+
+// 站次标题补全：极尽声色 · 北京站 / 极尽声色北京站 / 「极尽声色」北京站
+//              → 「极尽声色」巡回演唱会·北京站（已带「巡回演唱会」的标题原样保留，保证幂等）
+function normalizeTourSeriesTitle(value) {
+  const text = fixShowTitleTypos(value).trim();
+  if (!text || !/极尽声色/.test(text)) return text;
+  if (/巡回演唱会/.test(text)) return text;
+  const m = text.match(/^(ONER\s*)?[「《]?\s*极尽声色\s*[」》]?\s*[·・\-—]?\s*([\u4e00-\u9fa5]{2,7})\s*站$/);
+  if (!m) return text;
+  const city = m[2].replace(/[市站]$/g, '');
+  return `${m[1] || ''}${JIJIN_TOUR_SERIES_NAME}·${city}站`;
+}
+
+// 专题（theme）归一：只写系列名时补成标准巡演名，与其它站次 theme 保持一致
+function normalizeTourSeriesTheme(value) {
+  const text = fixShowTitleTypos(value).trim();
+  if (!text || !/极尽声色/.test(text)) return text;
+  if (/巡回演唱会/.test(text)) return text;
+  if (/^[「《]?\s*极尽声色\s*[」》]?$/.test(text)) return JIJIN_TOUR_SERIES_NAME;
+  return text;
+}
+
+// 判断一段文案里是否残留「极尽声色」系列错别字（供自愈任务筛选待修复记录）
+function hasShowSeriesTitleTypo(value) {
+  const raw = String(value == null ? '' : value);
+  if (!raw) return false;
+  return fixShowTitleTypos(raw) !== raw;
+}
+
+// 管道格式标题（artist|city|venue|date|slot 或 ARCHIVE|artist|title|date）逐段纠错
+function normalizeShowRowTitleText(value) {
+  const text = String(value == null ? '' : value);
+  if (!text) return '';
+  const isArchive = text.startsWith('ARCHIVE|');
+  const parts = text.split('|');
+  const titleIndex = isArchive ? 2 : 1;
+  if (parts.length > titleIndex) parts[titleIndex] = normalizeTourSeriesTitle(parts[titleIndex]);
+  return parts.join('|');
+}
+
+window.fixShowTitleTypos = fixShowTitleTypos;
+window.normalizeTourSeriesTitle = normalizeTourSeriesTitle;
+window.normalizeTourSeriesTheme = normalizeTourSeriesTheme;
+window.hasShowSeriesTitleTypo = hasShowSeriesTitleTypo;
+window.normalizeShowRowTitleText = normalizeShowRowTitleText;
+
+// platform 字段里的 meta 同样纠正 theme / city / series_name，保证云端与本地一致
+function normalizeShowRowPlatformText(value) {
+  const raw = String(value == null ? '' : value);
+  if (!raw || !/声色/.test(raw)) return raw;
+  const prefix = raw.startsWith('ARCHIVE:') ? 'ARCHIVE:' : (raw.startsWith('META:') ? 'META:' : '');
+  const jsonText = prefix ? raw.slice(prefix.length) : raw;
+  try {
+    const meta = JSON.parse(jsonText);
+    if (!meta || typeof meta !== 'object') return raw;
+    let changed = false;
+    if (typeof meta.theme === 'string' && meta.theme) {
+      const next = normalizeTourSeriesTheme(meta.theme);
+      if (next !== meta.theme) { meta.theme = next; changed = true; }
+    }
+    if (typeof meta.city === 'string' && meta.city) {
+      const next = normalizeTourSeriesTitle(meta.city);
+      if (next !== meta.city) { meta.city = next; changed = true; }
+    }
+    if (typeof meta.series_name === 'string' && meta.series_name) {
+      const next = normalizeTourSeriesTheme(meta.series_name);
+      if (next !== meta.series_name) { meta.series_name = next; changed = true; }
+    }
+    return changed ? `${prefix}${JSON.stringify(meta)}` : raw;
+  } catch (e) {
+    return raw;
+  }
+}
+
+// 本地缓存自愈：把 localStorage 里缓存的旧标题 / 旧 meta 就地纠正（只改文案，不动字段结构）
+function repairStoredTourTitleCache() {
+  let changedRows = 0;
+  const fixRow = row => {
+    if (!row || typeof row !== 'object') return row;
+    const nextTitle = normalizeShowRowTitleText(row.title);
+    const nextPlatform = normalizeShowRowPlatformText(row.platform);
+    if (nextTitle === row.title && nextPlatform === row.platform) return row;
+    changedRows += 1;
+    return { ...row, title: nextTitle, platform: nextPlatform };
+  };
+  const fixRows = rows => (Array.isArray(rows) ? rows.map(fixRow) : rows);
+  try {
+    if (typeof publicDataCacheRead === 'function' && typeof publicDataCacheWrite === 'function') {
+      const lite = publicDataCacheRead('tour:lite');
+      if (Array.isArray(lite)) {
+        const next = fixRows(lite);
+        if (next.some((row, i) => row !== lite[i])) publicDataCacheWrite('tour:lite', next);
+      }
+      const full = publicDataCacheRead('tour:full');
+      if (Array.isArray(full)) {
+        const next = fixRows(full);
+        if (next.some((row, i) => row !== full[i])) publicDataCacheWrite('tour:full', next);
+      }
+    }
+    const rawLite = JSON.parse(localStorage.getItem(LITE_ROWS_CACHE_KEY) || 'null');
+    if (Array.isArray(rawLite)) {
+      const next = fixRows(rawLite);
+      if (next.some((row, i) => row !== rawLite[i])) localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(next));
+    }
+    const snapshot = JSON.parse(localStorage.getItem(OFFLINE_TOUR_SNAPSHOT_KEY) || 'null');
+    if (snapshot && Array.isArray(snapshot.rows)) {
+      const nextRows = fixRows(snapshot.rows);
+      if (nextRows.some((row, i) => row !== snapshot.rows[i])) {
+        localStorage.setItem(OFFLINE_TOUR_SNAPSHOT_KEY, JSON.stringify({ ...snapshot, rows: nextRows }));
+      }
+    }
+  } catch (e) { /* 缓存配额 / 解析异常不影响页面 */ }
+  return changedRows;
+}
+window.normalizeShowRowPlatformText = normalizeShowRowPlatformText;
+window.repairStoredTourTitleCache = repairStoredTourTitleCache;
+
 // 将 Supabase 行解析为站点状态：轻量首屏与完整数据共用同一套解析，避免字段漂移
 function buildTourStateFromRows(list) {
     const tickets = [];
@@ -1592,7 +1726,8 @@ function buildTourStateFromRows(list) {
         if (rawTitle.startsWith('ARCHIVE|')) {
           const parts = rawTitle.split('|');
           let artist = parts[1] || 'ONER';
-          let title = parts[2] || '往日场次';
+          // 标题错字（极致声色）与站次简称在此统一纠正，保证同一巡演归入同一专题
+          let title = normalizeTourSeriesTitle(parts[2] || '往日场次');
 
           // 统一修正「极尽声色」巡演艺人标签为 ONER
           if (title.includes('极尽声色')) artist = 'ONER';
@@ -1609,7 +1744,7 @@ function buildTourStateFromRows(list) {
           const showTime = showTimeMatch
             ? `${showTimeMatch[1].padStart(2, '0')}:${showTimeMatch[2]}`
             : (archiveDateInfo.time || '');
-          const theme = meta.theme == null ? '' : String(meta.theme);
+          const theme = meta.theme == null ? '' : normalizeTourSeriesTheme(String(meta.theme));
           let seriesKey = theme;
           if (typeof normalizeSeriesKey === 'function') {
             // theme/title 可能是数字或对象等脏数据，解析失败时退回原始专题名，绝不抛出。
@@ -1674,6 +1809,7 @@ function buildTourStateFromRows(list) {
         const ticketDateInfo = normalizeShowDateFields(showDateRaw, meta.endDate || meta.end_date);
         const showDate = ticketDateInfo.date || String(showDateRaw || '').trim() || (row.ticket_time || '').slice(0, 10);
         city = normalizeMirrorTour2022Title(city, showDate.slice(0, 4) || String(row.ticket_time || '').slice(0, 4));
+        city = normalizeTourSeriesTitle(city);
         const slotFromTitle = parts[4] || '';
 
         const rounds = Array.isArray(meta.rounds) ? meta.rounds : [];
@@ -1709,7 +1845,7 @@ function buildTourStateFromRows(list) {
           slot: pickSlotText(meta, row) || slotFromTitle || ticketDateInfo.time || '',
           merchBooth: meta.merchBooth || '',
           scheduleImgs: Array.isArray(meta.scheduleImgs) ? meta.scheduleImgs : [],
-          theme: meta.theme == null ? '' : String(meta.theme),
+          theme: meta.theme == null ? '' : normalizeTourSeriesTheme(String(meta.theme)),
           url: row.url || '#',
           source_url: row.url || '#'
         });

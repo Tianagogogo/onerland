@@ -1,7 +1,11 @@
 function normalizeSeriesKey(rawTitle = '', savedTheme = '') {
   // theme 可能来自手工维护的数据（数字/对象等），统一转字符串，避免 .trim 抛错中断整页渲染。
-  const base = String(savedTheme || rawTitle || '').trim();
+  const rawBase = String(savedTheme || rawTitle || '').trim();
+  const base = typeof fixShowTitleTypos === 'function' ? fixShowTitleTypos(rawBase) : rawBase;
   if (!base) return '';
+  // 「极尽声色」巡演：只写系列名 / 写错字（极致声色 / 极至声色）的写法，统一归入标准巡演专题
+  const jijin = jijinSeriesAlias(base);
+  if (jijin) return jijin;
   if (/^chill\s*party/i.test(base)) return 'ChillParty 系列';
   const quoteSeries = base.match(/^([「《][^」》]+[」》]\s*(?:巡回演唱会|演唱会|巡演|音乐节|嘉年华|见面会|派对)?)/);
   if (quoteSeries) return quoteSeries[1].trim();
@@ -14,6 +18,14 @@ function normalizeSeriesKey(rawTitle = '', savedTheme = '') {
   const dashMatch = base.match(/^([^·\-—|]+?)\s*[·\-—|]\s*.+站$/);
   if (dashMatch && dashMatch[1].trim().length >= 2) return dashMatch[1].trim();
   return '';
+}
+
+// 「极尽声色」巡演专题别名：错别字（极致声色 / 极至声色 / 极尽生色）与只写系列名的站次
+// 全部归入同一巡演专题，避免北京站被拆成独立专题页。
+const JIJIN_TOUR_SERIES_LABEL = '「极尽声色」巡回演唱会';
+function jijinSeriesAlias(...values) {
+  const text = values.filter(Boolean).join(' ').normalize('NFKC');
+  return /极尽声色|极致声色|极至声色|极尽生色/i.test(text) ? JIJIN_TOUR_SERIES_LABEL : '';
 }
 
 // 「镜像环游记」系列别名：英文副标题与 OCR 常见错字统一归入同一专题。
@@ -30,6 +42,8 @@ function mirrorTourSeriesAlias(...values) {
 function canonicalSeriesKey(rawKey = '') {
   let text = String(rawKey || '');
   if (typeof text.normalize === 'function') text = text.normalize('NFKC');
+  // 「极尽声色」及其错字写法统一收敛到同一归并键，保证聚合页只出现一个专题
+  if (jijinSeriesAlias(text)) return '极尽声色巡回演唱会';
   if (mirrorTourSeriesAlias(text)) return '镜像环游记';
   return text.toLowerCase()
     .replace(/[\s+＋·\-—_|/\\]/g, '')

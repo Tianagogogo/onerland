@@ -1658,15 +1658,105 @@ async function reconcileInvalidShowDateRecords(force) {
 }
 window.reconcileInvalidShowDateRecords = reconcileInvalidShowDateRecords;
 
+// ================= 🩹 标题自愈：「极致声色」错字 + 站次简称 → 标准巡演命名 =================
+let tourTitleReconciling = false;
+let tourTitleReconciledAt = 0;
+
+function collectTourTitleFixTargets() {
+  const out = [];
+  const push = (list, isArchive) => (Array.isArray(list) ? list : []).forEach(item => {
+    if (!item) return;
+    const titleField = isArchive ? (item.title || '') : (item.city || item.title || '');
+    const nextTitle = typeof normalizeTourSeriesTitle === 'function' ? normalizeTourSeriesTitle(titleField) : titleField;
+    const rawTheme = String(item.theme || '');
+    const nextTheme = typeof normalizeTourSeriesTheme === 'function' ? normalizeTourSeriesTheme(rawTheme) : rawTheme;
+    if (nextTitle === titleField && nextTheme === rawTheme) return;
+    out.push({
+      id: String(item.cloudId == null ? '' : item.cloudId),
+      isArchive,
+      item,
+      titleField,
+      nextTitle,
+      rawTheme,
+      nextTheme
+    });
+  });
+  push(AppState.cloudTickets, false);
+  push(AppState.cloudArchives, true);
+  return out;
+}
+
+async function reconcileTourSeriesTitleTypos(force) {
+  if (tourTitleReconciling) return;
+  if (!force && Date.now() - tourTitleReconciledAt < 8000) return;
+  tourTitleReconciledAt = Date.now();
+  // 先把 localStorage 缓存里的旧标题就地修正，刷新前也不会再看到错字
+  if (typeof repairStoredTourTitleCache === 'function') {
+    try { repairStoredTourTitleCache(); } catch (e) { /* 缓存异常忽略 */ }
+  }
+  const targets = collectTourTitleFixTargets();
+  if (!targets.length) return;
+  tourTitleReconciling = true;
+  let fixed = 0;
+  let localChanged = 0;
+  try {
+    const canWrite = typeof canEditContent === 'function' && canEditContent();
+    for (const target of targets) {
+      const item = target.item;
+      // ① 本地先改：即使没有管理权限，列表也立刻显示标准命名
+      if (target.isArchive) item.title = target.nextTitle;
+      else item.city = target.nextTitle;
+      if (target.nextTheme !== target.rawTheme) {
+        item.theme = target.nextTheme;
+        if (Object.prototype.hasOwnProperty.call(item, 'seriesKey')) item.seriesKey = target.nextTheme;
+      }
+      localChanged += 1;
+      if (!canWrite || !isCloudTicketId(target.id)) continue;
+      // ② 再写云端：title 与 platform 内 theme / city 同步纠正
+      try {
+        const row = await fetchAdminBatchShowRow(target.id);
+        if (!row) continue;
+        const parts = String(row.title || '').split('|');
+        const titleIndex = target.isArchive ? 2 : 1;
+        if (parts.length <= titleIndex) continue;
+        parts[titleIndex] = target.nextTitle;
+        const parsed = adminBatchParsePlatform(row.platform);
+        const prefix = parsed.prefix || (target.isArchive ? 'ARCHIVE:' : 'META:');
+        const nextMeta = { ...parsed.meta };
+        if (typeof nextMeta.theme === 'string' && nextMeta.theme) nextMeta.theme = normalizeTourSeriesTheme(nextMeta.theme);
+        if (typeof nextMeta.city === 'string' && nextMeta.city) nextMeta.city = normalizeTourSeriesTitle(nextMeta.city);
+        const patch = {
+          title: parts.join('|'),
+          platform: `${prefix}${JSON.stringify(nextMeta)}`
+        };
+        await adminApi('updateTicket', patch, target.id);
+        if (typeof applyAdminShowRowPatch === 'function') applyAdminShowRowPatch(target.id, patch);
+        fixed += 1;
+      } catch (e) { /* 单条失败不影响其它场次 */ }
+    }
+    // 只有真的改到了文案才重渲染，避免无错字时打扰当前筛选 / 滚动状态
+    if (localChanged && typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
+    if (fixed) {
+      if (typeof showToast === 'function') showToast(`🏷️ 已把 ${fixed} 场「极致声色」标题统一为「极尽声色」巡演命名`);
+    }
+  } finally {
+    tourTitleReconciling = false;
+    tourTitleReconciledAt = Date.now();
+  }
+}
+window.reconcileTourSeriesTitleTypos = reconcileTourSeriesTitleTypos;
+
 // 首屏数据就绪后校准一次（store.js 的渲染钩子可能早于本文件加载，这里补一次兜底）
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => { try { reconcileAnniversaryCategoryMisclassifications(true); } catch (e) { /* ignore */ } }, 1200);
     setTimeout(() => { try { reconcileInvalidShowDateRecords(true); } catch (e) { /* ignore */ } }, 1600);
+    setTimeout(() => { try { reconcileTourSeriesTitleTypos(true); } catch (e) { /* ignore */ } }, 1800);
   });
 } else {
   setTimeout(() => { try { reconcileAnniversaryCategoryMisclassifications(true); } catch (e) { /* ignore */ } }, 1200);
   setTimeout(() => { try { reconcileInvalidShowDateRecords(true); } catch (e) { /* ignore */ } }, 1600);
+  setTimeout(() => { try { reconcileTourSeriesTitleTypos(true); } catch (e) { /* ignore */ } }, 1800);
 }
 
 // ================= 🏷️ 批量移动分类 =================
@@ -2064,6 +2154,27 @@ function normalizeTicketWritePayload(payload) {
   ['title', 'ticket_time', 'platform', 'url', 'status'].forEach(key => {
     if (typeof out[key] === 'string') out[key] = out[key].trim();
   });
+  // 标题错字自动纠正：新建 / 保存时「极致声色」一律写成「极尽声色」，站次简称补全巡演全名
+  if (typeof out.title === 'string' && out.title && typeof normalizeShowRowTitleText === 'function') {
+    out.title = normalizeShowRowTitleText(out.title);
+  }
+  // 平台字段里的 meta（theme / city / title）同样纠错，避免专题页按错字拆成两个系列
+  if (typeof out.platform === 'string' && out.platform && typeof fixShowTitleTypos === 'function') {
+    const prefixMatch = out.platform.match(/^(ARCHIVE:|META:)/);
+    const prefix = prefixMatch ? prefixMatch[1] : '';
+    const jsonText = prefix ? out.platform.slice(prefix.length) : out.platform;
+    try {
+      const meta = JSON.parse(jsonText);
+      if (meta && typeof meta === 'object') {
+        const themeFn = typeof normalizeTourSeriesTheme === 'function' ? normalizeTourSeriesTheme : fixShowTitleTypos;
+        const titleFn = typeof normalizeTourSeriesTitle === 'function' ? normalizeTourSeriesTitle : fixShowTitleTypos;
+        if (typeof meta.theme === 'string' && meta.theme) meta.theme = themeFn(meta.theme);
+        if (typeof meta.city === 'string' && meta.city) meta.city = titleFn(meta.city);
+        if (typeof meta.series_name === 'string' && meta.series_name) meta.series_name = themeFn(meta.series_name);
+        out.platform = `${prefix}${JSON.stringify(meta)}`;
+      }
+    } catch (e) { /* 非 JSON 平台字段保持原样 */ }
+  }
   ['ticket_time', 'url'].forEach(key => {
     if (out[key] === '') out[key] = null;
   });
