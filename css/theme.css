@@ -13289,14 +13289,14 @@ body.feature-modal-open { overflow: hidden; }
   }
 }
 
-/* 票根生成器下拉与输入框：文字完整、比例紧凑 */
+/* 票根生成器场次下拉：与票夹统一表单同规格 42px，文字垂直居中不裁切 */
 #tk-show-pick.select-clean,
 #tk-show-pick {
-  min-height: 36px;
-  height: auto;
-  padding: 7px 32px 7px 12px;
+  min-height: 42px;
+  height: 42px;
+  padding: 0 32px 0 12px;
   line-height: 1.4;
-  font-size: 13px;
+  font-size: 12.5px;
   box-sizing: border-box;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -16524,30 +16524,92 @@ footer.site-footer {
   border: 1px solid rgba(203, 213, 225, 0.9);
   background: rgba(255, 255, 255, 0.92);
 }
-.ticket-wallet-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ticket-wallet-form-grid select,
-.ticket-wallet-form-grid input {
-  width: 100%; min-width: 0;
-  padding: 7px 9px; border-radius: 9px;
-  border: 1px solid rgba(203, 213, 225, 0.95);
-  background: #fff; font-size: 12px; color: #334155;
+.ticket-wallet-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
 }
+.ticket-wallet-form-grid > * { min-width: 0; }
+.ticket-wallet-form-grid .ticket-wallet-form-wide { grid-column: 1 / -1; }
+/* 票夹表单下拉框：固定 42px + 纯左右内边距，文字垂直居中不被裁切 */
+.ticket-wallet-form-grid select,
+.ticket-wallet-form-grid select.select-clean {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 32px 0 12px;
+  line-height: 1.4;
+  box-sizing: border-box;
+  border-radius: 9px;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  background-color: #fff;
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 11px 7px;
+  font-size: 12.5px;
+  color: #334155;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  -webkit-appearance: none;
+  appearance: none;
+  vertical-align: middle;
+}
+.ticket-wallet-form-grid select:hover { border-color: #C7D2E0; }
+.ticket-wallet-form-grid select:focus,
+.ticket-wallet-form-grid select:focus-visible {
+  outline: none;
+  border-color: rgba(200, 16, 46, 0.45);
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.08);
+}
+.ticket-wallet-form-grid input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  line-height: 1.4;
+  box-sizing: border-box;
+  border-radius: 9px;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  background: #fff;
+  font-size: 12.5px;
+  color: #334155;
+  vertical-align: middle;
+}
+.ticket-wallet-form-grid input:focus,
+.ticket-wallet-form-grid input:focus-visible {
+  outline: none;
+  border-color: rgba(200, 16, 46, 0.45);
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.08);
+}
+/* 文件选择框保留原生控件外观，不参与 42px 拉高 */
+.ticket-wallet-form-grid input[type="file"] {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  max-width: 220px;
+  color: #475569;
+}
+.ticket-wallet-form-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px dashed rgba(203, 213, 225, 0.9);
+  background: rgba(248, 250, 252, 0.92);
+}
+.ticket-wallet-form-tools .tour-action-btn { font-size: 11px; }
 .ticket-wallet-form-foot {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px;
   font-size: 11px; color: #64748b;
 }
 .ticket-wallet-file { display: inline-flex; align-items: center; gap: 6px; }
-/* 🔗 统一表单：场次 / 渠道 / 座位 / 票价 与票根画布同源 */
-.tw-sync-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.tw-sync-tools select, .tw-sync-tools input {
-  width: 100%; min-width: 0; padding: 7px 9px; border-radius: 9px;
-  border: 1px solid rgba(203, 213, 225, 0.95); background: #fff;
-  font-size: 12px; color: #334155;
-}
-.tw-sync-tools select:focus, .tw-sync-tools input:focus {
-  outline: none; border-color: rgba(200, 16, 46, 0.45);
-  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.08);
-}
 .tw-save-bar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin-top: 10px; padding-top: 10px;
@@ -16717,8 +16779,6 @@ footer.site-footer {
 .tw-lightbox-stub { width: min(78vw, 320px); }
 @media (max-width: 640px) {
   .ticket-wallet-form-grid { grid-template-columns: 1fr; }
-  .tw-sync-tools { grid-template-columns: 1fr; }
-  .tw-sync-tools select, .tw-sync-tools input { min-height: 42px; font-size: 13px; }
   .tw-save-bar { gap: 6px; }
   .tw-save-bar .tour-action-btn { flex: 1 1 100%; }
   .tw-sync-check { flex: 1 1 auto; justify-content: center; font-size: 10.5px; }
@@ -16950,29 +17010,6 @@ footer.site-footer {
   scroll-padding-top: 12px;
 }
 .ticket-wallet-head { position: sticky; top: -16px; z-index: 3; padding: 6px 0 8px; background: linear-gradient(180deg, #ffffff 0%, #f7f9fc 78%, rgba(247, 249, 252, 0) 100%); }
-.ticket-wallet-form-grid select,
-.ticket-wallet-form-grid select.select-clean {
-  min-height: 42px;
-  height: auto;
-  line-height: 1.4;
-  padding: 9px 30px 9px 12px;
-  box-sizing: border-box;
-  font-size: 12.5px;
-  text-overflow: ellipsis;
-  background-position: right 10px center;
-  vertical-align: middle;
-}
-.ticket-wallet-form-grid select.select-clean { -webkit-appearance: none; appearance: none; }
-.ticket-wallet-form-grid input {
-  min-height: 42px;
-  height: auto;
-  line-height: 1.4;
-  padding: 9px 12px;
-  box-sizing: border-box;
-  font-size: 12.5px;
-  vertical-align: middle;
-}
-.ticket-wallet-form-grid > * { min-width: 0; }
 @media (max-height: 720px) {
   .ticket-wallet-modal { align-items: flex-start !important; padding-top: 10px; padding-bottom: 10px; }
 }
@@ -16981,7 +17018,7 @@ footer.site-footer {
   .ticket-wallet-panel { max-height: 92vh !important; border-radius: 16px; padding: 14px 12px 14px !important; }
   .ticket-wallet-form-grid { grid-template-columns: 1fr !important; }
   .ticket-wallet-form-grid select,
-  .ticket-wallet-form-grid input { min-height: 44px; font-size: 13px; }
+  .ticket-wallet-form-grid input { font-size: 13px; }
 }
 
 /* ================= 📱 档案页手机端：对齐首页微时间轴紧凑双栏 ================= */
@@ -17069,8 +17106,6 @@ footer.site-footer {
 .tw-generator-slot { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .tw-generator-slot .ticket-mode-switch { margin-top: 0; }
 .tw-generator-slot canvas { max-width: 100%; height: auto; }
-.ticket-wallet-form-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.ticket-wallet-form-actions .tour-action-btn { font-size: 11px; }
 #tw-pane-browse { margin-top: 4px; }
 
 /* ================= 🖼️ 足迹地图：海报卡片气泡 ================= */

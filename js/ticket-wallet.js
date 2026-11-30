@@ -193,27 +193,10 @@
         <button type="button" data-wallet-view="list" class="ticket-wallet-tab is-active" onclick="switchTicketWalletView('list')">📋 我的票夹</button>
       </div>
       <div id="tw-pane-make" class="tw-pane hidden">
+        <p class="tw-pane-tip">选演出或直接填写，下面唯一一张主表单既是票根内容也是票夹记录——上传订单截图可本机 OCR 自动填表，字段一改下方票根立即更新；确认后可直接下载长图或存入我的票夹。</p>
         <div id="tw-generator-slot" class="tw-generator-slot"></div>
-        <p class="tw-pane-tip">选演出或直接填写，即可生成 4 套模版的复古纪念票并下载长图；下面同一张表既是票根内容，也是票夹记录——上传订单截图可本机 OCR 自动填表，字段一改上方票根立即更新。</p>
-        <div id="tw-sync-tools" class="tw-sync-tools">
-          <select id="tw-show" class="select-clean" onchange="applyTicketWalletShowPick(this.value)" title="选择关联演出场次"></select>
-          <select id="tw-platform" class="select-clean" onchange="syncTicketWalletPlatform(this.value)" title="购票渠道">
-            ${PLATFORMS.map(p => `<option value="${esc(p.key)}">${esc(p.key)}</option>`).join('')}
-          </select>
-          <input id="tw-seat" type="text" placeholder="座位信息（如 内场B区 12排，选填）" maxlength="40" oninput="syncTicketWalletSeat(this.value)" />
-          <input id="tw-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="票面价格（元，选填）" oninput="syncTicketWalletPrice(this.value)" />
-        </div>
-        <div class="ticket-wallet-form-actions">
-          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="pickTicketWalletOcrImage()" title="上传订单 / 电子票截图，本机 OCR 识别后自动回填">🔍 上传订单/电子票截图自动识别</button>
-          <input id="tw-ocr-image" type="file" accept="image/*" class="hidden" onchange="handleTicketWalletOcr(this)" />
-          <label class="ticket-wallet-file">
-            <input id="tw-image" type="file" accept="image/*" onchange="handleTicketWalletImage(this)" />
-            <span>🖼️ 上传票根 / 订单原图（仅存本机）</span>
-          </label>
-          <span id="tw-image-preview" class="ticket-wallet-image-preview"></span>
-          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetTicketWalletForm()">清空</button>
-        </div>
         <div id="tw-save-bar" class="tw-save-bar">
+          <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" id="ticket-save-btn" onclick="downloadSouvenirTicket()" title="下载当前票根长图 PNG">⬇️ 下载票根长图</button>
           <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" id="tw-save-btn" onclick="saveTicketWalletRecord()">📥 存入我的票夹</button>
           <label class="tw-sync-check" title="存入时自动把这场写入足迹档案，并刷新足迹地图（已点亮则跳过）">
             <input type="checkbox" id="tw-sync-footprint" checked />
@@ -238,7 +221,7 @@
 
   async function handleTicketWalletImage(input) {
     const file = input && input.files && input.files[0];
-    const preview = document.getElementById('tw-image-preview');
+    const preview = document.getElementById('tk-image-preview');
     if (!file) { pendingImage = { thumb: '', full: '' }; if (preview) preview.innerHTML = ''; return; }
     try {
       const thumb = await compress(file, THUMB_MAX, 0.7);
@@ -252,36 +235,48 @@
   }
   window.handleTicketWalletImage = handleTicketWalletImage;
 
+  // 清空唯一主表单：场次 / 名称 / 日期 / 场馆 / 座位 / 渠道 / 票价 + 本机票根图
   function resetTicketWalletForm() {
     pendingImage = { thumb: '', full: '' };
     editingId = '';
-    ['tw-seat', 'tw-price'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-    const img = document.getElementById('tw-image');
+    ['tk-show-name', 'tk-show-date', 'tk-venue-info', 'tk-seat-info', 'tk-price'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    const pick = document.getElementById('tk-show-pick');
+    if (pick) pick.value = '';
+    const platform = document.getElementById('tk-platform');
+    if (platform) platform.value = PLATFORMS[0].key;
+    const img = document.getElementById('tk-image');
     if (img) img.value = '';
-    const preview = document.getElementById('tw-image-preview');
+    const preview = document.getElementById('tk-image-preview');
     if (preview) preview.innerHTML = '';
     const btn = document.getElementById('tw-save-btn');
     if (btn) btn.textContent = '📥 存入我的票夹';
+    redrawTicketPreview();
   }
   window.resetTicketWalletForm = resetTicketWalletForm;
 
   async function saveTicketWalletRecord() {
-    const showSel = document.getElementById('tw-show');
-    const platformSel = document.getElementById('tw-platform');
-    const seatEl = document.getElementById('tw-seat');
-    const priceEl = document.getElementById('tw-price');
-    const option = showSel && showSel.value ? showOptions().find(o => o.key === showSel.value) : null;
-    const platform = platformSel ? platformSel.value : '其他';
-    // 没在统一表单里选场次时，回落到生成器里手填的演出名称 / 日期
+    const platformSel = document.getElementById('tk-platform');
+    const seatEl = document.getElementById('tk-seat-info');
+    const priceEl = document.getElementById('tk-price');
+    // 唯一主表单：名称 / 日期 / 场馆即票根内容
     const tkName = String((document.getElementById('tk-show-name') || {}).value || '').trim();
     const tkDate = String((document.getElementById('tk-show-date') || {}).value || '').slice(0, 10);
     const tkVenue = String((document.getElementById('tk-venue-info') || {}).value || '').trim();
+    // 能对上站内场次就沿用场次信息（含场馆），否则按手填内容落库
+    const options = showOptions();
+    const option = options.find(o => String(o.date || '').slice(0, 10) === tkDate && o.title === tkName)
+      || options.find(o => o.title === tkName)
+      || null;
+    const platform = platformSel ? platformSel.value : '其他';
     if (!option && !editingId && !tkName) {
-      if (typeof showToast === 'function') showToast('请先选择关联的演出场次，或在上方填写演出名称');
+      if (typeof showToast === 'function') showToast('请先在上方选择关联的演出场次，或填写演出名称');
       return;
     }
     const price = twNum(priceEl ? priceEl.value : 0);
-    const seat = String((seatEl && seatEl.value) || (document.getElementById('tk-seat-info') || {}).value || '').trim();
+    const seat = String((seatEl && seatEl.value) || '').trim();
     const ticketImage = (() => {
       try {
         if (typeof ticketCanvasDataUrl === 'function') return ticketCanvasDataUrl() || '';
@@ -293,7 +288,7 @@
       showKey: option ? option.key : `${tkDate}|${tkName}`,
       showTitle: option ? option.title : tkName,
       showDate: option ? option.date : tkDate,
-      venue: option ? option.venue : tkVenue,
+      venue: (option && option.venue) || tkVenue,
       platform,
       seat,
       price,
@@ -305,9 +300,10 @@
       watched: (() => {
         const keep = editingId ? (cache.find(x => String(x.id) === String(editingId)) || {}).watched : undefined;
         if (typeof keep === 'boolean') return keep;
-        if (!option || !option.date) return false;
+        const effectiveDate = (option && option.date) || tkDate;
+        if (!effectiveDate) return false;
         const today = (typeof getLocalTodayIso === 'function' ? getLocalTodayIso() : new Date().toISOString().slice(0, 10));
-        return String(option.date) < today;
+        return String(effectiveDate) < today;
       })(),
       createdAt: Date.now()
     };
@@ -369,21 +365,25 @@
     const record = cache.find(r => String(r.id) === String(id));
     if (!record) return;
     editingId = String(id);
-    const showSel = document.getElementById('tw-show');
-    if (showSel) showSel.value = record.showKey || '';
-    const platformSel = document.getElementById('tw-platform');
-    if (platformSel) platformSel.value = record.platform || '其他';
-    const seatEl = document.getElementById('tw-seat');
-    if (seatEl) seatEl.value = record.seat || '';
-    const priceEl = document.getElementById('tw-price');
-    if (priceEl) priceEl.value = record.price || '';
+    // 回填唯一主表单（名称 / 日期 / 场馆 / 座位 / 渠道 / 票价），票根同步刷新
+    const setVal = (elId, value) => { const el = document.getElementById(elId); if (el) el.value = value; };
+    setVal('tk-show-name', record.showTitle || '');
+    setVal('tk-show-date', String(record.showDate || '').slice(0, 10));
+    setVal('tk-venue-info', record.venue || '');
+    setVal('tk-seat-info', record.seat || '');
+    setVal('tk-price', record.price || '');
+    const platformSel = document.getElementById('tk-platform');
+    if (platformSel) platformSel.value = record.platform || PLATFORMS[PLATFORMS.length - 1].key;
+    const pick = document.getElementById('tk-show-pick');
+    if (pick) pick.value = '';
     pendingImage = { thumb: record.thumb || '', full: record.full || record.thumb || '' };
-    const preview = document.getElementById('tw-image-preview');
+    const preview = document.getElementById('tk-image-preview');
     if (preview) preview.innerHTML = record.thumb ? `<img src="${record.thumb}" alt="票根预览" />` : '';
     const btn = document.getElementById('tw-save-btn');
     if (btn) btn.textContent = '📥 更新我的票夹';
-    const form = document.querySelector('.ticket-wallet-form');
+    const form = document.getElementById('ticket-wallet-form-grid');
     if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    redrawTicketPreview();
   }
   window.editTicketWalletRecord = editTicketWalletRecord;
 
@@ -392,7 +392,7 @@
   let ocrRunning = false;
 
   function pickTicketWalletOcrImage() {
-    const input = document.getElementById('tw-ocr-image');
+    const input = document.getElementById('tk-ocr-image');
     if (!input) return;
     input.value = '';
     input.click();
@@ -481,7 +481,7 @@
     if (!file) return;
     if (ocrRunning) return;
     ocrRunning = true;
-    const preview = document.getElementById('tw-image-preview');
+    const preview = document.getElementById('tk-image-preview');
     try {
       if (typeof showToast === 'function') showToast('🔍 正在本机识别订单截图，请稍候…');
       // ① 压缩并本机留存凭证图（不上传服务器）
@@ -496,7 +496,7 @@
         if (typeof showToast === 'function') showToast('未识别到文字，可手动填写或换一张更清晰的截图');
         return;
       }
-      // ③ 规则解析回填（识别后仍可手动修改）
+      // ③ 规则解析回填到唯一主表单（识别后仍可手动修改）
       const options = showOptions();
       const platform = detectPlatformFromText(text);
       const show = detectShowFromText(text, options);
@@ -504,24 +504,22 @@
       const price = detectPriceFromText(text);
       const filled = [];
       if (platform) {
-        const sel = document.getElementById('tw-platform');
-        if (sel) { sel.value = platform; filled.push(`平台 ${platform}`); }
+        const sel = document.getElementById('tk-platform');
+        if (sel) { sel.value = platform; filled.push(`渠道 ${platform}`); }
       }
+      // 场次回填演出名称 / 日期 / 场馆（与下拉选场次同一条联动路径）
       if (show && show.key) {
-        const sel = document.getElementById('tw-show');
-        if (sel) { sel.value = show.key; filled.push(`场次 ${show.date || ''} ${show.title || ''}`.trim()); }
+        try { applyTicketWalletShowPick(show.key); } catch (e) { /* ignore */ }
+        filled.push(`场次 ${show.date || ''} ${show.title || ''}`.trim());
       }
       if (seat) {
-        const el = document.getElementById('tw-seat');
+        const el = document.getElementById('tk-seat-info');
         if (el) { el.value = seat; filled.push(`座位 ${seat}`); }
       }
       if (price > 0) {
-        const el = document.getElementById('tw-price');
+        const el = document.getElementById('tk-price');
         if (el) { el.value = String(price); filled.push(`票价 ¥${price}`); }
       }
-      // 识别结果同步进纪念票根：场次回填演出名 / 日期 / 场馆，座位回填位置备注
-      if (show && show.key) { try { applyTicketWalletShowPick(show.key); } catch (e) { /* ignore */ } }
-      if (seat) { try { syncTicketWalletSeat(seat); } catch (e) { /* ignore */ } }
       redrawTicketPreview();
       if (typeof showToast === 'function') {
         showToast(filled.length
@@ -801,62 +799,25 @@
     generatorMounted = true;
     try { if (typeof renderTicketCanvasPreview === 'function') renderTicketCanvasPreview(); } catch (e) { /* ignore */ }
     try { if (typeof refreshTicketShowOptions === 'function') refreshTicketShowOptions(); } catch (e) { /* ignore */ }
+    // 下载按钮已并到票夹输出行：挂载后按当前模版重刷一次文案
+    try {
+      if (typeof switchTicketMode === 'function') switchTicketMode(typeof ticketMode === 'string' ? ticketMode : 'classic');
+    } catch (e) { /* ignore */ }
   }
   window.mountTicketGenerator = mountTicketGenerator;
 
-  // 把生成器当前填写的内容存成一条票夹记录
-  async function saveGeneratorTicketToWallet() {
-    const nameEl = document.getElementById('tk-show-name');
-    const dateEl = document.getElementById('tk-show-date');
-    const seatEl = document.getElementById('tk-seat-info');
-    const venueEl = document.getElementById('tk-venue-info');
-    const title = nameEl ? String(nameEl.value || '').trim() : '';
-    const date = dateEl ? String(dateEl.value || '').slice(0, 10) : '';
-    if (!title) {
-      if (typeof showToast === 'function') showToast('先在上方生成器里选择或填写演出名称');
-      return;
-    }
-    const options = showOptions();
-    const match = options.find(o => String(o.date || '').slice(0, 10) === date && o.title === title)
-      || options.find(o => o.title === title)
-      || null;
-    const showSel = document.getElementById('tw-show');
-    if (showSel && match) showSel.value = match.key;
-    const seatInput = document.getElementById('tw-seat');
-    if (seatInput && seatEl) seatInput.value = String(seatEl.value || '').trim();
-    const record = {
-      id: `tw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      showKey: match ? match.key : `${date}|${title}`,
-      showTitle: title,
-      showDate: match ? match.date : date,
-      venue: match ? match.venue : (venueEl ? String(venueEl.value || '').trim() : ''),
-      platform: '其他',
-      seat: seatEl ? String(seatEl.value || '').trim() : '',
-      price: Number(String(document.getElementById('tw-price') ? document.getElementById('tw-price').value : '') || 0) || 0,
-      thumb: '',
-      full: '',
-      template: templateMode,
-      watched: (() => {
-        const today = (typeof getLocalTodayIso === 'function' ? getLocalTodayIso() : new Date().toISOString().slice(0, 10));
-        const d = match ? match.date : date;
-        return Boolean(d) && String(d) < today;
-      })(),
-      createdAt: Date.now()
-    };
-    try {
-      await putRecord(record);
-      await loadAll();
-      viewMode = 'list';
-      renderWallet();
-      if (typeof showToast === 'function') showToast('🎟️ 已把这张纪念票存进票夹清单');
-    } catch (e) {
-      if (typeof showToast === 'function') showToast('存进票夹失败：' + (e && e.message ? e.message : '未知错误'));
-    }
-  }
-  window.saveGeneratorTicketToWallet = saveGeneratorTicketToWallet;
-
   // ================= 🔗 统一表单 ⇄ 纪念票根实时联动 =================
   function twEl(id) { return document.getElementById(id); }
+
+  // 渠道下拉：选项只在 PLATFORMS 一处维护，统一主表单挂载前先灌满
+  function fillPlatformOptions() {
+    const sel = twEl('tk-platform');
+    if (!sel) return;
+    const keep = sel.value;
+    sel.innerHTML = PLATFORMS.map(p => `<option value="${esc(p.key)}">${esc(p.key)}</option>`).join('');
+    sel.value = PLATFORMS.some(p => p.key === keep) ? keep : PLATFORMS[0].key;
+  }
+  window.fillTicketWalletPlatformOptions = fillPlatformOptions;
 
   // 单次刷新票根画布（表单输入时高频调用，合并到下一帧）
   let twRedrawTimer = 0;
@@ -868,45 +829,22 @@
     }, 60);
   }
 
-  // 统一表单选场次 → 回填生成器的演出名称 / 日期 / 场馆
+  // 场次键 → 回填唯一主表单的演出名称 / 日期 / 场馆（OCR 与外部调用共用）
   function applyTicketWalletShowPick(key) {
     const opt = showOptions().find(o => String(o.key) === String(key));
-    const setVal = (id, v) => { const el = twEl(id); if (el) el.value = v; };
     if (!opt) { redrawTicketPreview(); return; }
+    const setVal = (id, v) => { const el = twEl(id); if (el) el.value = v; };
     setVal('tk-show-name', opt.title || '');
     setVal('tk-show-date', String(opt.date || '').slice(0, 10));
     setVal('tk-venue-info', opt.venue || '');
-    const seat = twEl('tw-seat');
-    const tkSeat = twEl('tk-seat-info');
-    if (seat && tkSeat && String(seat.value || '').trim()) tkSeat.value = String(seat.value).trim();
     const pick = twEl('tk-show-pick');
     if (pick && Array.isArray(ticketShowRecords)) {
       const i = ticketShowRecords.findIndex(r => r.name === opt.title && (!opt.date || r.date === opt.date));
       if (i >= 0) pick.value = String(i);
     }
-    try { if (typeof handleTicketFieldInput === 'function') handleTicketFieldInput(); } catch (e) { /* ignore */ }
     redrawTicketPreview();
   }
   window.applyTicketWalletShowPick = applyTicketWalletShowPick;
-
-  function syncTicketWalletSeat(value) {
-    const el = twEl('tk-seat-info');
-    if (el) el.value = String(value || '');
-    redrawTicketPreview();
-  }
-  window.syncTicketWalletSeat = syncTicketWalletSeat;
-
-  // 渠道不直接显示在票面，但写入记录并刷新预览（部分模版会带渠道角标）
-  function syncTicketWalletPlatform() {
-    redrawTicketPreview();
-  }
-  window.syncTicketWalletPlatform = syncTicketWalletPlatform;
-
-  // 票价：票面主券不展示价格，这里只保证记录与预览同步
-  function syncTicketWalletPrice() {
-    redrawTicketPreview();
-  }
-  window.syncTicketWalletPrice = syncTicketWalletPrice;
 
   // ================= 🧾 存入票夹：同步足迹 / 账本 =================
   const LEDGER_KEY = 'onerland_ledger_v1';
@@ -1014,14 +952,7 @@
 
   async function openTicketWallet() {
     const modal = ensureModal();
-    const sel = document.getElementById('tw-show');
-    if (sel) {
-      const keep = sel.value;
-      sel.innerHTML = `<option value="">选择关联演出场次</option>` + showOptions().map(o =>
-        `<option value="${esc(o.key)}">${esc(`${o.date || '日期待定'} · ${o.title}`)}</option>`
-      ).join('');
-      if (keep) sel.value = keep;
-    }
+    fillPlatformOptions();
     mountTicketGenerator();
     await loadAll();
     renderWallet();
@@ -1537,5 +1468,8 @@
     return y + lines * lineHeight;
   }
 
-  document.addEventListener('DOMContentLoaded', () => { loadAll().catch(() => {}); });
+  document.addEventListener('DOMContentLoaded', () => {
+    fillPlatformOptions();
+    loadAll().catch(() => {});
+  });
 })();
