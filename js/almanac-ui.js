@@ -82,7 +82,7 @@ const ALMANAC_INSPIRATIONS = [
   { title: '岁岁常欢', verse: '愿得长如此，年年物候新。', note: '平常日子里的安稳，就是很好的福气。' }
 ];
 
-const almanacState = { date: new Date(), tab: 'almanac', auspiciousFilter: '出行' };
+const almanacState = { date: new Date(), tab: 'almanac', auspiciousFilter: '出行', yijiOpen: false, auspiciousOpen: false, answerDrawn: false, answerIndex: -1, answerFlipping: false, answerBusy: false, signDrawn: false, signIndex: -1, signShaking: false, signBusy: false };
 const ALMANAC_AUSPICIOUS_FILTERS = [
   { key: '出行', label: '🧭 宜出行', terms: ['出行'] },
   { key: '抢票', label: '🎟️ 宜抢票', terms: ['纳财', '交易', '开市'] },
@@ -324,24 +324,101 @@ function almanacCopyText(data) {
 function almanacTabButton(tab, label) {
   return `<button type="button" class="almanac-tab ${almanacState.tab === tab ? 'is-active' : ''}" onclick="switchAlmanacTab('${tab}')">${label}</button>`;
 }
+function almanacVibrate(pattern) {
+  try { if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(pattern); } catch (e) { /* 忽略不支持 */ }
+}
 function renderAlmanacAnswer() {
-  const seed = almanacDayNumber(almanacState.date);
-  const answer = ALMANAC_ANSWER_BOOK[((seed % ALMANAC_ANSWER_BOOK.length) + ALMANAC_ANSWER_BOOK.length) % ALMANAC_ANSWER_BOOK.length];
-  return `<div class="almanac-draw-card">
-    <div class="almanac-draw-eyebrow">📖 答案之书 · ${almanacEscape(almanacKeyOf(almanacState.date))}</div>
+  const drawn = almanacState.answerDrawn && almanacState.answerIndex >= 0;
+  if (!drawn) {
+    return `<div class="almanac-draw-card almanac-book-cover ${almanacState.answerFlipping ? 'is-flipping' : ''}" onclick="drawAlmanacAnswer()" role="button" tabindex="0">
+      <div class="almanac-draw-eyebrow">📖 答案之书</div>
+      <div class="almanac-book-face">
+        <div class="almanac-book-icon">📖</div>
+        <p class="almanac-draw-tip">心中默念你的问题，点击翻开答案</p>
+      </div>
+      <button type="button" class="almanac-draw-btn" onclick="event.stopPropagation();drawAlmanacAnswer()">📖 翻开答案</button>
+    </div>`;
+  }
+  const answer = ALMANAC_ANSWER_BOOK[almanacState.answerIndex] || ALMANAC_ANSWER_BOOK[0];
+  return `<div class="almanac-draw-card is-drawn ${almanacState.answerFlipping ? 'is-flipping' : ''}">
+    <div class="almanac-draw-eyebrow">📖 答案之书 · 第 ${almanacState.answerIndex + 1} 页</div>
     <p class="almanac-answer-text">“${almanacEscape(answer)}”</p>
-    <p class="almanac-draw-tip">把问题留在心里，读三遍这句话。</p>
+    <p class="almanac-draw-tip">把答案读三遍，再去面对那个问题。</p>
+    <button type="button" class="almanac-draw-btn is-ghost" onclick="drawAlmanacAnswer()">🔄 换个问题再翻一次</button>
   </div>`;
 }
+function drawAlmanacAnswer() {
+  if (almanacState.answerBusy) return;
+  almanacState.answerBusy = true;
+  almanacState.answerIndex = Math.floor(Math.random() * ALMANAC_ANSWER_BOOK.length);
+  almanacState.answerFlipping = true;
+  almanacState.answerDrawn = false;
+  almanacVibrate(18);
+  renderAlmanacBody();
+  window.setTimeout(() => {
+    almanacState.answerFlipping = false;
+    almanacState.answerDrawn = true;
+    almanacState.answerBusy = false;
+    renderAlmanacBody();
+  }, 320);
+}
 function renderAlmanacInspiration() {
-  const seed = almanacDayNumber(almanacState.date);
-  const item = ALMANAC_INSPIRATIONS[((seed % ALMANAC_INSPIRATIONS.length) + ALMANAC_INSPIRATIONS.length) % ALMANAC_INSPIRATIONS.length];
-  return `<div class="almanac-draw-card">
-    <div class="almanac-draw-eyebrow">🎋 今日灵感签 · ${almanacEscape(almanacKeyOf(almanacState.date))}</div>
+  const drawn = almanacState.signDrawn && almanacState.signIndex >= 0;
+  if (!drawn) {
+    return `<div class="almanac-draw-card almanac-sign-tube ${almanacState.signShaking ? 'is-shaking' : ''}" onclick="drawAlmanacSign()" role="button" tabindex="0">
+      <div class="almanac-draw-eyebrow">🎋 今日灵感签</div>
+      <div class="almanac-sign-tube-body">
+        <div class="almanac-sign-sticks"><span></span><span></span><span></span><span></span><span></span></div>
+        <p class="almanac-draw-tip">摇一摇手机，或点击下方按钮抽取灵签</p>
+      </div>
+      <button type="button" class="almanac-draw-btn" onclick="event.stopPropagation();drawAlmanacSign()">🎋 摇签 / 抽一签</button>
+    </div>`;
+  }
+  const item = ALMANAC_INSPIRATIONS[almanacState.signIndex] || ALMANAC_INSPIRATIONS[0];
+  return `<div class="almanac-draw-card is-drawn is-sign ${almanacState.signShaking ? 'is-shaking' : ''}">
+    <div class="almanac-draw-eyebrow">🎋 灵感签 · 第 ${almanacState.signIndex + 1} 签</div>
     <h3 class="almanac-inspiration-title">${almanacEscape(item.title)}</h3>
     <p class="almanac-inspiration-verse">${almanacEscape(item.verse)}</p>
     <p class="almanac-draw-tip">${almanacEscape(item.note)}</p>
+    <button type="button" class="almanac-draw-btn is-ghost" onclick="drawAlmanacSign()">🔄 再抽一签</button>
   </div>`;
+}
+function drawAlmanacSign() {
+  if (almanacState.signBusy) return;
+  almanacState.signBusy = true;
+  almanacState.signIndex = Math.floor(Math.random() * ALMANAC_INSPIRATIONS.length);
+  almanacState.signShaking = true;
+  almanacState.signDrawn = false;
+  almanacVibrate([14, 40, 18]);
+  renderAlmanacBody();
+  window.setTimeout(() => {
+    almanacState.signShaking = false;
+    almanacState.signDrawn = true;
+    almanacState.signBusy = false;
+    renderAlmanacBody();
+  }, 460);
+}
+function requestAlmanacMotionPermission() {
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      return DeviceMotionEvent.requestPermission().then(state => state === 'granted').catch(() => false);
+    }
+  } catch (e) { /* 桌面端直接忽略 */ }
+  return Promise.resolve(true);
+}
+function almanacHandleMotion(event) {
+  if (!almanacState || almanacState.tab !== 'inspiration') return;
+  if (almanacState.signBusy || almanacState.signShaking) return;
+  const modal = document.getElementById('almanac-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  const acc = event && event.accelerationIncludingGravity;
+  if (!acc) return;
+  const magnitude = Math.abs(Number(acc.x) || 0) + Math.abs(Number(acc.y) || 0) + Math.abs(Number(acc.z) || 0);
+  const now = Date.now();
+  if (magnitude < 34) return;
+  if (almanacState.lastShakeAt && now - almanacState.lastShakeAt < 1200) return;
+  almanacState.lastShakeAt = now;
+  drawAlmanacSign();
 }
 function almanacAuspiciousFind(filterKey) {
   const config = ALMANAC_AUSPICIOUS_FILTERS.find(item => item.key === filterKey) || ALMANAC_AUSPICIOUS_FILTERS[0];
@@ -364,29 +441,44 @@ function almanacAuspiciousFind(filterKey) {
 function renderAlmanacAuspicious() {
   const current = ALMANAC_AUSPICIOUS_FILTERS.some(item => item.key === almanacState.auspiciousFilter) ? almanacState.auspiciousFilter : '出行';
   const items = almanacAuspiciousFind(current);
-  return `<section class="almanac-auspicious">
-    <div class="almanac-auspicious-head">
-      <div>
-        <strong class="almanac-auspicious-title">🧭 近期吉日速查</strong>
-        <span class="almanac-auspicious-sub">从所选日期起 · 未来 45 天</span>
+  const open = !!almanacState.auspiciousOpen;
+  return `<section class="almanac-auspicious ${open ? 'is-open' : ''}">
+    <button type="button" class="almanac-auspicious-toggle" onclick="toggleAlmanacAuspicious()" aria-expanded="${open ? 'true' : 'false'}">
+      <span class="almanac-auspicious-toggle-text">🧭 吉日速查 · 择日筛选</span>
+      <span class="almanac-auspicious-toggle-arrow">${open ? '▴' : '▾'}</span>
+    </button>
+    <div class="almanac-auspicious-body">
+      <div class="almanac-auspicious-head">
+        <div>
+          <strong class="almanac-auspicious-title">🧭 近期吉日速查</strong>
+          <span class="almanac-auspicious-sub">从所选日期起 · 未来 45 天</span>
+        </div>
+        <div class="almanac-auspicious-filters">
+          ${ALMANAC_AUSPICIOUS_FILTERS.map(item => `<button type="button" class="almanac-auspicious-filter ${item.key === current ? 'is-active' : ''}" onclick="almanacAuspiciousFilterSet('${item.key}')">${item.label}</button>`).join('')}
+        </div>
       </div>
-      <div class="almanac-auspicious-filters">
-        ${ALMANAC_AUSPICIOUS_FILTERS.map(item => `<button type="button" class="almanac-auspicious-filter ${item.key === current ? 'is-active' : ''}" onclick="almanacAuspiciousFilterSet('${item.key}')">${item.label}</button>`).join('')}
+      <div class="almanac-auspicious-list">
+        ${items.length ? items.map(({ data: item, hits }) => {
+          const weekday = '周' + '日一二三四五六'[item.date.getDay()];
+          const weekend = item.date.getDay() === 0 || item.date.getDay() === 6;
+          return `<button type="button" class="almanac-auspicious-pill" onclick="almanacPickDate('${item.dateKey}')" title="查看 ${item.dateKey} 完整黄历">
+            <span class="almanac-auspicious-pill-date">${almanacPad(item.date.getMonth() + 1)}-${almanacPad(item.date.getDate())} ${weekday} · 农历${almanacEscape(item.lunar.dayName)}</span>
+            <span class="almanac-auspicious-hit">宜${almanacEscape(hits.slice(0, 2).join('·'))}</span>
+            ${weekend ? '<span class="almanac-auspicious-dot" title="周末" aria-label="周末"></span>' : ''}
+          </button>`;
+        }).join('') : '<div class="almanac-auspicious-empty">未来 45 天内暂无匹配吉日，换个关键词看看。</div>'}
       </div>
+      <div class="almanac-auspicious-tip">点击吉日，可直接查看当日完整干支、宜忌与方位。</div>
     </div>
-    <div class="almanac-auspicious-list">
-      ${items.length ? items.map(({ data: item, hits }) => {
-        const weekday = '周' + '日一二三四五六'[item.date.getDay()];
-        const weekend = item.date.getDay() === 0 || item.date.getDay() === 6;
-        return `<button type="button" class="almanac-auspicious-pill" onclick="almanacPickDate('${item.dateKey}')" title="查看 ${item.dateKey} 完整黄历">
-          <span class="almanac-auspicious-pill-date">${almanacPad(item.date.getMonth() + 1)}-${almanacPad(item.date.getDate())} ${weekday} · 农历${almanacEscape(item.lunar.dayName)}</span>
-          <span class="almanac-auspicious-hit">宜${almanacEscape(hits.slice(0, 2).join('·'))}</span>
-          ${weekend ? '<span class="almanac-auspicious-dot" title="周末" aria-label="周末"></span>' : ''}
-        </button>`;
-      }).join('') : '<div class="almanac-auspicious-empty">未来 45 天内暂无匹配吉日，换个关键词看看。</div>'}
-    </div>
-    <div class="almanac-auspicious-tip">点击吉日，可直接查看当日完整干支、宜忌与方位。</div>
   </section>`;
+}
+function toggleAlmanacAuspicious() {
+  almanacState.auspiciousOpen = !almanacState.auspiciousOpen;
+  renderAlmanacBody();
+}
+function toggleAlmanacYiji() {
+  almanacState.yijiOpen = !almanacState.yijiOpen;
+  renderAlmanacBody();
 }
 function almanacAuspiciousFilterSet(key) {
   almanacState.auspiciousFilter = ALMANAC_AUSPICIOUS_FILTERS.some(item => item.key === key) ? key : '出行';
@@ -401,14 +493,26 @@ function renderAlmanacCalendar() {
       <button type="button" class="almanac-nav-btn" onclick="almanacShift(1)">后一天 ›</button>
       <input type="date" class="almanac-date-input" aria-label="选择黄历日期" min="1900-01-01" max="2100-12-31" value="${data.dateKey}" onchange="almanacPickDate(this.value)">
     </div>
-    <div class="almanac-head">
-      <div class="almanac-solar-date">${data.date.getFullYear()}年${data.date.getMonth() + 1}月${data.date.getDate()}日</div>
-      <div class="almanac-weekday">${data.weekday}</div>
-      <div class="almanac-lunar-date">农历 ${almanacEscape(data.yearGanzhi)}年（${almanacEscape(data.zodiac)}）${almanacEscape(data.lunar.text)}</div>
-      <div class="almanac-ganzhi">${almanacEscape(data.yearGanzhi)}年 · ${almanacEscape(data.monthGanzhi)}月 · ${almanacEscape(data.dayGanzhi)}日</div>
-      <div class="almanac-badges">
-        ${data.term ? `<div class="almanac-term-pill">🌿 今日节气 · ${almanacEscape(data.term)}</div>` : ''}
-        ${data.festivals && data.festivals.length ? data.festivals.map(name => `<div class="almanac-festival-pill">🏮 ${almanacEscape(name)}</div>`).join('') : ''}
+    <div class="almanac-head-card ${almanacState.yijiOpen ? 'is-open' : ''}">
+      <div class="almanac-head almanac-head-clickable" onclick="toggleAlmanacYiji()" role="button" tabindex="0" aria-expanded="${almanacState.yijiOpen ? 'true' : 'false'}">
+        <div class="almanac-solar-date">${data.date.getFullYear()}年${data.date.getMonth() + 1}月${data.date.getDate()}日</div>
+        <div class="almanac-weekday">${data.weekday}</div>
+        <div class="almanac-lunar-date">农历 ${almanacEscape(data.yearGanzhi)}年（${almanacEscape(data.zodiac)}）${almanacEscape(data.lunar.text)}</div>
+        <div class="almanac-ganzhi">${almanacEscape(data.yearGanzhi)}年 · ${almanacEscape(data.monthGanzhi)}月 · ${almanacEscape(data.dayGanzhi)}日</div>
+        <div class="almanac-badges">
+          ${data.term ? `<div class="almanac-term-pill">🌿 今日节气 · ${almanacEscape(data.term)}</div>` : ''}
+          ${data.festivals && data.festivals.length ? data.festivals.map(name => `<div class="almanac-festival-pill">🏮 ${almanacEscape(name)}</div>`).join('') : ''}
+        </div>
+      </div>
+      <button type="button" class="almanac-yiji-trigger" onclick="toggleAlmanacYiji()" aria-expanded="${almanacState.yijiOpen ? 'true' : 'false'}">
+        <span class="almanac-yiji-trigger-counts">🟢 宜 ${data.yi.length} 项 · 🔴 忌 ${data.ji.length} 项</span>
+        <span class="almanac-yiji-trigger-hint">点击查看今日宜忌 ${almanacState.yijiOpen ? '▴' : '▾'}</span>
+      </button>
+      <div class="almanac-yiji-collapse ${almanacState.yijiOpen ? 'is-open' : ''}">
+        <div class="almanac-yiji-grid">
+          <div class="almanac-yiji-card is-yi"><div class="almanac-yiji-title">宜</div><div class="almanac-yiji-tags">${data.yi.map(v => `<span>${almanacEscape(v)}</span>`).join('')}</div></div>
+          <div class="almanac-yiji-card is-ji"><div class="almanac-yiji-title">忌</div><div class="almanac-yiji-tags">${data.ji.map(v => `<span>${almanacEscape(v)}</span>`).join('')}</div></div>
+        </div>
       </div>
     </div>
     <div class="almanac-info-grid">
@@ -417,10 +521,6 @@ function renderAlmanacCalendar() {
       <div><span>今日冲煞</span><strong>${almanacEscape(data.clash)}</strong></div>
       <div><span>吉神方位</span><strong>财神 ${almanacEscape(data.wealth)} · 喜神 ${almanacEscape(data.joy)} · 福神 ${almanacEscape(data.fortune)}</strong></div>
       ${data.pengzu ? `<div class="is-wide"><span>彭祖百忌</span><strong>${almanacEscape(data.pengzu)}</strong></div>` : ''}
-    </div>
-    <div class="almanac-yiji-grid">
-      <div class="almanac-yiji-card is-yi"><div class="almanac-yiji-title">宜</div><div class="almanac-yiji-tags">${data.yi.map(v => `<span>${almanacEscape(v)}</span>`).join('')}</div></div>
-      <div class="almanac-yiji-card is-ji"><div class="almanac-yiji-title">忌</div><div class="almanac-yiji-tags">${data.ji.map(v => `<span>${almanacEscape(v)}</span>`).join('')}</div></div>
     </div>
     ${renderAlmanacAuspicious()}
     <button type="button" class="almanac-copy-btn" onclick="copyAlmanacToday()">📋 复制今日黄历</button>
@@ -439,6 +539,7 @@ function switchAlmanacTab(tab) {
   document.querySelectorAll('[data-almanac-tab]').forEach(btn => {
     btn.classList.toggle('is-active', btn.dataset.almanacTab === almanacState.tab);
   });
+  if (almanacState.tab === 'inspiration') requestAlmanacMotionPermission();
   renderAlmanacBody();
 }
 function openAlmanacModal(tab) {
@@ -507,3 +608,11 @@ window.almanacToday = almanacToday;
 window.almanacPickDate = almanacPickDate;
 window.almanacAuspiciousFilterSet = almanacAuspiciousFilterSet;
 window.copyAlmanacToday = copyAlmanacToday;
+window.drawAlmanacAnswer = drawAlmanacAnswer;
+window.drawAlmanacSign = drawAlmanacSign;
+window.toggleAlmanacYiji = toggleAlmanacYiji;
+window.toggleAlmanacAuspicious = toggleAlmanacAuspicious;
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('devicemotion', almanacHandleMotion, { passive: true });
+}
