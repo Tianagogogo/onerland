@@ -2227,6 +2227,10 @@ function applyAdminShowRowPatch(id, patch) {
       const json = raw.startsWith('ARCHIVE:') ? raw.slice(8) : (raw.startsWith('META:') ? raw.slice(5) : raw);
       try { meta = JSON.parse(json); } catch (e) { meta = {}; }
       if (!meta || typeof meta !== 'object') meta = {};
+      if (typeof meta.theme === 'string' && meta.theme.trim()) {
+        item.theme = meta.theme.trim();
+        if (Object.prototype.hasOwnProperty.call(item, 'seriesKey')) item.seriesKey = item.theme;
+      }
       if (Array.isArray(meta.rounds)) item.rounds = meta.rounds;
       if (typeof pickPosterUrl === 'function') item.posterUrl = pickPosterUrl(meta, { title: patch.title || '', platform: raw });
       item.originalPosterUrl = meta.original_poster_url || meta.originalPosterUrl || '';

@@ -186,6 +186,65 @@ async function runPosterOCRRecognition() {
 
 let ocrBatchDrafts = [];
 
+// ================= 🏷️ 巡演名 / 城市站 统一拆装规则（批量识图、手填、自动补全共用） =================
+// 这些「前缀」不是真正的巡演主题，只是年份 + 艺人名或占位词
+const OCR_WEAK_THEME_RE = /^(?:\d{4}\s*)?(?:ONER|岳岳|木子洋|灵超|坤音娱乐|巡演|演唱会|场次)?\s*$/i;
+
+function isWeakTourThemeName(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return true;
+  if (text.length < 3) return true;
+  if (OCR_WEAK_THEME_RE.test(text)) return true;
+  if (/^(?:19|20)\d{2}\s*[A-Za-z\u4e00-\u9fa5]{0,10}$/i.test(text)) return true;
+  if (/^(?:ONER|岳岳|木子洋|灵超|坤音娱乐)\s*$/i.test(text)) return true;
+  if (/^(?:待定|待定城市|待定场次|未知|识别场次|场次\s*#\d+)$/.test(text)) return true;
+  return false;
+}
+
+// 「主题 · 城市站」→ { theme, city }；无分隔符时整段视为城市站
+function splitTourTitleText(text) {
+  const raw = String(text == null ? '' : text).trim();
+  if (!raw) return { theme: '', city: '' };
+  const parts = raw.split(/[·・]/).map(part => part.trim()).filter(Boolean);
+  if (parts.length <= 1) return { theme: '', city: raw };
+  return {
+    theme: parts.slice(0, -1).join(' · '),
+    city: parts[parts.length - 1]
+  };
+}
+
+function cityStationOf(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  if (/^(?:待定|待定城市|待定场次|未知)$/.test(text)) return '';
+  return /站/.test(text) ? text : `${text}站`;
+}
+
+function composeOCRBatchTitle(theme, city) {
+  const themeName = normalizeOCRTourTheme(theme);
+  const cityName = String(city == null ? '' : city).trim();
+  const cityStop = cityStationOf(cityName) || cityName;
+  if (!themeName && !cityStop) return '';
+  if (!themeName) return cityStop;
+  if (!cityStop) return themeName;
+  if (cityStop.includes(themeName)) return cityStop;
+  return `${themeName} · ${cityStop}`;
+}
+
+// 入库标题解析：手填标题 > 手填主题 + 城市站 > 识别原文
+function resolveOCRBatchTitle(item) {
+  const theme = normalizeOCRTourTheme(item && item.theme);
+  const city = String(item && item.city || '').trim();
+  const manualTitle = String(item && item.title || '').trim();
+  const dedupe = value => (typeof dedupeShowTitle === 'function' ? dedupeShowTitle(value, theme) : value);
+  if (item && item.manualTitle && manualTitle) return dedupe(manualTitle);
+  if (theme) {
+    const composed = composeOCRBatchTitle(theme, city);
+    if (composed) return dedupe(composed);
+  }
+  return manualTitle;
+}
+
 function ocrBatchEsc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -244,12 +303,18 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
       error: placeholder ? '' : '',
       artist: String((s && s.artist) || 'ONER').trim() || 'ONER',
       title,
+      // 识别初始值快照：三个输入框实时改写的都是本对象，重渲染只读取它，不会再回退
+      autoTitle: title,
+      theme,
       city: rawCity || '待定城市',
       date: String((s && s.date) || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
       venue,
       category,
       posterUrl: String(posterUrl || ''),
-      sourceName: String(sourceName || '海报')
+      sourceName: String(sourceName || '海报'),
+      manualTitle: false,
+      manualTheme: false,
+      manualCity: false
     };
   });
 }
@@ -257,6 +322,59 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
 function countOCRBatchDrafts() {
   return ocrBatchDrafts.filter(item => item.checked && !item.fatal && String(item.title || '').trim()).length;
 }
+
+// 把「主题 / 城市」联动出来的标题直接写回标题输入框，不重建 DOM，避免焦点与光标丢失
+function syncOCRBatchTitleInput(index, value) {
+  const listEl = document.getElementById('adm-ocr-batch-list');
+  if (!listEl) return;
+  const input = listEl.querySelector(`[data-ocr-row="${index}"] [data-ocr-field="title"]`);
+  if (input && input.value !== value) input.value = value;
+}
+
+// 三个输入框（完整标题 / 系列巡演主题名 / 城市站名）共用：实时写回内存草稿对象
+function setOCRBatchDraftField(index, field, value) {
+  const item = ocrBatchDrafts[index];
+  if (!item) return null;
+  const text = String(value == null ? '' : value);
+  if (field === 'title') {
+    item.title = text;
+    item.manualTitle = true;
+    const parts = splitTourTitleText(text);
+    // 只在主题还缺失/是弱前缀时才从标题回填，绝不覆盖已确认的主题
+    if (parts.theme && !item.manualTheme && isWeakTourThemeName(item.theme) && !isWeakTourThemeName(parts.theme)) {
+      item.theme = normalizeOCRTourTheme(parts.theme);
+    }
+    if (parts.city && !item.manualCity) item.city = parts.city;
+  } else if (field === 'theme') {
+    item.theme = normalizeOCRTourTheme(text);
+    item.manualTheme = true;
+    if (!item.manualTitle) {
+      const composed = composeOCRBatchTitle(item.theme, item.city);
+      if (composed) {
+        item.title = composed;
+        item.autoTitle = composed;
+        syncOCRBatchTitleInput(index, composed);
+      }
+    }
+  } else if (field === 'city') {
+    item.city = text;
+    item.manualCity = true;
+    if (!item.manualTitle) {
+      const composed = composeOCRBatchTitle(item.theme, item.city);
+      if (composed) {
+        item.title = composed;
+        item.autoTitle = composed;
+        syncOCRBatchTitleInput(index, composed);
+      }
+    }
+  } else {
+    item[field] = text;
+  }
+  item.incomplete = isOCRPlaceholderDraft(item);
+  updateOCRBatchSaveButton();
+  return item;
+}
+window.setOCRBatchDraftField = setOCRBatchDraftField;
 
 function updateOCRBatchSaveButton() {
   const btn = document.getElementById('adm-ocr-batch-save');
@@ -291,7 +409,7 @@ function renderOCRBatchRows(force) {
         </div>`;
     }
     return `
-      <div class="p-2 rounded-lg bg-white border border-slate-200 space-y-1.5">
+      <div class="p-2 rounded-lg bg-white border border-slate-200 space-y-1.5" data-ocr-row="${i}">
         <div class="flex items-start gap-2">
           <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="ocrBatchDrafts[${i}].checked = this.checked; updateOCRBatchSaveButton()" class="mt-1 shrink-0" />
           <div class="w-16 shrink-0">
@@ -299,10 +417,11 @@ function renderOCRBatchRows(force) {
             <div class="ocr-thumb-file" title="${ocrBatchEsc(item.sourceName || '')}">${ocrBatchEsc(item.sourceName || '')}</div>
           </div>
           <div class="flex-1 min-w-0 space-y-1.5">
-            <input type="text" value="${ocrBatchEsc(item.title)}" placeholder="演出名称" oninput="ocrBatchDrafts[${i}].title = this.value; updateOCRBatchSaveButton()" class="w-full px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-semibold" />
+            <input type="text" data-ocr-field="title" value="${ocrBatchEsc(item.title)}" placeholder="完整标题（如 极尽声色 · 天津站）" oninput="setOCRBatchDraftField(${i}, 'title', this.value)" class="w-full px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-semibold" />
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <input type="text" data-ocr-field="theme" value="${ocrBatchEsc(item.theme || '')}" placeholder="系列 / 巡演主题名（如 极尽声色）" oninput="setOCRBatchDraftField(${i}, 'theme', this.value)" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-700" />
+              <input type="text" data-ocr-field="city" value="${ocrBatchEsc(item.city)}" placeholder="城市站名（如 天津站）" oninput="setOCRBatchDraftField(${i}, 'city', this.value)" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
               <input type="date" value="${ocrBatchEsc(item.date)}" oninput="ocrBatchDrafts[${i}].date = this.value" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
-              <input type="text" value="${ocrBatchEsc(item.city)}" placeholder="城市" oninput="ocrBatchDrafts[${i}].city = this.value" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
               <input type="text" value="${ocrBatchEsc(item.venue)}" placeholder="场馆" oninput="ocrBatchDrafts[${i}].venue = this.value" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
               <select onchange="ocrBatchDrafts[${i}].artist = this.value" class="select-clean w-full text-[10.5px]">
                 ${['ONER', '岳岳', '木子洋', '灵超', '坤音娱乐'].map(a => `<option value="${a}" ${item.artist === a ? 'selected' : ''}>${a}</option>`).join('')}
@@ -332,16 +451,24 @@ function renderOCRBatchList(shows, options) {
 
 function buildOCRBatchPayload(item, type, posterUrlOverride) {
   const date = String(item.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
-  const city = normalizeOCRTourTheme(item.city) || '待定场次';
+  const cityRaw = String(item.city || '').trim();
+  const city = normalizeOCRTourTheme(cityRaw) || '待定场次';
   const venue = String(item.venue || '').trim() || '场馆待补充';
   const posterUrl = String(posterUrlOverride || item.posterUrl || '');
-  const seriesName = normalizeSeriesKey(normalizeOCRTourTheme(item.title));
+  const themeName = normalizeOCRTourTheme(item.theme);
+  // 手填标题 / 手填主题优先：绝不用旧识别前缀或自动拼接覆盖
+  const fullTitle = resolveOCRBatchTitle(item) || city;
+  const composedTitle = composeOCRBatchTitle(themeName, cityRaw);
+  const manualTitleText = String(item.title || '').trim();
+  const keepManualTitle = Boolean(item.manualTitle) && Boolean(manualTitleText) && manualTitleText !== composedTitle;
+  const seriesName = themeName
+    || (typeof normalizeSeriesKey === 'function' ? normalizeSeriesKey(fullTitle) : '');
   const category = item.category === 'festival' ? 'festival' : 'tour';
   if (type === 'archive') {
     return {
-      title: `ARCHIVE|${item.artist}|${item.title}|${date}`,
+      title: `ARCHIVE|${item.artist}|${fullTitle}|${date}`,
       ticket_time: `${date}T19:30`,
-      platform: `ARCHIVE:${JSON.stringify({ subType: category, category, venue, posterUrl, theme: seriesName })}`,
+      platform: `ARCHIVE:${JSON.stringify({ subType: category, category, venue, posterUrl, theme: seriesName, city })}`,
       poster_url: posterUrl,
       series_name: seriesName,
       show_date: date,
@@ -350,10 +477,12 @@ function buildOCRBatchPayload(item, type, posterUrlOverride) {
       url: ''
     };
   }
+  // 近期演出：默认只写城市站，主题交给 platform.theme 拼「主题 · 城市站」；手填标题才整段写入
+  const titleSlot = keepManualTitle ? fullTitle : city;
   return {
-    title: `${item.artist}|${city}|${venue}|${date}|`,
+    title: `${item.artist}|${titleSlot}|${venue}|${date}|`,
     ticket_time: `${date}T19:30`,
-    platform: `META:${JSON.stringify({ rounds: [], subType: category, category, posterUrl, theme: seriesName, slot: '', time_slot: '' })}`,
+    platform: `META:${JSON.stringify({ rounds: [], subType: category, category, posterUrl, theme: seriesName, city, slot: '', time_slot: '' })}`,
     poster_url: posterUrl,
     series_name: seriesName,
     show_date: date,
@@ -534,6 +663,229 @@ async function importOCRBatchShows() {
     }
   }
 }
+
+// ================= 🔧 自动补全残缺巡演名：同系列 / 同年度匹配 + 海报 OCR 兜底 =================
+function tourRepairTitleTextOf(item, isArchive) {
+  return String((isArchive ? (item && item.title) : (item && item.city)) || '').trim();
+}
+
+function tourRepairDateOf(item, isArchive) {
+  return String((isArchive ? (item && item.showDate) : (item && item.show_date)) || '').slice(0, 10);
+}
+
+// 只收「云端真实 ID」的记录，临时/本机 ID 一律跳过
+function collectTourTitleRepairRecords() {
+  const out = [];
+  const push = (list, isArchive) => {
+    (Array.isArray(list) ? list : []).forEach(item => {
+      if (!item || item.cloudId == null || String(item.cloudId).trim() === '') return;
+      out.push({ item, isArchive });
+    });
+  };
+  push(AppState.cloudTickets, false);
+  push(AppState.cloudArchives, true);
+  return out;
+}
+
+// 判断一条记录是否「缺巡演主题」：主题为空/是年份艺人前缀，或标题只剩「前缀 · 城市站」
+function analyzeIncompleteTourTitle(item, isArchive) {
+  const text = tourRepairTitleTextOf(item, isArchive);
+  if (!text) return null;
+  const parts = splitTourTitleText(text);
+  const cityText = String(parts.city || text).trim();
+  if (!cityText) return null;
+  const currentTheme = normalizeOCRTourTheme(item && item.theme);
+  const themeOk = !isWeakTourThemeName(currentTheme);
+  const prefix = String(parts.theme || '').trim();
+  const prefixOk = !prefix || !isWeakTourThemeName(prefix);
+  if (themeOk && prefixOk) return null;
+  // 标题里已是真实主题 → 直接沿用；否则等同年份 / 同系列补齐
+  const titleTheme = prefix && prefixOk ? prefix : '';
+  return { cityText, fallbackTheme: themeOk ? currentTheme : titleTheme };
+}
+
+// 统计同年份 / 同艺人已完整的巡演主题，取出现次数最多的一条作为补全依据
+function buildTourThemeCatalog(records) {
+  const byArtistYear = new Map();
+  const byYear = new Map();
+  const bump = (map, key, theme) => {
+    if (!key) return;
+    const bucket = map.get(key) || new Map();
+    bucket.set(theme, (bucket.get(theme) || 0) + 1);
+    map.set(key, bucket);
+  };
+  (Array.isArray(records) ? records : []).forEach(({ item, isArchive }) => {
+    const theme = normalizeOCRTourTheme(item && item.theme);
+    if (isWeakTourThemeName(theme)) return;
+    const year = tourRepairDateOf(item, isArchive).slice(0, 4);
+    bump(byArtistYear, `${String(item.artist || 'ONER').trim()}|${year}`, theme);
+    bump(byYear, year, theme);
+  });
+  const pickTop = bucket => {
+    let best = '';
+    let bestCount = 0;
+    bucket.forEach((count, theme) => {
+      if (count > bestCount || (count === bestCount && theme.length > best.length)) {
+        best = theme;
+        bestCount = count;
+      }
+    });
+    return best;
+  };
+  return (artist, year) => {
+    const scoped = byArtistYear.get(`${String(artist || 'ONER').trim()}|${year}`);
+    if (scoped && scoped.size) {
+      const hit = pickTop(scoped);
+      if (hit) return hit;
+    }
+    const loose = byYear.get(year);
+    return loose && loose.size ? pickTop(loose) : '';
+  };
+}
+
+// 云端 PATCH：只改 title / platform.theme / series_name，其余 meta 字段原样保留
+async function patchTourShowTheme(record, theme, cityStation) {
+  const item = record && record.item;
+  const id = String(item && item.cloudId != null ? item.cloudId : '').trim();
+  if (!id) throw new Error('缺少云端真实 ID');
+  if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) throw new Error('未配置数据库');
+  if (typeof adminApi !== 'function') throw new Error('管理员接口未就绪');
+
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=id,title,platform&id=eq.${encodeURIComponent(id)}`, {
+    headers: typeof SB_HEADERS !== 'undefined' ? SB_HEADERS : {},
+    cache: 'no-store'
+  });
+  if (!res.ok) throw new Error(`读取原记录失败（HTTP ${res.status}）`);
+  const rows = await res.json();
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) throw new Error('云端记录已不存在');
+
+  const rawPlatform = String(row.platform || '');
+  const prefix = rawPlatform.startsWith('ARCHIVE:') ? 'ARCHIVE:' : (rawPlatform.startsWith('META:') ? 'META:' : '');
+  let meta = {};
+  try { meta = JSON.parse(rawPlatform.slice(prefix.length)); } catch (e) { meta = {}; }
+  if (!meta || typeof meta !== 'object') meta = {};
+  meta.theme = theme;
+  if (cityStation) meta.city = cityStation;
+
+  const rawTitle = String(row.title || '');
+  let nextTitle = rawTitle;
+  if (record.isArchive || rawTitle.startsWith('ARCHIVE|')) {
+    const parts = rawTitle.split('|');
+    if (parts.length >= 3) {
+      parts[2] = `${theme} · ${cityStation}`;
+      nextTitle = parts.join('|');
+    }
+  } else {
+    const parts = rawTitle.split('|');
+    if (parts.length >= 4) {
+      // 城市站槽位若是「旧前缀 · 城市站」，整段换成干净的城市站，交给 theme 重新拼标题
+      parts[1] = /[·・]/.test(parts[1] || '') ? cityStation : (parts[1] || cityStation);
+      nextTitle = parts.join('|');
+    }
+  }
+
+  const payload = { title: nextTitle, platform: `${prefix}${JSON.stringify(meta)}`, series_name: theme };
+  await adminApi('updateTicket', payload, id);
+  // 同步内存与本地缓存（lite 缓存 / 完整快照），不必整表重拉
+  if (typeof applyAdminShowRowPatch === 'function') applyAdminShowRowPatch(id, payload);
+  return payload;
+}
+
+async function autoCompleteIncompleteTourTitles() {
+  if (typeof canEditContent === 'function' && !canEditContent()) {
+    const tip = '请先通过授权邮箱登录或管理员密码解锁';
+    if (typeof toastError === 'function') toastError(tip); else alert(tip);
+    return;
+  }
+  const btn = document.getElementById('admin-autocomplete-btn');
+  const statusEl = document.getElementById('admin-autocomplete-status');
+  const setStatus = text => {
+    if (!statusEl) return;
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = text;
+  };
+
+  const records = collectTourTitleRepairRecords();
+  const targets = records
+    .map(record => ({ ...record, info: analyzeIncompleteTourTitle(record.item, record.isArchive) }))
+    .filter(record => record.info);
+
+  if (!targets.length) {
+    setStatus('✅ 没有发现残缺巡演名，所有场次标题都完整');
+    if (typeof showToast === 'function') showToast('没有发现残缺巡演名');
+    return;
+  }
+  let goAhead = true;
+  try {
+    goAhead = window.confirm(`发现 ${targets.length} 条标题缺少巡演主题的场次，将按同年份 / 同系列自动补全（必要时用海报 OCR 识别）。是否继续？`);
+  } catch (e) { goAhead = true; }
+  if (!goAhead) {
+    setStatus(`已取消，未修改任何场次（共发现 ${targets.length} 条待补全）`);
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在补全...'; }
+
+  const lookupTheme = buildTourThemeCatalog(records);
+  let fixed = 0;
+  let ocrFixed = 0;
+  let ocrTried = 0;
+  const failed = [];
+  try {
+    for (let i = 0; i < targets.length; i += 1) {
+      const record = targets[i];
+      const { item, isArchive, info } = record;
+      const year = tourRepairDateOf(item, isArchive).slice(0, 4);
+      setStatus(`正在补全第 ${i + 1} / ${targets.length} 场…`);
+
+      let theme = String(info.fallbackTheme || '').trim();
+      let fromPoster = false;
+      if (isWeakTourThemeName(theme)) theme = lookupTheme(item.artist, year) || '';
+      // 同年份无完整场次可参考 → 用现有海报 OCR 兜底（限次，避免整表跑图）
+      if (isWeakTourThemeName(theme) && ocrTried < 12) {
+        const poster = String(item.posterUrl || '').trim();
+        if (poster && typeof recognizePosterShows === 'function') {
+          ocrTried += 1;
+          try {
+            const shows = await recognizePosterShows(poster);
+            const hit = (Array.isArray(shows) ? shows : []).find(show => !isWeakTourThemeName(show && show.theme));
+            if (hit) {
+              theme = normalizeOCRTourTheme(hit.theme);
+              fromPoster = true;
+            }
+          } catch (e) { /* 单张 OCR 失败不影响其他场次 */ }
+        }
+      }
+      if (isWeakTourThemeName(theme)) {
+        failed.push(`${info.cityText}：未找到可参考的巡演名`);
+        continue;
+      }
+      const cityStation = cityStationOf(info.cityText) || info.cityText;
+      try {
+        await patchTourShowTheme(record, theme, cityStation);
+        fixed += 1;
+        if (fromPoster) ocrFixed += 1;
+      } catch (e) {
+        failed.push(`${cityStation}：${e.message || '写入失败'}`);
+      }
+    }
+
+    if (fixed) {
+      if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
+      else if (typeof renderShowViews === 'function') renderShowViews();
+      if (typeof renderAdminTodoQueue === 'function') renderAdminTodoQueue();
+    }
+    const summary = `🔧 已补全 ${fixed} 条残缺巡演名`
+      + (ocrFixed ? `（其中 ${ocrFixed} 条由海报 OCR 识别补全）` : '')
+      + (failed.length ? `，${failed.length} 条未修复` : '');
+    setStatus(summary);
+    if (typeof showToast === 'function') showToast(summary);
+    else alert(summary);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔧 自动补全残缺巡演名'; }
+  }
+}
+window.autoCompleteIncompleteTourTitles = autoCompleteIncompleteTourTitles;
 
 // ================= 音乐节时间表 OCR：识别 ONER / 成员上台时段 =================
 function normalizeOCRSlotText(text) {
