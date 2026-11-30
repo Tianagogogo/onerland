@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v416';
+const CACHE_NAME = 'onerland-pwa-v417';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -21,6 +21,8 @@ const STATIC_ASSETS = [
   './js/feedback-ui.js',
   './js/ticket-seat-ui.js',
   './js/china-map-data.js',
+  './js/chant-ui.js',
+  './js/led-banner.js',
   './js/install-hint.js',
   './js/onboarding-ui.js',
   './js/almanac-ui.js',

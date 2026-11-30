@@ -17144,3 +17144,408 @@ footer.site-footer {
   }
   .archive-full-venue-bar .card-venue-quick-pair .tour-action-btn { font-size: 10.5px; padding: 3px 4px; }
 }
+
+/* ================= 📱 手持弹幕：入口按钮 / 每句口号快捷投屏 / 全屏横屏灯牌 ================= */
+/* 应援宝典顶部工具栏：冷白银灰微拟态 */
+.led-entry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid #dbe3eb;
+  background: linear-gradient(160deg, #ffffff 0%, #eef2f7 52%, #e2e8f0 100%);
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.98), inset -1px -1px 2px rgba(148, 163, 184, 0.2), 0 2px 5px rgba(15, 23, 42, 0.07);
+  transition: color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .12s ease;
+}
+.led-entry-btn:hover {
+  color: #C8102E;
+  border-color: #e9c3ca;
+  box-shadow: inset 1px 1px 1px #ffffff, inset -1px -1px 2px rgba(148, 163, 184, 0.16), 0 3px 9px rgba(200, 16, 46, 0.14);
+}
+.led-entry-btn:active {
+  transform: translateY(1px);
+  box-shadow: inset 2px 2px 4px rgba(148, 163, 184, 0.32), 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.led-entry-label-short { display: none; }
+@media (max-width: 639.98px) {
+  .led-entry-btn { height: 32px; min-height: 32px; padding: 0 8px; font-size: 11.5px; }
+  .led-entry-label-long { display: none; }
+  .led-entry-label-short { display: inline; }
+}
+
+/* 应援宝典：每句口号右侧的小巧投屏按钮 */
+.chant-led-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.chant-led-row > .chant-line {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.chant-led-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid #e1e7ef;
+  background: linear-gradient(150deg, #ffffff, #eff3f8);
+  color: #93a1b3;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 1px 1px 1px #ffffff, 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .12s ease;
+}
+.chant-led-btn:hover {
+  color: #C8102E;
+  border-color: #f0c9cf;
+  box-shadow: inset 1px 1px 1px #ffffff, 0 2px 6px rgba(200, 16, 46, 0.16);
+}
+.chant-led-btn:active { transform: translateY(1px); }
+@media (max-width: 379.98px) {
+  .chant-led-btn-text { display: none; }
+  .chant-led-btn { padding: 1px 6px; }
+}
+
+/* ---------- 全屏横屏灯牌 ---------- */
+#led-banner-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: none;
+  opacity: 0;
+  background: #04050a;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: opacity .2s ease;
+  --led-color: #C8102E;
+  --led-glow: rgba(200, 16, 46, 0.82);
+  --led-tint: rgba(200, 16, 46, 0.2);
+}
+#led-banner-overlay.is-open { display: block; }
+#led-banner-overlay.is-visible { opacity: 1; }
+
+.led-banner-stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 50%, var(--led-tint) 0%, rgba(4, 5, 10, 0) 66%),
+    #04050a;
+  box-shadow: 0 0 120px rgba(0, 0, 0, 0.9) inset;
+}
+#led-banner-overlay.is-portrait .led-banner-stage { transform: translate(-50%, -50%) rotate(90deg); }
+#led-banner-overlay.is-landscape .led-banner-stage { transform: translate(-50%, -50%); }
+
+.led-banner-viewport {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform .3s cubic-bezier(.22, .61, .36, 1);
+}
+#led-banner-overlay.is-scroll .led-banner-viewport { justify-content: flex-start; }
+#led-banner-overlay.is-controls-open .led-banner-viewport { transform: translateY(-15%); }
+
+.led-banner-track {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.led-banner-text {
+  display: inline-block;
+  white-space: pre;
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: .05em;
+  padding: 0 .14em;
+  color: var(--led-color);
+  text-shadow:
+    0 0 8px var(--led-glow),
+    0 0 24px var(--led-glow),
+    0 0 52px var(--led-glow),
+    0 0 96px var(--led-glow);
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.42);
+}
+
+/* ONER 团色：复古星曜红底 + 粉蓝紫流光高亮 */
+.led-banner-text.is-oner {
+  color: #FF4D6D;
+  -webkit-text-stroke: 0;
+  background-image: linear-gradient(92deg, #FF6FA5 0%, #7BB8FF 26%, #B388FF 52%, #FF4D6D 74%, #FF6FA5 100%);
+  background-size: 280% 100%;
+  background-position: 0% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter:
+    drop-shadow(0 0 10px rgba(255, 111, 165, 0.85))
+    drop-shadow(0 0 26px rgba(123, 184, 255, 0.6))
+    drop-shadow(0 0 50px rgba(179, 136, 255, 0.42));
+  animation: led-oner-flow 7s linear infinite;
+}
+@keyframes led-oner-flow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  .led-banner-text.is-oner {
+    color: #FF4D6D;
+    -webkit-text-fill-color: #FF4D6D;
+    text-shadow: 0 0 12px rgba(255, 111, 165, 0.9), 0 0 34px rgba(123, 184, 255, 0.6), 0 0 70px rgba(179, 136, 255, 0.45);
+  }
+}
+
+/* LED 点阵纹理：暗点压在字上，切出灯珠颗粒感 */
+.led-banner-matrix {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  background-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.92) 0 .9px, rgba(0, 0, 0, 0) 1.5px);
+  background-size: 4px 4px;
+  transition: opacity .2s ease;
+}
+#led-banner-overlay.is-matrix .led-banner-matrix { opacity: 1; }
+
+.led-banner-hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(241, 245, 249, 0.85);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .3px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity .5s ease;
+}
+.led-banner-hint.is-fade { opacity: 0; }
+
+/* 控制抽屉 */
+.led-banner-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  max-height: 70%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 12px 14px;
+  background: linear-gradient(180deg, rgba(14, 17, 24, 0.55) 0%, rgba(10, 12, 18, 0.93) 40%, rgba(6, 8, 12, 0.98) 100%);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  transform: translateY(112%);
+  transition: transform .3s cubic-bezier(.22, .61, .36, 1);
+}
+#led-banner-overlay.is-controls-open .led-banner-controls { transform: translateY(0); }
+
+.led-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.led-panel-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: .4px;
+  color: #f8fafc;
+}
+.led-panel-exit {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease;
+}
+.led-panel-exit:hover { background: rgba(200, 16, 46, 0.9); border-color: rgba(255, 255, 255, 0.32); }
+
+.led-text-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 600;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.led-text-input::placeholder { color: rgba(226, 232, 240, 0.42); font-weight: 500; }
+.led-text-input { -webkit-user-select: text; user-select: text; }
+.led-text-input:focus {
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.07);
+}
+
+.led-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.led-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #dbe4ee;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .16s ease, border-color .16s ease, background .16s ease;
+}
+.led-chip:hover { color: #fff; border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.12); }
+.led-chip:active { transform: scale(.96); }
+
+.led-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+.led-row-label {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .3px;
+  color: #94a3b8;
+}
+.led-preset-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.led-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .16s ease, border-color .16s ease, background .16s ease;
+}
+.led-preset-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dot, #C8102E);
+  box-shadow: 0 0 8px var(--dot, #C8102E);
+}
+.led-preset.is-active {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.led-seg {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+}
+.led-seg-btn {
+  flex: 1 1 0;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #b6c2d2;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.led-seg-btn.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.led-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .16s ease, border-color .16s ease, background .16s ease;
+}
+.led-toggle.is-on {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.44);
+  background: rgba(255, 255, 255, 0.16);
+}
+.led-toggle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748b;
+  transition: background .16s ease, box-shadow .16s ease;
+}
+.led-toggle.is-on .led-toggle-dot { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+
+@media (max-height: 420px) {
+  .led-banner-controls { padding: 8px 12px 10px; }
+  .led-panel-head { margin-bottom: 6px; }
+  .led-text-input { height: 34px; }
+  .led-row { margin-top: 7px; }
+}
