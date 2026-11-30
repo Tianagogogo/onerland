@@ -14127,3 +14127,8 @@ footer.site-footer {
     box-sizing: border-box;
   }
 }
+
+/* ✨ 时光提醒：成员倒计时之间统一「 · 」分隔，单行不换行 */
+.anniv-day-item--compact .anniv-day-sep { color: #b6bfcd; margin: 0 1px; font-weight: 600; }
+.anniv-bottom-bar .anniv-day-strip { display: flex; flex-wrap: nowrap !important; align-items: center; overflow: hidden; }
+.anniv-bottom-bar .anniv-day-item--compact { flex: 1 1 auto; min-width: 0; }

@@ -261,7 +261,7 @@ function renderAnniversaryCard() {
   const microHtml = microItems.length
     ? `<span class="anniv-day-item anniv-day-item--compact" title="${escapeAnnivAttr(microTitle)}">距${microItems.map(it =>
         `${escapeAnnivText(it.name)} <strong class="anniv-days" style="color:${it.color}">${it.days}</strong>`
-      ).join(' ')}天</span>`
+      ).join(' <span class="anniv-day-sep">·</span> ')}天</span>`
     : '<span class="text-[11px] text-slate-400">暂无纪念日，点击右侧管理添加</span>';
 
   const editingField = anniversaryEditState.field;
