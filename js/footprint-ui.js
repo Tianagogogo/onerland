@@ -676,7 +676,7 @@ function renderFootprintMapAndList() {
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.archive ? '' : ' fp-card-collapsed'}">
       ${fpCollapseHead(fpSectionOpen.archive, `🎫 我的观演足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')")}
       <div class="fp-collapse-body"${fpSectionOpen.archive ? '' : ' hidden'}>
-      <p class="footprint-archive-note">仅保存在本机 · 不做他人排名对比</p>
+      <p class="footprint-archive-note">仅保存在本机</p>
       <div class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
         ${list.map((f, idx) => {
           const mColor = ARTIST_COLORS[f.artist]?.hex || themeSolid;
