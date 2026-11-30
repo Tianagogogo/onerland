@@ -186,8 +186,11 @@ const chantState = {
   activeVideoIndex: 0,
   editorId: null,
   loading: false,
-  error: ''
+  error: '',
+  page: 1
 };
+
+const CHANT_PAGE_SIZE = 8;
 
 let chantRemoteSongs = [];
 let chantLoadedFromRemote = false;
@@ -1164,6 +1167,27 @@ async function batchDeleteSelectedChants(scope) {
   if (failures.length && typeof toastError === 'function') toastError(`批量删除完成：成功 ${okCount} 首，失败 ${failures.length} 首。${failures[0]}`, 8000);
 }
 
+function chantPagerHtml(page, total) {
+  if (total <= 1) return '';
+  return `<div class="chant-pager-inner">
+    <button type="button" class="chant-pager-btn" ${page <= 1 ? 'disabled' : ''} onclick="gotoChantPage(${page - 1})">上一页</button>
+    <span class="chant-pager-info">${page} / ${total}</span>
+    <button type="button" class="chant-pager-btn" ${page >= total ? 'disabled' : ''} onclick="gotoChantPage(${page + 1})">下一页</button>
+  </div>`;
+}
+
+function gotoChantPage(page) {
+  const next = Math.max(1, Math.floor(Number(page) || 1));
+  if (next === chantState.page) return;
+  chantState.page = next;
+  renderChantPage();
+  const anchor = document.getElementById('chant-difficulty-filter') || document.getElementById('chant-song-grid');
+  if (anchor && typeof anchor.scrollIntoView === 'function') {
+    try { anchor.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ }
+  }
+}
+window.gotoChantPage = gotoChantPage;
+
 function renderChantPage() {
   const listView = document.getElementById('chant-list-view');
   const detailView = document.getElementById('chant-detail-view');
@@ -1226,9 +1250,14 @@ function renderChantPage() {
     if (chantState.filter === 'hard') return rating >= 4;
     return true;
   });
-  chantState.visibleIds = filtered.map(song => String(song.id));
-  const visibleSet = new Set(chantState.visibleIds);
-  chantState.selected = new Set(Array.from(chantState.selected).filter(id => visibleSet.has(id)));
+  const allVisibleSet = new Set(filtered.map(song => String(song.id)));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / CHANT_PAGE_SIZE));
+  if (!Number.isFinite(chantState.page) || chantState.page < 1) chantState.page = 1;
+  if (chantState.page > totalPages) chantState.page = totalPages;
+  const pageStart = (chantState.page - 1) * CHANT_PAGE_SIZE;
+  const pageSongs = filtered.slice(pageStart, pageStart + CHANT_PAGE_SIZE);
+  chantState.visibleIds = pageSongs.map(song => String(song.id));
+  chantState.selected = new Set(Array.from(chantState.selected).filter(id => allVisibleSet.has(id)));
   renderChantBatchBar();
   const grid = document.getElementById('chant-song-grid');
   if (!grid) return;
@@ -1236,8 +1265,13 @@ function renderChantPage() {
     grid.innerHTML = `<div class="chant-empty">⏳ 正在同步应援词库…</div>`;
     return;
   }
-  grid.innerHTML = filtered.length
-    ? filtered.map(chantSongCardHtml).join('')
+  const pager = document.getElementById('chant-pager');
+  if (pager) {
+    pager.innerHTML = chantPagerHtml(chantState.page, totalPages);
+    pager.classList.toggle('hidden', totalPages <= 1);
+  }
+  grid.innerHTML = pageSongs.length
+    ? pageSongs.map(chantSongCardHtml).join('')
     : `<div class="chant-empty">${query
       ? `🔍 没有找到与「${travelEsc(chantState.searchQuery.trim())}」匹配的应援词，换个关键词试试～`
       : (songs.length
@@ -1246,6 +1280,7 @@ function renderChantPage() {
 }
 
 function setChantSearchQuery(value) {
+  chantState.page = 1;
   chantState.searchQuery = String(value || '');
   const clearBtn = document.getElementById('chant-search-clear');
   if (clearBtn) clearBtn.classList.toggle('hidden', !chantState.searchQuery.trim());
@@ -1253,6 +1288,7 @@ function setChantSearchQuery(value) {
 }
 
 function clearChantSearchQuery() {
+  chantState.page = 1;
   chantState.searchQuery = '';
   const input = document.getElementById('chant-search-input');
   if (input) { input.value = ''; input.focus(); }
@@ -1262,11 +1298,13 @@ function clearChantSearchQuery() {
 }
 
 function setChantFilter(key) {
+  chantState.page = 1;
   chantState.filter = String(key || 'all');
   renderChantPage();
 }
 
 function setChantAlbumFilter(key) {
+  chantState.page = 1;
   const value = String(key || 'all');
   chantState.albumFilter = value === 'all' ? 'all' : normalizeChantAlbumLabel(value);
   renderChantPage();
