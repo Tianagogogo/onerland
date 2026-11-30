@@ -595,7 +595,7 @@ function adminComposeShowTitle(theme, city) {
   const themeName = String(theme || '').trim();
   const cityName = String(city || '').trim().replace(/\s+/g, '');
   if (!themeName && !cityName) return '';
-  const cityStop = cityName ? (/站$/.test(cityName) ? cityName : `${cityName}站`) : '';
+  const cityStop = cityName ? (/站/.test(cityName) ? cityName : `${cityName}站`) : '';
   if (themeName && cityStop) return `${themeName} · ${cityStop}`;
   return themeName || cityStop;
 }
@@ -695,7 +695,7 @@ async function submitAdminQuickPost() {
     if (!themeName || !cityName) return rawTitle;
     const norm = value => String(value || '').replace(/站$/g, '').trim();
     if (rawTitle && norm(rawTitle) !== norm(cityName)) return rawTitle;
-    const cityStop = /站$/.test(cityName) ? cityName : `${cityName}站`;
+    const cityStop = /站/.test(cityName) ? cityName : `${cityName}站`;
     return `${themeName} · ${cityStop}`;
   };
   titleOrPlat = composeTourTitle(themeText, cityText, titleOrPlat) || titleOrPlat;

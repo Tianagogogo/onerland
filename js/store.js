@@ -1317,9 +1317,25 @@ function composeShowDisplayTitle(show, fallbackTitle) {
   const cityStop = /站$/.test(city) ? city : `${city}站`;
   return `${theme} · ${cityStop}`;
 }
+// 清洗分站后缀：`天津站（惊喜加场） 站` → `天津站（惊喜加场）`，`天津站站` → `天津站`
+function cleanShowStationSuffix(title) {
+  let raw = String(title || '').trim();
+  if (!raw) return raw;
+  raw = raw.replace(/(站(?:\s*[（(][^）)]*[）)])?)\s+站\s*$/, '$1');
+  raw = raw.replace(/(站(?:\s*[（(][^）)]*[）)])?)站+\s*$/, '$1');
+  return raw.trim();
+}
+
+// 城市是否已自带「站」字（含 `天津站（惊喜加场）` 这类分站说明）
+function cityWithStation(city) {
+  const name = String(city || '').trim();
+  if (!name) return '';
+  return /站/.test(name) ? name : `${name}站`;
+}
+
 // 清洗误存的重复主题前缀：`A · A · 城市站` → `A · 城市站`
 function dedupeShowTitle(title, theme) {
-  let raw = String(title || '').replace(/\s+/g, ' ').trim();
+  let raw = cleanShowStationSuffix(String(title || '').replace(/\s+/g, ' ').trim());
   if (!raw) return raw;
   const themeName = String(theme || '').trim();
   const escapeRe = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1327,7 +1343,6 @@ function dedupeShowTitle(title, theme) {
     const t = escapeRe(themeName);
     raw = raw.replace(new RegExp(`^(?:${t})\\s*[·・]\\s*(?:${t})\\s*[·・]\\s*`, 'i'), `${themeName} · `);
   }
-  // 通用重复段清洗：任意 `X · X · ...` 折叠为 `X · ...`
   raw = raw.replace(/^([^·・]{1,24}?)\s*[·・]\s*\1\s*[·・]\s*/, '$1 · ');
   return raw.trim();
 }
@@ -1337,17 +1352,22 @@ function formatShowTitle(show, fallbackTitle) {
   if (!show) return String(fallbackTitle || '').trim();
   const theme = String(show.theme || show.tour_name || show.tourName || '').trim();
   const city = String(show.city || '').trim();
-  let raw = String(fallbackTitle || show.title || city || '').trim();
+  let raw = cleanShowStationSuffix(String(fallbackTitle || show.title || city || '').trim());
+  if (!theme || !city) return dedupeShowTitle(raw, theme);
+  // 主题含连字符时完整保留；仅用首段做「被截断标题」识别，绝不用它替换主题
+  const themePrefix = theme.split(/\s*[-–—]\s*/)[0].trim();
+  if (themePrefix && themePrefix !== theme && raw && !raw.includes(theme) && raw.startsWith(themePrefix)) {
+    raw = theme + raw.slice(themePrefix.length);
+  }
   raw = dedupeShowTitle(raw, theme);
-  if (!theme || !city) return raw;
-  // 标题已含主题或已有分隔符：直接用原文，绝不再叠加主题
   if (raw.includes(theme)) return raw;
   if (/[·・]/.test(raw)) return raw;
   const norm = value => String(value || '').replace(/站$/g, '').replace(/[\s·・]/g, '');
   if (raw && norm(raw) !== norm(city)) return raw;
-  const cityStop = /站$/.test(city) ? city : `${city}站`;
-  return `${theme} · ${cityStop}`;
+  return `${theme} · ${cityWithStation(city)}`;
 }
+window.cleanShowStationSuffix = cleanShowStationSuffix;
+window.cityWithStation = cityWithStation;
 window.dedupeShowTitle = dedupeShowTitle;
 window.formatShowTitle = formatShowTitle;
 window.composeShowDisplayTitle = formatShowTitle;
