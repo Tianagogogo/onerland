@@ -15320,3 +15320,86 @@ footer.site-footer {
     max-width: none;
   }
 }
+
+/* ================= 🛠️ 独立管理台：统一字号 + 手机端表单单列 ================= */
+/* 一级标签（演出管理 / 物料管理 / 应援词管理 / 系统与备份）与二级标签统一 13px */
+#hidden-admin-modal .admin-console-tab,
+#hidden-admin-modal .adm-form-tab {
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+}
+
+/* 功能按钮 / 胶囊按钮 / 文件上传按钮统一 13px（含 上传海报图片、识别海报场次、批量管理演出、压缩云端历史大图、同步发布） */
+#hidden-admin-modal .admin-console-panel button,
+#hidden-admin-modal .admin-console-panel label.cursor-pointer,
+#hidden-admin-modal .admin-console-panel .tour-action-btn,
+#hidden-admin-modal .admin-console-panel .liquid-silver-btn,
+#hidden-admin-modal .adm-form-foot button {
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+}
+
+/* 前缀标签 / 小标题（演出分类、演出海报、座位图、初版官宣海报…）统一 13px */
+#hidden-admin-modal .admin-console-panel span.font-semibold,
+#hidden-admin-modal .admin-console-panel span.font-bold,
+#hidden-admin-modal .admin-console-panel .adm-field-label {
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+}
+
+/* 输入框 / 下拉框 / 多行文本统一 14px，消除「下拉框文字比按钮大一圈」的割裂感 */
+#hidden-admin-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+#hidden-admin-modal textarea {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+/* select 用固定行高，保证 32px 胶囊内文字仍垂直居中 */
+#hidden-admin-modal select {
+  font-size: 14px !important;
+  line-height: 30px !important;
+}
+
+/* 「重置」按钮：冷白银灰微拟态胶囊，杜绝裸文字按钮 */
+#hidden-admin-modal .adm-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: linear-gradient(180deg, #FFFFFF 0%, #EEF2F7 100%);
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  cursor: pointer;
+  transition: color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+#hidden-admin-modal .adm-reset-btn:hover {
+  color: #0F172A;
+  border-color: rgba(100, 116, 139, 0.62);
+}
+#hidden-admin-modal .adm-reset-btn:active {
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.12);
+}
+
+@media (max-width: 640px) {
+  /* 两列并排表单 → 单列全宽堆叠，彻底解决占位文字被截断 */
+  #hidden-admin-modal .admin-console-panel .grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #hidden-admin-modal .admin-console-panel .col-span-2 {
+    grid-column: auto !important;
+  }
+  #hidden-admin-modal .admin-console-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  #hidden-admin-modal .admin-console-panel select,
+  #hidden-admin-modal .admin-console-panel textarea {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+  #hidden-admin-modal .admin-console-tab { height: 32px; padding: 0 12px; }
+  #hidden-admin-modal .adm-form-tab { padding: 8px 11px; }
+}
