@@ -13962,3 +13962,10 @@ footer.site-footer {
   #view-footprint-page + div { margin-top: 12px !important; }
   footer.site-footer { margin-top: 12px !important; }
 }
+
+/* 📺 物料页：管理员批量操作条紧贴排序与搜索行下方 */
+.daily-order-block .daily-batch-bar {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-radius: 10px;
+}

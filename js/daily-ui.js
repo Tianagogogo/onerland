@@ -776,14 +776,6 @@ function renderOnerDaily() {
         <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="handleOnerDailySearchInput(event, this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
         <button type="button" class="tour-action-btn daily-notes-only-btn${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">📝 有笔记(<span id="daily-notes-filter-count">${noteCount}</span>)</button>
     </div>
-    <div class="daily-channel-row">${channelChips}</div>
-    <div class="daily-year-row">${yearChips}</div>
-    ${monthChips}
-    </div>
-    <div class="daily-filter-bar">
-      ${lastRow ? `<button type="button" class="daily-resume" onclick="resumeOnerDaily('${dailyEsc(lastRow.id)}')">⏯️ 上次看到：${dailyEsc(lastRow.episodeDate || '日期待补')} ${dailyEsc(lastRow.title)}（点击继续）</button>` : ''}
-      ${dailyState.invalid.size ? `<p class="text-[11px] text-rose-500">⚠️ 有 ${dailyState.invalid.size} 条视频疑似失效，已标红。</p>` : ''}
-    </div>
     ${isAdmin ? `<div class="daily-batch-bar">
       <button type="button" id="daily-select-all" class="tour-action-btn tour-action-btn--mini" onclick="selectAllOnerDailyRows()">☑️ 全选当前列表</button>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="clearOnerDailySelection()">取消全选</button>
@@ -794,6 +786,14 @@ function renderOnerDaily() {
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="moveSelectedOnerDailyCategory()">📂 批量移动到分类</button>
       <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteSelectedOnerDailyRows()">🗑️ 批量删除选中</button>
     </div>` : ''}
+    <div class="daily-channel-row">${channelChips}</div>
+    <div class="daily-year-row">${yearChips}</div>
+    ${monthChips}
+    </div>
+    <div class="daily-filter-bar">
+      ${lastRow ? `<button type="button" class="daily-resume" onclick="resumeOnerDaily('${dailyEsc(lastRow.id)}')">⏯️ 上次看到：${dailyEsc(lastRow.episodeDate || '日期待补')} ${dailyEsc(lastRow.title)}（点击继续）</button>` : ''}
+      ${dailyState.invalid.size ? `<p class="text-[11px] text-rose-500">⚠️ 有 ${dailyState.invalid.size} 条视频疑似失效，已标红。</p>` : ''}
+    </div>
     <div class="daily-list">
       ${dailyState.loading && !dailyState.rows.length ? `<div class="text-xs text-slate-400 py-6 text-center">⏳ 正在加载小日常…</div>` : ''}
       ${!dailyState.loading && !rows.length ? `<div class="text-xs text-slate-400 py-6 text-center">这个筛选下还没有视频，换个年份或关键词试试～</div>` : ''}
