@@ -13042,3 +13042,30 @@ body.feature-modal-open { overflow: hidden; }
   #view-footprint-page .footprint-head,
   #view-shows-page .archive-head { margin-bottom: 0 !important; padding-bottom: 4px !important; }
 }
+
+/* ================= 📱 商务档案：标题与「补充商务」同行 ================= */
+@media (max-width: 639.98px) {
+  .brand-toolbar {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .brand-toolbar-copy { flex: 1 1 auto; min-width: 0; }
+  .brand-toolbar-actions {
+    width: auto;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .brand-toolbar-actions .brand-submit-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .brand-toolbar-actions .brand-admin-toolbar { flex: 1 1 100%; justify-content: flex-end; }
+}
