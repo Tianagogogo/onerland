@@ -18095,12 +18095,212 @@ footer.site-footer {
   50% { box-shadow: 0 0 0 6px rgba(200, 16, 46, 0.1); }
 }
 
-/* ================= 🖼️ 档案 -> 往期演出：统一竖图容器 + 横图居中裁切 ================= */
+/* ================= 🖼️ 档案 -> 往期演出：统一竖图容器 + 自定义裁切焦点与微调弹窗 ================= */
+.show-card.archive-strip .archive-card-main > .poster-square-box {
+  position: relative;
+}
 .show-card.archive-strip .archive-card-main > .poster-square-box img {
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
-  object-position: center !important;
+  object-position: var(--poster-pos, center) !important;
+  transform: scale(var(--poster-scale, 1));
+  transform-origin: var(--poster-pos, center);
+}
+.show-card.archive-strip .archive-card-main > .poster-square-box:hover img {
+  transform: scale(calc(var(--poster-scale, 1) * 1.03));
+}
+.archive-poster-crop-btn {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 4;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(4px);
+}
+.archive-poster-crop-btn:hover {
+  background: rgba(15, 23, 42, 0.9);
+  transform: scale(1.06);
+}
+.archive-crop-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 12080;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+  box-sizing: border-box;
+}
+.archive-crop-modal.hidden { display: none; }
+.archive-crop-dialog {
+  width: min(94vw, 500px);
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 18px;
+  padding: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: linear-gradient(165deg, #ffffff 0%, #f1f5f9 55%, #e2e8f0 100%);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.36), inset 0 1px 0 #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+.archive-crop-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.archive-crop-head strong {
+  display: block;
+  font-size: 14px;
+  color: #0f172a;
+}
+.archive-crop-subtitle {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+.archive-crop-close {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  background: #fff;
+  color: #64748b;
+  font-size: 12px;
+  cursor: pointer;
+}
+.archive-crop-body {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.archive-crop-stage-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.archive-crop-stage {
+  position: relative;
+  width: 162px;
+  height: 220px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #fff;
+  background: #e2e8f0;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.archive-crop-stage:active { cursor: grabbing; }
+.archive-crop-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.archive-crop-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.28) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.28) 1px, transparent 1px);
+  background-size: 33.33% 33.33%;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+}
+.archive-crop-hint {
+  margin: 0;
+  max-width: 170px;
+  text-align: center;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #64748b;
+}
+.archive-crop-controls {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.archive-crop-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #334155;
+}
+.archive-crop-field b {
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+.archive-crop-field input[type="range"] {
+  width: 100%;
+  accent-color: #334155;
+}
+.archive-crop-code {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(148, 163, 184, 0.65);
+  background: rgba(255, 255, 255, 0.85);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #1e293b;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.archive-crop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.45);
+}
+.archive-crop-foot-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+@media (max-width: 520px) {
+  .archive-crop-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .archive-crop-controls {
+    flex-basis: auto;
+    width: 100%;
+  }
 }
 
 /* ================= 🎟️ 「我的票夹」弹窗：iOS Safari 日期框溢出与横向边界锁死 ================= */

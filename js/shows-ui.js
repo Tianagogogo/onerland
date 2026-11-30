@@ -3749,7 +3749,15 @@ function renderArchiveTimelineBody(box) {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="archive-card-main flex items-center gap-3.5 min-w-0 w-full sm:w-auto sm:flex-1">
             <div class="w-16 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
-              ${(() => { const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl; return ps ? `<img src="${ps}" alt="${safeTitle}" data-cap="${safeTitle} · 往日海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">ONER</div>`); })()}
+              ${(() => {
+                const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl;
+                if (!ps) return (typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">ONER</div>`;
+                const crop = resolveArchivePosterCrop(item);
+                const cropKey = getArchivePosterCropKey(item);
+                const cropStyle = `--poster-pos:${attrEsc(crop.position)};--poster-scale:${crop.scale};object-position:${attrEsc(crop.position)};transform:scale(${crop.scale});transform-origin:${attrEsc(crop.position)};`;
+                const cropBtn = archiveCanEdit ? `<button type="button" class="archive-poster-crop-btn" title="调整构图（仅管理员/本机预览）" data-crop-key="${attrEsc(cropKey)}" data-crop-title="${attrEsc(safeTitle)}" data-crop-src="${attrEsc(ps)}" onclick="event.stopPropagation(); openArchivePosterCropModal(this)">✂️</button>` : '';
+                return `<img src="${ps}" alt="${safeTitle}" data-crop-key="${attrEsc(cropKey)}" data-cap="${safeTitle} · 往日海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} style="${cropStyle}" onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" title="点击查看海报" />${cropBtn}`;
+              })()}
               ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
             </div>
             <div class="min-w-0 flex-1 space-y-1 archive-strip-body">
@@ -3818,6 +3826,256 @@ function renderArchiveTimelineBody(box) {
   try { restoreOpenTourDrawers(); } catch (e) { /* ignore */ }
   try { hydrateSecurityVoteBlocks(); } catch (e) { /* ignore */ }
 }
+
+const ARCHIVE_POSTER_CROP_KEY = 'onerland_archive_poster_crop_v1';
+let archiveCropState = { key: '', title: '', src: '', x: 50, y: 50, scale: 1 };
+
+function getArchivePosterCropKey(item) {
+  if (!item) return '';
+  if (item.cloudId != null && String(item.cloudId).trim() !== '') {
+    return 'id:' + String(item.cloudId).trim();
+  }
+  return 'key:' + String(item.title || item.city || '').trim() + '|' + String(item.showDate || '').slice(0, 10);
+}
+
+function readArchivePosterCropOverrides() {
+  try {
+    const raw = localStorage.getItem(ARCHIVE_POSTER_CROP_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeArchivePosterCropOverride(key, pos, scale) {
+  if (!key) return;
+  const map = readArchivePosterCropOverrides();
+  map[key] = { posterPosition: pos, posterScale: scale };
+  try { localStorage.setItem(ARCHIVE_POSTER_CROP_KEY, JSON.stringify(map)); } catch (e) { /* ignore */ }
+}
+
+function parsePosterPositionPercent(posStr) {
+  const s = String(posStr || 'center').trim().toLowerCase();
+  if (!s || s === 'center') return { x: 50, y: 50 };
+  if (s === 'top') return { x: 50, y: 0 };
+  if (s === 'bottom') return { x: 50, y: 100 };
+  if (s === 'left') return { x: 0, y: 50 };
+  if (s === 'right') return { x: 100, y: 50 };
+  const parts = s.split(/\s+/);
+  const toPct = (v, fb) => {
+    if (!v) return fb;
+    if (v === 'center') return 50;
+    if (v === 'left' || v === 'top') return 0;
+    if (v === 'right' || v === 'bottom') return 100;
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fb;
+  };
+  return { x: toPct(parts[0], 50), y: toPct(parts[1] || parts[0], 50) };
+}
+
+function resolveArchivePosterCrop(item) {
+  const key = getArchivePosterCropKey(item);
+  const overrides = readArchivePosterCropOverrides();
+  const ov = (key && overrides[key]) ? overrides[key] : null;
+  const rawPos = (ov && ov.posterPosition) || (item && item.posterPosition) || 'center';
+  const rawScale = (ov && ov.posterScale != null) ? ov.posterScale : (item && item.posterScale);
+  const numScale = Number(rawScale);
+  const scale = (Number.isFinite(numScale) && numScale >= 0.5 && numScale <= 3) ? Math.round(numScale * 100) / 100 : 1;
+  return { position: String(rawPos || 'center').trim() || 'center', scale };
+}
+
+function ensureArchivePosterCropModal() {
+  let modal = document.getElementById('archive-poster-crop-modal');
+  if (modal) return modal;
+  modal = document.createElement('div');
+  modal.id = 'archive-poster-crop-modal';
+  modal.className = 'archive-crop-modal hidden';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '调整往期海报构图');
+  modal.onclick = e => { if (e.target === modal) closeArchivePosterCropModal(); };
+  modal.innerHTML = `<div class="archive-crop-dialog" onclick="event.stopPropagation()">
+    <div class="archive-crop-head">
+      <div>
+        <strong>✂️ 调整往期海报构图</strong>
+        <span id="archive-crop-title" class="archive-crop-subtitle"></span>
+      </div>
+      <button type="button" class="archive-crop-close" onclick="closeArchivePosterCropModal()" aria-label="关闭">✕</button>
+    </div>
+    <div class="archive-crop-body">
+      <div class="archive-crop-stage-wrap">
+        <div id="archive-crop-stage" class="archive-crop-stage" title="拖动调整构图焦点">
+          <img id="archive-crop-preview-img" alt="构图预览" draggable="false" />
+          <div class="archive-crop-grid" aria-hidden="true"></div>
+        </div>
+        <p class="archive-crop-hint">在竖图框内拖动或调节滑块，实时预览裁切焦点</p>
+      </div>
+      <div class="archive-crop-controls">
+        <label class="archive-crop-field">
+          <span>水平位置 X：<b id="archive-crop-x-val">50%</b></span>
+          <input id="archive-crop-x" type="range" min="0" max="100" step="1" value="50" oninput="updateArchiveCropFromControls()" />
+        </label>
+        <label class="archive-crop-field">
+          <span>垂直位置 Y：<b id="archive-crop-y-val">50%</b></span>
+          <input id="archive-crop-y" type="range" min="0" max="100" step="1" value="50" oninput="updateArchiveCropFromControls()" />
+        </label>
+        <label class="archive-crop-field">
+          <span>画面缩放：<b id="archive-crop-scale-val">1.00×</b></span>
+          <input id="archive-crop-scale" type="range" min="1" max="2.2" step="0.05" value="1" oninput="updateArchiveCropFromControls()" />
+        </label>
+        <div class="archive-crop-code" id="archive-crop-code"></div>
+      </div>
+    </div>
+    <div class="archive-crop-foot">
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetArchivePosterCropDraft()">↺ 重置默认</button>
+      <div class="archive-crop-foot-right">
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="copyArchivePosterCropConfig()">📋 复制配置参数</button>
+        <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="saveArchivePosterCropLocal()">💾 保存本机预览</button>
+      </div>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+
+  const stage = modal.querySelector('#archive-crop-stage');
+  let drag = null;
+  stage.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    drag = { startX: e.clientX, startY: e.clientY, origX: archiveCropState.x, origY: archiveCropState.y };
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const rect = stage.getBoundingClientRect();
+    const dx = ((e.clientX - drag.startX) / Math.max(1, rect.width)) * 100;
+    const dy = ((e.clientY - drag.startY) / Math.max(1, rect.height)) * 100;
+    archiveCropState.x = Math.max(0, Math.min(100, Math.round(drag.origX - dx)));
+    archiveCropState.y = Math.max(0, Math.min(100, Math.round(drag.origY - dy)));
+    syncArchiveCropModalUI();
+  });
+  const endDrag = e => {
+    if (!drag) return;
+    drag = null;
+    try { stage.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  return modal;
+}
+
+function buildArchiveCropSnippet(x, y, scale) {
+  const pos = `${x}% ${y}%`;
+  const lines = [`"posterPosition": "${pos}"`];
+  if (Math.abs(scale - 1) > 0.001) {
+    lines.push(`"posterScale": ${Number(scale.toFixed(2))}`);
+  }
+  return lines.join(',\n');
+}
+
+function syncArchiveCropModalUI() {
+  const xEl = document.getElementById('archive-crop-x');
+  const yEl = document.getElementById('archive-crop-y');
+  const sEl = document.getElementById('archive-crop-scale');
+  const xVal = document.getElementById('archive-crop-x-val');
+  const yVal = document.getElementById('archive-crop-y-val');
+  const sVal = document.getElementById('archive-crop-scale-val');
+  const img = document.getElementById('archive-crop-preview-img');
+  const code = document.getElementById('archive-crop-code');
+  const { x, y, scale } = archiveCropState;
+  const pos = `${x}% ${y}%`;
+  if (xEl) xEl.value = String(x);
+  if (yEl) yEl.value = String(y);
+  if (sEl) sEl.value = String(scale);
+  if (xVal) xVal.textContent = `${x}%`;
+  if (yVal) yVal.textContent = `${y}%`;
+  if (sVal) sVal.textContent = `${scale.toFixed(2)}×`;
+  if (img) {
+    img.style.objectPosition = pos;
+    img.style.transform = `scale(${scale})`;
+    img.style.transformOrigin = pos;
+  }
+  if (code) code.textContent = buildArchiveCropSnippet(x, y, scale);
+}
+
+function updateArchiveCropFromControls() {
+  const xEl = document.getElementById('archive-crop-x');
+  const yEl = document.getElementById('archive-crop-y');
+  const sEl = document.getElementById('archive-crop-scale');
+  archiveCropState.x = Math.max(0, Math.min(100, Math.round(Number(xEl ? xEl.value : 50))));
+  archiveCropState.y = Math.max(0, Math.min(100, Math.round(Number(yEl ? yEl.value : 50))));
+  archiveCropState.scale = Math.max(1, Math.min(2.2, Math.round(Number(sEl ? sEl.value : 1) * 100) / 100));
+  syncArchiveCropModalUI();
+}
+window.updateArchiveCropFromControls = updateArchiveCropFromControls;
+
+function openArchivePosterCropModal(btn) {
+  if (!btn || !canEditContent()) return;
+  const key = String(btn.dataset.cropKey || '').trim();
+  const title = String(btn.dataset.cropTitle || '往期演出').trim();
+  const src = String(btn.dataset.cropSrc || '').trim();
+  if (!key || !src) return;
+  const wrap = btn.closest('.tour-poster-wrap');
+  const cardImg = wrap ? wrap.querySelector('img') : null;
+  const currentPos = cardImg ? (cardImg.style.getPropertyValue('--poster-pos') || cardImg.style.objectPosition || 'center') : 'center';
+  const currentScale = cardImg ? (Number(cardImg.style.getPropertyValue('--poster-scale')) || 1) : 1;
+  const parsed = parsePosterPositionPercent(currentPos);
+  archiveCropState = {
+    key,
+    title,
+    src,
+    x: parsed.x,
+    y: parsed.y,
+    scale: (Number.isFinite(currentScale) && currentScale >= 1) ? Math.round(currentScale * 100) / 100 : 1
+  };
+  const modal = ensureArchivePosterCropModal();
+  const titleEl = document.getElementById('archive-crop-title');
+  const imgEl = document.getElementById('archive-crop-preview-img');
+  if (titleEl) titleEl.textContent = title;
+  if (imgEl) imgEl.src = src;
+  syncArchiveCropModalUI();
+  modal.classList.remove('hidden');
+}
+window.openArchivePosterCropModal = openArchivePosterCropModal;
+
+function closeArchivePosterCropModal() {
+  const modal = document.getElementById('archive-poster-crop-modal');
+  if (modal) modal.classList.add('hidden');
+}
+window.closeArchivePosterCropModal = closeArchivePosterCropModal;
+
+function resetArchivePosterCropDraft() {
+  archiveCropState.x = 50;
+  archiveCropState.y = 50;
+  archiveCropState.scale = 1;
+  syncArchiveCropModalUI();
+}
+window.resetArchivePosterCropDraft = resetArchivePosterCropDraft;
+
+function copyArchivePosterCropConfig() {
+  const text = buildArchiveCropSnippet(archiveCropState.x, archiveCropState.y, archiveCropState.scale);
+  copyPlainTextToClipboard(text).then(ok => {
+    if (ok && typeof showToast === 'function') showToast('✅ 已复制构图参数，可直接粘贴到数据配置');
+    else if (!ok && typeof toastError === 'function') toastError('复制失败，请手动复制参数框内容');
+  });
+}
+window.copyArchivePosterCropConfig = copyArchivePosterCropConfig;
+
+function saveArchivePosterCropLocal() {
+  const pos = `${archiveCropState.x}% ${archiveCropState.y}%`;
+  const scale = archiveCropState.scale;
+  writeArchivePosterCropOverride(archiveCropState.key, pos, scale);
+  document.querySelectorAll('#archive-timeline-list img[data-crop-key]').forEach(img => {
+    if (img.dataset.cropKey !== archiveCropState.key) return;
+    img.style.setProperty('--poster-pos', pos);
+    img.style.setProperty('--poster-scale', String(scale));
+    img.style.objectPosition = pos;
+    img.style.transform = `scale(${scale})`;
+    img.style.transformOrigin = pos;
+  });
+  closeArchivePosterCropModal();
+  if (typeof showToast === 'function') showToast(`✅ 已保存本机预览构图（${pos}）`);
+}
+window.saveArchivePosterCropLocal = saveArchivePosterCropLocal;
 
 window.openShowFeatureModal = openShowFeatureModal;
 window.closeShowFeatureModal = closeShowFeatureModal;
