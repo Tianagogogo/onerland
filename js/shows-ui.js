@@ -3285,15 +3285,91 @@ window.handleShowCalendarClick = handleShowCalendarClick;
     hideTimer = window.setTimeout(hidePopover, 110);
   }
 
+  function isVenueEl(el) {
+    return Boolean(el && el.classList && (el.classList.contains('timeline-meta-venue')
+      || el.classList.contains('show-card-venue')
+      || el.classList.contains('archive-venue-row')));
+  }
+
+  function copyPlainText(text) {
+    const value = String(text || '');
+    if (!value) return Promise.resolve(false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(value).then(() => true).catch(() => fallbackCopy(value));
+    }
+    return Promise.resolve(fallbackCopy(value));
+  }
+
+  function fallbackCopy(value) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      ta.style.pointerEvents = 'none';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, value.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function copyVenueName(btn, text) {
+    copyPlainText(text).then(ok => {
+      if (!ok) {
+        if (typeof toastError === 'function') toastError('复制失败，请长按气泡手动复制');
+        return;
+      }
+      if (btn) {
+        btn.textContent = '✅ 已复制场馆名';
+        btn.classList.add('is-copied');
+      }
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(hidePopover, 1500);
+    });
+  }
+
   function showPopover(el) {
     if (!el || !el.isConnected) return;
     const fullText = String(el.dataset.fullText || '').trim();
     if (!fullText) return;
+    const venue = isVenueEl(el);
+    // 场馆地址仅在真实截断时弹出完整气泡，短地址不打扰
+    if (venue && el.scrollWidth <= el.clientWidth + 1) {
+      hidePopover();
+      return;
+    }
     window.clearTimeout(hideTimer);
     hideTimer = 0;
     activeEl = el;
     const tip = ensurePopover();
-    tip.textContent = fullText;
+    if (venue) {
+      tip.classList.add('is-copyable');
+      tip.innerHTML = '';
+      const line = document.createElement('div');
+      line.className = 'meta-popover-line';
+      line.textContent = fullText;
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'meta-popover-copy';
+      copyBtn.textContent = '📋 复制';
+      copyBtn.setAttribute('aria-label', '一键复制完整场馆名称');
+      copyBtn.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        copyVenueName(copyBtn, fullText);
+      });
+      tip.appendChild(line);
+      tip.appendChild(copyBtn);
+    } else {
+      tip.classList.remove('is-copyable');
+      tip.textContent = fullText;
+    }
     tip.classList.add('is-visible');
 
     const rect = el.getBoundingClientRect();
@@ -3313,6 +3389,7 @@ window.handleShowCalendarClick = handleShowCalendarClick;
   }
 
   document.addEventListener('click', function (event) {
+    if (popover && event.target && popover.contains(event.target)) return;
     const target = event.target && event.target.closest ? event.target.closest('[data-full-text]') : null;
     if (target) {
       event.preventDefault();
