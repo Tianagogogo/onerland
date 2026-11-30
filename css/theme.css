@@ -17233,7 +17233,7 @@ footer.site-footer {
   z-index: 9999;
   display: none;
   opacity: 0;
-  background: #04050a;
+  background: var(--led-bg, #04050a);
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: manipulation;
@@ -17244,6 +17244,7 @@ footer.site-footer {
   --led-color: #C8102E;
   --led-glow: rgba(200, 16, 46, 0.82);
   --led-tint: rgba(200, 16, 46, 0.2);
+  --led-bg: #04050a;
 }
 #led-banner-overlay.is-open { display: block; }
 #led-banner-overlay.is-visible { opacity: 1; }
@@ -17255,7 +17256,7 @@ footer.site-footer {
   overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 50%, var(--led-tint) 0%, rgba(4, 5, 10, 0) 66%),
-    #04050a;
+    var(--led-bg, #04050a);
   box-shadow: 0 0 120px rgba(0, 0, 0, 0.9) inset;
 }
 #led-banner-overlay.is-portrait .led-banner-stage { transform: translate(-50%, -50%) rotate(90deg); }
@@ -17487,6 +17488,52 @@ footer.site-footer {
   border-color: rgba(255, 255, 255, 0.52);
   background: rgba(255, 255, 255, 0.15);
 }
+
+/* 自定义取色器：字色 / 底色 */
+.led-color-fields {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.led-color-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease;
+}
+.led-color-field:hover { border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.12); }
+.led-color-field input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.led-color-field input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; border-radius: 50%; }
+.led-color-field input[type="color"]::-webkit-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+}
+.led-color-field input[type="color"]::-moz-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+}
+
+/* 浅色底：描边压暗，避免白边糊掉 */
+#led-banner-overlay.is-light-bg .led-banner-text { -webkit-text-stroke-color: rgba(0, 0, 0, 0.34); }
 
 .led-seg {
   display: flex;

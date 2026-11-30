@@ -1,10 +1,13 @@
 /* ================= 📱 手持弹幕：全屏横屏 LED 灯牌 =================
  * 入口：应援宝典顶部「📱 手持弹幕」+ 每句应援口号右侧「📲 弹幕」
  * 特点：不依赖系统横屏旋转，CSS 90deg 强制横屏铺满；黑底高亮发光描边
- * 配色只保留 ONER 团色 + 三位成员专属应援色，复用 js/store.js 的应援色变量
+ * 配色：ONER 团色 + 三位成员专属应援色（复用 js/store.js），另加「🎨 自定义」字色 / 底色取色器
+ * 记忆：自定义文字、颜色、字号、速度自动存入 localStorage
  */
 
 const LED_BANNER_TEXT_MAX = 80;
+const LED_BANNER_STORE_KEY = 'onerland_led_banner_v1';
+const LED_BANNER_DEFAULT_BG = '#04050A';
 
 // 速度档位：慢 / 中 / 快 / 静止（px/s，最终按屏幕短边微调）
 const LED_BANNER_SPEEDS = {
@@ -22,12 +25,13 @@ const LED_BANNER_SIZES = {
   xl: { label: '超大', factor: 0.58 }
 };
 
-// 仅保留 4 个 ONER 专属预设，不加黑白极简等其它配色
+// 4 个 ONER 专属预设 + 末尾「🎨 自定义」，不加黑白极简等其它配色
 const LED_BANNER_PRESETS = [
   { key: 'oner', label: 'ONER 团色', color: '#C8102E' },
   { key: 'yueyue', label: '岳岳', member: '岳岳' },
   { key: 'muziyang', label: '木子洋', member: '木子洋' },
-  { key: 'lingchao', label: '灵超', member: '灵超' }
+  { key: 'lingchao', label: '灵超', member: '灵超' },
+  { key: 'custom', label: '🎨 自定义', custom: true }
 ];
 
 const LED_BANNER_CHIPS = ['ONER', '岳岳', '木子洋', '灵超', '看这里', '辛苦啦'];
@@ -39,6 +43,7 @@ const ledBannerState = {
   speed: 'mid',
   size: 'lg',
   matrix: false,
+  custom: { text: '#FF4D6D', bg: LED_BANNER_DEFAULT_BG },
   prevOverflow: ''
 };
 
@@ -74,11 +79,63 @@ function ledBannerHexToRgba(hex, alpha) {
 
 function ledBannerPresetColor(preset) {
   if (!preset) return '#C8102E';
+  if (preset.custom) return ledBannerState.custom.text;
   return preset.member ? ledBannerMemberColor(preset.member) : preset.color;
+}
+
+// 预设按钮上的小色点：自定义用「字色 / 底色」斜切双色，直观看得出当前搭配
+function ledBannerPresetDot(preset) {
+  if (!preset || !preset.custom) return ledBannerPresetColor(preset);
+  const custom = ledBannerState.custom;
+  return `linear-gradient(135deg, ${custom.text} 0 50%, ${custom.bg} 50% 100%)`;
+}
+
+// 浅色底时把描边压暗，避免白描边糊成一片
+function ledBannerIsLight(hex) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!match) return false;
+  const num = parseInt(match[1], 16);
+  const r = ((num >> 16) & 255) / 255;
+  const g = ((num >> 8) & 255) / 255;
+  const b = (num & 255) / 255;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.62;
 }
 
 function ledBannerPresetByKey(key) {
   return LED_BANNER_PRESETS.find(item => item.key === key) || LED_BANNER_PRESETS[0];
+}
+
+// ===== 本地记忆：文字 / 颜色 / 字号 / 速度 =====
+function ledBannerSavePrefs() {
+  try {
+    localStorage.setItem(LED_BANNER_STORE_KEY, JSON.stringify({
+      text: ledBannerState.text,
+      preset: ledBannerState.preset,
+      speed: ledBannerState.speed,
+      size: ledBannerState.size,
+      matrix: ledBannerState.matrix,
+      custom: ledBannerState.custom
+    }));
+  } catch (e) { /* 隐私模式 / 存储已满：静默降级 */ }
+}
+
+function ledBannerLoadPrefs() {
+  try {
+    const raw = localStorage.getItem(LED_BANNER_STORE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw) || {};
+    if (typeof data.text === 'string' && data.text.trim()) {
+      ledBannerState.text = data.text.slice(0, LED_BANNER_TEXT_MAX);
+    }
+    if (LED_BANNER_PRESETS.some(item => item.key === data.preset)) ledBannerState.preset = data.preset;
+    if (LED_BANNER_SPEEDS[data.speed]) ledBannerState.speed = data.speed;
+    if (LED_BANNER_SIZES[data.size]) ledBannerState.size = data.size;
+    ledBannerState.matrix = !!data.matrix;
+    if (data.custom && typeof data.custom === 'object') {
+      if (/^#[0-9a-f]{6}$/i.test(String(data.custom.text || ''))) ledBannerState.custom.text = data.custom.text;
+      if (/^#[0-9a-f]{6}$/i.test(String(data.custom.bg || ''))) ledBannerState.custom.bg = data.custom.bg;
+    }
+  } catch (e) { /* ignore */ }
 }
 
 function ensureLedBanner() {
@@ -111,8 +168,23 @@ function ensureLedBanner() {
           <span class="led-row-label">应援色</span>
           <div class="led-preset-list">
             ${LED_BANNER_PRESETS.map(preset => `<button type="button" class="led-preset" data-led-preset="${preset.key}"
-              style="--dot:${ledBannerPresetColor(preset)}"
+              style="--dot:${ledBannerPresetDot(preset)}"
               onclick="ledBannerSetPreset('${preset.key}')"><span class="led-preset-dot"></span>${preset.label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="led-row">
+          <span class="led-row-label">自定义</span>
+          <div class="led-color-fields">
+            <label class="led-color-field" title="自定义字体色（霓虹发光色）">
+              <input type="color" id="led-banner-color-text" value="${ledBannerState.custom.text}"
+                oninput="ledBannerSetCustomColor('text', this.value)" />
+              <span>字色</span>
+            </label>
+            <label class="led-color-field" title="自定义背景底色">
+              <input type="color" id="led-banner-color-bg" value="${ledBannerState.custom.bg}"
+                oninput="ledBannerSetCustomColor('bg', this.value)" />
+              <span>底色</span>
+            </label>
           </div>
         </div>
         <div class="led-row">
@@ -147,6 +219,8 @@ function ensureLedBanner() {
     hint: overlay.querySelector('#led-banner-hint'),
     controls: overlay.querySelector('#led-banner-controls'),
     input: overlay.querySelector('#led-banner-input'),
+    colorText: overlay.querySelector('#led-banner-color-text'),
+    colorBg: overlay.querySelector('#led-banner-color-bg'),
     matrixToggle: overlay.querySelector('#led-banner-matrix-toggle')
   };
 
@@ -266,6 +340,7 @@ function ledBannerTick(ts) {
 // ===== 状态设置 =====
 function ledBannerSetText(value) {
   ledBannerState.text = String(value == null ? '' : value).slice(0, LED_BANNER_TEXT_MAX);
+  ledBannerSavePrefs();
   if (!ledBannerEls) return;
   ledBannerEls.text.textContent = ledBannerState.text || ' ';
   if (ledBannerEls.input.value !== ledBannerState.text) ledBannerEls.input.value = ledBannerState.text;
@@ -282,23 +357,60 @@ function ledBannerApplyChip(word) {
   else if (text === 'ONER') ledBannerSetPreset('oner');
 }
 
-function ledBannerSetPreset(key) {
-  const preset = ledBannerPresetByKey(key);
-  ledBannerState.preset = preset.key;
+// 统一上色：预设走成员应援色，自定义走「字色 + 底色」取色器
+function ledBannerApplyColors() {
   if (!ledBannerEls) return;
-  const color = ledBannerPresetColor(preset);
   const overlay = ledBannerEls.overlay;
-  overlay.style.setProperty('--led-color', color);
-  overlay.style.setProperty('--led-glow', ledBannerHexToRgba(color, 0.82));
-  overlay.style.setProperty('--led-tint', ledBannerHexToRgba(color, 0.2));
+  const preset = ledBannerPresetByKey(ledBannerState.preset);
+  const isCustom = !!preset.custom;
+  const fg = isCustom ? ledBannerState.custom.text : ledBannerPresetColor(preset);
+  const bg = isCustom ? ledBannerState.custom.bg : LED_BANNER_DEFAULT_BG;
+  overlay.style.setProperty('--led-color', fg);
+  overlay.style.setProperty('--led-glow', ledBannerHexToRgba(fg, 0.82));
+  overlay.style.setProperty('--led-tint', ledBannerHexToRgba(fg, isCustom ? 0.14 : 0.2));
+  overlay.style.setProperty('--led-bg', bg);
+  overlay.classList.toggle('is-light-bg', ledBannerIsLight(bg));
   ledBannerEls.text.classList.toggle('is-oner', preset.key === 'oner');
+  ledBannerEls.text.classList.toggle('is-custom', isCustom);
   overlay.querySelectorAll('[data-led-preset]').forEach(btn => {
     btn.classList.toggle('is-active', btn.dataset.ledPreset === preset.key);
   });
+  const customPreset = LED_BANNER_PRESETS.find(item => item.custom);
+  const customBtn = overlay.querySelector('[data-led-preset="custom"]');
+  if (customBtn && customPreset) customBtn.style.setProperty('--dot', ledBannerPresetDot(customPreset));
+  if (ledBannerEls.colorText && ledBannerEls.colorText.value.toLowerCase() !== ledBannerState.custom.text.toLowerCase()) {
+    ledBannerEls.colorText.value = ledBannerState.custom.text;
+  }
+  if (ledBannerEls.colorBg && ledBannerEls.colorBg.value.toLowerCase() !== ledBannerState.custom.bg.toLowerCase()) {
+    ledBannerEls.colorBg.value = ledBannerState.custom.bg;
+  }
+}
+
+function ledBannerSetPreset(key) {
+  const preset = ledBannerPresetByKey(key);
+  ledBannerState.preset = preset.key;
+  ledBannerSavePrefs();
+  ledBannerApplyColors();
+}
+
+function ledBannerSetCustomColor(kind, value) {
+  const hex = String(value || '').trim();
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
+  // 从预设切到自定义时，先继承当前文字色，避免只改底色却把字色重置
+  if (ledBannerState.preset !== 'custom') {
+    const current = ledBannerPresetByKey(ledBannerState.preset);
+    ledBannerState.custom.text = current.member ? ledBannerMemberColor(current.member) : '#FF4D6D';
+  }
+  if (kind === 'bg') ledBannerState.custom.bg = hex;
+  else ledBannerState.custom.text = hex;
+  ledBannerState.preset = 'custom';
+  ledBannerApplyColors();
+  ledBannerSavePrefs();
 }
 
 function ledBannerSetSpeed(key) {
   ledBannerState.speed = LED_BANNER_SPEEDS[key] ? key : 'mid';
+  ledBannerSavePrefs();
   if (ledBannerEls) {
     ledBannerEls.overlay.querySelectorAll('[data-led-speed]').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.ledSpeed === ledBannerState.speed);
@@ -310,6 +422,7 @@ function ledBannerSetSpeed(key) {
 
 function ledBannerSetSize(key) {
   ledBannerState.size = LED_BANNER_SIZES[key] ? key : 'lg';
+  ledBannerSavePrefs();
   if (ledBannerEls) {
     ledBannerEls.overlay.querySelectorAll('[data-led-size]').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.ledSize === ledBannerState.size);
@@ -321,6 +434,7 @@ function ledBannerSetSize(key) {
 
 function ledBannerToggleMatrix(force) {
   ledBannerState.matrix = typeof force === 'boolean' ? force : !ledBannerState.matrix;
+  ledBannerSavePrefs();
   if (!ledBannerEls) return;
   ledBannerEls.overlay.classList.toggle('is-matrix', ledBannerState.matrix);
   ledBannerEls.matrixToggle.classList.toggle('is-on', ledBannerState.matrix);
@@ -423,3 +537,6 @@ function closeLedBanner() {
 function openLedBannerFromChant(text) {
   openLedBanner(String(text || '').trim() || 'ONER');
 }
+
+// 启动即恢复上次的自定义文字 / 颜色 / 字号 / 速度
+ledBannerLoadPrefs();
