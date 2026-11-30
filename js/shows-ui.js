@@ -1588,7 +1588,7 @@ function renderThemeQuickBar() {
     }
   });
   const festBtn = festCount > 0
-    ? `<button type="button" onclick="openSeriesModal('__ALL_FESTIVALS__')" class="text-xs tour-action-btn tour-action-btn--mini font-medium theme-fest-btn">🎪 音乐节合集（${festCount}场）↗</button>`
+    ? `<button type="button" onclick="openSeriesModal('__ALL_FESTIVALS__')" class="text-xs px-2.5 py-1 rounded-full liquid-silver-btn font-medium theme-fest-btn">🎪 音乐节合集（${festCount}场）↗</button>`
     : '';
   const allBtns = [...seriesBtns, festBtn].filter(Boolean);
   if (!allBtns.length) { bar.innerHTML = ''; return; }
