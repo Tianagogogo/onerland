@@ -170,18 +170,6 @@ const HELP_GUIDE_ITEMS = [
     ]
   },
   {
-    id: 'checklist',
-    icon: '🧳',
-    title: '观演备忘清单',
-    subtitle: '关联场次、勾选必带物品并保存本机进度',
-    keywords: ['备忘', '清单', '带什么', '行李', '必带', '准备'],
-    actionLabel: '打开观演备忘清单 →',
-    actionFn: () => { if (typeof openCollectionModal === 'function') openCollectionModal('checklist'); },
-    points: [
-      { t: '🧳 演出随身物品核对', d: '在卡册与账本弹窗内切换到「观演备忘清单」，可选择关联演出场次并勾选必带物品；支持一键导入室内演唱会或户外音乐节模板、自定义增删待办、重置勾选状态。清单仅保存在本机浏览器，可随完整 JSON 导出恢复。' }
-    ]
-  },
-  {
     id: 'chant',
     icon: '📣',
     title: '应援宝典',
@@ -233,6 +221,7 @@ function getHelpGuideItems() {
 }
 
 let helpGuideQuery = '';
+let helpGuideExpanded = false;
 
 function helpGuideTokens() {
   return String(helpGuideQuery || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -248,6 +237,36 @@ function helpGuideHighlight(escapedText) {
     .join('|');
   if (!pattern) return escapedText;
   return String(escapedText || '').replace(new RegExp(`(${pattern})`, 'gi'), '<mark class="help-guide-hit">$1</mark>');
+}
+
+function helpGuideIsListVisible() {
+  return helpGuideExpanded || helpGuideTokens().length > 0;
+}
+
+function syncHelpGuideListVisibility() {
+  const box = document.getElementById('feedback-help-guide');
+  const visible = helpGuideIsListVisible();
+  if (box) box.classList.toggle('hidden', !visible);
+  const toggle = document.getElementById('feedback-help-toggle');
+  if (toggle) {
+    const expanded = helpGuideExpanded || helpGuideTokens().length > 0;
+    toggle.textContent = expanded ? '收起目录 ▴' : '展开全部目录 ▾';
+    toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  }
+  const empty = document.getElementById('help-guide-empty');
+  if (empty && !visible) empty.classList.add('hidden');
+}
+
+function toggleHelpGuideList() {
+  if (helpGuideTokens().length) {
+    helpGuideQuery = '';
+    const input = document.getElementById('feedback-help-search');
+    if (input) input.value = '';
+    helpGuideExpanded = true;
+  } else {
+    helpGuideExpanded = !helpGuideExpanded;
+  }
+  renderHelpGuide();
 }
 
 function renderHelpGuide() {
@@ -285,6 +304,7 @@ function renderHelpGuide() {
   if (empty) empty.classList.toggle('hidden', matchedCount > 0 || !tokens.length);
   const clearBtn = document.getElementById('feedback-help-search-clear');
   if (clearBtn) clearBtn.classList.toggle('hidden', !tokens.length);
+  syncHelpGuideListVisibility();
 }
 
 function setHelpGuideQuery(value) {
@@ -294,6 +314,7 @@ function setHelpGuideQuery(value) {
 
 function clearHelpGuideSearch() {
   helpGuideQuery = '';
+  helpGuideExpanded = false;
   const input = document.getElementById('feedback-help-search');
   if (input) input.value = '';
   renderHelpGuide();
@@ -378,6 +399,7 @@ function openFeedbackModal() {
   const nick = document.getElementById('feedback-nick');
   if (nick) nick.value = (typeof getGuestNickname === 'function' ? getGuestNickname() : '') || getSavedFeedbackNick();
   resetHelpGuideSearch();
+  helpGuideExpanded = false;
   renderHelpGuide();
   setFeedbackCategory(feedbackState.category);
   updateFeedbackCounter();
@@ -389,6 +411,7 @@ function openFeedbackModal() {
 function closeFeedbackModal() {
   document.getElementById('feedback-modal')?.classList.add('hidden');
   resetHelpGuideSearch();
+  helpGuideExpanded = false;
 }
 
 function ensureFeedbackClientToken() {
@@ -957,6 +980,7 @@ window.markFeedbackRead = markFeedbackRead;
 window.deleteFeedbackAsAdmin = deleteFeedbackAsAdmin;
 window.refreshFeedbackEntryPoints = refreshFeedbackEntryPoints;
 window.renderHelpGuide = renderHelpGuide;
+window.toggleHelpGuideList = toggleHelpGuideList;
 window.setHelpGuideQuery = setHelpGuideQuery;
 window.clearHelpGuideSearch = clearHelpGuideSearch;
 window.showFeedbackThanksModal = showFeedbackThanksModal;
