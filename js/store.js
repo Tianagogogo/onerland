@@ -1317,18 +1317,38 @@ function composeShowDisplayTitle(show, fallbackTitle) {
   const cityStop = /站$/.test(city) ? city : `${city}站`;
   return `${theme} · ${cityStop}`;
 }
+// 清洗误存的重复主题前缀：`A · A · 城市站` → `A · 城市站`
+function dedupeShowTitle(title, theme) {
+  let raw = String(title || '').replace(/\s+/g, ' ').trim();
+  if (!raw) return raw;
+  const themeName = String(theme || '').trim();
+  const escapeRe = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (themeName) {
+    const t = escapeRe(themeName);
+    raw = raw.replace(new RegExp(`^(?:${t})\\s*[·・]\\s*(?:${t})\\s*[·・]\\s*`, 'i'), `${themeName} · `);
+  }
+  // 通用重复段清洗：任意 `X · X · ...` 折叠为 `X · ...`
+  raw = raw.replace(/^([^·・]{1,24}?)\s*[·・]\s*\1\s*[·・]\s*/, '$1 · ');
+  return raw.trim();
+}
+
 // 统一标题格式：老记录 title 只写了城市时，用巡演主题拼成「主题 · 城市站」
 function formatShowTitle(show, fallbackTitle) {
   if (!show) return String(fallbackTitle || '').trim();
   const theme = String(show.theme || show.tour_name || show.tourName || '').trim();
   const city = String(show.city || '').trim();
-  const raw = String(fallbackTitle || show.title || city || '').trim();
+  let raw = String(fallbackTitle || show.title || city || '').trim();
+  raw = dedupeShowTitle(raw, theme);
   if (!theme || !city) return raw;
+  // 标题已含主题或已有分隔符：直接用原文，绝不再叠加主题
+  if (raw.includes(theme)) return raw;
+  if (/[·・]/.test(raw)) return raw;
   const norm = value => String(value || '').replace(/站$/g, '').replace(/[\s·・]/g, '');
   if (raw && norm(raw) !== norm(city)) return raw;
   const cityStop = /站$/.test(city) ? city : `${city}站`;
   return `${theme} · ${cityStop}`;
 }
+window.dedupeShowTitle = dedupeShowTitle;
 window.formatShowTitle = formatShowTitle;
 window.composeShowDisplayTitle = formatShowTitle;
 

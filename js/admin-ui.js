@@ -699,6 +699,7 @@ async function submitAdminQuickPost() {
     return `${themeName} · ${cityStop}`;
   };
   titleOrPlat = composeTourTitle(themeText, cityText, titleOrPlat) || titleOrPlat;
+  if (typeof dedupeShowTitle === 'function') titleOrPlat = dedupeShowTitle(titleOrPlat, themeText);
   if (titleInputEl && titleOrPlat) titleInputEl.value = titleOrPlat;
   const themeText = (document.getElementById('adm-theme')?.value || '').trim();
   const cityText = (document.getElementById('adm-city')?.value || '').trim().replace(/\s+/g, '');
