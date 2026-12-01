@@ -615,9 +615,9 @@ export async function onRequest(context) {
         : [];
       const category = String((payload && payload.category) || '').trim().slice(0, 40);
       if (!ids.length || !category) return json({ error: 'invalid oner daily category payload' }, 400);
-      url = `${env.SUPABASE_URL}/rest/v1/rpc/admin_update_oner_daily_category`;
-      method = 'POST';
-      data = { p_ids: ids, p_category: category };
+      url = `${env.SUPABASE_URL}/rest/v1/oner_daily_videos?id=in.(${ids.join(',')})`;
+      method = 'PATCH';
+      data = { category };
       break;
     }
 

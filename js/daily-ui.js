@@ -1249,9 +1249,15 @@ async function moveSelectedOnerDailyCategory() {
     await adminApi('updateOnerDailyCategory', { ids, category });
     dailyState.selected.clear();
     await loadOnerDaily(true);
-    dailySetImportStatus(`已移动 ${ids.length} 条到「${categoryLabel}」`, 'ok');
+    const msg = `已将 ${ids.length} 条物料移动到「${categoryLabel}」`;
+    dailySetImportStatus(msg, 'ok');
+    if (typeof toast === 'function') toast(msg);
+    else alert(msg);
   } catch (e) {
-    dailySetImportStatus(`批量移动失败：${e && e.message ? e.message : '未知错误'}`, 'error');
+    const errMsg = `批量移动失败：${e && e.message ? e.message : '未知错误'}`;
+    dailySetImportStatus(errMsg, 'error');
+    if (typeof toastError === 'function') toastError(errMsg);
+    else alert(errMsg);
   }
 }
 
@@ -1265,9 +1271,15 @@ async function deleteSelectedOnerDailyRows() {
     await adminApi('deleteOnerDailyBatch', { ids });
     dailyState.selected.clear();
     await loadOnerDaily(true);
-    dailySetImportStatus(`已删除 ${ids.length} 条物料`, 'ok');
+    const msg = `已删除 ${ids.length} 条物料`;
+    dailySetImportStatus(msg, 'ok');
+    if (typeof toast === 'function') toast(msg);
+    else alert(msg);
   } catch (e) {
-    dailySetImportStatus(`批量删除失败：${e && e.message ? e.message : '未知错误'}`, 'error');
+    const errMsg = `批量删除失败：${e && e.message ? e.message : '未知错误'}`;
+    dailySetImportStatus(errMsg, 'error');
+    if (typeof toastError === 'function') toastError(errMsg);
+    else alert(errMsg);
   }
 }
 window.toggleOnerDailySelection = toggleOnerDailySelection;
