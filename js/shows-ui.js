@@ -3543,6 +3543,7 @@ function archivePagerHtml(page, total, count) {
 function normalizeArchiveTypeFilter(type) {
   const raw = String(type == null ? '' : type).trim();
   if (!raw || /^all$/i.test(raw)) return 'ALL';
+  if (/^cancelled$/i.test(raw)) return 'CANCELLED';
   return typeof normalizeShowCategory === 'function' ? normalizeShowCategory(raw) : raw;
 }
 
