@@ -6562,29 +6562,44 @@ body.feature-modal-open { overflow: hidden; }
   justify-content: center;
   flex: 0 1 auto;
   max-width: 100%;
-  height: 32px;
-  min-height: 32px;
+  height: 28px;
+  min-height: 28px;
   padding: 0 12px;
-  border: 1px solid rgba(148, 163, 184, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   border-radius: 999px;
-  background: linear-gradient(180deg, #ffffff 0%, #f4f7fa 34%, #e2e8f0 72%, #f1f5f9 100%);
-  color: #334155;
-  font-size: 11.5px;
-  font-weight: 600;
+  background: linear-gradient(145deg, #ffffff 0%, #eef2f7 48%, #dfe5ee 100%);
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(148, 163, 184, 0.22), 0 2px 6px rgba(15, 23, 42, 0.07);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
   transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 .brand-submit-btn:hover,
 .brand-add-btn:hover,
 .brand-sync-btn:hover,
 .brand-refresh-btn:hover {
-  border-color: #94a3b8;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 30%, #cfd8e3 78%, #e8eef5 100%);
+  border-color: rgba(148, 163, 184, 0.72);
   color: #0f172a;
-  box-shadow: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(148, 163, 184, 0.3), 0 3px 8px rgba(15, 23, 42, 0.09);
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+}
+/* 商务档案管理员按钮：与「🛠️ 管理演出」一致的浅粉描边胶囊 */
+.brand-admin-toolbar .brand-add-btn,
+.brand-admin-toolbar .brand-sync-btn,
+.brand-admin-toolbar .brand-refresh-btn {
+  border-color: rgba(244, 114, 182, 0.28);
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 52%, #e8edf3 100%);
+  color: #526174;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(148, 163, 184, 0.12), 0 2px 5px rgba(190, 24, 93, 0.07);
+}
+.brand-admin-toolbar .brand-add-btn:hover,
+.brand-admin-toolbar .brand-sync-btn:hover,
+.brand-admin-toolbar .brand-refresh-btn:hover {
+  border-color: rgba(219, 39, 119, 0.46);
+  color: #9f1239;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 3px 8px rgba(190, 24, 93, 0.11);
 }
 .brand-submit-btn:disabled,
 .brand-add-btn:disabled,
@@ -13483,10 +13498,10 @@ body.feature-modal-open { overflow: hidden; }
   .brand-toolbar-actions .brand-add-btn,
   .brand-toolbar-actions .brand-sync-btn,
   .brand-toolbar-actions .brand-refresh-btn {
-    height: 30px;
-    min-height: 30px;
+    height: 28px;
+    min-height: 28px;
     padding: 0 10px;
-    font-size: 11px;
+    font-size: 10.5px;
     line-height: 1;
     white-space: nowrap;
     flex: 0 1 auto;
@@ -18690,8 +18705,8 @@ footer.site-footer {
   flex: 0 0 auto !important;
   width: auto !important;
   max-width: 100% !important;
-  height: 30px !important;
-  min-height: 30px !important;
+  height: 28px !important;
+  min-height: 28px !important;
   margin: 0 !important;
   padding: 0 12px !important;
   border: 1px solid rgba(244, 114, 182, 0.28) !important;
@@ -18736,4 +18751,81 @@ footer.site-footer {
     padding: 0 10px !important;
     font-size: 10.5px !important;
   }
+}
+
+/* ================= 顶部工具栏 / 管理功能区：统一胶囊按钮（卡片内按钮不受影响） ================= */
+/* 普通工具栏：今日黄历同款银白胶囊 */
+#view-home-page .almanac-entry-pill,
+#view-shows-page .almanac-entry-pill,
+.almanac-entry-pill {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(145deg, #ffffff 0%, #eef2f7 48%, #dfe5ee 100%);
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+
+/* 批量管理悬浮条：管理员浅粉描边胶囊 */
+#admin-batch-bar .tour-action-btn {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(244, 114, 182, 0.28);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 52%, #e8edf3 100%);
+  color: #526174;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(148, 163, 184, 0.12), 0 2px 5px rgba(190, 24, 93, 0.07);
+}
+#admin-batch-bar .tour-action-btn:hover {
+  border-color: rgba(219, 39, 119, 0.46);
+  color: #9f1239;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 3px 8px rgba(190, 24, 93, 0.11);
+}
+#admin-batch-bar #admin-batch-delete-btn { color: #be123c; }
+
+/* 管理台 / 批量编辑台：弹窗级操作按钮统一胶囊 */
+#hidden-admin-modal .liquid-silver-btn,
+#hidden-admin-modal .tour-action-btn,
+#admin-batch-editor .tour-action-btn,
+#batch-edit-modal .tour-action-btn {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(244, 114, 182, 0.28);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 52%, #e8edf3 100%);
+  color: #526174;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(148, 163, 184, 0.12), 0 2px 5px rgba(190, 24, 93, 0.07);
+}
+#hidden-admin-modal .liquid-silver-btn:hover,
+#hidden-admin-modal .tour-action-btn:hover,
+#admin-batch-editor .tour-action-btn:hover {
+  border-color: rgba(219, 39, 119, 0.46);
+  color: #9f1239;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 3px 8px rgba(190, 24, 93, 0.11);
+}
+
+@media (max-width: 640px) {
+  #admin-batch-bar .tour-action-btn,
+  #hidden-admin-modal .liquid-silver-btn,
+  #hidden-admin-modal .tour-action-btn,
+  #admin-batch-editor .tour-action-btn {
+    height: 27px;
+    min-height: 27px;
+    padding: 0 10px;
+    font-size: 10.5px;
+  }
+  #admin-batch-bar .flex { row-gap: 6px; }
 }
