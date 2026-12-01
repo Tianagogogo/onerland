@@ -36,6 +36,23 @@ const LED_BANNER_PRESETS = [
 
 const LED_BANNER_CHIPS = ['ONER', '岳岳', '木子洋', '灵超', '看这里', '辛苦啦'];
 
+// 🧰 纯工具模式：中性配色，不含任何粉丝预设
+const LED_BANNER_TOOL_PRESETS = [
+  { key: 'tool-white', label: '经典白', color: '#FFFFFF' },
+  { key: 'tool-gold', label: '暖金', color: '#F5C542' },
+  { key: 'tool-ice', label: '冰蓝', color: '#7DD3FC' },
+  { key: 'tool-pink', label: '玫红', color: '#FB7185' },
+  { key: 'custom', label: '🎨 自定义', custom: true }
+];
+
+function ledBannerIsToolMode() {
+  return document.body.classList.contains('tool-mode');
+}
+
+function ledBannerActivePresets() {
+  return ledBannerIsToolMode() ? LED_BANNER_TOOL_PRESETS : LED_BANNER_PRESETS;
+}
+
 const ledBannerState = {
   open: false,
   text: 'ONER',
@@ -102,7 +119,8 @@ function ledBannerIsLight(hex) {
 }
 
 function ledBannerPresetByKey(key) {
-  return LED_BANNER_PRESETS.find(item => item.key === key) || LED_BANNER_PRESETS[0];
+  const list = ledBannerActivePresets();
+  return list.find(item => item.key === key) || list[0];
 }
 
 // ===== 本地记忆：文字 / 颜色 / 字号 / 速度 =====
@@ -127,7 +145,7 @@ function ledBannerLoadPrefs() {
     if (typeof data.text === 'string' && data.text.trim()) {
       ledBannerState.text = data.text.slice(0, LED_BANNER_TEXT_MAX);
     }
-    if (LED_BANNER_PRESETS.some(item => item.key === data.preset)) ledBannerState.preset = data.preset;
+    if (ledBannerActivePresets().some(item => item.key === data.preset)) ledBannerState.preset = data.preset;
     if (LED_BANNER_SPEEDS[data.speed]) ledBannerState.speed = data.speed;
     if (LED_BANNER_SIZES[data.size]) ledBannerState.size = data.size;
     ledBannerState.matrix = !!data.matrix;
@@ -136,6 +154,11 @@ function ledBannerLoadPrefs() {
       if (/^#[0-9a-f]{6}$/i.test(String(data.custom.bg || ''))) ledBannerState.custom.bg = data.custom.bg;
     }
   } catch (e) { /* ignore */ }
+  if (ledBannerIsToolMode()) {
+    const fanTexts = ['ONER', '岳岳', '木子洋', '灵超'];
+    if (!ledBannerState.text || fanTexts.includes(ledBannerState.text)) ledBannerState.text = '加油';
+    if (!LED_BANNER_TOOL_PRESETS.some(item => item.key === ledBannerState.preset)) ledBannerState.preset = 'tool-white';
+  }
 }
 
 function ensureLedBanner() {
@@ -143,13 +166,14 @@ function ensureLedBanner() {
 
   const overlay = document.createElement('div');
   overlay.id = 'led-banner-overlay';
+  overlay.dataset.ledMode = ledBannerIsToolMode() ? 'tools' : 'full';
   overlay.className = 'led-banner-overlay is-landscape';
   overlay.setAttribute('aria-hidden', 'true');
   overlay.innerHTML = `
     <div class="led-banner-stage" id="led-banner-stage">
       <div class="led-banner-viewport" id="led-banner-viewport">
         <div class="led-banner-track" id="led-banner-track">
-          <span class="led-banner-text" id="led-banner-text">ONER</span>
+          <span class="led-banner-text" id="led-banner-text">${ledBannerIsToolMode() ? '加油' : 'ONER'}</span>
         </div>
       </div>
       <div class="led-banner-matrix" aria-hidden="true"></div>
@@ -160,14 +184,14 @@ function ensureLedBanner() {
           <button type="button" class="led-panel-exit" onclick="closeLedBanner()">✕ 退出灯牌</button>
         </div>
         <input id="led-banner-input" class="led-text-input" type="text" maxlength="${LED_BANNER_TEXT_MAX}"
-          autocomplete="off" placeholder="输入想举的应援文字…" oninput="ledBannerSetText(this.value)" />
+          autocomplete="off" placeholder="${ledBannerIsToolMode() ? '输入你想展示的文字…' : '输入想举的应援文字…'}" oninput="ledBannerSetText(this.value)" />
         <div class="led-chip-row">
-          ${LED_BANNER_CHIPS.map(word => `<button type="button" class="led-chip" data-led-chip="${word}" onclick="ledBannerApplyChip('${word}')">${word}</button>`).join('')}
+          ${ledBannerIsToolMode() ? '' : LED_BANNER_CHIPS.map(word => `<button type="button" class="led-chip" data-led-chip="${word}" onclick="ledBannerApplyChip('${word}')">${word}</button>`).join('')}
         </div>
         <div class="led-row">
           <span class="led-row-label">应援色</span>
           <div class="led-preset-list">
-            ${LED_BANNER_PRESETS.map(preset => `<button type="button" class="led-preset" data-led-preset="${preset.key}"
+            ${ledBannerActivePresets().map(preset => `<button type="button" class="led-preset" data-led-preset="${preset.key}"
               style="--dot:${ledBannerPresetDot(preset)}"
               onclick="ledBannerSetPreset('${preset.key}')"><span class="led-preset-dot"></span>${preset.label}</button>`).join('')}
           </div>
@@ -375,7 +399,7 @@ function ledBannerApplyColors() {
   overlay.querySelectorAll('[data-led-preset]').forEach(btn => {
     btn.classList.toggle('is-active', btn.dataset.ledPreset === preset.key);
   });
-  const customPreset = LED_BANNER_PRESETS.find(item => item.custom);
+  const customPreset = ledBannerActivePresets().find(item => item.custom);
   const customBtn = overlay.querySelector('[data-led-preset="custom"]');
   if (customBtn && customPreset) customBtn.style.setProperty('--dot', ledBannerPresetDot(customPreset));
   if (ledBannerEls.colorText && ledBannerEls.colorText.value.toLowerCase() !== ledBannerState.custom.text.toLowerCase()) {
@@ -478,8 +502,15 @@ function ledBannerReleaseWakeLock() {
 
 // ===== 开关 =====
 function openLedBanner(text, options) {
+  // 模式切换后重建面板，避免沿用另一套粉丝预设
+  if (ledBannerEls && ledBannerEls.overlay && ledBannerEls.overlay.isConnected
+    && ledBannerEls.overlay.dataset.ledMode !== (ledBannerIsToolMode() ? 'tools' : 'full')) {
+    ledBannerEls.overlay.remove();
+    ledBannerEls = null;
+  }
   const els = ensureLedBanner();
   const opts = options || {};
+  if (ledBannerIsToolMode() && (text == null || /ONER|岳岳|木子洋|灵超/.test(String(text)))) text = '加油';
   const firstOpen = !ledBannerState.open;
   ledBannerState.open = true;
 

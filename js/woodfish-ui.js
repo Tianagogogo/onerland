@@ -410,6 +410,8 @@
 
   function findEasterEgg(combo) {
     if (!combo) return null;
+    // 🧰 纯工具模式：只保留基础计数与通用祝福，禁止任何粉丝彩蛋
+    if (document.body.classList.contains('tool-mode')) return null;
     const match = (table) => table.find(egg => Number(egg.count) === Number(combo)) || null;
     let table = getEasterEggs();
     const hit = match(table);

@@ -184,6 +184,10 @@ function compareShowChronology(a, b) {
 
 // ================= 全局标签切换 =================
 function switchMainTab(tabId) {
+  // 🧰 纯工具模式只保留「工具首页 / 足迹」，其余入口一律回到首页
+  if (document.body.classList.contains('tool-mode') && tabId !== 'home' && tabId !== 'footprint') {
+    tabId = 'home';
+  }
   const sections = {
     home: 'view-home-page',
     shows: 'view-shows-page',

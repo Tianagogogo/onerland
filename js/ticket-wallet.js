@@ -344,7 +344,8 @@
     const tkDate = String((document.getElementById('tk-show-date') || {}).value || '').slice(0, 10);
     const tkVenue = String((document.getElementById('tk-venue-info') || {}).value || '').trim();
     // 能对上站内场次就沿用场次信息（含场馆），否则按手填内容落库
-    const options = showOptions();
+    // 🧰 纯工具模式：不读取、不关联任何 ONER 场次，按手填内容本机落库
+    const options = document.body.classList.contains('tool-mode') ? [] : showOptions();
     const option = options.find(o => String(o.date || '').slice(0, 10) === tkDate && o.title === tkName)
       || options.find(o => o.title === tkName)
       || null;

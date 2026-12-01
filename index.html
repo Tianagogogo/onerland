@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261201_1643" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261201_1659" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_1643" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_1659" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_1643" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_1659" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -19,6 +19,17 @@
   <meta name="format-detection" content="telephone=no" />
 </head>
 <body class="text-slate-800 min-h-screen antialiased selection:bg-slate-300 selection:text-slate-950">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search);
+        var m = q.get('mode');
+        if (m === 'tools') localStorage.setItem('onerland_tool_mode', '1');
+        if (m === 'full') localStorage.setItem('onerland_tool_mode', '0');
+        if (localStorage.getItem('onerland_tool_mode') === '1') document.body.classList.add('tool-mode');
+      } catch (e) {}
+    })();
+  </script>
   <!-- 全屏开屏过渡：银白液态金属 -->
   <div id="app-splash-screen" aria-hidden="true" onclick="if (typeof skipSplashScreen === 'function') skipSplashScreen()">
     <div class="splash-inner">
@@ -33,7 +44,7 @@
       <div class="header-brand flex items-center gap-2 cursor-pointer select-none" onclick="handleSecretTitleTap()">
         <span class="w-2 h-2 rounded-full bg-slate-800"></span>
         <h1 class="font-bold text-base sm:text-lg tracking-tight text-slate-900">ONERLAND</h1>
-        <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-600 hidden sm:inline">非盈利追星工具站</span>
+        <span id="header-mode-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-600 hidden sm:inline">非盈利追星工具站</span>
       </div>
 
       <nav class="nav-segment hidden sm:inline-flex text-xs">
@@ -45,6 +56,7 @@
       </nav>
 
       <div class="header-actions flex items-center gap-2">
+        <button type="button" id="tool-mode-toggle" class="tool-mode-toggle" onclick="toggleToolMode()" aria-pressed="false" title="切换通用纯工具模式 / 完整粉丝版">🧰 <span class="tool-mode-toggle-label">纯工具模式</span></button>
         <button type="button" id="top-postcard-btn" onclick="openPostcardMailbox()" class="tour-action-btn header-unified-btn postcard-entry-btn" title="ONERLAND 追星明信片信箱">✉️ 明信片<span id="postcard-unread-dot" class="postcard-unread-dot hidden" aria-label="有未拆的明信片"></span></button>
         <button type="button" id="user-auth-btn" onclick="openUserAuthModal()" class="tour-action-btn header-unified-btn">👤 登录</button>
         <button type="button" id="top-guide-btn" onclick="openFeedbackModal()" class="tour-action-btn header-unified-btn" title="30 秒上手路线图 / 分类指南 / 留言反馈">❓ 指南</button>
@@ -55,10 +67,55 @@
   <main class="max-w-5xl mx-auto px-4 py-5 space-y-6">
     <section id="view-home-page" class="space-y-5">
       <div id="home-anniversary-box"></div>
+      <section id="tool-mode-home" class="tool-mode-home hidden" aria-label="通用观演工具箱">
+        <div class="tool-home-head">
+          <div>
+            <h2>🧰 通用观演工具箱</h2>
+            <p>不追星也能用：票夹、足迹、场馆攻略、手持弹幕与黄历一站搞定，所有记录仅存本机。</p>
+          </div>
+          <span class="tool-home-badge">通用版</span>
+        </div>
+        <div class="tool-home-grid">
+          <button type="button" class="tool-home-card" onclick="openTicketWallet()">
+            <span class="tool-home-icon">🎫</span><strong>票夹与纪念票根</strong><small>录票 / 订单截图 OCR / 自由手填任意演出</small>
+          </button>
+          <button type="button" class="tool-home-card" onclick="switchMainTab('footprint')">
+            <span class="tool-home-icon">🗺️</span><strong>观演足迹地图</strong><small>自由添加演出、点亮城市、现场相册墙</small>
+          </button>
+          <button type="button" class="tool-home-card" onclick="toolModeScrollToVenues()">
+            <span class="tool-home-icon">🏟️</span><strong>场馆与出行攻略</strong><small>按城市 / 场馆查交通、比价与视野</small>
+          </button>
+          <button type="button" class="tool-home-card" onclick="openLedBanner()">
+            <span class="tool-home-icon">📱</span><strong>手持弹幕</strong><small>中性配色与文案，随时举牌</small>
+          </button>
+          <button type="button" class="tool-home-card" onclick="openCollectionModal()">
+            <span class="tool-home-icon">🎒</span><strong>账本与观演清单</strong><small>消费记录与随身携带清单</small>
+          </button>
+          <div class="tool-home-card tool-home-card--split">
+            <button type="button" onclick="openAlmanacModal('almanac')">🔮 今日黄历与签运</button>
+            <button type="button" onclick="openAssistantPanel()">🤖 站内小助手</button>
+          </div>
+        </div>
+        <div id="tool-venue-panel" class="tool-venue-panel">
+          <div class="tool-venue-head">
+            <h3>🏟️ 场馆与出行攻略</h3>
+            <p>只展示城市与场馆，不含任何演出标题与海报；也可以自己输入新场馆。</p>
+          </div>
+          <div class="tool-venue-search-row">
+            <input id="tool-venue-search" type="search" placeholder="🔍 搜索城市或场馆，如：北京 / 五棵松" oninput="renderToolVenueList(this.value)" />
+          </div>
+          <div class="tool-venue-custom-row">
+            <input id="tool-venue-city" type="text" placeholder="城市（如 上海）" />
+            <input id="tool-venue-name" type="text" placeholder="场馆名称（如 梅赛德斯奔驰文化中心）" />
+            <button type="button" onclick="addToolVenue()">＋ 添加并查询</button>
+          </div>
+          <div id="tool-venue-list" class="tool-venue-list"></div>
+        </div>
+      </section>
       <div id="home-quick-tools-mobile" class="home-quick-tools-mobile" aria-label="快捷工具">
         <button type="button" class="almanac-entry-pill assistant-home-entry" onclick="openAssistantPanel()">🤖 站内小助手</button>
       </div>
-      <div class="space-y-2.5">
+      <div class="space-y-2.5" id="home-timeline-block">
         <div class="micro-timeline-header flex items-center justify-between gap-2 flex-wrap">
           <div class="micro-timeline-head-row">
             <div class="micro-timeline-head-main">
@@ -1163,36 +1220,37 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script src="./js/config.js?v=20261201_1643"></script>
-  <script src="./js/poster-local.js?v=20261201_1643"></script>
-  <script src="./js/store.js?v=20261201_1643"></script>
-  <script src="./js/weather.js?v=20261201_1643"></script>
-  <script src="./js/home-ui.js?v=20261201_1643"></script>
-  <script src="./js/shows-ui.js?v=20261201_1643"></script>
-  <script src="./js/daily-ui.js?v=20261201_1643"></script>
+  <script src="./js/config.js?v=20261201_1659"></script>
+  <script src="./js/poster-local.js?v=20261201_1659"></script>
+  <script src="./js/store.js?v=20261201_1659"></script>
+  <script src="./js/weather.js?v=20261201_1659"></script>
+  <script src="./js/home-ui.js?v=20261201_1659"></script>
+  <script src="./js/shows-ui.js?v=20261201_1659"></script>
+  <script src="./js/daily-ui.js?v=20261201_1659"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261201_1643"></script>
-  <script src="./js/oracle-ui.js?v=20261201_1643"></script>
-  <script src="./js/woodfish-ui.js?v=20261201_1643"></script>
-  <script src="./js/collection-ui.js?v=20261201_1643"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261201_1643"></script>
-  <script src="./js/parser.js?v=20261201_1643"></script>
-  <script src="./js/china-map-data.js?v=20261201_1643"></script>
-  <script src="./js/footprint-ui.js?v=20261201_1643"></script>
-  <script src="./js/photo-album.js?v=20261201_1643"></script>
-  <script src="./js/ticket-wallet.js?v=20261201_1643"></script>
-  <script src="./js/admin-ui.js?v=20261201_1643"></script>
-  <script src="./js/auth-ui.js?v=20261201_1643"></script>
-  <script src="./js/travel-helper.js?v=20261201_1643"></script>
-  <script src="./js/chant-ui.js?v=20261201_1643"></script>
-  <script src="./js/led-banner.js?v=20261201_1643"></script>
-  <script src="./js/brand-ui.js?v=20261201_1643"></script>
-  <script src="./js/fandom-sync.js?v=20261201_1643"></script>
-  <script src="./js/feedback-ui.js?v=20261201_1643"></script>
-  <script src="./js/postcard-ui.js?v=20261201_1643"></script>
-  <script src="./js/assistant-ui.js?v=20261201_1643"></script>
-  <script src="./js/install-hint.js?v=20261201_1643"></script>
-  <script src="./js/onboarding-ui.js?v=20261201_1643"></script>
+  <script src="./js/almanac-ui.js?v=20261201_1659"></script>
+  <script src="./js/oracle-ui.js?v=20261201_1659"></script>
+  <script src="./js/woodfish-ui.js?v=20261201_1659"></script>
+  <script src="./js/collection-ui.js?v=20261201_1659"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261201_1659"></script>
+  <script src="./js/parser.js?v=20261201_1659"></script>
+  <script src="./js/china-map-data.js?v=20261201_1659"></script>
+  <script src="./js/footprint-ui.js?v=20261201_1659"></script>
+  <script src="./js/photo-album.js?v=20261201_1659"></script>
+  <script src="./js/ticket-wallet.js?v=20261201_1659"></script>
+  <script src="./js/admin-ui.js?v=20261201_1659"></script>
+  <script src="./js/auth-ui.js?v=20261201_1659"></script>
+  <script src="./js/travel-helper.js?v=20261201_1659"></script>
+  <script src="./js/chant-ui.js?v=20261201_1659"></script>
+  <script src="./js/led-banner.js?v=20261201_1659"></script>
+  <script src="./js/brand-ui.js?v=20261201_1659"></script>
+  <script src="./js/fandom-sync.js?v=20261201_1659"></script>
+  <script src="./js/feedback-ui.js?v=20261201_1659"></script>
+  <script src="./js/postcard-ui.js?v=20261201_1659"></script>
+  <script src="./js/assistant-ui.js?v=20261201_1659"></script>
+  <script src="./js/install-hint.js?v=20261201_1659"></script>
+  <script src="./js/onboarding-ui.js?v=20261201_1659"></script>
+  <script src="./js/tool-mode.js?v=20261201_1659"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

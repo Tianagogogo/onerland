@@ -1,0 +1,223 @@
+/* ================= 🧰 通用纯工具模式 =================
+ * 面向非粉丝朋友：隐藏 ONER 艺人内容，只保留通用观演工具。
+ * 状态仅存本机 localStorage（onerland_tool_mode），支持 ?mode=tools / ?mode=full 分享。
+ */
+(function () {
+  const MODE_KEY = 'onerland_tool_mode';
+  const VENUE_KEY = 'onerland_tool_venues_v1';
+  let toolVenueRows = [];
+
+  function isToolMode() {
+    return document.body.classList.contains('tool-mode');
+  }
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function readCustomVenues() {
+    try {
+      const list = JSON.parse(localStorage.getItem(VENUE_KEY) || '[]');
+      return Array.isArray(list) ? list.filter(x => x && x.city && x.venue) : [];
+    } catch (e) { return []; }
+  }
+
+  function writeCustomVenues(list) {
+    try { localStorage.setItem(VENUE_KEY, JSON.stringify(list.slice(0, 200))); } catch (e) { /* ignore */ }
+  }
+
+  function collectToolVenues() {
+    const map = new Map();
+    const add = (city, venue) => {
+      const c = String(city || '').replace(/\s+/g, ' ').trim();
+      const v = String(venue || '').replace(/\s+/g, ' ').trim();
+      if (!v || /待定|未知/.test(v)) return;
+      const key = `${c}|${v}`;
+      if (!map.has(key)) map.set(key, { city: c || '未标注城市', venue: v });
+    };
+    const state = window.AppState || {};
+    [].concat(state.cloudTickets || [], state.cloudArchives || [], state.tickets || []).forEach(item => {
+      if (!item) return;
+      add(item.city || '', item.venue || '');
+    });
+    readCustomVenues().forEach(x => add(x.city, x.venue));
+    return Array.from(map.values()).sort((a, b) => `${a.city}${a.venue}`.localeCompare(`${b.city}${b.venue}`, 'zh-Hans-CN'));
+  }
+
+  function renderToolVenueList(query) {
+    const box = document.getElementById('tool-venue-list');
+    if (!box) return;
+    const q = String(query == null ? (document.getElementById('tool-venue-search') || {}).value || '' : query).trim().toLowerCase();
+    const all = collectToolVenues();
+    const rows = q ? all.filter(x => `${x.city}${x.venue}`.toLowerCase().includes(q)) : all;
+    toolVenueRows = rows.slice(0, 120);
+    if (!toolVenueRows.length) {
+      box.innerHTML = '<p class="tool-venue-empty">没有匹配的场馆，试试换关键词，或在上方直接输入城市与场馆名称。</p>';
+      return;
+    }
+    box.innerHTML = toolVenueRows.map((row, idx) => `
+      <div class="tool-venue-row" data-venue-index="${idx}">
+        <div class="tool-venue-row-main">
+          <span class="tool-venue-name" title="${esc(row.venue)}">${esc(row.venue)}</span>
+          <span class="tool-venue-city">${esc(row.city)}</span>
+        </div>
+        <div class="tool-venue-actions">
+          <button type="button" onclick="toolVenueTravel(${idx})">🚇 交通 / 比价</button>
+          <button type="button" onclick="toolVenueLive(${idx})">🔭 视野 live ↗</button>
+          <button type="button" onclick="toolVenueExperience(${idx}, this)">🛡️ 安检 / 场馆体验</button>
+        </div>
+        <div class="tool-venue-exp" data-drawer-inner></div>
+      </div>`).join('');
+  }
+
+  function toolVenueTravel(idx) {
+    const row = toolVenueRows[idx];
+    if (!row) return;
+    if (typeof openTravelHelper === 'function') {
+      openTravelHelper({ city: row.city, venue: row.venue, date: '', title: row.venue });
+    }
+  }
+
+  function toolVenueLive(idx) {
+    const row = toolVenueRows[idx];
+    if (!row) return;
+    const keyword = encodeURIComponent(`${row.city} ${row.venue} 座位 视野`);
+    const url = `https://www.xiaohongshu.com/search_result?keyword=${keyword}`;
+    if (typeof requestExternalToolJump === 'function') {
+      requestExternalToolJump(url, '小红书 · 视野参考', row.venue, null);
+    } else {
+      window.open(url, '_blank', 'noopener');
+    }
+  }
+
+  function toolVenueExperience(idx, btn) {
+    const row = toolVenueRows[idx];
+    const host = btn && btn.closest ? btn.closest('.tool-venue-row') : null;
+    if (!row || !host) return;
+    const slot = host.querySelector('.tool-venue-exp');
+    if (!slot) return;
+    const drawerId = `tool-venue-exp-${idx}`;
+    if (!slot.dataset.built) {
+      if (typeof buildVenueExperienceDrawerHTML !== 'function') {
+        if (typeof showToast === 'function') showToast('场馆体验模块还在加载，请稍后再试');
+        return;
+      }
+      slot.innerHTML = buildVenueExperienceDrawerHTML(row.venue, drawerId, `tool-venue-${idx}`, row.venue, 'tool', { city: row.city, showDate: '', artist: '观演' });
+      slot.dataset.built = '1';
+    }
+    const drawer = document.getElementById(drawerId);
+    if (drawer) drawer.classList.toggle('hidden');
+  }
+
+  function addToolVenue() {
+    const cityEl = document.getElementById('tool-venue-city');
+    const nameEl = document.getElementById('tool-venue-name');
+    const city = String(cityEl ? cityEl.value : '').trim();
+    const venue = String(nameEl ? nameEl.value : '').trim();
+    if (!venue) {
+      if (typeof showToast === 'function') showToast('请先填写场馆名称');
+      return;
+    }
+    const list = readCustomVenues();
+    const exists = list.some(x => x.city === (city || '未标注城市') && x.venue === venue);
+    if (!exists) {
+      list.unshift({ city: city || '未标注城市', venue });
+      writeCustomVenues(list);
+    }
+    if (nameEl) nameEl.value = '';
+    if (cityEl) cityEl.value = '';
+    renderToolVenueList('');
+    const panel = document.getElementById('tool-venue-panel');
+    if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (typeof showToast === 'function') showToast('✅ 已加入场馆清单');
+  }
+
+  function toolModeScrollToVenues() {
+    if (!isToolMode()) return;
+    if (typeof switchMainTab === 'function') switchMainTab('home');
+    renderToolVenueList('');
+    const panel = document.getElementById('tool-venue-panel');
+    if (panel && panel.scrollIntoView) {
+      setTimeout(() => { try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ } }, 80);
+    }
+  }
+
+  function syncModeChrome() {
+    const toggle = document.getElementById('tool-mode-toggle');
+    const badge = document.getElementById('header-mode-badge');
+    if (toggle) {
+      toggle.classList.toggle('is-on', isToolMode());
+      toggle.setAttribute('aria-pressed', isToolMode() ? 'true' : 'false');
+      const label = toggle.querySelector('.tool-mode-toggle-label');
+      const icon = toggle.firstChild;
+      if (label) label.textContent = isToolMode() ? '完整版' : '纯工具模式';
+      if (icon && icon.nodeType === 3) icon.textContent = isToolMode() ? '✨ ' : '🧰 ';
+      toggle.title = isToolMode() ? '切回完整粉丝版' : '切换到通用纯工具模式';
+    }
+    if (badge) badge.textContent = isToolMode() ? '通用观演工具箱' : '非盈利追星工具站';
+  }
+
+  function applyToolMode(on, opts) {
+    const options = opts || {};
+    const next = Boolean(on);
+    document.body.classList.toggle('tool-mode', next);
+    try { localStorage.setItem(MODE_KEY, next ? '1' : '0'); } catch (e) { /* ignore */ }
+    syncModeChrome();
+    if (next) {
+      if (typeof switchMainTab === 'function' && !options.silent) {
+        const currentShows = document.getElementById('view-shows-page');
+        const currentChant = document.getElementById('view-chant-page');
+        const currentDaily = document.getElementById('view-daily-page');
+        if ((currentShows && !currentShows.classList.contains('hidden'))
+          || (currentChant && !currentChant.classList.contains('hidden'))
+          || (currentDaily && !currentDaily.classList.contains('hidden'))) {
+          switchMainTab('home');
+        }
+      }
+      renderToolVenueList('');
+    }
+    if (typeof window.renderHomeDashboard === 'function' && !options.silent) {
+      try { window.renderHomeDashboard(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function toggleToolMode() {
+    applyToolMode(!isToolMode());
+  }
+
+  window.isToolMode = isToolMode;
+  window.toggleToolMode = toggleToolMode;
+  window.applyToolMode = applyToolMode;
+  window.renderToolVenueList = renderToolVenueList;
+  window.addToolVenue = addToolVenue;
+  window.toolModeScrollToVenues = toolModeScrollToVenues;
+  window.toolVenueTravel = toolVenueTravel;
+  window.toolVenueLive = toolVenueLive;
+  window.toolVenueExperience = toolVenueExperience;
+
+  function boot() {
+    syncModeChrome();
+    if (isToolMode()) {
+      renderToolVenueList('');
+      const activeHidden = ['view-shows-page', 'view-chant-page', 'view-daily-page'].some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      if (activeHidden && typeof switchMainTab === 'function') switchMainTab('home');
+    }
+    const search = document.getElementById('tool-venue-search');
+    if (search && !search.dataset.bound) {
+      search.dataset.bound = '1';
+      search.addEventListener('input', () => renderToolVenueList(search.value));
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  window.addEventListener('load', () => {
+    syncModeChrome();
+    if (isToolMode()) setTimeout(() => renderToolVenueList(''), 1200);
+  });
+})();
