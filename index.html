@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261202_2599" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261201_1303" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261202_2570" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_1303" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261202_2570" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_1303" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -38,7 +38,7 @@
 
       <nav class="nav-segment hidden sm:inline-flex text-xs">
         <button type="button" id="top-tab-home" onclick="switchMainTab('home')" class="nav-pill nav-pill-active transition">🏠 首页</button>
-        <button type="button" id="top-tab-shows" onclick="switchMainTab('shows')" class="nav-pill transition">🏛️ 档案</button>
+        <button type="button" id="top-tab-shows" onclick="switchMainTab('shows')" class="nav-pill transition">🏛️ 演出</button>
         <button type="button" id="top-tab-chant" onclick="switchMainTab('chant')" class="nav-pill transition">📣 应援</button>
         <button type="button" id="top-tab-daily" onclick="switchMainTab('daily')" class="nav-pill transition">🎬 物料</button>
         <button type="button" id="top-tab-footprint" onclick="switchMainTab('footprint')" class="nav-pill transition">🎫 足迹</button>
@@ -78,7 +78,7 @@
             <button type="button" class="admin-toolbar-pill admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
             <button type="button" class="admin-toolbar-pill admin-batch-select-all admin-batch-only tour-action-btn tour-action-btn--mini hidden" aria-pressed="false" onclick="toggleSelectAllAdminBatch()">全选当前列表</button>
             <button type="button" class="admin-toolbar-pill admin-batch-only admin-batch-move-group admin-batch-move-btn tour-action-btn tour-action-btn--mini font-semibold hidden" onclick="batchMoveAdminShowCategory()">🏷️ 批量移分类</button>
-            <button type="button" onclick="openPastArchiveTab()" class="tour-action-btn tour-action-btn--mini">全部档案 ↗</button>
+            <button type="button" onclick="openPastArchiveTab()" class="tour-action-btn tour-action-btn--mini">全部演出 ↗</button>
           </div>
         </div>
         <div id="home-upcoming-timeline" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -268,7 +268,7 @@
 
   <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xl border-t border-slate-300 p-1.5 text-[11px]"><div class="nav-segment nav-segment--block">
     <button type="button" id="bottom-tab-home" onclick="switchMainTab('home')" class="nav-pill nav-pill-active w-full">🏠 <span class="nav-label">首页</span></button>
-    <button type="button" id="bottom-tab-shows" onclick="switchMainTab('shows')" class="nav-pill w-full">🏛️ 档案</button>
+    <button type="button" id="bottom-tab-shows" onclick="switchMainTab('shows')" class="nav-pill w-full">🏛️ 演出</button>
     <button type="button" id="bottom-tab-chant" onclick="switchMainTab('chant')" class="nav-pill w-full">📣 应援</button>
     <button type="button" id="bottom-tab-daily" onclick="switchMainTab('daily')" class="nav-pill w-full">🎬 物料</button>
     <button type="button" id="bottom-tab-footprint" onclick="switchMainTab('footprint')" class="nav-pill w-full">🎫 足迹</button>
@@ -1164,36 +1164,36 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script src="./js/config.js?v=20261202_2570"></script>
-  <script src="./js/poster-local.js?v=20261202_2595"></script>
-  <script src="./js/store.js?v=20261202_2597"></script>
-  <script src="./js/weather.js?v=20261202_2570"></script>
-  <script src="./js/home-ui.js?v=20261202_2595"></script>
-  <script src="./js/shows-ui.js?v=20261202_2596"></script>
-  <script src="./js/daily-ui.js?v=20261202_2570"></script>
+  <script src="./js/config.js?v=20261201_1303"></script>
+  <script src="./js/poster-local.js?v=20261201_1303"></script>
+  <script src="./js/store.js?v=20261201_1303"></script>
+  <script src="./js/weather.js?v=20261201_1303"></script>
+  <script src="./js/home-ui.js?v=20261201_1303"></script>
+  <script src="./js/shows-ui.js?v=20261201_1303"></script>
+  <script src="./js/daily-ui.js?v=20261201_1303"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261202_2570"></script>
-  <script src="./js/oracle-ui.js?v=20261202_2570"></script>
-  <script src="./js/woodfish-ui.js?v=20261202_2570"></script>
-  <script src="./js/collection-ui.js?v=20261202_2570"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261202_2570"></script>
-  <script src="./js/parser.js?v=20261202_2570"></script>
-  <script src="./js/china-map-data.js?v=20261202_2570"></script>
-  <script src="./js/footprint-ui.js?v=20261202_2596"></script>
-  <script src="./js/photo-album.js?v=20261202_2570"></script>
-  <script src="./js/ticket-wallet.js?v=20261202_2585"></script>
-  <script src="./js/admin-ui.js?v=20261202_2596"></script>
-  <script src="./js/auth-ui.js?v=20261202_2570"></script>
-  <script src="./js/travel-helper.js?v=20261202_2570"></script>
-  <script src="./js/chant-ui.js?v=20261202_2589"></script>
-  <script src="./js/led-banner.js?v=20261202_2574"></script>
-  <script src="./js/brand-ui.js?v=20261202_2570"></script>
-  <script src="./js/fandom-sync.js?v=20261202_2570"></script>
-  <script src="./js/feedback-ui.js?v=20261202_2589"></script>
-  <script src="./js/postcard-ui.js?v=20261202_2598"></script>
-  <script src="./js/assistant-ui.js?v=20261202_2570"></script>
-  <script src="./js/install-hint.js?v=20261202_2570"></script>
-  <script src="./js/onboarding-ui.js?v=20261202_2570"></script>
+  <script src="./js/almanac-ui.js?v=20261201_1303"></script>
+  <script src="./js/oracle-ui.js?v=20261201_1303"></script>
+  <script src="./js/woodfish-ui.js?v=20261201_1303"></script>
+  <script src="./js/collection-ui.js?v=20261201_1303"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261201_1303"></script>
+  <script src="./js/parser.js?v=20261201_1303"></script>
+  <script src="./js/china-map-data.js?v=20261201_1303"></script>
+  <script src="./js/footprint-ui.js?v=20261201_1303"></script>
+  <script src="./js/photo-album.js?v=20261201_1303"></script>
+  <script src="./js/ticket-wallet.js?v=20261201_1303"></script>
+  <script src="./js/admin-ui.js?v=20261201_1303"></script>
+  <script src="./js/auth-ui.js?v=20261201_1303"></script>
+  <script src="./js/travel-helper.js?v=20261201_1303"></script>
+  <script src="./js/chant-ui.js?v=20261201_1303"></script>
+  <script src="./js/led-banner.js?v=20261201_1303"></script>
+  <script src="./js/brand-ui.js?v=20261201_1303"></script>
+  <script src="./js/fandom-sync.js?v=20261201_1303"></script>
+  <script src="./js/feedback-ui.js?v=20261201_1303"></script>
+  <script src="./js/postcard-ui.js?v=20261201_1303"></script>
+  <script src="./js/assistant-ui.js?v=20261201_1303"></script>
+  <script src="./js/install-hint.js?v=20261201_1303"></script>
+  <script src="./js/onboarding-ui.js?v=20261201_1303"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

@@ -925,11 +925,46 @@ function isOversizedInlinePoster(src) {
   return /^data:image\//i.test(s) && s.length > POSTER_INLINE_DATA_MAX_CHARS;
 }
 
+// 同系列主海报兜底：自身无图或裂图时，从同主题其他场次借用一张
+function seriesFallbackKeyOf(item) {
+  if (!item) return '';
+  let raw = String(item.seriesKey || item.theme || item.title || '');
+  raw = raw.split('|').pop();
+  raw = raw.replace(/^\s*20\d{2}\s*/, '').replace(/第[一二三四五六七八九十百零两\d]+届/g, '');
+  raw = raw.replace(/[·・]\s*[^·・]{1,10}站.*$/, '');
+  return raw.replace(/[\s（）()]/g, '');
+}
+
+function findSeriesPosterFallback(item) {
+  const key = seriesFallbackKeyOf(item);
+  if (!key) return '';
+  const selfId = String((item && (item.cloudId != null ? item.cloudId : item.id)) || '');
+  const buckets = [AppState.cloudTickets, AppState.cloudArchives, AppState.shows];
+  let inlineFallback = '';
+  for (let b = 0; b < buckets.length; b += 1) {
+    const list = Array.isArray(buckets[b]) ? buckets[b] : [];
+    for (let i = 0; i < list.length; i += 1) {
+      const candidate = list[i];
+      if (!candidate || candidate === item) continue;
+      const cid = String(candidate.cloudId != null ? candidate.cloudId : (candidate.id != null ? candidate.id : ''));
+      if (selfId && cid === selfId) continue;
+      if (seriesFallbackKeyOf(candidate) !== key) continue;
+      const raw = String(candidate.posterUrl || candidate.poster_url || candidate.poster || candidate.cover || candidate.image || '');
+      if (!raw || isOversizedInlinePoster(raw)) continue;
+      // 优先借用轻量外链 / 站内图，避免把同系列的内联 Base64 大图复制到每张卡片
+      if (!/^data:/i.test(raw)) return raw;
+      if (!inlineFallback) inlineFallback = raw;
+    }
+  }
+  return inlineFallback;
+}
+
 function posterHdSrcFor(item, rawUrl) {
   const local = localPosterFor(item);
   if (local) return local;
   const raw = String(rawUrl || (item && (item.posterUrl || item.poster_url || item.poster || item.cover || item.image)) || '');
-  return isOversizedInlinePoster(raw) ? '' : raw;
+  const clean = isOversizedInlinePoster(raw) ? '' : raw;
+  return clean || findSeriesPosterFallback(item);
 }
 
 function posterSrcFor(item, rawUrl) {
@@ -955,6 +990,10 @@ function posterAttrsFor(item, rawUrl, index) {
   if (remote && !/^data:/i.test(remote) && hd !== remote) {
     attrs += ` data-remote-src="${escapeAttrValue(remote)}"`;
   }
+  const series = findSeriesPosterFallback(item);
+  if (series && series !== hd && series !== src) {
+    attrs += ` data-series-src="${escapeAttrValue(series)}"`;
+  }
   return attrs;
 }
 
@@ -978,11 +1017,17 @@ function degradePosterImage(img) {
     return;
   }
   if (img.dataset.degraded === '1') return;
-  // 缩略图失效 → 先换本地海报，再回落原始外链，最后才降级
+  // 缩略图失效 → 先换本地海报，再借同系列主海报，再回落原始外链，最后才降级
   const hd = String(img.dataset.hdSrc || '').trim();
   if (hd && img.dataset.hdTried !== '1') {
     img.dataset.hdTried = '1';
     img.setAttribute('src', hd);
+    return;
+  }
+  const series = String(img.dataset.seriesSrc || '').trim();
+  if (series && img.dataset.seriesTried !== '1') {
+    img.dataset.seriesTried = '1';
+    img.setAttribute('src', series);
     return;
   }
   const remote = String(img.dataset.remoteSrc || '').trim();
@@ -2592,19 +2637,19 @@ function showTimeKeyOf(item) {
 }
 
 // 返回应删除的重复记录：[{ id, isArchive, item }]
+// 同一专题 + 同日期 + 同城市站 + 同开场时间即视为同一场，场馆写法差异不再生成两张卡。
 function collectPosterlessDuplicateShows() {
   const groups = new Map();
   const push = (list, isArchive) => (Array.isArray(list) ? list : []).forEach(item => {
     if (!item || isDeletedTourItem(item)) return;
     const id = item.cloudId == null ? '' : String(item.cloudId).trim();
     if (!id) return;
-    const label = String((isArchive ? item.title : (item.city || item.title)) || '');
-    if (!DUPLICATE_PRUNE_SERIES_RE.test(label)) return;
+    const series = seriesFallbackKeyOf(item) || String((isArchive ? item.title : (item.city || item.title)) || '').replace(/\s+/g, '');
     const date = showDateKeyOf(item, isArchive);
     const station = showStationKeyOf(item, isArchive);
-    if (!date || !station) return;
+    if (!series || !date || !station) return;
     const time = showTimeKeyOf(item);
-    const key = `${isArchive ? 'A' : 'T'}|${date}|${station}|${time}`;
+    const key = `${isArchive ? 'A' : 'T'}|${series}|${date}|${station}|${time}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push({ id, isArchive, item });
   });

@@ -16,7 +16,7 @@
     },
     footprints_tab: {
       title: '足迹页',
-      text: '💡 怎么用：在档案页点亮「+ 足迹」后，这里会自动点亮对应的中国省份地图，还能关联同场搭子一键生成纪念日。'
+      text: '💡 怎么用：在演出页点亮「+ 足迹」后，这里会自动点亮对应的中国省份地图，还能关联同场搭子一键生成纪念日。'
     },
     ticket_generator: {
       title: '纪念票根生成器',
@@ -136,7 +136,7 @@
             <span class="onb-step-no">2</span>
             <div>
               <div class="onb-step-title">记计划 / 足迹 · 点亮中国地图</div>
-              <div class="onb-step-desc">在档案页点「🎫 计划前往」和「+ 足迹」，足迹页会自动点亮去过的省份。</div>
+              <div class="onb-step-desc">在演出页点「🎫 计划前往」和「+ 足迹」，足迹页会自动点亮去过的省份。</div>
             </div>
           </div>
           <div class="onb-step">

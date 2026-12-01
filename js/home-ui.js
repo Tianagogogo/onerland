@@ -882,7 +882,7 @@ function renderUpcomingMiniTimeline() {
   box.classList.toggle('is-rail', list.length > 1);
   if (!list.length) {
     box.innerHTML = `<div class="p-4 rounded-xl metal-card text-xs text-slate-400 show-empty-upcoming">
-      <p class="show-empty-upcoming-text">✨ 近期暂无待演场次，去「档案」回顾往期巡演吧</p>
+      <p class="show-empty-upcoming-text">✨ 近期暂无待演场次，去「演出」回顾往期巡演吧</p>
       <button type="button" class="show-empty-archive-btn" onclick="goToPastArchive()">🏛️ 浏览往期巡演档案 →</button>
     </div>`;
     return;
@@ -1181,7 +1181,7 @@ function handleHomeTimelineAction(action, idx, btn) {
   const esc = v => String(v == null ? '' : v).replace(/['"<>]/g, '');
 
   if (action === 'traffic') {
-    const text = String((typeof getShowTransport === 'function' ? getShowTransport(rec) : rec.transport) || '暂无该场次的交通指南，可在「档案」中补充。').replace(/[<>]/g, '');
+    const text = String((typeof getShowTransport === 'function' ? getShowTransport(rec) : rec.transport) || '暂无该场次的交通指南，可在「演出」中补充。').replace(/[<>]/g, '');
     const exitCard = typeof buildExitGuideCard === 'function' ? buildExitGuideCard(rec) : '';
     closeHomeTimelinePanels();
     if (typeof openShowFeatureModal === 'function') {
@@ -1228,7 +1228,7 @@ function handleHomeTimelineAction(action, idx, btn) {
             <div data-security-vote data-show-key="${safeKey}" data-venue="${safeVenue}">
               <div class="tl-sec-loading">⏳ 正在同步全场安检投票…</div>
             </div>
-            <button type="button" class="tl-sec-more" onclick="switchMainTab('shows')">在「档案」查看完整安检记录 ↗</button>
+            <button type="button" class="tl-sec-more" onclick="switchMainTab('shows')">在「演出」查看完整安检记录 ↗</button>
           </div>`,
         onOpen: () => {
           if (typeof hydrateSecurityVoteBlocks === 'function') hydrateSecurityVoteBlocks();
@@ -1258,7 +1258,7 @@ function handleHomeTimelineAction(action, idx, btn) {
           openShowFeatureModal({
             title: `🤝 同场观演找搭子${safeVenue ? ` · ${safeVenue}` : ''}`,
             sub: [safeTitle, String(rec.date || '')].filter(Boolean).join(' · '),
-            html: `<div class="feature-text">这场演出的档案还在同步，稍后可在「档案」页对应卡片里发布或查看搭子信息。</div>`
+            html: `<div class="feature-text">这场演出的档案还在同步，稍后可在「演出」页对应卡片里发布或查看搭子信息。</div>`
           });
         }
         return;
