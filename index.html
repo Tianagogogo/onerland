@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261201_1755" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261201_1758" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_1755" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_1758" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_1755" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_1758" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -75,44 +75,106 @@
           </div>
           <span class="tool-home-badge">通用版</span>
         </div>
-        <div class="tool-home-grid">
-          <button type="button" class="tool-home-card" onclick="openTicketWallet()">
-            <span class="tool-home-icon">🎫</span><strong>票夹与纪念票根</strong><small>录票 / 订单截图 OCR / 自由手填任意演出</small>
-          </button>
-          <button type="button" class="tool-home-card" onclick="switchMainTab('footprint')">
-            <span class="tool-home-icon">🗺️</span><strong>观演足迹地图</strong><small>自由添加演出、点亮城市、现场相册墙</small>
-          </button>
-          <button type="button" class="tool-home-card" onclick="toolModeScrollToVenues()">
-            <span class="tool-home-icon">🏟️</span><strong>场馆与出行攻略</strong><small>按城市 / 场馆查交通、比价与视野</small>
-          </button>
-          <button type="button" class="tool-home-card" onclick="openLedBanner()">
-            <span class="tool-home-icon">📱</span><strong>手持弹幕</strong><small>中性配色与文案，随时举牌</small>
-          </button>
-          <button type="button" class="tool-home-card" onclick="openCollectionModal()">
-            <span class="tool-home-icon">🎒</span><strong>账本与观演清单</strong><small>消费记录与随身携带清单</small>
-          </button>
-          <div class="tool-home-card tool-home-card--split">
-            <button type="button" onclick="openAlmanacModal('almanac')">🔮 今日黄历与签运</button>
-            <button type="button" onclick="openAssistantPanel()">🤖 站内小助手</button>
-          </div>
-        </div>
-        <div id="tool-venue-panel" class="tool-venue-panel hidden">
-          <div class="tool-venue-head flex items-start justify-between gap-2">
-            <div>
-              <h3>🏟️ 场馆与出行攻略</h3>
-              <p>只展示城市与场馆，不含任何演出标题与海报；也可以自己输入新场馆。</p>
+
+        <div class="tool-accordion-list">
+          <div class="tool-acc-item chronicle-card rounded-2xl">
+            <button type="button" class="tool-acc-head" aria-expanded="false" onclick="toggleToolAccordion(this)">
+              <span class="tool-acc-title">🎫 票夹与纪念票根</span>
+              <span class="tool-acc-right"><span class="tool-acc-meta">录票 / OCR / 手帐</span><span class="tool-acc-caret">▾</span></span>
+            </button>
+            <div class="tool-acc-body hidden">
+              <p class="tool-acc-desc">支持上传订单截图本机识别填表、自定义封面原图，并生成专属纪念票根或手帐长图。</p>
+              <div class="tool-acc-actions">
+                <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openTicketWallet()">📋 打开我的票夹</button>
+                <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openTicketWallet(); setTimeout(() => typeof switchTicketWalletView === 'function' && switchTicketWalletView('create'), 80);">✨ 制作 / 录一张票</button>
+              </div>
             </div>
-            <button type="button" class="tour-action-btn tour-action-btn--mini shrink-0" onclick="toolModeToggleVenues(false)">✕ 收起</button>
           </div>
-          <div class="tool-venue-search-row">
-            <input id="tool-venue-search" type="search" placeholder="🔍 搜索城市或场馆，如：北京 / 五棵松" oninput="renderToolVenueList(this.value)" />
+
+          <div class="tool-acc-item chronicle-card rounded-2xl">
+            <button type="button" class="tool-acc-head" aria-expanded="false" onclick="toggleToolAccordion(this)">
+              <span class="tool-acc-title">🗺️ 观演足迹地图</span>
+              <span class="tool-acc-right"><span class="tool-acc-meta">点亮城市 / 相册 / 回忆</span><span class="tool-acc-caret">▾</span></span>
+            </button>
+            <div class="tool-acc-body hidden">
+              <p class="tool-acc-desc">自由添加任意演出或音乐节，点亮中国地图城市气泡，保存现场相册墙与回忆录。</p>
+              <div class="tool-acc-actions">
+                <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="switchMainTab('footprint')">🗺️ 进入足迹页</button>
+                <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="switchMainTab('footprint'); setTimeout(() => typeof openQuickAddFootprint === 'function' && openQuickAddFootprint(), 100);">➕ 补录一场足迹</button>
+              </div>
+            </div>
           </div>
-          <div class="tool-venue-custom-row">
-            <input id="tool-venue-city" type="text" placeholder="城市（如 上海）" />
-            <input id="tool-venue-name" type="text" placeholder="场馆名称（如 梅赛德斯奔驰文化中心）" />
-            <button type="button" onclick="addToolVenue()">＋ 添加并查询</button>
+
+          <div class="tool-acc-item chronicle-card rounded-2xl" data-acc-key="venues">
+            <button type="button" class="tool-acc-head" aria-expanded="false" onclick="toggleToolAccordion(this, 'venues')">
+              <span class="tool-acc-title">🏟️ 场馆与出行攻略</span>
+              <span class="tool-acc-right"><span class="tool-acc-meta">交通 / 天气 / 视野 / 安检</span><span class="tool-acc-caret">▾</span></span>
+            </button>
+            <div class="tool-acc-body hidden" id="tool-venue-panel">
+              <p class="tool-acc-desc">仅展示城市与场馆，不含任何演出标题与海报；也可以自己输入新场馆。</p>
+              <div class="tool-venue-search-row">
+                <input id="tool-venue-search" type="search" placeholder="🔍 搜索城市或场馆，如：北京 / 五棵松" oninput="renderToolVenueList(this.value)" />
+              </div>
+              <div class="tool-venue-custom-row">
+                <input id="tool-venue-city" type="text" placeholder="城市（如 上海）" />
+                <input id="tool-venue-name" type="text" placeholder="场馆名称（如 梅赛德斯奔驰文化中心）" />
+                <button type="button" onclick="addToolVenue()">＋ 添加并查询</button>
+              </div>
+              <div id="tool-venue-list" class="tool-venue-list"></div>
+            </div>
           </div>
-          <div id="tool-venue-list" class="tool-venue-list"></div>
+
+          <div class="tool-acc-item chronicle-card rounded-2xl">
+            <button type="button" class="tool-acc-head" aria-expanded="false" onclick="toggleToolAccordion(this)">
+              <span class="tool-acc-title">📱 手持弹幕</span>
+              <span class="tool-acc-right"><span class="tool-acc-meta">横屏灯牌 / 接机举牌</span><span class="tool-acc-caret">▾</span></span>
+            </button>
+            <div class="tool-acc-body hidden">
+              <p class="tool-acc-desc">中性配色与自定义滚动速度、字号，支持接机、现场举牌或临时提醒。</p>
+              <div class="tool-acc-actions">
+                <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openLedBanner()">📱 打开全屏手持弹幕</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tool-acc-item chronicle-card rounded-2xl">
+            <button type="button" class="tool-acc-head" aria-expanded="false" onclick="toggleToolAccordion(this)">
+              <span class="tool-acc-title">🎒 账本与观演清单</span>
+              <span class="tool-acc-right"><span class="tool-acc-meta">记账 / 清单 / 卡册</span><span class="tool-acc-caret">▾</span></span>
+            </button>
+            <div class="tool-acc-body hidden">
+              <p class="tool-acc-desc">记录门票与出行花销、核对出行必带物品，或管理自定义收藏物品（仅存本机）。</p>
+              <div class="tool-acc-actions">
+                <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openCollectionModal()">🎒 打开卡册与账本</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tool-acc-item chronicle-card rounded-2xl">
+            <button type="button" class="tool-acc-head" aria-expanded="false" onclick="toggleToolAccordion(this)">
+              <span class="tool-acc-title">🔮 今日黄历与签运</span>
+              <span class="tool-acc-right"><span class="tool-acc-meta">宜忌 / 抽签</span><span class="tool-acc-caret">▾</span></span>
+            </button>
+            <div class="tool-acc-body hidden">
+              <p class="tool-acc-desc">查看今日出行与抢票宜忌，抽一支今日幸运签。</p>
+              <div class="tool-acc-actions">
+                <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openAlmanacModal('almanac')">🔮 打开黄历与签运</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tool-acc-item chronicle-card rounded-2xl">
+            <button type="button" class="tool-acc-head" aria-expanded="false" onclick="toggleToolAccordion(this)">
+              <span class="tool-acc-title">🤖 站内小助手</span>
+              <span class="tool-acc-right"><span class="tool-acc-meta">功能直达</span><span class="tool-acc-caret">▾</span></span>
+            </button>
+            <div class="tool-acc-body hidden">
+              <p class="tool-acc-desc">快速问答或直达本机各类实用工具入口。</p>
+              <div class="tool-acc-actions">
+                <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openAssistantPanel()">🤖 打开站内小助手</button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
       <div id="home-quick-tools-mobile" class="home-quick-tools-mobile" aria-label="快捷工具">
@@ -1223,37 +1285,37 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script src="./js/config.js?v=20261201_1755"></script>
-  <script src="./js/poster-local.js?v=20261201_1755"></script>
-  <script src="./js/store.js?v=20261201_1755"></script>
-  <script src="./js/weather.js?v=20261201_1755"></script>
-  <script src="./js/home-ui.js?v=20261201_1755"></script>
-  <script src="./js/shows-ui.js?v=20261201_1755"></script>
-  <script src="./js/daily-ui.js?v=20261201_1755"></script>
+  <script src="./js/config.js?v=20261201_1758"></script>
+  <script src="./js/poster-local.js?v=20261201_1758"></script>
+  <script src="./js/store.js?v=20261201_1758"></script>
+  <script src="./js/weather.js?v=20261201_1758"></script>
+  <script src="./js/home-ui.js?v=20261201_1758"></script>
+  <script src="./js/shows-ui.js?v=20261201_1758"></script>
+  <script src="./js/daily-ui.js?v=20261201_1758"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261201_1755"></script>
-  <script src="./js/oracle-ui.js?v=20261201_1755"></script>
-  <script src="./js/woodfish-ui.js?v=20261201_1755"></script>
-  <script src="./js/collection-ui.js?v=20261201_1755"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261201_1755"></script>
-  <script src="./js/parser.js?v=20261201_1755"></script>
-  <script src="./js/china-map-data.js?v=20261201_1755"></script>
-  <script src="./js/footprint-ui.js?v=20261201_1755"></script>
-  <script src="./js/photo-album.js?v=20261201_1755"></script>
-  <script src="./js/ticket-wallet.js?v=20261201_1755"></script>
-  <script src="./js/admin-ui.js?v=20261201_1755"></script>
-  <script src="./js/auth-ui.js?v=20261201_1755"></script>
-  <script src="./js/travel-helper.js?v=20261201_1755"></script>
-  <script src="./js/chant-ui.js?v=20261201_1755"></script>
-  <script src="./js/led-banner.js?v=20261201_1755"></script>
-  <script src="./js/brand-ui.js?v=20261201_1755"></script>
-  <script src="./js/fandom-sync.js?v=20261201_1755"></script>
-  <script src="./js/feedback-ui.js?v=20261201_1755"></script>
-  <script src="./js/postcard-ui.js?v=20261201_1755"></script>
-  <script src="./js/assistant-ui.js?v=20261201_1755"></script>
-  <script src="./js/install-hint.js?v=20261201_1755"></script>
-  <script src="./js/onboarding-ui.js?v=20261201_1755"></script>
-  <script src="./js/tool-mode.js?v=20261201_1755"></script>
+  <script src="./js/almanac-ui.js?v=20261201_1758"></script>
+  <script src="./js/oracle-ui.js?v=20261201_1758"></script>
+  <script src="./js/woodfish-ui.js?v=20261201_1758"></script>
+  <script src="./js/collection-ui.js?v=20261201_1758"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261201_1758"></script>
+  <script src="./js/parser.js?v=20261201_1758"></script>
+  <script src="./js/china-map-data.js?v=20261201_1758"></script>
+  <script src="./js/footprint-ui.js?v=20261201_1758"></script>
+  <script src="./js/photo-album.js?v=20261201_1758"></script>
+  <script src="./js/ticket-wallet.js?v=20261201_1758"></script>
+  <script src="./js/admin-ui.js?v=20261201_1758"></script>
+  <script src="./js/auth-ui.js?v=20261201_1758"></script>
+  <script src="./js/travel-helper.js?v=20261201_1758"></script>
+  <script src="./js/chant-ui.js?v=20261201_1758"></script>
+  <script src="./js/led-banner.js?v=20261201_1758"></script>
+  <script src="./js/brand-ui.js?v=20261201_1758"></script>
+  <script src="./js/fandom-sync.js?v=20261201_1758"></script>
+  <script src="./js/feedback-ui.js?v=20261201_1758"></script>
+  <script src="./js/postcard-ui.js?v=20261201_1758"></script>
+  <script src="./js/assistant-ui.js?v=20261201_1758"></script>
+  <script src="./js/install-hint.js?v=20261201_1758"></script>
+  <script src="./js/onboarding-ui.js?v=20261201_1758"></script>
+  <script src="./js/tool-mode.js?v=20261201_1758"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

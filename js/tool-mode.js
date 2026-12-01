@@ -259,6 +259,20 @@
   window.applyToolMode = applyToolMode;
   window.renderToolVenueList = renderToolVenueList;
   window.addToolVenue = addToolVenue;
+
+  function toggleToolAccordion(btn, key) {
+    const item = btn && btn.closest ? btn.closest('.tool-acc-item') : null;
+    const body = item ? item.querySelector('.tool-acc-body') : null;
+    if (!item || !body) return;
+    const willOpen = body.classList.contains('hidden');
+    body.classList.toggle('hidden', !willOpen);
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    const caret = btn.querySelector('.tool-acc-caret');
+    if (caret) caret.textContent = willOpen ? '▴' : '▾';
+    if (willOpen && key === 'venues') renderToolVenueList();
+  }
+  window.toggleToolAccordion = toggleToolAccordion;
+
   window.toolModeToggleVenues = toolModeToggleVenues;
   window.toolModeScrollToVenues = toolModeScrollToVenues;
   window.toolVenueTravel = toolVenueTravel;

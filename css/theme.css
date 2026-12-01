@@ -19627,3 +19627,69 @@ body.tool-mode #collection-filter-member {
 body.tool-mode .collection-custom-member-field {
   display: flex !important;
 }
+
+/* ================= 🧰 纯工具模式：单行折叠功能条 ================= */
+.tool-accordion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tool-acc-item {
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: linear-gradient(145deg, #ffffff 0%, #f4f7fa 60%, #e9eef5 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 3px 10px rgba(15,23,42,.04);
+  overflow: hidden;
+}
+.tool-acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.tool-acc-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+.tool-acc-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.tool-acc-meta {
+  font-size: 11px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tool-acc-caret {
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+.tool-acc-body {
+  padding: 0 14px 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+.tool-acc-desc {
+  margin: 8px 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #64748b;
+}
+.tool-acc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
