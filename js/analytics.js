@@ -1,0 +1,266 @@
+// ================= 📈 站点访问统计（自建 · 隐私最小化） =================
+// 写入：oner_track_view(path, event, ref, visitor) —— 只记栏目/事件/来源域名/匿名随机 ID/时间
+// 读取：oner_view_stats(days) —— 只返回聚合结果，不返回任何明细
+// 建表脚本：supabase/setup_site_views.sql（在 Supabase SQL Editor 执行一次即可）
+
+(function () {
+  const VISITOR_KEY = 'onerland_visitor_v1';
+  const PANEL_ID = 'analytics-panel';
+  const LABELS = {
+    home: '首页', shows: '演出', chant: '应援', daily: '物料', footprint: '足迹', stats: '数据面板',
+    page_view: '页面浏览',
+    travel_open: '出行比价', checkin_open: '同款打卡', venue_exp_open: '场馆体验',
+    buddy_open: '找搭子', seat_open: '抢票统计', traffic_open: '交通指南',
+    poster_open: '海报大图', ticket_gen: '票夹生成', almanac_open: '今日黄历'
+  };
+
+  function visitorId() {
+    try {
+      let id = localStorage.getItem(VISITOR_KEY);
+      if (!id) {
+        id = 'v_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem(VISITOR_KEY, id);
+      }
+      return id;
+    } catch (e) { return null; }
+  }
+
+  function currentTab() {
+    const active = document.querySelector('#top-tab-home.nav-pill-active, [id^="top-tab-"].nav-pill-active');
+    if (active) return (active.id || '').replace('top-tab-', '');
+    return 'home';
+  }
+
+  function apiBase() {
+    return (typeof SUPABASE_URL === 'string' && SUPABASE_URL) ? SUPABASE_URL : '';
+  }
+
+  async function rpc(name, body) {
+    const base = apiBase();
+    if (!base) throw new Error('no supabase');
+    const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+    try {
+      const res = await fetch(`${base}/rest/v1/rpc/${name}`, {
+        method: 'POST',
+        headers: (typeof SB_HEADERS !== 'undefined') ? SB_HEADERS : { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {}),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (!res.ok) throw new Error(`${name} ${res.status}`);
+      const text = await res.text();
+      return text ? JSON.parse(text) : null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  // 同一会话内同一事件 10 秒只报一次，减少无效请求
+  const lastSent = new Map();
+  function track(event, path) {
+    try {
+      const p = String(path || currentTab()).slice(0, 64);
+      const e = String(event || 'page_view').slice(0, 48);
+      const key = p + '|' + e;
+      const now = Date.now();
+      if (now - (lastSent.get(key) || 0) < 10000) return;
+      lastSent.set(key, now);
+      let ref = '';
+      try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (err) { ref = ''; }
+      rpc('oner_track_view', { p_path: p, p_event: e, p_ref: ref, p_visitor: visitorId() }).catch(() => {});
+    } catch (e) { /* 统计永不影响页面 */ }
+  }
+  window.trackSiteEvent = track;
+
+  // ---------- 埋点：栏目切换 + 卡片快捷入口 ----------
+  function hookTabSwitch() {
+    if (typeof window.switchMainTab !== 'function' || window.switchMainTab.__tracked) return;
+    const original = window.switchMainTab;
+    const wrapped = function (tabId) {
+      const out = original.apply(this, arguments);
+      track('page_view', tabId);
+      return out;
+    };
+    wrapped.__tracked = true;
+    window.switchMainTab = wrapped;
+  }
+
+  const CLICK_MAP = [
+    ['[data-travel-btn]', 'travel_open'],
+    ['[data-checkin-btn]', 'checkin_open'],
+    ['[data-tl-action="travel"]', 'travel_open'],
+    ['[data-tl-action="checkin"]', 'checkin_open'],
+    ['[data-tl-action="traffic"]', 'traffic_open'],
+    ['[data-tour-toggle^="vexp-"]', 'venue_exp_open'],
+    ['[data-tour-toggle^="buddy-"]', 'buddy_open'],
+    ['[data-footer-tab="venue"]', 'venue_exp_open'],
+    ['[data-footer-tab="buddy"]', 'buddy_open'],
+    ['[data-footer-tab="seats"]', 'seat_open'],
+    ['[data-footer-tab="traffic"]', 'traffic_open'],
+    ['[data-poster-history]', 'poster_open'],
+    ['.poster-square-box img', 'poster_open']
+  ];
+
+  document.addEventListener('click', (ev) => {
+    const target = ev.target;
+    if (!target || !target.closest) return;
+    for (const [sel, name] of CLICK_MAP) {
+      const hit = target.closest(sel);
+      if (hit) { track(name); return; }
+    }
+  }, true);
+
+  // ---------- 面板 ----------
+  function fmt(n) { return (Number(n) || 0).toLocaleString('zh-CN'); }
+  function label(key) { return LABELS[key] || key; }
+
+  function barChart(daily) {
+    const rows = Array.isArray(daily) ? daily : [];
+    const max = Math.max(1, ...rows.map(r => Number(r.pv) || 0));
+    return `<div class="an-chart">${rows.map(r => {
+      const h = Math.max(3, Math.round((Number(r.pv) || 0) / max * 100));
+      const d = String(r.day || '').slice(5);
+      return `<div class="an-bar-wrap" title="${r.day} · PV ${r.pv} · UV ${r.uv}">
+        <span class="an-bar-value">${r.pv}</span>
+        <div class="an-bar" style="height:${h}%"></div>
+        <span class="an-bar-day">${d}</span>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  function rankList(list, keyName, withUv) {
+    const rows = Array.isArray(list) ? list : [];
+    if (!rows.length) return '<p class="an-empty">暂无数据</p>';
+    const max = Math.max(1, ...rows.map(r => Number(r.pv) || 0));
+    return `<ul class="an-rank">${rows.map((r, i) => {
+      const w = Math.max(4, Math.round((Number(r.pv) || 0) / max * 100));
+      return `<li>
+        <span class="an-rank-no">${i + 1}</span>
+        <span class="an-rank-label" title="${r.key}">${label(r.key)}</span>
+        <span class="an-rank-track"><i style="width:${w}%"></i></span>
+        <span class="an-rank-num">${fmt(r.pv)}${withUv && r.uv != null ? ` <em>/${fmt(r.uv)}人</em>` : ''}</span>
+      </li>`;
+    }).join('')}</ul>`;
+  }
+
+  function ensurePanel() {
+    let el = document.getElementById(PANEL_ID);
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = PANEL_ID;
+    el.className = 'fixed inset-0 z-[70] hidden bg-slate-900/40 backdrop-blur-sm p-3 sm:p-6 flex items-start sm:items-center justify-center';
+    el.onclick = (ev) => { if (ev.target === el) closeAnalyticsPanel(); };
+    el.innerHTML = `<div class="chronicle-card bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="an-head">
+        <div>
+          <h3>📈 访问统计</h3>
+          <p>只看聚合数据：栏目/功能点击、来源域名。不记录 IP 与个人信息。</p>
+        </div>
+        <div class="an-head-actions">
+          <button type="button" class="tour-action-btn" data-an-range="7" onclick="loadAnalytics(7)">近 7 天</button>
+          <button type="button" class="tour-action-btn" data-an-range="30" onclick="loadAnalytics(30)">近 30 天</button>
+          <button type="button" class="an-close" onclick="closeAnalyticsPanel()" aria-label="关闭">×</button>
+        </div>
+      </div>
+      <div id="an-body" class="an-body"><p class="an-empty">加载中…</p></div>
+    </div>`;
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function kpiCard(title, pv, uv) {
+    return `<div class="an-kpi">
+      <span class="an-kpi-title">${title}</span>
+      <strong class="an-kpi-num">${fmt(pv)}</strong>
+      <span class="an-kpi-sub">独立访客 ${fmt(uv)}</span>
+    </div>`;
+  }
+
+  function render(data) {
+    const body = document.getElementById('an-body');
+    if (!body) return;
+    if (!data) {
+      body.innerHTML = '<p class="an-empty">还没有统计数据，先从下方入口逛两下试试～</p>';
+      return;
+    }
+    body.innerHTML = `
+      <div class="an-kpi-grid">
+        ${kpiCard('今日', data.today_pv, data.today_uv)}
+        ${kpiCard(`近 ${data.days} 天`, data.range_pv, data.range_uv)}
+        ${kpiCard('累计', data.total_pv, data.total_uv)}
+      </div>
+      <section class="an-block">
+        <h4>每日访问趋势</h4>
+        ${barChart(data.daily)}
+      </section>
+      <div class="an-two-col">
+        <section class="an-block">
+          <h4>热门栏目</h4>
+          ${rankList(data.top_pages, 'path', true)}
+        </section>
+        <section class="an-block">
+          <h4>功能点击</h4>
+          ${rankList(data.top_events, 'event', false)}
+        </section>
+      </div>
+      <section class="an-block">
+        <h4>访问来源</h4>
+        ${rankList(data.top_refs, 'ref', false)}
+      </section>`;
+  }
+
+  window.loadAnalytics = async function (days) {
+    const body = document.getElementById('an-body');
+    if (body) body.innerHTML = '<p class="an-empty">加载中…</p>';
+    document.querySelectorAll('[data-an-range]').forEach(b => {
+      b.classList.toggle('is-active', Number(b.dataset.anRange) === Number(days || 7));
+    });
+    try {
+      const data = await rpc('oner_view_stats', { p_days: Number(days) || 7 });
+      render(data);
+    } catch (e) {
+      if (body) body.innerHTML = `<p class="an-empty an-error">统计表还没建好。<br>请在 Supabase → SQL Editor 执行 <code>supabase/setup_site_views.sql</code>，然后刷新本页。</p>`;
+    }
+  };
+
+  window.openAnalyticsPanel = function (days) {
+    const el = ensurePanel();
+    el.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    loadAnalytics(days || 7);
+  };
+
+  window.closeAnalyticsPanel = function () {
+    const el = document.getElementById(PANEL_ID);
+    if (el) el.classList.add('hidden');
+    document.body.style.overflow = '';
+  };
+
+  // ---------- 入口按钮 ----------
+  function mountEntry() {
+    const actions = document.querySelector('.header-actions');
+    if (!actions || document.getElementById('analytics-entry-btn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'analytics-entry-btn';
+    btn.className = 'tour-action-btn header-unified-btn';
+    btn.title = '查看本站访问量';
+    btn.textContent = '📈 数据';
+    btn.onclick = () => window.openAnalyticsPanel(7);
+    actions.appendChild(btn);
+  }
+
+  function boot() {
+    hookTabSwitch();
+    mountEntry();
+    track('page_view', currentTab());
+    if (location.hash === '#stats') window.openAnalyticsPanel(7);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+  window.addEventListener('load', () => { hookTabSwitch(); mountEntry(); });
+})();

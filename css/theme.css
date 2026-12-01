@@ -19784,3 +19784,70 @@ body.tool-mode .collection-custom-member-field {
   opacity: 0.9;
   border: 1px solid rgba(148, 163, 184, 0.35);
 }
+
+/* ================= 📈 访问统计面板：冷银灰玻璃 + 平薄胶囊 ================= */
+.an-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
+  background: linear-gradient(180deg, #ffffff 0%, #f7f9fc 100%);
+}
+.an-head h3 { font-size: 15px; font-weight: 800; color: #0f172a; letter-spacing: -0.01em; }
+.an-head p { margin-top: 3px; font-size: 11px; line-height: 1.5; color: #64748b; }
+.an-head-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.an-head-actions .tour-action-btn { height: 26px; min-height: 26px; padding: 0 10px; font-size: 11px; }
+.an-head-actions .tour-action-btn.is-active {
+  border-color: rgba(15, 23, 42, 0.35) !important;
+  background: #0f172a !important; color: #fff !important;
+}
+.an-close {
+  width: 28px; height: 28px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.45);
+  background: #fff; color: #475569; font-size: 17px; line-height: 1; cursor: pointer;
+}
+.an-body { flex: 1 1 auto; overflow-y: auto; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.an-kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.an-kpi {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 10px 12px; border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: linear-gradient(145deg, #ffffff 0%, #f4f7fb 60%, #eaeff6 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+.an-kpi-title { font-size: 11px; font-weight: 700; color: #64748b; }
+.an-kpi-num { font-size: 22px; font-weight: 800; color: #0f172a; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.an-kpi-sub { font-size: 10px; color: #94a3b8; }
+.an-block h4 { font-size: 12px; font-weight: 800; color: #334155; margin-bottom: 8px; }
+.an-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.an-chart { display: flex; align-items: flex-end; gap: 4px; height: 118px; padding: 6px 4px 0; }
+.an-bar-wrap { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+.an-bar-value { font-size: 9px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.an-bar {
+  width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, #64748b 0%, #cbd5e1 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  min-height: 3px;
+}
+.an-bar-day { font-size: 9px; color: #94a3b8; }
+.an-rank { display: flex; flex-direction: column; gap: 6px; }
+.an-rank li { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #475569; }
+.an-rank-no { width: 15px; flex-shrink: 0; text-align: center; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.an-rank-label { max-width: 90px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #0f172a; font-weight: 600; }
+.an-rank-track { flex: 1 1 auto; height: 6px; border-radius: 999px; background: rgba(226, 232, 240, 0.9); overflow: hidden; }
+.an-rank-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #94a3b8 0%, #cbd5e1 100%); }
+.an-rank-num { flex-shrink: 0; font-variant-numeric: tabular-nums; color: #334155; }
+.an-rank-num em { font-style: normal; color: #94a3b8; }
+.an-empty { font-size: 12px; color: #94a3b8; text-align: center; padding: 18px 6px; line-height: 1.7; }
+.an-error code { background: #f1f5f9; border-radius: 4px; padding: 1px 4px; font-size: 11px; color: #334155; }
+@media (max-width: 640px) {
+  .an-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .an-kpi { padding: 8px 9px; }
+  .an-kpi-num { font-size: 18px; }
+  .an-two-col { grid-template-columns: 1fr; }
+  .an-chart { height: 96px; }
+}
+
+/* 📈 数据入口：只在 ≥1280px 的宽屏头部显示，窄屏走 #stats 直达，避免挤动导航 */
+#analytics-entry-btn { display: inline-flex !important; }
+@media (max-width: 1279.98px) {
+  #analytics-entry-btn { display: none !important; }
+}
