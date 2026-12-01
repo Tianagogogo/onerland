@@ -8,6 +8,9 @@ window.POSTER_LOCAL_MAP = {
   "137": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2024-05-02/1796092543489-mqwlk1.jpg",
   // 恶浪狂欢季杭州站（记录 120）原记录无海报，绑定同系列天津站主海报
   "120": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2020-10-06/1796049101054-az31w1.jpg",
+  // 「极尽声色」北京站 12-05 / 12-06：记录重建后曾丢失海报路径，固定回官方存储图
+  "132": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-12-05/1796056627428-bfsydz.jpg",
+  "133": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-12-06/1796056630671-ugmz6i.jpg",
   "32": "assets/posters/32.jpg",
   "33": "assets/posters/33.jpg",
   "35": "assets/posters/35.jpg",

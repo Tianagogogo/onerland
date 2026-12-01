@@ -19162,3 +19162,89 @@ footer.site-footer {
     font-size: 10.5px !important;
   }
 }
+
+/* ================= 🛠️ 访客隐藏「管理演出」：覆盖 admin-toolbar-pill 的强制显示 ================= */
+.shows-admin-toolbar .view-admin-shortcut-btn:not(.is-unlocked) {
+  display: none !important;
+}
+.shows-admin-toolbar .view-admin-shortcut-btn.is-unlocked {
+  display: inline-flex !important;
+}
+
+/* ================= 🔭 视野 live / 💺 座位图：内容自适应，不再被父级网格压成小椭圆 ================= */
+.card-venue-actions--desktop,
+.card-venue-actions--mobile,
+.archive-full-venue-bar .card-venue-actions--desktop,
+.archive-full-venue-bar .card-venue-actions--mobile {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+.card-venue-quick-pair,
+.archive-full-venue-bar .card-venue-quick-pair,
+.archive-card-full-row .card-venue-quick-pair,
+.archive-mobile-full .card-venue-quick-pair {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+.card-venue-quick-pair .tour-action-btn,
+.card-venue-actions--desktop .tour-action-btn,
+.card-venue-actions--mobile .tour-action-btn,
+.archive-full-venue-bar .card-venue-quick-pair .tour-action-btn {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: max-content !important;
+  max-width: 100% !important;
+  padding: 0 11px !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+  border-radius: 999px !important;
+}
+@media (max-width: 400px) {
+  .card-venue-quick-pair,
+  .archive-full-venue-bar .card-venue-quick-pair {
+    gap: 6px !important;
+  }
+  .card-venue-quick-pair .tour-action-btn,
+  .archive-full-venue-bar .card-venue-quick-pair .tour-action-btn {
+    padding: 0 9px !important;
+    font-size: 10.5px !important;
+  }
+}
+
+/* ================= 🏛️ 往期卡片操作按钮：统一为近期同款平薄全圆角胶囊 ================= */
+.archive-actions-row .tour-action-btn,
+.archive-card .archive-actions-row .tour-action-btn,
+.archive-actions-row.is-four-actions > .tour-action-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 27px !important;
+  min-height: 27px !important;
+  max-height: 27px !important;
+  padding: 0 9px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  background: #ffffff !important;
+  background-image: none !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.055) !important;
+  color: #475569 !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  text-shadow: none !important;
+}
+.archive-actions-row .tour-action-btn:hover,
+.archive-card .archive-actions-row .tour-action-btn:hover {
+  background: #f8fafc !important;
+  background-image: none !important;
+  border-color: rgba(148, 163, 184, 0.5) !important;
+  transform: none !important;
+}

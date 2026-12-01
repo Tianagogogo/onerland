@@ -1769,6 +1769,32 @@ function repairStoredTourTitleCache() {
   } catch (e) { /* 缓存配额 / 解析异常不影响页面 */ }
   return changedRows;
 }
+
+// ================= 已知场次紧急数据修复：北京「极尽声色」12-05 / 12-06 =================
+// 线上历史行曾出现 title/city 被写成完整巡演名、槽位为空、场馆与票价缺失等问题。
+// 这里只针对该巡演的北京两场做幂等补全，不触碰其它演出，避免误改真实数据。
+const JIJIN_BEIJING_SHOW_DATES = {
+  '2026-12-05': 'https://xtgkepaqikpvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-12-05/1796056627428-bfsydz.jpg',
+  '2026-12-06': 'https://xtgkepaqikpvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-12-06/1796056630671-ugmz6i.jpg'
+};
+const JIJIN_BEIJING_VENUE = '华熙生物·润百颜ECM中心';
+const JIJIN_BEIJING_PRICES = '380/580/780/980/1180/1380';
+function repairKnownJijinBeijingShow(item) {
+  if (!item) return item;
+  const date = String(item.showDate || item.show_date || item.date || '').slice(0, 10);
+  if (!JIJIN_BEIJING_SHOW_DATES[date]) return item;
+  const probe = `${item.title || ''} ${item.theme || ''} ${item.city || ''}`;
+  if (!/极尽声色|极致声色|极至声色|极尽生色/.test(probe)) return item;
+  item.title = '「极尽声色」巡回演唱会·北京站';
+  item.city = '北京';
+  item.venue = JIJIN_BEIJING_VENUE;
+  if (!String(item.prices || '').trim()) item.prices = JIJIN_BEIJING_PRICES;
+  const poster = String(item.posterUrl || item.poster_url || '').trim();
+  if (!poster) item.posterUrl = JIJIN_BEIJING_SHOW_DATES[date];
+  return item;
+}
+window.repairKnownJijinBeijingShow = repairKnownJijinBeijingShow;
+
 window.normalizeShowRowPlatformText = normalizeShowRowPlatformText;
 window.repairStoredTourTitleCache = repairStoredTourTitleCache;
 
@@ -1944,6 +1970,9 @@ function buildTourStateFromRows(list) {
       }
     }
   // 日期优先兜底：再扫一遍，未来/当天场次上的 ended / past / 已结束 标记一律重置
+  // 已知北京站两场：恢复被写成完整巡演名的城市、场馆、票价与海报（幂等）
+  tickets.forEach(repairKnownJijinBeijingShow);
+  archives.forEach(repairKnownJijinBeijingShow);
   normalizeUpcomingShowStatusRows(tickets);
   normalizeUpcomingShowStatusRows(archives);
   return {
