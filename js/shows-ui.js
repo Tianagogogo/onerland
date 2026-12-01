@@ -3868,10 +3868,17 @@ function renderArchiveTimelineBody(box) {
     const date = String(item.showDate || '').slice(0, 10);
     const venue = String(item.venue || '').replace(/['"<>]/g, '');
     const cid = String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;');
+    const rawPoster = item.posterUrl || item.poster_url || item.poster || '';
+    const thumbSrc = typeof posterSrcFor === 'function' ? posterSrcFor(item, rawPoster) : rawPoster;
+    const hdSrc = typeof posterHdSrcFor === 'function' ? posterHdSrcFor(item, rawPoster) : thumbSrc;
+    const posterHtml = thumbSrc
+      ? `<img src="${attrEsc(thumbSrc)}" alt="${attrEsc(title)}" referrerpolicy="no-referrer" loading="lazy" class="cancelled-compact-thumb" onclick="event.stopPropagation(); if(typeof openLightbox==='function') openLightbox('${attrEsc(hdSrc || thumbSrc)}', '${attrEsc(title)}')" onerror="this.style.display='none'" />`
+      : '';
     const editBtn = canEditContent()
       ? `<button type="button" data-edit-show="${cid}" data-edit-kind="archive" data-edit-title="${title.replace(/"/g, '&quot;')}" data-edit-date="${date}" class="plan-chip footprint-chip tour-top-badge card-edit-pill">✏️ 编辑</button>`
       : '';
     return `<div class="cancelled-compact-row">
+      ${posterHtml}
       <div class="cancelled-compact-main">
         <span class="tour-status-badge is-cancelled">🚫 已取消</span>
         <strong class="cancelled-compact-title">${title}</strong>

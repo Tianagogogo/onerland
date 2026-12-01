@@ -19765,3 +19765,16 @@ body.tool-mode .collection-custom-member-field {
 .cancelled-compact-actions {
   flex-shrink: 0;
 }
+
+.cancelled-compact-thumb {
+  width: 36px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  filter: grayscale(25%);
+  opacity: 0.9;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
