@@ -6,11 +6,11 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261201_1415" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261201_1405" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_1415" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_1405" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_1415" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261201_1405" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -68,12 +68,11 @@
             <button type="button" class="almanac-entry-pill" onclick="openAlmanacModal('almanac')">🔮 今日黄历与签运</button>
             <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()">🎒 卡册与账本</button>
             <select class="admin-toolbar-pill admin-batch-only select-clean admin-batch-category-select hidden" aria-label="目标分类" title="批量移动到的分类">
-              <option value="tour">🎤 巡演</option>
+              <option value="tour">🎤 演唱会</option>
               <option value="festival">🎪 音乐节</option>
               <option value="anniversary">🎂 周年派对</option>
               <option value="fanmeeting">🤝 见面会</option>
-              <option value="concert">🎶 演唱会</option>
-              <option value="other">✨ 其他演出</option>
+              <option value="other">✨ 晚会/歌会/其他</option>
             </select>
             <button type="button" class="admin-toolbar-pill admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
             <button type="button" class="admin-toolbar-pill admin-batch-select-all admin-batch-only tour-action-btn tour-action-btn--mini hidden" aria-pressed="false" onclick="toggleSelectAllAdminBatch()">全选当前列表</button>
@@ -108,12 +107,11 @@
         <div class="shows-admin-toolbar flex items-center gap-1.5 flex-wrap">
           <button type="button" class="admin-toolbar-pill view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')">🛠️ 管理演出</button>
           <select class="admin-toolbar-pill admin-batch-only select-clean admin-batch-category-select hidden" aria-label="目标分类" title="批量移动到的分类">
-            <option value="tour">🎤 巡演</option>
+            <option value="tour">🎤 演唱会</option>
             <option value="festival">🎪 音乐节</option>
             <option value="anniversary">🎂 周年派对</option>
             <option value="fanmeeting">🤝 见面会</option>
-            <option value="concert">🎶 演唱会</option>
-            <option value="other">✨ 其他演出</option>
+            <option value="other">✨ 晚会/歌会/其他</option>
           </select>
           <button type="button" class="admin-toolbar-pill admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
           <button type="button" class="admin-toolbar-pill admin-batch-select-all admin-batch-only tour-action-btn tour-action-btn--mini hidden" aria-pressed="false" onclick="toggleSelectAllAdminBatch()">全选当前列表</button>
@@ -853,12 +851,11 @@
             <div class="col-span-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50/80">
               <span class="text-[11px] font-semibold text-slate-600 shrink-0">🏷️ 演出分类</span>
               <select id="adm-category" class="select-clean flex-1 min-w-0" title="演出分类" data-adm-sec="base">
-                <option value="tour">🎤 巡演</option>
+                <option value="tour">🎤 演唱会</option>
                 <option value="festival">🎪 音乐节</option>
                 <option value="anniversary">🎂 周年派对</option>
                 <option value="fanmeeting">🤝 见面会</option>
-                <option value="concert">🎶 演唱会</option>
-                <option value="other">✨ 其他演出</option>
+                <option value="other">✨ 晚会/歌会/其他</option>
               </select>
             </div>
             <input id="adm-title" type="text" placeholder="站次标题 / 演出名称" oninput="handleAdminTitleTyping(this)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
@@ -1164,36 +1161,36 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script src="./js/config.js?v=20261201_1415"></script>
-  <script src="./js/poster-local.js?v=20261201_1415"></script>
-  <script src="./js/store.js?v=20261201_1415"></script>
-  <script src="./js/weather.js?v=20261201_1415"></script>
-  <script src="./js/home-ui.js?v=20261201_1415"></script>
-  <script src="./js/shows-ui.js?v=20261201_1415"></script>
-  <script src="./js/daily-ui.js?v=20261201_1415"></script>
+  <script src="./js/config.js?v=20261201_1405"></script>
+  <script src="./js/poster-local.js?v=20261201_1405"></script>
+  <script src="./js/store.js?v=20261201_1405"></script>
+  <script src="./js/weather.js?v=20261201_1405"></script>
+  <script src="./js/home-ui.js?v=20261201_1405"></script>
+  <script src="./js/shows-ui.js?v=20261201_1405"></script>
+  <script src="./js/daily-ui.js?v=20261201_1405"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261201_1415"></script>
-  <script src="./js/oracle-ui.js?v=20261201_1415"></script>
-  <script src="./js/woodfish-ui.js?v=20261201_1415"></script>
-  <script src="./js/collection-ui.js?v=20261201_1415"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261201_1415"></script>
-  <script src="./js/parser.js?v=20261201_1415"></script>
-  <script src="./js/china-map-data.js?v=20261201_1415"></script>
-  <script src="./js/footprint-ui.js?v=20261201_1415"></script>
-  <script src="./js/photo-album.js?v=20261201_1415"></script>
-  <script src="./js/ticket-wallet.js?v=20261201_1415"></script>
-  <script src="./js/admin-ui.js?v=20261201_1415"></script>
-  <script src="./js/auth-ui.js?v=20261201_1415"></script>
-  <script src="./js/travel-helper.js?v=20261201_1415"></script>
-  <script src="./js/chant-ui.js?v=20261201_1415"></script>
-  <script src="./js/led-banner.js?v=20261201_1415"></script>
-  <script src="./js/brand-ui.js?v=20261201_1415"></script>
-  <script src="./js/fandom-sync.js?v=20261201_1415"></script>
-  <script src="./js/feedback-ui.js?v=20261201_1415"></script>
-  <script src="./js/postcard-ui.js?v=20261201_1415"></script>
-  <script src="./js/assistant-ui.js?v=20261201_1415"></script>
-  <script src="./js/install-hint.js?v=20261201_1415"></script>
-  <script src="./js/onboarding-ui.js?v=20261201_1415"></script>
+  <script src="./js/almanac-ui.js?v=20261201_1405"></script>
+  <script src="./js/oracle-ui.js?v=20261201_1405"></script>
+  <script src="./js/woodfish-ui.js?v=20261201_1405"></script>
+  <script src="./js/collection-ui.js?v=20261201_1405"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261201_1405"></script>
+  <script src="./js/parser.js?v=20261201_1405"></script>
+  <script src="./js/china-map-data.js?v=20261201_1405"></script>
+  <script src="./js/footprint-ui.js?v=20261201_1405"></script>
+  <script src="./js/photo-album.js?v=20261201_1405"></script>
+  <script src="./js/ticket-wallet.js?v=20261201_1405"></script>
+  <script src="./js/admin-ui.js?v=20261201_1405"></script>
+  <script src="./js/auth-ui.js?v=20261201_1405"></script>
+  <script src="./js/travel-helper.js?v=20261201_1405"></script>
+  <script src="./js/chant-ui.js?v=20261201_1405"></script>
+  <script src="./js/led-banner.js?v=20261201_1405"></script>
+  <script src="./js/brand-ui.js?v=20261201_1405"></script>
+  <script src="./js/fandom-sync.js?v=20261201_1405"></script>
+  <script src="./js/feedback-ui.js?v=20261201_1405"></script>
+  <script src="./js/postcard-ui.js?v=20261201_1405"></script>
+  <script src="./js/assistant-ui.js?v=20261201_1405"></script>
+  <script src="./js/install-hint.js?v=20261201_1405"></script>
+  <script src="./js/onboarding-ui.js?v=20261201_1405"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 刷新一次后清除标记，保证后续版本更新仍能自动刷新（10 秒后再放开，避免刷新循环）

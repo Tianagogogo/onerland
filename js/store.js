@@ -1564,25 +1564,24 @@ function resolveRowLifecycleStatus(row, meta) {
   return normalizeShowLifecycleStatus(meta && meta.status);
 }
 
-// ================= 演出分类归一：巡演 / 音乐节 / 周年派对 / 见面会 / 演唱会 / 其他 =================
-// 「全部」筛选必须覆盖所有分类，绝不能把周年派对、见面会、演唱会等非巡演场次吞掉。
+// ================= 演出分类归一：演唱会 / 音乐节 / 周年派对 / 见面会 / 晚会歌会其他 =================
+// 历史 tour / concert 统一使用 tour 键，避免迁移数据或丢失场次。
 const SHOW_CATEGORY_META = {
-  tour: { key: 'tour', label: '巡演', icon: '🎤' },
+  tour: { key: 'tour', label: '演唱会', icon: '🎤' },
   festival: { key: 'festival', label: '音乐节', icon: '🎪' },
   anniversary: { key: 'anniversary', label: '周年派对', icon: '🎂' },
   fanmeeting: { key: 'fanmeeting', label: '见面会', icon: '🤝' },
-  concert: { key: 'concert', label: '演唱会', icon: '🎶' },
-  other: { key: 'other', label: '其他演出', icon: '✨' }
+  other: { key: 'other', label: '晚会/歌会/其他', icon: '✨' }
 };
-const SHOW_CATEGORY_ORDER = ['tour', 'festival', 'anniversary', 'fanmeeting', 'concert', 'other'];
+const SHOW_CATEGORY_ORDER = ['tour', 'festival', 'anniversary', 'fanmeeting', 'other'];
 const SHOW_CATEGORY_ALIASES = {
   tour: 'tour', '巡演': 'tour', '巡回': 'tour', '巡回演唱会': 'tour', tour_show: 'tour',
+  concert: 'tour', '演唱会': 'tour',
   festival: 'festival', '音乐节': 'festival', '嘉年华': 'festival', carnival: 'festival',
   anniversary: 'anniversary', '周年': 'anniversary', '周年派对': 'anniversary', '周年庆': 'anniversary',
   '派对': 'anniversary', '生日会': 'anniversary', party: 'anniversary', birthday: 'anniversary',
   fanmeeting: 'fanmeeting', fan_meeting: 'fanmeeting', fansign: 'fanmeeting', '见面会': 'fanmeeting', '签售会': 'fanmeeting',
-  concert: 'concert', '演唱会': 'concert',
-  other: 'other', '其他': 'other', '其他演出': 'other'
+  other: 'other', '其他': 'other', '其他演出': 'other', '晚会/歌会/其他': 'other', '晚会': 'other', '歌会': 'other', gala: 'other'
 };
 
 // 仅按文案推断分类：识别不到返回 ''（交给调用方决定默认值）
@@ -1595,6 +1594,7 @@ function detectShowCategoryFromText(text) {
   // 「极尽声色」是 ONER 巡演专题，历史上被写进过各种字段，统一归为巡演
   if (/极尽声色/.test(probe)) return 'tour';
   if (/周年|anniversary/i.test(probe)) return 'anniversary';
+  if (/晚会|歌会|gala/i.test(probe)) return 'other';
   if (/巡演|巡回|演唱会|concert|tour|派对|party|狂欢|chill/i.test(probe)) return 'tour';
   if (/见面会|签售|fan\s*meeting|fansign/i.test(probe)) return 'fanmeeting';
   return '';
@@ -1604,6 +1604,7 @@ function detectShowCategoryFromText(text) {
 function normalizeShowCategory(raw, fallbackText) {
   const text = String(raw == null ? '' : raw).trim();
   const key = SHOW_CATEGORY_ALIASES[text] || SHOW_CATEGORY_ALIASES[text.toLowerCase()] || '';
+  if (/^(?:concert|演唱会)$/i.test(text)) return 'tour';
   const detected = detectShowCategoryFromText(fallbackText);
   const label = String(fallbackText == null ? '' : fallbackText);
   if (!key) return detected || 'tour';

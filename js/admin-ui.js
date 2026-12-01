@@ -1589,7 +1589,7 @@ async function reconcileAnniversaryCategoryMisclassifications(force) {
     }
     if (fixed) {
       if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
-      if (typeof showToast === 'function') showToast(`🔧 已把 ${fixed} 场派对误判场次纠正回「巡演」`);
+      if (typeof showToast === 'function') showToast(`🔧 已把 ${fixed} 场派对误判场次纠正回「演唱会」`);
     }
   } finally {
     anniversaryCategoryReconciling = false;

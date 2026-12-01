@@ -88,7 +88,7 @@ async function recognizePosterShows(posterUrl, onStatus) {
   const status = typeof onStatus === 'function' ? onStatus : () => {};
   const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
   const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
-  const promptText = '识别海报或排期表中的演出场次，仅返回JSON数组：[{"artist":"","theme":"","city_or_title":"","date":"YYYY-MM-DD","venue":"","category":"tour|festival|anniversary|fanmeeting|concert|other"}]；音乐节/Festival/嘉年华填 festival，周年/派对填 anniversary，见面会/签售填 fanmeeting，演唱会填 concert，其余巡演填 tour';
+  const promptText = '识别海报或排期表中的演出场次，仅返回JSON数组：[{"artist":"","theme":"","city_or_title":"","date":"YYYY-MM-DD","venue":"","category":"tour|festival|anniversary|fanmeeting|other"}]；音乐节/Festival/嘉年华填 festival，周年/派对填 anniversary，见面会/签售填 fanmeeting，晚会/歌会/其他填 other，演唱会/巡演及其余场次填 tour';
   let shows = [];
   let aiSucceeded = false;
   let aiError = null;
@@ -436,13 +436,12 @@ function renderOCRBatchRows(force) {
               </select>
               <select onchange="ocrBatchDrafts[${i}].category = this.value" class="select-clean w-full text-[10.5px]">
                 ${[
-                  ['tour', '🎤 巡演'],
+                  ['tour', '🎤 演唱会'],
                   ['festival', '🎪 音乐节'],
                   ['anniversary', '🎂 周年派对'],
                   ['fanmeeting', '🤝 见面会'],
-                  ['concert', '🎶 演唱会'],
-                  ['other', '✨ 其他演出']
-                ].map(([key, label]) => `<option value="${key}" ${(item.category || 'tour') === key ? 'selected' : ''}>${label}</option>`).join('')}
+                  ['other', '✨ 晚会/歌会/其他']
+                ].map(([key, label]) => `<option value="${key}" ${(item.category === 'concert' ? 'tour' : (item.category || 'tour')) === key ? 'selected' : ''}>${label}</option>`).join('')}
               </select>
             </div>
             <div class="text-[9.5px] ${item.incomplete ? 'text-slate-400' : (item.error ? 'text-rose-600' : 'text-slate-400')} truncate">
