@@ -125,7 +125,7 @@ function compactOfflineTourRow(row) {
   }
   if (!meta || typeof meta !== 'object') meta = {};
   const kept = {};
-  ['venue', 'transport', 'exit_guide', 'exitGuide', 'subType', 'category', 'status', 'prices', 'seatUrl', 'slot', 'merchBooth', 'reschedule_note', 'theme'].forEach(key => {
+  ['venue', 'transport', 'exit_guide', 'exitGuide', 'subType', 'category', 'status', 'prices', 'seatUrl', 'slot', 'merchBooth', 'reschedule_note', 'theme', 'rounds', 'endDate', 'end_date', 'date', 'posterPosition', 'posterScale', 'original_poster_url', 'originalPosterUrl', 'rescheduleNote', 'scheduleImgs', 'viewImgs', 'setlist'].forEach(key => {
     if (meta[key] != null && meta[key] !== '') kept[key] = meta[key];
   });
   if (meta.posterUrl && /^https?:\/\//i.test(String(meta.posterUrl))) kept.posterUrl = meta.posterUrl;
@@ -1812,7 +1812,10 @@ function buildTourStateFromRows(list) {
         const showDateRaw = parts[3] || '';
 
         let meta = {};
-        const platformText = rawPlat.startsWith('META:') ? rawPlat.slice(5) : rawPlat;
+        // 分类由 title 决定；历史近期记录也可能误带 ARCHIVE: 元数据前缀，两种前缀都必须兼容。
+        const platformText = rawPlat.startsWith('META:')
+          ? rawPlat.slice(5)
+          : (rawPlat.startsWith('ARCHIVE:') ? rawPlat.slice(8) : rawPlat);
         try { meta = JSON.parse(platformText); } catch (e) { meta = {}; }
 
         // 日期规范化：date 只留 YYYY-MM-DD，连开结束日放 endDate
@@ -1902,6 +1905,36 @@ async function fetchTicketRowsLite() {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const rows = await res.json();
   return Array.isArray(rows) ? rows : [];
+}
+
+// 轻量列表不含 platform；先按近期场次补取重字段，避免整表内联图片阻塞近期卡片。
+async function fetchTicketRowsByIds(ids) {
+  const wanted = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id == null ? '' : id).trim()).filter(id => /^\d+$/.test(id)))];
+  if (!wanted.length) return [];
+  const url = `${SUPABASE_URL}/rest/v1/tickets?select=*&id=in.(${wanted.join(',')})`;
+  const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : [];
+}
+
+// 轻量行的标题、日期、状态保持最新，只从可信快照继承 platform 中的海报与票务详情。
+function mergeTourSnapshotPlatforms(rows, snapshotRows) {
+  const snapshots = new Map((Array.isArray(snapshotRows) ? snapshotRows : [])
+    .filter(row => row && row.id != null && row.platform)
+    .map(row => [String(row.id), row.platform]));
+  if (!snapshots.size) return Array.isArray(rows) ? rows : [];
+  return (Array.isArray(rows) ? rows : []).map(row => {
+    const platform = snapshots.get(String(row && row.id));
+    return platform ? { ...row, platform } : row;
+  });
+}
+
+function mergeTourRowsById(rows, richRows) {
+  const richById = new Map((Array.isArray(richRows) ? richRows : [])
+    .filter(row => row && row.id != null)
+    .map(row => [String(row.id), row]));
+  return (Array.isArray(rows) ? rows : []).map(row => richById.get(String(row && row.id)) || row);
 }
 
 async function fetchTicketRows() {
@@ -2933,7 +2966,8 @@ async function loadTourData(force) {
   let liteOk = false;
   const cachedLite = publicDataCacheRead('tour:lite');
   if (Array.isArray(cachedLite) && cachedLite.length) {
-    const cachedState = buildTourStateFromRows(cachedLite);
+    const cachedRichRows = publicDataCacheReadStale('tour:full') || readOfflineTourSnapshot();
+    const cachedState = buildTourStateFromRows(mergeTourSnapshotPlatforms(cachedLite, cachedRichRows));
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(cachedState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(cachedState.archives, true));
     liteOk = true;
@@ -2980,13 +3014,34 @@ async function loadTourData(force) {
     const liteRows = await fetchTicketRowsLite();
     if (liteRows.length) publicDataCacheWrite('tour:lite', liteRows);
     try { localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(liteRows)); } catch (e) { /* 配额满忽略 */ }
-    const liteState = buildTourStateFromRows(liteRows);
+    // 新轻量结果不能覆盖本机已有的海报 / 票价 / 座位图 / 开票轮次，等待完整数据期间也保留详情。
+    const cachedRichRows = publicDataCacheReadStale('tour:full') || readOfflineTourSnapshot();
+    const liteState = buildTourStateFromRows(mergeTourSnapshotPlatforms(liteRows, cachedRichRows));
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(liteState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(liteState.archives, true));
     AppState.showLoadError = '';
     AppState.lastTourSyncAt = Date.now();
     liteOk = true;
     renderLoadedTourData();
+
+    // 近期场次优先补全重字段。即使整表请求缓慢，近期卡片也不会长期停留在无海报、无票价状态。
+    const priorityIds = liteState.tickets.map(item => item && item.cloudId).filter(Boolean);
+    if (priorityIds.length) {
+      try {
+        const priorityRows = await fetchTicketRowsByIds(priorityIds);
+        if (priorityRows.length) {
+          const mergedRows = mergeTourRowsById(liteRows, priorityRows);
+          publicDataCacheWrite('tour:lite', mergedRows);
+          const priorityState = buildTourStateFromRows(mergedRows);
+          AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(priorityState.tickets, false));
+          AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(priorityState.archives, true));
+          AppState.showLoadError = '';
+          renderLoadedTourData();
+        }
+      } catch (e) {
+        console.warn('loadTourData upcoming details failed:', e);
+      }
+    }
   } catch (e) {
     console.warn('loadTourData lite failed:', e);
     const offlineRows = readOfflineTourSnapshot();

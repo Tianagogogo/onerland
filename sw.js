@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v453';
+const CACHE_NAME = 'onerland-pwa-v455';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -129,7 +129,13 @@ self.addEventListener('fetch', event => {
     event.respondWith(handleCodeRequest(event.request));
     return;
   }
-  // 其它同源静态资源（字体等）：Network-First，失败回退缓存
+  // 其它同源静态资源（字体等）：Network-First，失败回退缓存。
+  // Supabase REST 等跨域 API 不进入 Cache Storage，避免大字段响应被整份复制后阻塞解析。
+  try {
+    if (new URL(event.request.url).origin !== self.location.origin) return;
+  } catch (e) {
+    return;
+  }
   event.respondWith(
     fetch(event.request)
       .then(resp => {
