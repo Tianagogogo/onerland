@@ -1105,17 +1105,11 @@ function ensurePosterImagesVisible(root) {
 window.ensurePosterImagesVisible = ensurePosterImagesVisible;
 window.preloadPosterImages = preloadPosterImages;
 
-// 座位图/视野大图不随列表预加载，点击时按 id 单独查询云端记录
-async function openSeatMapForShow(cloudId, fallbackUrl, caption) {
-  const localUrl = fallbackUrl || '';
-  if (!cloudId || typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) {
-    if (localUrl) openLightbox(localUrl, caption || '座位图');
-    else alert('该场次暂未上传座位图');
-    return;
-  }
-  let seatUrl = '';
+// 座位图/视野大图不随列表预加载，点击时按 id 单独查询云端记录，并支持同场馆兜底
+async function fetchSeatUrlByCloudId(targetId) {
+  if (!targetId || typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return '';
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(cloudId)}&select=platform`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(targetId)}&select=platform`, {
       headers: SB_HEADERS, cache: 'no-store'
     });
     if (res.ok) {
@@ -1124,10 +1118,53 @@ async function openSeatMapForShow(cloudId, fallbackUrl, caption) {
       const jsonText = raw.startsWith('META:') ? raw.slice(5) : raw;
       let meta = {};
       try { meta = JSON.parse(jsonText); } catch (e) { meta = {}; }
-      seatUrl = meta.seatUrl || meta.seatMapUrl || meta.seatMap || meta.seat_map || meta.seat_url || '';
+      const url = meta.seatUrl || meta.seatMapUrl || meta.seatMap || meta.seat_map || meta.seat_url || '';
+      if (url) return url;
     }
   } catch (e) { /* 网络失败走本地兜底 */ }
-  const finalUrl = seatUrl || localUrl;
+  return '';
+}
+
+async function openSeatMapForShow(cloudId, fallbackUrl, caption) {
+  const localUrl = String(fallbackUrl || '').trim();
+  const state = (typeof AppState !== 'undefined' && AppState) || {};
+  const allLists = [
+    ...(Array.isArray(state.cloudTickets) ? state.cloudTickets : []),
+    ...(Array.isArray(state.cloudArchives) ? state.cloudArchives : [])
+  ];
+  const curItem = (typeof findShowRecordById === 'function' && cloudId)
+    ? findShowRecordById(cloudId)
+    : allLists.find(it => String(it && it.cloudId || '') === String(cloudId || ''));
+  const memUrl = curItem ? String(curItem.seatUrl || curItem.seatMapUrl || curItem.seat_url || '').trim() : '';
+
+  let seatUrl = '';
+  if (cloudId) {
+    seatUrl = await fetchSeatUrlByCloudId(cloudId);
+  }
+
+  // 同场馆 / 同城同主题兜底（例如连开多场的北京站 12-05 / 12-06 共用同场馆座位图）
+  let venueFallbackUrl = '';
+  if (!seatUrl && !localUrl && !memUrl && curItem) {
+    const normVenue = v => String(v || '').replace(/[\s·•・]/g, '').trim();
+    const targetVenue = normVenue(curItem.venue);
+    const sibling = allLists.find(it => {
+      if (!it || it === curItem) return false;
+      const hasSeat = Boolean(it.seatUrl || it.seatMapUrl || it.seat_url || it.hasSeatMap);
+      if (!hasSeat) return false;
+      if (targetVenue && targetVenue !== '演出现场' && targetVenue !== '场馆待定') {
+        return normVenue(it.venue) === targetVenue;
+      }
+      return Boolean(curItem.city && it.city === curItem.city && curItem.title && it.title === curItem.title);
+    });
+    if (sibling) {
+      venueFallbackUrl = String(sibling.seatUrl || sibling.seatMapUrl || sibling.seat_url || '').trim();
+      if (!venueFallbackUrl && sibling.cloudId) {
+        venueFallbackUrl = await fetchSeatUrlByCloudId(sibling.cloudId);
+      }
+    }
+  }
+
+  const finalUrl = seatUrl || memUrl || localUrl || venueFallbackUrl;
   if (finalUrl) openLightbox(finalUrl, caption || '座位图');
   else alert('该场次暂未上传座位图');
 }

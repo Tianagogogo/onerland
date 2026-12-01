@@ -13827,20 +13827,22 @@ footer.site-footer {
   }
 }
 
-/* 物料工具行：排序按钮与搜索框严格等高同字号（38px / 10px 圆角 / 13px） */
-.daily-tool-row { display: flex; align-items: stretch; gap: 6px; flex-wrap: nowrap; width: 100%; }
-.daily-tool-row > .tour-action-btn {
+/* 物料工具行：排序按钮、有笔记与搜索框严格等高同胶囊（30px / 999px / 11.5px） */
+.daily-tool-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; width: 100%; }
+.daily-tool-row > .tour-action-btn,
+.daily-tool-row .tour-action-btn.daily-notes-only-btn {
   box-sizing: border-box;
-  height: 38px !important;
-  min-height: 38px !important;
-  border-radius: 10px !important;
-  font-size: 12px !important;
-  line-height: 1.2 !important;
-  padding: 0 8px;
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  line-height: 1 !important;
+  padding: 0 10px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -13850,39 +13852,40 @@ footer.site-footer {
   box-sizing: border-box;
   flex: 1 1 auto;
   min-width: 0;
-  height: 38px !important;
-  min-height: 38px !important;
-  padding: 0 10px;
-  border-radius: 10px !important;
-  border: 1px solid rgba(203, 213, 225, 0.95);
-  background: linear-gradient(145deg, #ffffff, #f4f7fa);
-  font-size: 12px !important;
-  line-height: 1.2 !important;
-  box-shadow: inset 1px 1px 2px rgba(163, 177, 198, 0.16), inset -1px -1px 1px rgba(255, 255, 255, 0.9);
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  background: #ffffff;
+  font-size: 11.5px !important;
+  line-height: 1 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.055);
 }
 #view-daily-page .daily-tool-row > .daily-search::placeholder,
 #view-daily-page #oner-daily-search::placeholder {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #94a3b8;
 }
 @media (max-width: 639.98px) {
+  .daily-tool-row { gap: 5px; flex-wrap: nowrap; }
   .daily-tool-row > .tour-action-btn,
+  .daily-tool-row .tour-action-btn.daily-notes-only-btn,
   #view-daily-page .daily-tool-row > .daily-search,
   #view-daily-page #oner-daily-search {
-    height: 38px !important;
-    min-height: 38px !important;
-    font-size: 12px !important;
-    border-radius: 10px !important;
+    height: 29px !important;
+    min-height: 29px !important;
+    max-height: 29px !important;
+    font-size: 11px !important;
+    border-radius: 999px !important;
   }
-  .daily-tool-row > .tour-action-btn { padding: 0 8px; }
+  .daily-tool-row > .tour-action-btn,
+  .daily-tool-row .tour-action-btn.daily-notes-only-btn { padding: 0 8px !important; }
   #view-daily-page .daily-tool-row > .daily-search,
-  #view-daily-page #oner-daily-search { padding: 0 10px; }
-  .daily-tool-row .tour-action-btn.daily-notes-only-btn {
-    height: 38px !important;
-    min-height: 38px !important;
-    padding: 0 8px;
-    font-size: 12px !important;
-  }
+  #view-daily-page #oner-daily-search { padding: 0 10px !important; }
+  #view-daily-page .daily-tool-row > .daily-search::placeholder,
+  #view-daily-page #oner-daily-search::placeholder { font-size: 11px; }
 }
 
 /* 首页「💖 特别鸣谢」超过 6 位自动折叠：展开/收起按钮 */
@@ -14097,10 +14100,10 @@ footer.site-footer {
 }
 @media (max-width: 639.98px) {
   #view-footprint-page .fp-card-collapsed { padding: 8px 12px !important; }
-  #view-footprint-page .fp-collapse-head { min-height: 28px; flex-wrap: wrap; row-gap: 6px; }
-  #view-footprint-page .fp-collapse-title { font-size: 13px !important; line-height: 1.3 !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
-  #view-footprint-page .fp-collapse-actions { flex: 0 1 auto; max-width: 100%; flex-wrap: wrap; gap: 5px; margin-left: auto; }
-  #view-footprint-page .fp-collapse-meta { font-size: 10.5px !important; max-width: none; }
+  #view-footprint-page .fp-collapse-head { min-height: 28px; flex-wrap: wrap; row-gap: 6px; align-items: center; }
+  #view-footprint-page .fp-collapse-title { flex: 1 1 100%; font-size: 13px !important; line-height: 1.3 !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  #view-footprint-page .fp-collapse-actions { flex: 1 1 100% !important; width: 100% !important; max-width: 100% !important; flex-wrap: wrap; justify-content: flex-start !important; align-items: center; gap: 6px; margin-left: 0 !important; }
+  #view-footprint-page .fp-collapse-meta { font-size: 10.5px !important; max-width: none; margin-left: auto; }
 }
 
 /* ================= 📱 手机端：页脚旧按钮隐藏 + 底部留白 68px ================= */
@@ -19526,3 +19529,35 @@ body.tool-mode .postcard-entry-btn { display: none !important; }
 }
 .tool-venue-empty { padding: 14px 4px; font-size: 11.5px; color: #94a3b8; text-align: center; }
 body.tool-mode .nav-segment #top-tab-home::after { content: ''; }
+
+/* ================= 💺 手机端座位图 / 视野 live 防挤压兜底 ================= */
+.card-venue-actions--desktop,
+.card-venue-actions--mobile,
+.card-venue-actions--mobile.card-venue-actions--desktop {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  align-self: stretch !important;
+  box-sizing: border-box !important;
+}
+.card-venue-quick-pair,
+.card-venue-actions--mobile .card-venue-quick-pair,
+.card-venue-actions--desktop .card-venue-quick-pair {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.card-venue-quick-pair .tour-action-btn,
+.card-venue-actions--mobile .card-venue-quick-pair .tour-action-btn,
+.card-venue-actions--desktop .card-venue-quick-pair .tour-action-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding: 0 8px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
