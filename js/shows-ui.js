@@ -2953,7 +2953,7 @@ function renderTourCards() {
 
   container.innerHTML = list.map((item, idx) => {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
-    const displayTicketTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.city) : item.city;
+    const displayTicketTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title || item.city) : (item.title || item.city);
     const safeCity = String(displayTicketTitle || '').replace(/['"<>]/g, '');
     // 提前声明，供下方「视野 live」按钮使用（原先在函数体中后段才声明，模板求值时触发 TDZ 报错，整页渲染中断）
     const safeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '');
@@ -2999,7 +2999,7 @@ function renderTourCards() {
     const ticketFootprintPillHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeCity}', '${item.show_date}', '${cleanVenue}', '${item.artist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
     const ticketEditTopHtml = canEditContent() ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="ticket" data-edit-title="${safeCity.replace(/"/g, '&quot;')}" data-edit-date="${String(item.show_date || '').slice(0, 10)}" class="plan-chip footprint-chip tour-top-badge card-edit-pill">✏️ 编辑</button>` : '';
     const ticketMetaRowHtml = ticketShowtimePillHtml ? `<div class="showtime-meta-row">${ticketShowtimePillHtml}</div>` : '';
-    const ticketSeatBtnHtml = (!isCanceled && (seatUrl || item.hasSeatMap)) ? `<button type="button" onclick="openSeatMapForShow('${item.cloudId || ''}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${seatUrl}" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">💺 查看座位图</button>` : '';
+    const ticketSeatBtnHtml = (!isCanceled && (seatUrl || item.hasSeatMap)) ? `<button type="button" onclick="openSeatMapForShow('${item.cloudId || ''}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(seatUrl) : seatUrl}" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">💺 查看座位图</button>` : '';
     const ticketCanShowLive = isUpcomingShow && !isCanceled;
     const ticketLiveBtnHtml = ticketCanShowLive ? `<button type="button" onclick="requestExternalToolJump('${shiyeLiveUrl}', '视野 live（非官方座位视野工具站）', '${cleanVenue || safeCity}', findShowRecordById('${safeCloudId}'))" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">🔭 视野 live ↗</button>` : '';
     const ticketMobileVenueActionsHtml = (ticketSeatBtnHtml || ticketLiveBtnHtml) ? `<div class="card-venue-actions--mobile card-venue-actions--desktop"><div class="card-venue-quick-pair">${ticketSeatBtnHtml}${ticketLiveBtnHtml}</div></div>` : '';
@@ -3771,7 +3771,7 @@ function renderArchiveTimelineBody(box) {
     const archiveCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
     const archiveLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(item.venue || safeTitle)}`;
     const archiveCanShowLive = !isCanceled && typeof isShowUpcomingOrToday === 'function' && isShowUpcomingOrToday(item.showDate);
-    const archiveSeatBtnHtml = (!isCanceled && (archiveSeatUrl || item.hasSeatMap)) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${archiveCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${attrEsc(archiveSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : '';
+    const archiveSeatBtnHtml = (!isCanceled && (archiveSeatUrl || item.hasSeatMap)) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${archiveCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${attrEsc(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(archiveSeatUrl) : archiveSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : '';
     const archiveLiveBtnHtml = archiveCanShowLive ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${archiveLiveUrl}', '视野 live（非官方座位视野工具站）', '${attrEsc(item.venue)}', findShowRecordById('${archiveCloudId}'))" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button>` : '';
     const archiveVenueActionsHtml = (!isCanceled && (archiveSeatBtnHtml || archiveLiveBtnHtml)) ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${archiveSeatBtnHtml}${archiveLiveBtnHtml}</div></div>` : '';
 

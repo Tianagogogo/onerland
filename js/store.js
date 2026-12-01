@@ -1788,6 +1788,8 @@ function repairKnownJijinBeijingShow(item) {
   item.title = '「极尽声色」巡回演唱会·北京站';
   item.city = '北京';
   item.venue = JIJIN_BEIJING_VENUE;
+  // 座位图安全兜底：这两场云端一直有座位图，按钮必须常驻（点击时按 cloudId 实时拉取）
+  item.hasSeatMap = true;
   if (!String(item.prices || '').trim()) item.prices = JIJIN_BEIJING_PRICES;
   const poster = String(item.posterUrl || item.poster_url || '').trim();
   if (!poster) item.posterUrl = JIJIN_BEIJING_SHOW_DATES[date];
@@ -1904,7 +1906,8 @@ function buildTourStateFromRows(list) {
         if (parts.length < 3) continue;
         while (parts.length < 5) parts.push('');
         let artist = parts[0] || 'ONER';
-        let city = parts[1] || '待定场次';
+        const rawTicketTitle = String(parts[1] || '').trim();
+        let city = rawTicketTitle || '待定场次';
         const venue = parts[2] || '场馆待定';
         const showDateRaw = parts[3] || '';
 
@@ -1924,10 +1927,21 @@ function buildTourStateFromRows(list) {
         if (/^[\u4e00-\u9fa5]{2,10}(?:市|县|区)$/.test(String(city).trim())) {
           city = String(city).trim().replace(/(?:市|县|区)$/, '');
         }
+        // 部分历史行把完整站次标题写进了城市槽位：城市只保留站名，完整标题单独留存，
+        // 避免卡片标题退化成「北京」这类纯城市名。
+        const ticketTitleText = normalizeTourSeriesTitle(rawTicketTitle)
+          .replace(/\s*[·・]\s*/g, '·')
+          .replace(/·\s+/g, '·')
+          .trim();
+        const cityLooksLikeFullTitle = /[·・]/.test(rawTicketTitle) || /巡演|巡回|演唱会|音乐节|派对/.test(rawTicketTitle);
+        if (cityLooksLikeFullTitle && typeof extractShowCity === 'function') {
+          const parsedCity = extractShowCity({ city: '', title: rawTicketTitle, venue }, false);
+          if (parsedCity) city = parsedCity;
+        }
         const slotFromTitle = parts[4] || '';
 
         const rounds = Array.isArray(meta.rounds) ? meta.rounds : [];
-        if (String(city).includes('极尽声色')) artist = 'ONER';
+        if (String(city).includes('极尽声色') || ticketTitleText.includes('极尽声色')) artist = 'ONER';
         const metaCategory = normalizeShowCategory(
           meta.category || meta.subType || '',
           `${city} ${venue} ${meta.theme || ''}`
@@ -1937,6 +1951,7 @@ function buildTourStateFromRows(list) {
           cloudId: row.id,
           artist,
           city,
+          title: ticketTitleText || city,
           venue,
           show_date: showDate,
           date: showDate,
@@ -2611,6 +2626,14 @@ function pickSeatMapUrl(meta, row) {
   return m.seatUrl || m.seat_url || m.seatMapUrl || m.seatMap || m.seat_map
     || r.seatUrl || r.seat_url || r.seatMapUrl || r.seatMap || r.seat_map || '';
 }
+
+// base64 座位图动辄 300KB，绝不写进 data-* 属性；点击时统一按 cloudId 实时查询云端。
+function seatMapInlineUrl(url) {
+  const text = String(url == null ? '' : url).trim();
+  if (!text || /^data:/i.test(text) || text.length > 1800) return '';
+  return text;
+}
+window.seatMapInlineUrl = seatMapInlineUrl;
 
 function pickSlotText(meta, row) {
   const m = meta || {};

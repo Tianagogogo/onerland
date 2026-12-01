@@ -745,6 +745,8 @@ function buildHomeTimelineList() {
   mergedShowRecords.forEach(({ item, isArchive }) => push({
     artist: item.artist || 'ONER',
     city: (isArchive ? (item.title || item.city) : (item.city || item.title)) || (isArchive ? '往日场次' : '待定场次'),
+    title: item.title || '',
+    theme: item.theme || '',
     venue: item.venue || '',
     date: String((isArchive ? item.showDate : item.show_date) || '').slice(0, 10),
     posterUrl: item.posterUrl || item.poster_url || item.poster || item.cover || item.cover_url || item.image || '',
@@ -901,7 +903,7 @@ function renderUpcomingMiniTimeline() {
         : isPostponed
           ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
           : '';
-    const displayHomeTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.city) : item.city;
+    const displayHomeTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title || item.city) : (item.title || item.city);
     const safeTitle = String(displayHomeTitle || '').replace(/['"<>]/g, '');
     const weatherCity = String(typeof window.extractCleanCity === 'function'
       ? window.extractCleanCity({ city: item.city, title: item.title, venue: item.venue })
@@ -942,7 +944,7 @@ function renderUpcomingMiniTimeline() {
     const homeVenueArg = homeVenueName.replace(/['"<>]/g, '');
     const homeLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(homeVenueName)}`;
     const homeCanShowLive = isUpcomingShow && !isCanceled;
-    const homeSeatBtnHtml = (homeSeatUrl || item.hasSeatMap) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${escapeContributorText(homeSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : '';
+    const homeSeatBtnHtml = (homeSeatUrl || item.hasSeatMap) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${escapeContributorText(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(homeSeatUrl) : homeSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : '';
     const homeLiveBtnHtml = homeCanShowLive ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${homeLiveUrl}', '视野 live（非官方座位视野工具站）', '${homeVenueArg}')" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button>` : '';
     const homeVenueActionsHtml = (!isCanceled && (homeSeatBtnHtml || homeLiveBtnHtml)) ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${homeSeatBtnHtml}${homeLiveBtnHtml}</div></div>` : '';
     const planPillHtml = (isUpcomingShow && !isCanceled)

@@ -19248,3 +19248,53 @@ footer.site-footer {
   border-color: rgba(148, 163, 184, 0.5) !important;
   transform: none !important;
 }
+
+/* ================= 💺 座位图 / 视野 live：两列等宽平薄胶囊（最终覆盖） ================= */
+.card-venue-quick-pair,
+.card-venue-actions--desktop .card-venue-quick-pair,
+.card-venue-actions--mobile .card-venue-quick-pair,
+.archive-full-venue-bar .card-venue-quick-pair,
+.archive-card-full-row .card-venue-quick-pair {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+.card-venue-quick-pair .tour-action-btn,
+.card-venue-actions--desktop .card-venue-quick-pair .tour-action-btn,
+.card-venue-actions--mobile .card-venue-quick-pair .tour-action-btn,
+.archive-full-venue-bar .card-venue-quick-pair .tour-action-btn,
+.archive-full-venue-bar .tour-action-btn,
+.archive-card-full-row .card-venue-quick-pair .tour-action-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  box-sizing: border-box !important;
+}
+.card-venue-quick-pair .tour-action-btn:only-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 420px) {
+  .card-venue-quick-pair .tour-action-btn {
+    font-size: 10.5px !important;
+    padding: 0 6px !important;
+  }
+}
