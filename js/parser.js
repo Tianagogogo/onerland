@@ -108,7 +108,7 @@ function parseShowsFromOCRText(rawText) {
 async function recognizePosterShows(posterUrl, onStatus) {
   const status = typeof onStatus === 'function' ? onStatus : () => {};
   const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+  const models = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'];
   const promptText = '你是演出海报信息提取助手。请准确识别图片中的演出场次（若是巡演排期表则列出全部场次，若是单场海报则列1条），仅返回JSON数组，不要任何多余文字：[{"artist":"ONER或成员名","theme":"巡演/活动主题名（如极尽声色、CHILL PARTY、无限未来，音乐节可留空或填系列名）","city_or_title":"城市站名（如北京站）或音乐节全称","date":"YYYY-MM-DD","venue":"完整场馆名称","category":"tour|festival|anniversary|fanmeeting|other"}]。注意：不要把票价数字或19:30开演时间当成日期；音乐节/嘉年华填 festival，周年派对填 anniversary，见面会/签售填 fanmeeting，晚会/歌会/其他填 other，演唱会/巡演填 tour。';
   let shows = [];
   let aiSucceeded = false;
@@ -118,8 +118,8 @@ async function recognizePosterShows(posterUrl, onStatus) {
     const base64 = posterUrl.split(',')[1];
     const mime = posterUrl.split(';')[0].split(':')[1] || 'image/jpeg';
 
-    try {
-      for (const model of models) {
+    for (const model of models) {
+      try {
         status(`🤖 正在使用 ${model} 识别海报...`);
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const resp = await fetch(endpoint, {
@@ -138,10 +138,10 @@ async function recognizePosterShows(posterUrl, onStatus) {
             }
           })
         });
-        if (resp.status === 404) continue;
         if (!resp.ok) {
           const errText = await resp.text().catch(() => '');
-          throw new Error(`HTTP ${resp.status}${errText ? `: ${errText.slice(0, 120)}` : ''}`);
+          aiError = new Error(`${model} HTTP ${resp.status}${errText ? `: ${errText.slice(0, 120)}` : ''}`);
+          continue;
         }
         const json = await resp.json();
         const txt = String(json.candidates?.[0]?.content?.parts?.[0]?.text || '[]')
@@ -151,9 +151,9 @@ async function recognizePosterShows(posterUrl, onStatus) {
         shows = JSON.parse(arrMatch ? arrMatch[0] : txt);
         aiSucceeded = true;
         break;
+      } catch (e) {
+        aiError = e;
       }
-    } catch (e) {
-      aiError = e;
     }
   }
 
