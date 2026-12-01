@@ -2,6 +2,8 @@
 window.POSTER_LOCAL_MAP = {
   // 2026 夏日八周年游园会：记录 131 的 posterUrl 为空，实际文件按结束日期 08-30 归档
   "131": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-08-30/1796051495397-4iy83o.jpg",
+  // 第九届太湖湾（记录 136）：文件名实际归档在 2024-10-04，勿按演出年份改成不存在的 2026 目录
+  "136": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2024-10-04/1796092542055-mtmrzn.jpg",
   "32": "assets/posters/32.jpg",
   "33": "assets/posters/33.jpg",
   "35": "assets/posters/35.jpg",
