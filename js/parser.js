@@ -109,7 +109,7 @@ async function recognizePosterShows(posterUrl, onStatus) {
   const status = typeof onStatus === 'function' ? onStatus : () => {};
   const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
   const models = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'];
-  const promptText = '你是演出海报信息提取助手。请准确识别图片中的演出场次（若是巡演排期表则列出全部场次，若是单场海报则列1条），仅返回JSON数组，不要任何多余文字：[{"artist":"ONER或成员名","theme":"巡演/活动主题名（如极尽声色、CHILL PARTY、无限未来，音乐节可留空或填系列名）","city_or_title":"城市站名（如北京站）或音乐节全称","date":"YYYY-MM-DD","venue":"完整场馆名称","category":"tour|festival|anniversary|fanmeeting|other"}]。注意：不要把票价数字或19:30开演时间当成日期；音乐节/嘉年华填 festival，周年派对填 anniversary，见面会/签售填 fanmeeting，晚会/歌会/其他填 other，演唱会/巡演填 tour。';
+  const promptText = '你是演出海报信息提取助手。请准确识别图片中的演出场次（若是巡演排期表则列出全部场次，若是单场海报则列1条），仅返回JSON数组，不要任何多余文字：[{"artist":"ONER或成员名","theme":"巡演/活动主题名（如极尽声色、CHILL PARTY、无限未来，音乐节可留空或填系列名）","city_or_title":"城市站名（如北京站）或音乐节全称","date":"YYYY-MM-DD（看不出年份时留空字符串""）","venue":"完整场馆名称","category":"tour|festival|anniversary|fanmeeting|other"}]。注意：不要把票价数字或19:30开演时间当成日期；若海报只写了月日（如8月12日）且看不出年份，date请留空""让我手动补填，绝不要填今天日期；音乐节/嘉年华填 festival，周年派对填 anniversary，见面会/签售填 fanmeeting，晚会/歌会/其他填 other，演唱会/巡演填 tour。';
   let shows = [];
   let aiSucceeded = false;
   let aiError = null;
@@ -333,7 +333,8 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
       ? `${theme} · ${rawCity}`
       : (rawCity || theme || `场次 #${idx + 1}`);
     const venue = String((s && s.venue) || '').trim() || '场馆待补充';
-    const placeholder = title === '识别场次' || !theme && !rawCity || venue === '场馆待补充';
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(String((s && s.date) || '').slice(0, 10)) ? String(s.date).slice(0, 10) : '';
+    const placeholder = title === '识别场次' || (!theme && !rawCity) || venue === '场馆待补充' || !parsedDate;
     const category = typeof normalizeShowCategory === 'function'
       ? normalizeShowCategory((s && s.category) || '', `${theme} ${title}`)
       : (s && s.category === 'festival' ? 'festival' : inferShowCategoryFromText(`${theme} ${title}`));
@@ -348,7 +349,7 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
       autoTitle: title,
       theme,
       city: rawCity || '待定城市',
-      date: String((s && s.date) || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
+      date: parsedDate,
       venue,
       category,
       posterUrl: String(posterUrl || ''),
@@ -625,6 +626,8 @@ async function importOCRBatchShows() {
   if (!chosen.length) return alert('请先勾选要保存的演出');
   const missing = chosen.find(item => !String(item.title || '').trim());
   if (missing) return alert(`「${missing.sourceName}」的演出名称不能为空`);
+  const missingDate = chosen.find(item => !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date || '').trim()));
+  if (missingDate) return alert(`「${missingDate.sourceName}」缺少有效演出日期，请先补全日期后再保存`);
   const placeholder = chosen.find(item => isOCRPlaceholderDraft(item));
   if (placeholder) return alert(`「${placeholder.sourceName}」仍是识别占位「识别场次 / 场馆待补充」，请先在预览列表补全演出名称和场馆`);
 
