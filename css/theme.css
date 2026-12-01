@@ -19561,3 +19561,54 @@ body.tool-mode .nav-segment #top-tab-home::after { content: ''; }
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
+
+/* ================= 💺 近期演出页：座位图 / 视野 live 强制两列等宽且与下方按钮同尺寸 ================= */
+#view-shows-page .archive-full-venue-bar,
+#view-shows-page .archive-full-venue-bar > div,
+#view-shows-page .archive-full-venue-bar .card-venue-actions--mobile,
+#view-shows-page .archive-full-venue-bar .card-venue-actions--desktop,
+.archive-full-venue-bar .card-venue-actions--mobile,
+.archive-full-venue-bar .card-venue-actions--desktop {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+#view-shows-page .archive-full-venue-bar .card-venue-quick-pair,
+.archive-full-venue-bar .card-venue-quick-pair {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+#view-shows-page .archive-full-venue-bar .card-venue-quick-pair .tour-action-btn,
+#view-shows-page .archive-full-venue-bar .card-venue-quick-pair .card-venue-quick-mobile,
+.archive-full-venue-bar .card-venue-quick-pair .tour-action-btn,
+.archive-full-venue-bar .card-venue-quick-pair .card-venue-quick-mobile {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: 32px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  box-sizing: border-box !important;
+  flex: none !important;
+}
+#view-shows-page .archive-full-venue-bar .card-venue-quick-pair .tour-action-btn:only-child,
+.archive-full-venue-bar .card-venue-quick-pair .tour-action-btn:only-child {
+  grid-column: 1 / -1 !important;
+}
