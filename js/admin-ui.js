@@ -2035,7 +2035,7 @@ function adminBatchEditorRowHtml(m, idx) {
   return `<div class="adm-batch-edit-row rounded-xl border border-slate-200 bg-white p-2.5" data-batch-row="${idx}">
     <div class="flex gap-2.5 items-start">
       <div class="w-14 h-14 shrink-0 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] text-slate-400">
-        ${m.poster ? `<img src="${admEditEsc(m.poster)}" alt="" loading="lazy" class="w-full h-full object-cover" />` : '无海报'}
+        ${m.poster ? `<img src="${admEditEsc(m.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover" />` : '无海报'}
       </div>
       <div class="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
         <label class="min-w-0"><span class="block text-slate-500 mb-0.5">演出名称</span>

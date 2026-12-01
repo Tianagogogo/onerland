@@ -78,7 +78,7 @@ function toastInfo(message) { return showToast(message, 'info'); }
 const PUBLIC_DATA_CACHE_TTL_MS = 10 * 60 * 1000;
 const PUBLIC_DATA_CACHE_PREFIX = 'onerland_public_cache_v1:';
 const PUBLIC_DATA_CACHE_MAX_CHARS = 4.2 * 1024 * 1024;
-const OFFLINE_TOUR_SNAPSHOT_KEY = 'onerland_offline_tour_v1';
+const OFFLINE_TOUR_SNAPSHOT_KEY = 'onerland_offline_tour_v2';
 const OFFLINE_TOUR_SNAPSHOT_MAX_CHARS = 3.4 * 1024 * 1024;
 
 function publicDataCacheKey(key) {
@@ -948,6 +948,7 @@ function posterAttrsFor(item, rawUrl, index) {
   const src = posterSrcFor(item, rawUrl);
   // 列表图秒开：eager + sync 解码，避免半截加载；完整海报地址挂在 data-hd-src
   let attrs = 'loading="eager" fetchpriority="high" decoding="sync"';
+  if (src && !/^data:/i.test(src)) attrs += ' referrerpolicy="no-referrer"';
   if (hd && hd !== src) attrs += ` data-hd-src="${escapeAttrValue(hd)}"`;
   const remoteRaw = String(rawUrl || '');
   const remote = isOversizedInlinePoster(remoteRaw) ? '' : remoteRaw;
@@ -1745,8 +1746,13 @@ function buildTourStateFromRows(list) {
           // 统一修正「极尽声色」巡演艺人标签为 ONER
           if (title.includes('极尽声色')) artist = 'ONER';
           let meta = {};
+          // 历史 ARCHIVE 标题也可能误带 META: 前缀，两种前缀都必须解析，否则海报 / 场馆 / 票价会整条丢失。
           if (rawPlat.startsWith('ARCHIVE:')) {
             try { meta = JSON.parse(rawPlat.slice(8)); } catch (e) { meta = {}; }
+          } else if (rawPlat.startsWith('META:')) {
+            try { meta = JSON.parse(rawPlat.slice(5)); } catch (e) { meta = {}; }
+          } else if (rawPlat.trim().startsWith('{')) {
+            try { meta = JSON.parse(rawPlat); } catch (e) { meta = {}; }
           }
           // 日期规范化：date 只留 YYYY-MM-DD，连开结束日放 endDate（兼容历史上写进 title 的范围文案）
           const archiveDateInfo = normalizeShowDateFields(parts[3] || (row.ticket_time || '').slice(0, 10), meta.endDate || meta.end_date);
@@ -1930,14 +1936,29 @@ async function fetchTicketRowsByIds(ids) {
 }
 
 // 轻量行的标题、日期、状态保持最新，只从可信快照继承 platform 中的海报与票务详情。
+// 旧版本曾把 ARCHIVE 记录的元数据压成空的 META:{}，若无条件继承会让海报 / 场馆整条丢失，
+// 因此只有快照元数据确实更完整时才覆盖。
+function platformMetaScore(platform) {
+  const raw = String(platform || '');
+  const prefix = raw.startsWith('ARCHIVE:') ? 'ARCHIVE:' : (raw.startsWith('META:') ? 'META:' : '');
+  const body = prefix ? raw.slice(prefix.length) : raw;
+  if (!body.trim().startsWith('{')) return 0;
+  let meta;
+  try { meta = JSON.parse(body); } catch (e) { return 0; }
+  if (!meta || typeof meta !== 'object') return 0;
+  return Object.keys(meta).length + (meta.posterUrl ? 50 : 0);
+}
 function mergeTourSnapshotPlatforms(rows, snapshotRows) {
   const snapshots = new Map((Array.isArray(snapshotRows) ? snapshotRows : [])
     .filter(row => row && row.id != null && row.platform)
     .map(row => [String(row.id), row.platform]));
   if (!snapshots.size) return Array.isArray(rows) ? rows : [];
   return (Array.isArray(rows) ? rows : []).map(row => {
-    const platform = snapshots.get(String(row && row.id));
-    return platform ? { ...row, platform } : row;
+    const snapshotPlatform = snapshots.get(String(row && row.id));
+    if (!snapshotPlatform) return row;
+    const rowPlatform = row && row.platform;
+    if (platformMetaScore(snapshotPlatform) < platformMetaScore(rowPlatform)) return row;
+    return { ...row, platform: snapshotPlatform };
   });
 }
 

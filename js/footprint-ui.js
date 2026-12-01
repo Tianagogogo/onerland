@@ -550,7 +550,7 @@ function buildFootprintMapPins(list) {
     const keyAttr = key.replace(/'/g, '&#39;');
     const dateText = String(f.date || '').slice(0, 10);
     const imgHtml = poster
-      ? `<img src="${escapeTicketHtml(poster)}" alt="${escapeTicketHtml(f.title || '演出海报')}" loading="lazy" onerror="this.style.display='none'" />`
+      ? `<img src="${escapeTicketHtml(poster)}" alt="${escapeTicketHtml(f.title || '演出海报')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />`
       : `<span class="fp-pin-blank" aria-hidden="true"></span>`;
     return `<div class="fp-map-pin" data-pin-key="${escapeTicketHtml(key)}" data-pin-date="${escapeTicketHtml(dateText)}" data-pin-x="${it.x}" data-pin-y="${it.y}" data-pin-dx="${dx}" data-pin-dy="${dy}" role="button" tabindex="0" onpointerenter="raiseFootprintMapPin(this)" onclick="event.stopPropagation(); openShowMemoryWall('${keyAttr}','${label}','${escapeTicketHtml(dateText)}')" title="${escapeTicketHtml(`${f.title || ''} · ${dateText}`)}">
       <span class="fp-pin-card">${imgHtml}<span class="fp-pin-badge${count ? '' : ' is-check'}">${count || '✓'}</span></span>
