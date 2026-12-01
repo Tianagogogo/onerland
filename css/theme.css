@@ -18968,3 +18968,93 @@ footer.site-footer {
   gap: 6px !important;
   width: 100% !important;
 }
+
+/* ================= 去厚渐变 / 去倒角阴影：胶囊统一平薄轻量 ================= */
+/* 普通胶囊：纯白极淡底 + 1px 浅银灰边 + 极轻外阴影，去掉底部深灰渐变与内外立体阴影 */
+.tour-action-btn:not(.is-active):not([aria-expanded="true"]),
+.liquid-silver-btn:not(.is-active),
+.obsidian-btn:not(.is-active),
+.header-unified-btn,
+.nav-guide-btn,
+.almanac-entry-pill,
+.brand-submit-btn,
+.brand-add-btn,
+.brand-sync-btn,
+.brand-refresh-btn,
+.anniv-shortcuts .tour-action-btn,
+.led-entry-btn,
+.chant-page-head .chant-offline-btn,
+.daily-tool-row .tour-action-btn,
+.daily-batch-bar .tour-action-btn,
+.show-card .tour-actions-row .tour-action-btn,
+.timeline-card .tl-quick-bar .tl-quick-btn,
+.archive-card .tour-action-btn,
+.archive-actions-row .tour-action-btn,
+.archive-full-venue-bar .tour-action-btn,
+.card-venue-quick-pair .tour-action-btn {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.055) !important;
+  text-shadow: none !important;
+}
+.tour-action-btn:not(.is-active):not([aria-expanded="true"]):hover,
+.liquid-silver-btn:not(.is-active):hover,
+.header-unified-btn:hover,
+.nav-guide-btn:hover,
+.almanac-entry-pill:hover,
+.brand-submit-btn:hover,
+.brand-add-btn:hover,
+.brand-sync-btn:hover,
+.brand-refresh-btn:hover,
+.anniv-shortcuts .tour-action-btn:hover,
+.led-entry-btn:hover,
+.chant-page-head .chant-offline-btn:hover,
+.daily-tool-row .tour-action-btn:hover,
+.daily-batch-bar .tour-action-btn:hover,
+.show-card .tour-actions-row .tour-action-btn:hover,
+.timeline-card .tl-quick-bar .tl-quick-btn:hover,
+.archive-card .tour-action-btn:hover,
+.archive-actions-row .tour-action-btn:hover,
+.archive-full-venue-bar .tour-action-btn:hover,
+.card-venue-quick-pair .tour-action-btn:hover {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-color: rgba(100, 116, 139, 0.42) !important;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.07) !important;
+  transform: none !important;
+}
+
+/* 管理员胶囊：保留柔和浅粉描边与极轻微光 */
+.admin-toolbar-pill,
+.shows-admin-toolbar .admin-toolbar-pill,
+.admin-batch-move-group.admin-toolbar-pill,
+.brand-admin-toolbar .brand-add-btn,
+.brand-admin-toolbar .brand-sync-btn,
+.brand-admin-toolbar .brand-refresh-btn,
+#view-chant-page .view-admin-shortcut-btn,
+.daily-batch-bar select {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid rgba(244, 114, 182, 0.28) !important;
+  box-shadow: 0 1px 2px rgba(190, 24, 93, 0.06) !important;
+}
+.admin-toolbar-pill:hover,
+.brand-admin-toolbar .brand-add-btn:hover,
+.brand-admin-toolbar .brand-sync-btn:hover,
+.brand-admin-toolbar .brand-refresh-btn:hover {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-color: rgba(219, 39, 119, 0.44) !important;
+  box-shadow: 0 2px 4px rgba(190, 24, 93, 0.09) !important;
+  transform: none !important;
+}
+
+/* 顶栏胶囊：去掉所有厚重内阴影，只留浅边与极轻外阴影 */
+#top-postcard-btn.header-unified-btn,
+#user-auth-btn.header-unified-btn,
+#top-guide-btn.header-unified-btn {
+  background: #ffffff !important;
+  background-image: none !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.055) !important;
+}
