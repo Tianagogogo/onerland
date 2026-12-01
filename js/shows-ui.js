@@ -346,7 +346,8 @@ function focusAssistantShowRecord(raw) {
     return;
   }
 
-  const archiveSource = getArchiveSourceList();
+  const isCanceledOpt = (it) => (typeof isTourCancelled === 'function' ? isTourCancelled(it) : (typeof isShowCanceled === 'function' && isShowCanceled(it)));
+  const archiveSource = getArchiveSourceList().filter(it => !isCanceledOpt(it));
   const matchedArchive = archiveSource.find(item => assistantShowMatches(raw, item))
     || archiveSource.find(item => String(getArchiveCity(item) || '').includes(city));
   AppState.activeArchiveType = 'ALL';
@@ -3552,14 +3553,15 @@ function renderArchiveTypeFilterChips() {
   const source = typeof filterVisibleShowRecords === 'function'
     ? filterVisibleShowRecords(getArchiveSourceList())
     : getArchiveSourceList();
+  const nonCanceledSource = source.filter(it => !(typeof isTourCancelled === 'function' ? isTourCancelled(it) : (typeof isShowCanceled === 'function' && isShowCanceled(it))));
   const counts = new Map();
-  source.forEach(item => {
+  nonCanceledSource.forEach(item => {
     const key = resolveShowCategoryKey(item);
     counts.set(key, (counts.get(key) || 0) + 1);
   });
   let active = normalizeArchiveTypeFilter(AppState.activeArchiveType);
   // 数据变化后当前分类可能已不存在：自动回到「全部」，避免筛出空列表
-  if (active !== 'ALL' && !counts.get(active)) {
+  if (active !== 'ALL' && active !== 'CANCELLED' && !counts.get(active)) {
     active = 'ALL';
     AppState.activeArchiveType = 'ALL';
   }
@@ -3567,11 +3569,15 @@ function renderArchiveTypeFilterChips() {
     .filter(key => counts.get(key));
   const listed = new Set(order);
   counts.forEach((_, key) => { if (!listed.has(key)) order.push(key); });
-  const chips = [{ key: 'ALL', label: '全部', count: source.length }].concat(order.map(key => {
+  const canceledCount = source.length - nonCanceledSource.length;
+  const chips = [{ key: 'ALL', label: '全部', count: nonCanceledSource.length }].concat(order.map(key => {
     const meta = typeof getShowCategoryMeta === 'function' ? getShowCategoryMeta(key) : { label: key, icon: '' };
     const label = `${meta.icon ? `${meta.icon} ` : ''}${meta.label || key}`;
     return { key, label, count: counts.get(key) || 0 };
   }));
+  if (canceledCount > 0) {
+    chips.push({ key: 'CANCELLED', label: '🚫 已取消', count: canceledCount });
+  }
   box.innerHTML = chips.map(chip => `<button type="button" data-arc-type="${attrEsc(chip.key)}" onclick="setArchiveTypeFilter('${attrEsc(chip.key)}')" class="seg-btn${chip.key === active ? ' is-active' : ''}" aria-pressed="${chip.key === active ? 'true' : 'false'}">${attrEsc(chip.label)}<span class="arc-type-count">${chip.count}</span></button>`).join('');
 }
 window.renderArchiveTypeFilterChips = renderArchiveTypeFilterChips;
@@ -3607,6 +3613,19 @@ function renderArchiveTimeline() {
   }
 }
 
+
+function toggleCancelledArchiveList(btn) {
+  const wrap = btn && btn.closest ? btn.closest('.cancelled-archive-collapse') : null;
+  const body = wrap ? wrap.querySelector('.cancelled-archive-body') : null;
+  const caret = btn ? btn.querySelector('.cancelled-archive-caret') : null;
+  if (!body) return;
+  const willOpen = body.classList.contains('hidden');
+  body.classList.toggle('hidden', !willOpen);
+  btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  if (caret) caret.textContent = willOpen ? '收起 ▴' : '展开查看 ▾';
+}
+window.toggleCancelledArchiveList = toggleCancelledArchiveList;
+
 function renderArchiveTimelineBody(box) {
   updateArchiveFilterOptions();
   // 筛选默认值统一归一：'' / null / 'all' 一律视为「全部」，避免默认状态误过滤掉全部演出。
@@ -3618,7 +3637,12 @@ function renderArchiveTimelineBody(box) {
   const archiveType = normalizeArchiveTypeFilter(AppState.activeArchiveType);
   const source = filterVisibleShowRecords(getArchiveSourceList());
   // 「全部」不做分类过滤；其余分类按分类键精确匹配，周年派对 / 见面会 / 演唱会等同样可筛
-  const inType = (a) => archiveType === 'ALL' || resolveShowCategoryKey(a) === archiveType;
+  const isCanceledShowItem = (it) => (typeof isTourCancelled === 'function' ? isTourCancelled(it) : (typeof isShowCanceled === 'function' && isShowCanceled(it)));
+  const inType = (a) => {
+    if (archiveType === 'CANCELLED') return isCanceledShowItem(a);
+    if (isCanceledShowItem(a)) return false;
+    return archiveType === 'ALL' || resolveShowCategoryKey(a) === archiveType;
+  };
 
   // 切换分类后，如当前年份在新分类下无数据，自动回到「全部年份」
   if (year !== 'ALL' && !source.some(a => inType(a) && getArchiveYear(a) === year)) {
@@ -3668,7 +3692,7 @@ function renderArchiveTimelineBody(box) {
   if (!Number.isFinite(archivePage) || archivePage < 1) archivePage = 1;
   if (archivePage > totalPages) archivePage = totalPages;
   const pageStart = (archivePage - 1) * ARCHIVE_PAGE_SIZE;
-  const showList = filtered.slice(pageStart, pageStart + ARCHIVE_PAGE_SIZE); // 档案页单页展示，其余翻页查看
+  const showList = filtered.slice(pageStart, pageStart + ARCHIVE_PAGE_SIZE);
   const buildArchiveCardHtml = (item, idx) => {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
     const displayArchiveTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title) : item.title;
@@ -3838,21 +3862,40 @@ function renderArchiveTimelineBody(box) {
   };
 
 
-  // 单张卡片渲染异常时降级为精简卡，避免整段档案列表因一处报错而空白
-  const html = showList.map((item, idx) => {
-    try {
-      return buildArchiveCardHtml(item, idx);
-    } catch (err) {
-      if (window.console && console.warn) console.warn('[archive] 卡片渲染降级', err);
-      const fbTitle = String(item.title || item.city || '往日演出').replace(/['"<>]/g, '');
-      const fbVenue = String(item.venue || '').replace(/['"<>]/g, '');
-      const fbDate = String(item.showDate || '').slice(0, 10);
-      return `<div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-2">
-        <p class="font-bold text-sm text-slate-900">${fbTitle}</p>
-        <p class="text-xs text-slate-500">📅 ${fbDate}　📍 ${fbVenue}</p>
-      </div>`;
-    }
-  }).join('');
+  const buildCancelledCompactRow = (item) => {
+    const title = String(typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title) : (item.title || item.city || '演出')).replace(/['"<>]/g, '');
+    const date = String(item.showDate || '').slice(0, 10);
+    const venue = String(item.venue || '').replace(/['"<>]/g, '');
+    const cid = String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;');
+    const editBtn = canEditContent()
+      ? `<button type="button" data-edit-show="${cid}" data-edit-kind="archive" data-edit-title="${title.replace(/"/g, '&quot;')}" data-edit-date="${date}" class="plan-chip footprint-chip tour-top-badge card-edit-pill">✏️ 编辑</button>`
+      : '';
+    return `<div class="cancelled-compact-row">
+      <div class="cancelled-compact-main">
+        <span class="tour-status-badge is-cancelled">🚫 已取消</span>
+        <strong class="cancelled-compact-title">${title}</strong>
+        <span class="cancelled-compact-meta">📅 ${date}${venue && venue !== '演出现场' ? ` · 📍 ${venue}` : ''}</span>
+      </div>
+      ${editBtn ? `<div class="cancelled-compact-actions">${editBtn}</div>` : ''}
+    </div>`;
+  };
+
+  const html = archiveType === 'CANCELLED'
+    ? `<div class="cancelled-archive-body" style="border-top:0;padding:0;">${showList.map(buildCancelledCompactRow).join('')}</div>`
+    : showList.map((item, idx) => {
+        try {
+          return buildArchiveCardHtml(item, idx);
+        } catch (err) {
+          if (window.console && console.warn) console.warn('[archive] 卡片渲染降级', err);
+          const fbTitle = String(item.title || item.city || '往日演出').replace(/['"<>]/g, '');
+          const fbVenue = String(item.venue || '').replace(/['"<>]/g, '');
+          const fbDate = String(item.showDate || '').slice(0, 10);
+          return `<div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-2">
+            <p class="font-bold text-sm text-slate-900">${fbTitle}</p>
+            <p class="text-xs text-slate-500">📅 ${fbDate}　📍 ${fbVenue}</p>
+          </div>`;
+        }
+      }).join('');
 
   box.innerHTML = html + archivePagerHtml(archivePage, totalPages, filtered.length);
 
