@@ -1,5 +1,7 @@
 /* 核心演出海报本地化映射：优先走站内静态资源，规避图床防盗链与外链抖动 */
 window.POSTER_LOCAL_MAP = {
+  // 2026 夏日八周年游园会：记录 131 的 posterUrl 为空，实际文件按结束日期 08-30 归档
+  "131": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-08-30/1796051495397-4iy83o.jpg",
   "32": "assets/posters/32.jpg",
   "33": "assets/posters/33.jpg",
   "35": "assets/posters/35.jpg",
