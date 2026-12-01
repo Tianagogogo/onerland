@@ -1302,7 +1302,12 @@ function handleHomeTimelineAction(action, idx, btn) {
 function syncHomeQuickToolsPlacement() {
   const mobileBox = document.getElementById('home-quick-tools-mobile');
   if (!mobileBox) return;
-  const pills = Array.from(document.querySelectorAll('#view-home-page .almanac-entry-pill:not(.assistant-home-entry)'));
+  const allShowsBtn = document.querySelector('#view-home-page .micro-timeline-all-btn');
+  const headRow = document.querySelector('#view-home-page .micro-timeline-head-row');
+  if (allShowsBtn && headRow && allShowsBtn.parentElement !== headRow) {
+    headRow.appendChild(allShowsBtn);
+  }
+  const pills = Array.from(document.querySelectorAll('#view-home-page .almanac-entry-pill:not(.assistant-home-entry):not(.micro-timeline-all-btn)'));
   if (!pills.length) return;
   const isMobile = window.matchMedia ? window.matchMedia('(max-width: 640px)').matches : window.innerWidth <= 640;
   if (isMobile) {
