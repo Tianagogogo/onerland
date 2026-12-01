@@ -7120,10 +7120,11 @@ body.feature-modal-open { overflow: hidden; }
 .show-card--canceled .archive-strip-title,
 .timeline-card--canceled .timeline-card-title {
   text-decoration: line-through;
-  color: #94a3b8;
+  text-decoration-color: rgba(100, 116, 139, 0.55);
+  color: #64748b;
 }
 .tour-poster-wrap.is-cancelled img {
-  filter: grayscale(45%) brightness(0.9);
+  filter: grayscale(35%) brightness(0.96) contrast(0.98);
 }
 .poster-cancelled-stamp {
   display: flex !important;
@@ -7153,8 +7154,30 @@ body.feature-modal-open { overflow: hidden; }
   pointer-events: none;
 }
 .show-canceled-date {
-  color: #94a3b8;
+  color: #7c8798;
   text-decoration: line-through;
+  text-decoration-color: rgba(124, 135, 152, 0.55);
+}
+/* 已取消场次：仅保留信息与海报回顾，无效交互按钮一律不占位 */
+#home-upcoming-timeline .tl-quick-bar [hidden],
+#home-upcoming-timeline .timeline-card .tl-quick-btn[hidden],
+.timeline-card .tl-quick-bar [hidden],
+.tl-quick-bar [hidden],
+.tour-actions-row [hidden],
+.archive-actions-row [hidden],
+.card-venue-actions--mobile [hidden] {
+  display: none !important;
+}
+.show-cancel-note {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #7c8798;
+  overflow-wrap: anywhere;
+}
+.timeline-card--canceled .tl-sale-status,
+.show-card--canceled .sale-rounds-panel {
+  display: none !important;
 }
 
 /* ================= 🔄 已改期：状态胶囊 / 海报印章 / 原定日期说明行 ================= */

@@ -1653,14 +1653,31 @@ function refreshTicketShowOptions() {
     records.push({ ...rec, name, date: String(rec.date || '').slice(0, 10) });
   };
 
-  (AppState.cloudTickets || []).forEach(t => add({ name: t.city, date: t.show_date, venue: t.venue || '' }));
-  (AppState.cloudArchives || []).forEach(a => add({ name: a.title, date: a.showDate, venue: a.venue || '' }));
-  (AppState.footprints || []).forEach(f => add({ name: f.title, date: f.date, venue: f.venue || '' }));
+  (AppState.cloudTickets || []).forEach(t => add({
+    name: t.city,
+    date: t.show_date,
+    venue: t.venue || '',
+    canceled: typeof isTourCancelled === 'function' && isTourCancelled(t)
+  }));
+  (AppState.cloudArchives || []).forEach(a => add({
+    name: a.title,
+    date: a.showDate,
+    venue: a.venue || '',
+    canceled: typeof isTourCancelled === 'function' && isTourCancelled(a)
+  }));
+  (AppState.footprints || []).forEach(f => add({
+    name: f.title,
+    date: f.date,
+    venue: f.venue || '',
+    canceled: typeof isFootprintCanceled === 'function' && isFootprintCanceled(f)
+  }));
 
+  // 已取消场次排到末尾并显式标注，避免误录票根，同时保留历史选择入口。
+  records.sort((a, b) => Number(a.canceled) - Number(b.canceled));
   const current = sel.value;
   ticketShowRecords = records;
   sel.innerHTML = `<option value="">选择场次自动带入</option>` +
-    records.map((rec, i) => `<option value="${i}">${escapeTicketHtml(rec.name)}${rec.date ? ` · ${rec.date}` : ''}</option>`).join('');
+    records.map((rec, i) => `<option value="${i}">${rec.canceled ? '[已取消] ' : ''}${escapeTicketHtml(rec.name)}${rec.date ? ` · ${rec.date}` : ''}</option>`).join('');
   sel.value = current && records[Number(current)] ? current : '';
 }
 

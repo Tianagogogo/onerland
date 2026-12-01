@@ -186,6 +186,7 @@ function getNextMeetCountdown(targets) {
       };
     })
     .filter(x => !isNaN(x.ts) && x.ts + 3 * 3600 * 1000 > Date.now())
+    .filter(x => !(typeof isTourCancelled === 'function' && isTourCancelled(x.item)))
     .sort((a, b) => a.ts - b.ts);
   if (!list.length) return null;
   const plannedList = list.filter(x => x.planned);
@@ -761,6 +762,8 @@ function buildHomeTimelineList() {
     transport: pickTransportTextOf(item),
     exitGuide: item.exitGuide || item.exit_guide || '',
     status: item.status || '',
+    // 取消 / 延期说明：卡片上温和展示一行，不打断标题与日期
+    statusNote: item.statusNote || item.status_note || item.cancelNote || item.cancel_note || item.rescheduleNote || item.reschedule_note || '',
     // 开票轮次：供卡片底部开票状态栏计算「最新一轮倒计时 / 已售罄」用
     rounds: Array.isArray(item.rounds) ? item.rounds : [],
     saleInfo: item.saleInfo || item.sale_note || item.saleNote || '',
@@ -853,7 +856,6 @@ function homeTimelineSaleStatusHtml(item, options) {
 function renderUpcomingMiniTimeline() {
   const box = document.getElementById('home-upcoming-timeline');
   if (!box) return;
-  // 规则：仅展示未开演 / 当天进行中的场次；已落幕、已取消、已过日期的场次一律不进首页时间轴（仍完整保留在「档案」）
   const all = buildHomeTimelineList().slice();
   const todayCN = typeof getBeijingNow === 'function' ? getBeijingNow().ymd : todayYmd();
   const todayTs = new Date(todayCN + 'T00:00:00').getTime();
@@ -868,12 +870,13 @@ function renderUpcomingMiniTimeline() {
     return /(ended|已落幕|已结束|已收官|finished|past)/.test(statusRaw);
   };
   const isCanceledShow = item => (typeof isTourCancelled === 'function' ? isTourCancelled(item) : false);
+  // 取消场次保留提示卡片，但不作为「下一场」倒计时目标。
   const upcoming = all
     .filter(item => !isNaN(tsOf(item)))
     .filter(item => tsOf(item) >= todayTs)
-    .filter(item => !isCanceledShow(item) && !isEndedShow(item))
-    .sort((a, b) => tsOf(a) - tsOf(b)); // 由近到远：越临近今天越靠前
-  const pinned = upcoming.length ? upcoming[0] : null;
+    .filter(item => !isEndedShow(item))
+    .sort((a, b) => tsOf(a) - tsOf(b));
+  const pinned = upcoming.find(item => !isCanceledShow(item)) || null;
   const list = upcoming.slice(0, 4);
   // 手机端：多于 1 场时改为横向滑动轨道，首屏只完整展示 1 场
   box.classList.toggle('is-rail', list.length > 1);
@@ -929,7 +932,7 @@ function renderUpcomingMiniTimeline() {
             : (item === pinned)
               ? `<span class="timeline-next-badge tl-state-chip">⚡ 下一场</span>`
               : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : '待开演'}</span>`;
-    const showtimePillHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}`, title: safeTitle });
+    const showtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}`, title: safeTitle });
     const showtimeRowHtml = showtimePillHtml ? `<div class="showtime-meta-row">${showtimePillHtml}</div>` : '';
     const homePriceText = String(item.prices || '').trim();
     const homePriceHtml = homePriceText ? `<p class="home-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${escapeContributorText(homePriceText)}" title="${escapeContributorText(homePriceText)}">💰 ${homePriceText}</p>` : '';
@@ -950,7 +953,7 @@ function renderUpcomingMiniTimeline() {
     const safeArtist = String(item.artist || 'ONER').replace(/['"<>]/g, '');
     const homeShowKey = typeof buildShowKey === 'function' ? buildShowKey(item.venue || item.city, safeTitle) : '';
     const footprintSaved = typeof findFootprintIndex === 'function' && findFootprintIndex({ showKey: homeShowKey, title: safeTitle, date: safeDate, venue: safeVenue }) >= 0;
-    const footprintPillHtml = `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${safeDate}', '${safeVenue}', '${safeArtist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
+    const footprintPillHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${safeDate}', '${safeVenue}', '${safeArtist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
     const mobileExtraHtml = `${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle, 'tour-action-btn tl-detail-btn') : ''}${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-reschedule-info="${String(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '').replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}`;
     const mobileActionsHtml = mobileExtraHtml ? `<div class="tour-meta-actions timeline-meta-actions card-head-actions--mobile">${mobileExtraHtml}</div>` : '';
     const topTagsHtml = (lifecycleChip || planPillHtml || footprintPillHtml) ? `<div class="tour-top-tags">${lifecycleChip}${planPillHtml}${footprintPillHtml}</div>` : '';
@@ -986,6 +989,7 @@ function renderUpcomingMiniTimeline() {
               ${showtimeRowHtml}
               ${homePriceHtml}
               ${homeTimelineSaleStatusHtml(item, { isCanceled })}
+              ${isCanceled && typeof getShowCancelNote === 'function' && getShowCancelNote(item) ? `<p class="show-cancel-note">📝 ${escapeContributorText(getShowCancelNote(item))}</p>` : ''}
               ${homeVenueActionsHtml}
               </div>
             </div>
@@ -995,9 +999,9 @@ function renderUpcomingMiniTimeline() {
         <div class="tl-quick-bar" data-tl-bar="${idx}">
           <button type="button" class="tl-quick-btn" data-tl-action="traffic" data-tl-idx="${idx}" aria-expanded="false">🚇 交通</button>
           <button type="button" class="tl-quick-btn" data-tl-action="travel" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🚄 出行比价</button>
-          <button type="button" class="tl-quick-btn" data-tl-action="checkin" data-tl-idx="${idx}">🍜 同款打卡</button>
-          <button type="button" class="tl-quick-btn" data-tl-action="security" data-tl-idx="${idx}" aria-expanded="false">🛡️ 安检体验</button>
-          <button type="button" class="tl-quick-btn" data-tl-action="buddy" data-tl-idx="${idx}">🤝 找搭子</button>
+          <button type="button" class="tl-quick-btn" data-tl-action="checkin" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🍜 同款打卡</button>
+          <button type="button" class="tl-quick-btn" data-tl-action="security" data-tl-idx="${idx}" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🛡️ 安检体验</button>
+          <button type="button" class="tl-quick-btn" data-tl-action="buddy" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🤝 找搭子</button>
         </div>
       </div>
     `;

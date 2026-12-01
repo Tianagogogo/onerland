@@ -1313,6 +1313,9 @@ function showLifecycleStatusOf(show) {
 function isTourCancelled(item) {
   if (!item) return false;
   if (showLifecycleStatusOf(item) === SHOW_LIFECYCLE_STATUS.CANCELED) return true;
+  const noteText = ['remark', 'remarks', 'note', 'notes', 'statusNote', 'status_note', 'cancelNote', 'cancel_note', 'rescheduleNote', 'reschedule_note']
+    .map(key => item[key]).filter(Boolean).join(' ');
+  if (/(?:已取消|演出取消|取消演出|本场取消|取消举办|因故取消|取消$)/.test(noteText)) return true;
   try {
     const clone = Object.assign({}, item);
     ['posterUrl', 'poster_url', 'poster', 'cover', 'image', 'originalPosterUrl', 'original_poster_url',
@@ -1348,6 +1351,14 @@ function isShowRescheduled(show) {
   return Boolean(note && /原定|改期|延期调整/.test(note));
 }
 window.getShowRescheduleNote = getShowRescheduleNote;
+
+function getShowCancelNote(show) {
+  if (!show) return '';
+  const note = show.statusNote || show.status_note || show.cancelNote || show.cancel_note || show.cancellationReason
+    || show.remark || show.note || getShowRescheduleNote(show) || '';
+  return String(note).replace(/<[^>]*>/g, '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+window.getShowCancelNote = getShowCancelNote;
 
 // 改期说明单行文本：原定 / 改期后日期 + 说明，用于胶囊 tooltip 与海报弹窗条幅
 function buildRescheduleInfoText(show) {

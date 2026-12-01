@@ -2055,8 +2055,8 @@ function adminBatchEditorRowHtml(m, idx) {
           <input data-field="city" value="${admEditEsc(f.city)}" ${isArchive ? 'disabled' : ''} oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-400" /></label>
         <label class="min-w-0"><span class="block text-slate-500 mb-0.5">场馆名称</span>
           <input data-field="venue" value="${admEditEsc(f.venue)}" ${isArchive ? 'disabled' : ''} oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-400" /></label>
-        <label class="min-w-0 lg:col-span-2"><span class="block text-slate-500 mb-0.5">改期记录</span>
-          <input data-field="note" value="${admEditEsc(f.note)}" placeholder="如：原定 2026-05-01，后改期举办" oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+        <label class="min-w-0 lg:col-span-2"><span class="block text-slate-500 mb-0.5">状态备注</span>
+          <input data-field="note" value="${admEditEsc(f.note)}" placeholder="如：原定 2026-05-01，因故取消 / 后改期举办" oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
       </div>
       <span class="adm-batch-edit-dirty hidden shrink-0 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold">已修改</span>
     </div>

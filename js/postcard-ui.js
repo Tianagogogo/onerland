@@ -654,6 +654,7 @@
     const today = new Date();
     const out = [];
     const shows = (Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [])
+      .filter(s => !(typeof isTourCancelled === 'function' && isTourCancelled(s)))
       .map(s => String(s.show_date || s.date || '').slice(0, 10))
       .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= iso(today))
       .sort()[0];
