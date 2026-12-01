@@ -5,12 +5,13 @@ function preprocessImageForLocalOCR(dataUrl) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      const scale = img.width < 1200 ? 2 : 1.3;
+      const maxEdge = Math.max(img.width, img.height) || 1;
+      const scale = maxEdge < 1600 ? Math.min(2, 1600 / maxEdge) : 1;
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
       const ctx = canvas.getContext('2d');
-      ctx.filter = 'grayscale(100%) contrast(165%) brightness(105%)';
+      ctx.filter = 'grayscale(100%) contrast(125%) brightness(104%)';
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       resolve(canvas.toDataURL('image/png'));
     };
@@ -20,9 +21,11 @@ function preprocessImageForLocalOCR(dataUrl) {
 }
 
 const OCR_TOUR_THEME_ALIASES = {
+  '极致声色': '极尽声色',
   '镜像导游记': '镜像环游记',
   '镜像寻游记': '镜像环游记',
-  '镜像寻旅': '镜像环游记'
+  '镜像寻旅': '镜像环游记',
+  '镜象环游记': '镜像环游记'
 };
 
 function normalizeOCRTourTheme(value) {
@@ -40,46 +43,64 @@ function inferShowCategoryFromText(text) {
 window.inferShowCategoryFromText = inferShowCategoryFromText;
 
 function parseShowsFromOCRText(rawText) {
-  const year = new Date().getFullYear();
-  const inferredCategory = inferShowCategoryFromText(rawText);
+  const text = String(rawText || '');
+  const yearMatch = text.match(/(20\d{2})/);
+  const year = yearMatch ? Number(yearMatch[1]) : new Date().getFullYear();
+  const inferredCategory = inferShowCategoryFromText(text);
   let artist = 'ONER';
-  if (rawText.includes('岳岳') || /PINKRAY/i.test(rawText)) artist = '岳岳';
-  else if (rawText.includes('木子洋') || /KWIN/i.test(rawText)) artist = '木子洋';
-  else if (rawText.includes('灵超') || /DIDI/i.test(rawText)) artist = '灵超';
-  else if (rawText.includes('坤音')) artist = '坤音娱乐';
+  if (text.includes('岳岳') || /PINKRAY/i.test(text)) artist = '岳岳';
+  else if (text.includes('木子洋') || /KWIN/i.test(text)) artist = '木子洋';
+  else if (text.includes('灵超') || /DIDI/i.test(text)) artist = '灵超';
+  else if (text.includes('坤音')) artist = '坤音娱乐';
 
-  const seriesMatch = rawText.match(/(chillparty\s*plus\+?|chillparty|[「《][^」》]+[」》])/i);
+  const seriesMatch = text.match(/(极尽声色|极致声色|chill\s*party\s*plus\+?|chill\s*party|无限未来|恶浪狂欢季|镜像环游记|镜象环游记|夏日八周年游园会|[「《][^」》\n]{2,24}[」》]|[^\n]{2,18}(?:音乐节|音乐嘉年华|嘉年华))/i);
   const theme = normalizeOCRTourTheme(seriesMatch ? seriesMatch[1].trim() : '');
 
+  const cityRe = /(北京|上海|广州|深圳|杭州|南京|合肥|西安|成都|重庆|武汉|长沙|苏州|天津|郑州|青岛|厦门|佛山|常州|宁波|海口|沈阳|福州|聊城|襄阳|乐山|峨眉山|汕头|南宁|[\u4e00-\u9fa5]{2,4}站)/;
+  const dateRe = /(?:(20\d{2})[年.\-\/])?(0?[1-9]|1[0-2])[月.\-\/](0?[1-9]|[12]\d|3[01])[日号]?/;
+  const venueRe = /([^\n，,。]{2,24}(?:体育馆|体育场|奥体中心|文体中心|文化中心|音乐中心|ECM中心|大草地|音乐秀场|公园|乐园|剧场|Live\s*House|LIVEHOUSE|现场|广场|基地))/i;
+
+  const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
   const rows = [];
-  rawText.split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(line => {
-    const d = line.match(/(?:(\d{4})[年\.\-\/])?(\d{1,2})[月\.\-\/](\d{1,2})[日号]?/);
-    const c = line.match(/(北京|上海|广州|深圳|杭州|南京|合肥|西安|成都|重庆|武汉|长沙|苏州|天津|郑州|青岛|厦门|[\u4e00-\u9fa5]{2,4}站)/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const windowText = [line, lines[i + 1] || ''].join(' ');
+    const d = line.match(dateRe);
+    const c = line.match(cityRe) || windowText.match(cityRe);
     if (d && c) {
       const y = d[1] || year;
-      const m = d[2].padStart(2, '0');
-      const day = d[3].padStart(2, '0');
-      rows.push({
-        artist,
-        theme,
-        city_or_title: c[1].endsWith('站') ? c[1] : `${c[1]}站`,
-        date: `${y}-${m}-${day}`,
-        venue: line.replace(c[0], '').trim().slice(0, 24),
-        category: inferredCategory
-      });
+      const m = String(d[2]).padStart(2, '0');
+      const day = String(d[3]).padStart(2, '0');
+      const dateIso = `${y}-${m}-${day}`;
+      const vm = windowText.match(venueRe);
+      const venue = vm ? vm[1].trim() : line.replace(c[0], '').replace(d[0], '').trim().slice(0, 24);
+      const cityStop = c[1].endsWith('站') ? c[1] : `${c[1]}站`;
+      if (!rows.some(r => r.date === dateIso && r.city_or_title === cityStop)) {
+        rows.push({
+          artist,
+          theme,
+          city_or_title: cityStop,
+          date: dateIso,
+          venue,
+          category: inferredCategory
+        });
+      }
     }
-  });
+  }
 
   if (rows.length >= 2) return rows;
 
-  const singleDate = rawText.match(/(?:(\d{4})[年\.\-\/])?(\d{1,2})[月\.\-\/](\d{1,2})[日号]?/);
-  const dateStr = singleDate ? `${singleDate[1] || year}-${singleDate[2].padStart(2, '0')}-${singleDate[3].padStart(2, '0')}` : '';
+  const singleDate = text.match(dateRe);
+  const dateStr = singleDate ? `${singleDate[1] || year}-${String(singleDate[2]).padStart(2, '0')}-${String(singleDate[3]).padStart(2, '0')}` : '';
+  const singleCity = text.match(cityRe);
+  const singleVenue = text.match(venueRe);
+  const cityStop = singleCity ? (singleCity[1].endsWith('站') ? singleCity[1] : `${singleCity[1]}站`) : '';
   return [{
     artist,
     theme,
-    city_or_title: theme || '识别场次',
+    city_or_title: cityStop || theme || '识别场次',
     date: dateStr,
-    venue: '',
+    venue: singleVenue ? singleVenue[1].trim() : '',
     category: inferredCategory
   }];
 }
@@ -87,8 +108,8 @@ function parseShowsFromOCRText(rawText) {
 async function recognizePosterShows(posterUrl, onStatus) {
   const status = typeof onStatus === 'function' ? onStatus : () => {};
   const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
-  const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
-  const promptText = '识别海报或排期表中的演出场次，仅返回JSON数组：[{"artist":"","theme":"","city_or_title":"","date":"YYYY-MM-DD","venue":"","category":"tour|festival|anniversary|fanmeeting|other"}]；音乐节/Festival/嘉年华填 festival，周年/派对填 anniversary，见面会/签售填 fanmeeting，晚会/歌会/其他填 other，演唱会/巡演及其余场次填 tour';
+  const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+  const promptText = '你是演出海报信息提取助手。请准确识别图片中的演出场次（若是巡演排期表则列出全部场次，若是单场海报则列1条），仅返回JSON数组，不要任何多余文字：[{"artist":"ONER或成员名","theme":"巡演/活动主题名（如极尽声色、CHILL PARTY、无限未来，音乐节可留空或填系列名）","city_or_title":"城市站名（如北京站）或音乐节全称","date":"YYYY-MM-DD","venue":"完整场馆名称","category":"tour|festival|anniversary|fanmeeting|other"}]。注意：不要把票价数字或19:30开演时间当成日期；音乐节/嘉年华填 festival，周年派对填 anniversary，见面会/签售填 fanmeeting，晚会/歌会/其他填 other，演唱会/巡演填 tour。';
   let shows = [];
   let aiSucceeded = false;
   let aiError = null;
@@ -99,7 +120,7 @@ async function recognizePosterShows(posterUrl, onStatus) {
 
     try {
       for (const model of models) {
-        status(`🤖 正在尝试模型 ${model} 识别海报...`);
+        status(`🤖 正在使用 ${model} 识别海报...`);
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const resp = await fetch(endpoint, {
           method: 'POST',
@@ -110,14 +131,24 @@ async function recognizePosterShows(posterUrl, onStatus) {
                 { text: promptText },
                 { inline_data: { mime_type: mime, data: base64 } }
               ]
-            }]
+            }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json'
+            }
           })
         });
         if (resp.status === 404) continue;
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        if (!resp.ok) {
+          const errText = await resp.text().catch(() => '');
+          throw new Error(`HTTP ${resp.status}${errText ? `: ${errText.slice(0, 120)}` : ''}`);
+        }
         const json = await resp.json();
-        const txt = json.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-        shows = JSON.parse(txt.replace(/```json|```/gi, '').trim());
+        const txt = String(json.candidates?.[0]?.content?.parts?.[0]?.text || '[]')
+          .replace(/```json|```/gi, '')
+          .trim();
+        const arrMatch = txt.match(/\[[\s\S]*\]/);
+        shows = JSON.parse(arrMatch ? arrMatch[0] : txt);
         aiSucceeded = true;
         break;
       }
@@ -130,7 +161,9 @@ async function recognizePosterShows(posterUrl, onStatus) {
     if (typeof Tesseract === 'undefined') {
       throw aiError || new Error('这次没识别出来，换个更清晰的图再试一次就好');
     }
-    status('🔍 AI 节点不可用，已自动切换本地中文 OCR 识别...');
+    status(aiError
+      ? `⚠️ AI 识别失败（${aiError.message}），已自动切换本地中文 OCR...`
+      : '🔍 未配置 AI 密钥，正在使用本地中文 OCR 识别（建议配置 Gemini Key 提升艺术字准确率）...');
     const enhanced = posterUrl.startsWith('data:image/') ? await preprocessImageForLocalOCR(posterUrl) : posterUrl;
     const res = await Tesseract.recognize(enhanced, 'chi_sim+eng');
     shows = parseShowsFromOCRText((res.data?.text || '').trim());

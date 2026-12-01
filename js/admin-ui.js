@@ -392,8 +392,8 @@ async function startAdminPosterBatch(files) {
 
     let dataUrl = '';
     try {
-      // 预压缩到 1200px 再识别：手机原图直接进 OCR 极易触发 Safari 内存重载
-      const ocrSource = await prepareAdminImageSource(file);
+      // 预压缩到 1600px / 0.92 再识别，保留海报小字清晰度同时防止手机内存重载
+      const ocrSource = await prepareAdminImageSource(file, 1600, 0.92);
       dataUrl = await compressImageToDataURL(ocrSource, 640, 0.72, 60 * 1024);
       const shows = await recognizePosterShows(ocrSource);
       const drafts = makeOCRBatchDrafts(shows, dataUrl, sourceName)
