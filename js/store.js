@@ -128,7 +128,10 @@ function compactOfflineTourRow(row) {
   ['venue', 'transport', 'exit_guide', 'exitGuide', 'subType', 'category', 'status', 'prices', 'seatUrl', 'slot', 'merchBooth', 'reschedule_note', 'theme', 'rounds', 'endDate', 'end_date', 'date', 'posterPosition', 'posterScale', 'original_poster_url', 'originalPosterUrl', 'rescheduleNote', 'scheduleImgs', 'viewImgs', 'setlist'].forEach(key => {
     if (meta[key] != null && meta[key] !== '') kept[key] = meta[key];
   });
-  if (meta.posterUrl && /^https?:\/\//i.test(String(meta.posterUrl))) kept.posterUrl = meta.posterUrl;
+  const posterText = String(meta.posterUrl || '');
+  if (posterText && (/^https?:\/\//i.test(posterText) || (/^data:image\//i.test(posterText) && posterText.length <= 600000))) {
+    kept.posterUrl = posterText;
+  }
   return {
     id: source.id,
     title: source.title,
@@ -2014,21 +2017,56 @@ function mergeTourRowsById(rows, richRows) {
   return (Array.isArray(rows) ? rows : []).map(row => richById.get(String(row && row.id)) || row);
 }
 
-async function fetchTicketRows() {
-  const url = `${SUPABASE_URL}/rest/v1/tickets?select=*&order=id.desc`;
-  let lastErr;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const rows = await res.json();
-      return Array.isArray(rows) ? rows : [];
-    } catch (e) {
-      lastErr = e;
-      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 800));
+// 分页按演出日期倒序拉取：首屏先拿到最近场次（含大体积内联海报），其余分批补齐，
+// 避免单次 7MB+ 的整表响应把海报 / 场馆一直卡在轻量占位状态。
+async function fetchTicketRowsCompact() {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_shows`, {
+    method: 'POST', headers: SB_HEADERS, body: '{}', cache: 'no-store'
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  return (Array.isArray(data) ? data : [])
+    .map(item => (item && item.payload) ? item.payload : item)
+    .filter(item => item && item.id != null);
+}
+
+async function fetchTicketRows(onFirstPage) {
+  try {
+    const compactRows = await fetchTicketRowsCompact();
+    if (compactRows.length) {
+      if (typeof onFirstPage === 'function') onFirstPage(compactRows.slice());
+      return compactRows;
     }
+  } catch (e) { /* RPC 未部署时回退分页拉取 */ }
+  const pageSize = 10;
+  const all = [];
+  let offset = 0;
+  while (offset < 2000) {
+    const url = `${SUPABASE_URL}/rest/v1/tickets?select=*&order=ticket_time.desc.nullslast&limit=${pageSize}&offset=${offset}`;
+    let rows = null;
+    let lastErr;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        rows = Array.isArray(data) ? data : [];
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 800));
+      }
+    }
+    if (!rows) throw lastErr;
+    if (!rows.length) break;
+    all.push(...rows);
+    if (offset === 0 && typeof onFirstPage === 'function') {
+      try { onFirstPage(all.slice()); } catch (e) { /* 首屏局部渲染失败不影响后续 */ }
+    }
+    if (rows.length < pageSize) break;
+    offset += pageSize;
   }
-  throw lastErr;
+  return all;
 }
 // 本地默认场次已彻底移除：所有演出数据 100% 来自 Supabase 云端表
 async function loadLocalTourData() {
@@ -2997,8 +3035,10 @@ function renderLoadedTourData() {
   }
 }
 
+let tourLoadSeq = 0;
 async function loadTourData(force) {
   force = Boolean(force);
+  const loadSeq = ++tourLoadSeq;
   if (typeof window.updateAuthButtonUI === 'function') {
     window.updateAuthButtonUI();
   }
@@ -3101,24 +3141,6 @@ async function loadTourData(force) {
     liteOk = true;
     renderLoadedTourData();
 
-    // 近期场次优先补全重字段。即使整表请求缓慢，近期卡片也不会长期停留在无海报、无票价状态。
-    const priorityIds = liteState.tickets.map(item => item && item.cloudId).filter(Boolean);
-    if (priorityIds.length) {
-      try {
-        const priorityRows = await fetchTicketRowsByIds(priorityIds);
-        if (priorityRows.length) {
-          const mergedRows = mergeTourRowsById(liteRows, priorityRows);
-          publicDataCacheWrite('tour:lite', mergedRows);
-          const priorityState = buildTourStateFromRows(mergedRows);
-          AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(priorityState.tickets, false));
-          AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(priorityState.archives, true));
-          AppState.showLoadError = '';
-          renderLoadedTourData();
-        }
-      } catch (e) {
-        console.warn('loadTourData upcoming details failed:', e);
-      }
-    }
   } catch (e) {
     console.warn('loadTourData lite failed:', e);
     const offlineRows = readOfflineTourSnapshot();
@@ -3134,7 +3156,15 @@ async function loadTourData(force) {
 
   // ===== 阶段三：后台补全海报/交通/座位等重字段，到了再就地刷新 =====
   try {
-    const list = await fetchTicketRows();
+    const list = await fetchTicketRows((firstRows) => {
+      if (loadSeq !== tourLoadSeq) return;
+      const quickState = buildTourStateFromRows(firstRows);
+      AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(quickState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(quickState.archives, true));
+      AppState.showLoadError = '';
+      renderLoadedTourData();
+    });
+    if (loadSeq !== tourLoadSeq) return;
     publicDataCacheWrite('tour:full', list);
     const fullState = buildTourStateFromRows(list);
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(fullState.tickets, false));
