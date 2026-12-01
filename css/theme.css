@@ -6552,38 +6552,44 @@ body.feature-modal-open { overflow: hidden; }
 .brand-toolbar-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .brand-toolbar-title { font-size: 12.5px; font-weight: 800; color: #0f172a; }
 .brand-toolbar-sub { font-size: 10px; color: #94a3b8; }
-.brand-admin-toolbar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.brand-add-btn {
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(221, 5, 20, 0.3);
-  background: linear-gradient(120deg, #DD0514 0%, #8D0D0E 100%);
-  color: #ffffff;
-  font-size: 11.5px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 8px 18px rgba(141, 13, 14, 0.2);
-}
-.brand-add-btn:hover { filter: brightness(1.06); }
+.brand-admin-toolbar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.brand-submit-btn,
+.brand-add-btn,
 .brand-sync-btn,
 .brand-refresh-btn {
-  padding: 8px 12px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 1px solid rgba(148, 163, 184, 0.55);
-  background: #ffffff;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f7fa 34%, #e2e8f0 72%, #f1f5f9 100%);
   color: #334155;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 6px 14px rgba(148, 163, 184, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(148, 163, 184, 0.22), 0 2px 6px rgba(15, 23, 42, 0.07);
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
-.brand-sync-btn {
-  border-color: rgba(14, 116, 144, 0.38);
-  color: #0e7490;
-  background: #ecfeff;
-}
+.brand-submit-btn:hover,
+.brand-add-btn:hover,
 .brand-sync-btn:hover,
-.brand-refresh-btn:hover { filter: brightness(0.98); }
+.brand-refresh-btn:hover {
+  border-color: #94a3b8;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 30%, #cfd8e3 78%, #e8eef5 100%);
+  color: #0f172a;
+  box-shadow: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(148, 163, 184, 0.3), 0 3px 8px rgba(15, 23, 42, 0.09);
+}
+.brand-submit-btn:disabled,
+.brand-add-btn:disabled,
+.brand-sync-btn:disabled,
+.brand-refresh-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .brand-admin-hint { font-size: 9.5px; color: #64748b; }
 
 .brand-filter-bar {
@@ -8217,16 +8223,7 @@ body.feature-modal-open { overflow: hidden; }
 }
 
 /* ================= 💼 商务投稿与待审队列 ================= */
-.brand-toolbar-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.brand-submit-btn {
-  padding: 8px 12px; border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: linear-gradient(145deg, #ffffff, #eef3f8);
-  color: #334155; font-size: 11px; font-weight: 800; cursor: pointer;
-  box-shadow: inset 0 1px 0 #ffffff, 0 6px 14px rgba(148,163,184,.16);
-  white-space: nowrap;
-}
-.brand-submit-btn:hover { border-color: #94a3b8; color: #0f172a; }
+.brand-toolbar-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .endorsement-submit-overlay {
   position: fixed; inset: 0; z-index: 12000;
   display: flex; align-items: center; justify-content: center;
@@ -13430,26 +13427,32 @@ body.feature-modal-open { overflow: hidden; }
   .brand-toolbar {
     flex-direction: row;
     align-items: center;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 8px;
   }
   .brand-toolbar-copy { flex: 1 1 auto; min-width: 0; }
   .brand-toolbar-actions {
-    width: auto;
-    flex: 0 0 auto;
-    justify-content: flex-end;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 100%;
+    justify-content: flex-start;
     flex-wrap: wrap;
     gap: 6px;
   }
-  .brand-toolbar-actions .brand-submit-btn {
-    padding: 4px 10px;
-    font-size: 12px;
-    line-height: 1.4;
+  .brand-toolbar-actions .brand-submit-btn,
+  .brand-toolbar-actions .brand-add-btn,
+  .brand-toolbar-actions .brand-sync-btn,
+  .brand-toolbar-actions .brand-refresh-btn {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 11px;
+    line-height: 1;
     white-space: nowrap;
-    flex-shrink: 0;
+    flex: 0 1 auto;
   }
-  .brand-toolbar-actions .brand-admin-toolbar { flex: 1 1 100%; justify-content: flex-end; }
+  .brand-toolbar-actions .brand-admin-toolbar { width: 100%; min-width: 0; flex: 1 1 100%; justify-content: flex-start; gap: 6px; }
 }
 
 /* ================= 🗓️ 商务档案：官宣年份胶囊 ================= */
