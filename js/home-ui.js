@@ -208,7 +208,12 @@ function renderAnniversaryCard() {
   const nickname = ann.fanNickname || '小伙伴';
   const actionWord = ann.actionWord || '相识';
   const targets = Array.isArray(ann.targets) && ann.targets.length ? ann.targets : ['ONER'];
-  const targetLabel = getAnniversaryTargetsLabel(targets);
+  const inToolMode = typeof isToolMode === 'function' && isToolMode();
+  const rawTarget = getAnniversaryTargetsLabel(targets);
+  const toolTargetSaved = (() => { try { return localStorage.getItem('onerland_tool_target_name') || ''; } catch (e) { return ''; } })();
+  const targetLabel = inToolMode
+    ? (toolTargetSaved || (/^(ONER|岳岳|木子洋|灵超|全员)/i.test(rawTarget) ? 'xxx' : rawTarget))
+    : rawTarget;
 
   const start = new Date(String(ann.firstMeetDate || '2018-08-30').replace(/-/g, '/'));
   const meetDays = isNaN(start) ? 0 : Math.max(1, Math.floor((Date.now() - start.getTime()) / 86400000));
@@ -256,7 +261,7 @@ function renderAnniversaryCard() {
     ? `${meetPrefix} <strong class="countdown-value" style="color:${accent.solid}">${nextMeet.days}</strong> 天<span class="meet-place-full">（${nextMeetTitle} ${nextMeet.date}）</span><span class="meet-place-short">（${meetSuffixShort}）</span>`
     : `与 ${targetLabel} 暂无待开演场次 · 期待下一次线下奔赴`;
 
-  const microList = getMergedAnniversaryList().slice(0, 3);
+  const microList = getMergedAnniversaryList().filter(ev => !inToolMode || !ev.official).slice(0, 3);
   // 紧凑单一文案：距{人名}{后缀} {天数} · …天（数字保留各自高亮色）
   const countdownLabel = typeof AppState !== 'undefined' && AppState.anniversary && typeof AppState.anniversary.countdownLabel === 'string'
     ? AppState.anniversary.countdownLabel
@@ -343,6 +348,16 @@ function renderAnniversaryCard() {
 function openAnniversaryTargetPicker(event) {
   if (event && event.stopPropagation) event.stopPropagation();
   closeAnniversaryTargetPicker();
+  if (typeof isToolMode === 'function' && isToolMode()) {
+    const cur = (() => { try { return localStorage.getItem('onerland_tool_target_name') || 'xxx'; } catch (e) { return 'xxx'; } })();
+    const next = prompt('请输入想纪念的对象名称（例如：xxx / 某部剧 / 自己）：', cur);
+    if (next !== null) {
+      const clean = String(next).trim().slice(0, 24) || 'xxx';
+      try { localStorage.setItem('onerland_tool_target_name', clean); } catch (e) {}
+      if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
+    }
+    return;
+  }
   const ann = AppState.anniversary;
   const options = (typeof getFanIdentityOptions === 'function' ? getFanIdentityOptions() : []);
   const targets = Array.isArray(ann.targets) && ann.targets.length ? ann.targets : ['ONER'];
@@ -469,7 +484,8 @@ function renderAnniversaryManager() {
   const box = document.getElementById('anniversary-manager-body');
   if (!box) return;
   const ann = AppState.anniversary;
-  const merged = getMergedAnniversaryList();
+  const inToolMode = typeof isToolMode === 'function' && isToolMode();
+  const merged = getMergedAnniversaryList().filter(ev => !inToolMode || !ev.official);
   const overrideMap = ann.builtinOverrides || {};
 
   const rows = merged.map(ev => {
@@ -498,7 +514,7 @@ function renderAnniversaryManager() {
     `;
   }).join('');
 
-  const deletedBuiltinCount = (typeof getDeletedBuiltinAnniversaryKeys === 'function')
+  const deletedBuiltinCount = (!inToolMode && typeof getDeletedBuiltinAnniversaryKeys === 'function')
     ? getDeletedBuiltinAnniversaryKeys().length
     : 0;
   const deletedTipHtml = deletedBuiltinCount ? `

@@ -19375,7 +19375,6 @@ footer.site-footer {
 
 .tool-mode-home { display: none; }
 body.tool-mode #tool-mode-home { display: block !important; }
-body.tool-mode #home-anniversary-box,
 body.tool-mode #home-timeline-block,
 body.tool-mode #home-contributor-credits,
 body.tool-mode #home-quick-tools-mobile,
@@ -19611,4 +19610,20 @@ body.tool-mode .nav-segment #top-tab-home::after { content: ''; }
 #view-shows-page .archive-full-venue-bar .card-venue-quick-pair .tour-action-btn:only-child,
 .archive-full-venue-bar .card-venue-quick-pair .tour-action-btn:only-child {
   grid-column: 1 / -1 !important;
+}
+
+/* ================= 🧰 纯工具模式：保留时光倒计时（去 ONER 化）& 自定义卡册对象 ================= */
+body.tool-mode #home-anniversary-box .anniv-milestone-line,
+body.tool-mode #home-anniversary-box .anniv-meet-line,
+body.tool-mode #home-anniversary-box .brand-entry-btn,
+body.tool-mode #home-anniversary-box [onclick*="openChantDictModal"] {
+  display: none !important;
+}
+.collection-custom-member-field { display: none; }
+body.tool-mode .collection-member-field,
+body.tool-mode #collection-filter-member {
+  display: none !important;
+}
+body.tool-mode .collection-custom-member-field {
+  display: flex !important;
 }

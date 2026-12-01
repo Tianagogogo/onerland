@@ -567,7 +567,7 @@
         ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy">` : `<div class="collection-placeholder">${category.icon}</div>`}
         <div class="collection-card-badges">
           <span class="collection-badge is-category">${esc(category.short)}</span>
-          <span class="collection-badge is-member${colors ? ' is-duo' : ''}" style="${memberStyle}">${esc(member.label)}</span>
+          <span class="collection-badge is-member${colors ? ' is-duo' : ''}" style="${memberStyle}">${esc((typeof window.isToolMode === 'function' && window.isToolMode()) ? (item.customMember || '自定义') : member.label)}</span>
         </div>
         ${price ? `<span class="collection-price-tag">${esc(price)}</span>` : ''}
         ${sold ? '<span class="collection-sold-stamp"><b>已出</b><small>SOLD</small></span>' : ''}
@@ -919,6 +919,8 @@
     const name = $('collection-name');
     const category = $('collection-category');
     const member = $('collection-member');
+    const customMemberEl = $('collection-custom-member');
+    if (customMemberEl) customMemberEl.value = '';
     const status = $('collection-status');
     const qty = $('collection-qty');
     const buy = $('collection-buy-price');
@@ -1004,7 +1006,11 @@
       return;
     }
     const category = CAT_MAP[$('collection-category') && $('collection-category').value] ? $('collection-category').value : 'other';
-    const member = MEMBER_MAP[$('collection-member') && $('collection-member').value] ? $('collection-member').value : 'group';
+    const inToolMode = typeof window.isToolMode === 'function' && window.isToolMode();
+    const customMember = String($('collection-custom-member') && $('collection-custom-member').value || '').trim().slice(0, 24);
+    const member = inToolMode
+      ? 'group'
+      : (MEMBER_MAP[$('collection-member') && $('collection-member').value] ? $('collection-member').value : 'group');
     const status = STATUS_MAP[$('collection-status') && $('collection-status').value] ? $('collection-status').value : 'owned';
     const formQty = int($('collection-qty') && $('collection-qty').value, 1, 9999, 1);
     const buyPrice = Math.max(0, num($('collection-buy-price') && $('collection-buy-price').value, 0));
@@ -1018,6 +1024,7 @@
       item.name = name;
       item.category = category;
       item.member = member;
+      if (inToolMode || customMember) item.customMember = customMember;
       item.status = status;
       item.buyPrice = buyPrice;
       item.sellPrice = sellPrice;
@@ -1042,6 +1049,7 @@
         name,
         category,
         member,
+        customMember,
         status,
         qty: status === 'sold' ? 0 : formQty,
         acquiredQty: status === 'wanted' ? 0 : formQty,

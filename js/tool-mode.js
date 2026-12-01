@@ -28,20 +28,53 @@
     try { localStorage.setItem(VENUE_KEY, JSON.stringify(list.slice(0, 200))); } catch (e) { /* ignore */ }
   }
 
+  let cachedTourJsonVenues = [];
+  let tourJsonFetched = false;
+  function ensureTourJsonVenues() {
+    if (tourJsonFetched) return;
+    tourJsonFetched = true;
+    try {
+      fetch('./tour_data.json', { cache: 'force-cache' })
+        .then(r => r.ok ? r.json() : [])
+        .then(list => {
+          if (Array.isArray(list)) {
+            cachedTourJsonVenues = list;
+            if (isToolMode()) renderToolVenueList();
+          }
+        })
+        .catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
   function collectToolVenues() {
+    ensureTourJsonVenues();
     const map = new Map();
     const add = (city, venue) => {
       const c = String(city || '').replace(/\s+/g, ' ').trim();
       const v = String(venue || '').replace(/\s+/g, ' ').trim();
-      if (!v || /待定|未知/.test(v)) return;
+      if (!v || /待定|未知|演出现场/.test(v)) return;
       const key = `${c}|${v}`;
       if (!map.has(key)) map.set(key, { city: c || '未标注城市', venue: v });
     };
     const state = window.AppState || {};
-    [].concat(state.cloudTickets || [], state.cloudArchives || [], state.tickets || []).forEach(item => {
+    [].concat(
+      state.cloudTickets || [],
+      state.cloudArchives || [],
+      state.tickets || [],
+      state.shows || [],
+      state.footprints || [],
+      cachedTourJsonVenues || []
+    ).forEach(item => {
       if (!item) return;
       add(item.city || '', item.venue || '');
     });
+    if (Array.isArray(window.VENUE_CITY_LANDMARKS)) {
+      window.VENUE_CITY_LANDMARKS.forEach(pair => {
+        if (Array.isArray(pair) && pair[0] && pair[1]) {
+          add(pair[1], pair[0]);
+        }
+      });
+    }
     readCustomVenues().forEach(x => add(x.city, x.venue));
     return Array.from(map.values()).sort((a, b) => `${a.city}${a.venue}`.localeCompare(`${b.city}${b.venue}`, 'zh-Hans-CN'));
   }
@@ -52,7 +85,7 @@
     const q = String(query == null ? (document.getElementById('tool-venue-search') || {}).value || '' : query).trim().toLowerCase();
     const all = collectToolVenues();
     const rows = q ? all.filter(x => `${x.city}${x.venue}`.toLowerCase().includes(q)) : all;
-    toolVenueRows = rows.slice(0, 120);
+    toolVenueRows = rows.slice(0, 500);
     if (!toolVenueRows.length) {
       box.innerHTML = '<p class="tool-venue-empty">没有匹配的场馆，试试换关键词，或在上方直接输入城市与场馆名称。</p>';
       return;
