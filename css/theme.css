@@ -9280,7 +9280,6 @@ body.feature-modal-open { overflow: hidden; }
   gap: 14px !important;
 }
 .show-card-main > .poster-square-box,
-.archive-card-main > .poster-square-box,
 #home-upcoming-timeline .timeline-card .poster-square-box {
   width: 136px !important;
   min-width: 136px !important;
@@ -9295,7 +9294,6 @@ body.feature-modal-open { overflow: hidden; }
   object-fit: cover !important;
 }
 .show-card-main > .poster-square-box img,
-.archive-card-main > .poster-square-box img,
 #home-upcoming-timeline .timeline-card .poster-square-box img {
   width: 100% !important;
   height: 100% !important;
@@ -9309,7 +9307,6 @@ body.feature-modal-open { overflow: hidden; }
     gap: 12px !important;
   }
   .show-card-main > .poster-square-box,
-  .archive-card-main > .poster-square-box,
   #home-upcoming-timeline .timeline-card .poster-square-box {
     width: 112px !important;
     min-width: 112px !important;
@@ -9523,7 +9520,6 @@ body.feature-modal-open { overflow: hidden; }
     text-overflow: ellipsis !important;
   }
   .show-card-main > .poster-square-box,
-  .archive-card-main > .poster-square-box,
   #home-upcoming-timeline .timeline-card .poster-square-box {
     width: 118px !important;
     min-width: 118px !important;
@@ -9537,7 +9533,6 @@ body.feature-modal-open { overflow: hidden; }
     align-self: flex-start !important;
   }
   .show-card-main > .poster-square-box img,
-  .archive-card-main > .poster-square-box img,
   #home-upcoming-timeline .timeline-card .poster-square-box img {
     width: 100% !important;
     height: 100% !important;
@@ -17065,8 +17060,6 @@ footer.site-footer {
     gap: 10px !important;
   }
   .show-card.archive-strip .tour-poster-wrap {
-    width: 62px !important;
-    height: 82px !important;
     border-radius: 10px !important;
     align-self: flex-start !important;
   }
@@ -18098,6 +18091,36 @@ footer.site-footer {
 /* ================= 🖼️ 档案 -> 往期演出：统一竖图容器 + 自定义裁切焦点与微调弹窗 ================= */
 .show-card.archive-strip .archive-card-main > .poster-square-box {
   position: relative;
+  width: 118px !important;
+  min-width: 118px !important;
+  max-width: 118px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 3 / 4 !important;
+  flex: 0 0 118px !important;
+  align-self: flex-start !important;
+  object-fit: cover !important;
+}
+@media (max-width: 768px) {
+  .show-card.archive-strip .archive-card-main > .poster-square-box {
+    width: 96px !important;
+    min-width: 96px !important;
+    max-width: 96px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 3 / 4 !important;
+    flex: 0 0 96px !important;
+  }
+}
+@media (max-width: 379.98px) {
+  .show-card.archive-strip .archive-card-main > .poster-square-box {
+    width: 88px !important;
+    min-width: 88px !important;
+    max-width: 88px !important;
+    flex-basis: 88px !important;
+  }
 }
 .show-card.archive-strip .archive-card-main > .poster-square-box img {
   width: 100% !important;
