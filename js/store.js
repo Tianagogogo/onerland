@@ -1822,11 +1822,15 @@ function buildTourStateFromRows(list) {
             meta.category || meta.subType || '',
             `${title} ${meta.venue || ''} ${theme}`
           );
+          // city 只做补全：优先元数据，缺失时从原始标题 / 场馆推导；绝不改写 title。
+          const archiveCity = typeof extractShowCity === 'function'
+            ? extractShowCity({ city: meta.city || '', title: rawTitle, venue: meta.venue || '' }, true)
+            : String(meta.city || '').trim().replace(/^([\u4e00-\u9fa5]{2,10})(?:市|县|区)$/, '$1');
           const archiveRecord = {
             cloudId: row.id,
             artist,
             title,
-            city: String(meta.city || '').trim().replace(/^([\u4e00-\u9fa5]{2,10})(?:市|县|区)$/, '$1'),
+            city: archiveCity || '',
             showDate,
             date: showDate,
             endDate: archiveDateInfo.endDate || '',
