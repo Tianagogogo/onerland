@@ -1015,7 +1015,7 @@ function chantSongCardHtml(song) {
   const badgeTitle = mine
     ? `我的难度评价：${chantStarText(mine)}（${mine}星 · ${chantStarDesc(mine)}）`
     : (stats ? `全站综合难度：★ ${stats.avg.toFixed(1)}（${stats.count}人评价）` : '');
-  const chantCount = song.lines.filter(l => l.chant || (l.segments || []).some(seg => seg.chant)).length;
+  const chantCount = (song.lines || []).filter(l => l && (l.chant || (l.segments || []).some(seg => seg.chant))).length;
   const admin = chantIsAdmin();
   const idAttr = travelEsc(song.id);
   return `
@@ -1456,6 +1456,7 @@ function chantPartsBadgeHtml(text) {
 }
 
 function chantLineHtml(line) {
+  if (!line) return '';
   const segs = Array.isArray(line.segments) ? line.segments : [{ text: chantLinePlain(line), chant: !!line.chant, type: line.chant ? 'chant' : 'normal' }];
   if (!line.singer) {
     const badge = chantPartsBadgeHtml(chantLinePlain({ segments: segs }));
@@ -1466,7 +1467,7 @@ function chantLineHtml(line) {
   const hasBody = segs.some(seg => String(seg && seg.text || '').trim());
   if (!hasBody) return singer;
   const body = `<span class="chant-line-body">${inner}</span>`;
-  return singer + lineHtml;
+  return singer + `<p class="chant-line">${body}</p>`;
 }
 
 function chantLinesHtml(song) {
@@ -4042,6 +4043,7 @@ async function shareChantImage() {
 
 // ===== PDF =====
 function chantPrintLineHtml(line) {
+  if (!line) return '';
   const segs = Array.isArray(line.segments) ? line.segments : [{ text: chantLinePlain(line), chant: !!line.chant, type: line.chant ? 'chant' : 'normal' }];
   let inner = '';
   let opened = false;
