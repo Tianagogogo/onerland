@@ -36,7 +36,7 @@ create table if not exists public.brand_endorsements (
   brand_name    text not null,
   title         text,
   artist        text not null default 'ONER'
-                check (artist in ('ONER', '岳岳', '木子洋', '灵超')),
+                check (artist in ('ONER', 'ONER全员', '岳岳', '木子洋', '灵超')),
   is_active     boolean not null default true,
   period_text   text,
   note          text,
@@ -121,7 +121,7 @@ alter table public.brand_endorsements alter column created_at set not null;
 alter table public.brand_endorsements drop constraint if exists brand_endorsements_artist_chk;
 alter table public.brand_endorsements
   add constraint brand_endorsements_artist_chk
-  check (artist in ('ONER', '岳岳', '木子洋', '灵超'));
+  check (artist in ('ONER', 'ONER全员', '岳岳', '木子洋', '灵超'));
 
 create index if not exists brand_endorsements_active_date_idx
   on public.brand_endorsements (is_active desc, announce_date desc);

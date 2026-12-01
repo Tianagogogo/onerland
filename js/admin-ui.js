@@ -1674,7 +1674,6 @@ async function reconcileInvalidShowDateRecords(force) {
     }
     if (fixed) {
       if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
-      if (typeof showToast === 'function') showToast(`🩹 已修复 ${fixed} 场演出的日期 / 分类格式`);
     }
   } finally {
     invalidDateReconciling = false;

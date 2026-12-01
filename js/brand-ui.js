@@ -8,7 +8,8 @@
 
 const BRAND_TABLE = 'brand_endorsements';
 const BRAND_LOCAL_KEY = 'onerland_brand_endorsements_v1';
-const BRAND_CATEGORIES = ['ONER', '岳岳', '木子洋', '灵超'];
+const BRAND_CATEGORIES = ['ONER全员', '岳岳', '木子洋', '灵超'];
+const BRAND_ONER_DB_LEGACY = 'ONER';
 const BRAND_STATUSES = [
   { key: 'active', label: '🟢 正在合作中' },
   { key: 'ended', label: '⚪ 合作已结束' }
@@ -70,7 +71,7 @@ function brandIsActiveValue(value) {
 function normalizeBrandRecord(row) {
   const r = row || {};
   const rawCategory = String(r.artist || r.category || '').trim();
-  const normalizedCategory = rawCategory === 'ONER全员' ? 'ONER' : rawCategory;
+  const normalizedCategory = (rawCategory === 'ONER' || rawCategory === '全员') ? 'ONER全员' : rawCategory;
   const category = BRAND_CATEGORIES.includes(normalizedCategory) ? normalizedCategory : BRAND_CATEGORIES[0];
   const activeRaw = r.isActive !== undefined ? r.isActive : r.is_active;
   return {
@@ -278,6 +279,19 @@ async function brandAdminRpc(fnName, params) {
     : '';
   if (!key) throw new Error('admin-key-cancelled');
   return brandRpc(fnName, Object.assign({}, params || {}, { p_admin_key: key }));
+}
+
+// 云端函数可能处于 ONER 或 ONER全员 两种校验版本：先按界面值提交，校验报错时自动回退旧值重试
+async function brandAdminRpcArtistFallback(fnName, params) {
+  try {
+    return await brandAdminRpc(fnName, params);
+  } catch (err) {
+    const message = String((err && (err.message || err.detail)) || '');
+    if (params && params.p_artist === 'ONER全员' && /合作对象|艺人|artist/i.test(message)) {
+      return brandAdminRpc(fnName, Object.assign({}, params, { p_artist: BRAND_ONER_DB_LEGACY }));
+    }
+    throw err;
+  }
 }
 
 async function brandRpc(fnName, params) {
@@ -811,7 +825,7 @@ async function submitBrandEditor() {
   if (isEdit) params.p_id = id;
 
   try {
-    const data = await brandAdminRpc(
+    const data = await brandAdminRpcArtistFallback(
       isEdit ? 'admin_update_brand_endorsement' : 'admin_create_brand_endorsement',
       params
     );
@@ -1135,28 +1149,36 @@ async function submitEndorsementSubmission() {
 
   if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/oner_endorsement_submissions`, {
-      method: 'POST',
-      headers: Object.assign({}, brandRestHeaders(), { Prefer: 'return=minimal' }),
-      body: JSON.stringify({
-        artist,
-        brand_name: brand.slice(0, 80),
-        title_role: titleRole,
-        announce_date: announceDate,
-        ref_url: refUrl || null,
-        submit_note: submitNote || null,
-        submitter_nickname: submitter.nickname || null,
-        status: 'pending'
-      })
-    });
-    if (!res.ok) {
+    const payload = {
+      artist,
+      brand_name: brand.slice(0, 80),
+      title_role: titleRole,
+      announce_date: announceDate,
+      ref_url: refUrl || null,
+      submit_note: submitNote || null,
+      submitter_nickname: submitter.nickname || null,
+      status: 'pending'
+    };
+    // 投稿表历史约束只接受 ONER；若云端已升级为 ONER全员，则先按界面值提交，失败后自动回退重试
+    const artistCandidates = artist === 'ONER全员' ? ['ONER全员', BRAND_ONER_DB_LEGACY] : [artist];
+    let res = null;
+    let lastMessage = '';
+    for (let i = 0; i < artistCandidates.length; i += 1) {
+      res = await fetch(`${SUPABASE_URL}/rest/v1/oner_endorsement_submissions`, {
+        method: 'POST',
+        headers: Object.assign({}, brandRestHeaders(), { Prefer: 'return=minimal' }),
+        body: JSON.stringify(Object.assign({}, payload, { artist: artistCandidates[i] }))
+      });
+      if (res.ok) break;
       let message = `HTTP ${res.status}`;
       try {
         const data = await res.json();
         message = data.message || data.hint || data.details || message;
       } catch (e) { /* ignore */ }
-      throw new Error(message);
+      lastMessage = message;
+      if (!/合作对象|艺人|artist/i.test(message)) break;
     }
+    if (!res || !res.ok) throw new Error(lastMessage || `HTTP ${res ? res.status : 0}`);
     closeEndorsementSubmissionModal();
     endorsementSubmissionResetForm();
     if (typeof showToast === 'function') showToast('投稿成功！已进入管理员审核队列，审核通过后自动展示～');

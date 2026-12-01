@@ -44,7 +44,7 @@ begin
   ) then
     alter table public.oner_endorsement_submissions
       add constraint oner_endorsement_submissions_artist_check
-      check (artist in ('ONER', '岳岳', '木子洋', '灵超'));
+      check (artist in ('ONER', 'ONER全员', '岳岳', '木子洋', '灵超'));
   end if;
 end;
 $$;
