@@ -1642,6 +1642,11 @@ window.fpStripStrayGlyphs = fpStripStrayGlyphs;
 function refreshTicketShowOptions() {
   const sel = document.getElementById('tk-show-pick');
   if (!sel) return;
+  // 🧰 纯工具模式：不加载 ONER 场次库，只保留手填演出信息
+  if (document.body.classList.contains('tool-mode')) {
+    sel.innerHTML = '<option value="">手动填写演出信息</option>';
+    return;
+  }
   const records = [];
   const seen = new Set();
   const add = rec => {
