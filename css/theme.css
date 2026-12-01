@@ -15364,52 +15364,6 @@ footer.site-footer {
   min-width: 0;
   overflow: hidden;
 }
-/* 右侧编辑按钮容器：始终贴齐卡片右边缘，消除中间悬空与右侧留白 */
-.archive-strip .archive-title-row > .archive-head-edit-wrap {
-  display: flex !important;
-  flex: 0 0 auto !important;
-  flex-wrap: nowrap !important;
-  align-items: center !important;
-  justify-content: flex-end !important;
-  gap: 6px !important;
-  width: auto !important;
-  min-width: 0 !important;
-  margin-left: auto !important;
-  margin-right: 0 !important;
-}
-.archive-strip .archive-title-row > .archive-head-edit-wrap > .archive-head-edit {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  flex: 0 0 auto !important;
-  width: auto !important;
-  height: 22px !important;
-  min-height: 22px !important;
-  max-height: 22px !important;
-  padding: 0 8px !important;
-  font-size: 11px !important;
-  line-height: 1 !important;
-  white-space: nowrap !important;
-  box-sizing: border-box !important;
-}
-@media (max-width: 768px) {
-  .archive-strip .archive-title-row {
-    gap: 4px !important;
-    margin-bottom: 4px !important;
-  }
-  .archive-strip .archive-title-row > .archive-head-left {
-    gap: 4px !important;
-  }
-  .archive-strip .archive-title-row > .archive-head-edit-wrap > .archive-head-edit {
-    height: 20px !important;
-    min-height: 20px !important;
-    max-height: 20px !important;
-    padding: 0 6px !important;
-    font-size: 10px !important;
-    opacity: 0.82;
-  }
-}
-
 /* ================= 🏛️ 档案页类型筛选胶囊：按实际分类动态生成（含周年派对 / 见面会 / 演唱会） ================= */
 .archive-filter-bar .seg-group {
   flex-wrap: wrap;
@@ -17061,15 +17015,6 @@ footer.site-footer {
     flex-wrap: nowrap;
     min-height: 0;
   }
-  /* ✏️ 编辑 收成右上角紧凑图标，避免挤占标题行 */
-  .show-card.archive-strip .archive-head-edit-wrap { flex: 0 0 auto; margin-left: auto; }
-  .show-card.archive-strip .archive-head-edit {
-    width: 24px; height: 24px; min-height: 0; padding: 0 !important;
-    border-radius: 50% !important; font-size: 0 !important;
-    display: inline-flex; align-items: center; justify-content: center;
-    line-height: 1;
-  }
-  .show-card.archive-strip .archive-head-edit::before { content: '✏️'; font-size: 11px; }
   .show-card.archive-strip .archive-strip-title {
     font-size: 13px !important;
     line-height: 1.35 !important;
@@ -18618,3 +18563,26 @@ footer.site-footer {
   flex-wrap: wrap;
 }
 .tw-journal-note-btn.hidden { display: none; }
+
+/* 管理员编辑沿用「+ 足迹」胶囊；仅空间不足时整组自然换行，不再孤立靠右或裁切。 */
+.show-card-top-row.has-admin-edit,
+.archive-title-row.has-admin-edit {
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  row-gap: 4px !important;
+}
+.archive-strip .archive-title-row > .archive-head-left.has-admin-edit {
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  row-gap: 4px !important;
+}
+.archive-strip .archive-title-row > .archive-head-left .tour-top-tags.has-admin-edit,
+.tour-top-tags.has-admin-edit {
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  row-gap: 4px !important;
+}
+.tour-top-tags .plan-chip.card-edit-pill {
+  margin-left: 0 !important;
+  flex: 0 0 auto !important;
+}
