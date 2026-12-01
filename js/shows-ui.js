@@ -3268,13 +3268,15 @@ function renderTourCards() {
 
 // 卡片日期栏：多日连开显示区间与场次数
 function showDateLabel(item, fallback) {
+  let label = '';
   try {
     if (typeof formatShowDateRangeLabel === 'function') {
-      const text = formatShowDateRangeLabel(item, fallback);
-      if (text) return text;
+      label = formatShowDateRangeLabel(item, fallback) || '';
     }
   } catch (e) { /* ignore */ }
-  return String(fallback == null ? '' : fallback);
+  if (!label) label = String(fallback == null ? '' : fallback);
+  // 仅清理日期行中的默认 HH:MM，不影响 item.slot 的音乐节专属时间表。
+  return isFestivalShow(item) ? label.replace(/\s+\d{1,2}:\d{2}(?=\s|$)/g, '').trim() : label;
 }
 
 // 档案卡片开票明细：展开 / 收起其余轮次
@@ -3671,6 +3673,8 @@ function renderArchiveTimelineBody(box) {
       : '';
     const footprintChipHtml = `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${item.showDate}', '${item.venue}', '${item.artist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
     const archiveShowtimePillHtml = buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `archive-showtime-${idx}`, title: safeTitle });
+    // 音乐节的日期行不重复展示默认开演钟点；下方专属时间表仍独立保留。
+    const archiveClockTime = isFest ? '' : String(item.showTime || '').trim();
     const archiveCanEdit = canEditContent();
     // 与「+ 足迹」共用胶囊样式并紧跟其后，桌面与手机端保持一致。
     const archiveEditTopHtml = archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="plan-chip footprint-chip tour-top-badge card-edit-pill">✏️ 编辑</button>` : '';
@@ -3768,8 +3772,8 @@ function renderArchiveTimelineBody(box) {
               ${safeBooth ? `<p class="archive-booth-row text-[10px] text-slate-500" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
               <div class="card-venue-meta">
                 <div class="card-venue-meta-main">
-                  <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.showDate))}${item.showTime ? ` ${attrEsc(item.showTime)}` : ''}</span>`
-                    : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${item.showTime ? ` ${attrEsc(item.showTime)}` : ''}</button>`}</p>
+                  <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.showDate))}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</span>`
+                    : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</button>`}</p>
                   ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                   <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
                   ${archiveMetaRowHtml}
