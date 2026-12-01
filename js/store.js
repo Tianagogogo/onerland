@@ -2960,6 +2960,9 @@ function applyAdminShowRowPatch(id, patch) {
       if (typeof pickPosterUrl === 'function') item.posterUrl = pickPosterUrl(meta, { title: patch.title || '', platform: raw });
       item.originalPosterUrl = meta.original_poster_url || meta.originalPosterUrl || '';
       item.rescheduleNote = meta.reschedule_note || meta.rescheduleNote || '';
+      // 海报构图：随云端补丁同步回内存，保存后无需刷新即生效
+      item.posterPosition = String(meta.posterPosition || meta.poster_position || '').trim();
+      item.posterScale = Number(meta.posterScale || meta.poster_scale || 1) || 1;
       if (typeof pickSeatMapUrl === 'function') {
         item.seatUrl = pickSeatMapUrl(meta, { title: patch.title || '', platform: raw });
         item.hasSeatMap = Boolean(item.seatUrl);

@@ -1410,6 +1410,12 @@ function updateAdminBatchVisibility() {
       try { reconcileAnniversaryCategoryMisclassifications(); } catch (e) { /* ignore */ }
     }, 400);
   }
+  // 解锁后静默补传本机旧版海报构图（一次性，完成即标记）
+  if (canUse && typeof migrateLocalPosterCropsToCloud === 'function') {
+    setTimeout(() => {
+      try { migrateLocalPosterCropsToCloud(); } catch (e) { /* ignore */ }
+    }, 1800);
+  }
 }
 
 function rerenderAdminBatchLists() {
@@ -1528,6 +1534,73 @@ async function fetchAdminBatchShowRow(id) {
   const rows = await res.json();
   return Array.isArray(rows) && rows[0] ? rows[0] : null;
 }
+
+// ================= ✂️ 海报构图云端同步（管理员） =================
+// 本机旧版只存在 localStorage；管理员解锁后一键静默补传，手机端拉取云端即生效。
+const POSTER_CROP_CLOUD_MIGRATED_KEY = 'onerland_poster_crop_cloud_migrated_v1';
+const POSTER_CROP_LOCAL_KEY = 'onerland_archive_poster_crop_v1';
+let posterCropCloudBusy = false;
+let posterCropCloudSyncedAt = 0;
+
+async function persistPosterCropToCloud(key, pos, scale) {
+  const matched = /^id:(\d+)$/.exec(String(key || '').trim());
+  if (!matched) return false;
+  if (typeof canEditContent === 'function' && !canEditContent()) return false;
+  const id = matched[1];
+  const row = await fetchAdminBatchShowRow(id);
+  if (!row) return false;
+  const parsed = adminBatchParsePlatform(row.platform);
+  const meta = Object.assign({}, parsed.meta, {
+    posterPosition: String(pos || 'center'),
+    posterScale: Math.round(Number(scale) * 100) / 100 || 1
+  });
+  const prefix = parsed.prefix || 'META:';
+  const platform = `${prefix}${JSON.stringify(meta)}`;
+  await adminApi('updateTicket', { platform }, id);
+  if (typeof applyAdminShowRowPatch === 'function') applyAdminShowRowPatch(id, { platform });
+  return true;
+}
+window.persistPosterCropToCloud = persistPosterCropToCloud;
+
+async function migrateLocalPosterCropsToCloud(force) {
+  if (posterCropCloudBusy) return 0;
+  if (typeof canEditContent === 'function' && !canEditContent()) return 0;
+  try { if (!force && localStorage.getItem(POSTER_CROP_CLOUD_MIGRATED_KEY) === '1') return 0; } catch (e) { /* ignore */ }
+  if (!force && Date.now() - posterCropCloudSyncedAt < 10000) return 0;
+  let map = {};
+  try { map = JSON.parse(localStorage.getItem(POSTER_CROP_LOCAL_KEY) || '{}') || {}; } catch (e) { map = {}; }
+  const entries = Object.entries(map).filter(([key, val]) => /^id:\d+$/.test(key) && val && val.posterPosition);
+  if (!entries.length) {
+    try { localStorage.setItem(POSTER_CROP_CLOUD_MIGRATED_KEY, '1'); } catch (e) { /* ignore */ }
+    return 0;
+  }
+  posterCropCloudBusy = true;
+  let fixed = 0;
+  try {
+    for (const [key, val] of entries) {
+      const id = key.slice(3);
+      try {
+        const row = await fetchAdminBatchShowRow(id);
+        if (!row) continue;
+        const parsed = adminBatchParsePlatform(row.platform);
+        // 云端已有构图时以云端为准，不覆盖
+        if (String(parsed.meta.posterPosition || '').trim()) continue;
+        await persistPosterCropToCloud(key, val.posterPosition, val.posterScale);
+        fixed += 1;
+      } catch (e) { /* 单条失败不影响其它记录 */ }
+    }
+    try { localStorage.setItem(POSTER_CROP_CLOUD_MIGRATED_KEY, '1'); } catch (e) { /* ignore */ }
+    posterCropCloudSyncedAt = Date.now();
+    if (fixed) {
+      if (typeof showToast === 'function') showToast(`☁️ 已把 ${fixed} 场本机海报构图同步到云端`);
+      if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
+    }
+  } finally {
+    posterCropCloudBusy = false;
+  }
+  return fixed;
+}
+window.migrateLocalPosterCropsToCloud = migrateLocalPosterCropsToCloud;
 
 async function refreshAfterAdminBatch() {
   // 原地刷新：不再清缓存重拉，保持筛选词与滚动位置

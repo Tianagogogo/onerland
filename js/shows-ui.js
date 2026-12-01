@@ -3909,8 +3909,17 @@ function resolveArchivePosterCrop(item) {
   const key = getArchivePosterCropKey(item);
   const overrides = readArchivePosterCropOverrides();
   const ov = (key && overrides[key]) ? overrides[key] : null;
-  const rawPos = (ov && ov.posterPosition) || (item && item.posterPosition) || 'center';
-  const rawScale = (ov && ov.posterScale != null) ? ov.posterScale : (item && item.posterScale);
+  // 云端构图优先：任何设备拉到的云端记录都直接生效；云端未设置时才回退本机旧预览。
+  const cloudPos = String((item && item.posterPosition) || '').trim();
+  let rawPos = 'center';
+  let rawScale = 1;
+  if (cloudPos) {
+    rawPos = cloudPos;
+    rawScale = item.posterScale;
+  } else if (ov) {
+    rawPos = ov.posterPosition || 'center';
+    rawScale = ov.posterScale;
+  }
   const numScale = Number(rawScale);
   const scale = (Number.isFinite(numScale) && numScale >= 0.5 && numScale <= 3) ? Math.round(numScale * 100) / 100 : 1;
   return { position: String(rawPos || 'center').trim() || 'center', scale };
@@ -4104,7 +4113,23 @@ function saveArchivePosterCropLocal() {
     img.style.transformOrigin = pos;
   });
   closeArchivePosterCropModal();
-  if (typeof showToast === 'function') showToast(`✅ 已保存本机预览构图（${pos}）`);
+  // 管理员解锁时同步写云端：手机与其它设备拉取即生效
+  const canCloud = typeof canEditContent === 'function' && canEditContent();
+  const cloudKey = /^id:\d+$/.test(String(archiveCropState.key || ''));
+  if (canCloud && cloudKey && typeof window.persistPosterCropToCloud === 'function') {
+    window.persistPosterCropToCloud(archiveCropState.key, pos, scale).then(ok => {
+      if (ok) {
+        if (typeof showToast === 'function') showToast(`☁️ 已同步云端构图（${pos}）`);
+        if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
+      } else if (typeof showToast === 'function') {
+        showToast(`✅ 已保存本机构图（云端同步失败，可稍后重试）`);
+      }
+    }).catch(() => {
+      if (typeof showToast === 'function') showToast('✅ 已保存本机构图（云端同步失败）');
+    });
+  } else if (typeof showToast === 'function') {
+    showToast(`✅ 已保存本机预览构图（${pos}）`);
+  }
 }
 window.saveArchivePosterCropLocal = saveArchivePosterCropLocal;
 
