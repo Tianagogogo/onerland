@@ -1859,8 +1859,8 @@ function buildTourStateFromRows(list) {
             scheduleImgs: Array.isArray(meta.scheduleImgs) ? meta.scheduleImgs : [],
             viewImgs: Array.isArray(meta.viewImgs) ? meta.viewImgs : [],
             setlist: Array.isArray(meta.setlist) ? meta.setlist : [],
-            theme: seriesKey,
-            seriesKey,
+            theme: seriesKey || (archiveCategory === 'anniversary' ? '周年派对' : ''),
+            seriesKey: seriesKey || (archiveCategory === 'anniversary' ? '周年派对' : ''),
             url: row.url || '#',
             source_url: row.url || '#'
           };

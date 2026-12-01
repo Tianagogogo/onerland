@@ -993,8 +993,8 @@ function renderOnerDaily() {
     ${dailyTagFilterHtml()}
     <div class="daily-tool-row">
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
-        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="handleOnerDailySearchInput(event, this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
         <button type="button" class="tour-action-btn daily-notes-only-btn${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">📝 有笔记(<span id="daily-notes-filter-count">${noteCount}</span>)</button>
+        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="handleOnerDailySearchInput(event, this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
     </div>
     ${isAdmin ? `<div class="daily-batch-bar">
       <button type="button" id="daily-select-all" class="tour-action-btn tour-action-btn--mini" onclick="selectAllOnerDailyRows()">☑️ 全选当前列表</button>
