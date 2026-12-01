@@ -18965,11 +18965,17 @@ footer.site-footer {
 .show-card .tour-actions-row .tour-action-btn:last-child:nth-child(odd) {
   grid-column: auto;
 }
+/* 无论 3 按钮还是 4 按钮，右侧操作区都必须有 320px 上限，否则会把左侧文字栏压成 0 宽 */
 .archive-actions-row {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 6px !important;
   width: 100% !important;
+  max-width: 320px !important;
+  margin-left: auto !important;
+}
+@media (max-width: 640px) {
+  .archive-actions-row { max-width: 100% !important; margin-left: 0 !important; }
 }
 
 /* ================= 去厚渐变 / 去倒角阴影：胶囊统一平薄轻量 ================= */
