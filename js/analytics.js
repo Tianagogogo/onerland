@@ -260,7 +260,8 @@
     btn.type = 'button';
     btn.id = 'analytics-entry-btn';
     btn.className = 'tour-action-btn header-unified-btn';
-    btn.title = '查看本站访问量';
+    btn.title = '访问统计（仅管理员可见）';
+    btn.setAttribute('aria-label', '访问统计');
     btn.textContent = '📈 数据';
     btn.onclick = () => window.openAnalyticsPanel(7);
     actions.appendChild(btn);

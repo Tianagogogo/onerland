@@ -213,7 +213,6 @@
 
   function syncModeChrome() {
     const toggle = document.getElementById('tool-mode-toggle');
-    const badge = document.getElementById('header-mode-badge');
     if (toggle) {
       toggle.classList.toggle('is-on', isToolMode());
       toggle.setAttribute('aria-pressed', isToolMode() ? 'true' : 'false');
@@ -223,7 +222,6 @@
       if (icon && icon.nodeType === 3) icon.textContent = isToolMode() ? '✨ ' : '🧰 ';
       toggle.title = isToolMode() ? '切回完整粉丝版' : '切换到通用纯工具模式';
     }
-    if (badge) badge.textContent = isToolMode() ? '通用观演工具箱' : '非盈利追星工具站';
   }
 
   function applyToolMode(on, opts) {
