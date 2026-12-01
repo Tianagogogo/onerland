@@ -31,11 +31,49 @@ const ONER_DAILY_CHANNELS = [
   { key: 'aner', label: 'Aner专题', value: 'Aner专题', aliases: ['Aner专题', 'ANER专题', 'Aner 专题', '团体团综', '团综', 'Aner', 'aner'] }
 ];
 
-const ONER_MEDIA_CATEGORY_OPTIONS = Object.freeze(
-  ONER_DAILY_CHANNELS
+const DAILY_CUSTOM_CHANNELS_KEY = 'onerland_daily_custom_channels_v1';
+
+function readCustomDailyChannels() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DAILY_CUSTOM_CHANNELS_KEY) || '[]');
+    return Array.isArray(raw) ? raw.map(s => String(s || '').trim()).filter(Boolean).slice(0, 30) : [];
+  } catch (e) { return []; }
+}
+
+function writeCustomDailyChannels(list) {
+  try { localStorage.setItem(DAILY_CUSTOM_CHANNELS_KEY, JSON.stringify(list.slice(0, 30))); } catch (e) {}
+}
+
+function isBuiltinDailyCategory(text) {
+  const lower = String(text || '').trim().toLowerCase();
+  if (!lower) return true;
+  return ONER_DAILY_CHANNELS.some(item => item.key !== 'all'
+    && (lower === String(item.value).toLowerCase() || item.aliases.some(alias => lower === String(alias).toLowerCase())));
+}
+
+function getOnerDailyChannels() {
+  const list = ONER_DAILY_CHANNELS.slice();
+  const seen = new Set(list.map(c => String(c.value || '').toLowerCase()));
+  const addCustom = (name, fromLocal) => {
+    const clean = String(name || '').trim().slice(0, 24);
+    if (!clean || isBuiltinDailyCategory(clean)) return;
+    const lower = clean.toLowerCase();
+    if (seen.has(lower)) return;
+    seen.add(lower);
+    list.push({ key: `custom:${clean}`, label: clean, value: clean, aliases: [clean], custom: Boolean(fromLocal) });
+  };
+  readCustomDailyChannels().forEach(name => addCustom(name, true));
+  if (typeof dailyState !== 'undefined' && Array.isArray(dailyState.rows)) {
+    dailyState.rows.forEach(r => addCustom(r && r.category, false));
+  }
+  return list;
+}
+
+function getOnerMediaCategoryOptions() {
+  return getOnerDailyChannels()
     .filter(channel => channel.key !== 'all')
-    .map(channel => ({ key: channel.key, label: channel.label, value: channel.value }))
-);
+    .map(channel => ({ key: channel.key, label: channel.label, value: channel.value }));
+}
 
 function dailyCategoryKey(category) {
   const text = String(category || '').trim();
@@ -43,7 +81,8 @@ function dailyCategoryKey(category) {
   const lower = text.toLowerCase();
   const matched = ONER_DAILY_CHANNELS.find(item => item.key !== 'all'
     && (lower === String(item.value).toLowerCase() || item.aliases.some(alias => lower === String(alias).toLowerCase())));
-  return matched ? matched.key : '';
+  if (matched) return matched.key;
+  return `custom:${text}`;
 }
 
 const dailyState = {
@@ -939,16 +978,18 @@ function renderOnerDaily() {
   const isAdmin = typeof canEditContent === 'function' && canEditContent();
   const rowIdSet = new Set(dailyState.rows.map(r => String(r.id)));
   dailyState.selected.forEach(id => { if (!rowIdSet.has(String(id))) dailyState.selected.delete(id); });
-  const channelChips = ONER_DAILY_CHANNELS.map(channel => {
+  const allChannels = getOnerDailyChannels();
+  const channelChips = allChannels.map(channel => {
     const count = channel.key === 'all'
       ? dailyState.rows.length
       : dailyState.rows.filter(row => dailyCategoryKey(row.category) === channel.key).length;
     if (!isAdmin && channel.key !== 'all' && count === 0) return '';
-    return `<button type="button" class="daily-channel-chip${dailyState.channel === channel.key ? ' is-active' : ''}" onclick="setOnerDailyChannel('${channel.key}')">${dailyEsc(channel.label)} (${count})</button>`;
+    const delBtn = (isAdmin && channel.custom && count === 0) ? ` <span role="button" title="删除空标签" onclick="event.stopPropagation(); removeCustomOnerDailyChannel('${dailyEsc(channel.value)}')" style="margin-left:4px;opacity:.65;">✕</span>` : '';
+    return `<button type="button" class="daily-channel-chip${dailyState.channel === channel.key ? ' is-active' : ''}" onclick="setOnerDailyChannel('${dailyEsc(channel.key)}')">${dailyEsc(channel.label)} (${count})${delBtn}</button>`;
   }).join('');
   // 访客隐藏 0 条分类，并把失效的当前筛选复位到「全部」
   if (!isAdmin) {
-    const currentChannel = ONER_DAILY_CHANNELS.find(ch => ch.key === dailyState.channel);
+    const currentChannel = allChannels.find(ch => ch.key === dailyState.channel);
     if (currentChannel && currentChannel.key !== 'all' && !dailyState.rows.some(row => dailyCategoryKey(row.category) === currentChannel.key)) {
       dailyState.channel = 'all';
     }
@@ -1001,8 +1042,9 @@ function renderOnerDaily() {
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="clearOnerDailySelection()">取消全选</button>
       <span id="daily-selected-count" class="text-[11px] font-semibold text-slate-600">已选 ${dailyState.selected.size} 条</span>
       <select id="daily-batch-category" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px]" onchange="setOnerDailyBatchCategory(this.value)">
-        ${ONER_MEDIA_CATEGORY_OPTIONS.map(channel => `<option value="${dailyEsc(channel.value)}"${dailyState.batchCategory === channel.value ? ' selected' : ''}>${dailyEsc(channel.label)}</option>`).join('')}
+        ${getOnerMediaCategoryOptions().map(channel => `<option value="${dailyEsc(channel.value)}"${dailyState.batchCategory === channel.value ? ' selected' : ''}>${dailyEsc(channel.label)}</option>`).join('')}
       </select>
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="addCustomOnerDailyChannel()">➕ 新增分类</button>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="moveSelectedOnerDailyCategory()">📂 批量移动到分类</button>
       <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteSelectedOnerDailyRows()">🗑️ 批量删除选中</button>
     </div>` : ''}
@@ -1226,11 +1268,11 @@ function clearOnerDailySelection() {
 
 function setOnerDailyBatchCategory(value) {
   const next = String(value || '').trim();
-  if (ONER_MEDIA_CATEGORY_OPTIONS.some(item => item.value === next)) dailyState.batchCategory = next;
+  if (getOnerMediaCategoryOptions().some(item => item.value === next)) dailyState.batchCategory = next;
 }
 
 function mediaCategoryLabel(value) {
-  const matched = ONER_MEDIA_CATEGORY_OPTIONS.find(item => item.value === String(value || '').trim());
+  const matched = getOnerMediaCategoryOptions().find(item => item.value === String(value || '').trim());
   return matched ? matched.label : String(value || '').trim();
 }
 
@@ -1240,7 +1282,7 @@ async function moveSelectedOnerDailyCategory() {
   if (!ids.length) return alert('请先勾选要移动的物料');
   const select = document.getElementById('daily-batch-category');
   const category = String(select ? select.value : dailyState.batchCategory).trim();
-  if (!ONER_MEDIA_CATEGORY_OPTIONS.some(item => item.value === category)) return alert('请选择有效的目标分类');
+  if (!category || !getOnerMediaCategoryOptions().some(item => item.value === category)) return alert('请选择有效的目标分类');
   dailyState.batchCategory = category;
   const categoryLabel = mediaCategoryLabel(category);
   if (!confirm(`确认把选中的 ${ids.length} 条物料移动到「${categoryLabel}」？`)) return;
@@ -1286,6 +1328,37 @@ window.toggleOnerDailySelection = toggleOnerDailySelection;
 window.selectAllOnerDailyRows = selectAllOnerDailyRows;
 window.clearOnerDailySelection = clearOnerDailySelection;
 window.setOnerDailyBatchCategory = setOnerDailyBatchCategory;
+
+function addCustomOnerDailyChannel() {
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  const raw = prompt('请输入新的物料分类标签名称（如：团综 / 花絮 / 舞台Vlog）：');
+  if (raw === null) return;
+  const name = String(raw || '').trim().slice(0, 24);
+  if (!name) return;
+  const existing = getOnerMediaCategoryOptions().find(c => c.value.toLowerCase() === name.toLowerCase());
+  if (existing) {
+    dailyState.batchCategory = existing.value;
+    renderOnerDaily();
+    return;
+  }
+  const list = readCustomDailyChannels();
+  list.push(name);
+  writeCustomDailyChannels(list);
+  dailyState.batchCategory = name;
+  renderOnerDaily();
+  if (typeof toast === 'function') toast(`✅ 已添加分类「${name}」，勾选物料后可批量移入`);
+}
+
+function removeCustomOnerDailyChannel(name) {
+  const list = readCustomDailyChannels().filter(x => x !== name);
+  writeCustomDailyChannels(list);
+  if (dailyState.channel === `custom:${name}`) dailyState.channel = 'all';
+  if (dailyState.batchCategory === name) dailyState.batchCategory = 'ONER小日常';
+  renderOnerDaily();
+}
+window.addCustomOnerDailyChannel = addCustomOnerDailyChannel;
+window.removeCustomOnerDailyChannel = removeCustomOnerDailyChannel;
+
 window.moveSelectedOnerDailyCategory = moveSelectedOnerDailyCategory;
 window.deleteSelectedOnerDailyRows = deleteSelectedOnerDailyRows;
 
@@ -1957,7 +2030,7 @@ function mediaSubmissionUrl(bvid) {
 function mediaSubmissionEnsureModal() {
   let modal = document.getElementById('media-submission-modal');
   if (modal) return modal;
-  const categoryOptions = ONER_MEDIA_CATEGORY_OPTIONS
+  const categoryOptions = getOnerMediaCategoryOptions()
     .map(item => `<option value="${dailyEsc(item.value)}">${dailyEsc(item.label)}</option>`)
     .join('');
   document.body.insertAdjacentHTML('beforeend', `
@@ -2055,7 +2128,7 @@ function mediaSubmissionResetForm() {
   const nick = document.getElementById('media-submit-nickname');
   if (nick) nick.value = typeof getGuestNickname === 'function' ? getGuestNickname() : '';
   const category = document.getElementById('media-submit-category');
-  if (category) category.value = ONER_MEDIA_CATEGORY_OPTIONS[0].value;
+  if (category) category.value = (getOnerMediaCategoryOptions()[0] || { value: 'ONER小日常' }).value;
   mediaSubmissionSetHint('支持分享短文中自动提取 BV 号。', '');
 }
 
@@ -2069,7 +2142,7 @@ async function submitMediaSubmission() {
   const btn = document.getElementById('media-submit-submit');
 
   const category = String(categoryEl ? categoryEl.value : '').trim();
-  if (!ONER_MEDIA_CATEGORY_OPTIONS.some(item => item.value === category)) return alert('请选择目标分类');
+  if (!category || !getOnerMediaCategoryOptions().some(item => item.value === category)) return alert('请选择目标分类');
   const bvid = mediaSubmissionExtractBvid(linkEl ? linkEl.value : '');
   if (!bvid) return alert('请粘贴含 BV 号的 B 站链接或 BV 号');
   const title = String(titleEl ? titleEl.value : '').trim();
@@ -2234,9 +2307,7 @@ function validateMediaSubmission(item) {
   const bvid = bvidMatch ? bvidMatch[0].toUpperCase() : '';
   const title = String(item && item.title || '').trim().slice(0, 200);
   const rawCategory = String(item && item.category || '').trim();
-  const category = ONER_MEDIA_CATEGORY_OPTIONS.some(option => option.value === rawCategory)
-    ? rawCategory
-    : 'ONER小日常';
+  const category = rawCategory || 'ONER小日常';
   if (!bvid) return { ok: false, message: '链接中未识别到有效 BV 号，请核验后再入库' };
   if (!title) return { ok: false, message: '视频标题为空，请补充标题后再入库' };
   if (raw && !/^https?:\/\//i.test(raw) && !/^BV[0-9A-Za-z]{10}$/i.test(raw)) {
