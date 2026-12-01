@@ -14,6 +14,13 @@
     poster_open: '海报大图', ticket_gen: '票夹生成', almanac_open: '今日黄历'
   };
 
+  // 仅管理员（授权邮箱登录 或 管理员密码解锁，任一即可）才能看统计
+  function adminGate() {
+    try {
+      return (typeof canEditContent === 'function') ? Boolean(canEditContent()) : false;
+    } catch (e) { return false; }
+  }
+
   function visitorId() {
     try {
       let id = localStorage.getItem(VISITOR_KEY);
@@ -224,6 +231,10 @@
   };
 
   window.openAnalyticsPanel = function (days) {
+    if (!adminGate()) {
+      if (typeof showToast === 'function') showToast('访问统计仅管理员可见', 'error');
+      return;
+    }
     const el = ensurePanel();
     el.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
@@ -238,6 +249,11 @@
 
   // ---------- 入口按钮 ----------
   function mountEntry() {
+    if (!adminGate()) {
+      const stale = document.getElementById('analytics-entry-btn');
+      if (stale) stale.remove();
+      return;
+    }
     const actions = document.querySelector('.header-actions');
     if (!actions || document.getElementById('analytics-entry-btn')) return;
     const btn = document.createElement('button');
@@ -250,9 +266,33 @@
     actions.appendChild(btn);
   }
 
+  function watchAuthState() {
+    const btn = document.getElementById('user-auth-btn');
+    if (btn && typeof MutationObserver === 'function') {
+      try {
+        new MutationObserver(() => mountEntry())
+          .observe(btn, { childList: true, characterData: true, subtree: true, attributes: true });
+      } catch (e) { /* ignore */ }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') mountEntry();
+    });
+    if (typeof window.updateAuthButtonUI === 'function' && !window.updateAuthButtonUI.__anWrapped) {
+      const original = window.updateAuthButtonUI;
+      const wrapped = function () {
+        const out = original.apply(this, arguments);
+        mountEntry();
+        return out;
+      };
+      wrapped.__anWrapped = true;
+      window.updateAuthButtonUI = wrapped;
+    }
+  }
+
   function boot() {
     hookTabSwitch();
     mountEntry();
+    watchAuthState();
     track('page_view', currentTab());
     if (location.hash === '#stats') window.openAnalyticsPanel(7);
   }
