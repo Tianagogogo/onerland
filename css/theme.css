@@ -19058,3 +19058,62 @@ footer.site-footer {
   background-image: none !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.055) !important;
 }
+
+/* ================= 💺 座位图 / 视野 live：等宽两列，防重叠与文字溢出 ================= */
+.card-venue-actions--desktop,
+.card-venue-actions--mobile,
+.card-venue-quick-pair,
+.archive-card-full-row .card-venue-quick-pair,
+.archive-mobile-full .card-venue-quick-pair,
+.archive-full-venue-bar .card-venue-quick-pair {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 4px 0 0 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  position: static !important;
+}
+.card-venue-quick-pair .tour-action-btn,
+.card-venue-actions--desktop .tour-action-btn,
+.card-venue-actions--mobile .tour-action-btn,
+.archive-full-venue-bar .card-venue-quick-pair .tour-action-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 27px !important;
+  min-height: 27px !important;
+  max-height: 27px !important;
+  margin: 0 !important;
+  padding: 0 6px !important;
+  border-radius: 999px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+  font-size: 10.5px !important;
+  line-height: 1 !important;
+  flex: none !important;
+  position: static !important;
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.055) !important;
+}
+@media (max-width: 400px) {
+  .card-venue-quick-pair .tour-action-btn,
+  .card-venue-actions--desktop .tour-action-btn,
+  .card-venue-actions--mobile .tour-action-btn,
+  .archive-full-venue-bar .card-venue-quick-pair .tour-action-btn {
+    font-size: 10px !important;
+    padding: 0 4px !important;
+    gap: 3px !important;
+  }
+}
