@@ -1662,7 +1662,10 @@ function setChantPracticeAudioOnly(on) {
   if (embed) embed.classList.toggle('player-audio-only', enabled);
   if (note) note.hidden = !enabled;
   if (btn) {
-    btn.textContent = enabled ? '📺 展开画面' : '🎧 仅听音频';
+    const fullLabel = enabled ? '📺 展开画面' : '🎧 收起画面';
+    const shortLabel = enabled ? '📺 展开' : '🎧 收起';
+    btn.innerHTML = `<span class="chant-audio-toggle-full">${fullLabel}</span><span class="chant-audio-toggle-short">${shortLabel}</span>`;
+    btn.setAttribute('aria-label', fullLabel);
     btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
   }
   return enabled;
@@ -1696,7 +1699,7 @@ function showChantBilibiliEmbed(info) {
   if (bar) bar.dataset.mode = 'bili';
   const nameEl = document.getElementById('chant-practice-file');
   if (nameEl) {
-    nameEl.textContent = '📺 B站官方应援视频';
+    nameEl.textContent = 'B站官方视频';
     nameEl.title = `B站 BV ${bvid}${page > 1 ? ` · P${page}` : ''}${start ? ` · 从 ${start}s 开始` : ''}`;
   }
   chantPracticeSetDisc(true);
@@ -2144,7 +2147,7 @@ function chantPracticeBarHtml(song) {
   const biliEmbedUrl = biliReady ? chantBilibiliEmbedUrl(biliInfo.bvid, biliInfo.p, biliInfo.t) : '';
   const mode = biliInfo ? 'bili' : (directUrl ? 'online' : 'local');
   const fileLabel = biliInfo
-    ? (biliReady ? '📺 B站官方视频' : '🔎 解析B站视频中')
+    ? (biliReady ? 'B站官方视频' : '🔎 解析B站视频中')
     : (directUrl ? '🔗 外部音频' : '📂 选择本地音频');
   const audioSrc = (directUrl && !biliInfo) ? ` src="${travelEsc(directUrl)}"` : '';
   const preload = (directUrl && !biliInfo) ? 'auto' : 'metadata';
@@ -2183,7 +2186,7 @@ function chantPracticeBarHtml(song) {
             <span class="chant-practice-file" id="chant-practice-file">${fileLabel}</span>
           </div>
           <div class="chant-practice-head-actions">
-            ${biliInfo ? `<button type="button" class="chant-practice-audio-toggle" id="chant-practice-audio-toggle" aria-pressed="false" onclick="toggleChantPracticeAudioOnly()">🎧 仅听音频</button>` : ''}
+            ${biliInfo ? `<button type="button" class="chant-practice-audio-toggle" id="chant-practice-audio-toggle" aria-label="🎧 收起画面" aria-pressed="false" onclick="toggleChantPracticeAudioOnly()"><span class="chant-audio-toggle-full">🎧 收起画面</span><span class="chant-audio-toggle-short">🎧 收起</span></button>` : ''}
             <button type="button" class="chant-practice-close" onclick="closeChantPracticeBar()" aria-label="关闭跟练并释放音频">✕</button>
           </div>
         </div>
@@ -2192,7 +2195,6 @@ function chantPracticeBarHtml(song) {
         </div>` : ''}
         <div class="chant-audio-only-note" id="chant-audio-only-note" hidden>
           <span class="chant-audio-only-text">🎧 仅听音频模式 · 可直接点下方暂停/拖进度</span>
-          <button type="button" class="chant-audio-only-expand" onclick="toggleChantPracticeAudioOnly()">展开画面 ▾</button>
         </div>
         ${biliInfo ? `
         <div class="chant-practice-video-embed" id="chant-practice-bili-embed"${biliReady ? '' : ' hidden'}>
