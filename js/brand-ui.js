@@ -45,6 +45,73 @@ function brandEsc(v) {
   }[ch]));
 }
 
+function brandPosterSource(value) {
+  const src = String(value || '').trim();
+  return (/^https?:\/\//i.test(src) || /^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(src)) ? src : '';
+}
+
+function brandPosterFieldHtml(prefix, value) {
+  const poster = brandPosterSource(value);
+  return `<div class="brand-form-row brand-poster-field">
+    <label class="brand-form-label" for="${prefix}-poster-url">🖼️ 商务海报 / 宣传图（选填）</label>
+    <div class="brand-poster-input-row">
+      <input id="${prefix}-poster-url" class="brand-form-input" type="text" placeholder="图片链接，或从本机选择图片" value="${brandEsc(poster)}" oninput="updateBrandPosterPreview('${prefix}')" />
+      <label class="brand-poster-upload liquid-silver-btn">📁 本地选择图片<input id="${prefix}-poster-file" type="file" accept="image/*" class="hidden" onchange="handleBrandPosterFile(this, '${prefix}')" /></label>
+      <button type="button" id="${prefix}-poster-clear" class="brand-mini-btn ${poster ? '' : 'hidden'}" onclick="clearBrandPoster('${prefix}')">清除图片</button>
+    </div>
+    <button type="button" id="${prefix}-poster-preview" class="brand-poster-preview ${poster ? '' : 'hidden'}" onclick="openBrandPosterPreview('${prefix}')" title="点击预览大图"><img id="${prefix}-poster-thumb" src="${brandEsc(poster)}" alt="商务海报预览" referrerpolicy="no-referrer" /></button>
+    <div class="brand-poster-hint">本机图片自动等比压缩为长边 ≤900px 的 JPEG，点击缩略图可预览。</div>
+  </div>`;
+}
+
+function updateBrandPosterPreview(prefix) {
+  const input = document.getElementById(`${prefix}-poster-url`);
+  const preview = document.getElementById(`${prefix}-poster-preview`);
+  const thumb = document.getElementById(`${prefix}-poster-thumb`);
+  const clear = document.getElementById(`${prefix}-poster-clear`);
+  const src = brandPosterSource(input && input.value);
+  if (thumb) thumb.src = src;
+  if (preview) preview.classList.toggle('hidden', !src);
+  if (clear) clear.classList.toggle('hidden', !String(input && input.value || '').trim());
+}
+
+async function handleBrandPosterFile(input, prefix) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  if (!/^image\//i.test(file.type)) { input.value = ''; return alert('请选择图片文件'); }
+  try {
+    if (typeof compressImageToDataURL !== 'function') throw new Error('当前浏览器不支持图片压缩');
+    const dataUrl = await compressImageToDataURL(file, 900, 0.82, Infinity);
+    if (!dataUrl) throw new Error('图片压缩失败');
+    const urlInput = document.getElementById(`${prefix}-poster-url`);
+    if (urlInput) urlInput.value = dataUrl;
+    updateBrandPosterPreview(prefix);
+  } catch (e) {
+    alert(`图片处理失败：${e && e.message ? e.message : '请换一张图片重试'}`);
+  } finally {
+    input.value = '';
+  }
+}
+
+function clearBrandPoster(prefix) {
+  const input = document.getElementById(`${prefix}-poster-url`);
+  if (input) input.value = '';
+  updateBrandPosterPreview(prefix);
+}
+
+function openBrandPosterPreview(prefix) {
+  const input = document.getElementById(`${prefix}-poster-url`);
+  const src = brandPosterSource(input && input.value);
+  if (src && typeof openLightbox === 'function') openLightbox(src, '商务海报 / 宣传图');
+}
+
+function brandPosterInputValue(prefix) {
+  const input = document.getElementById(`${prefix}-poster-url`);
+  const raw = String(input && input.value || '').trim();
+  if (raw && !brandPosterSource(raw)) throw new Error('海报需为 http(s) 图片链接或本机选择的图片');
+  return brandPosterSource(raw);
+}
+
 function brandIsAdmin() {
   return typeof canEditContent === 'function'
     ? canEditContent()
@@ -84,6 +151,7 @@ function normalizeBrandRecord(row) {
     period: String(r.period_text || r.period || '').trim(),
     note: String(r.note || '').trim(),
     officialUrl: String(r.official_url || r.officialUrl || '').trim(),
+    posterUrl: String(r.poster_url || r.posterUrl || r.poster || '').trim(),
     createdAt: String(r.created_at || r.createdAt || '').trim()
   };
 }
@@ -541,8 +609,11 @@ function brandCardHtml(item) {
   const admin = brandIsAdmin();
   const idAttr = brandEsc(item.id);
   const official = brandOfficialUrl(item);
+  const poster = brandPosterSource(item.posterUrl);
   return `
-    <article class="brand-card ${item.isActive ? 'is-active' : 'is-ended'}" data-brand-card="${idAttr}">
+    <article class="brand-card ${item.isActive ? 'is-active' : 'is-ended'} ${poster ? 'has-poster' : ''}" data-brand-card="${idAttr}">
+      ${poster ? `<button type="button" class="brand-card-poster" onclick="event.stopPropagation(); if (typeof openLightbox === 'function') openLightbox(this.querySelector('img').src, this.querySelector('img').alt)" title="点击查看商务海报大图"><img src="${brandEsc(poster)}" alt="${brandEsc(item.brand)} · 商务海报" loading="lazy" referrerpolicy="no-referrer" /></button>` : ''}
+      <div class="brand-card-content">
       <div class="brand-card-head">
         <div class="brand-identity">
           ${brandBadgeHtml(item)}
@@ -564,6 +635,7 @@ function brandCardHtml(item) {
           <button type="button" class="brand-mini-btn is-danger" onclick="deleteBrand('${idAttr}')">🗑️ 删除</button>
         </div>
       </div>` : ''}
+      </div>
     </article>`;
 }
 
@@ -639,6 +711,7 @@ function renderBrandEditor(itemId) {
   const category = item ? item.category : BRAND_CATEGORIES[0];
   const active = item ? item.isActive : true;
   const url = item ? item.officialUrl : '';
+  const poster = item ? item.posterUrl : '';
   body.innerHTML = `
     <form class="brand-editor-card" onsubmit="event.preventDefault(); submitBrandEditor();">
       <div class="brand-editor-head">
@@ -697,6 +770,7 @@ function renderBrandEditor(itemId) {
         <input id="brand-form-url" class="brand-form-input" type="url" maxlength="400" onblur="normalizeMediaUrlInput(this)"
           placeholder="选填，官方旗舰店 / 官宣微博 / 活动页（无返佣，纯官方入口）" value="${brandEsc(url)}" />
       </div>
+      ${brandPosterFieldHtml('brand-form', poster)}
       <div class="brand-form-actions">
         <button type="submit" class="brand-action-btn is-primary">💾 保存商务合作</button>
         <button type="button" class="brand-action-btn" onclick="closeBrandEditor()">取消</button>
@@ -729,6 +803,7 @@ function brandCloudRow(item) {
     period_text: String(item.period || '').trim() || null,
     note: String(item.note || '').trim() || null,
     official_url: String(item.officialUrl || '').trim() || null,
+    poster_url: String(item.posterUrl || '').trim() || null,
     announce_date: String(item.announceDate || '').trim().slice(0, 10) || null
   };
 }
@@ -743,7 +818,8 @@ function brandRpcParams(item) {
     p_period_text: row.period_text,
     p_note: row.note,
     p_official_url: row.official_url,
-    p_announce_date: row.announce_date
+    p_announce_date: row.announce_date,
+    p_poster_url: row.poster_url
   };
 }
 
@@ -807,6 +883,12 @@ async function submitBrandEditor() {
     if (typeof toastError === 'function') toastError('官方链接需以 http:// 或 https:// 开头');
     return;
   }
+  let posterUrl = '';
+  try { posterUrl = brandPosterInputValue('brand-form'); } catch (e) {
+    if (typeof toastError === 'function') toastError(e.message);
+    else alert(e.message);
+    return;
+  }
 
   const isEdit = Boolean(brandState.editorId);
   const id = isEdit ? brandState.editorId : '';
@@ -819,7 +901,8 @@ async function submitBrandEditor() {
     announce_date: announceDate || null,
     period_text: period || null,
     note: note || null,
-    official_url: url || null
+    official_url: url || null,
+    poster_url: posterUrl || null
   });
   const params = brandRpcParams(record);
   if (isEdit) params.p_id = id;
@@ -1060,6 +1143,7 @@ function endorsementSubmissionEnsureModal() {
             <span>官宣链接</span>
             <input id="endorsement-submit-url" type="url" placeholder="https://…（选填，自动去除追踪参数）" onblur="cleanEndorsementSubmissionUrl(this)" />
           </label>
+          ${brandPosterFieldHtml('endorsement-submit', '')}
           <label class="endorsement-submit-field">
             <span>补充说明</span>
             <input id="endorsement-submit-note" type="text" maxlength="40" placeholder="最多 40 字，选填" />
@@ -1111,6 +1195,7 @@ function endorsementSubmissionResetForm() {
   if (artist) artist.value = BRAND_CATEGORIES[0];
   const role = document.getElementById('endorsement-submit-role');
   if (role) role.value = ENDORSEMENT_TITLE_ROLES[0];
+  clearBrandPoster('endorsement-submit');
 }
 
 async function submitEndorsementSubmission() {
@@ -1136,6 +1221,8 @@ async function submitEndorsementSubmission() {
     : String(urlEl ? urlEl.value : '').trim());
   if (urlEl && refUrl && urlEl.value !== refUrl) urlEl.value = refUrl;
   if (refUrl && !/^https?:\/\//i.test(refUrl)) return alert('请填写有效的官宣链接（http/https）');
+  let posterUrl = '';
+  try { posterUrl = brandPosterInputValue('endorsement-submit'); } catch (e) { return alert(e.message); }
   const submitNote = String(noteEl ? noteEl.value : '').trim().slice(0, 40);
   const submitter = typeof validateSubmitterNickname === 'function'
     ? validateSubmitterNickname(nickEl ? nickEl.value : '')
@@ -1155,6 +1242,7 @@ async function submitEndorsementSubmission() {
       title_role: titleRole,
       announce_date: announceDate,
       ref_url: refUrl || null,
+      poster_url: posterUrl || null,
       submit_note: submitNote || null,
       submitter_nickname: submitter.nickname || null,
       status: 'pending'
@@ -1211,11 +1299,13 @@ function endorsementSubmissionListHtml() {
     const id = String(item.id || '');
     const rawUrl = String(item.ref_url || '').trim();
     const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+    const poster = brandPosterSource(item.poster_url);
     const busy = state.reviewing === id;
     return `<article class="endorsement-submission-item">
       <div class="endorsement-submission-meta"><span>${brandEsc(item.artist === 'ONER全员' ? 'ONER' : (item.artist || 'ONER'))}</span>${brandEsc(item.announce_date || '日期待补')}</div>
       <div class="endorsement-submission-brand">${brandEsc(item.brand_name || '未命名品牌')}</div>
       <div class="endorsement-submission-role">${brandEsc(item.title_role || '商务合作')}</div>
+      ${poster ? `<button type="button" class="endorsement-submission-poster" onclick="if (typeof openLightbox === 'function') openLightbox(this.querySelector('img').src, '投稿商务海报')"><img src="${brandEsc(poster)}" alt="投稿商务海报" loading="lazy" referrerpolicy="no-referrer" /></button>` : ''}
       ${safeUrl ? `<a class="endorsement-submission-link" href="${brandEsc(safeUrl)}" target="_blank" rel="noopener noreferrer">🔗 官宣链接 ↗</a>` : ''}
       ${item.submit_note ? `<p class="endorsement-submission-note">📝 ${brandEsc(item.submit_note)}</p>` : ''}
       <div class="endorsement-submission-actions">
@@ -1328,6 +1418,10 @@ window.brandCheckLinksManually = brandCheckLinksManually;
 window.openBrandEditor = openBrandEditor;
 window.closeBrandEditor = closeBrandEditor;
 window.submitBrandEditor = submitBrandEditor;
+window.handleBrandPosterFile = handleBrandPosterFile;
+window.updateBrandPosterPreview = updateBrandPosterPreview;
+window.clearBrandPoster = clearBrandPoster;
+window.openBrandPosterPreview = openBrandPosterPreview;
 window.toggleBrandStatus = toggleBrandStatus;
 window.deleteBrand = deleteBrand;
 window.syncLocalBrandsToCloud = syncLocalBrandsToCloud;
