@@ -3341,7 +3341,10 @@ const KNOWN_CITY_NAMES = [
   '银川', '西宁', '拉萨', '宁波', '无锡', '常州', '温州', '珠海', '东莞', '中山', '惠州', '汕头', '泉州', '烟台', '潍坊', '临沂', '洛阳', '徐州',
   '保定', '唐山', '大庆', '吉林', '鞍山', '抚顺', '包头', '鄂尔多斯', '扬州', '镇江', '泰州', '盐城', '湖州', '嘉兴', '绍兴', '金华', '台州',
   '芜湖', '蚌埠', '安庆', '桂林', '柳州', '三亚', '绵阳', '德阳', '宜宾', '遵义', '大理', '丽江', '张家界', '宜昌', '襄阳', '荆州', '株洲',
-  '湘潭', '衡阳', '岳阳', '常德', '赣州', '九江', '上饶', '景德镇', '莆田', '漳州', '龙岩', '香港', '澳门', '台北'
+  '湘潭', '衡阳', '岳阳', '常德', '赣州', '九江', '上饶', '景德镇', '莆田', '漳州', '龙岩', '香港', '澳门', '台北',
+  '峨眉山', '宝鸡', '赤峰', '乌兰察布', '晋中', '平遥', '敦煌', '嘉峪关', '酒泉', '张掖', '天水', '汉中', '安康',
+  '南充', '泸州', '乐山', '眉山', '雅安', '西昌', '六盘水', '安顺', '凯里', '都匀', '曲靖', '玉溪', '普洱', '保山',
+  '荆门', '十堰', '孝感', '黄石', '咸宁', '鄂州', '随州', '恩施', '仙桃', '潜江', '天门'
 ];
 
 // 归一化城市名：去掉省市县区等行政区后缀与省名前缀（北京市 → 北京，广东省佛山市 → 佛山）。
@@ -3349,10 +3352,23 @@ function normalizeCityName(raw) {
   let name = String(raw || '').trim();
   if (!name) return '';
   name = name.replace(/^(?:中国|中华人民共和国)/, '');
+  // 「XX市站 / XX站」先剥掉车站后缀，避免把「站」带进城市选项
+  name = name.replace(/站$/g, '').trim();
   const cityMatches = [...name.matchAll(/([\u4e00-\u9fa5]{2,6})市/g)];
   if (cityMatches.length) name = cityMatches[cityMatches.length - 1][1];
   name = name.replace(/^.*?(?:省|自治区)/, '');
-  return name.replace(/[省市县区]$/g, '').trim();
+  name = name.replace(/[省市县区]$/g, '').trim();
+  // 县级市 / 地区后缀：峨眉山市 → 峨眉山，阿拉善盟 → 阿拉善
+  return name.replace(/(?:市|盟|地区)$/g, '').trim();
+}
+
+// 显式 city 字段优先：兼容「峨眉山市」「襄阳市」「XX市站」等写法，过滤无效占位值。
+function normalizedExplicitCity(raw) {
+  const name = normalizeCityName(raw);
+  if (!name || !/^[\u4e00-\u9fa5]{2,10}$/.test(name)) return '';
+  if (/^(?:未知城市|未知|待定场次|待定|暂无|演出现场|场馆待定)$/.test(name)) return '';
+  if (/收官|加场|返场|首站|最终|巡演|演出|音乐节|演唱会|开票|预售|派对|狂欢/.test(name)) return '';
+  return name;
 }
 
 function extractCityFromVenue(venue) {
@@ -3374,8 +3390,11 @@ function extractCityFromVenue(venue) {
 
 function extractShowCity(item, isArchive) {
   if (!item) return '';
+  // 1) 显式 city 最可靠（近期场次与元数据都可能直接写「峨眉山市」「襄阳」）
+  const explicit = normalizedExplicitCity(item.city);
+  if (explicit) return explicit;
   const label = String((isArchive ? item.title : (item.city || item.title)) || '');
-  // 标题/场次名里最后一个“城市站”最可靠（如「燃点」巡演 · 沈阳站、广东·佛山站）
+  // 2) 标题里的「XX站 / XX市站」
   const stopMatches = [...label.matchAll(/([\u4e00-\u9fa5]{2,6})站/g)];
   for (let i = stopMatches.length - 1; i >= 0; i--) {
     const candidate = normalizeCityName(stopMatches[i][1]);
@@ -3383,6 +3402,14 @@ function extractShowCity(item, isArchive) {
     if (/收官|加场|返场|首站|最终|巡演|演出|音乐节|演唱会|开票|预售/.test(candidate)) continue;
     return candidate;
   }
+  // 3) 「ONER|城市|场馆|日期」竖线标题：第二段就是城市
+  if (label.includes('|')) {
+    const parts = label.split('|').map(part => part.trim());
+    const cityPart = (parts[0] === 'ARCHIVE' || /^ONER|^岳岳$|^木子洋$|^灵超$/.test(parts[0])) ? parts[2] : parts[1];
+    const fromParts = normalizedExplicitCity(cityPart);
+    if (fromParts) return fromParts;
+  }
+  // 4) 场馆名兜底
   return extractCityFromVenue(item.venue);
 }
 

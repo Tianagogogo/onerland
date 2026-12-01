@@ -1826,6 +1826,7 @@ function buildTourStateFromRows(list) {
             cloudId: row.id,
             artist,
             title,
+            city: String(meta.city || '').trim().replace(/^([\u4e00-\u9fa5]{2,10})(?:市|县|区)$/, '$1'),
             showDate,
             date: showDate,
             endDate: archiveDateInfo.endDate || '',
@@ -1889,6 +1890,10 @@ function buildTourStateFromRows(list) {
         const showDate = ticketDateInfo.date || String(showDateRaw || '').trim() || (row.ticket_time || '').slice(0, 10);
         city = normalizeMirrorTour2022Title(city, showDate.slice(0, 4) || String(row.ticket_time || '').slice(0, 4));
         city = normalizeTourSeriesTitle(city);
+        // 纯城市名统一去掉行政区后缀：峨眉山市 → 峨眉山、襄阳市 → 襄阳
+        if (/^[\u4e00-\u9fa5]{2,10}(?:市|县|区)$/.test(String(city).trim())) {
+          city = String(city).trim().replace(/(?:市|县|区)$/, '');
+        }
         const slotFromTitle = parts[4] || '';
 
         const rounds = Array.isArray(meta.rounds) ? meta.rounds : [];
