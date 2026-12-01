@@ -98,9 +98,11 @@
         </div>
         <div class="tool-venue-actions">
           <button type="button" onclick="toolVenueTravel(${idx})">🚇 交通 / 比价</button>
+          <button type="button" onclick="toolVenueWeather(${idx}, this)">🌤️ 查天气</button>
           <button type="button" onclick="toolVenueLive(${idx})">🔭 视野 live ↗</button>
           <button type="button" onclick="toolVenueExperience(${idx}, this)">🛡️ 安检 / 场馆体验</button>
         </div>
+        <div class="tool-venue-weather text-[11px] text-slate-600 mt-1.5 hidden"></div>
         <div class="tool-venue-exp" data-drawer-inner></div>
       </div>`).join('');
   }
@@ -122,6 +124,30 @@
       requestExternalToolJump(url, '小红书 · 视野参考', row.venue, null);
     } else {
       window.open(url, '_blank', 'noopener');
+    }
+  }
+
+  async function toolVenueWeather(idx, btn) {
+    const row = toolVenueRows[idx];
+    const host = btn && btn.closest ? btn.closest('.tool-venue-row') : null;
+    const slot = host ? host.querySelector('.tool-venue-weather') : null;
+    if (!row || !slot) return;
+    const city = (row.city && row.city !== '未标注城市') ? row.city : row.venue;
+    slot.classList.remove('hidden');
+    slot.textContent = `⏳ 正在查询 ${city} 天气…`;
+    try {
+      let res = null;
+      if (typeof window.fetchCityForecast === 'function') res = await window.fetchCityForecast(city);
+      else if (typeof window.fetchTourCityWeather === 'function') res = await window.fetchTourCityWeather(city, '');
+      if (res && res.summary) {
+        slot.textContent = `🌤️ ${city}：${res.summary}`;
+      } else if (res && res.text) {
+        slot.textContent = `🌤️ ${city}：${res.text}`;
+      } else {
+        slot.textContent = `暂未获取到 ${city} 的天气数据，请稍后再试`;
+      }
+    } catch (e) {
+      slot.textContent = `天气查询失败，请稍后重试`;
     }
   }
 
@@ -167,14 +193,22 @@
     if (typeof showToast === 'function') showToast('✅ 已加入场馆清单');
   }
 
-  function toolModeScrollToVenues() {
+  function toolModeToggleVenues(forceOpen) {
     if (!isToolMode()) return;
     if (typeof switchMainTab === 'function') switchMainTab('home');
-    renderToolVenueList('');
     const panel = document.getElementById('tool-venue-panel');
-    if (panel && panel.scrollIntoView) {
-      setTimeout(() => { try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ } }, 80);
+    if (!panel) return;
+    const willOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !willOpen);
+    if (willOpen) {
+      renderToolVenueList('');
+      if (panel.scrollIntoView) {
+        setTimeout(() => { try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ } }, 80);
+      }
     }
+  }
+  function toolModeScrollToVenues() {
+    toolModeToggleVenues();
   }
 
   function syncModeChrome() {
@@ -225,9 +259,11 @@
   window.applyToolMode = applyToolMode;
   window.renderToolVenueList = renderToolVenueList;
   window.addToolVenue = addToolVenue;
+  window.toolModeToggleVenues = toolModeToggleVenues;
   window.toolModeScrollToVenues = toolModeScrollToVenues;
   window.toolVenueTravel = toolVenueTravel;
   window.toolVenueLive = toolVenueLive;
+  window.toolVenueWeather = toolVenueWeather;
   window.toolVenueExperience = toolVenueExperience;
 
   function boot() {

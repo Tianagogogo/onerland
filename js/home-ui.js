@@ -124,6 +124,13 @@ function startAnniversaryEdit(field) {
 }
 
 function commitAnniversaryEdit(field, value) {
+  if (field === 'fanNickname' && typeof isToolMode === 'function' && isToolMode()) {
+    const clean = String(value || '').trim().slice(0, 16) || 'xx';
+    try { localStorage.setItem('onerland_tool_nickname', clean); } catch (e) {}
+    anniversaryEditState.field = '';
+    renderHomeDashboard();
+    return;
+  }
   if (anniversaryEditState.cancel) {
     anniversaryEditState.cancel = false;
     anniversaryEditState.field = null;
@@ -205,7 +212,12 @@ function renderAnniversaryCard() {
   const box = document.getElementById('home-anniversary-box');
   if (!box) return;
   const ann = AppState.anniversary;
-  const nickname = ann.fanNickname || '小伙伴';
+  const inToolModeNick = typeof isToolMode === 'function' && isToolMode();
+  const toolNickSaved = (() => { try { return localStorage.getItem('onerland_tool_nickname') || ''; } catch (e) { return ''; } })();
+  const rawNick = ann.fanNickname || '小伙伴';
+  const nickname = inToolModeNick
+    ? (toolNickSaved || (/^(万能人|小伙伴)$/.test(rawNick) ? 'xx' : rawNick))
+    : rawNick;
   const actionWord = ann.actionWord || '相识';
   const targets = Array.isArray(ann.targets) && ann.targets.length ? ann.targets : ['ONER'];
   const inToolMode = typeof isToolMode === 'function' && isToolMode();
@@ -330,6 +342,7 @@ function renderAnniversaryCard() {
         </div>
         <div class="anniv-shortcuts flex items-center gap-1.5 shrink-0 flex-wrap">
           <button type="button" onclick="switchMainTab('footprint')" class="tour-action-btn tour-action-btn--mini">🎫 生成纪念票根</button>
+          ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="tour-action-btn tour-action-btn--mini">🔮 今日黄历与签运</button>` : ''}
           <button type="button" onclick="openChantDictModal()" class="tour-action-btn tour-action-btn--mini">📣 应援宝典</button>
           <button type="button" onclick="openBrandModal()" class="tour-action-btn tour-action-btn--mini brand-entry-btn">💼 商务档案</button>
         </div>
@@ -532,7 +545,7 @@ function renderAnniversaryManager() {
         <input type="date" value="${escapeAnnivAttr(ann.firstMeetDate || '2018-08-30')}"
           class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
           onchange="saveAnniversaryState({firstMeetDate:this.value})" />
-        <span class="text-[11px] text-slate-500">当前昵称：${escapeAnnivText(ann.fanNickname || '小伙伴')} · 动作词：${escapeAnnivText(ann.actionWord || '相识')}</span>
+        <span class="text-[11px] text-slate-500">当前昵称：${escapeAnnivText(inToolMode ? ((() => { try { return localStorage.getItem('onerland_tool_nickname') || 'xx'; } catch (e) { return 'xx'; } })()) : (ann.fanNickname || '小伙伴'))} · 动作词：${escapeAnnivText(ann.actionWord || '相识')}</span>
       </div>
     </div>
 
@@ -548,7 +561,7 @@ function renderAnniversaryManager() {
     </div>
 
     <div class="space-y-1.5">
-      <div class="text-[11px] font-semibold text-slate-700">🎂 内置官方纪念日（8/30 出道日、万能人生日、7/11、4/21、1/9）与自定义纪念日</div>
+      <div class="text-[11px] font-semibold text-slate-700">${inToolMode ? '🎂 我的自定义纪念日' : '🎂 内置官方纪念日（8/30 出道日、万能人生日、7/11、4/21、1/9）与自定义纪念日'}</div>
       <div class="space-y-1.5 max-h-64 overflow-y-auto no-scrollbar pr-0.5">${rows || '<div class="text-[11px] text-slate-400">暂无纪念日</div>'}</div>
     </div>
 
@@ -557,12 +570,12 @@ function renderAnniversaryManager() {
         <div class="text-[11px] font-semibold text-slate-700">➕ 新增纪念日（年度循环）</div>
         ${deletedBuiltinCount ? `<button type="button" onclick="restoreAllBuiltinAnniversariesUI()" class="text-[10.5px] text-slate-500 hover:text-slate-900 underline underline-offset-2">↺ 恢复全部内置纪念日</button>` : ''}
       </div>
-      <div class="anniv-baseline-chips">
+      ${inToolMode ? '' : `<div class="anniv-baseline-chips">
         <span class="anniv-baseline-label">内置日期基准（点一下填入，可再改）：</span>
         ${(typeof getBuiltinDateBaselines === 'function' ? getBuiltinDateBaselines() : []).map(b =>
           `<button type="button" class="anniv-baseline-chip" data-anniv-baseline="${escapeAnnivAttr(b.title)}" data-anniv-baseline-date="${escapeAnnivAttr(b.fullDate)}" onclick="managerQuickFillBaseline(this.dataset.annivBaseline, this.dataset.annivBaselineDate)">${escapeAnnivText(b.title)} · ${escapeAnnivText(b.fullDate)}</button>`
         ).join('')}
-      </div>
+      </div>`}
       <div class="flex items-center gap-1.5 flex-wrap" data-enter-scope>
         <input id="anniv-new-title" type="text" placeholder="纪念日名称（如：初遇 / 双向奔赴）" class="flex-1 min-w-[8rem] px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
         <input id="anniv-new-date" type="date" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
