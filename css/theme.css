@@ -19306,7 +19306,8 @@ footer.site-footer {
   justify-content: space-between !important;
   gap: 8px !important;
   flex-wrap: nowrap !important;
-  width: 100% !important;
+  flex: 1 1 auto !important;
+  width: auto !important;
   min-width: 0 !important;
 }
 .micro-timeline-head-main {
