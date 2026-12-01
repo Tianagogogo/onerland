@@ -6,6 +6,8 @@ window.POSTER_LOCAL_MAP = {
   "136": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2024-10-04/1796092542055-mtmrzn.jpg",
   // 第十二届太湖湾（记录 137）：演出 2026-05-02，海报文件归档在 2024-05-02
   "137": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2024-05-02/1796092543489-mqwlk1.jpg",
+  // 恶浪狂欢季杭州站（记录 120）原记录无海报，绑定同系列天津站主海报
+  "120": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2020-10-06/1796049101054-az31w1.jpg",
   "32": "assets/posters/32.jpg",
   "33": "assets/posters/33.jpg",
   "35": "assets/posters/35.jpg",
