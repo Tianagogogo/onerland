@@ -1627,7 +1627,7 @@ const SHOW_CATEGORY_ALIASES = {
 function detectShowCategoryFromText(text) {
   const probe = String(text == null ? '' : text);
   if (!probe.trim()) return '';
-  if (/音乐节|嘉年华|music\s*fest(?:ival)?|festival/i.test(probe)) return 'festival';
+  if (/音乐节|音乐季|嘉年华|音乐盛典|狂欢节|music\s*fest(?:ival)?|festival/i.test(probe)) return 'festival';
   // 「极尽声色」是 ONER 巡演专题，历史上被写进过各种字段，统一归为巡演
   if (/极尽声色/.test(probe)) return 'tour';
   if (/周年|anniversary/i.test(probe)) return 'anniversary';
@@ -1641,7 +1641,6 @@ function detectShowCategoryFromText(text) {
 function normalizeShowCategory(raw, fallbackText) {
   const text = String(raw == null ? '' : raw).trim();
   const key = SHOW_CATEGORY_ALIASES[text] || SHOW_CATEGORY_ALIASES[text.toLowerCase()] || '';
-  if (/^(?:concert|演唱会)$/i.test(text)) return 'tour';
   const detected = detectShowCategoryFromText(fallbackText);
   const label = String(fallbackText == null ? '' : fallbackText);
   if (!key) return detected || 'tour';
