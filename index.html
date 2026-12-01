@@ -6,7 +6,7 @@
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261202_2591" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261202_2592" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261202_2570" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
@@ -67,20 +67,17 @@
           <div class="flex items-center gap-1.5 flex-wrap">
             <button type="button" class="almanac-entry-pill" onclick="openAlmanacModal('almanac')">🔮 今日黄历与签运</button>
             <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()">🎒 卡册与账本</button>
-            <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
-            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
-            <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
-            <span class="admin-batch-only admin-batch-move-group hidden">
-              <select class="select-clean admin-batch-category-select" aria-label="目标分类" title="批量移动到的分类">
-                <option value="tour">🎤 巡演</option>
-                <option value="festival">🎪 音乐节</option>
-                <option value="anniversary">🎂 周年派对</option>
-                <option value="fanmeeting">🤝 见面会</option>
-                <option value="concert">🎶 演唱会</option>
-                <option value="other">✨ 其他演出</option>
-              </select>
-              <button type="button" class="admin-batch-move-btn tour-action-btn tour-action-btn--mini font-semibold" onclick="batchMoveAdminShowCategory()">🏷️ 批量移分类</button>
-            </span>
+            <select class="admin-toolbar-pill admin-batch-only select-clean admin-batch-category-select hidden" aria-label="目标分类" title="批量移动到的分类">
+              <option value="tour">🎤 巡演</option>
+              <option value="festival">🎪 音乐节</option>
+              <option value="anniversary">🎂 周年派对</option>
+              <option value="fanmeeting">🤝 见面会</option>
+              <option value="concert">🎶 演唱会</option>
+              <option value="other">✨ 其他演出</option>
+            </select>
+            <button type="button" class="admin-toolbar-pill admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+            <button type="button" class="admin-toolbar-pill admin-batch-select-all admin-batch-only tour-action-btn tour-action-btn--mini hidden" aria-pressed="false" onclick="toggleSelectAllAdminBatch()">全选当前列表</button>
+            <button type="button" class="admin-toolbar-pill admin-batch-only admin-batch-move-group admin-batch-move-btn tour-action-btn tour-action-btn--mini font-semibold hidden" onclick="batchMoveAdminShowCategory()">🏷️ 批量移分类</button>
             <button type="button" onclick="openPastArchiveTab()" class="tour-action-btn tour-action-btn--mini">全部档案 ↗</button>
           </div>
         </div>
@@ -108,22 +105,19 @@
           <button type="button" id="shows-seg-upcoming" class="seg-btn is-active" role="tab" aria-selected="true" onclick="setShowsArchiveTab('upcoming')">🎟️ 近期演出</button>
           <button type="button" id="shows-seg-past" class="seg-btn" role="tab" aria-selected="false" onclick="setShowsArchiveTab('past')">🏛️ 往期演出</button>
         </div>
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <button type="button" class="view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')">🛠️ 管理演出</button>
-          <button type="button" class="admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
-          <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="selectAllAdminBatch()">全选当前列表</button>
-          <button type="button" class="admin-batch-only tour-action-btn tour-action-btn--mini hidden" onclick="clearAdminBatchSelection()">取消全选</button>
-          <span class="admin-batch-only admin-batch-move-group hidden">
-            <select class="select-clean admin-batch-category-select" aria-label="目标分类" title="批量移动到的分类">
-              <option value="tour">🎤 巡演</option>
-              <option value="festival">🎪 音乐节</option>
-              <option value="anniversary">🎂 周年派对</option>
-              <option value="fanmeeting">🤝 见面会</option>
-              <option value="concert">🎶 演唱会</option>
-              <option value="other">✨ 其他演出</option>
-            </select>
-            <button type="button" class="admin-batch-move-btn tour-action-btn tour-action-btn--mini font-semibold" onclick="batchMoveAdminShowCategory()">🏷️ 批量移分类</button>
-          </span>
+        <div class="shows-admin-toolbar flex items-center gap-1.5 flex-wrap">
+          <button type="button" class="admin-toolbar-pill view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')">🛠️ 管理演出</button>
+          <select class="admin-toolbar-pill admin-batch-only select-clean admin-batch-category-select hidden" aria-label="目标分类" title="批量移动到的分类">
+            <option value="tour">🎤 巡演</option>
+            <option value="festival">🎪 音乐节</option>
+            <option value="anniversary">🎂 周年派对</option>
+            <option value="fanmeeting">🤝 见面会</option>
+            <option value="concert">🎶 演唱会</option>
+            <option value="other">✨ 其他演出</option>
+          </select>
+          <button type="button" class="admin-toolbar-pill admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+          <button type="button" class="admin-toolbar-pill admin-batch-select-all admin-batch-only tour-action-btn tour-action-btn--mini hidden" aria-pressed="false" onclick="toggleSelectAllAdminBatch()">全选当前列表</button>
+          <button type="button" class="admin-toolbar-pill admin-batch-only admin-batch-move-group admin-batch-move-btn tour-action-btn tour-action-btn--mini font-semibold hidden" onclick="batchMoveAdminShowCategory()">🏷️ 批量移分类</button>
         </div>
       </div>
 
@@ -288,8 +282,7 @@
       <button type="button" onclick="openAdminBatchEditor()" class="tour-action-btn tour-action-btn--mini font-semibold">📝 打开批量逐场编辑台</button>
       <button type="button" id="admin-autocomplete-btn" onclick="autoCompleteIncompleteTourTitles()" title="扫描标题缺少巡演主题的场次，按同年份 / 同系列自动匹配，必要时用海报 OCR 补全" class="tour-action-btn tour-action-btn--mini font-semibold">🔧 自动补全残缺巡演名</button>
       <div class="flex items-center gap-1.5 flex-wrap ml-auto">
-        <button type="button" onclick="selectAllAdminBatch()" class="tour-action-btn tour-action-btn--mini">全选当前列表</button>
-        <button type="button" onclick="clearAdminBatchSelection()" class="tour-action-btn tour-action-btn--mini">取消全选</button>
+        <button type="button" class="admin-batch-select-all tour-action-btn tour-action-btn--mini" aria-pressed="false" onclick="toggleSelectAllAdminBatch()">全选当前列表</button>
         <button type="button" id="admin-batch-delete-btn" onclick="confirmAdminBatchDelete()" class="tour-action-btn tour-action-btn--mini text-rose-600">🗑️ 批量删除</button>
       </div>
     </div>
@@ -1189,7 +1182,7 @@
   <script src="./js/footprint-ui.js?v=20261202_2585"></script>
   <script src="./js/photo-album.js?v=20261202_2570"></script>
   <script src="./js/ticket-wallet.js?v=20261202_2585"></script>
-  <script src="./js/admin-ui.js?v=20261202_2570"></script>
+  <script src="./js/admin-ui.js?v=20261202_2592"></script>
   <script src="./js/auth-ui.js?v=20261202_2570"></script>
   <script src="./js/travel-helper.js?v=20261202_2570"></script>
   <script src="./js/chant-ui.js?v=20261202_2589"></script>

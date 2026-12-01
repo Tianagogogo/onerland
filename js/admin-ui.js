@@ -1385,6 +1385,7 @@ function updateAdminBatchBar() {
   document.querySelectorAll('.admin-batch-move-btn, .admin-batch-category-select').forEach(el => {
     el.disabled = Boolean(AppState.adminBatchSaving);
   });
+  updateAdminBatchSelectAllButtons();
 }
 
 function updateAdminBatchVisibility() {
@@ -1436,11 +1437,35 @@ function adminBatchScopeRoot() {
   return document;
 }
 
+function adminBatchVisibleCheckboxes() {
+  return [...adminBatchScopeRoot().querySelectorAll('.adm-batch-checkbox')]
+    .filter(cb => cb.getClientRects().length > 0);
+}
+
+function isCurrentAdminBatchListFullySelected() {
+  const checkboxes = adminBatchVisibleCheckboxes();
+  return checkboxes.length > 0 && checkboxes.every(cb => isAdminBatchSelected(cb.dataset.batchKind, cb.dataset.batchId));
+}
+
+function updateAdminBatchSelectAllButtons() {
+  const allSelected = isCurrentAdminBatchListFullySelected();
+  document.querySelectorAll('.admin-batch-select-all').forEach(btn => {
+    btn.textContent = allSelected ? '取消全选' : '全选当前列表';
+    btn.setAttribute('aria-pressed', allSelected ? 'true' : 'false');
+    btn.title = allSelected ? '取消选择当前列表中的全部演出' : '选择当前列表中的全部演出';
+  });
+}
+
+function toggleSelectAllAdminBatch() {
+  if (!isAdminBatchMode()) return;
+  if (isCurrentAdminBatchListFullySelected()) clearAdminBatchSelection();
+  else selectAllAdminBatch();
+}
+
 function selectAllAdminBatch() {
   if (!isAdminBatchMode()) return;
-  const root = adminBatchScopeRoot();
   const map = adminBatchSelection();
-  root.querySelectorAll('.adm-batch-checkbox').forEach(cb => {
+  adminBatchVisibleCheckboxes().forEach(cb => {
     const kind = cb.dataset.batchKind === 'archive' ? 'archive' : 'ticket';
     const id = String(cb.dataset.batchId || '');
     if (!id) return;
