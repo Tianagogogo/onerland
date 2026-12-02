@@ -197,6 +197,7 @@ function publicDataCacheClearPrefix(prefix) {
 
 function publicDataCacheClearAll() {
   publicDataCacheClearPrefix('');
+  try { localStorage.removeItem('onerland_shows_payload_v1'); } catch (e) { /* ignore */ }
 }
 
 window.publicDataCacheRead = publicDataCacheRead;
@@ -2115,17 +2116,63 @@ function mergeTourRowsById(rows, richRows) {
   return (Array.isArray(rows) ? rows : []).map(row => richById.get(String(row && row.id)) || row);
 }
 
+// 📦 列表本地缓存：先用「内容版本号」探一下（约 200 字节），版本没变就不再拉 100KB 的整表
+const SHOWS_CACHE_KEY = 'onerland_shows_payload_v1';
+
+function readShowsPayloadCache() {
+  try {
+    const raw = localStorage.getItem(SHOWS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.rows) || !parsed.rows.length) return null;
+    return parsed;
+  } catch (e) { return null; }
+}
+
+function writeShowsPayloadCache(version, rows) {
+  try {
+    localStorage.setItem(SHOWS_CACHE_KEY, JSON.stringify({ v: version, rows }));
+  } catch (e) { /* 超出配额时忽略，不影响功能 */ }
+}
+
+function clearShowsPayloadCache() {
+  try { localStorage.removeItem(SHOWS_CACHE_KEY); } catch (e) { /* ignore */ }
+}
+window.clearShowsPayloadCache = clearShowsPayloadCache;
+
+async function fetchContentVersion() {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_content_version`, {
+    method: 'POST', headers: SB_HEADERS, body: '{}', cache: 'no-store'
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const version = Array.isArray(data) ? data[0] : data;
+  return version == null ? null : String(version);
+}
+
 // 分页按演出日期倒序拉取：首屏先拿到最近场次（含大体积内联海报），其余分批补齐，
 // 避免单次 7MB+ 的整表响应把海报 / 场馆一直卡在轻量占位状态。
 async function fetchTicketRowsCompact() {
+  let version = null;
+  try {
+    version = await fetchContentVersion();
+  } catch (e) { /* 版本接口未部署时退回全量拉取 */ }
+
+  if (version) {
+    const cached = readShowsPayloadCache();
+    if (cached && String(cached.v) === String(version)) return cached.rows;
+  }
+
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_shows`, {
     method: 'POST', headers: SB_HEADERS, body: '{}', cache: 'no-store'
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
-  return (Array.isArray(data) ? data : [])
+  const rows = (Array.isArray(data) ? data : [])
     .map(item => (item && item.payload) ? item.payload : item)
     .filter(item => item && item.id != null);
+  if (version && rows.length) writeShowsPayloadCache(version, rows);
+  return rows;
 }
 
 async function fetchTicketRows(onFirstPage) {
