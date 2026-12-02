@@ -749,16 +749,90 @@
     if (binderPane) binderPane.classList.toggle('hidden', active !== 'binder');
     if (ledgerPane) ledgerPane.classList.toggle('hidden', active !== 'ledger');
     if (checklistPane) checklistPane.classList.toggle('hidden', active !== 'checklist');
+    const walletBtn = $('collection-tab-wallet');
+    const walletPane = $('wallet-pane');
+    if (walletBtn) {
+      walletBtn.classList.toggle('is-active', active === 'wallet');
+      walletBtn.setAttribute('aria-selected', String(active === 'wallet'));
+    }
+    if (walletPane) walletPane.classList.toggle('hidden', active !== 'wallet');
   }
 
+  // 🎟️ 票根收纳：把票夹记录以清单形式嵌进卡册弹窗
+  function walletRecordList() {
+    const list = typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : [];
+    return (Array.isArray(list) ? list.slice() : []).sort((a, b) => String(b.showDate || '').localeCompare(String(a.showDate || '')));
+  }
+
+  function renderWalletPane() {
+    const wrap = $('wallet-pane-list');
+    const summary = $('wallet-pane-summary');
+    if (!wrap) return;
+    const list = walletRecordList();
+    if (summary) {
+      const paid = list.reduce((sum, r) => sum + (Number(r.price) > 0 ? Number(r.price) : 0), 0);
+      summary.textContent = list.length
+        ? `共 ${list.length} 张 · 票面合计 ¥${paid.toFixed(paid % 1 === 0 ? 0 : 2)}`
+        : '共 0 张';
+    }
+    if (!list.length) {
+      wrap.innerHTML = '<div class="wallet-pane-empty">还没有票根。点上方「打开票夹」导入大麦 / 猫眼 / 秀动的票，或直接制票。</div>';
+      return;
+    }
+    wrap.innerHTML = list.map(record => {
+      const price = Number(record.price) > 0 ? `¥${Number(record.price).toFixed(Number(record.price) % 1 === 0 ? 0 : 2)}` : '未填票价';
+      const thumb = record.thumb
+        ? `<img class="wallet-row-thumb" src="${record.thumb}" alt="">`
+        : '<div class="wallet-row-thumb is-empty">🎟️</div>';
+      return `
+        <div class="wallet-row">
+          ${thumb}
+          <div class="wallet-row-main">
+            <div class="wallet-row-title">${esc(record.showTitle || '未命名场次')}</div>
+            <div class="wallet-row-meta">${esc([record.showDate, record.venue, record.platform, record.seat].filter(Boolean).join(' · ') || '—')}</div>
+            <div class="wallet-row-foot">
+              <span class="wallet-row-price">${price}</span>
+              <span class="wallet-row-acts">
+                <button type="button" class="wallet-row-btn" onclick="accountWalletRecordToLedger('${record.id}')">计入账本</button>
+                <button type="button" class="wallet-row-btn is-ghost" onclick="editTicketWalletRecord('${record.id}')">编辑</button>
+              </span>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function accountWalletRecordToLedger(id) {
+    const record = walletRecordList().find(r => String(r.id) === String(id));
+    if (!record) return;
+    if (!(Number(record.price) > 0)) {
+      if (typeof showToast === 'function') showToast('这张票没填票价，先编辑补上再计入');
+      return;
+    }
+    if (typeof window.syncRecordToLedger !== 'function') return;
+    const result = window.syncRecordToLedger(record);
+    if (result === 'added' || result === 'updated') {
+      renderLedger();
+      if (typeof showToast === 'function') showToast(result === 'added' ? '已计入账本' : '账本流水已更新');
+    } else if (result === 'skip') {
+      if (typeof showToast === 'function') showToast('这张票没有可计入的票价');
+    } else {
+      if (typeof showToast === 'function') showToast('账本写入失败，请稍后再试');
+    }
+  }
+  window.renderWalletPane = renderWalletPane;
+  window.accountWalletRecordToLedger = accountWalletRecordToLedger;
+
   function switchCollectionTab(tab) {
-    state.activeTab = tab === 'ledger' || tab === 'checklist' ? tab : 'binder';
+    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' ? tab : 'binder';
     applyCollectionTab();
     if (state.activeTab === 'ledger') {
       syncLedgerFilters();
       renderLedger();
     } else if (state.activeTab === 'checklist') {
       renderChecklist();
+    } else if (state.activeTab === 'wallet') {
+      renderWalletPane();
     } else {
       renderStats();
       renderGrid();
@@ -768,7 +842,7 @@
   // 🔗 复制当前 Tab 的直达链接（卡册 / 账本）
   function copyCollectionDirectLink() {
     const base = `${window.location.origin}${window.location.pathname}`;
-    const tab = state.activeTab === 'ledger' || state.activeTab === 'checklist' ? state.activeTab : 'binder';
+    const tab = state.activeTab === 'ledger' || state.activeTab === 'checklist' || state.activeTab === 'wallet' ? state.activeTab : 'binder';
     const url = `${base}?open=${tab}`;
     const tip = '已复制直达链接，用浏览器打开后点「添加到主屏幕」即可放桌面';
     const done = () => { if (typeof showToast === 'function') showToast(`🔗 ${tip}`); };
@@ -880,12 +954,19 @@
   }
 
   function openCollectionModal(tab) {
-    state.activeTab = tab === 'ledger' || tab === 'checklist' ? tab : state.activeTab;
+    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' ? tab : state.activeTab;
     syncFilterControls();
     syncExportFields();
     syncLedgerFilters();
     renderAll();
     applyCollectionTab();
+    if (state.activeTab === 'wallet') {
+      if (typeof window.refreshTicketWalletCache === 'function') {
+        Promise.resolve(window.refreshTicketWalletCache()).then(renderWalletPane).catch(() => renderWalletPane());
+      } else {
+        renderWalletPane();
+      }
+    }
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
   }
