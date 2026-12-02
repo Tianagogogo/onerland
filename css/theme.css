@@ -20054,3 +20054,11 @@ body.tool-mode .collection-custom-member-field {
   #travel-origin-hub-field { grid-column: 1 / -1; }
   #travel-origin-hub-field.hidden { display: none !important; }
 }
+
+/* 查看出处：桌面端跟「大众点评 / 地图导航」同一排，手机端收进标题行 */
+.checkin-proof-action { display: inline-flex; }
+.checkin-head-proof { display: none; }
+@media (max-width: 768px) {
+  .checkin-proof-action { display: none !important; }
+  .checkin-head-proof { display: inline-flex; }
+}

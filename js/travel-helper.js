@@ -904,7 +904,8 @@ function checkinRowsHtml(list, adminSide, city) {
     const mapArgs = `'${travelEsc(shopKeyword).replace(/'/g, "")}', '${travelEsc(String(city || '').trim()).replace(/'/g, "")}'`;
     const actionButtons = [
       cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openThirdPartyApp('dianping://shoplist/search?keyword=${encodeURIComponent(shopKeyword)}', '${dianpingUrl}')">⭐ 大众点评评价 ↗</button>` : '',
-      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : ''
+      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : '',
+      hasProof ? `<button type="button" class="checkin-mini-btn checkin-proof-action" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : ''
     ].filter(Boolean).join('');
     return `
       <div class="checkin-row is-approved">
