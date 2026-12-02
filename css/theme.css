@@ -20120,3 +20120,37 @@ body.tool-mode .collection-custom-member-field {
   .checkin-quick-links.checkin-quick-links--duo { grid-template-columns: 1fr !important; gap: 6px !important; }
   .cq-card { padding: 8px 10px; }
 }
+
+/* ===== 出行比价（桌面）：控件一行排完、链接卡铺满，消掉右侧大片空白 ===== */
+@media (min-width: 641px) {
+  .travel-controls {
+    display: flex !important;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: 8px;
+    grid-template-columns: none !important;
+  }
+  .travel-controls .travel-field { flex: 1 1 0; min-width: 0; }
+  .travel-controls .travel-field:first-child { flex: 1.25 1 0; }
+  #travel-origin-hub-field.hidden { display: none !important; }
+
+  /* 链接卡：按数量均分整行，不再右边空一块 */
+  .travel-link-grid {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 8px !important;
+  }
+  .travel-link-grid > .travel-link-wrap { flex: 1 1 190px; min-width: 0; display: flex; }
+  .travel-link-grid > .travel-link-wrap > .travel-link { flex: 1 1 auto; width: 100%; }
+
+  /* 分组之间收紧一点，折叠态不再显得空 */
+  .travel-body { gap: 8px; }
+  .travel-group-head { min-height: 40px; padding: 8px 11px; }
+}
+
+@media (max-width: 640px) {
+  .travel-controls { display: flex !important; flex-wrap: wrap; gap: 6px; }
+  .travel-controls .travel-field { flex: 1 1 45%; min-width: 0; }
+  .travel-controls .travel-field:first-child,
+  #travel-origin-hub-field { flex: 1 1 100%; }
+}
