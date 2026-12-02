@@ -530,6 +530,7 @@ function buildFootprintMapPins(list) {
     if (!province) return;
     const xy = typeof citySvgPoint === 'function' ? citySvgPoint(f.city) : null;
     if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return;
+    if (window.__fpCityFilter && String(f.city || '') !== window.__fpCityFilter) return;
     items.push({ f, x: xy[0], y: xy[1] });
   });
   if (!items.length) return '';
@@ -566,8 +567,18 @@ function buildFootprintMapPins(list) {
 
 // 📱 手机端：地图上的气泡会挤在一起点不准，补一条可横滑的现场海报条，所有场次都能点到
 function footprintPosterStripHtml(list) {
-  const rows = (list || []).filter(f => f && !(typeof fpIsUnknownCity === 'function' && fpIsUnknownCity(f.city)));
-  if (!rows.length) return '';
+  const all = (list || []).filter(f => f && !(typeof fpIsUnknownCity === 'function' && fpIsUnknownCity(f.city)));
+  if (!all.length) return '';
+  const cityCount = {};
+  all.forEach(f => { const c = String(f.city || '').trim() || '未标注城市'; cityCount[c] = (cityCount[c] || 0) + 1; });
+  const filter = String(window.__fpCityFilter || '');
+  const cities = Object.keys(cityCount).sort((a, b) => cityCount[b] - cityCount[a] || a.localeCompare(b));
+  if (filter && !cityCount[filter]) window.__fpCityFilter = '';
+  const activeFilter = String(window.__fpCityFilter || '');
+  const chip = (name, label, count) => `<button type="button" class="fp-pin-city-chip${activeFilter === name ? ' is-active' : ''}" onclick="event.stopPropagation(); setFootprintMapCityFilter('${name.replace(/'/g, '&#39;')}')">${label} <b>${count}</b></button>`;
+  const chipRow = `<div class="fp-pin-city-chips">${chip('', '全部', all.length)}${cities.map(c => chip(c, escapeTicketHtml(c), cityCount[c])).join('')}</div>`;
+  const rows = activeFilter ? all.filter(f => String(f.city || '').trim() === activeFilter) : all;
+  if (!rows.length) return `<div class="fp-pin-strip-wrap">${chipRow}</div>`;
   const sorted = rows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   const items = sorted.map(f => {
     const info = footprintAlbumInfo(f);
@@ -588,10 +599,18 @@ function footprintPosterStripHtml(list) {
       </button>`;
   }).join('');
   return `<div class="fp-pin-strip-wrap">
-      <div class="fp-pin-strip-head">📷 现场海报（${sorted.length} 场）<span>← 左右滑动，点任意一张看相册</span></div>
+      ${chipRow}
+      <div class="fp-pin-strip-head">📷 现场海报（${sorted.length} 场${activeFilter ? ` · ${escapeTicketHtml(activeFilter)}` : ''}）<span>← 左右滑动，点任意一张看相册</span></div>
       <div class="fp-pin-strip">${items}</div>
     </div>`;
 }
+function setFootprintMapCityFilter(city) {
+  const next = String(city || '').trim();
+  window.__fpCityFilter = window.__fpCityFilter === next ? '' : next;
+  renderFootprintMapAndList();
+}
+window.setFootprintMapCityFilter = setFootprintMapCityFilter;
+
 window.footprintPosterStripHtml = footprintPosterStripHtml;
 
 function raiseFootprintMapPin(el) {
