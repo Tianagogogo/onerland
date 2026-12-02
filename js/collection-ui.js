@@ -789,7 +789,7 @@
           ${thumb}
           <div class="wallet-row-main">
             <div class="wallet-row-title">${esc(record.showTitle || '未命名场次')}</div>
-            <div class="wallet-row-meta">${esc([record.showDate, record.venue, record.platform, record.seat].filter(Boolean).join(' · ') || '—')}</div>
+            <div class="wallet-row-meta">${esc([record.showDate, (typeof window.cleanVenueText === 'function' ? window.cleanVenueText(record.venue) : record.venue), record.platform, record.seat].filter(Boolean).join(' · ') || '—')}</div>
             <div class="wallet-row-foot">
               <span class="wallet-row-price">${price}</span>
               <span class="wallet-row-acts">

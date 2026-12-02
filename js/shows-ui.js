@@ -2013,7 +2013,7 @@ function openSeriesModal(themeKey) {
               ${s.canceled && typeof getShowCancelNote === 'function' && getShowCancelNote(s) ? `<p class="show-cancel-note">📝 ${attrEsc(getShowCancelNote(s))}</p>` : ''}
               ${s.rescheduleNote ? `<div class="tour-reschedule-origin"><span class="tour-reschedule-origin-pill" title="${String(s.rescheduleNote).replace(/"/g, '&quot;')}">🕒 ${/^原定/.test(s.rescheduleNote) ? s.rescheduleNote : `原定 ${s.rescheduleNote}`}</span></div>` : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(s) : ''}
-              <p class="text-slate-500 truncate meta-expandable series-venue-row" data-full-text="${String(s.venue || '').replace(/"/g, '&quot;')}" title="${String(s.venue || '').replace(/"/g, '&quot;')}">📍 ${s.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
+              ${s.venue ? `<p class="text-slate-500 truncate meta-expandable series-venue-row" data-full-text="${String(s.venue).replace(/"/g, '&quot;')}" title="${String(s.venue).replace(/"/g, '&quot;')}">📍 ${String(s.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>` : ''}
             </div>
           </div>
         `;
@@ -3140,7 +3140,7 @@ function renderTourCards() {
                   ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.show_date))}</span>`
                   : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.show_date))}</button>`}</p>
                 ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
-                <p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
+                ${item.venue ? `<p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${attrEsc(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>` : ''}
                 ${ticketMetaRowHtml}
                 ${ticketPriceInline}
                 ${ticketPriceDesktopExtra}
@@ -3163,7 +3163,7 @@ function renderTourCards() {
           <button type="button" data-footer-tab="traffic" data-tour-toggle="guide-drawer-${idx}" class="tour-action-btn" aria-expanded="false">🚇 交通</button>
           ${isCanceled ? '' : `<button type="button" class="tour-action-btn" data-travel-btn data-city="${attrEsc(item.city || safeCity)}" data-venue="${attrEsc(cleanVenue || safeCity)}" data-date="${attrEsc(String(item.show_date || '').slice(0, 10))}" data-title="${attrEsc(safeCity)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>`}
           <button type="button" class="tour-action-btn" data-checkin-btn data-city="${attrEsc(item.city || safeCity)}" data-venue="${attrEsc(cleanVenue || safeCity)}" data-date="${attrEsc(String(item.show_date || '').slice(0, 10))}" data-title="${attrEsc(safeCity)}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''} onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>
-          <button type="button" data-footer-tab="venue" data-tour-toggle="vexp-tour-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>${isShowStillRunning(item.show_date) ? '🛡️ 安检体验' : '📊 场馆体验'}</button>
+          ${item.venue ? `<button type="button" data-footer-tab="venue" data-tour-toggle="vexp-tour-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>${isShowStillRunning(item.show_date) ? '🛡️ 安检体验' : '📊 场馆体验'}</button>` : ''}
           <button type="button" data-footer-tab="buddy" data-tour-toggle="buddy-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🤝 找搭子</button>
           <button type="button" data-footer-tab="seats" data-tour-toggle="seat-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🎟️ 抢票统计</button>
         </div>
@@ -3178,7 +3178,7 @@ function renderTourCards() {
           ${typeof buildExitGuideCard === 'function' ? buildExitGuideCard(item) : ''}
         </div>
 
-        ${buildVenueExperienceDrawerHTML(item.venue, `vexp-tour-drawer-${idx}`, `vexp-tour-${item.cloudId || idx}`, safeCity, 'ticket', { showDate: item.show_date, artist: item.artist, city: safeCity })}
+        ${item.venue ? buildVenueExperienceDrawerHTML(item.venue, `vexp-tour-drawer-${idx}`, `vexp-tour-${item.cloudId || idx}`, safeCity, 'ticket', { showDate: item.show_date, artist: item.artist, city: safeCity }) : ''}
 
         <div id="buddy-drawer-${idx}" data-drawer-inner data-footer-panel="buddy" data-buddy-card="${item.cloudId}" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-300 text-xs space-y-3">
           <div class="flex items-center justify-between flex-wrap gap-1">
@@ -3874,7 +3874,7 @@ function renderArchiveTimelineBody(box) {
                   <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.showDate))}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</span>`
                     : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</button>`}</p>
                   ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
-                  <p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${item.venue}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>
+                  ${item.venue ? `<p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${attrEsc(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>` : ''}
                   ${archiveMetaRowHtml}
                   ${archivePriceHtml}
                   ${archiveVenueActionsHtml}
@@ -3896,7 +3896,7 @@ function renderArchiveTimelineBody(box) {
           </div>
         </div>
 
-        ${buildVenueExperienceDrawerHTML(item.venue, `vexp-arc-drawer-${idx}`, `vexp-arc-${item.cloudId || idx}`, safeTitle, 'archive', { showDate: item.showDate, artist: item.artist, city: getArchiveCity(item) })}
+        ${item.venue ? buildVenueExperienceDrawerHTML(item.venue, `vexp-arc-drawer-${idx}`, `vexp-arc-${item.cloudId || idx}`, safeTitle, 'archive', { showDate: item.showDate, artist: item.artist, city: getArchiveCity(item) }) : ''}
       </div>
     `;
   };
@@ -3939,7 +3939,7 @@ function renderArchiveTimelineBody(box) {
           const fbDate = String(item.showDate || '').slice(0, 10);
           return `<div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-2">
             <p class="font-bold text-sm text-slate-900">${fbTitle}</p>
-            <p class="text-xs text-slate-500">📅 ${fbDate}　📍 ${fbVenue}</p>
+            <p class="text-xs text-slate-500">📅 ${fbDate}${fbVenue ? `　📍 ${fbVenue}` : ''}</p>
           </div>`;
         }
       }).join('');
@@ -4467,7 +4467,7 @@ function openShowInfoModal(titleEl) {
       </div>
       <div class="show-info-list">
         <div class="show-info-row"><span>📅 演出日期</span><strong>${showInfoEscape(payload.date || '待公布')}</strong></div>
-        <div class="show-info-row"><span>📍 完整场馆</span><strong class="show-info-venue-copy" data-copy-venue="${showInfoEscape(payload.venue || '')}" title="点击复制完整场馆名称">${showInfoEscape(payload.venue || '待公布')}<span class="venue-copy-ico" aria-hidden="true">📋</span></strong></div>
+        ${payload.venue ? `<div class="show-info-row"><span>📍 完整场馆</span><strong class="show-info-venue-copy" data-copy-venue="${showInfoEscape(payload.venue)}" title="点击复制完整场馆名称">${showInfoEscape(payload.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></strong></div>` : ''}
         <div class="show-info-row"><span>💰 完整票价</span><strong>${showInfoEscape(payload.price || '暂未公布')}</strong></div>
         <div class="show-info-row"><span>⏰ 演出时段</span><strong>${showInfoEscape(payload.slot || '待公布')}</strong></div>
         <div class="show-info-row"><span>🎟️ 开票信息</span><strong>${showInfoEscape(payload.sale || '以官方开票公告为准')}</strong></div>

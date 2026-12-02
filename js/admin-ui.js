@@ -1078,7 +1078,7 @@ async function submitAdminQuickPostInner() {
       const showDate = dateFields.date || new Date().toISOString().slice(0, 10);
       const rounds = saleRounds;
       const payload = {
-        title: `${mergedArtist}|${mergedTitle}|${mergedVenue || '场馆待补充'}|${showDate}|${mergedSlot}`,
+        title: `${mergedArtist}|${mergedTitle}|${mergedVenue || ''}|${showDate}|${mergedSlot}`,
         ticket_time: firstSaleRound ? firstSaleRound.sale_time.replace(' ', 'T') : `${adminShowDateStart(showDate)}T19:30`,
         status: showStatus,
         platform: buildPlatform({
@@ -2131,7 +2131,7 @@ function adminBatchEditorBuildPatch(m) {
   if (m.kind === 'archive') {
     title = `ARCHIVE|${artist}|${name}|${date.slice(0, 10)}`;
   } else {
-    title = `${artist}|${city || name}|${venue || '场馆待补充'}|${date.replace('T', ' ')}|${m.raw.slot}`;
+    title = `${artist}|${city || name}|${venue || ''}|${date.replace('T', ' ')}|${m.raw.slot}`;
     if (date !== m.original.date) {
       ticket_time = date.replace('T', ' ');
       if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(date)) ticket_time += ':00';

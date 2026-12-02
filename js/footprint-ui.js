@@ -1469,7 +1469,7 @@ function renderFootprintMapAndList() {
               <div class="fp-record-row flex items-center justify-between gap-2 text-xs">
                 <div class="fp-record-main flex items-center gap-2 min-w-0">
                   <span class="fp-record-dot w-2 h-2 rounded-full shrink-0" style="background:${mColor}"></span>
-                  <span class="fp-record-text text-slate-400" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${fpStripStrayGlyphs(f.date).slice(0, 10)} · ${fpStripStrayGlyphs(f.venue)}</span>
+                  <span class="fp-record-text text-slate-400" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${[fpStripStrayGlyphs(f.date).slice(0, 10), fpStripStrayGlyphs(typeof window.cleanVenueText === 'function' ? window.cleanVenueText(f.venue) : f.venue)].filter(Boolean).join(' · ')}</span>
                 </div>
                 <div class="fp-record-actions flex items-center gap-1 shrink-0">
                   <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="在「我的票夹」中查看 / 录入这场演出的票根">🎟️ 票根</button>

@@ -296,9 +296,8 @@ function ocrBatchEsc(v) {
 
 function isOCRPlaceholderDraft(item) {
   const title = String(item && item.title || '').trim();
-  const venue = String(item && item.venue || '').trim();
-  return !title || title === '识别场次' || /^场次\s*#\d+$/.test(title)
-    || !venue || venue === '场馆待补充';
+  // 场馆允许为空（线上晚会/歌会本来就没有地址），只校验名称
+  return !title || title === '识别场次' || /^场次\s*#\d+$/.test(title);
 }
 
 function removeOCRBatchDraftsByMatch(match) {
@@ -334,9 +333,12 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
     const title = theme && rawCity && !rawCity.includes(theme)
       ? `${theme} · ${rawCity}`
       : (rawCity || theme || `场次 #${idx + 1}`);
-    const venue = String((s && s.venue) || '').trim() || '场馆待补充';
+    // 没识别出场馆就留空，不再写「场馆待补充」这种假信息
+    const venue = typeof window.cleanVenueText === 'function'
+      ? window.cleanVenueText((s && s.venue) || '')
+      : String((s && s.venue) || '').trim();
     const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(String((s && s.date) || '').slice(0, 10)) ? String(s.date).slice(0, 10) : '';
-    const placeholder = title === '识别场次' || (!theme && !rawCity) || venue === '场馆待补充' || !parsedDate;
+    const placeholder = title === '识别场次' || (!theme && !rawCity) || !parsedDate;
     const category = typeof normalizeShowCategory === 'function'
       ? normalizeShowCategory((s && s.category) || '', `${theme} ${title}`)
       : (s && s.category === 'festival' ? 'festival' : inferShowCategoryFromText(`${theme} ${title}`));
@@ -466,7 +468,7 @@ function renderOCRBatchRows(force) {
               <input type="text" data-ocr-field="theme" value="${ocrBatchEsc(item.theme || '')}" placeholder="系列 / 巡演主题名（如 极尽声色）" oninput="setOCRBatchDraftField(${i}, 'theme', this.value)" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-700" />
               <input type="text" data-ocr-field="city" value="${ocrBatchEsc(item.city)}" placeholder="城市站名（如 天津站）" oninput="setOCRBatchDraftField(${i}, 'city', this.value)" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
               <input type="date" value="${ocrBatchEsc(item.date)}" oninput="ocrBatchDrafts[${i}].date = this.value" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
-              <input type="text" value="${ocrBatchEsc(item.venue)}" placeholder="场馆" oninput="ocrBatchDrafts[${i}].venue = this.value" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
+              <input type="text" value="${ocrBatchEsc(item.venue)}" placeholder="场馆（可留空）" oninput="ocrBatchDrafts[${i}].venue = this.value" class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-[10.5px] text-slate-600" />
               <select onchange="ocrBatchDrafts[${i}].artist = this.value" class="select-clean w-full text-[10.5px]">
                 ${['ONER', '岳岳', '木子洋', '灵超', '坤音娱乐'].map(a => `<option value="${a}" ${item.artist === a ? 'selected' : ''}>${a}</option>`).join('')}
               </select>
@@ -502,7 +504,7 @@ function buildOCRBatchPayload(item, type, posterUrlOverride) {
   const date = String(item.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
   const cityRaw = String(item.city || '').trim();
   const city = normalizeOCRTourTheme(cityRaw) || '待定场次';
-  const venue = String(item.venue || '').trim() || '场馆待补充';
+  const venue = typeof window.cleanVenueText === 'function' ? window.cleanVenueText(item.venue) : String(item.venue || '').trim();
   const posterUrl = String(posterUrlOverride || item.posterUrl || '');
   const themeName = normalizeOCRTourTheme(item.theme);
   // 手填标题 / 手填主题优先：绝不用旧识别前缀或自动拼接覆盖
@@ -631,7 +633,7 @@ async function importOCRBatchShows() {
   const missingDate = chosen.find(item => !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date || '').trim()));
   if (missingDate) return alert(`「${missingDate.sourceName}」缺少有效演出日期，请先补全日期后再保存`);
   const placeholder = chosen.find(item => isOCRPlaceholderDraft(item));
-  if (placeholder) return alert(`「${placeholder.sourceName}」仍是识别占位「识别场次 / 场馆待补充」，请先在预览列表补全演出名称和场馆`);
+  if (placeholder) return alert(`「${placeholder.sourceName}」仍是识别占位「识别场次」，请先在预览列表补全演出名称`);
 
   const type = document.getElementById('adm-type').value === 'archive' ? 'archive' : 'ticket';
   const btn = document.getElementById('adm-ocr-batch-save');

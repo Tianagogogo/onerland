@@ -1004,7 +1004,7 @@ function renderUpcomingMiniTimeline() {
                 ${statusChip}
               </div>
             </div>
-            <div class="timeline-card-title title-clickable font-bold text-sm text-slate-900 leading-snug break-words" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${escapeContributorText(safeTitle)}" data-info-venue="${escapeContributorText(item.venue || '场馆待定')}" data-info-price="${escapeContributorText(homePriceText)}" data-info-date="${escapeContributorText(item.date || '')}" data-info-slot="${escapeContributorText(item.slot || '')}" data-info-cloud-id="${escapeContributorText(item.cloudId == null ? '' : item.cloudId)}">${safeTitle}<span class="title-chevron" aria-hidden="true">›</span></div>
+            <div class="timeline-card-title title-clickable font-bold text-sm text-slate-900 leading-snug break-words" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${escapeContributorText(safeTitle)}" data-info-venue="${escapeContributorText(item.venue || '')}" data-info-price="${escapeContributorText(homePriceText)}" data-info-date="${escapeContributorText(item.date || '')}" data-info-slot="${escapeContributorText(item.slot || '')}" data-info-cloud-id="${escapeContributorText(item.cloudId == null ? '' : item.cloudId)}">${safeTitle}<span class="title-chevron" aria-hidden="true">›</span></div>
             <div class="timeline-card-meta text-xs text-slate-500 mt-1">
               <div class="card-venue-meta-main">
               <div class="timeline-meta-head">
@@ -1016,7 +1016,7 @@ function renderUpcomingMiniTimeline() {
               </div>
               ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
-              <div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue || '场馆待定')}" title="${escapeContributorText(item.venue || '场馆待定')}">📍 ${item.venue || '场馆待定'}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>
+              ${item.venue ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue)}" title="${escapeContributorText(item.venue)}">📍 ${escapeContributorText(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>` : ''}
               ${showtimeRowHtml}
               ${homePriceHtml}
               ${homeTimelineSaleStatusHtml(item, { isCanceled })}

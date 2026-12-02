@@ -756,7 +756,7 @@
           <h4 class="tw-card-title">${esc(r.showTitle || '未关联演出')}</h4>
           <div class="tw-card-meta">
             <span>📅 ${esc(r.showDate || '日期待定')}</span>
-            <span>📍 ${esc(r.venue || '场馆待补充')}</span>
+            ${r.venue ? `<span>📍 ${esc(r.venue)}</span>` : ''}
             <span>💺 ${esc(r.seat || '未填写座位')}</span>
             <span>💰 ${money(r.price)}</span>
           </div>

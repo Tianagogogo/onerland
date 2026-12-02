@@ -1968,7 +1968,7 @@ function buildTourStateFromRows(list) {
             subType: archiveCategory,
             category: archiveCategory,
             categoryRaw: String(meta.category || meta.subType || ''),
-            venue: meta.venue || '演出现场',
+            venue: cleanVenueText(meta.venue),
             posterUrl: pickPosterUrl(meta, row),
             posterThumb: String(meta.posterThumb || meta.poster_thumb || '').trim(),
             posterPosition: String(meta.posterPosition || meta.poster_position || row.posterPosition || row.poster_position || '').trim(),
@@ -2006,7 +2006,7 @@ function buildTourStateFromRows(list) {
         let artist = parts[0] || 'ONER';
         const rawTicketTitle = String(parts[1] || '').trim();
         let city = rawTicketTitle || '待定场次';
-        const venue = parts[2] || '场馆待定';
+        const venue = cleanVenueText(parts[2]);
         const showDateRaw = parts[3] || '';
 
         let meta = {};
@@ -2799,6 +2799,15 @@ function pickExitGuideText(meta, row) {
   const r = row || {};
   return m.exit_guide || m.exitGuide || r.exit_guide || r.exitGuide || '';
 }
+
+// 占位/虚构场馆一律视为「没有场馆」，展示层不再渲染这条信息
+const VENUE_PLACEHOLDER_RE = /^(场馆待补充|场馆待定|待补充场馆|待定场馆|场馆未定|未定场馆|未知场馆|演出现场|待定|暂无)$/;
+function cleanVenueText(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  return VENUE_PLACEHOLDER_RE.test(text) ? '' : text;
+}
+window.cleanVenueText = cleanVenueText;
 
 function isOcrPlaceholderTour(item) {
   if (!item) return true;
