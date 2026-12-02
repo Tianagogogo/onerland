@@ -478,10 +478,17 @@ function isMemberColorName(name) {
   return Boolean(name && name !== 'ONER' && MEMBER_COLOR_FALLBACKS[name]);
 }
 
-// CP 粉纯双色规范：不掺第三色，色标收紧到 38% / 62%，中间过渡极短，杜绝粉蓝混出紫色。
+// CP 粉纯双色规范：粉蓝（木子洋 #F90092 + 灵超 #32B5E1）直接斜切分界（49.5% / 50.5%），彻底杜绝中间混出紫色；其余双色保持紧凑过渡。
 const CP_GRADIENT_STOPS = [38, 62];
+function isPinkBluePair(hex1, hex2) {
+  const pair = [String(hex1 || '').toLowerCase(), String(hex2 || '').toLowerCase()].sort().join('|');
+  return pair === '#32b5e1|#f90092';
+}
 function makeCpGradient(hex1, hex2, stops = CP_GRADIENT_STOPS) {
   if (String(hex1).toLowerCase() === String(hex2).toLowerCase()) return hex1;
+  if (isPinkBluePair(hex1, hex2)) {
+    return `linear-gradient(135deg, ${hex1} 0% 49.5%, ${hex2} 50.5% 100%)`;
+  }
   // 标准兼容回退：linear-gradient(135deg, 成员1色 38%, 成员2色 62%)
   const fallback = `linear-gradient(135deg, ${hex1} ${stops[0]}%, ${hex2} ${stops[1]}%)`;
   const modern = `linear-gradient(135deg in oklab, ${hex1} ${stops[0]}%, ${hex2} ${stops[1]}%)`;

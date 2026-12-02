@@ -2281,8 +2281,7 @@ function renderBuddyEntryCard(cloudId, b, canManage) {
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="px-2 py-0.5 rounded-md text-white text-[10px] font-bold" style="background: ${bTheme}">${b.biasLabel}</span>
             ${(b.tags || []).map(tg => `
-              <span class="px-2 py-0.5 rounded-md border text-[10px] font-medium"
-                style="background: ${themeSolid}0D; color: ${themeSolid}; border-color: ${themeSolid}33">#${tg}</span>
+              <span class="px-2 py-0.5 rounded-full border border-slate-200 bg-slate-100/80 text-slate-600 text-[10px] font-medium">#${tg}</span>
             `).join('')}
             <span class="text-[10px] text-slate-400">${who}${who ? ' · ' : ''}${b.createdAt || ''}</span>
           </div>
