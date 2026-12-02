@@ -1205,6 +1205,36 @@ select::-moz-focus-inner { border: 0; }
   -webkit-text-fill-color: transparent;
 }
 .tl-sale-status--countdown .tl-sale-status-platform { flex: 1 1 auto; color: #64748b; }
+/* 倒计时整行可点：点了直接存开票日历提醒 */
+.tl-sale-status--action {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.tl-sale-status--action:hover { border-color: rgba(200, 16, 46, 0.4); box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(15, 23, 42, 0.1); }
+.tl-sale-status--action:active { transform: scale(0.995); }
+.tl-sale-remind-cue {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(200, 16, 46, 0.26);
+  background: rgba(200, 16, 46, 0.07);
+  color: #b3122c;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .tl-sale-remind-cue { font-size: 9.5px; padding: 1px 5px; }
+}
+
 .tl-sale-status-days { flex: 0 0 auto; color: #64748b; }
 .tl-sale-status--done .tl-sale-status-text { font-weight: 700; color: #334155; }
 .tl-sale-status--pending .tl-sale-status-text { color: #64748b; }

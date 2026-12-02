@@ -854,11 +854,13 @@ function homeTimelineSaleStatusHtml(item, options) {
   const nextRound = state && state.nextRound ? state.nextRound : null;
   if (nextRound && nextRound.sale_time) {
     const platform = typeof saleRoundPlatformText === 'function' ? saleRoundPlatformText(nextRound) : '';
-    return `<div class="tl-sale-status tl-sale-status--countdown" title="本轮开票时间 ${escapeContributorText(String(nextRound.sale_time))}">
+    const idxArg = Number.isInteger(opts.idx) ? opts.idx : -1;
+    return `<button type="button" class="tl-sale-status tl-sale-status--countdown tl-sale-status--action" title="本轮开票 ${escapeContributorText(String(nextRound.sale_time))}｜点一下存进系统日历（开票前 15 / 3 分钟提醒）" onclick="event.stopPropagation(); handleHomeTimelineSaleReminder(${idxArg})">
       <span class="tl-sale-status-text">⏳ 距【${escapeContributorText(homeSaleRoundPlainName(nextRound))}】开票还有</span>
       <span class="countdown-badge tl-sale-countdown font-mono" data-countdown-plain="1" data-time="${escapeContributorText(String(nextRound.sale_time))}"></span>
       ${platform ? `<span class="tl-sale-status-platform" title="${escapeContributorText(platform)}">· ${escapeContributorText(platform)}</span>` : ''}
-    </div>`;
+      <span class="tl-sale-remind-cue" aria-hidden="true">📅 存提醒</span>
+    </button>`;
   }
 
   // ② 全部轮次都已开票：显示最新一轮结果（已售罄 / 已开票）+ 距开演天数
@@ -1021,7 +1023,7 @@ function renderUpcomingMiniTimeline() {
               ${item.venue ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue)}" title="${escapeContributorText(item.venue)}">📍 ${escapeContributorText(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>` : ''}
               ${showtimeRowHtml}
               ${homePriceHtml}
-              ${homeTimelineSaleStatusHtml(item, { isCanceled })}
+              ${homeTimelineSaleStatusHtml(item, { isCanceled, idx })}
               ${isCanceled && typeof getShowCancelNote === 'function' && getShowCancelNote(item) ? `<p class="show-cancel-note">📝 ${escapeContributorText(getShowCancelNote(item))}</p>` : ''}
               ${homeVenueActionsHtml}
               </div>
@@ -1199,6 +1201,19 @@ function handleHomeTimelineCalendarClick(idx) {
   } catch (e) {
     toastError(`日历生成失败：${e.message}`);
   }
+}
+
+// 首页卡片倒计时：点一下直接把本轮开票时间存进系统日历（与「演出」页同一个 /api/ics 通道）
+function handleHomeTimelineSaleReminder(idx) {
+  const rec = homeTimelineRecords[idx];
+  if (!rec) return toastError('未找到该场次，请刷新页面后重试');
+  const state = typeof getEventStatus === 'function'
+    ? getEventStatus({ ...rec, show_date: rec.date || rec.show_date })
+    : null;
+  const round = state && state.nextRound;
+  if (!round || !round.sale_time) return toastError('本轮开票时间已到或已结束，无需再设提醒');
+  if (typeof exportSaleRoundICS !== 'function') return toastError('日历功能未加载，请刷新页面重试');
+  return exportSaleRoundICS(rec.cloudId, round.sale_time);
 }
 
 function handleHomeTimelineDateClick(idx) {
