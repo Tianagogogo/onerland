@@ -930,7 +930,7 @@ function renderCheckinSection() {
         : `<div class="checkin-empty">${checkinState.failed ? '暂时无法加载打卡点，稍后再看看～' : '还没有同款打卡点，欢迎下方投稿~'}</div>`}
 
     <button type="button" class="checkin-toggle-form" onclick="toggleCheckinForm()">
-      ${checkinState.formOpen ? '✕ 收起表单' : (isAdmin ? '➕ 录入同款打卡点（免审直发）' : '➕ 推荐同款打卡点（需审核）')}
+      ${checkinState.formOpen ? '✕ 收起表单' : (isAdmin ? '➕ 录入同款打卡点（免审直发）' : '➕ 投稿同款打卡点（需审核）')}
     </button>
     ${buildCheckinFormHtml(isAdmin, city)}
 
