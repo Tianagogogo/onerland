@@ -1161,6 +1161,13 @@ select::-moz-focus-inner { border: 0; }
 
 /* ================= 移动端窄屏：底部生日栏与时间轴卡片不重叠、不截断 ================= */
 *, *::before, *::after { box-sizing: border-box; }
+
+/* ================= 📱 移动端：禁止双击缩放（保留捏合缩放）================= */
+/* iOS 双击按钮/卡片会被放大到 2 倍，表现为「页面被撑开、右侧被裁掉」 */
+html { touch-action: manipulation; }
+@media (hover: none) and (pointer: coarse) {
+  button, a, [role="button"], .tl-sale-status--action { touch-action: manipulation; }
+}
 .metal-card, .chronicle-card { max-width: 100%; min-width: 0; }
 #home-upcoming-timeline, .anniv-bottom-bar, .timeline-card-main { min-width: 0; max-width: 100%; }
 
@@ -1208,19 +1215,28 @@ select::-moz-focus-inner { border: 0; }
 /* 倒计时整行可点：点了直接存开票日历提醒 */
 .tl-sale-status--action {
   width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   text-align: left;
   font: inherit;
+  font-size: 11px;
   color: inherit;
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
+  /* 关键：禁止 iOS 双击缩放，否则点完提醒整页会被放大、右侧内容被裁掉 */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: border-color .16s ease, box-shadow .16s ease;
 }
 .tl-sale-status--action:hover { border-color: rgba(200, 16, 46, 0.4); box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(15, 23, 42, 0.1); }
 .tl-sale-status--action:active { transform: scale(0.995); }
 .tl-sale-remind-cue {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 1px 6px;
   border-radius: 999px;
   border: 1px solid rgba(200, 16, 46, 0.26);
@@ -1233,6 +1249,10 @@ select::-moz-focus-inner { border: 0; }
 }
 @media (max-width: 640px) {
   .tl-sale-remind-cue { font-size: 9.5px; padding: 1px 5px; }
+}
+/* 极窄屏（≤360）：只留日历图标，把宽度让给倒计时数字 */
+@media (max-width: 360px) {
+  .tl-sale-remind-txt { display: none; }
 }
 
 .tl-sale-status-days { flex: 0 0 auto; color: #64748b; }
@@ -1388,7 +1408,12 @@ select::-moz-focus-inner { border: 0; }
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
+/* 列方向 flex 的子项默认按 max-content 撑开，这里统一锁到卡片宽度，防止长行把卡片顶宽 */
+.timeline-card-meta > * { max-width: 100%; }
 .timeline-meta-line {
   display: block;
   max-width: 100%;
@@ -8741,6 +8766,8 @@ body.feature-modal-open { overflow: hidden; }
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
   flex: 1 1 auto;
 }
 .card-venue-actions--desktop {

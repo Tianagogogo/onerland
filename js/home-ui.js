@@ -859,7 +859,7 @@ function homeTimelineSaleStatusHtml(item, options) {
       <span class="tl-sale-status-text">⏳ 距【${escapeContributorText(homeSaleRoundPlainName(nextRound))}】开票还有</span>
       <span class="countdown-badge tl-sale-countdown font-mono" data-countdown-plain="1" data-time="${escapeContributorText(String(nextRound.sale_time))}"></span>
       ${platform ? `<span class="tl-sale-status-platform" title="${escapeContributorText(platform)}">· ${escapeContributorText(platform)}</span>` : ''}
-      <span class="tl-sale-remind-cue" aria-hidden="true">📅 存提醒</span>
+      <span class="tl-sale-remind-cue" aria-hidden="true">📅<span class="tl-sale-remind-txt"> 存提醒</span></span>
     </button>`;
   }
 
