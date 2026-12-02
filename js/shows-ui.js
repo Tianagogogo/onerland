@@ -2027,6 +2027,53 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeSeriesModal();
 });
 
+function syncOpenBuddyModalAfterPrefChange() {
+  if (!featureModalCtx || !featureModalCtx.panel || featureModalCtx.panel.dataset.footerPanel !== 'buddy') return;
+  const oldPanel = featureModalCtx.panel;
+  const cloudId = String(oldPanel.dataset.buddyCard || '');
+  const modal = document.getElementById('show-feature-modal');
+  const body = modal && modal.querySelector('#feature-body');
+  if (!cloudId || !body || (modal && modal.classList.contains('hidden'))) return;
+
+  const savedPlatform = oldPanel.querySelector(`#buddy-platform-${cloudId}`)?.value || '';
+  const savedContact = oldPanel.querySelector(`#buddy-contact-${cloudId}`)?.value || '';
+  const savedMaterial = oldPanel.querySelector(`#buddy-material-${cloudId}`)?.value || '';
+
+  const candidates = Array.from(document.querySelectorAll(`[data-buddy-card="${cloudId}"]`)).filter(el => el !== oldPanel && !body.contains(el));
+  const freshPanel = candidates[0] || null;
+  if (!freshPanel) return;
+
+  if (featureModalCtx.observer) {
+    try { featureModalCtx.observer.disconnect(); } catch (e) { /* ignore */ }
+  }
+  const prevScroll = body.scrollTop;
+  const nextParent = freshPanel.parentNode;
+  const nextAnchor = freshPanel.nextSibling;
+  body.innerHTML = '';
+  freshPanel.classList.remove('hidden');
+  freshPanel.classList.add('feature-panel');
+  body.appendChild(freshPanel);
+  stripDuplicateFeatureHeading(freshPanel);
+  featureModalCtx.panel = freshPanel;
+  featureModalCtx.parent = nextParent;
+  featureModalCtx.anchor = nextAnchor;
+  try {
+    const observer = new MutationObserver(() => stripDuplicateFeatureHeading(freshPanel));
+    observer.observe(freshPanel, { childList: true, subtree: true });
+    featureModalCtx.observer = observer;
+  } catch (e) { /* ignore */ }
+
+  const platEl = freshPanel.querySelector(`#buddy-platform-${cloudId}`);
+  if (platEl && savedPlatform) platEl.value = savedPlatform;
+  const contactEl = freshPanel.querySelector(`#buddy-contact-${cloudId}`);
+  if (contactEl && savedContact) contactEl.value = savedContact;
+  const matEl = freshPanel.querySelector(`#buddy-material-${cloudId}`);
+  if (matEl && savedMaterial) matEl.value = savedMaterial;
+
+  if (typeof renderBuddyPanel === 'function') renderBuddyPanel(cloudId);
+  body.scrollTop = prevScroll;
+}
+
 function changeBuddyBiasMode(mode, event) {
   if (event && event.stopPropagation) event.stopPropagation();
   const patch = { biasType: mode };
@@ -2042,16 +2089,16 @@ function changeBuddyBiasMode(mode, event) {
     if (next.length === 0) next = ['岳岳', '木子洋'];
     patch.biasMembers = next.slice(0, 2);
   } else if (mode === 'group') {
-    if (cur.biasMembers.length === 0) patch.biasMembers = ['ONER'];
+    patch.biasMembers = ['ONER'];
   }
   saveFanPrefState(patch);
-  renderTourCards();
+  syncOpenBuddyModalAfterPrefChange();
 }
 
 function toggleBuddySoloMember(memberName, event) {
   if (event && event.stopPropagation) event.stopPropagation();
   const cur = getFanPrefState();
-  let next = [...cur.biasMembers];
+  let next = [...cur.biasMembers].filter(m => m !== 'ONER');
   const idx = next.indexOf(memberName);
   
   if (idx >= 0) {
@@ -2068,7 +2115,7 @@ function toggleBuddySoloMember(memberName, event) {
     }
   }
   saveFanPrefState({ biasMembers: next });
-  renderTourCards();
+  syncOpenBuddyModalAfterPrefChange();
 }
 
 // 预设搭子标签
@@ -3199,7 +3246,7 @@ function renderTourCards() {
                   const color = getMemberHex(m);
                   return `
                     <button type="button" onclick="toggleBuddySoloMember('${m}', event)"
-                      class="tour-action-btn tour-action-btn--mini ${active ? 'colored-pill' : ''}"
+                      class="tour-action-btn tour-action-btn--mini ${active ? 'colored-pill is-active' : ''}"
                       style="${active ? `background:${color};` : ''}">
                       ${active ? '✓ ' : ''}${m}
                     </button>
