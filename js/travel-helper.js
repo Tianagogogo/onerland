@@ -942,8 +942,7 @@ function checkinRowsHtml(list, adminSide, city) {
         <div class="checkin-card-head">
           <div class="checkin-name">${checkinCategoryIcon(sp.category)} ${travelEsc(cleanShopName || '未命名打卡点')}</div>
           <div class="checkin-head-acts">
-            ${hasProof ? `<button type="button" class="checkin-mini-btn checkin-head-proof" onclick="event.stopPropagation(); openCheckinProof('${travelEsc(sp.id)}')">👀 出处</button>` : ''}
-            ${checkinSourceUrl(sp) ? `<a class="checkin-mini-btn checkin-src-btn" href="${travelEsc(checkinSourceUrl(sp))}" ${checkinSourceIsInternal(checkinSourceUrl(sp)) ? '' : 'target="_blank" rel="noopener noreferrer"'} onclick="event.stopPropagation()">${checkinSourceLabel(checkinSourceUrl(sp))}</a>` : ''}
+
             ${adminSide ? `<button type="button" class="checkin-mini-btn is-danger checkin-head-delete" onclick="${adminSide === 'pending' ? 'adminRejectCheckin' : 'deleteApprovedCheckin'}('${travelEsc(sp.id)}')">🗑️ ${adminSide === 'pending' ? '驳回删除' : '删除'}</button>` : ''}
           </div>
         </div>
