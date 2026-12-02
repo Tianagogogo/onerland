@@ -705,15 +705,24 @@ function checkinFlavorStats(spotId) {
   return checkinFlavorLocalState(spotId);
 }
 
+// 口味投票的展开状态：默认「没人投过」就全展示，一旦有票（含自己投过）就收成一行
+const checkinFlavorExpanded = new Set();
+
 function checkinFlavorBlockInner(spotId, flavors) {
   const stats = checkinFlavorStats(spotId);
   const counts = stats.counts || {};
   const myTags = Array.isArray(stats.myTags) ? stats.myTags : [];
   const total = flavors.reduce((sum, f) => sum + Math.max(0, Number(counts[f] || 0)), 0);
   const safeId = String(spotId).replace(/['"<>]/g, '');
+  const hasVotes = total > 0 || myTags.length > 0;
+  const expanded = checkinFlavorExpanded.has(String(spotId));
+  const collapsed = hasVotes && !expanded;
   return `
-    <div class="checkin-flavor-title"><span>🍽️ 同款口味投票</span><span>点选，再点取消 · 同一设备限 1 票</span></div>
-    <div class="checkin-flavor-list">
+    <div class="checkin-flavor-title">
+      <span>🍽️ 同款口味投票</span>
+      <span>${collapsed ? `<button type="button" class="checkin-flavor-more" onclick="toggleCheckinFlavorExpand('${safeId}')">展开 ▾</button>` : (hasVotes ? `<button type="button" class="checkin-flavor-more" onclick="toggleCheckinFlavorExpand('${safeId}')">收起 ▴</button>` : '点选，再点取消 · 同一设备限 1 票')}</span>
+    </div>
+    <div class="checkin-flavor-list${collapsed ? ' is-one-line' : ''}">
       ${flavors.map(flavor => {
         const count = Math.max(0, Number(counts[flavor] || 0));
         const pct = total ? Math.round(count / total * 100) : 0;
@@ -754,6 +763,14 @@ async function hydrateCheckinFlavors(root) {
     } catch (e) { /* 保持本机轻量投票状态 */ }
   }));
 }
+
+function toggleCheckinFlavorExpand(spotId) {
+  const id = String(spotId || '');
+  if (checkinFlavorExpanded.has(id)) checkinFlavorExpanded.delete(id);
+  else checkinFlavorExpanded.add(id);
+  refreshCheckinFlavorBlock(id);
+}
+window.toggleCheckinFlavorExpand = toggleCheckinFlavorExpand;
 
 function refreshCheckinFlavorBlock(spotId) {
   const box = document.getElementById('checkin-spots-box');

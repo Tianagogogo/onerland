@@ -9916,6 +9916,25 @@ body.feature-modal-open { overflow: hidden; }
   flex-wrap: wrap;
   gap: 5px;
 }
+/* 已经有人投过票：整块收成一行，其余口味滑出来看 */
+.checkin-flavor-list.is-one-line {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.checkin-flavor-list.is-one-line::-webkit-scrollbar { display: none; }
+.checkin-flavor-list.is-one-line .checkin-flavor-pill { flex: 0 0 auto; }
+.checkin-flavor-more {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 2px;
+  cursor: pointer;
+}
 .checkin-flavor-pill {
   position: relative;
   display: inline-flex;
