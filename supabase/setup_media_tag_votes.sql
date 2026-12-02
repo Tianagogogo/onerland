@@ -41,38 +41,38 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
+declare
+  v_video_id text := btrim(coalesce(p_video_id, ''));
+  v_tag_key  text := btrim(coalesce(p_tag_key, ''));
+  v_voter    text := btrim(coalesce(p_voter_hash, ''));
 begin
-  if nullif(btrim(p_video_id), '') is null then
+  if v_video_id = '' then
     raise exception 'video_id is required';
   end if;
-  if p_tag_key not in ('must', 'highlight', 'funny', 'dining', 'behind', 'heart') then
+  if v_tag_key not in ('must', 'highlight', 'funny', 'dining', 'behind', 'heart') then
     raise exception 'invalid tag_key';
   end if;
-  if nullif(btrim(p_voter_hash), '') is null then
+  if v_voter = '' then
     raise exception 'voter_hash is required';
   end if;
 
   if exists (
-    select 1
-    from public.oner_media_tag_votes v
-    where v.video_id = btrim(p_video_id)
-      and v.tag_key = p_tag_key
-      and v.voter_hash = btrim(p_voter_hash)
+    select 1 from public.oner_media_tag_votes v
+    where v.video_id = v_video_id and v.tag_key = v_tag_key and v.voter_hash = v_voter
   ) then
     delete from public.oner_media_tag_votes v
-    where v.video_id = btrim(p_video_id)
-      and v.tag_key = p_tag_key
-      and v.voter_hash = btrim(p_voter_hash);
+    where v.video_id = v_video_id and v.tag_key = v_tag_key and v.voter_hash = v_voter;
   else
     insert into public.oner_media_tag_votes (video_id, tag_key, voter_hash)
-    values (btrim(p_video_id), p_tag_key, btrim(p_voter_hash))
+    values (v_video_id, v_tag_key, v_voter)
     on conflict (video_id, tag_key, voter_hash) do nothing;
   end if;
 
   return query
     select v.tag_key::text, count(*)::bigint
     from public.oner_media_tag_votes v
-    where v.video_id = btrim(p_video_id)
+    where v.video_id = v_video_id
     group by v.tag_key
     order by count(*) desc, v.tag_key asc;
 end;

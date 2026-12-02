@@ -1496,7 +1496,7 @@ function getUnifiedFootprintList() {
     const date = String(f && f.date || '').slice(0, 10);
     const venue = fpNormalizeText(f && f.venue);
     const title = fpNormalizeText(f && f.title);
-    if (f && f.showKey) seen.add(`k:${String(f.showKey)}`);
+    if (f && f.showKey) seen.add(`k:${String(f.showKey)}|${date}`);
     if (date && venue) seen.add(`v:${date}|${venue}`);
     if (date && title) seen.add(`t:${date}|${title}`);
   };
@@ -1505,7 +1505,7 @@ function getUnifiedFootprintList() {
     const date = String(f.date || '').slice(0, 10);
     const venue = fpNormalizeText(f.venue);
     const title = fpNormalizeText(f.title);
-    if ((f.showKey && seen.has(`k:${f.showKey}`))
+    if ((f.showKey && seen.has(`k:${f.showKey}|${date}`))
       || (date && venue && seen.has(`v:${date}|${venue}`))
       || (date && title && seen.has(`t:${date}|${title}`))) return;
     mark(f);

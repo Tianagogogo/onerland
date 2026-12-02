@@ -649,15 +649,32 @@ function mediaTagVoterHash() {
 
 async function mediaTagRpc(fnName, params) {
   if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) throw new Error('未配置数据库');
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
-    method: 'POST',
-    headers: { ...SB_HEADERS, 'Content-Type': 'application/json' },
-    body: JSON.stringify(params || {})
-  });
-  const raw = await res.text().catch(() => '');
-  if (!res.ok) throw new Error(`HTTP ${res.status}${raw ? `：${raw.slice(0, 160)}` : ''}`);
-  if (!raw) return null;
-  try { return JSON.parse(raw); } catch (e) { return raw; }
+  const body = JSON.stringify(params || {});
+  const urls = [`${SUPABASE_URL}/rest/v1/rpc/${fnName}`];
+  try {
+    if (location && location.origin && !/supabase\.co$/i.test(location.hostname)) {
+      urls.push(`${location.origin}/sb/rest/v1/rpc/${fnName}`);
+    }
+  } catch (e) { /* ignore */ }
+  let lastError = null;
+  for (let i = 0; i < urls.length; i += 1) {
+    try {
+      const res = await fetch(urls[i], {
+        method: 'POST',
+        headers: { ...SB_HEADERS, 'Content-Type': 'application/json' },
+        body
+      });
+      const raw = await res.text().catch(() => '');
+      if (!res.ok) throw new Error(`HTTP ${res.status}${raw ? `：${raw.slice(0, 160)}` : ''}`);
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch (e) { return raw; }
+    } catch (e) {
+      lastError = e;
+      // 只有网络层失败才尝试 /sb 代理；业务错误（如 SQL 报错）直接抛出
+      if (e && /^HTTP /.test(String(e.message || ''))) throw e;
+    }
+  }
+  throw lastError || new Error('看点同步失败');
 }
 
 async function loadMediaTagStats(force) {

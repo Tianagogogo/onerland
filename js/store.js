@@ -5108,7 +5108,9 @@ function findFootprintIndex({ showKey, title, date, venue } = {}) {
   const safeVenue = normalizeVenueKey(venue || '');
 
   if (safeKey) {
-    const byKey = list.findIndex(f => String(f.showKey || '') === safeKey);
+    // 连开多天常共用同一个「场馆::标题」键：必须再用日期区分，避免点亮一场连带另一场
+    const byKey = list.findIndex(f => String(f.showKey || '') === safeKey
+      && (!safeDate || !String(f.date || '').slice(0, 10) || String(f.date || '').slice(0, 10) === safeDate));
     if (byKey >= 0) return byKey;
   }
   if (safeDate) {
