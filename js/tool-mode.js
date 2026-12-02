@@ -137,15 +137,22 @@
     slot.textContent = `⏳ 正在查询 ${city} 天气…`;
     try {
       let res = null;
-      if (typeof window.fetchCityForecast === 'function') res = await window.fetchCityForecast(city);
-      else if (typeof window.fetchTourCityWeather === 'function') res = await window.fetchTourCityWeather(city, '');
-      if (res && res.summary) {
-        slot.textContent = `🌤️ ${city}：${res.summary}`;
-      } else if (res && res.text) {
-        slot.textContent = `🌤️ ${city}：${res.text}`;
-      } else {
-        slot.textContent = `暂未获取到 ${city} 的天气数据，请稍后再试`;
+      let text = '';
+      if (typeof window.fetchCityForecast === 'function') {
+        try { res = await window.fetchCityForecast(city); } catch (e) { res = null; }
       }
+      if (res && res.current) {
+        const cur = res.current;
+        const today = Array.isArray(res.daily) && res.daily[0] ? res.daily[0] : null;
+        text = `${cur.text || ''} ${Math.round(Number(cur.temp))}°C`.trim();
+        if (cur.wind) text += ` · ${cur.wind}`;
+        if (today) text += ` · 今日 ${today.text} ${Math.round(today.min)}~${Math.round(today.max)}°C`;
+      }
+      // 兜底：按当前天气查询（城市定位失败时也不至于空白）
+      if (!text && typeof window.fetchTourCityWeather === 'function') {
+        try { text = (await window.fetchTourCityWeather(city, '')) || ''; } catch (e) { text = ''; }
+      }
+      slot.textContent = text ? `🌤️ ${city}：${text}` : `暂未获取到 ${city} 的天气数据，请稍后再试（可检查网络后重新点击）`;
     } catch (e) {
       slot.textContent = `天气查询失败，请稍后重试`;
     }
@@ -185,12 +192,20 @@
       list.unshift({ city: city || '未标注城市', venue });
       writeCustomVenues(list);
     }
+    const newCity = city || '未标注城市';
     if (nameEl) nameEl.value = '';
     if (cityEl) cityEl.value = '';
     renderToolVenueList('');
     const panel = document.getElementById('tool-venue-panel');
     if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (typeof showToast === 'function') showToast('✅ 已加入场馆清单');
+    // 加入后立刻查天气，省得再点一次
+    const idx = toolVenueRows.findIndex(x => x.city === newCity && x.venue === venue);
+    if (idx >= 0) {
+      const rowEl = document.querySelector(`.tool-venue-row[data-venue-index="${idx}"]`);
+      const btn = rowEl ? rowEl.querySelector('button') : null;
+      toolVenueWeather(idx, btn);
+    }
   }
 
   function toolModeToggleVenues(forceOpen) {
