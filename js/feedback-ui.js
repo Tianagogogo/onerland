@@ -956,6 +956,14 @@ function feedbackReplyButtons(item) {
   `).join('');
 }
 
+function feedbackShotExt(src) {
+  const m = /^data:image\/([a-z0-9.+-]+)/i.exec(String(src || ''));
+  if (!m) return 'jpg';
+  const type = m[1].toLowerCase();
+  if (type === 'jpeg') return 'jpg';
+  return ['png', 'webp', 'gif', 'heic'].includes(type) ? type : 'jpg';
+}
+
 function feedbackCustomReplyEditor(item) {
   const id = String(item.id || '');
   const reply = String(item.admin_reply || '');
@@ -1002,7 +1010,7 @@ function renderAdminFeedbackList(items) {
           <span class="feedback-inbox-time">${escapeFeedbackText(formatFeedbackTime(item.created_at))}</span>
         </div>
         <div class="feedback-inbox-body">${escapeFeedbackText(item.content)}</div>
-        ${feedbackShotUrls(item.screenshot_url).map((src, i) => `<div class="mt-1.5"><img src="${escapeFeedbackText(src)}" alt="反馈截图${i + 1}" loading="lazy" onclick="if(typeof openLightbox==='function') openLightbox(this.src, '反馈截图${i + 1}')" class="max-h-36 rounded-lg border border-slate-200 cursor-zoom-in bg-slate-50" /></div>`).join('')}
+        ${feedbackShotUrls(item.screenshot_url).map((src, i) => `<div class="fb-inbox-shot"><img src="${escapeFeedbackText(src)}" alt="反馈截图${i + 1}" loading="lazy" onclick="if(typeof openLightbox==='function') openLightbox(this.src, '反馈截图${i + 1}')" class="max-h-36 rounded-lg border border-slate-200 cursor-zoom-in bg-slate-50" /><a class="fb-shot-download" href="${escapeFeedbackText(src)}" download="反馈截图-${escapeFeedbackText(String(item.id || 'feedback'))}-${i + 1}.${feedbackShotExt(src)}" title="下载这张截图" onclick="event.stopPropagation()">⬇️ 下载</a></div>`).join('')}
         <div class="feedback-inbox-meta">
           <span>🙋 ${escapeFeedbackText(item.nickname || '匿名访客')}</span>
           ${item.page_url ? `<span>🔗 ${escapeFeedbackText(item.page_url)}</span>` : ''}

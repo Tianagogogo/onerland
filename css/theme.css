@@ -20783,3 +20783,25 @@ body.tool-mode .collection-custom-member-field {
   font-weight: 700;
 }
 .fb-custom-reply-hint { font-size: 10px; color: #94a3b8; }
+
+/* 反馈箱：截图下载 */
+.fb-inbox-shot { position: relative; display: inline-block; margin-top: 6px; margin-right: 6px; }
+.fb-shot-download {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: rgba(248, 250, 252, 0.94);
+  color: #334155;
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(4px);
+}
+.fb-shot-download:hover { background: #fff; color: #0f172a; }
