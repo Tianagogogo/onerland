@@ -20491,3 +20491,86 @@ body.tool-mode .collection-custom-member-field {
 @media (max-width: 640px) {
   .wide-poster-banner img { max-height: 190px; }
 }
+
+/* 🍜 同款出处大图灯箱（图下直接带看原帖 / 看原视频） */
+.checkin-proof-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 100090;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.checkin-proof-viewer.hidden { display: none; }
+.checkin-proof-stage {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.84);
+  backdrop-filter: blur(3px);
+}
+.checkin-proof-figure {
+  position: relative;
+  margin: 0;
+  max-width: min(92vw, 900px);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.checkin-proof-figure img {
+  display: block;
+  max-width: 100%;
+  max-height: 74vh;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  background: #0f172a;
+  object-fit: contain;
+}
+.checkin-proof-cap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  color: #e2e8f0;
+  font-size: 12.5px;
+}
+.checkin-proof-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.checkin-proof-link:hover { background: rgba(255, 255, 255, 0.22); }
+.checkin-proof-link.hidden { display: none; }
+.checkin-proof-close {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(15, 23, 42, 0.8);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .checkin-proof-viewer { padding: 12px; }
+  .checkin-proof-figure img { max-height: 68vh; }
+  .checkin-proof-close { top: 4px; right: 4px; }
+}

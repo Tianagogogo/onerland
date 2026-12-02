@@ -641,15 +641,85 @@ function openCheckinProof(spotId) {
   const spot = checkinState.spots.concat(checkinState.pending).find(sp => String(sp.id) === String(spotId));
   if (!spot) return;
   const proof = String(spot.proof_data || '');
+  const link = checkinSourceUrl(spot);
+  const caption = String(spot.spot_name || spot.brand || '同款出处');
   if (checkinProofIsImage(proof)) {
-    if (typeof openPosterLightbox === 'function') openPosterLightbox(proof, '👀 同款出处');
-    else window.open(proof, '_blank', 'noopener');
+    openCheckinProofViewer(proof, caption, link);
   } else if (checkinProofIsLink(proof)) {
     window.open(proof, '_blank', 'noopener,noreferrer');
+  } else if (link) {
+    if (checkinSourceIsInternal(link)) location.href = link;
+    else window.open(link, '_blank', 'noopener,noreferrer');
   } else {
     toastError('该打卡点暂无出处');
   }
 }
+
+// 出处大图灯箱：图下方直接给「看原帖 / 看原视频 / 站内查看」
+function ensureCheckinProofViewer() {
+  let box = document.getElementById('checkin-proof-viewer');
+  if (box) return box;
+  box = document.createElement('div');
+  box.id = 'checkin-proof-viewer';
+  box.className = 'checkin-proof-viewer hidden';
+  box.innerHTML = `
+    <div class="checkin-proof-stage" onclick="closeCheckinProofViewer()"></div>
+    <figure class="checkin-proof-figure">
+      <button type="button" class="checkin-proof-close" onclick="closeCheckinProofViewer()" aria-label="关闭">✕</button>
+      <img id="checkin-proof-viewer-img" src="" alt="同款出处截图" />
+      <figcaption class="checkin-proof-cap">
+        <span id="checkin-proof-viewer-title">👀 同款出处</span>
+        <a id="checkin-proof-viewer-link" class="checkin-proof-link hidden" href="#" target="_blank" rel="noopener noreferrer"></a>
+      </figcaption>
+    </figure>`;
+  document.body.appendChild(box);
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') closeCheckinProofViewer();
+  });
+  return box;
+}
+
+function openCheckinProofViewer(src, caption, link) {
+  if (!src) return;
+  const box = ensureCheckinProofViewer();
+  const img = document.getElementById('checkin-proof-viewer-img');
+  const title = document.getElementById('checkin-proof-viewer-title');
+  const linkEl = document.getElementById('checkin-proof-viewer-link');
+  if (img) img.src = src;
+  if (title) title.textContent = `👀 ${caption || '同款出处'}`;
+  if (linkEl) {
+    if (link) {
+      linkEl.href = link;
+      linkEl.textContent = checkinSourceLabel(link);
+      const internal = checkinSourceIsInternal(link);
+      if (internal) {
+        linkEl.removeAttribute('target');
+        linkEl.removeAttribute('rel');
+      } else {
+        linkEl.setAttribute('target', '_blank');
+        linkEl.setAttribute('rel', 'noopener noreferrer');
+      }
+      linkEl.classList.remove('hidden');
+    } else {
+      linkEl.classList.add('hidden');
+      linkEl.removeAttribute('href');
+    }
+  }
+  box.classList.remove('hidden');
+  document.body.classList.add('checkin-proof-open');
+}
+
+function closeCheckinProofViewer() {
+  const box = document.getElementById('checkin-proof-viewer');
+  if (!box || box.classList.contains('hidden')) return;
+  box.classList.add('hidden');
+  document.body.classList.remove('checkin-proof-open');
+  const img = document.getElementById('checkin-proof-viewer-img');
+  if (img) img.removeAttribute('src');
+}
+
+window.openCheckinProofViewer = openCheckinProofViewer;
+window.closeCheckinProofViewer = closeCheckinProofViewer;
 
 function toggleCheckinPending() {
   checkinState.pendingOpen = !checkinState.pendingOpen;
@@ -754,7 +824,7 @@ function checkinSourceIsInternal(url) {
 
 function checkinSourceLabel(url) {
   if (checkinSourceIsInternal(url)) return '🎫 站内查看';
-  if (/(bilibili\.com|b23\.tv|youtu\.be|youtube\.com|douyin\.com|kuaishou\.com|weibo\.(com|cn)|xiaohongshu\.com|xhslink\.com)/i.test(url)) return '▶️ 看原视频';
+  if (/(bilibili\.com|b23\.tv|youtu\.be|youtube\.com|douyin\.com|kuaishou\.com|v\.qq\.com|ixigua\.com)/i.test(url)) return '▶️ 看原视频';
   return '🔗 看原帖';
 }
 
@@ -934,8 +1004,7 @@ function checkinRowsHtml(list, adminSide, city) {
     const actionButtons = [
       cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openThirdPartyApp('dianping://shoplist/search?keyword=${encodeURIComponent(shopKeyword)}', '${dianpingUrl}')">⭐ 大众点评评价 ↗</button>` : '',
       cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : '',
-      hasProof ? `<button type="button" class="checkin-mini-btn checkin-proof-action" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : '',
-      checkinSourceBtnHtml(sp)
+      (hasProof || checkinSourceUrl(sp)) ? `<button type="button" class="checkin-mini-btn checkin-proof-action" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处${checkinSourceUrl(sp) && !hasProof ? ' ↗' : ''}</button>` : ''
     ].filter(Boolean).join('');
     return `
       <div class="checkin-row is-approved">
@@ -998,8 +1067,8 @@ function buildCheckinFormHtml(isAdmin, city) {
 }
 
 function openCheckinProofPreview() {
-  if (checkinState.proofData && typeof openPosterLightbox === 'function') {
-    openPosterLightbox(checkinState.proofData, '👀 同款截图预览');
+  if (checkinState.proofData && checkinProofIsImage(checkinState.proofData)) {
+    openCheckinProofViewer(checkinState.proofData, '同款截图预览', '');
   }
 }
 
