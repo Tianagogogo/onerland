@@ -33,6 +33,7 @@ const ALLOWED_ACTIONS = new Set([
   'deleteOnerDaily',
   'deleteOnerDailyBatch',
   'relocateTicketMedia',
+  'uploadTicketMedia',
 ]);
 
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -384,6 +385,47 @@ function parseMediaDataUrl(value) {
   }
 }
 
+
+// 保存时把内嵌 Base64 图片直接落进云存储，返回值换成公开链接
+async function handleUploadTicketMedia(env, payload) {
+  const parsed = parseMediaDataUrl(payload && payload.dataUrl);
+  if (!parsed) return json({ error: '仅支持图片的 base64 data URL' }, 400);
+  if (parsed.bytes.length > 8 * 1024 * 1024) return json({ error: '图片不能超过 8MB' }, 413);
+  try {
+    await ensureTicketMediaBucket(env);
+  } catch (e) {
+    return json({ error: e.message || '图片桶初始化失败' }, 500);
+  }
+  const ext = TICKET_MEDIA_EXT[parsed.mime];
+  const tag = String((payload && payload.name) || 'image').replace(/[^\w-]/g, '').slice(0, 20) || 'image';
+  const objectPath = `uploads/${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${tag}.${ext}`;
+  const upload = await fetch(
+    `${env.SUPABASE_URL}/storage/v1/object/${TICKET_MEDIA_BUCKET}/${objectPath}`,
+    {
+      method: 'POST',
+      headers: {
+        ...chantStorageHeaders(env, false),
+        'Content-Type': parsed.mime,
+        'x-upsert': 'true',
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
+      body: parsed.bytes,
+    }
+  );
+  if (!upload.ok) {
+    const text = await upload.text().catch(() => '');
+    return json({ error: `图片上传失败：${text.slice(0, 200)}` }, upload.status);
+  }
+  return json({
+    ok: true,
+    data: {
+      url: `${env.SUPABASE_URL}/storage/v1/object/public/${TICKET_MEDIA_BUCKET}/${objectPath}`,
+      path: objectPath,
+      bytes: parsed.bytes.length,
+    },
+  });
+}
+
 async function handleRelocateTicketMedia(env, payload) {
   try {
     await ensureTicketMediaBucket(env);
@@ -715,6 +757,10 @@ export async function onRequest(context) {
 
   if (action === 'relocateTicketMedia') {
     return handleRelocateTicketMedia(env, payload);
+  }
+
+  if (action === 'uploadTicketMedia') {
+    return handleUploadTicketMedia(env, payload);
   }
 
   let url;

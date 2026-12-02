@@ -884,7 +884,13 @@ async function submitBrandEditor() {
     return;
   }
   let posterUrl = '';
-  try { posterUrl = brandPosterInputValue('brand-form'); } catch (e) {
+  try {
+    posterUrl = brandPosterInputValue('brand-form');
+    // 🚚 海报同样先落云存储，记录里只留链接
+    if (posterUrl && typeof uploadInlineMediaIfNeeded === 'function') {
+      posterUrl = await uploadInlineMediaIfNeeded(posterUrl, 'brand');
+    }
+  } catch (e) {
     if (typeof toastError === 'function') toastError(e.message);
     else alert(e.message);
     return;

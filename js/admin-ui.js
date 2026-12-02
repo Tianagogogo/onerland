@@ -987,8 +987,8 @@ async function submitAdminQuickPostInner() {
   const mergedArtist = keepIfEmpty(artist, prevItem && prevItem.artist) || 'ONER';
   const mergedTitle = keepIfEmpty(titleOrPlat, prevItem && (prevItem.city || prevItem.title));
   const mergedVenue = keepIfEmpty(venueOrBody, prevItem && prevItem.venue);
-  const mergedPoster = keepIfEmpty(posterUrl, prevItem && prevItem.posterUrl);
-  const mergedSeat = keepIfEmpty(seatUrl, prevItem && prevItem.seatUrl);
+  let mergedPoster = keepIfEmpty(posterUrl, prevItem && prevItem.posterUrl);
+  let mergedSeat = keepIfEmpty(seatUrl, prevItem && prevItem.seatUrl);
   const mergedTransport = keepIfEmpty(transportText, prevItem && prevItem.transport);
   const mergedExitGuide = keepIfEmpty(exitGuideText, prevItem && prevItem.exitGuide);
   const mergedPrices = keepIfEmpty(pricesText, prevItem && prevItem.prices);
@@ -996,8 +996,20 @@ async function submitAdminQuickPostInner() {
   const mergedBooth = keepIfEmpty(merchBooth, prevItem && prevItem.merchBooth);
   const mergedTheme = keepIfEmpty(themeText, prevItem && (prevItem.theme || prevItem.seriesKey));
   const mergedCategory = showCategory || (prevItem && prevItem.category) || 'tour';
-  const mergedOriginalPoster = keepIfEmpty(originalPosterUrl, prevItem && prevItem.originalPosterUrl);
+  let mergedOriginalPoster = keepIfEmpty(originalPosterUrl, prevItem && prevItem.originalPosterUrl);
   const mergedRescheduleNote = keepIfEmpty(rescheduleNote, prevItem && prevItem.rescheduleNote);
+
+  // 图片先落云存储：数据库只留链接，避免每行几百 KB 的 base64 反复进出
+  try {
+    const relocated = await relocateInlineMediaBeforeSave({
+      posterUrl: mergedPoster,
+      seatUrl: mergedSeat,
+      originalPosterUrl: mergedOriginalPoster
+    });
+    mergedPoster = relocated.posterUrl || mergedPoster;
+    mergedSeat = relocated.seatUrl || mergedSeat;
+    mergedOriginalPoster = relocated.originalPosterUrl || mergedOriginalPoster;
+  } catch (e) { /* 转存失败不阻塞保存，仍按内嵌版本写入 */ }
 
   let savedPatch = null;
   let savedIsPatch = false;
@@ -2433,6 +2445,39 @@ async function adminApi(action, payload = {}, id) {
     throw new Error(extractAdminApiErrorMessage(data, res.status));
   }
   return data.data;
+}
+
+
+// ================= 🚚 保存前把内嵌 Base64 图片转成云存储链接 =================
+// 目标：数据库里不再堆 base64 海报，列表接口只返回短链接，月度出站流量显著下降。
+const INLINE_MEDIA_MIN_CHARS = 2000;
+
+async function uploadInlineMediaIfNeeded(value, tag) {
+  const text = String(value || '');
+  if (!/^data:image\//i.test(text)) return text;
+  if (text.length < INLINE_MEDIA_MIN_CHARS) return text;
+  try {
+    const data = await adminApi('uploadTicketMedia', { dataUrl: text, name: tag || 'image' });
+    const url = data && data.url ? String(data.url) : '';
+    return url || text;
+  } catch (e) {
+    console.warn('内嵌图片转存云存储失败，暂时保留内嵌版本', tag, e);
+    return text;
+  }
+}
+
+async function relocateInlineMediaBeforeSave(fields) {
+  const out = { ...fields };
+  const jobs = [
+    ['posterUrl', 'poster'],
+    ['seatUrl', 'seat'],
+    ['originalPosterUrl', 'original'],
+  ];
+  for (const [key, tag] of jobs) {
+    if (!out[key]) continue;
+    out[key] = await uploadInlineMediaIfNeeded(out[key], tag);
+  }
+  return out;
 }
 
 // ================= Gemini API Key 本地配置 =================
