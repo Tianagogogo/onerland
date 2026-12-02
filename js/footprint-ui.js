@@ -1391,7 +1391,7 @@ function getStationLitFootprints() {
       title,
       date,
       venue,
-      artist: 'ONER',
+      artist: ticketToolModeOn() ? '观演' : 'ONER',
       city: (typeof window.detectFootprintCity === 'function'
         ? window.detectFootprintCity({ city: '', title, venue })
         : '') || '',
@@ -1569,7 +1569,7 @@ function fpJumpToLiveMemory(payload) {
   if (!entry && date && title) {
     try {
       if (typeof upsertFootprintEntry === 'function') {
-        entry = upsertFootprintEntry({ showKey, title, date, venue, artist: 'ONER' });
+        entry = upsertFootprintEntry({ showKey, title, date, venue, artist: ticketToolModeOn() ? '观演' : 'ONER' });
         try { if (typeof renderAnniversaryCard === 'function') renderAnniversaryCard(); } catch (e) { /* ignore */ }
         try { if (typeof renderUpcomingMiniTimeline === 'function') renderUpcomingMiniTimeline(); } catch (e) { /* ignore */ }
       }
@@ -2009,6 +2009,14 @@ function renderTicketCanvasPreview() {
   }
 }
 
+// 🧰 纯工具模式：票根文案不带任何艺人 / 粉丝专属内容
+function ticketToolModeOn() {
+  try { return document.body.classList.contains('tool-mode'); } catch (e) { return false; }
+}
+function ticketDefaultShowName() { return ticketToolModeOn() ? '我的观演现场' : 'ONER「极尽声色」巡回演唱会'; }
+function ticketDefaultSeat() { return ticketToolModeOn() ? '现场 · 座位区' : '内场 · 黄金记忆区'; }
+function ticketSerialSuffix() { return ticketToolModeOn() ? 'LIVE' : 'ONER'; }
+
 function paintSouvenirTicket(canvas, ctx) {
   if (ticketMode === 'journal') {
     paintTicketJournal(canvas, ctx);
@@ -2023,9 +2031,9 @@ function paintSouvenirTicket(canvas, ctx) {
   if (ctx.setTransform) ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   else if (ctx.scale) ctx.scale(DPR, DPR);
 
-  const showName = document.getElementById('tk-show-name')?.value.trim() || 'ONER「极尽声色」巡回演唱会';
+  const showName = document.getElementById('tk-show-name')?.value.trim() || ticketDefaultShowName();
   const showDate = document.getElementById('tk-show-date')?.value || new Date().toISOString().slice(0, 10);
-  const seatInfo = document.getElementById('tk-seat-info')?.value.trim() || '内场 · 黄金记忆区';
+  const seatInfo = document.getElementById('tk-seat-info')?.value.trim() || ticketDefaultSeat();
   const venueText = document.getElementById('tk-venue-info')?.value.trim() || '';
 
   const start = new Date(String(AppState.anniversary.firstMeetDate || '2018-08-30').replace(/-/g, '/'));
@@ -2033,7 +2041,7 @@ function paintSouvenirTicket(canvas, ctx) {
   const meetDays = isNaN(start) || isNaN(showTs) ? 1 : Math.max(1, Math.floor((showTs - start.getTime()) / 86400000));
   const faceCount = Math.max(1, (typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints).length);
   const dateCode = showDate.replace(/-/g, '');
-  const serial = `NO. ${dateCode}-ONER`;
+  const serial = `NO. ${dateCode}-${ticketSerialSuffix()}`;
 
   const P = TICKET_SILVER;
   ctx.clearRect(0, 0, W, H);
@@ -2201,7 +2209,9 @@ function paintSouvenirTicket(canvas, ctx) {
   // 纪念高光：16px 加粗
   ctx.fillStyle = P.ink;
   ctx.font = '800 16px "PingFang SC","Noto Sans SC","Source Han Sans SC",sans-serif';
-  ctx.fillText(`✨ 相识第 ${meetDays} 天 · 线下奔赴第 ${faceCount} 面`, mainX, highlightBase);
+  ctx.fillText(ticketToolModeOn()
+    ? `✨ 这是我看的第 ${faceCount} 场现场`
+    : `✨ 相识第 ${meetDays} 天 · 线下奔赴第 ${faceCount} 面`, mainX, highlightBase);
 
   // 观演寄语：14px / 行高 1.6
   ctx.fillStyle = 'rgba(15,23,42,0.5)';
@@ -2438,11 +2448,13 @@ function paintTicketJournal(canvas, ctx) {
   if (ctx.setTransform) ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   else if (ctx.scale) ctx.scale(DPR, DPR);
 
-  const showName = document.getElementById('tk-show-name')?.value.trim() || 'ONER「极尽声色」巡回演唱会';
+  const showName = document.getElementById('tk-show-name')?.value.trim() || ticketDefaultShowName();
   const showDate = document.getElementById('tk-show-date')?.value || new Date().toISOString().slice(0, 10);
-  const seatInfo = document.getElementById('tk-seat-info')?.value.trim() || '内场 · 黄金记忆区';
+  const seatInfo = document.getElementById('tk-seat-info')?.value.trim() || ticketDefaultSeat();
   const venueText = document.getElementById('tk-venue-info')?.value.trim() || '场馆待补';
-  const mood = document.getElementById('tk-journal-mood')?.value.trim() || '灯亮起的那一秒，终于和耳机里的人站在同一片星海里。';
+  const mood = document.getElementById('tk-journal-mood')?.value.trim() || (ticketToolModeOn()
+    ? '灯亮的那一刻，把现场留在记忆里。'
+    : '灯亮起的那一秒，终于和耳机里的人站在同一片星海里。');
   const dateCode = String(showDate).replace(/-/g, '');
   const dateLabel = String(showDate).replace(/-/g, '.') || '日期待补';
   const photos = journalPhotos.slice(0, 2);
@@ -2661,7 +2673,7 @@ function paintTicketJournal(canvas, ctx) {
   drawJournalBarcode(ctx, dateCode, tx + 24, ticketY + 238, 128, 30);
   ctx.fillStyle = 'rgba(15,23,42,0.42)';
   ctx.font = '600 8.5px "SFMono-Regular",Menlo,Consolas,monospace';
-  ctx.fillText(`NO. ${dateCode}-ONER`, stubCx, ticketY + 288);
+  ctx.fillText(`NO. ${dateCode}-${ticketSerialSuffix()}`, stubCx, ticketY + 288);
 
   const rx = cutX + 30;
   const rightW = tx + tw - rx - 26;

@@ -148,9 +148,15 @@
   }
 
   // ================= 场次匹配 =================
+  // 🧰 纯工具模式：不读取任何 ONER 演出库，只认本机手填的足迹
+  function albumToolModeOn() {
+    try { return document.body.classList.contains('tool-mode'); } catch (e) { return false; }
+  }
+
   function showRecords() {
-    const tickets = Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [];
-    const archives = Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : [];
+    const toolMode = albumToolModeOn();
+    const tickets = toolMode ? [] : (Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : []);
+    const archives = toolMode ? [] : (Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : []);
     // 手动添加的「足迹档案」也要参与匹配（如 2025-08-30 · 罗蒙环球乐园）
     const footprints = Array.isArray(AppState.footprints) ? AppState.footprints : [];
     const manual = footprints.filter(Boolean).map(f => ({
@@ -283,7 +289,9 @@
     const matchedShows = new Set(importDraft.filter(item => item.showId).map(item => String(item.showId)));
     const unmatched = importDraft.filter(item => !item.showId).length;
     if (summary) {
-      summary.textContent = `已匹配到 ${matchedShows.size} 场演出 · 共 ${importDraft.length} 张照片${unmatched ? `（其中 ${unmatched} 张需手动指定场次）` : ''}`;
+      summary.textContent = albumToolModeOn()
+        ? `共 ${importDraft.length} 张照片${unmatched ? `（其中 ${unmatched} 张没读到拍摄时间，可按日期归入现场）` : ''}`
+        : `已匹配到 ${matchedShows.size} 场演出 · 共 ${importDraft.length} 张照片${unmatched ? `（其中 ${unmatched} 张需手动指定场次）` : ''}`;
     }
     const options = listShowOptions();
     const optionHtml = (selected) => `<option value="">选择演出场次</option>` + options.map(o =>
@@ -388,9 +396,18 @@
 
   async function confirmPhotoAlbumImport() {
     if (!importDraft || !importDraft.length) return;
+    const toolMode = albumToolModeOn();
+    if (toolMode) {
+      importDraft.forEach(item => {
+        if (!item.showId) {
+          const d = String(item.date || '').slice(0, 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(d)) item.showId = `tool-${d}`;
+        }
+      });
+    }
     const pending = importDraft.filter(item => item.showId);
     if (!pending.length) {
-      if (typeof showToast === 'function') showToast('请先为照片指定对应的演出场次');
+      if (typeof showToast === 'function') showToast(toolMode ? '这些照片没有拍摄时间，请先在缩略图上补充日期' : '请先为照片指定对应的演出场次');
       return;
     }
     const btn = document.getElementById('photo-album-import-confirm');
@@ -422,7 +439,13 @@
       await refreshPhotoTotal();
       // 该日期还没点亮足迹的，入库后立刻写进 AppState.footprints（仅存本机）
       let created = 0;
-      try { created = autoLightFootprintsForAlbumPhotos(savedRecords); } catch (e) { created = 0; }
+      try {
+        const genericOpts = toolMode
+          ? Array.from(new Set(savedRecords.map(r => String(r.date || '').slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))))
+            .map(d => ({ id: `tool-${d}`, albumKey: `tool-${d}`, title: '观演现场', venue: '', date: d, endDate: d }))
+          : undefined;
+        created = autoLightFootprintsForAlbumPhotos(savedRecords, genericOpts);
+      } catch (e) { created = 0; }
       await refreshPhotoAlbumMapIndex();
       closePhotoAlbumImport();
       if (typeof renderFootprintPage === 'function') renderFootprintPage();
@@ -477,7 +500,10 @@
       const date = String((p && (p.date || p.takenAt)) || '').slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
       if (litDates.has(date) || handled.has(date)) return;
-      const show = resolveShowForPhoto(p, opts);
+      let show = resolveShowForPhoto(p, opts);
+      if (!show && albumToolModeOn()) {
+        show = { title: '观演现场', venue: '', date };
+      }
       if (!show || !show.title) return;
       const payload = {
         showKey: typeof buildShowKey === 'function' ? buildShowKey(show.venue || '', show.title || '') : '',
@@ -490,7 +516,7 @@
         return;
       }
       try {
-        recordFootprintFromShow(payload.title, date, payload.venue, 'ONER');
+        recordFootprintFromShow(payload.title, date, payload.venue, albumToolModeOn() ? '观演' : 'ONER');
         litDates.add(date);
         handled.add(date);
         created += 1;

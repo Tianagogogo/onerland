@@ -122,6 +122,8 @@
 
   // ================= 场次选项 =================
   function showOptions() {
+    // 🧰 纯工具模式：不提供任何 ONER 场次，OCR / 关联都只认手填内容
+    if (document.body.classList.contains('tool-mode')) return [];
     const rows = []
       .concat(Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : [])
       .concat(Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives : [])
@@ -772,7 +774,7 @@
       };
       if (typeof findFootprintIndex === 'function' && findFootprintIndex(payload) >= 0) return;
       if (typeof recordFootprintFromShow === 'function') {
-        recordFootprintFromShow(payload.title, payload.date, payload.venue, 'ONER');
+        recordFootprintFromShow(payload.title, payload.date, payload.venue, document.body.classList.contains('tool-mode') ? '观演' : 'ONER');
       }
     } catch (e) { /* 足迹同步失败不影响票夹 */ }
   }
@@ -1052,7 +1054,7 @@
     try {
       if (typeof findFootprintIndex === 'function' && findFootprintIndex(payload) >= 0) return 'exists';
       if (typeof recordFootprintFromShow === 'function') {
-        recordFootprintFromShow(title, date, record.venue || '', 'ONER');
+        recordFootprintFromShow(title, date, record.venue || '', document.body.classList.contains('tool-mode') ? '观演' : 'ONER');
         return 'added';
       }
     } catch (e) { /* 足迹同步失败不影响票夹 */ }
