@@ -641,6 +641,16 @@ function confirmExternalToolJump() {
   const url = AppState.pendingExternalUrl;
   document.getElementById('external-jump-modal').classList.add('hidden');
   if (!url) return;
+  // 小红书：手机上优先唤起 App 搜同样的关键词，没装再走网页
+  try {
+    if (typeof openThirdPartyApp === 'function' && /xiaohongshu\.com\/search_result/.test(url)) {
+      const m = url.match(/[?&]keyword=([^&]+)/);
+      if (m) {
+        openThirdPartyApp(`xhsdiscover://search/result?keyword=${m[1]}`, url);
+        return;
+      }
+    }
+  } catch (e) {}
   const a = document.createElement('a');
   a.href = url;
   a.target = '_blank';

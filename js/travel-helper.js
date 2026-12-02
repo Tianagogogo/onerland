@@ -834,7 +834,7 @@ function checkinRowsHtml(list, adminSide, city) {
     const dianpingUrl = `https://m.dianping.com/shoplist/search?keyword=${encodeURIComponent(shopKeyword)}`;
     const mapArgs = `'${travelEsc(shopKeyword).replace(/'/g, "")}', '${travelEsc(String(city || '').trim()).replace(/'/g, "")}'`;
     const actionButtons = [
-      cleanShopName ? `<a class="checkin-mini-btn checkin-shop-btn" href="${dianpingUrl}" target="_blank" rel="noopener noreferrer">⭐ 大众点评评价 ↗</a>` : '',
+      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openThirdPartyApp('dianping://search?keyword=${encodeURIComponent(shopKeyword)}', '${dianpingUrl}')">⭐ 大众点评评价 ↗</button>` : '',
       cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : '',
       hasProof ? `<button type="button" class="checkin-mini-btn" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : ''
     ].filter(Boolean).join('');
@@ -969,8 +969,18 @@ function buildCheckinQuickLinks(city) {
   const c = String(city || '').trim() || '当地';
   const enc = encodeURIComponent;
   return [
-    { label: '大众点评 · 城市必吃榜', desc: `${c} 本地特色美食排行`, url: `https://www.dianping.com/search/keyword/0/0_${enc(`${c} 必吃榜`)}` },
-    { label: '小红书 · 城市美食', desc: `${c} 探店与排队攻略`, url: `https://www.xiaohongshu.com/search_result?keyword=${enc(`${c} 必吃`)}` }
+    {
+      label: '大众点评 · 城市必吃榜',
+      desc: `${c} 本地特色美食排行 · 优先唤起 App`,
+      url: `https://www.dianping.com/search/keyword/0/0_${enc(`${c} 必吃榜`)}`,
+      appUrl: `dianping://search?keyword=${enc(`${c} 必吃榜`)}`
+    },
+    {
+      label: '小红书 · 城市美食',
+      desc: `${c} 探店与排队攻略 · 优先唤起 App`,
+      url: `https://www.xiaohongshu.com/search_result?keyword=${enc(`${c} 必吃`)}`,
+      appUrl: `xhsdiscover://search/result?keyword=${enc(`${c} 必吃`)}`
+    }
   ];
 }
 
@@ -1313,6 +1323,16 @@ function openTravelApp(scheme, fallbackUrl) {
   }, 1400);
 }
 window.openTravelApp = openTravelApp;
+
+// 第三方 App（大众点评 / 小红书等）：手机上先唤起 App，没装再开网页；
+// 桌面端直接开网页，不做 1.4 秒等待
+function openThirdPartyApp(scheme, fallbackUrl) {
+  const mobile = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent);
+  if (mobile && scheme) { openTravelApp(scheme, fallbackUrl); return; }
+  if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener');
+}
+window.openThirdPartyApp = openThirdPartyApp;
+
 
 // 地图：优先高德/百度 App，没装则回退百度网页版路线页
 function openMapForPlace(name, city) {
