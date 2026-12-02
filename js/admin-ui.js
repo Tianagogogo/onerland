@@ -2479,22 +2479,26 @@ async function uploadInlineMediaIfNeeded(value, tag) {
 const POSTER_THUMB_WIDTH = 480;
 const POSTER_THUMB_QUALITY = 0.8;
 
-function loadPosterImageForThumb(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.decoding = 'async';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('图片加载失败'));
-    img.src = src;
-  });
+// 取图走 fetch（能拿到真实 HTTP 状态码，好排查），再用 createImageBitmap 缩放
+async function fetchPosterBitmap(src) {
+  const res = await fetch(src, { mode: 'cors', credentials: 'omit', cache: 'default' });
+  if (!res.ok) throw new Error(`取图 HTTP ${res.status}`);
+  const blob = await res.blob();
+  if (!/^image\//i.test(blob.type || '')) throw new Error(`响应不是图片（${blob.type || 'unknown'}）`);
+  const ratio = 1;
+  try {
+    const bmp = await createImageBitmap(blob, { resizeWidth: POSTER_THUMB_WIDTH, resizeQuality: 'high' });
+    return bmp;
+  } catch (e) {
+    const bmp = await createImageBitmap(blob);
+    return bmp;
+  }
 }
 
 async function buildPosterThumbDataUrl(src) {
-  const img = await loadPosterImageForThumb(src);
-  const w = img.naturalWidth || img.width;
-  const h = img.naturalHeight || img.height;
-  if (!w || !h) throw new Error('图片尺寸异常');
+  const bmp = await fetchPosterBitmap(src);
+  const w = bmp.width || 1;
+  const h = bmp.height || 1;
   const ratio = w > POSTER_THUMB_WIDTH ? POSTER_THUMB_WIDTH / w : 1;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(w * ratio));
@@ -2503,23 +2507,33 @@ async function buildPosterThumbDataUrl(src) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  let out = canvas.toDataURL('image/webp', POSTER_THUMB_QUALITY);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  let out = '';
+  try { out = canvas.toDataURL('image/webp', POSTER_THUMB_QUALITY); } catch (e) { out = ''; }
   if (!/^data:image\/webp/i.test(out)) out = canvas.toDataURL('image/jpeg', 0.82);
   return out;
 }
 
 // 生成并上传缩略图，返回云存储 URL（失败返回空串，不影响主流程）
+const posterThumbErrors = [];
+function notePosterThumbError(message) {
+  const text = String(message || '').slice(0, 160);
+  if (text && posterThumbErrors.length < 6) posterThumbErrors.push(text);
+}
+
 async function buildAndUploadPosterThumb(src) {
   const source = String(src || '').trim();
   if (!/^https?:\/\//i.test(source)) return '';
   try {
     const dataUrl = await buildPosterThumbDataUrl(source);
-    if (!dataUrl) return '';
+    if (!dataUrl) throw new Error('缩略图编码为空');
     const data = await adminApi('uploadTicketMedia', { dataUrl, name: 'thumb' });
-    return (data && data.url) ? String(data.url) : '';
+    const url = (data && data.url) ? String(data.url) : '';
+    if (!url) throw new Error('上传未返回链接');
+    return url;
   } catch (e) {
-    console.warn('缩略图生成失败', e);
+    console.warn('缩略图生成失败', source.slice(-40), e);
+    notePosterThumbError((e && e.message) || '未知错误');
     return '';
   }
 }
@@ -2851,8 +2865,9 @@ async function generateCloudPosterThumbs() {
       return;
     }
 
+    posterThumbErrors.length = 0;
     let index = 0;
-    const workers = Array.from({ length: Math.min(3, targets.length) }, async () => {
+    const workers = Array.from({ length: Math.min(2, targets.length) }, async () => {
       while (index < targets.length) {
         const item = targets[index++];
         setStatus(`正在生成 ${done + skipped + failed + 1} / ${targets.length}…（成功 ${done}）`);
@@ -2875,7 +2890,8 @@ async function generateCloudPosterThumbs() {
 
     const summary = `✅ 已生成 ${done} 张列表小图${skipped ? `，跳过 ${skipped} 张` : ''}${failed ? `，失败 ${failed} 张` : ''}`;
     setStatus(summary);
-    alert(`${summary}\n\n刷新页面后，列表会加载小图，点开仍是原图。`);
+    const detail = posterThumbErrors.length ? `\n\n失败原因样本：\n· ${posterThumbErrors.join('\n· ')}` : '';
+    alert(`${summary}${detail}\n\n刷新页面后，列表会加载小图，点开仍是原图。`);
   } catch (e) {
     setStatus(`❌ 生成中断：${e.message || '网络异常'}`);
     alert(`生成中断：${e.message || '网络异常'}\n再点一次会跳过已完成的场次。`);
