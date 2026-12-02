@@ -2207,12 +2207,35 @@ function renderBuddyOwnerRequests(b) {
   `;
 }
 
-// 按标签关键词（includes）匹配成员应援色：唯粉(灵超) / 唯粉(木子洋) / 唯粉(岳岳) / 团粉
+// 按标签关键词匹配成员应援色：双人/CP 用双色渐变，单人用单人应援色，团粉用 ONER 红
 function getBuddyLabelTheme(b) {
   const text = `${b.biasLabel || ''} ${(b.memberTags || []).join(' ')} ${b.fandomType || ''}`;
-  if (text.includes('灵超')) return { bg: 'linear-gradient(135deg, #32B5E1 0%, #1D8FB8 100%)', solid: '#32B5E1' };
-  if (text.includes('木子洋')) return { bg: 'linear-gradient(135deg, #F90092 0%, #C20071 100%)', solid: '#F90092' };
-  if (text.includes('岳岳')) return { bg: 'linear-gradient(135deg, #9C73EF 0%, #7447D6 100%)', solid: '#9C73EF' };
+  const validMembers = ['岳岳', '木子洋', '灵超'];
+  const picked = [];
+  (Array.isArray(b.memberTags) ? b.memberTags : []).forEach(name => {
+    if (validMembers.includes(name) && !picked.includes(name)) picked.push(name);
+  });
+  validMembers
+    .map(name => ({ name, idx: text.indexOf(name) }))
+    .filter(item => item.idx >= 0)
+    .sort((a, b2) => a.idx - b2.idx)
+    .forEach(item => {
+      if (!picked.includes(item.name)) picked.push(item.name);
+    });
+  if (picked.length >= 2) {
+    const c1 = typeof getMemberHex === 'function' ? getMemberHex(picked[0]) : '#9C73EF';
+    const c2 = typeof getMemberHex === 'function' ? getMemberHex(picked[1]) : '#F90092';
+    const bg = typeof buildCpGradient === 'function'
+      ? buildCpGradient(picked[0], picked[1])
+      : `linear-gradient(135deg, ${c1} 38%, ${c2} 62%)`;
+    return { bg, solid: c1 };
+  }
+  if (picked.length === 1) {
+    const m = picked[0];
+    if (m === '灵超') return { bg: 'linear-gradient(135deg, #32B5E1 0%, #1D8FB8 100%)', solid: '#32B5E1' };
+    if (m === '木子洋') return { bg: 'linear-gradient(135deg, #F90092 0%, #C20071 100%)', solid: '#F90092' };
+    if (m === '岳岳') return { bg: 'linear-gradient(135deg, #9C73EF 0%, #7447D6 100%)', solid: '#9C73EF' };
+  }
   if (text.includes('ONER') || text.includes('团粉')) {
     const oner = (typeof ARTIST_COLORS !== 'undefined' && ARTIST_COLORS['ONER']) || { bg: 'linear-gradient(135deg, #DD0514 0%, #8D0D0E 100%)', hex: '#DD0514' };
     return { bg: oner.bg, solid: oner.hex };
