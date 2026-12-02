@@ -19897,3 +19897,27 @@ body.tool-mode .collection-custom-member-field {
 @media (max-width: 1279.98px) {
   #analytics-entry-btn { display: none !important; }
 }
+
+/* 往期分类：放不下的部分用「更多」按钮展开，比纯横滑更好发现 */
+#arc-type-filter.is-open {
+  flex-wrap: wrap !important;
+  overflow-x: visible !important;
+}
+#arc-type-more {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #EEF2F6;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  border: 0;
+  cursor: pointer;
+}
+#arc-type-more:hover { background: #e4eaf1; }
+@media (max-width: 768px) {
+  .archive-filter-bar > #arc-type-more { order: 1; }
+  .archive-filter-bar .archive-filter-selects { order: 2; }
+}

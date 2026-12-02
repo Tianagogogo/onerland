@@ -238,6 +238,7 @@
           <div id="arc-type-filter" class="seg-group" role="group" aria-label="演出类型筛选">
             <button type="button" onclick="setArchiveTypeFilter('ALL')" class="seg-btn is-active">全部</button>
           </div>
+          <button type="button" id="arc-type-more" class="seg-btn arc-type-more hidden" aria-expanded="false" onclick="toggleArcTypeMore(this)">更多 ▾</button>
           <div class="archive-filter-selects">
             <select id="archive-year-filter" onchange="resetArchivePage();renderArchiveTimeline()" class="select-clean"><option value="all">全部年份</option></select>
             <select id="archive-city-filter" onchange="resetArchivePage();renderArchiveTimeline()" class="select-clean"><option value="all">全部城市</option></select>

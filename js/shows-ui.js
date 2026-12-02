@@ -3594,7 +3594,32 @@ function renderArchiveTypeFilterChips() {
     chips.push({ key: 'CANCELLED', label: '🚫 已取消', count: canceledCount });
   }
   box.innerHTML = chips.map(chip => `<button type="button" data-arc-type="${attrEsc(chip.key)}" onclick="setArchiveTypeFilter('${attrEsc(chip.key)}')" class="seg-btn${chip.key === active ? ' is-active' : ''}" aria-pressed="${chip.key === active ? 'true' : 'false'}">${attrEsc(chip.label)}<span class="arc-type-count">${chip.count}</span></button>`).join('');
+  // 一行放不下时露出「更多」按钮，点开再折成多行，避免用户不知道右边还能滑
+  requestAnimationFrame(() => syncArcTypeMoreBtn());
 }
+
+function syncArcTypeMoreBtn() {
+  const box = document.getElementById('arc-type-filter');
+  const btn = document.getElementById('arc-type-more');
+  if (!box || !btn) return;
+  const open = box.classList.contains('is-open');
+  const overflow = box.scrollWidth > box.clientWidth + 2;
+  btn.classList.toggle('hidden', !overflow && !open);
+  btn.textContent = open ? '收起 ▴' : '更多 ▾';
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function toggleArcTypeMore(btn) {
+  const box = document.getElementById('arc-type-filter');
+  if (!box) return;
+  const open = box.classList.toggle('is-open');
+  if (btn) {
+    btn.textContent = open ? '收起 ▴' : '更多 ▾';
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+}
+window.toggleArcTypeMore = toggleArcTypeMore;
+window.syncArcTypeMoreBtn = syncArcTypeMoreBtn;
 window.renderArchiveTypeFilterChips = renderArchiveTypeFilterChips;
 
 function setArchiveTypeFilter(type) {
