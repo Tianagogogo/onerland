@@ -1042,13 +1042,13 @@ function buildCheckinQuickLinks(city) {
   return [
     {
       label: '大众点评 · 城市必吃榜',
-      desc: `${c} 本地特色美食排行 · 优先唤起 App`,
+      desc: `${c} 本地特色美食排行`,
       url: `https://www.dianping.com/search/keyword/0/0_${enc(`${c} 必吃榜`)}`,
       appUrl: `dianping://shoplist/search?keyword=${enc(`${c} 必吃榜`)}`
     },
     {
       label: '小红书 · 城市美食',
-      desc: `${c} 探店与排队攻略 · 优先唤起 App`,
+      desc: `${c} 探店与排队攻略`,
       url: `https://www.bing.com/search?q=${enc(`site:xiaohongshu.com ${c} 必吃`)}`,
       appUrl: `XHS_SEARCH|${enc(`${c} 必吃`)}`
     }
@@ -1241,9 +1241,9 @@ function buildHotelPanelHtml(show, city, venue) {
     : buildFallbackVenueHotels(c);
   const enc = encodeURIComponent;
   const landmark = [
-    { label: `📍 ${v} 周边酒店`, desc: '优先唤起美团 App · 已带入关键词与日期', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(v)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${v} 周边 酒店`)}` },
-    { label: `🚇 ${c} 地铁沿线酒店`, desc: '地铁沿线通勤便捷 · 优先唤起 App', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 地铁 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${c} 地铁 酒店`)}` },
-    { label: `🚄 ${c} 高铁站周边酒店`, desc: '高铁站周边返程方便 · 优先唤起 App', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 高铁站 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${c} 高铁站 酒店`)}` }
+    { label: `📍 ${v} 周边酒店`, desc: '已带入关键词与日期', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(v)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${v} 周边 酒店`)}` },
+    { label: `🚇 ${c} 地铁沿线酒店`, desc: '地铁沿线通勤便捷', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 地铁 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${c} 地铁 酒店`)}` },
+    { label: `🚄 ${c} 高铁站周边酒店`, desc: '高铁站周边返程方便', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 高铁站 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${c} 高铁站 酒店`)}` }
   ];
   return `
     <div class="travel-hotel-block">
@@ -1261,8 +1261,8 @@ function buildHotelPanelHtml(show, city, venue) {
               </div>
               <div class="travel-hotel-acts">
                 <button type="button" class="travel-hotel-btn" data-hotel-copy="${travelEsc(keyword)}">📋 复制关键词</button>
-                <button type="button" class="travel-hotel-btn" onclick="openThirdPartyApp('${travelEsc(links.ctripApp)}', '${travelEsc(links.ctrip)}')">携程 App/网页 ↗</button>
-                <button type="button" class="travel-hotel-btn" onclick="openThirdPartyApp('${travelEsc(links.meituanApp)}', '${travelEsc(links.meituan)}')">美团 App/网页 ↗</button>
+                <button type="button" class="travel-hotel-btn" onclick="openThirdPartyApp('${travelEsc(links.ctripApp)}', '${travelEsc(links.ctrip)}')">携程搜索 ↗</button>
+                <button type="button" class="travel-hotel-btn" onclick="openThirdPartyApp('${travelEsc(links.meituanApp)}', '${travelEsc(links.meituan)}')">美团搜索 ↗</button>
               </div>
             </article>`;
         }).join('')}
@@ -1343,25 +1343,25 @@ function buildTravelGroups() {
         links: [
           ...(airHub ? [{
             label: `✈️ ${airHub.name} → 场馆`,
-            desc: '落地后公交/地铁换乘 · 起终点已预填',
+            desc: '落地后换乘方案',
             url: `https://api.map.baidu.com/direction?origin=${enc(airHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&output=html&src=webapp.onerland.onerland`,
             appUrl: `baidumap://map/direction?origin=${enc(airHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&src=onerland`
           }] : []),
           ...(railHub && railHub.kind === 'rail' ? [{
             label: `🚄 ${railHub.name} → 场馆`,
-            desc: '出站到场馆公交/地铁换乘 · 起终点已预填',
+            desc: '出站后换乘方案',
             url: `https://api.map.baidu.com/direction?origin=${enc(railHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&output=html&src=webapp.onerland.onerland`,
             appUrl: `baidumap://map/direction?origin=${enc(railHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&src=onerland`
           }] : []),
           {
             label: '高德地图 · 路线 / 打车',
-            desc: `${venue} · 优先唤起 App，没装走网页版`,
+            desc: `${venue} · 地图 / 打车`,
             url: `https://uri.amap.com/search?keyword=${enc(venue)}&city=${enc(dest.city)}&src=onerland&callnative=1`,
             appUrl: `AMAP_POI|${enc(venue)}|${enc(dest.city)}`
           },
           {
             label: '百度地图 · 路线规划',
-            desc: `${venue} · 优先唤起 App，没装走网页版`,
+            desc: `${venue} · 公交 / 步行`,
             url: `https://api.map.baidu.com/direction?destination=${enc(venue)}&mode=transit&output=html&src=webapp.onerland.onerland`,
             appUrl: `baidumap://map/direction?destination=${enc(venue)}&mode=transit&src=onerland`
           }
@@ -1644,8 +1644,7 @@ function renderTravelHelper() {
   }
 
   const body = modal.querySelector('#travel-body');
-  const appNotice = `<div class="travel-hotel-note travel-app-note">📱 带 App 的入口会先唤起对应 App（携程 / 美团 / 大众点评 / 小红书 / 高德 / 百度），没装或唤不起来时自动打开网页版，功能不会中断。</div>`;
-  body.innerHTML = appNotice + data.groups.map(group => {
+  body.innerHTML = data.groups.map(group => {
     const open = travelHelperState.openGroup === group.id;
     return `
       <section class="travel-group ${open ? 'is-open' : ''}" data-group="${group.id}">
