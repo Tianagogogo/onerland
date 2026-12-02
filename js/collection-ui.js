@@ -806,18 +806,22 @@
     const record = walletRecordList().find(r => String(r.id) === String(id));
     if (!record) return;
     if (!(Number(record.price) > 0)) {
-      if (typeof showToast === 'function') showToast('这张票没填票价，先编辑补上再计入');
+      toast('这张票没填票价，先编辑补上再计入', true);
       return;
     }
     if (typeof window.syncRecordToLedger !== 'function') return;
     const result = window.syncRecordToLedger(record);
     if (result === 'added' || result === 'updated') {
+      // 票夹直接写的是 localStorage，这里要重新载入内存账本再渲染
+      loadLedgerData();
+      syncLedgerFilters();
       renderLedger();
-      if (typeof showToast === 'function') showToast(result === 'added' ? '已计入账本' : '账本流水已更新');
+      renderWalletPane();
+      toast(result === 'added' ? '已计入账本' : '账本流水已更新');
     } else if (result === 'skip') {
-      if (typeof showToast === 'function') showToast('这张票没有可计入的票价');
+      toast('这张票没有可计入的票价', true);
     } else {
-      if (typeof showToast === 'function') showToast('账本写入失败，请稍后再试');
+      toast('账本写入失败，请稍后再试', true);
     }
   }
   window.renderWalletPane = renderWalletPane;
@@ -1768,6 +1772,8 @@
     if (binderTab) binderTab.addEventListener('click', () => switchCollectionTab('binder'));
     if (ledgerTab) ledgerTab.addEventListener('click', () => switchCollectionTab('ledger'));
     if (checklistTab) checklistTab.addEventListener('click', () => switchCollectionTab('checklist'));
+    const walletTab = $('collection-tab-wallet');
+    if (walletTab) walletTab.addEventListener('click', () => switchCollectionTab('wallet'));
 
     const checklistShow = $('checklist-show-select');
     if (checklistShow) checklistShow.addEventListener('change', () => {
