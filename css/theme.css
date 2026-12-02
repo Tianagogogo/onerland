@@ -14169,7 +14169,8 @@ footer.site-footer {
   footer.site-footer #footer-feedback-bar {
     display: flex !important;
     padding-top: 10px !important;
-    padding-bottom: 6px !important;
+    /* 底部固定导航约 52px，这里留出安全距离，按钮才不会被导航条压住 */
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 68px) !important;
   }
   footer.site-footer {
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px) !important;
