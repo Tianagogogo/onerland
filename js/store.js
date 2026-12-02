@@ -973,6 +973,9 @@ function posterHdSrcFor(item, rawUrl) {
 function posterSrcFor(item, rawUrl) {
   const hd = posterHdSrcFor(item, rawUrl);
   if (!hd) return '';
+  // 云端缩略图（480px WebP）：列表用它，点开灯箱仍加载 data-hd-src 的原图
+  const explicit = String((item && (item.posterThumb || item.poster_thumb)) || '').trim();
+  if (explicit && !/^data:/i.test(explicit)) return explicit;
   const thumb = posterThumbFor(hd);
   return thumb || hd;
 }
@@ -1912,6 +1915,7 @@ function buildTourStateFromRows(list) {
             categoryRaw: String(meta.category || meta.subType || ''),
             venue: meta.venue || '演出现场',
             posterUrl: pickPosterUrl(meta, row),
+            posterThumb: String(meta.posterThumb || meta.poster_thumb || '').trim(),
             posterPosition: String(meta.posterPosition || meta.poster_position || row.posterPosition || row.poster_position || '').trim(),
             posterScale: Number(meta.posterScale || meta.poster_scale || row.posterScale || row.poster_scale || 1) || 1,
             originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
@@ -2003,6 +2007,7 @@ function buildTourStateFromRows(list) {
           categoryRaw: String(meta.category || meta.subType || ''),
           rounds,
           posterUrl: pickPosterUrl(meta, row),
+          posterThumb: String(meta.posterThumb || meta.poster_thumb || '').trim(),
           posterPosition: String(meta.posterPosition || meta.poster_position || row.posterPosition || row.poster_position || '').trim(),
           posterScale: Number(meta.posterScale || meta.poster_scale || row.posterScale || row.poster_scale || 1) || 1,
           originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',

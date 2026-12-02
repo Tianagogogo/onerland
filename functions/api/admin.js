@@ -34,6 +34,7 @@ const ALLOWED_ACTIONS = new Set([
   'deleteOnerDailyBatch',
   'relocateTicketMedia',
   'uploadTicketMedia',
+  'setTicketPosterThumb',
 ]);
 
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -385,6 +386,53 @@ function parseMediaDataUrl(value) {
   }
 }
 
+
+
+// 把缩略图地址写回 platform.posterThumb（只动这一个键，其余字段原样保留）
+async function handleSetTicketPosterThumb(env, payload, id) {
+  const rowId = String((payload && payload.id) || id || '').trim();
+  const thumbUrl = String((payload && payload.thumbUrl) || '').trim();
+  if (!rowId) return json({ error: 'missing id' }, 400);
+  if (!/^https?:\/\//i.test(thumbUrl)) return json({ error: 'thumbUrl 必须是 http 链接' }, 400);
+
+  const rowRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/tickets?select=id,platform&id=eq.${encodeURIComponent(rowId)}&limit=1`,
+    { headers: chantStorageHeaders(env, false) }
+  );
+  if (!rowRes.ok) {
+    const text = await rowRes.text().catch(() => '');
+    return json({ error: `读取场次失败：${text.slice(0, 200)}` }, rowRes.status);
+  }
+  const rows = await rowRes.json();
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) return json({ error: 'not found' }, 404);
+
+  const raw = String(row.platform || '');
+  let prefix = '';
+  if (raw.startsWith('ARCHIVE:')) prefix = 'ARCHIVE:';
+  else if (raw.startsWith('META:')) prefix = 'META:';
+  const bodyText = prefix ? raw.slice(prefix.length) : raw;
+  let meta = null;
+  try { meta = bodyText.trim().startsWith('{') ? JSON.parse(bodyText) : null; } catch (e) { meta = null; }
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+    return json({ error: '该场次 platform 不是可合并的 JSON' }, 422);
+  }
+  meta.posterThumb = thumbUrl;
+
+  const patchRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(rowId)}`,
+    {
+      method: 'PATCH',
+      headers: { ...chantStorageHeaders(env, true), 'Prefer': 'return=minimal' },
+      body: JSON.stringify({ platform: `${prefix}${JSON.stringify(meta)}` }),
+    }
+  );
+  if (!patchRes.ok) {
+    const text = await patchRes.text().catch(() => '');
+    return json({ error: `写回失败：${text.slice(0, 200)}` }, patchRes.status);
+  }
+  return json({ ok: true, data: { id: rowId, thumbUrl } });
+}
 
 // 保存时把内嵌 Base64 图片直接落进云存储，返回值换成公开链接
 async function handleUploadTicketMedia(env, payload) {
@@ -768,6 +816,10 @@ export async function onRequest(context) {
 
   if (action === 'uploadTicketMedia') {
     return handleUploadTicketMedia(env, payload);
+  }
+
+  if (action === 'setTicketPosterThumb') {
+    return handleSetTicketPosterThumb(env, payload, id);
   }
 
   let url;

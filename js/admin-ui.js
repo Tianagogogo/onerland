@@ -999,6 +999,8 @@ async function submitAdminQuickPostInner() {
   let mergedOriginalPoster = keepIfEmpty(originalPosterUrl, prevItem && prevItem.originalPosterUrl);
   const mergedRescheduleNote = keepIfEmpty(rescheduleNote, prevItem && prevItem.rescheduleNote);
 
+  let mergedPosterThumb = String((prevItem && (prevItem.posterThumb || prevItem.poster_thumb)) || '').trim();
+
   // 图片先落云存储：数据库只留链接，避免每行几百 KB 的 base64 反复进出
   try {
     const relocated = await relocateInlineMediaBeforeSave({
@@ -1010,6 +1012,11 @@ async function submitAdminQuickPostInner() {
     mergedSeat = relocated.seatUrl || mergedSeat;
     mergedOriginalPoster = relocated.originalPosterUrl || mergedOriginalPoster;
   } catch (e) { /* 转存失败不阻塞保存，仍按内嵌版本写入 */ }
+
+  // 列表缩略图：海报已是云链接且还没有小图时，现场生成一张（480px WebP）
+  if (!mergedPosterThumb && /^https?:\/\//i.test(mergedPoster)) {
+    mergedPosterThumb = await buildAndUploadPosterThumb(mergedPoster);
+  }
 
   let savedPatch = null;
   let savedIsPatch = false;
@@ -1059,6 +1066,7 @@ async function submitAdminQuickPostInner() {
           date: showDate,
           endDate: dateFields.endDate || '',
           posterUrl: mergedPoster,
+          posterThumb: mergedPosterThumb,
           original_poster_url: mergedOriginalPoster,
           reschedule_note: mergedRescheduleNote,
           prices: mergedPrices,
@@ -2466,6 +2474,56 @@ async function uploadInlineMediaIfNeeded(value, tag) {
   }
 }
 
+
+// 生成 480px 列表缩略图（WebP，回退 JPEG），只影响列表显示，灯箱仍用原图
+const POSTER_THUMB_WIDTH = 480;
+const POSTER_THUMB_QUALITY = 0.8;
+
+function loadPosterImageForThumb(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('图片加载失败'));
+    img.src = src;
+  });
+}
+
+async function buildPosterThumbDataUrl(src) {
+  const img = await loadPosterImageForThumb(src);
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) throw new Error('图片尺寸异常');
+  const ratio = w > POSTER_THUMB_WIDTH ? POSTER_THUMB_WIDTH / w : 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * ratio));
+  canvas.height = Math.max(1, Math.round(h * ratio));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  let out = canvas.toDataURL('image/webp', POSTER_THUMB_QUALITY);
+  if (!/^data:image\/webp/i.test(out)) out = canvas.toDataURL('image/jpeg', 0.82);
+  return out;
+}
+
+// 生成并上传缩略图，返回云存储 URL（失败返回空串，不影响主流程）
+async function buildAndUploadPosterThumb(src) {
+  const source = String(src || '').trim();
+  if (!/^https?:\/\//i.test(source)) return '';
+  try {
+    const dataUrl = await buildPosterThumbDataUrl(source);
+    if (!dataUrl) return '';
+    const data = await adminApi('uploadTicketMedia', { dataUrl, name: 'thumb' });
+    return (data && data.url) ? String(data.url) : '';
+  } catch (e) {
+    console.warn('缩略图生成失败', e);
+    return '';
+  }
+}
+
 async function relocateInlineMediaBeforeSave(fields) {
   const out = { ...fields };
   const jobs = [
@@ -2732,6 +2790,97 @@ async function migrateCloudTicketMediaToStorage() {
     alert(`搬运中断：${e.message || '网络异常'}\n下次再点一次按钮会从断点继续。`);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🚚 海报搬到云存储（省流量）'; }
+  }
+}
+
+
+// ================= 🖼 为历史海报批量生成列表小图（480px WebP） =================
+async function generateCloudPosterThumbs() {
+  if (!canEditContent()) {
+    alert('请先通过管理员密码解锁后再使用该工具。');
+    return;
+  }
+  if (!confirm(
+    '为历史场次生成 480px 的列表小图（WebP）。\n\n'
+    + '· 列表里加载小图，点开看海报仍是原图，细节不受影响\n'
+    + '· 首屏图片流量大约降到原来的 1/3\n'
+    + '· 会下载并重新上传一遍现有海报，可能需要 1–3 分钟\n\n'
+    + '是否开始？'
+  )) return;
+
+  const btn = document.getElementById('adm-thumb-gen-btn');
+  const statusEl = document.getElementById('adm-thumb-gen-status');
+  const setStatus = text => {
+    if (!statusEl) return;
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = text;
+  };
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在生成…'; }
+
+  let done = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=id,platform&order=id.desc`, {
+      headers: SB_HEADERS,
+      cache: 'no-store'
+    });
+    if (!res.ok) throw new Error(`读取云端场次失败 HTTP ${res.status}`);
+    const rows = await res.json();
+    const targets = [];
+    (Array.isArray(rows) ? rows : []).forEach(row => {
+      const raw = String(row.platform || '');
+      let prefix = '';
+      if (raw.startsWith('ARCHIVE:')) prefix = 'ARCHIVE:';
+      else if (raw.startsWith('META:')) prefix = 'META:';
+      const body = prefix ? raw.slice(prefix.length) : raw;
+      let meta = null;
+      try { meta = body.trim().startsWith('{') ? JSON.parse(body) : null; } catch (e) { meta = null; }
+      if (!meta || typeof meta !== 'object') return;
+      const poster = String(meta.posterUrl || meta.poster_url || '').trim();
+      const thumb = String(meta.posterThumb || meta.poster_thumb || '').trim();
+      if (!/^https?:\/\//i.test(poster)) return;
+      if (/^https?:\/\//i.test(thumb)) { skipped += 1; return; }
+      targets.push({ id: row.id, poster });
+    });
+
+    if (!targets.length) {
+      setStatus('✅ 所有海报都已有列表小图，无需处理');
+      alert('✅ 所有海报都已有列表小图，无需处理');
+      return;
+    }
+
+    let index = 0;
+    const workers = Array.from({ length: Math.min(3, targets.length) }, async () => {
+      while (index < targets.length) {
+        const item = targets[index++];
+        setStatus(`正在生成 ${done + skipped + failed + 1} / ${targets.length}…（成功 ${done}）`);
+        try {
+          const thumbUrl = await buildAndUploadPosterThumb(item.poster);
+          if (!thumbUrl) { failed += 1; continue; }
+          await adminApi('setTicketPosterThumb', { id: item.id, thumbUrl });
+          done += 1;
+        } catch (e) {
+          failed += 1;
+          console.warn('小图生成失败', item.id, e);
+        }
+      }
+    });
+    await Promise.all(workers);
+
+    if (typeof publicDataCacheClearAll === 'function') publicDataCacheClearAll();
+    try { localStorage.removeItem('onerland_lite_rows_v1'); } catch (e) { /* ignore */ }
+    if (done > 0 && typeof loadTourData === 'function') await loadTourData(true);
+
+    const summary = `✅ 已生成 ${done} 张列表小图${skipped ? `，跳过 ${skipped} 张` : ''}${failed ? `，失败 ${failed} 张` : ''}`;
+    setStatus(summary);
+    alert(`${summary}\n\n刷新页面后，列表会加载小图，点开仍是原图。`);
+  } catch (e) {
+    setStatus(`❌ 生成中断：${e.message || '网络异常'}`);
+    alert(`生成中断：${e.message || '网络异常'}\n再点一次会跳过已完成的场次。`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🖼 生成列表小图（省流量）'; }
   }
 }
 
