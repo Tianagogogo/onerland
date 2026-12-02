@@ -208,7 +208,7 @@
         <div class="tw-make-head">
           <button type="button" class="tour-action-btn tour-action-btn--mini tw-back-btn" onclick="switchTicketWalletView('list')">← 返回我的票夹</button>
         </div>
-        <p class="tw-pane-tip">选好场次或传订单截图自动识别，填完即可实时预览，保存图片或存入票夹；所有内容仅存本机，不上传服务器。</p>
+        <p class="tw-pane-tip">选好场次或传订单截图自动识别（首次约 10–30 秒），填完即可实时预览，保存图片或存入票夹；所有内容仅存本机，不上传服务器。</p>
         <div id="tw-generator-slot" class="tw-generator-slot"></div>
         <div id="tw-save-bar" class="tw-save-bar tw-export-bar">
           <span class="tw-export-label">🖼️ 只想存图？下载上面的票根长图到手机/电脑</span>
@@ -494,7 +494,12 @@
     ];
     for (const re of patterns) {
       const m = src.match(re);
-      if (m && m[1]) return String(m[1]).replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (m && m[1]) {
+        let seat = String(m[1]).replace(/\s+/g, ' ').trim();
+        // 合并空格后的整段文字容易把后面的「票面价格」一起吞进来，这里截断
+        seat = seat.split(/(?:票面|票价|价格|时间|日期|订单|数量|付款|合计)/)[0].trim();
+        return seat.slice(0, 24);
+      }
     }
     return '';
   }
@@ -541,6 +546,80 @@
     return null;
   }
 
+  // 识别前预处理：缩到合理尺寸 + 灰度 + 提高对比，票根截图字太浅时命中率会高很多
+  function preprocessForOcr(source) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxSide = 1500;
+          const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+          const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+          const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, w, h);
+          const data = ctx.getImageData(0, 0, w, h);
+          const px = data.data;
+          for (let i = 0; i < px.length; i += 4) {
+            const gray = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+            // 对比拉伸：让浅灰字变黑、深色底变白
+            const v = gray > 140 ? 255 : (gray < 90 ? 0 : Math.round((gray - 90) / 50 * 255));
+            px[i] = v; px[i + 1] = v; px[i + 2] = v;
+          }
+          ctx.putImageData(data, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        } catch (e) {
+          resolve(source);
+        }
+      };
+      img.onerror = () => resolve(source);
+      if (typeof source === 'string') img.src = source;
+      else img.src = URL.createObjectURL(source);
+    });
+  }
+
+  let sharedOcrWorker = null;
+  async function getOcrWorker(langs) {
+    if (sharedOcrWorker) return sharedOcrWorker;
+    sharedOcrWorker = await Tesseract.createWorker(langs);
+    return sharedOcrWorker;
+  }
+
+  // 从票面文字里直接抽名称 / 场馆（没对上站内场次时也能把表单喂上）
+  function parseTicketFields(text) {
+    const lines = String(text || '')
+      .split(/\n+/)
+      .map(line => line.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    const stripLabel = line => line.replace(/^[^：:]{1,8}[：:]\s*/, '').trim();
+    const titleRe = /(演唱会|巡演|巡回|音乐会|音乐节|见面会|粉丝会|专场|livehouse|LIVE)/i;
+    const venueRe = /(场馆|剧院|体育馆|体育场|文化中心|艺术中心|会展中心|大剧院|中心$|livehouse|hall|arena)/i;
+    let title = '';
+    let venue = '';
+    for (const line of lines) {
+      const clean = stripLabel(line);
+      if (!title && titleRe.test(clean) && clean.length >= 6) title = clean.slice(0, 60);
+    }
+    for (const line of lines) {
+      const clean = stripLabel(line);
+      if (clean === title) continue;
+      if (venueRe.test(clean) && clean.length >= 4 && !/(票价|价格|时间|日期|座位|订单|排|号)/.test(clean)) {
+        venue = clean.slice(0, 60);
+        break;
+      }
+    }
+    let date = '';
+    const iso = String(text || '').match(/(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+    if (iso) date = `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`;
+    if (!date) {
+      const cn = String(text || '').match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+      if (cn) date = `${new Date().getFullYear()}-${String(cn[1]).padStart(2, '0')}-${String(cn[2]).padStart(2, '0')}`;
+    }
+    return { title, venue, date };
+  }
+
   async function runTicketWalletOcr(source) {
     try {
       await window.ensureTesseract();
@@ -548,9 +627,20 @@
       if (typeof showToast === 'function') showToast(e && e.message ? e.message : 'OCR 引擎加载失败，请手动填写');
       return '';
     }
-    const res = await Tesseract.recognize(source, 'chi_sim+eng');
-    const data = res && res.data ? res.data : {};
-    return String(data.text || '');
+    const prepared = await preprocessForOcr(source);
+    // 主语言包失败（中文包没下载下来）时退回纯英文，至少能拿到日期 / 价格 / 订单号
+    for (const langs of ['chi_sim+eng', 'eng']) {
+      try {
+        const worker = await getOcrWorker(langs);
+        const res = await worker.recognize(prepared);
+        const text = String((res && res.data && res.data.text) || '');
+        if (text.trim()) return text;
+      } catch (e) {
+        try { if (sharedOcrWorker) { await sharedOcrWorker.terminate(); } } catch (err) { /* ignore */ }
+        sharedOcrWorker = null;
+      }
+    }
+    return '';
   }
 
   async function handleTicketWalletOcr(input) {
@@ -560,7 +650,7 @@
     ocrRunning = true;
     const preview = document.getElementById('tk-image-preview');
     try {
-      if (typeof showToast === 'function') showToast('🔍 正在本机识别订单截图，请稍候…');
+      if (typeof showToast === 'function') showToast('🔍 正在本机识别，首次需下载识别模型，约 10–30 秒…');
       // ① 前端 OCR（复用站内 Tesseract，中文 + 英文），仅用于自动填表，不覆盖自定义封面图
       let text = '';
       try { text = await runTicketWalletOcr(file); } catch (e) { text = ''; }
@@ -570,10 +660,13 @@
       }
       // ③ 规则解析回填到唯一主表单（识别后仍可手动修改）
       const options = showOptions();
-      const platform = detectPlatformFromText(text);
-      const show = detectShowFromText(text, options);
-      const seat = detectSeatFromText(text);
-      const price = detectPriceFromText(text);
+      // OCR 常把中文拆成「大 麦」「内 场 A 区」，压缩空格后再兜一次
+      const compact = String(text || '').replace(/\s+/g, '');
+      const firstHit = (fn, ...args) => fn(text, ...args) || fn(compact, ...args);
+      const platform = firstHit(detectPlatformFromText);
+      const show = detectShowFromText(text, options) || detectShowFromText(compact, options);
+      const seat = firstHit(detectSeatFromText);
+      const price = firstHit(detectPriceFromText);
       const filled = [];
       if (platform) {
         const sel = document.getElementById('tk-platform');
@@ -583,6 +676,13 @@
       if (show && show.key) {
         try { applyTicketWalletShowPick(show.key); } catch (e) { /* ignore */ }
         filled.push(`场次 ${show.date || ''} ${show.title || ''}`.trim());
+      } else {
+        // 没对上站内场次，也把票面上读到的名称 / 日期 / 场馆直接填进表单
+        const parsed = parseTicketFields(text);
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el && v && !el.value.trim()) el.value = v; };
+        if (parsed.title) { setVal('tk-show-name', parsed.title); filled.push(`名称 ${parsed.title}`); }
+        if (parsed.date) { setVal('tk-show-date', parsed.date); filled.push(`日期 ${parsed.date}`); }
+        if (parsed.venue) { setVal('tk-venue-info', parsed.venue); filled.push(`场馆 ${parsed.venue}`); }
       }
       if (seat) {
         const el = document.getElementById('tk-seat-info');
