@@ -118,10 +118,10 @@
   function toolVenueLive(idx) {
     const row = toolVenueRows[idx];
     if (!row) return;
-    const keyword = encodeURIComponent(`${row.city} ${row.venue} 座位 视野`);
-    const url = `https://www.xiaohongshu.com/search_result?keyword=${keyword}`;
+    // 与完整版一致：走同一个非官方座位视野工具站
+    const url = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(row.venue || row.city)}`;
     if (typeof requestExternalToolJump === 'function') {
-      requestExternalToolJump(url, '小红书 · 视野参考', row.venue, null);
+      requestExternalToolJump(url, '视野 live（非官方座位视野工具站）', row.venue, null);
     } else {
       window.open(url, '_blank', 'noopener');
     }
