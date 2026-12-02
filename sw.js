@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v513';
+const CACHE_NAME = 'onerland-pwa-v514';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -77,7 +77,13 @@ function isImageRequest(request) {
 }
 
 // 图片：CacheFirst，首次入缓存后毫秒级直出，不再重复走网络
+// 跨域图片（Supabase Storage）不接管：<img> 缓存的是 opaque 响应，
+// 一旦被页面的 fetch(mode:'cors') 命中会直接抛 "Failed to fetch"；
+// 这些图靠自身 immutable 头缓存已足够。
 function handleImageRequest(request) {
+  try {
+    if (new URL(request.url).origin !== self.location.origin) return fetch(request);
+  } catch (e) { /* 继续走缓存逻辑 */ }
   return caches.open(IMAGE_CACHE_NAME).then(cache =>
     cache.match(request).then(cached => {
       if (cached) return cached;
