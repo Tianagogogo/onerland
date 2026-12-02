@@ -1009,7 +1009,11 @@ async function submitAdminQuickPostInner() {
   dateFields.endDate = (endIsoRaw && startIso && endIsoRaw > startIso) ? endIsoRaw : '';
   const mergedArtist = keepIfEmpty(artist, prevItem && prevItem.artist) || 'ONER';
   const mergedTitle = keepIfEmpty(titleOrPlat, prevItem && (prevItem.city || prevItem.title));
-  const mergedVenue = keepIfEmpty(venueOrBody, prevItem && prevItem.venue);
+  const venueFieldEl = document.getElementById('adm-body');
+  // 表单里场馆是可清空的：只要输入框存在，就以用户填的为准（空串即清空），避免旧场馆被强行保留
+  const mergedVenue = venueFieldEl
+    ? String(venueOrBody == null ? '' : venueOrBody).trim()
+    : keepIfEmpty(venueOrBody, prevItem && prevItem.venue);
   let mergedPoster = keepIfEmpty(posterUrl, prevItem && prevItem.posterUrl);
   let mergedSeat = keepIfEmpty(seatUrl, prevItem && prevItem.seatUrl);
   const mergedTransport = keepIfEmpty(transportText, prevItem && prevItem.transport);
@@ -1204,7 +1208,7 @@ function adminFormMissingField() {
   };
   if (!read('adm-title')) return { tab: 'base', msg: '请先填写演出标题（基础与海报标签）' };
   if (!read('adm-date')) return { tab: 'base', msg: '请先填写演出日期（基础与海报标签）' };
-  if (!read('adm-body')) return { tab: 'guide', msg: '请先填写场馆名称（参演与导览标签）' };
+  // 场馆允许留空：线上活动 / 非公开售票 / 场馆未公布都属正常情况，清空即代表不展示场馆
   return null;
 }
 
@@ -2154,9 +2158,12 @@ function adminBatchEditorBuildPatch(m) {
   const noteChanged = note !== m.original.note;
   const showFormat = typeof normalizeShowFormat === 'function' ? normalizeShowFormat(f.showFormat) : 'offline';
   const formatChanged = showFormat !== m.original.showFormat;
-  if (statusChanged || noteChanged || formatChanged) {
+  // 往期档案的场馆只存在于 meta，标题里没有；允许清空（写成空串即不展示场馆）
+  const archiveVenueChanged = m.kind === 'archive' && venue !== String(m.original.venue || '').trim();
+  if (statusChanged || noteChanged || formatChanged || archiveVenueChanged) {
     const meta = { ...m.meta, status, reschedule_note: note };
     if (formatChanged) meta.showFormat = showFormat;
+    if (archiveVenueChanged) meta.venue = venue;
     platform = `${m.prefix || 'META:'}${JSON.stringify(meta)}`;
   }
   const patch = {};
@@ -2198,7 +2205,7 @@ function adminBatchEditorRowHtml(m, idx) {
         <label class="min-w-0"><span class="block text-slate-500 mb-0.5">城市</span>
           <input data-field="city" value="${admEditEsc(f.city)}" ${isArchive ? 'disabled' : ''} oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-400" /></label>
         <label class="min-w-0"><span class="block text-slate-500 mb-0.5">场馆名称</span>
-          <input data-field="venue" value="${admEditEsc(f.venue)}" ${isArchive ? 'disabled' : ''} oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-400" /></label>
+          <input data-field="venue" value="${admEditEsc(f.venue)}" oninput="handleAdminBatchEditorInput(this)" placeholder="可留空（线上 / 场馆未公布）" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
         <label class="min-w-0 lg:col-span-2"><span class="block text-slate-500 mb-0.5">状态备注</span>
           <input data-field="note" value="${admEditEsc(f.note)}" placeholder="如：原定 2026-05-01，因故取消 / 后改期举办" oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
       </div>
