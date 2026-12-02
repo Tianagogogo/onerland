@@ -1043,17 +1043,36 @@ function buildCheckinQuickLinks(city) {
   return [
     {
       label: '大众点评 · 城市必吃榜',
+      icon: '🍽️',
       desc: `${c} 本地特色美食排行`,
       url: `https://www.dianping.com/search/keyword/0/0_${enc(`${c} 必吃榜`)}`,
       appUrl: `dianping://shoplist/search?keyword=${enc(`${c} 必吃榜`)}`
     },
     {
       label: '小红书 · 城市美食',
+      icon: '📕',
       desc: `${c} 探店与排队攻略`,
       url: `https://www.bing.com/search?q=${enc(`site:xiaohongshu.com ${c} 必吃`)}`,
       appUrl: `XHS_SEARCH|${enc(`${c} 必吃`)}`
     }
   ];
+}
+
+// 城市美食直达卡：横排紧凑卡片（图标 + 标题 + 一行说明 + 箭头），避免大片留白
+function checkinQuickCards(list) {
+  return (list || []).map(item => {
+    const inner = `
+        <span class="cq-ico">${travelEsc(item.icon || '🔗')}</span>
+        <span class="cq-text">
+          <span class="cq-title">${travelEsc(item.label)}</span>
+          <span class="cq-desc">${travelEsc(item.desc || '')}</span>
+        </span>
+        <span class="cq-arrow">↗</span>`;
+    if (item.appUrl) {
+      return `<button type="button" class="cq-card" onclick="openThirdPartyApp('${travelEsc(resolveAppScheme(item.appUrl))}', '${travelEsc(item.url)}')">${inner}</button>`;
+    }
+    return `<a class="cq-card" href="${travelEsc(item.url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
+  }).join('');
 }
 
 // ===== 🏨 酒店：15 城高频场馆周边正规连锁白名单（不含任何演出名称）=====
@@ -1858,7 +1877,7 @@ function renderCheckinHelper() {
   if (titleEl) titleEl.textContent = city ? `🍜 同款打卡 · ${city}` : '🍜 同款打卡';
 
   const quick = modal.querySelector('#checkin-quick-links');
-  if (quick) quick.innerHTML = travelLinkButtons(buildCheckinQuickLinks(city));
+  if (quick) quick.innerHTML = checkinQuickCards(buildCheckinQuickLinks(city));
 
   const box = document.getElementById('checkin-spots-box');
   if (box) box.dataset.city = city;
