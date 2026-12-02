@@ -1063,7 +1063,7 @@
     if (!box) {
       box = document.createElement('div');
       box.id = 'ticket-wallet-lightbox';
-      box.className = 'photo-album-lightbox hidden';
+      box.className = 'photo-album-lightbox tw-lightbox hidden';
       box.onclick = () => box.classList.add('hidden');
       document.body.appendChild(box);
     }

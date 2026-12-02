@@ -16478,7 +16478,7 @@ footer.site-footer {
   position: fixed;
   inset: 0;
   touch-action: pan-y;
-  z-index: 12000;
+  z-index: 12060;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -16599,7 +16599,7 @@ footer.site-footer {
 .ticket-wallet-modal {
   position: fixed;
   inset: 0;
-  z-index: 12060;
+  z-index: 100060;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -20277,3 +20277,6 @@ body.tool-mode .collection-custom-member-field {
   border-radius: 999px;
 }
 .wallet-pane-list { max-height: 52vh; }
+
+/* 票夹内的大图查看层，需高于票夹弹窗 */
+.photo-album-lightbox.tw-lightbox { z-index: 100070; }
