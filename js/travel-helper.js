@@ -210,6 +210,7 @@ const CHECKIN_PAGE_SIZE_LIMIT = 60;
 const CHECKIN_SPOTS_CACHE_PREFIX = 'checkin:spots:';
 const CHECKIN_BASE_FLAVORS = ['🔥 闭眼冲', '👍 值得打卡', '🌶️ 偏辣重口', '🍬 偏甜清爽', '😐 中规中矩'];
 const CHECKIN_FLAVOR_MARK_RE = /\s*\[\[fav:([^\]]*)\]\]\s*/;
+const CHECKIN_SRC_MARK_RE = /\s*\[\[src:([^\]]+)\]\]\s*/i;
 const CHECKIN_FLAVOR_LOCAL_KEY = 'onerland_checkin_flavor_votes_v1';
 const checkinFlavorCache = new Map();
 const checkinFlavorOptions = new Map();
@@ -580,12 +581,10 @@ async function submitCheckinSpot() {
   const flavors = checkinCategorySupportsFlavors(checkinState.category)
     ? checkinCleanFlavorTokens(flavorEl ? flavorEl.value : checkinState.flavorText)
     : [];
-  const notePayload = [note, flavors.length ? `[[fav:${flavors.join('|')}]]` : ''].filter(Boolean).join(' ');
+  const srcLink = (/^https?:\/\//i.test(link) ? link : '').replace(/\s+/g, '%20').replace(/\]/g, '%5D');
+  const notePayload = [note, flavors.length ? `[[fav:${flavors.join('|')}]]` : '', srcLink ? `[[src:${srcLink}]]` : ''].filter(Boolean).join(' ');
   let proof = checkinState.proofData;
-  if (!proof && isAdmin && link) {
-    if (!checkinProofIsLink(link)) return toastError('出处链接格式不正确，请填写有效网址');
-    proof = link;
-  }
+  if (link && !checkinProofIsLink(link)) return toastError('出处链接格式不正确，请填写有效网址');
   if (proof && !checkinProofIsImage(proof) && !checkinProofIsLink(proof)) return toastError('出处格式不正确');
   if (proof.length > 84 * 1024) return toastError('图片过大，请重新压缩后再提交');
   const deviceId = String(typeof getDeviceId === 'function' ? getDeviceId() : 'local-device');
@@ -733,7 +732,37 @@ function checkinFlavorsFromSpot(sp) {
 }
 
 function checkinNoteText(sp) {
-  return String((sp && sp.note) || '').replace(CHECKIN_FLAVOR_MARK_RE, ' ').trim();
+  return String((sp && sp.note) || '')
+    .replace(CHECKIN_FLAVOR_MARK_RE, ' ')
+    .replace(CHECKIN_SRC_MARK_RE, ' ')
+    .trim();
+}
+
+// 出处链接：视频 / 原帖 / 站内页面，存在 note 的 [[src:…]] 标记里
+function checkinSourceUrl(sp) {
+  const m = String((sp && sp.note) || '').match(CHECKIN_SRC_MARK_RE);
+  const url = m && m[1] ? String(m[1]).trim() : '';
+  return /^https?:\/\//i.test(url) ? url : '';
+}
+
+function checkinSourceIsInternal(url) {
+  try {
+    const u = new URL(url);
+    return u.origin === location.origin;
+  } catch (e) { return false; }
+}
+
+function checkinSourceLabel(url) {
+  if (checkinSourceIsInternal(url)) return '🎫 站内查看';
+  if (/(bilibili\.com|b23\.tv|youtu\.be|youtube\.com|douyin\.com|kuaishou\.com|weibo\.(com|cn)|xiaohongshu\.com|xhslink\.com)/i.test(url)) return '▶️ 看原视频';
+  return '🔗 看原帖';
+}
+
+function checkinSourceBtnHtml(sp) {
+  const url = checkinSourceUrl(sp);
+  if (!url) return '';
+  const internal = checkinSourceIsInternal(url);
+  return `<a class="checkin-mini-btn checkin-src-btn" href="${travelEsc(url)}" ${internal ? '' : 'target="_blank" rel="noopener noreferrer"'} onclick="event.stopPropagation()">${checkinSourceLabel(url)}</a>`;
 }
 
 function checkinFlavorLocalMap() {
@@ -905,7 +934,8 @@ function checkinRowsHtml(list, adminSide, city) {
     const actionButtons = [
       cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openThirdPartyApp('dianping://shoplist/search?keyword=${encodeURIComponent(shopKeyword)}', '${dianpingUrl}')">⭐ 大众点评评价 ↗</button>` : '',
       cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : '',
-      hasProof ? `<button type="button" class="checkin-mini-btn checkin-proof-action" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : ''
+      hasProof ? `<button type="button" class="checkin-mini-btn checkin-proof-action" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : '',
+      checkinSourceBtnHtml(sp)
     ].filter(Boolean).join('');
     return `
       <div class="checkin-row is-approved">
@@ -913,6 +943,7 @@ function checkinRowsHtml(list, adminSide, city) {
           <div class="checkin-name">${checkinCategoryIcon(sp.category)} ${travelEsc(cleanShopName || '未命名打卡点')}</div>
           <div class="checkin-head-acts">
             ${hasProof ? `<button type="button" class="checkin-mini-btn checkin-head-proof" onclick="event.stopPropagation(); openCheckinProof('${travelEsc(sp.id)}')">👀 出处</button>` : ''}
+            ${checkinSourceUrl(sp) ? `<a class="checkin-mini-btn checkin-src-btn" href="${travelEsc(checkinSourceUrl(sp))}" ${checkinSourceIsInternal(checkinSourceUrl(sp)) ? '' : 'target="_blank" rel="noopener noreferrer"'} onclick="event.stopPropagation()">${checkinSourceLabel(checkinSourceUrl(sp))}</a>` : ''}
             ${adminSide ? `<button type="button" class="checkin-mini-btn is-danger checkin-head-delete" onclick="${adminSide === 'pending' ? 'adminRejectCheckin' : 'deleteApprovedCheckin'}('${travelEsc(sp.id)}')">🗑️ ${adminSide === 'pending' ? '驳回删除' : '删除'}</button>` : ''}
           </div>
         </div>
@@ -960,7 +991,7 @@ function buildCheckinFormHtml(isAdmin, city) {
         ${checkinState.proofKb ? `<span class="checkin-proof-tip">✅ 已自动压缩至 ${checkinState.proofKb} KB <button type="button" class="checkin-link-btn" onclick="clearCheckinProof()">移除</button></span>` : ''}
         ${proof && checkinProofIsImage(proof) ? `<img src="${proof}" alt="同款截图预览" class="checkin-proof-thumb" onclick="openCheckinProofPreview()" />` : ''}
       </div>
-      ${isAdmin ? `<input id="ci-link" class="checkin-input" type="url" maxlength="300" placeholder="或填写外部视频出处链接（选填，https:// 开头）" onblur="normalizeMediaUrlInput(this)" />` : ''}
+      <input id="ci-link" class="checkin-input" type="url" maxlength="300" placeholder="出处视频 / 原帖 / 站内链接（选填，https:// 开头）" onblur="normalizeMediaUrlInput(this)" />
       <div class="checkin-form-actions">
         <button type="button" id="ci-submit-btn" class="checkin-submit" onclick="submitCheckinSpot()">${isAdmin ? '➕ 免审发布' : '📮 提交审核'}</button>
       </div>
@@ -1026,6 +1057,7 @@ function renderCheckinSection() {
                 </div>
                 <div class="checkin-side">
                   ${sp.proof_data ? `<button type="button" class="checkin-mini-btn" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看</button>` : ''}
+                  ${checkinSourceBtnHtml(sp)}
                   <button type="button" class="checkin-mini-btn is-ok" onclick="adminReviewCheckin('${travelEsc(sp.id)}')">✅ 通过并公开</button>
                   <button type="button" class="checkin-mini-btn is-danger" onclick="adminRejectCheckin('${travelEsc(sp.id)}')">🗑️ 驳回删除</button>
                 </div>

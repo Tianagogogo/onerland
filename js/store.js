@@ -5835,3 +5835,76 @@ window.switchPosterLightboxVersion = switchPosterLightboxVersion;
 window.closePosterLightbox = closePosterLightbox;
 window.onPosterLightboxLoaded = onPosterLightboxLoaded;
 window.onPosterLightboxError = onPosterLightboxError;
+
+// ===== 横版海报自适应：横图抽成全卡宽幅条（完整不裁切），竖图保持原 3:4 缩略 =====
+function unwidePromotePoster(box) {
+  if (!box || box.dataset.widePromoted !== '1') return;
+  const banner = box.parentElement && box.parentElement.querySelector('.wide-poster-banner');
+  const img = banner && banner.querySelector('img');
+  if (img) {
+    img.removeAttribute('style');
+    box.appendChild(img);
+  }
+  if (banner && banner.parentElement) banner.parentElement.removeChild(banner);
+  box.style.display = '';
+  delete box.dataset.widePromoted;
+  delete box.dataset.widePromotedSrc;
+}
+
+function promoteWidePoster(box, img) {
+  const card = box.closest('.show-card');
+  if (!card || box.dataset.widePromoted === '1') return;
+  box.dataset.widePromoted = '1';
+  box.dataset.widePromotedSrc = img.getAttribute('src') || '';
+  const banner = document.createElement('div');
+  banner.className = 'wide-poster-banner';
+  banner.style.cssText = 'display:block;width:100%;margin:0 0 10px;border-radius:12px;overflow:hidden;border:1px solid #cbd5e1;background:linear-gradient(145deg,#f8fafc,#e7ecf3 46%,#cdd6e2);';
+  img.style.cssText = 'display:block;width:auto;max-width:100%;height:auto;max-height:230px;margin:0 auto;object-fit:contain;object-position:center;cursor:zoom-in;';
+  banner.appendChild(img);
+  card.insertBefore(banner, card.firstChild);
+  box.style.display = 'none';
+}
+
+function markWidePoster(img) {
+  if (!img || img.tagName !== 'IMG') return;
+  const box = img.closest('.poster-square-box');
+  if (!box) return;
+  if (!img.naturalWidth || !img.naturalHeight) return;
+  const wide = (img.naturalWidth / img.naturalHeight) >= 1.15;
+  if (wide) {
+    if (box.dataset.widePromoted !== '1') promoteWidePoster(box, img);
+  } else if (box.dataset.widePromoted === '1') {
+    unwidePromotePoster(box);
+  }
+}
+
+function markWidePosters(root) {
+  const scope = (root && root.querySelectorAll) ? root : document;
+  const imgs = scope.querySelectorAll('.poster-square-box img');
+  for (let i = 0; i < imgs.length; i += 1) markWidePoster(imgs[i]);
+}
+window.markWidePoster = markWidePoster;
+window.markWidePosters = markWidePosters;
+
+window.addEventListener('load', (e) => {
+  const t = e.target;
+  if (t && t.tagName === 'IMG') markWidePoster(t);
+}, true);
+
+let widePosterSweepTimer = 0;
+function scheduleWidePosterSweep() {
+  if (widePosterSweepTimer) return;
+  widePosterSweepTimer = setTimeout(() => {
+    widePosterSweepTimer = 0;
+    try { markWidePosters(document); } catch (e) { /* ignore */ }
+  }, 150);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', scheduleWidePosterSweep, { once: true });
+} else {
+  scheduleWidePosterSweep();
+}
+try {
+  const wideObserver = new MutationObserver(scheduleWidePosterSweep);
+  wideObserver.observe(document.documentElement, { childList: true, subtree: true });
+} catch (e) { /* ignore */ }

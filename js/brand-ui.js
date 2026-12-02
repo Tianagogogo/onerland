@@ -846,6 +846,22 @@ function brandCheckLinksManually() {
   brandRunLinkCheck({ manual: true });
 }
 
+// 渲染后补齐已缓存的图片朝向（lazy 图若已加载则不用等 onload）
+function brandSweepPosterOrient() {
+  document.querySelectorAll('.brand-card-poster img').forEach(img => {
+    if (img.complete && img.naturalWidth) brandPosterOrient(img);
+  });
+}
+
+// 横版商务图：整卡宽幅展示并保留完整画面（不裁切），竖版仍走左侧小图
+function brandPosterOrient(img) {
+  if (!img || !img.naturalWidth || !img.naturalHeight) return;
+  const card = img.closest('.brand-card');
+  if (!card) return;
+  const ratio = img.naturalWidth / img.naturalHeight;
+  card.classList.toggle('is-wide-poster', ratio >= 1.12);
+}
+
 function brandCardHtml(item) {
   const admin = brandIsAdmin();
   const idAttr = brandEsc(item.id);
@@ -858,7 +874,7 @@ function brandCardHtml(item) {
   return `
     <article class="brand-card ${item.isActive ? 'is-active' : 'is-ended'} ${poster ? 'has-poster' : ''} ${brandState.batchMode ? 'is-batch' : ''} ${selected ? 'is-selected' : ''}" data-brand-card="${idAttr}" ${brandState.batchMode ? `onclick="toggleBrandBatchSelect(event, '${idAttr}')"` : ''}>
       ${brandState.batchMode ? `<button type="button" class="brand-batch-check ${selected ? 'is-on' : ''}" aria-pressed="${selected}" onclick="event.stopPropagation(); toggleBrandBatchSelect(null, '${idAttr}')">${selected ? '✓' : ''}</button>` : ''}
-      ${poster ? `<button type="button" class="brand-card-poster" onclick="event.stopPropagation(); openBrandGallery('${idAttr}')" title="点击查看商务图${images.length > 1 ? `（共 ${images.length} 张）` : '大图'}"><img src="${brandEsc(poster)}" alt="${brandEsc(item.brand)} · 商务图" loading="lazy" referrerpolicy="no-referrer" />${images.length > 1 ? `<span class="brand-card-poster-count">🖼 ${images.length}</span>` : ''}</button>` : ''}
+      ${poster ? `<button type="button" class="brand-card-poster" onclick="event.stopPropagation(); openBrandGallery('${idAttr}')" title="点击查看商务图${images.length > 1 ? `（共 ${images.length} 张）` : '大图'}"><span class="brand-card-poster-bg" style="background-image:url('${brandEsc(poster)}')"></span><img src="${brandEsc(poster)}" alt="${brandEsc(item.brand)} · 商务图" loading="lazy" referrerpolicy="no-referrer" onload="brandPosterOrient(this)" />${images.length > 1 ? `<span class="brand-card-poster-count">🖼 ${images.length}</span>` : ''}</button>` : ''}
       <div class="brand-card-content">
       <div class="brand-card-head">
         <div class="brand-identity">
@@ -1066,6 +1082,7 @@ function renderBrandPage() {
     </div>` : ''}
   `;
   renderBrandFilters();
+  requestAnimationFrame(() => brandSweepPosterOrient());
 }
 
 function setBrandStatusFilter(key) {
