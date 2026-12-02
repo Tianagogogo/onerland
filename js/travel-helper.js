@@ -1306,8 +1306,9 @@ function resolveAppScheme(scheme) {
   if (raw === 'HIGHTECH') return isIOS ? 'iosamap://' : 'androidamap://';
   if (raw.startsWith('XHS_SEARCH|')) {
     const kw = raw.split('|')[1] || '';
-    // iOS 是 xhsdiscover，Android 是 xhsdiscovery，前缀不一样
-    return `${isIOS ? 'xhsdiscover' : 'xhsdiscovery'}://search/result?keyword=${kw}`;
+    // iOS 直接给 scheme；安卓用 intent 指定包名，比裸 scheme 成功率高很多
+    if (isIOS) return `xhsdiscover://search/result?keyword=${kw}`;
+    return `intent://search/result?keyword=${kw}#Intent;scheme=xhsdiscover;package=com.xingin.xhs;end`;
   }
   return raw;
 }

@@ -647,7 +647,9 @@ function confirmExternalToolJump() {
       const m = url.match(/[?&]keyword=([^&]+)/);
       if (m) {
         const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
-        const scheme = `${isIOS ? 'xhsdiscover' : 'xhsdiscovery'}://search/result?keyword=${m[1]}`;
+        const scheme = isIOS
+          ? `xhsdiscover://search/result?keyword=${m[1]}`
+          : `intent://search/result?keyword=${m[1]}#Intent;scheme=xhsdiscover;package=com.xingin.xhs;end`;
         openThirdPartyApp(scheme, `https://www.bing.com/search?q=${encodeURIComponent(`site:xiaohongshu.com ${decodeURIComponent(m[1])}`)}`);
         return;
       }
