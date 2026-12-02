@@ -20059,11 +20059,22 @@ body.tool-mode .collection-custom-member-field {
   #travel-origin-hub-field.hidden { display: none !important; }
 }
 
-/* 查看出处：桌面端与手机端统一留在操作行，不再按屏宽隐藏 */
+/* 查看出处：桌面留在操作行；手机收进标题行（地点名右侧），两处只出现一个 */
 .checkin-proof-action { display: inline-flex; }
 .checkin-head-proof { display: none !important; }
+.checkin-head-proof,
+.checkin-head-edit,
+.checkin-head-delete {
+  min-height: 25px;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.checkin-head-acts { gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 768px) {
-  .checkin-proof-action { display: inline-flex !important; }
+  .checkin-head-proof { display: inline-flex !important; }
+  .checkin-proof-action { display: none !important; }
+  .checkin-head-acts { max-width: 62%; }
 }
 
 /* ===== 城市美食直达卡：横排紧凑卡片，两列铺满不留大片空白 ===== */
@@ -20572,4 +20583,27 @@ body.tool-mode .collection-custom-member-field {
   .checkin-proof-viewer { padding: 12px; }
   .checkin-proof-figure img { max-height: 68vh; }
   .checkin-proof-close { top: 4px; right: 4px; }
+}
+
+/* 同款打卡：编辑态提示与取消按钮 */
+.checkin-form-edit-hint {
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  color: #1d4ed8;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.checkin-cancel-btn {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 38px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(255, 255, 255, 0.7);
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
 }

@@ -232,7 +232,11 @@ const checkinState = {
   memberFilter: 'ONER全员',
   adminKeyStale: false,
   pendingLoading: false,
-  pendingError: ''
+  pendingError: '',
+  editId: '',
+  draftName: '',
+  draftNote: '',
+  draftLink: ''
 };
 
 function checkinIsAdmin() {
@@ -409,6 +413,10 @@ function toggleCheckinForm() {
     checkinState.proofData = '';
     checkinState.proofKb = 0;
     checkinState.flavorText = '';
+    checkinState.editId = '';
+    checkinState.draftName = '';
+    checkinState.draftNote = '';
+    checkinState.draftLink = '';
   }
   renderCheckinSection();
 }
@@ -590,8 +598,21 @@ async function submitCheckinSpot() {
   const deviceId = String(typeof getDeviceId === 'function' ? getDeviceId() : 'local-device');
   const btn = document.getElementById('ci-submit-btn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ 提交中…'; }
+  const editingId = String(checkinState.editId || '');
   try {
-    if (isAdmin) {
+    if (editingId) {
+      await checkinAdminRpc('admin_update_checkin_spot', {
+        p_id: editingId,
+        p_city: city,
+        p_members: checkinState.members,
+        p_category: checkinState.category,
+        p_spot_name: name,
+        p_note: notePayload,
+        p_proof_data: proof,
+        p_admin_key: ''
+      });
+      showToast('✅ 已保存修改');
+    } else if (isAdmin) {
       await checkinAdminRpc('admin_create_checkin_spot', {
         p_city: city,
         p_members: checkinState.members,
@@ -620,7 +641,12 @@ async function submitCheckinSpot() {
     checkinState.members = ['ONER全员'];
     checkinState.category = CHECKIN_CATEGORIES[0];
     checkinState.flavorText = '';
+    checkinState.editId = '';
+    checkinState.draftName = '';
+    checkinState.draftNote = '';
+    checkinState.draftLink = '';
     await loadCheckinSpots(city, true);
+    if (checkinIsAdmin()) await loadCheckinPending(true);
   } catch (e) {
     const msg = String(e && e.message || '');
     try {
@@ -634,7 +660,7 @@ async function submitCheckinSpot() {
     else if (e && /note_too_long/.test(String(e.detail || '') + msg)) toastError('备注加出处链接后超出上限，请把备注精简到 20 字内再提交');
     else if (e && e.detail) toastError(`提交失败：${e.detail}（${e.status || 'RPC'}）`);
     else toastError(msg.indexOf('rpc-failed') >= 0 ? '提交失败：后台接口未就绪或已达投稿上限' : `提交失败：${msg}`);
-    if (btn) { btn.disabled = false; btn.textContent = isAdmin ? '➕ 免审发布' : '📮 提交审核'; }
+    if (btn) { btn.disabled = false; btn.textContent = editingId ? '💾 保存修改' : (isAdmin ? '➕ 免审发布' : '📮 提交审核'); }
   }
 }
 
@@ -1012,7 +1038,8 @@ function checkinRowsHtml(list, adminSide, city) {
         <div class="checkin-card-head">
           <div class="checkin-name">${checkinCategoryIcon(sp.category)} ${travelEsc(cleanShopName || '未命名打卡点')}</div>
           <div class="checkin-head-acts">
-
+            ${(hasProof || checkinSourceUrl(sp)) ? `<button type="button" class="checkin-mini-btn checkin-head-proof" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 出处</button>` : ''}
+            ${adminSide === 'approved' ? `<button type="button" class="checkin-mini-btn checkin-head-edit" onclick="openCheckinEdit('${travelEsc(sp.id)}')">✏️ 编辑</button>` : ''}
             ${adminSide ? `<button type="button" class="checkin-mini-btn is-danger checkin-head-delete" onclick="${adminSide === 'pending' ? 'adminRejectCheckin' : 'deleteApprovedCheckin'}('${travelEsc(sp.id)}')">🗑️ ${adminSide === 'pending' ? '驳回删除' : '删除'}</button>` : ''}
           </div>
         </div>
@@ -1027,6 +1054,46 @@ function checkinRowsHtml(list, adminSide, city) {
   }).join('');
 }
 
+function openCheckinEdit(spotId) {
+  if (!checkinIsAdmin()) return toastError('请先解锁管理员口令后再编辑');
+  const sp = checkinState.spots.concat(checkinState.pending).find(x => String(x.id) === String(spotId));
+  if (!sp) return toastError('未找到这条打卡点，请刷新后重试');
+  checkinState.editId = String(sp.id);
+  checkinState.members = Array.isArray(sp.members) && sp.members.length ? sp.members.slice() : ['ONER全员'];
+  checkinState.category = CHECKIN_CATEGORIES.includes(sp.category) ? sp.category : CHECKIN_CATEGORIES[0];
+  const proof = String(sp.proof_data || '');
+  checkinState.proofData = checkinProofIsImage(proof) ? proof : '';
+  checkinState.proofKb = 0;
+  checkinState.flavorText = (checkinFlavorsFromSpot(sp) || []).join(', ');
+  checkinState.draftName = (typeof cleanCheckinShopName === 'function' ? cleanCheckinShopName(sp) : '') || String(sp.spot_name || '');
+  checkinState.draftNote = checkinNoteText(sp) || '';
+  checkinState.draftLink = checkinSourceUrl(sp) || (checkinProofIsLink(proof) ? proof : '');
+  checkinState.formOpen = true;
+  renderCheckinSection();
+  setTimeout(() => {
+    const el = document.getElementById('ci-name');
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.focus({ preventScroll: true });
+  }, 90);
+}
+window.openCheckinEdit = openCheckinEdit;
+
+function cancelCheckinEdit() {
+  checkinState.editId = '';
+  checkinState.draftName = '';
+  checkinState.draftNote = '';
+  checkinState.draftLink = '';
+  checkinState.formOpen = false;
+  checkinState.members = ['ONER全员'];
+  checkinState.category = CHECKIN_CATEGORIES[0];
+  checkinState.proofData = '';
+  checkinState.proofKb = 0;
+  checkinState.flavorText = '';
+  renderCheckinSection();
+}
+window.cancelCheckinEdit = cancelCheckinEdit;
+
 function buildCheckinFormHtml(isAdmin, city) {
   if (!checkinState.formOpen) return '';
   const proof = checkinState.proofData;
@@ -1038,9 +1105,10 @@ function buildCheckinFormHtml(isAdmin, city) {
   ).join('');
   return `
     <div class="checkin-form">
+      ${checkinState.editId ? `<div class="checkin-form-edit-hint">✏️ 正在编辑已有打卡点，保存后立即更新（不会新增一条）</div>` : ''}
       <div class="checkin-form-row">
         <input id="ci-city" class="checkin-input" type="text" maxlength="12" value="${travelEsc(city)}" placeholder="所属城市" />
-        <input id="ci-name" class="checkin-input" type="text" maxlength="30" placeholder="餐厅 / 地标名称（必填，30 字内）" />
+        <input id="ci-name" class="checkin-input" type="text" maxlength="30" value="${travelEsc(checkinState.draftName)}" placeholder="餐厅 / 地标名称（必填，30 字内）" />
       </div>
       <div class="checkin-form-block">
         <div class="checkin-form-label">关联成员（可多选）</div>
@@ -1050,7 +1118,7 @@ function buildCheckinFormHtml(isAdmin, city) {
         <div class="checkin-form-label">分类</div>
         <div class="checkin-chip-row">${cats}</div>
       </div>
-      <input id="ci-note" class="checkin-input" type="text" maxlength="60" placeholder="备注说明（选填，60 字内，如：必点菜 / 拍照机位）" />
+      <input id="ci-note" class="checkin-input" type="text" maxlength="60" value="${travelEsc(checkinState.draftNote)}" placeholder="备注说明（选填，60 字内，如：必点菜 / 拍照机位）" />
       ${checkinCategorySupportsFlavors(checkinState.category) ? `<input id="ci-flavors" class="checkin-input" type="text" maxlength="60" value="${travelEsc(checkinState.flavorText)}" oninput="updateCheckinFlavorDraft(this.value)" placeholder="推荐口味/单品投票项（选填，用逗号分隔，如：牛油微辣, 现炸酥肉）" />` : ''}
       <div class="checkin-proof-box">
         <label class="checkin-upload-btn">
@@ -1060,9 +1128,10 @@ function buildCheckinFormHtml(isAdmin, city) {
         ${checkinState.proofKb ? `<span class="checkin-proof-tip">✅ 已自动压缩至 ${checkinState.proofKb} KB <button type="button" class="checkin-link-btn" onclick="clearCheckinProof()">移除</button></span>` : ''}
         ${proof && checkinProofIsImage(proof) ? `<img src="${proof}" alt="同款截图预览" class="checkin-proof-thumb" onclick="openCheckinProofPreview()" />` : ''}
       </div>
-      <input id="ci-link" class="checkin-input" type="url" maxlength="300" placeholder="出处视频 / 原帖 / 站内链接（选填，https:// 开头）" onblur="normalizeMediaUrlInput(this)" />
+      <input id="ci-link" class="checkin-input" type="url" maxlength="300" value="${travelEsc(checkinState.draftLink)}" placeholder="出处视频 / 原帖 / 站内链接（选填，https:// 开头）" onblur="normalizeMediaUrlInput(this)" />
       <div class="checkin-form-actions">
-        <button type="button" id="ci-submit-btn" class="checkin-submit" onclick="submitCheckinSpot()">${isAdmin ? '➕ 免审发布' : '📮 提交审核'}</button>
+        <button type="button" id="ci-submit-btn" class="checkin-submit" onclick="submitCheckinSpot()">${checkinState.editId ? '💾 保存修改' : (isAdmin ? '➕ 免审发布' : '📮 提交审核')}</button>
+        ${checkinState.editId ? `<button type="button" class="checkin-cancel-btn" onclick="cancelCheckinEdit()">取消编辑</button>` : ''}
       </div>
     </div>`;
 }
@@ -1127,6 +1196,7 @@ function renderCheckinSection() {
                 <div class="checkin-side">
                   ${sp.proof_data ? `<button type="button" class="checkin-mini-btn" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看</button>` : ''}
                   ${checkinSourceBtnHtml(sp)}
+                  <button type="button" class="checkin-mini-btn" onclick="openCheckinEdit('${travelEsc(sp.id)}')">✏️ 编辑</button>
                   <button type="button" class="checkin-mini-btn is-ok" onclick="adminReviewCheckin('${travelEsc(sp.id)}')">✅ 通过并公开</button>
                   <button type="button" class="checkin-mini-btn is-danger" onclick="adminRejectCheckin('${travelEsc(sp.id)}')">🗑️ 驳回删除</button>
                 </div>
