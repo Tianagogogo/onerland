@@ -1743,12 +1743,14 @@ function refreshTicketShowOptions() {
   (AppState.cloudTickets || []).forEach(t => add({
     name: t.city,
     date: t.show_date,
+    endDate: t.endDate || t.end_date || '',
     venue: t.venue || '',
     canceled: typeof isTourCancelled === 'function' && isTourCancelled(t)
   }));
   (AppState.cloudArchives || []).forEach(a => add({
     name: a.title,
     date: a.showDate,
+    endDate: a.endDate || a.end_date || '',
     venue: a.venue || '',
     canceled: typeof isTourCancelled === 'function' && isTourCancelled(a)
   }));
@@ -1759,13 +1761,19 @@ function refreshTicketShowOptions() {
     canceled: typeof isFootprintCanceled === 'function' && isFootprintCanceled(f)
   }));
 
+  // 连开 / 多日活动展开成可选单日：2026-08-29 ~ 08-30 这类八周年两天都能选
+  const expanded = [];
+  records.forEach(rec => {
+    const days = typeof buildShowDateSpan === 'function' ? buildShowDateSpan(rec.date, rec.endDate) : [rec.date];
+    (days.length ? days : [rec.date]).forEach(day => expanded.push(Object.assign({}, rec, { date: day })));
+  });
   // 已取消场次排到末尾并显式标注，避免误录票根，同时保留历史选择入口。
-  records.sort((a, b) => Number(a.canceled) - Number(b.canceled));
+  expanded.sort((a, b) => Number(a.canceled) - Number(b.canceled));
   const current = sel.value;
-  ticketShowRecords = records;
+  ticketShowRecords = expanded;
   sel.innerHTML = `<option value="">选择场次自动带入</option>` +
-    records.map((rec, i) => `<option value="${i}">${rec.canceled ? '[已取消] ' : ''}${escapeTicketHtml(rec.name)}${rec.date ? ` · ${rec.date}` : ''}</option>`).join('');
-  sel.value = current && records[Number(current)] ? current : '';
+    expanded.map((rec, i) => `<option value="${i}">${rec.canceled ? '[已取消] ' : ''}${escapeTicketHtml(rec.name)}${rec.date ? ` · ${rec.date}` : ''}${rec.venue ? ` · ${escapeTicketHtml(rec.venue)}` : ''}</option>`).join('');
+  sel.value = current && expanded[Number(current)] ? current : '';
 }
 
 function applyTicketShowPick(value) {

@@ -5100,6 +5100,25 @@ function buildShowKey(venueName, showTitle) {
   return `${normalizeVenueKey(venueName) || '未命名场馆'}::${String(showTitle || '').trim()}`;
 }
 
+// 连开 / 多日活动：把起止日期展开成可选单日（最多 10 天），让票夹能选到第二天、第三天
+function buildShowDateSpan(start, end, maxDays = 10) {
+  const s = String(start || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return [];
+  const e = String(end || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e) || e <= s) return [s];
+  const out = [];
+  const cursor = new Date(`${s}T12:00:00`);
+  const last = new Date(`${e}T12:00:00`);
+  while (cursor <= last && out.length < maxDays) {
+    const y = cursor.getFullYear();
+    const m = String(cursor.getMonth() + 1).padStart(2, '0');
+    const d = String(cursor.getDate()).padStart(2, '0');
+    out.push(`${y}-${m}-${d}`);
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return out;
+}
+
 function findFootprintIndex({ showKey, title, date, venue } = {}) {
   const list = Array.isArray(AppState.footprints) ? AppState.footprints : [];
   const safeKey = String(showKey || '');

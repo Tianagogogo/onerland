@@ -137,7 +137,13 @@
       if (seen.has(key)) return;
       seen.add(key);
       const endDate = String(row.endDate || row.end_date || '').slice(0, 10) || date;
-      out.push({ key, title, date, endDate, venue: String(row.venue || ''), id: row.cloudId != null ? String(row.cloudId) : key });
+      const dates = typeof buildShowDateSpan === 'function' ? buildShowDateSpan(date, endDate) : [date];
+      (dates.length ? dates : [date]).forEach(day => {
+        const dayKey = `${day}|${title}`;
+        if (seen.has(dayKey)) return;
+        seen.add(dayKey);
+        out.push({ key: dayKey, title, date: day, endDate, venue: String(row.venue || ''), id: row.cloudId != null ? String(row.cloudId) : dayKey });
+      });
     });
     return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
