@@ -210,20 +210,9 @@
         </div>
         <p class="tw-pane-tip">选好场次或传订单截图自动识别，填完即可实时预览，保存图片或存入票夹；所有内容仅存本机，不上传服务器。</p>
         <div id="tw-generator-slot" class="tw-generator-slot"></div>
-        <div id="tw-save-bar" class="tw-save-bar">
+        <div id="tw-save-bar" class="tw-save-bar tw-export-bar">
+          <span class="tw-export-label">🖼️ 只想存图？下载上面的票根长图到手机/电脑</span>
           <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" id="ticket-save-btn" onclick="downloadSouvenirTicket()" title="下载当前票根长图 PNG">⬇️ 下载票根长图</button>
-          <label class="tw-sync-check" title="存入时自动把这场写入足迹档案，并刷新足迹地图（已点亮则跳过）">
-            <input type="checkbox" id="tw-sync-footprint" checked />
-            <span>同步点亮足迹</span>
-          </label>
-          <label class="tw-sync-check" title="存入时把票面价格记入本机账本；未填票价则自动跳过">
-            <input type="checkbox" id="tw-sync-ledger" checked />
-            <span>同步记入账本</span>
-          </label>
-        </div>
-        <div class="tw-form-action-stack tw-form-action-bottom">
-          <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold tw-save-wallet-btn" id="tw-save-btn" onclick="saveTicketWalletRecord()">📥 存入我的票夹</button>
-          <button type="button" class="tour-action-btn tour-action-btn--mini tw-reset-btn" onclick="resetTicketWalletForm()">清空</button>
         </div>
       </div>
       <div id="tw-pane-browse">
@@ -879,6 +868,7 @@
     if (!body || !slot) return;
     body.hidden = false;
     body.removeAttribute('hidden');
+    body.classList.add('tw-in-wallet');
     slot.appendChild(body);
     // 移除足迹页上重复的旧入口卡片
     const head = document.getElementById('ticket-generator-head');

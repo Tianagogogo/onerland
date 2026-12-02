@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261202_29" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261202_32" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_1952" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
@@ -319,6 +319,20 @@
               <button type="button" class="ticket-sticker-chip" style="--sticker:#32B5E1;--sticker-soft:rgba(50,181,225,0.12)" data-sticker="💫 双向奔赴" onclick="toggleTicketSticker(this)" aria-pressed="false">💫 双向奔赴</button>
               <button type="button" class="ticket-sticker-chip" style="--sticker:#10B981;--sticker-soft:rgba(16,185,129,0.11)" data-sticker="🎫 圆满解锁" onclick="toggleTicketSticker(this)" aria-pressed="false">🎫 圆满解锁</button>
             </div>
+          </div>
+        </div>
+        <div class="tw-primary-action-row">
+          <button type="button" class="tw-primary-save-btn tw-save-wallet-btn" id="tw-save-btn" onclick="saveTicketWalletRecord()">📥 存入我的票夹</button>
+          <button type="button" class="tw-primary-reset-btn" onclick="resetTicketWalletForm()">清空</button>
+          <div class="tw-save-sync-row">
+            <label class="tw-sync-check" title="存入时自动把这场写入足迹档案，并刷新足迹地图（已点亮则跳过）">
+              <input type="checkbox" id="tw-sync-footprint" checked />
+              <span>同步点亮足迹</span>
+            </label>
+            <label class="tw-sync-check" title="存入时把票面价格记入本机账本；未填票价则自动跳过">
+              <input type="checkbox" id="tw-sync-ledger" checked />
+              <span>同步记入账本</span>
+            </label>
           </div>
         </div>
         <div class="w-full overflow-x-auto flex justify-center bg-slate-100/80 p-3 rounded-xl border border-slate-200">
@@ -1308,7 +1322,7 @@
   <script src="./js/china-map-data.js?v=20261201_1952"></script>
   <script src="./js/footprint-ui.js?v=20261202_30"></script>
   <script src="./js/photo-album.js?v=20261201_1952"></script>
-  <script src="./js/ticket-wallet.js?v=20261202_30"></script>
+  <script src="./js/ticket-wallet.js?v=20261202_32"></script>
   <script src="./js/admin-ui.js?v=20261202_30"></script>
   <script src="./js/auth-ui.js?v=20261202_5"></script>
   <script src="./js/travel-helper.js?v=20261202_25"></script>
