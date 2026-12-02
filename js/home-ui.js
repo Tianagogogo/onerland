@@ -963,7 +963,7 @@ function renderUpcomingMiniTimeline() {
             : (item === pinned)
               ? `<span class="timeline-next-badge tl-state-chip">⚡ 下一场</span>`
               : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : '待开演'}</span>`;
-    const showtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}`, title: safeTitle });
+    const showtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}`, title: safeTitle, showId: item.cloudId || item.id });
     const showtimeRowHtml = showtimePillHtml ? `<div class="showtime-meta-row">${showtimePillHtml}</div>` : '';
     const homePriceText = String(item.prices || '').trim();
     const homePriceHtml = homePriceText ? `<p class="home-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${escapeContributorText(homePriceText)}" title="${escapeContributorText(homePriceText)}">💰 ${homePriceText}</p>` : '';

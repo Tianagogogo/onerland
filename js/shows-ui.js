@@ -2997,7 +2997,7 @@ function renderTourCards() {
     const isUpcomingShow = typeof isShowUpcomingOrToday === 'function' ? isShowUpcomingOrToday(item.show_date) : false;
     const planKey = planShowKeyOf(item.cloudId, cleanVenue || safeCity, safeCity, item.show_date);
     const plannedShow = isUpcomingShow && isShowPlanned(planKey);
-    const ticketShowtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `ticket-showtime-${idx}`, title: safeCity });
+    const ticketShowtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `ticket-showtime-${idx}`, title: safeCity, showId: item.cloudId || item.id });
     const ticketPlanPillHtml = (isUpcomingShow && !isCanceled)
       ? `<button type="button" class="plan-chip tour-top-badge ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); togglePlannedShowFromCard(this, '${planKey.replace(/['"<>]/g, '')}')">${plannedShow ? '✓ 想去' : '+ 想去'}</button>`
       : '';
@@ -3732,7 +3732,7 @@ function renderArchiveTimelineBody(box) {
         })()
       : '';
     const footprintChipHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${item.showDate}', '${item.venue}', '${item.artist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
-    const archiveShowtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `archive-showtime-${idx}`, title: safeTitle });
+    const archiveShowtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `archive-showtime-${idx}`, title: safeTitle, showId: item.cloudId || item.id });
     // 音乐节的日期行不重复展示默认开演钟点；下方专属时间表仍独立保留。
     const archiveClockTime = isFest ? '' : String(item.showTime || '').trim();
     const archiveCanEdit = canEditContent();

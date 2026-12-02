@@ -1,4 +1,5 @@
 let adminScheduleImgs = [];
+let adminScheduleImgsLoaded = false;
 
 // ================= 🛠️ 独立管理台分板块 Tab =================
 const ADMIN_CONSOLE_TAB_KEY = 'onerland_admin_console_tab_v1';
@@ -654,7 +655,20 @@ function startEditShow(kind, cloudId, fallback) {
   }
 
   adminScheduleImgs = Array.isArray(item.scheduleImgs) ? [...item.scheduleImgs] : [];
+  adminScheduleImgsLoaded = adminScheduleImgs.length > 0;
   renderAdminScheduleThumbs();
+  // 列表接口为省流量剔除了时间表图：编辑前按需拉回来，避免保存时把云端已有的时间表写空
+  (async () => {
+    if (adminScheduleImgs.length) return;
+    const sid = Number(item.cloudId || item.id);
+    if (!sid || typeof fetchShowMedia !== 'function') { adminScheduleImgsLoaded = true; return; }
+    const media = await fetchShowMedia(sid);
+    if (Array.isArray(media.scheduleImgs) && media.scheduleImgs.length && !adminScheduleImgs.length) {
+      adminScheduleImgs = [...media.scheduleImgs];
+      renderAdminScheduleThumbs();
+    }
+    adminScheduleImgsLoaded = true;
+  })();
   const delBtn = document.getElementById('adm-delete-btn');
   if (delBtn) delBtn.classList.remove('hidden');
   document.getElementById('adm-submit-btn').textContent = '💾 保存修改';
@@ -1077,7 +1091,7 @@ async function submitAdminQuickPostInner() {
           slot: mergedSlot,
           time_slot: mergedSlot,
           merchBooth: mergedBooth,
-          scheduleImgs: adminScheduleImgs,
+          scheduleImgs: adminScheduleImgsLoaded ? adminScheduleImgs : undefined,
           theme: mergedTheme || normalizeSeriesKey(mergedTitle),
           city: cityText || (prevTicket && prevTicket.city) || ''
         }),
@@ -1116,7 +1130,7 @@ async function submitAdminQuickPostInner() {
           slot: mergedSlot,
           time_slot: mergedSlot,
           merchBooth: mergedBooth,
-          scheduleImgs: adminScheduleImgs,
+          scheduleImgs: adminScheduleImgsLoaded ? adminScheduleImgs : undefined,
           viewImgs: (existing && Array.isArray(existing.viewImgs) && existing.viewImgs.length)
             ? existing.viewImgs
             : (Array.isArray(existingMeta.viewImgs) ? existingMeta.viewImgs : []),

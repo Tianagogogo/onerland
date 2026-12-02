@@ -46,24 +46,69 @@ function __showtimeEsc(value) {
 function buildShowtimePillHtml(slotText, scheduleImgs, options = {}) {
   const slot = String(slotText == null ? '' : slotText).trim();
   const imgs = Array.isArray(scheduleImgs) ? scheduleImgs.filter(Boolean) : [];
+  const showId = String(options.showId == null ? '' : options.showId).trim();
   if (!slot && !imgs.length) return '';
-  if (!imgs.length) {
+  // 列表接口为了省流量剔除了 scheduleImgs，没有图但有场次 id 时仍保留入口，点开再按需拉
+  if (!imgs.length && !showId) {
     return `<span class="slot-hover-badge showtime-pill showtime-pill--static">⏰ ${__showtimeEsc(slot)}</span>`;
   }
   const galleryId = String(options.galleryId || `showtime-gallery-${++__showtimeGallerySeq}`).replace(/[^\w-]/g, '_');
   const title = `${String(options.title || '演出')} · 音乐节时间表`;
   const label = slot ? `⏰ ${__showtimeEsc(slot)} · 时间表 ↗` : '🗓️ 演出时间表 ↗';
-  return `<button type="button" class="slot-hover-badge showtime-pill showtime-pill--interactive" onclick="event.stopPropagation(); openShowtimeGallery('${galleryId}')" title="查看音乐节时间表">${label}</button>
-    <div id="${galleryId}" class="hidden" data-gallery-title="${__showtimeEsc(title)}">${imgs.map(src => `<img src="${__showtimeEsc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`).join('')}</div>`;
+  return `<button type="button" class="slot-hover-badge showtime-pill showtime-pill--interactive" onclick="event.stopPropagation(); openShowtimeGallery('${galleryId}','${__showtimeEsc(showId)}')" title="查看音乐节时间表">${label}</button>
+    <div id="${galleryId}" class="hidden" data-gallery-title="${__showtimeEsc(title)}" data-show-id="${__showtimeEsc(showId)}">${imgs.map(src => `<img src="${__showtimeEsc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`).join('')}</div>`;
 }
 
-function openShowtimeGallery(galleryId) {
+const __showMediaCache = new Map();
+async function fetchShowMedia(showId) {
+  const key = String(showId == null ? '' : showId).trim();
+  if (!key) return { scheduleImgs: [], viewImgs: [] };
+  if (__showMediaCache.has(key)) return __showMediaCache.get(key);
+  const task = (async () => {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_show_images`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ p_id: Number(key) })
+      });
+      if (!res.ok) return { scheduleImgs: [], viewImgs: [] };
+      const data = await res.json();
+      const out = {
+        scheduleImgs: Array.isArray(data && data.scheduleImgs) ? data.scheduleImgs.filter(Boolean) : [],
+        viewImgs: Array.isArray(data && data.viewImgs) ? data.viewImgs.filter(Boolean) : []
+      };
+      return out;
+    } catch (e) {
+      return { scheduleImgs: [], viewImgs: [] };
+    }
+  })();
+  __showMediaCache.set(key, task);
+  return task;
+}
+
+async function openShowtimeGallery(galleryId, showId) {
   const box = document.getElementById(galleryId);
   if (!box) return;
-  const imgs = Array.from(box.querySelectorAll('img'))
-    .map(img => img.getAttribute('src'))
-    .filter(Boolean);
-  if (!imgs.length) return;
+  const read = () => Array.from(box.querySelectorAll('img')).map(img => img.getAttribute('src')).filter(Boolean);
+  let imgs = read();
+  if (!imgs.length) {
+    const targetId = String(showId || box.dataset.showId || '').trim();
+    if (targetId) {
+      const media = await fetchShowMedia(targetId);
+      imgs = media.scheduleImgs;
+      if (imgs.length) {
+        box.innerHTML = imgs.map(src => `<img src="${__showtimeEsc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`).join('');
+      }
+    }
+  }
+  if (!imgs.length) {
+    if (typeof toastInfo === 'function') toastInfo('该场次还没有上传时间表');
+    return;
+  }
   const title = box.dataset.galleryTitle || '音乐节时间表';
   if (typeof openLightboxGallery === 'function') {
     openLightboxGallery(imgs, 0, title);
