@@ -13,7 +13,7 @@ const FEEDBACK_UNREAD_KEY = 'onerland_feedback_unread_v1';
 const FEEDBACK_THROTTLE_MS = 30 * 1000;
 const FEEDBACK_MAX_LEN = 500;
 
-let feedbackState = { category: 'bug', submitting: false, inboxLoading: false, items: [], inboxTab: 'open' };
+let feedbackState = { category: 'bug', submitting: false, inboxLoading: false, items: [], inboxTab: 'open', screenshotDataUrls: [] };
 
 // 管理员处理反馈后，同时刷新旧版感谢墙与首页「💖 特别鸣谢」聚合卡片
 function refreshFeedbackCreditsSurfaces() {
@@ -193,7 +193,7 @@ const HELP_GUIDE_ITEMS = [
     points: [
       { t: '📊 线下见面总览与时间轴', d: '自动汇总你点亮的所有历史观演场次，完整记录每一场线下奔赴的日期、城市与场馆。' },
       { t: '🗺️ 足迹地图', d: '足迹页顶部汇总已点亮的省份与城市；手机端进入足迹页时地图默认展开，电脑端默认收起，各功能卡片都能点击标题栏自由展开或收起；地图展开后可查看完整省份地图、城市航线节点与省份切换标签，方便直接往下看足迹与票根工具。' },
-      { t: '📷 批量导入演出相册（纯本地）', d: '足迹页顶部新增「📷 批量导入演出相册」：可一次多选手机 / 电脑里的照片，全部在浏览器本机处理，照片不会上传到任何服务器。站内会用 exifr 读取每张照片的拍摄时间（DateTimeOriginal）与 GPS，按 `YYYY-MM-DD` 与演出日期区间（含连开 `endDate`）自动归类到对应场次，弹窗先给出「已匹配到 X 场演出 · 共 Y 张照片」的分组预览；没有拍摄时间的照片可在缩略图下方用下拉菜单手动指定场次，确认后一键入库，压缩后的缩略图与所属场次存在浏览器 IndexedDB（不占 localStorage）。对应足迹卡片下方会出现冷白银灰「演出回忆相册墙」，点缩略图看大图灯箱、点右上角 ✕ 删除单张，照片总数会同步计入「✉️ 追星明信片」的统计。确认入库后会自动点亮对应城市足迹，并在足迹地图「🖼️ 海报气泡」里显示现场缩略图；地图没有点亮省份时，空状态也会直接引导从这个按钮导入。' },
+      { t: '📷 批量导入演出相册（纯本地）', d: '足迹页顶部新增「📷 批量导入演出相册」：可一次多选手机 / 电脑里的照片，全部在浏览器本机处理，照片不会上传到任何服务器。站内会用 exifr 读取每张照片的拍摄时间（DateTimeOriginal）与 GPS，按 `YYYY-MM-DD` 与演出日期区间（含连开 `endDate`）自动归类到对应场次，弹窗先给出「已匹配到 X 场演出 · 共 Y 张照片」的分组预览；没有 EXIF 拍摄时间的照片（转发图、截图、从聊天保存的图）不会再拿文件修改时间冒充拍摄日，避免 5.16 的现场照被误判成今天并新建一场；这类照片会进入「未能识别」分组，用缩略图下方下拉菜单手动指定场次即可，确认后一键入库，压缩后的缩略图与所属场次存在浏览器 IndexedDB（不占 localStorage）。对应足迹卡片下方会出现冷白银灰「演出回忆相册墙」，点缩略图看大图灯箱、点右上角 ✕ 删除单张，照片总数会同步计入「✉️ 追星明信片」的统计。确认入库后会自动点亮对应城市足迹，并在足迹地图「🖼️ 海报气泡」里显示现场缩略图；地图没有点亮省份时，空状态也会直接引导从这个按钮导入。' },
       { t: '🎟️ 我的票夹（跨平台汇总）', d: '足迹页顶部「🎟️ 我的票夹」可录入各平台购票记录：选择关联的站内演出场次，点选购票平台胶囊（`坤音商城 / 大麦 / 猫眼 / 秀动 / 携程 / 其他`），填写座位信息与票面价格，并可上传票根或订单截图（本机 Canvas 压缩后存入 IndexedDB，不上传服务器）。「📋 我的票夹」列表已合并成一套统一的图文卡片（原来的清单 / 海报墙视图切换按钮已移除）：桌面按窗口宽度铺成多列网格、手机端收成紧凑的双栏 / 单栏，每张卡片左侧是票根缩略图（点开看大图），右侧是平台徽章、可切换的已观看 / 待观看状态、演出标题、日期 / 场馆 / 座位 / 票面价格，底部操作栏可编辑、删除，或点 `📖 现场回忆` 直达足迹页写这场的回忆；顶部「📸 导出票根墙长图」会把当前筛选结果导出为竖版 PNG 长图。' },
       { t: '🔍 订单截图 OCR 自动填表（纯本地）', d: '票夹录入区新增「🔍 上传订单/电子票截图自动识别」：把大麦 / 猫眼 / 秀动 / 坤音商城 / 携程的订单或电子票截图传进来，会先用站内 Tesseract 引擎（`chi_sim+eng`，未加载时自动引入）在浏览器本机做文字识别，全程不上传服务器——截图仅压缩后存入本机 IndexedDB 作为票根凭证。识别后按规则自动回填：平台关键词（坤音→坤音商城、大麦、猫眼、秀动、携程）、日期（`2026-12-05` 或 `12月05日`）或巡演 / 城市关键词（如「极尽声色」「北京」「西安」）匹配站内场次、`内场/看台/VIP + 区/排/座/号` 座位信息，以及 `¥ / 实付 / 票价` 后的金额；回填完成后会弹出轻量提示，所有字段仍可手动修改再保存。' },
       { t: '✓ 已观看 / ⏳ 待观看与足迹联动', d: '每张票根都带「已观看 / 待观看」状态：保存或 OCR 识别入库时按关联演出日期自动判定（演出日期已过默认已观看，未过默认待观看，演出当天算待观看），也可以在票夹卡片上的状态胶囊随时切换。票夹顶部有 `全部 / ⏳ 待观看 / ✓ 已观看` 三个筛选胶囊，并实时显示两类票的各自张数；已观看的票根在放大预览与导出长图里会盖上「已核销 / USED」拟物检票印章，待观看则显示「⏳ 待观看 · 距开演 X 天」。把某张票切到已观看且关联了站内演出时，会自动同步点亮该演出的「✓ 足迹」标记（不重复添加）。' },
@@ -459,58 +459,77 @@ function updateFeedbackCounter() {
   counter.classList.toggle('is-over', len > FEEDBACK_MAX_LEN);
 }
 
+function feedbackScreenshotList() {
+  return Array.isArray(feedbackState.screenshotDataUrls) ? feedbackState.screenshotDataUrls : [];
+}
+
+function renderFeedbackScreenshotPreview() {
+  const box = document.getElementById('feedback-screenshot-preview');
+  const wrap = document.getElementById('feedback-screenshot-preview-wrap');
+  const list = feedbackScreenshotList();
+  if (box) {
+    box.innerHTML = list.map((src, i) => `<img src="${escapeFeedbackText(src)}" alt="反馈截图${i + 1}" loading="lazy" onclick="if(this.src && typeof openLightbox==='function') openLightbox(this.src, '反馈截图${i + 1}')" class="w-16 h-16 rounded-lg object-cover border border-slate-200 cursor-zoom-in bg-slate-50" />`).join('');
+  }
+  if (wrap) wrap.classList.toggle('hidden', !list.length);
+}
+
 function clearFeedbackScreenshot() {
-  feedbackState.screenshotDataUrl = '';
+  feedbackState.screenshotDataUrls = [];
   const input = document.getElementById('feedback-screenshot-input');
   if (input) input.value = '';
-  const wrap = document.getElementById('feedback-screenshot-preview-wrap');
-  if (wrap) wrap.classList.add('hidden');
-  const img = document.getElementById('feedback-screenshot-preview');
-  if (img) img.removeAttribute('src');
+  renderFeedbackScreenshotPreview();
 }
 window.clearFeedbackScreenshot = clearFeedbackScreenshot;
 
+async function compressFeedbackShot(file) {
+  if (typeof compressImageToDataURL === 'function') {
+    return compressImageToDataURL(file, 900, 0.78, 120 * 1024);
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const maxEdge = 900;
+        const ratio = Math.min(1, maxEdge / Math.max(im.width || 1, im.height || 1));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * ratio));
+        c.height = Math.max(1, Math.round(im.height * ratio));
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(im, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.78));
+      };
+      im.onerror = reject;
+      im.src = String(reader.result || '');
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 async function handleFeedbackScreenshotFile(event) {
-  const file = event && event.target && event.target.files ? event.target.files[0] : null;
-  if (!file) return;
-  if (!/^image\//i.test(file.type || '')) {
+  const files = Array.from((event && event.target && event.target.files) || []);
+  if (!files.length) return;
+  const images = files.filter(f => /^image\//i.test(f.type || ''));
+  if (!images.length) {
     clearFeedbackScreenshot();
     return toastError('请选择图片格式的截图');
   }
+  const MAX_SHOTS = 4;
+  const picked = images.slice(0, MAX_SHOTS);
+  if (images.length > MAX_SHOTS) toastError(`最多添加 ${MAX_SHOTS} 张截图，已保留前 ${MAX_SHOTS} 张`);
   try {
-    let dataUrl = '';
-    if (typeof compressImageToDataURL === 'function') {
-      dataUrl = await compressImageToDataURL(file, 900, 0.78, 120 * 1024);
-    } else {
-      dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const im = new Image();
-          im.onload = () => {
-            const maxEdge = 900;
-            const ratio = Math.min(1, maxEdge / Math.max(im.width || 1, im.height || 1));
-            const c = document.createElement('canvas');
-            c.width = Math.max(1, Math.round(im.width * ratio));
-            c.height = Math.max(1, Math.round(im.height * ratio));
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, c.width, c.height);
-            ctx.drawImage(im, 0, 0, c.width, c.height);
-            resolve(c.toDataURL('image/jpeg', 0.78));
-          };
-          im.onerror = reject;
-          im.src = String(reader.result || '');
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
+    const urls = [];
+    for (const file of picked) {
+      const dataUrl = await compressFeedbackShot(file);
+      if (!dataUrl || !/^data:image\//i.test(dataUrl)) continue;
+      urls.push(dataUrl);
     }
-    if (!dataUrl || !/^data:image\//i.test(dataUrl)) throw new Error('图片读取失败');
-    feedbackState.screenshotDataUrl = dataUrl;
-    const img = document.getElementById('feedback-screenshot-preview');
-    const wrap = document.getElementById('feedback-screenshot-preview-wrap');
-    if (img) img.src = dataUrl;
-    if (wrap) wrap.classList.remove('hidden');
+    if (!urls.length) throw new Error('图片读取失败');
+    feedbackState.screenshotDataUrls = urls;
+    renderFeedbackScreenshotPreview();
   } catch (e) {
     clearFeedbackScreenshot();
     toastError('截图读取失败，请换一张图片试试');
@@ -616,10 +635,12 @@ async function submitSiteFeedback() {
       });
       return res;
     };
+    const shots = feedbackScreenshotList();
+    const shotField = shots.length === 1 ? shots[0] : (shots.length > 1 ? JSON.stringify(shots) : '');
     const fullBody = {
       ...payload,
       client_token: clientToken,
-      ...(feedbackState.screenshotDataUrl ? { screenshot_url: feedbackState.screenshotDataUrl } : {})
+      ...(shotField ? { screenshot_url: shotField } : {})
     };
     let res = await postFeedback(fullBody);
     if (!res.ok) {
@@ -748,6 +769,18 @@ async function feedbackAdminRpc(fnName, params) {
     if (!retyped) throw new Error('管理员口令已失效，请重新输入后再试');
     return run(retyped);
   }
+}
+
+function feedbackShotUrls(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return [];
+  if (text.startsWith('[')) {
+    try {
+      const arr = JSON.parse(text);
+      if (Array.isArray(arr)) return arr.filter(x => typeof x === 'string' && /^data:image\//i.test(x) || /^https?:\/\//i.test(String(x || ''))).map(String).slice(0, 4);
+    } catch (e) { /* 旧版单图链接 */ }
+  }
+  return /^data:image\//i.test(text) || /^https?:\/\//i.test(text) ? [text] : [];
 }
 
 function escapeFeedbackText(v) {
@@ -947,7 +980,7 @@ function renderAdminFeedbackList(items) {
           <span class="feedback-inbox-time">${escapeFeedbackText(formatFeedbackTime(item.created_at))}</span>
         </div>
         <div class="feedback-inbox-body">${escapeFeedbackText(item.content)}</div>
-        ${item.screenshot_url ? `<div class="mt-1.5"><img src="${escapeFeedbackText(item.screenshot_url)}" alt="反馈截图" loading="lazy" onclick="if(typeof openLightbox==='function') openLightbox(this.src, '反馈截图')" class="max-h-36 rounded-lg border border-slate-200 cursor-zoom-in bg-slate-50" /></div>` : ''}
+        ${feedbackShotUrls(item.screenshot_url).map((src, i) => `<div class="mt-1.5"><img src="${escapeFeedbackText(src)}" alt="反馈截图${i + 1}" loading="lazy" onclick="if(typeof openLightbox==='function') openLightbox(this.src, '反馈截图${i + 1}')" class="max-h-36 rounded-lg border border-slate-200 cursor-zoom-in bg-slate-50" /></div>`).join('')}
         <div class="feedback-inbox-meta">
           <span>🙋 ${escapeFeedbackText(item.nickname || '匿名访客')}</span>
           ${item.page_url ? `<span>🔗 ${escapeFeedbackText(item.page_url)}</span>` : ''}

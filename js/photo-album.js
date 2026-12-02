@@ -142,8 +142,9 @@
         if (typeof data.longitude === 'number') meta.lng = data.longitude;
         else if (typeof data.GPSLongitude === 'number') meta.lng = data.GPSLongitude;
       }
-    } catch (e) { /* 无 EXIF / 库不可用时退回文件时间 */ }
-    if (!meta.date && file.lastModified) meta.date = isoDate(new Date(file.lastModified));
+    } catch (e) { /* 无 EXIF / 库不可用：不再用下载/复制时间冒充拍摄时间 */ }
+    // 很多相册转发/截图没有 EXIF，file.lastModified 往往是下载或另存时间，
+    // 用它自动匹配会把 5 月的现场照错误归到今天，必须留空交给用户手选场次。
     return meta;
   }
 
@@ -655,7 +656,13 @@
       seen.add(id);
       out.push(p);
     };
-    if (key) pool.filter(p => accept.has(String(p.showId))).forEach(push);
+    // 同一城市同一系列的连开场次会共用 showKey：按 key 命中时仍要用拍摄日期收口，
+    // 否则 12-03 的照片会被 05-16 的卡片一起读出来，删一张两边都消失。
+    const dateMatches = p => {
+      const d = String(p.date || p.takenAt || '').slice(0, 10);
+      return !date || !d || d === date;
+    };
+    if (key) pool.filter(p => accept.has(String(p.showId)) && dateMatches(p)).forEach(push);
     if (date) {
       pool.filter(p => String(p.date || p.takenAt || '').slice(0, 10) === date).forEach(push);
     }
