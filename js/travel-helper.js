@@ -384,6 +384,21 @@ function checkinMembersText(members) {
   return list.join(' · ');
 }
 
+// 成员标签：颜色直接取 config.js 的 ARTIST_COLORS（团=红渐变，岳岳紫、木子洋玫红、灵超蓝）
+function checkinMemberTagsHtml(members) {
+  const list = Array.isArray(members) ? members.filter(Boolean) : [];
+  const shown = list.length ? (list.includes('ONER全员') ? ['ONER全员'] : list) : ['ONER全员'];
+  return shown.map(m => {
+    const palette = (typeof ARTIST_COLORS !== 'undefined' && ARTIST_COLORS)
+      ? (ARTIST_COLORS[m] || (m === 'ONER全员' ? ARTIST_COLORS['ONER'] : null))
+      : null;
+    const style = palette
+      ? ` style="background:${palette.bg};border-color:transparent;color:#fff;"`
+      : '';
+    return `<span class="checkin-tag is-member"${style}>${travelEsc(m)}</span>`;
+  }).join('');
+}
+
 function checkinCategoryIcon(category) {
   const s = String(category || '');
   if (s.indexOf('咖啡') >= 0) return '☕';
@@ -1044,7 +1059,7 @@ function checkinRowsHtml(list, adminSide, city) {
           </div>
         </div>
         <div class="checkin-tags">
-          <span class="checkin-tag is-member">${travelEsc(members)}</span>
+          ${checkinMemberTagsHtml(sp.members)}
           <span class="checkin-tag">${travelEsc(sp.category || '🍜 餐厅美食')}</span>
         </div>
         ${noteText ? `<div class="checkin-note">${travelEsc(noteText)}</div>` : ''}
@@ -1186,7 +1201,7 @@ function renderCheckinSection() {
                 <div class="checkin-main">
                   <div class="checkin-name">${checkinCategoryIcon(sp.category)} ${travelEsc(sp.spot_name || '未命名')}</div>
                   <div class="checkin-tags">
-                    <span class="checkin-tag is-member">${travelEsc(checkinMembersText(sp.members))}</span>
+                    ${checkinMemberTagsHtml(sp.members)}
                     <span class="checkin-tag">${travelEsc(sp.city || '')}</span>
                     <span class="checkin-tag">${travelEsc(sp.category || '')}</span>
                   </div>
