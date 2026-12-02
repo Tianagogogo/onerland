@@ -984,8 +984,11 @@ function escapeAttrValue(v) {
 function posterAttrsFor(item, rawUrl, index) {
   const hd = posterHdSrcFor(item, rawUrl);
   const src = posterSrcFor(item, rawUrl);
-  // 列表图秒开：eager + sync 解码，避免半截加载；完整海报地址挂在 data-hd-src
-  let attrs = 'loading="eager" fetchpriority="high" decoding="sync"';
+  // 海报已搬到云存储（独立 URL）：只有前几张抢首屏，其余懒加载，避免一屏外几十张图同时下载
+  const eagerPoster = typeof index === 'number' && index < 4;
+  let attrs = eagerPoster
+    ? 'loading="eager" fetchpriority="high" decoding="sync"'
+    : 'loading="lazy" decoding="async"';
   if (src && !/^data:/i.test(src)) attrs += ' referrerpolicy="no-referrer"';
   if (hd && hd !== src) attrs += ` data-hd-src="${escapeAttrValue(hd)}"`;
   const remoteRaw = String(rawUrl || '');
