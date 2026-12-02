@@ -516,7 +516,7 @@ function renderAnniversaryManager() {
         <div class="flex items-center gap-1.5 flex-wrap">
           <input type="text" value="${escapeAnnivAttr(ev.title)}" class="flex-1 min-w-[7rem] px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
             onchange="managerRenameAnniversary('${rowKey}', this.value)" />
-          <input type="date" value="2000-${ev.date}" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+          <input type="date" value="${escapeAnnivAttr(ev.fullDate || `2000-${ev.date}`)}" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
             onchange="managerRetypeAnniversary('${rowKey}', this.value)" />
           ${isBuiltin
             ? `<button type="button" onclick="managerRestoreAnniversary('${ev.builtinKey}')" class="tour-action-btn tour-action-btn--mini">恢复默认</button>

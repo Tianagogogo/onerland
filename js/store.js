@@ -756,11 +756,16 @@ function getMergedAnniversaryList(now = new Date()) {
     const date = normalizeMonthDay(ov.date || item.date);
     const countdown = getAnnualCountdown(date, now);
     if (!countdown) return;
+    // 官方内置条目带上真实年份（如 ONER 2018-08-30、灵超 2001-01-09）；
+    // 用户改过月日的话年份未知，交给上层用占位年份显示
+    const baseline = BUILTIN_DATE_BASELINES.find(b => b.key === item.key.replace(/_birthday$/, ''));
+    const fullDate = (!ov.date && baseline && baseline.fullDate) ? baseline.fullDate : '';
     list.push({
       key: `builtin:${item.key}`,
       builtinKey: item.key,
       title: ov.title || item.title,
       date,
+      fullDate,
       official: true,
       diffDays: countdown.diffDays
     });
