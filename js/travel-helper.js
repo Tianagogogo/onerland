@@ -1243,6 +1243,7 @@ function buildTravelGroups() {
   const hubs = travelCityHubs(dest.city);
   const hub = selectedTravelHub(dest.city);
   const railHub = hub.kind === 'rail' ? hub : (hubs.find(h => h.kind === 'rail') || hub);
+  const airHub = hub.kind === 'air' ? hub : (hubs.find(h => h.kind === 'air') || null);
   const flightToCode = hub.iata || dest.iata || '';
   const trainTo = railHub.name || dest.station || dest.city;
   const hubSuffix = hubs.length > 1 ? ` · ${hub.name}` : '';
@@ -1262,7 +1263,8 @@ function buildTravelGroups() {
         title: '机票',
         hint: `${origin.city} → ${hub.kind === 'air' ? hub.name : (flightToCode || dest.city)}${depart ? ` · ${depart}` : ''}`,
         links: [
-          { label: '携程机票', appUrl: 'ctrip://', desc: '网页版 · 已带入城市与日期', url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(origin.city)}&acity=${enc(dest.city)}${depart ? `&ddate=${enc(depart)}` : ''}` },
+          { label: '携程机票 · 去程', appUrl: 'ctrip://', desc: `${origin.city} → ${dest.city}${depart ? ` · ${depart}` : ''}`, url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(origin.city)}&acity=${enc(dest.city)}${depart ? `&ddate=${enc(depart)}` : ''}` },
+          ...(back ? [{ label: '携程机票 · 返程', appUrl: 'ctrip://', desc: `${dest.city} → ${origin.city} · ${back}`, url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(dest.city)}&acity=${enc(origin.city)}&ddate=${enc(back)}` }] : []),
           { label: '飞猪机票', appUrl: 'tbopen://m.taobao.com/tbopen/index.html', desc: '飞猪网页版首页 · 需登录比价', url: 'https://www.fliggy.com/air/' }
         ]
       },
@@ -1272,7 +1274,8 @@ function buildTravelGroups() {
         title: '高铁',
         hint: `${origin.station || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`,
         links: [
-          { label: '携程火车票', appUrl: 'ctrip://', desc: '网页版 · 已带入车站与日期', url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
+          { label: '携程火车票 · 去程', appUrl: 'ctrip://', desc: `${origin.station || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`, url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
+          ...(back ? [{ label: '携程火车票 · 返程', appUrl: 'ctrip://', desc: `${trainTo} → ${origin.station || origin.city} · ${back}`, url: `https://m.ctrip.com/webapp/train/list?fromStation=${enc(trainTo)}&toStation=${enc(origin.station || origin.city)}&trainDate=${enc(back)}` }] : []),
           { label: '铁路 12306 官方', desc: '官网首页 · 需手动填车站与日期', url: 'https://www.12306.cn/index/' }
         ]
       },
@@ -1282,6 +1285,18 @@ function buildTravelGroups() {
         title: '同城交通',
         hint: `${venue} · 地铁 / 打车`,
         links: [
+          ...(airHub ? [{
+            label: `✈️ ${airHub.name} → 场馆`,
+            desc: '落地后公交/地铁换乘 · 起终点已预填',
+            url: `https://api.map.baidu.com/direction?origin=${enc(airHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&output=html&src=webapp.onerland.onerland`,
+            appUrl: `baidumap://map/direction?origin=${enc(airHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&src=onerland`
+          }] : []),
+          ...(railHub && railHub.kind === 'rail' ? [{
+            label: `🚄 ${railHub.name} → 场馆`,
+            desc: '出站到场馆公交/地铁换乘 · 起终点已预填',
+            url: `https://api.map.baidu.com/direction?origin=${enc(railHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&output=html&src=webapp.onerland.onerland`,
+            appUrl: `baidumap://map/direction?origin=${enc(railHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&src=onerland`
+          }] : []),
           {
             label: '高德地图 · 路线 / 打车',
             desc: `${venue} · 优先唤起 App，没装走网页版`,
