@@ -613,7 +613,12 @@ function startEditShow(kind, cloudId, fallback) {
   const cityInput = document.getElementById('adm-city');
   if (cityInput) cityInput.value = item.city || '';
   document.getElementById('adm-title').dataset.originalTitle = editTitle;
-  document.getElementById('adm-date').value = adminDateFieldValue(editKind === 'archive' ? item.showDate : item.show_date);
+  const editDateBase = adminDateFieldValue(editKind === 'archive' ? item.showDate : item.show_date);
+  const editShowTime = String(item.showTime || '').trim();
+  // 开场时间不是独立输入框：回填时拼在日期后面（2026-12-05 17:00），修改其它字段时不用再填一遍
+  document.getElementById('adm-date').value = (editShowTime && /^\d{4}-\d{2}-\d{2}$/.test(editDateBase))
+    ? `${editDateBase} ${editShowTime}`
+    : editDateBase;
   document.getElementById('adm-body').value = item.venue || '';
   document.getElementById('adm-poster').value = item.posterUrl || '';
   if (document.getElementById('adm-transport')) {
@@ -1004,6 +1009,8 @@ async function submitAdminQuickPostInner() {
   };
   const prevDateIso = isoOf(prevItem && (prevItem.date || prevItem.show_date || prevItem.showDate));
   const startIso = isoOf(dateFields.date) || prevDateIso || '';
+  const typedShowTime = String(dateFields.time || (String(dateOrTime).match(/(\d{1,2}:\d{2})/) || [])[1] || (prevItem && prevItem.showTime) || '').trim();
+  const finalShowTime = /^\d{1,2}:\d{2}$/.test(typedShowTime) ? (typedShowTime.length === 4 ? `0${typedShowTime}` : typedShowTime) : '19:30';
   const endIsoRaw = isoOf(dateFields.endDate);
   dateFields.date = startIso;
   dateFields.endDate = (endIsoRaw && startIso && endIsoRaw > startIso) ? endIsoRaw : '';
@@ -1093,7 +1100,7 @@ async function submitAdminQuickPostInner() {
       const rounds = saleRounds;
       const payload = {
         title: `${mergedArtist}|${mergedTitle}|${mergedVenue || ''}|${showDate}|${mergedSlot}`,
-        ticket_time: firstSaleRound ? firstSaleRound.sale_time.replace(' ', 'T') : `${adminShowDateStart(showDate)}T19:30`,
+        ticket_time: firstSaleRound ? firstSaleRound.sale_time.replace(' ', 'T') : `${adminShowDateStart(showDate)}T${finalShowTime}`,
         status: showStatus,
         platform: buildPlatform({
           rounds,
@@ -1133,7 +1140,7 @@ async function submitAdminQuickPostInner() {
       const existing = AppState.cloudArchives.find(a => String(a.cloudId) === String(AppState.editingTicketId));
       const payload = {
         title: `ARCHIVE|${mergedArtist}|${mergedTitle}|${showDate}`,
-        ticket_time: `${adminShowDateStart(showDate)}T19:30`,
+        ticket_time: `${adminShowDateStart(showDate)}T${finalShowTime}`,
         status: showStatus,
         platform: buildPlatform({
           subType: mergedCategory,
