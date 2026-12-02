@@ -1062,39 +1062,30 @@ function exportSaleRoundICS(cloudId, saleTime) {
     if (round.status === 'soldout') return toastError('该轮已售罄，无需设置开票提醒');
     if (round.status === 'pending') return toastError('该轮开票时间待官宣，官宣后再来设置提醒吧');
 
-    const ics = buildSaleRoundICS(item, round);
-    const label = `开票-${round.displayName || round.round_name || '提醒'}`;
-    const ua = navigator.userAgent || '';
-    if (/MicroMessenger|Weibo/i.test(ua)) {
-      showToast('📱 当前为微信/微博内置浏览器，无法直接唤起系统日历。请点击右上角「⋯」选择「在默认浏览器 / Safari 打开」，再点「存日历提醒」');
-      return 'inline-browser';
-    }
-
-    const safeBase = String(`${item.city || item.title || 'ONERLAND'}-${label}`)
-      .replace(/[\\/:*?"<>|\r\n]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'ONERLAND-开票提醒';
-    const fileName = `${safeBase}.ics`;
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-    if (isIOS) {
-      window.location.href = url;
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      showToast(`📅 正在打开系统日历：${round.displayName || '开票'}提醒（提前 15 / 3 分钟），请确认添加`);
-      return 'system-calendar';
-    }
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.rel = 'noopener';
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast(`📅 已生成 ${round.displayName || '开票'}提醒 .ics（开票前 15 / 3 分钟），打开导入系统日历`);
-    return 'downloaded';
+    const summary = `🎫 ONERLAND开票提醒：${item.city || ''} - ${round.displayName || round.round_name || '开票'}`;
+    const description = [
+      `轮次：${round.displayName || round.round_name || '开票'}`,
+      `开票时间：${round.sale_time || ''}`,
+      `购票平台：${round.platform || '大麦'}`,
+      `地点：${item.venue || item.city || ''}`,
+      '',
+      '已设置开票前 15 分钟、开票前 3 分钟两次系统提醒。',
+      '记得提前登录、核对实名信息并准备支付方式。'
+    ].join('\n');
+    const uid = String(`${item.cloudId || item.city || 'onerland'}-${round.displayName || round.round_name || 'round'}-${round.sale_time || ''}`)
+      .replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'onerland-sale-round';
+    // 关键：不再用 blob: 地址（iOS Safari 点了没反应），改走站内 /api/ics 真实日历响应
+    const params = new URLSearchParams({
+      summary,
+      start: String(Math.floor(round.ts / 1000)),
+      end: String(Math.floor(round.ts / 1000) + 15 * 60),
+      loc: String(item.venue || item.city || ''),
+      desc: description,
+      uid
+    });
+    window.location.href = `/api/ics?${params.toString()}`;
+    showToast(`📅 正在打开系统日历：${round.displayName || '开票'}提醒（提前 15 / 3 分钟），点「添加」即可`);
+    return 'system-calendar';
   } catch (e) {
     return toastError(`开票提醒生成失败：${e.message || '未知错误'}`);
   }
