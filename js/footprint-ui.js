@@ -539,8 +539,11 @@ function buildFootprintMapPins(list) {
     const f = it.f;
     const city = String(f.city || '');
     const n = (citySeen[city] = (citySeen[city] || 0) + 1) - 1;
-    const dx = ((n % 3) - 1) * 24;
-    const dy = -Math.floor(n / 3) * 18;
+    const narrow = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const dxStep = narrow ? 34 : 24;
+    const dyStep = narrow ? 26 : 18;
+    const dx = ((n % 3) - 1) * dxStep;
+    const dy = -Math.floor(n / 3) * dyStep;
     const info = footprintAlbumInfo(f);
     // 封面优先：本地现场照片首图 → 演出海报 → 干净占位（不再放被挤裁的 emoji 残影）
     const poster = (info && info.thumb) || footprintPosterOf(f);
@@ -560,6 +563,36 @@ function buildFootprintMapPins(list) {
   }).join('');
   return html;
 }
+
+// 📱 手机端：地图上的气泡会挤在一起点不准，补一条可横滑的现场海报条，所有场次都能点到
+function footprintPosterStripHtml(list) {
+  const rows = (list || []).filter(f => f && !(typeof fpIsUnknownCity === 'function' && fpIsUnknownCity(f.city)));
+  if (!rows.length) return '';
+  const sorted = rows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const items = sorted.map(f => {
+    const info = footprintAlbumInfo(f);
+    const poster = (info && info.thumb) || footprintPosterOf(f);
+    const count = (info && info.count) || 0;
+    const key = String(f.showKey || `${String(f.date || '').slice(0, 10)}|${f.title || ''}`);
+    const label = fpStripStrayGlyphs(f.title || '这场演出').replace(/'/g, '&#39;');
+    const dateText = String(f.date || '').slice(0, 10);
+    return `
+      <button type="button" class="fp-pin-strip-item" title="${escapeTicketHtml(`${f.title || ''} · ${dateText}`)}"
+        onclick="event.stopPropagation(); openShowMemoryWall('${key.replace(/'/g, '&#39;')}','${label}','${escapeTicketHtml(dateText)}')">
+        <span class="fp-pin-strip-thumb">
+          ${poster ? `<img src="${escapeTicketHtml(poster)}" alt="${escapeTicketHtml(f.title || '演出海报')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : '<span class="fp-pin-blank"></span>'}
+          <span class="fp-pin-strip-badge${count ? '' : ' is-check'}">${count || '✓'}</span>
+        </span>
+        <span class="fp-pin-strip-date">${escapeTicketHtml(dateText.slice(5))}</span>
+        <span class="fp-pin-strip-city">${escapeTicketHtml(f.city || '')}</span>
+      </button>`;
+  }).join('');
+  return `<div class="fp-pin-strip-wrap">
+      <div class="fp-pin-strip-head">📷 现场海报（${sorted.length} 场）<span>← 左右滑动，点任意一张看相册</span></div>
+      <div class="fp-pin-strip">${items}</div>
+    </div>`;
+}
+window.footprintPosterStripHtml = footprintPosterStripHtml;
 
 function raiseFootprintMapPin(el) {
   const overlay = el && el.closest ? el.closest('.fp-map-pin-overlay') : null;
@@ -1188,6 +1221,7 @@ function renderChinaProvinceMap(list) {
             : `🗺️ 只高亮去过的省份，共 ${litProvinces.length} 省`)}${unknownCount ? ` · ⚠️ ${unknownCount} 场城市未识别（不在地图落点）` : ''}</span>
         <button type="button" class="text-[10px] text-slate-500 underline" onclick="toggleFootprintCityLabels()">${showCityLabels ? '🙈 隐藏城市名' : '👁️ 显示城市名'}</button>
       </div>
+      ${footprintPosterStripHtml(list)}
       <div class="flex items-center gap-1.5 flex-wrap">
         ${litProvinces.length
           ? litProvinces.map(p => `<button type="button" class="fp-province-chip ${active === p ? 'is-active' : ''}" onclick="showProvinceFootprints('${p}')">${p} · ${stats[p].shows.length} 场</button>`).join('')

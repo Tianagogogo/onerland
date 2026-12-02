@@ -20607,3 +20607,60 @@ body.tool-mode .collection-custom-member-field {
   font-size: 12.5px;
   font-weight: 600;
 }
+
+/* 📱 足迹地图气泡：手机端放大点击区 + 现场海报横滑条 */
+@media (max-width: 640px) {
+  .fp-map-pin { width: 62px; }
+  .fp-pin-card { width: 62px; height: 82px; border-radius: 9px; border-width: 2.5px; }
+  .fp-pin-badge {
+    min-width: 20px; height: 20px; padding: 0 5px;
+    font-size: 11px; line-height: 16px; top: -8px; right: -9px;
+  }
+  .fp-pin-badge.is-check { font-size: 11px; }
+  .fp-pin-date { font-size: 9px; padding: 0 4px; }
+  .fp-pin-tip { border-left-width: 6px; border-right-width: 6px; border-top-width: 8px; }
+}
+
+.fp-pin-strip-wrap { margin-top: 4px; }
+.fp-pin-strip-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  font-size: 10.5px; font-weight: 700; color: #475569; padding: 0 2px 6px;
+}
+.fp-pin-strip-head span { font-size: 9.5px; font-weight: 500; color: #94a3b8; }
+.fp-pin-strip {
+  display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden;
+  padding: 2px 2px 8px; scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+}
+.fp-pin-strip::-webkit-scrollbar { height: 5px; }
+.fp-pin-strip::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 999px; }
+.fp-pin-strip-item {
+  flex: 0 0 auto; width: 84px; padding: 0; border: 0; background: none;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  scroll-snap-align: start; cursor: zoom-in;
+}
+.fp-pin-strip-thumb {
+  position: relative; width: 84px; height: 110px; border-radius: 10px;
+  border: 2px solid #fff; background: linear-gradient(160deg, #ffffff, #dbe3ec);
+  box-shadow: 0 3px 9px rgba(15, 23, 42, 0.22);
+  display: flex; align-items: center; justify-content: center;
+}
+.fp-pin-strip-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
+.fp-pin-strip-thumb .fp-pin-blank { border-radius: 8px; }
+.fp-pin-strip-badge {
+  position: absolute; top: -7px; right: -7px;
+  min-width: 19px; height: 19px; padding: 0 4px;
+  border-radius: 999px; border: 1.5px solid #fff;
+  background: linear-gradient(160deg, #e11d48, #be123c);
+  color: #fff; font-size: 10px; font-weight: 800; line-height: 15px; text-align: center;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+}
+.fp-pin-strip-badge.is-check { background: linear-gradient(160deg, #10b981, #047857); }
+.fp-pin-strip-date { font-size: 10px; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+.fp-pin-strip-city {
+  font-size: 9.5px; color: #64748b; max-width: 84px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@media (min-width: 769px) {
+  .fp-pin-strip-wrap { display: none; }
+}
