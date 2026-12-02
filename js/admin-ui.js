@@ -2866,6 +2866,7 @@ async function generateCloudPosterThumbs() {
     }
 
     posterThumbErrors.length = 0;
+    const failedItems = [];
     let index = 0;
     const workers = Array.from({ length: Math.min(2, targets.length) }, async () => {
       while (index < targets.length) {
@@ -2877,12 +2878,28 @@ async function generateCloudPosterThumbs() {
           await adminApi('setTicketPosterThumb', { id: item.id, thumbUrl });
           done += 1;
         } catch (e) {
-          failed += 1;
+          failedItems.push(item);
           console.warn('小图生成失败', item.id, e);
         }
       }
     });
     await Promise.all(workers);
+
+    // 失败项再补一轮（多为瞬时网络/限流），仍失败才计入失败数
+    if (failedItems.length) {
+      setStatus(`首轮完成，正在重试 ${failedItems.length} 张…`);
+      for (const item of failedItems.slice()) {
+        await new Promise(r => setTimeout(r, 250));
+        try {
+          const thumbUrl = await buildAndUploadPosterThumb(item.poster);
+          if (!thumbUrl) { failed += 1; continue; }
+          await adminApi('setTicketPosterThumb', { id: item.id, thumbUrl });
+          done += 1;
+        } catch (e) {
+          failed += 1;
+        }
+      }
+    }
 
     if (typeof publicDataCacheClearAll === 'function') publicDataCacheClearAll();
     try { localStorage.removeItem('onerland_lite_rows_v1'); } catch (e) { /* ignore */ }
