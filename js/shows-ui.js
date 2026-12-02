@@ -3894,11 +3894,11 @@ function renderArchiveTimelineBody(box) {
             ${hasSeries ? `<button type="button" data-theme="${safeJumpTheme}" onclick="openSeriesModal(this.dataset.theme)" class="tour-action-btn tour-action-btn--mini font-medium">${isFest ? '🎪 音乐节合集' : `🏛️ 专题页${seriesCount > 1 ? ` (${seriesCount}场)` : ''}`} ↗</button>` : ''}
             ${(!isVenueFreeShow(item) && !isCanceled) ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-travel-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>` : ''}
             ${!isVenueFreeShow(item) ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-checkin-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''} onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>` : ''}
-            <button type="button" data-tour-toggle="vexp-arc-drawer-${idx}" class="tour-action-btn tour-action-btn--mini" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>📊 场馆体验<span class="hidden sm:inline text-[10px] opacity-70 ml-1">${venueStats.total}${venueStats.unlocked ? '' : '/5'}</span></button>
+            ${(item.venue && !isVenueFreeShow(item)) ? `<button type="button" data-tour-toggle="vexp-arc-drawer-${idx}" class="tour-action-btn tour-action-btn--mini" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>📊 场馆体验<span class="hidden sm:inline text-[10px] opacity-70 ml-1">${venueStats.total}${venueStats.unlocked ? '' : '/5'}</span></button>` : ''}
           </div>
         </div>
 
-        ${item.venue ? buildVenueExperienceDrawerHTML(item.venue, `vexp-arc-drawer-${idx}`, `vexp-arc-${item.cloudId || idx}`, safeTitle, 'archive', { showDate: item.showDate, artist: item.artist, city: getArchiveCity(item) }) : ''}
+        ${(item.venue && !isVenueFreeShow(item)) ? buildVenueExperienceDrawerHTML(item.venue, `vexp-arc-drawer-${idx}`, `vexp-arc-${item.cloudId || idx}`, safeTitle, 'archive', { showDate: item.showDate, artist: item.artist, city: getArchiveCity(item) }) : ''}
       </div>
     `;
   };

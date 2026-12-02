@@ -2837,11 +2837,21 @@ function normalizeShowFormat(value) {
 }
 window.normalizeShowFormat = normalizeShowFormat;
 
-// 是否不适用实体场次功能（线上活动 / 非公开售票，或城市和场馆都没有）
+// 场馆写法本身代表「没有实体场地」：卫视 / 电视台 / 线上直播 / 云端等
+const REMOTE_VENUE_RE = /(卫视|电视台|广播电视台|电视频道|线上直播|直播间|云直播|云端演出|网络直播)/;
+
+function isRemoteVenueText(value) {
+  const text = String(value == null ? '' : value).trim();
+  return Boolean(text) && REMOTE_VENUE_RE.test(text);
+}
+window.isRemoteVenueText = isRemoteVenueText;
+
+// 是否不适用实体场次功能（线上活动 / 非公开售票 / 场馆写法本身是播出渠道 / 城市和场馆都没有）
 function isVenueFreeShow(item) {
   if (!item) return false;
   const format = normalizeShowFormat(item.showFormat || item.show_format || item.showFormatType);
   if (format === 'online' || format === 'private') return true;
+  if (isRemoteVenueText(item.venue)) return true;
   return !showHasCity(item);
 }
 window.isVenueFreeShow = isVenueFreeShow;
