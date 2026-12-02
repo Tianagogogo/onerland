@@ -14164,11 +14164,18 @@ footer.site-footer {
   #view-footprint-page .fp-collapse-meta { font-size: 10.5px !important; max-width: none; margin-left: auto; }
 }
 
-/* ================= 📱 手机端：页脚旧按钮隐藏 + 底部留白 68px ================= */
+/* ================= 📱 手机端：显示页脚帮助与反馈按钮 + 底部安全留白 ================= */
 @media (max-width: 639.98px) {
-  footer.site-footer #footer-feedback-bar { display: none !important; }
+  footer.site-footer #footer-feedback-bar {
+    display: flex !important;
+    padding-top: 10px !important;
+    padding-bottom: 6px !important;
+  }
+  footer.site-footer {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px) !important;
+  }
   main.max-w-5xl {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 78px) !important;
+    padding-bottom: 0 !important;
   }
 }
 
