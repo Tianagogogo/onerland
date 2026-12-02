@@ -2632,6 +2632,64 @@ async function compressLegacyCloudPosters() {
   }
 }
 
+
+// ================= 🚚 把历史海报搬出数据库，省掉每月出站流量 =================
+async function migrateCloudTicketMediaToStorage() {
+  if (!canEditContent()) {
+    alert('请先通过管理员密码解锁后再使用该工具。');
+    return;
+  }
+  if (!confirm(
+    '把历史场次里内嵌的 Base64 海报 / 座位图搬到 Supabase 云存储。\n\n'
+    + '· 图片本身不做压缩，画质不变，只是换成链接\n'
+    + '· 列表接口体积会从约 6MB 降到几百 KB，显著降低每月流量\n'
+    + '· 分批执行，中途可关闭页面下次继续；已搬过的不会重复处理\n\n'
+    + '是否开始？'
+  )) return;
+
+  const btn = document.getElementById('adm-media-migrate-btn');
+  const statusEl = document.getElementById('adm-media-migrate-status');
+  const setStatus = text => {
+    if (!statusEl) return;
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = text;
+  };
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在搬运…'; }
+
+  let cursor = 0;
+  let moved = 0;
+  let scanned = 0;
+  let kb = 0;
+  let rounds = 0;
+
+  try {
+    while (rounds < 80) {
+      rounds += 1;
+      const data = await adminApi('relocateTicketMedia', { cursor, batch: 5, rows: 12 }) || {};
+      scanned += Number(data.scanned || 0);
+      moved += Number(data.moved || 0);
+      kb += Number(data.uploadedKb || 0);
+      cursor = Number(data.nextCursor || cursor);
+      setStatus(`第 ${rounds} 批：已扫描 ${scanned} 条，搬走 ${moved} 张（约 ${kb}KB）…`);
+      if (!data.remaining) break;
+      if (Number(data.moved || 0) === 0 && Number(data.scanned || 0) === 0) break;
+    }
+
+    if (typeof publicDataCacheClearAll === 'function') publicDataCacheClearAll();
+    try { localStorage.removeItem('onerland_lite_rows_v1'); } catch (e) { /* ignore */ }
+    if (moved > 0 && typeof loadTourData === 'function') await loadTourData(true);
+
+    const summary = `✅ 已搬走 ${moved} 张图片（约 ${Math.round(kb / 1024 * 10) / 10}MB），共扫描 ${scanned} 条场次`;
+    setStatus(summary);
+    alert(`${summary}\n\n刷新页面后，列表接口应该只剩几百 KB。`);
+  } catch (e) {
+    setStatus(`❌ 搬运中断：${e.message || '网络异常'}`);
+    alert(`搬运中断：${e.message || '网络异常'}\n下次再点一次按钮会从断点继续。`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🚚 海报搬到云存储（省流量）'; }
+  }
+}
+
 // ================= 🗑️ 删除当前编辑的场次（仅云端记录） =================
 async function deleteEditingShow() {
   const delModal = document.getElementById('hidden-admin-modal');

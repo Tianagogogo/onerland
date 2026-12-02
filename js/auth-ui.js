@@ -125,6 +125,8 @@ function syncAuthState() {
   const posterShrinkBtn = document.getElementById('adm-poster-shrink-btn');
   const canUseAdminTools = Boolean(AppState.isAdminPasswordVerified || AppState.isAdmin);
   if (posterShrinkBtn) posterShrinkBtn.classList.toggle('hidden', !canUseAdminTools);
+  const mediaMigrateBtn = document.getElementById('adm-media-migrate-btn');
+  if (mediaMigrateBtn) mediaMigrateBtn.classList.toggle('hidden', !canUseAdminTools);
   // ☑️ 批量管理演出：仅解锁后显示，锁定后自动退出并清除选择
   if (typeof updateAdminBatchVisibility === 'function') updateAdminBatchVisibility();
 

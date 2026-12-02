@@ -32,6 +32,7 @@ const ALLOWED_ACTIONS = new Set([
   'updateOnerDailyCategory',
   'deleteOnerDaily',
   'deleteOnerDailyBatch',
+  'relocateTicketMedia',
 ]);
 
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -336,6 +337,191 @@ async function ensureChantAudioBucket(env) {
   throw new Error(`创建音频桶失败：${text.slice(0, 240)}`);
 }
 
+
+// ================= 🚚 把 tickets 里内嵌的 Base64 图片搬到 Storage =================
+// 目的：platform 字段里塞了 Base64 海报，单次列表接口要吐 6MB，月度出站流量很快打满。
+// 做法：图片字节不变，只上传到公开桶并用 URL 替换掉 data URL；分小批执行，避免超出 Workers 子请求上限。
+const TICKET_MEDIA_BUCKET = 'ticket-media';
+const TICKET_MEDIA_FIELDS = [
+  'posterUrl', 'seatUrl', 'original_poster_url',
+  'poster_url', 'poster', 'cover', 'cover_url', 'image'
+];
+const TICKET_MEDIA_EXT = {
+  'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png',
+  'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif'
+};
+const TICKET_MEDIA_MIN_CHARS = 2000;
+
+async function ensureTicketMediaBucket(env) {
+  const base = `${env.SUPABASE_URL}/storage/v1/bucket`;
+  const options = { public: true, file_size_limit: 10 * 1024 * 1024 };
+  const check = await fetch(`${base}/${TICKET_MEDIA_BUCKET}`, { headers: chantStorageHeaders(env, false) });
+  if (check.ok) return;
+  const create = await fetch(base, {
+    method: 'POST',
+    headers: chantStorageHeaders(env, true),
+    body: JSON.stringify({ id: TICKET_MEDIA_BUCKET, name: TICKET_MEDIA_BUCKET, ...options }),
+  });
+  if (create.ok || create.status === 409) return;
+  const text = await create.text().catch(() => '');
+  if (/already exists|duplicate/i.test(text)) return;
+  throw new Error(`创建图片桶失败：${text.slice(0, 240)}`);
+}
+
+function parseMediaDataUrl(value) {
+  const text = String(value || '');
+  const match = text.match(/^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) return null;
+  const mime = match[1].toLowerCase();
+  if (!TICKET_MEDIA_EXT[mime]) return null;
+  try {
+    const binary = atob(match[2].replace(/\s+/g, ''));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return { mime, bytes };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function handleRelocateTicketMedia(env, payload) {
+  try {
+    await ensureTicketMediaBucket(env);
+  } catch (e) {
+    return json({ error: e.message || '图片桶初始化失败' }, 500);
+  }
+
+  const cursor = Math.max(0, Number(payload && payload.cursor) || 0);
+  const rowLimit = Math.min(30, Math.max(3, Number(payload && payload.rows) || 12));
+  const uploadBudget = Math.min(8, Math.max(1, Number(payload && payload.batch) || 5));
+
+  const rowsRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/tickets?select=id,platform,poster_url&id=gt.${cursor}&order=id.asc&limit=${rowLimit}`,
+    { headers: chantStorageHeaders(env, false) }
+  );
+  if (!rowsRes.ok) {
+    const text = await rowsRes.text().catch(() => '');
+    return json({ error: `读取场次失败：${text.slice(0, 200)}` }, rowsRes.status);
+  }
+  const rows = await rowsRes.json();
+  const list = Array.isArray(rows) ? rows : [];
+
+  let scanned = 0;
+  let moved = 0;
+  let uploadedBytes = 0;
+  let nextCursor = cursor;
+  let budgetLeft = uploadBudget;
+  const failures = [];
+
+  for (const row of list) {
+    scanned += 1;
+    nextCursor = Number(row.id) || nextCursor;
+    if (budgetLeft <= 0) continue;
+
+    let prefix = '';
+    let meta = null;
+    const rawPlatform = String(row.platform || '');
+    if (rawPlatform.startsWith('ARCHIVE:')) prefix = 'ARCHIVE:';
+    else if (rawPlatform.startsWith('META:')) prefix = 'META:';
+    const bodyText = prefix ? rawPlatform.slice(prefix.length) : rawPlatform;
+    if (bodyText.trim().startsWith('{')) {
+      try { meta = JSON.parse(bodyText); } catch (e) { meta = null; }
+    }
+
+    const patch = {};
+    let changed = false;
+
+    if (meta && typeof meta === 'object' && !Array.isArray(meta)) {
+      for (const field of TICKET_MEDIA_FIELDS) {
+        const value = meta[field];
+        if (typeof value !== 'string' || value.length < TICKET_MEDIA_MIN_CHARS) continue;
+        if (budgetLeft <= 0) break;
+        const parsed = parseMediaDataUrl(value);
+        if (!parsed) continue;
+        const ext = TICKET_MEDIA_EXT[parsed.mime];
+        const objectPath = `tickets/${row.id}/${field}.${ext}`;
+        const upload = await fetch(
+          `${env.SUPABASE_URL}/storage/v1/object/${TICKET_MEDIA_BUCKET}/${objectPath}`,
+          {
+            method: 'POST',
+            headers: {
+              ...chantStorageHeaders(env, false),
+              'Content-Type': parsed.mime,
+              'x-upsert': 'true',
+              'cache-control': 'public, max-age=31536000, immutable',
+            },
+            body: parsed.bytes,
+          }
+        );
+        if (!upload.ok) {
+          const text = await upload.text().catch(() => '');
+          failures.push(`${row.id}/${field}: ${text.slice(0, 120)}`);
+          continue;
+        }
+        budgetLeft -= 1;
+        moved += 1;
+        uploadedBytes += parsed.bytes.length;
+        meta[field] = `${env.SUPABASE_URL}/storage/v1/object/public/${TICKET_MEDIA_BUCKET}/${objectPath}`;
+        changed = true;
+      }
+      if (changed) patch.platform = `${prefix}${JSON.stringify(meta)}`;
+    }
+
+    const legacyPoster = row.poster_url;
+    if (typeof legacyPoster === 'string' && budgetLeft > 0 && parseMediaDataUrl(legacyPoster)) {
+      const parsed = parseMediaDataUrl(legacyPoster);
+      const ext = TICKET_MEDIA_EXT[parsed.mime];
+      const objectPath = `tickets/${row.id}/poster_url.${ext}`;
+      const upload = await fetch(
+        `${env.SUPABASE_URL}/storage/v1/object/${TICKET_MEDIA_BUCKET}/${objectPath}`,
+        {
+          method: 'POST',
+          headers: {
+            ...chantStorageHeaders(env, false),
+            'Content-Type': parsed.mime,
+            'x-upsert': 'true',
+            'cache-control': 'public, max-age=31536000, immutable',
+          },
+          body: parsed.bytes,
+        }
+      );
+      if (upload.ok) {
+        budgetLeft -= 1;
+        moved += 1;
+        uploadedBytes += parsed.bytes.length;
+        patch.poster_url = `${env.SUPABASE_URL}/storage/v1/object/public/${TICKET_MEDIA_BUCKET}/${objectPath}`;
+      }
+    }
+
+    if (Object.keys(patch).length) {
+      const patchRes = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(row.id)}`,
+        {
+          method: 'PATCH',
+          headers: { ...chantStorageHeaders(env, true), 'Prefer': 'return=minimal' },
+          body: JSON.stringify(patch),
+        }
+      );
+      if (!patchRes.ok) {
+        const text = await patchRes.text().catch(() => '');
+        failures.push(`写回 ${row.id} 失败: ${text.slice(0, 120)}`);
+      }
+    }
+  }
+
+  return json({
+    ok: true,
+    data: {
+      scanned,
+      moved,
+      uploadedKb: Math.round(uploadedBytes / 1024),
+      nextCursor,
+      remaining: list.length >= rowLimit,
+      failures: failures.slice(0, 5),
+    },
+  });
+}
+
 function chantAudioFileMeta(file) {
   const name = String(file && file.name || '');
   const match = name.match(/\.([a-z0-9]+)$/i);
@@ -526,6 +712,10 @@ export async function onRequest(context) {
     'Content-Type': 'application/json',
     'Prefer': 'return=representation',
   };
+
+  if (action === 'relocateTicketMedia') {
+    return handleRelocateTicketMedia(env, payload);
+  }
 
   let url;
   let method;
