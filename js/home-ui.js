@@ -296,7 +296,7 @@ function renderAnniversaryCard() {
     ? `<span class="anniv-day-item anniv-day-item--compact" title="${escapeAnnivAttr(microTitle)}"><span class="anniv-day-prefix">距</span>${microItems.map(it =>
         `${escapeAnnivText(it.name)}${it.label ? `<span class="anniv-day-label">${escapeAnnivText(it.label)}</span>` : ''} <strong class="anniv-days" style="color:${it.color}">${it.days}</strong>`
       ).join(' <span class="anniv-day-sep">·</span> ')}<span class="anniv-day-suffix">天</span></span>`
-    : '<span class="text-[11px] text-slate-400">暂无纪念日，点击右侧管理添加</span>';
+    : '<span class="text-[11px] text-slate-400">暂无纪念日</span>';
 
   const editingField = anniversaryEditState.field;
   const nicknameHtml = editingField === 'fanNickname'
@@ -571,7 +571,7 @@ function renderAnniversaryManager() {
         ${deletedBuiltinCount ? `<button type="button" onclick="restoreAllBuiltinAnniversariesUI()" class="text-[10.5px] text-slate-500 hover:text-slate-900 underline underline-offset-2">↺ 恢复全部内置纪念日</button>` : ''}
       </div>
       ${inToolMode ? '' : `<div class="anniv-baseline-chips">
-        <span class="anniv-baseline-label">内置日期基准（点一下填入，可再改）：</span>
+        <span class="anniv-baseline-label">内置日期基准：</span>
         ${(typeof getBuiltinDateBaselines === 'function' ? getBuiltinDateBaselines() : []).map(b =>
           `<button type="button" class="anniv-baseline-chip" data-anniv-baseline="${escapeAnnivAttr(b.title)}" data-anniv-baseline-date="${escapeAnnivAttr(b.fullDate)}" onclick="managerQuickFillBaseline(this.dataset.annivBaseline, this.dataset.annivBaselineDate)">${escapeAnnivText(b.title)} · ${escapeAnnivText(b.fullDate)}</button>`
         ).join('')}

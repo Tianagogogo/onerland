@@ -1241,7 +1241,7 @@ function buildHotelPanelHtml(show, city, venue) {
     : buildFallbackVenueHotels(c);
   const enc = encodeURIComponent;
   const landmark = [
-    { label: `📍 ${v} 周边酒店`, desc: '已带入关键词与日期', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(v)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${v} 周边 酒店`)}` },
+    { label: `📍 ${v} 周边酒店`, desc: '场馆周边', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(v)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${v} 周边 酒店`)}` },
     { label: `🚇 ${c} 地铁沿线酒店`, desc: '地铁沿线通勤便捷', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 地铁 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${c} 地铁 酒店`)}` },
     { label: `🚄 ${c} 高铁站周边酒店`, desc: '高铁站周边返程方便', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 高铁站 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${c} 高铁站 酒店`)}` }
   ];
@@ -1321,7 +1321,7 @@ function buildTravelGroups() {
         links: [
           { label: '携程机票 · 去程', appUrl: 'ctrip://', desc: `${origin.city} → ${dest.city}${depart ? ` · ${depart}` : ''}`, url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(origin.city)}&acity=${enc(dest.city)}${depart ? `&ddate=${enc(depart)}` : ''}` },
           ...(back ? [{ label: '携程机票 · 返程', appUrl: 'ctrip://', desc: `${dest.city} → ${origin.city} · ${back}`, url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(dest.city)}&acity=${enc(origin.city)}&ddate=${enc(back)}` }] : []),
-          { label: '飞猪机票', appUrl: 'tbopen://m.taobao.com/tbopen/index.html', desc: '飞猪网页版首页 · 需登录比价', url: 'https://www.fliggy.com/air/' }
+          { label: '飞猪机票', appUrl: 'tbopen://m.taobao.com/tbopen/index.html', desc: '飞猪首页', url: 'https://www.fliggy.com/air/' }
         ]
       },
       {
@@ -1332,7 +1332,7 @@ function buildTravelGroups() {
         links: [
           { label: '携程火车票 · 去程', appUrl: 'ctrip://', desc: `${originRail.name || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`, url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
           ...(back ? [{ label: '携程火车票 · 返程', appUrl: 'ctrip://', desc: `${trainTo} → ${originRail.name || origin.city} · ${back}`, url: `https://m.ctrip.com/webapp/train/list?fromStation=${enc(trainTo)}&toStation=${enc(originRail.name || origin.city)}&trainDate=${enc(back)}` }] : []),
-          { label: '铁路 12306 官方', desc: '官网首页 · 需手动填车站与日期', url: 'https://www.12306.cn/index/' }
+          { label: '铁路 12306 官方', desc: '官网首页', url: 'https://www.12306.cn/index/' }
         ]
       },
       {
@@ -1506,8 +1506,7 @@ function ensureTravelModal() {
       <div class="travel-dest-hubs hidden" id="travel-dest-hubs"></div>
       <div class="travel-body" id="travel-body"></div>
       <div class="travel-foot">
-        全部为官方/正规平台直达链接，新标签页打开；本站不抓取任何第三方页面数据，也不参与任何交易。<br />
-        📱 手机浏览器打开可自动拉起对应 App；若在微信内打开，点右上角「在默认浏览器打开」即可一键唤醒 App。
+        全部为官方/正规平台直达链接，新标签页打开；本站不参与任何交易。
       </div>
     </div>
   `;
@@ -1816,8 +1815,7 @@ function ensureCheckinModal() {
         </div>
       </div>
       <div class="travel-foot">
-        美食与打卡信息由站外平台提供，新标签页打开；同款投稿经审核后公开展示，仅保存在本站数据库。<br />
-        📱 手机浏览器打开可自动拉起对应 App；若在微信内打开，点右上角「在默认浏览器打开」体验更完整。
+        美食与打卡信息由站外平台提供，新标签页打开；同款投稿经审核后公开展示。
       </div>
     </div>
   `;
