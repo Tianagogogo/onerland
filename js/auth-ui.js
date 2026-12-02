@@ -129,6 +129,8 @@ function syncAuthState() {
   if (mediaMigrateBtn) mediaMigrateBtn.classList.toggle('hidden', !canUseAdminTools);
   const thumbGenBtn = document.getElementById('adm-thumb-gen-btn');
   if (thumbGenBtn) thumbGenBtn.classList.toggle('hidden', !canUseAdminTools);
+  const schedMigrateBtn = document.getElementById('adm-sched-migrate-btn');
+  if (schedMigrateBtn) schedMigrateBtn.classList.toggle('hidden', !canUseAdminTools);
   // ☑️ 批量管理演出：仅解锁后显示，锁定后自动退出并清除选择
   if (typeof updateAdminBatchVisibility === 'function') updateAdminBatchVisibility();
 

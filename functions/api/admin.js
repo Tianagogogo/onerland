@@ -33,6 +33,7 @@ const ALLOWED_ACTIONS = new Set([
   'deleteOnerDaily',
   'deleteOnerDailyBatch',
   'relocateTicketMedia',
+  'relocateScheduleMedia',
   'uploadTicketMedia',
   'setTicketPosterThumb',
 ]);
@@ -474,6 +475,129 @@ async function handleUploadTicketMedia(env, payload) {
   });
 }
 
+// 时间表 / 现场图同样是 base64 大户：逐张搬进云存储，换成公开链接，点开才会秒出
+async function handleRelocateScheduleMedia(env, payload) {
+  try {
+    await ensureTicketMediaBucket(env);
+  } catch (e) {
+    return json({ error: e.message || '图片桶初始化失败' }, 500);
+  }
+
+  const cursor = Math.max(0, Number(payload && payload.cursor) || 0);
+  const rowLimit = Math.min(20, Math.max(2, Number(payload && payload.rows) || 6));
+  const uploadBudget = Math.min(12, Math.max(1, Number(payload && payload.batch) || 6));
+
+  const rowsRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/tickets?select=id,platform&id=gt.${cursor}&order=id.asc&limit=${rowLimit}`,
+    { headers: chantStorageHeaders(env, false) }
+  );
+  if (!rowsRes.ok) {
+    const text = await rowsRes.text().catch(() => '');
+    return json({ error: `读取场次失败：${text.slice(0, 200)}` }, rowsRes.status);
+  }
+  const rowsJson = await rowsRes.json();
+  const list = Array.isArray(rowsJson) ? rowsJson : [];
+
+  let scanned = 0;
+  let moved = 0;
+  let uploadedBytes = 0;
+  let budgetLeft = uploadBudget;
+  let hitBudgetMidRow = false;
+  let lastDoneCursor = cursor;
+  let cursorForNext = cursor;
+  const failures = [];
+
+  for (const row of list) {
+    if (budgetLeft <= 0) break;
+    scanned += 1;
+    cursorForNext = Number(row.id) || cursorForNext;
+
+    let prefix = '';
+    const rawPlatform = String(row.platform || '');
+    if (rawPlatform.startsWith('ARCHIVE:')) prefix = 'ARCHIVE:';
+    else if (rawPlatform.startsWith('META:')) prefix = 'META:';
+    const bodyText = prefix ? rawPlatform.slice(prefix.length) : rawPlatform;
+    let meta = null;
+    if (bodyText.trim().startsWith('{')) {
+      try { meta = JSON.parse(bodyText); } catch (e) { meta = null; }
+    }
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+      lastDoneCursor = Number(row.id) || lastDoneCursor;
+      continue;
+    }
+
+    let changed = false;
+    for (const field of ['scheduleImgs', 'viewImgs']) {
+      const arr = meta[field];
+      if (!Array.isArray(arr) || !arr.length) continue;
+      for (let i = 0; i < arr.length; i++) {
+        const value = arr[i];
+        if (typeof value !== 'string' || value.length < TICKET_MEDIA_MIN_CHARS) continue;
+        if (/^https?:\/\//i.test(value)) continue;
+        if (budgetLeft <= 0) { hitBudgetMidRow = true; break; }
+        const parsed = parseMediaDataUrl(value);
+        if (!parsed) continue;
+        const ext = TICKET_MEDIA_EXT[parsed.mime];
+        const objectPath = `tickets/${row.id}/${field}-${i}.${ext}`;
+        const upload = await fetch(
+          `${env.SUPABASE_URL}/storage/v1/object/${TICKET_MEDIA_BUCKET}/${objectPath}`,
+          {
+            method: 'POST',
+            headers: {
+              ...chantStorageHeaders(env, false),
+              'Content-Type': parsed.mime,
+              'x-upsert': 'true',
+              'cache-control': 'public, max-age=31536000, immutable',
+            },
+            body: parsed.bytes,
+          }
+        );
+        if (!upload.ok) {
+          const text = await upload.text().catch(() => '');
+          failures.push(`${row.id}/${field}[${i}]: ${text.slice(0, 100)}`);
+          continue;
+        }
+        budgetLeft -= 1;
+        moved += 1;
+        uploadedBytes += parsed.bytes.length;
+        arr[i] = `${env.SUPABASE_URL}/storage/v1/object/public/${TICKET_MEDIA_BUCKET}/${objectPath}`;
+        changed = true;
+      }
+      if (hitBudgetMidRow) break;
+    }
+
+    if (changed) {
+      const patchRes = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(row.id)}`,
+        {
+          method: 'PATCH',
+          headers: { ...chantStorageHeaders(env, true), 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ platform: `${prefix}${JSON.stringify(meta)}` }),
+        }
+      );
+      if (!patchRes.ok) {
+        const text = await patchRes.text().catch(() => '');
+        failures.push(`写回 ${row.id} 失败: ${text.slice(0, 100)}`);
+      }
+    }
+
+    if (hitBudgetMidRow) break;
+    lastDoneCursor = Number(row.id) || lastDoneCursor;
+  }
+
+  return json({
+    ok: true,
+    data: {
+      scanned,
+      moved,
+      uploadedKb: Math.round(uploadedBytes / 1024),
+      nextCursor: lastDoneCursor || cursorForNext || cursor,
+      remaining: hitBudgetMidRow || list.length >= rowLimit,
+      failures: failures.slice(0, 5),
+    },
+  });
+}
+
 async function handleRelocateTicketMedia(env, payload) {
   try {
     await ensureTicketMediaBucket(env);
@@ -812,6 +936,10 @@ export async function onRequest(context) {
 
   if (action === 'relocateTicketMedia') {
     return handleRelocateTicketMedia(env, payload);
+  }
+
+  if (action === 'relocateScheduleMedia') {
+    return handleRelocateScheduleMedia(env, payload);
   }
 
   if (action === 'uploadTicketMedia') {

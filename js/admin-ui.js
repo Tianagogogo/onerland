@@ -2790,6 +2790,62 @@ async function compressLegacyCloudPosters() {
 
 
 // ================= 🚚 把历史海报搬出数据库，省掉每月出站流量 =================
+async function migrateScheduleMediaToStorage() {
+  if (!canEditContent()) {
+    alert('请先通过管理员密码解锁后再使用该工具。');
+    return;
+  }
+  if (!confirm(
+    '把每场演出里内嵌的时间表图 / 现场图搬到云存储。\n\n'
+    + '· 图片本身不压缩，画质不变，只换成链接\n'
+    + '· 点「出场时间」从 1.6MB 变成几十 KB，基本秒开\n'
+    + '· 分批执行，中途可以关页面，下次从断点继续\n\n'
+    + '是否开始？'
+  )) return;
+
+  const btn = document.getElementById('adm-sched-migrate-btn');
+  const statusEl = document.getElementById('adm-sched-migrate-status');
+  const setStatus = text => {
+    if (!statusEl) return;
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = text;
+  };
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在搬运…'; }
+
+  let cursor = 0;
+  let moved = 0;
+  let scanned = 0;
+  let kb = 0;
+  let rounds = 0;
+
+  try {
+    while (rounds < 60) {
+      rounds += 1;
+      const data = await adminApi('relocateScheduleMedia', { cursor, batch: 6, rows: 8 }) || {};
+      scanned += Number(data.scanned || 0);
+      moved += Number(data.moved || 0);
+      kb += Number(data.uploadedKb || 0);
+      cursor = Number(data.nextCursor || cursor);
+      setStatus(`第 ${rounds} 批：已扫描 ${scanned} 场，搬走 ${moved} 张（约 ${Math.round(kb / 1024 * 10) / 10}MB）…`);
+      if (!data.remaining) break;
+      if (Number(data.moved || 0) === 0 && Number(data.scanned || 0) === 0) break;
+    }
+
+    if (typeof publicDataCacheClearAll === 'function') publicDataCacheClearAll();
+    if (moved > 0 && typeof loadTourData === 'function') await loadTourData(true);
+
+    const summary = `✅ 已搬走 ${moved} 张时间表/现场图（约 ${Math.round(kb / 1024 * 10) / 10}MB），共扫描 ${scanned} 场`;
+    setStatus(summary);
+    alert(`${summary}\n\n现在点「出场时间」应该很快就出来了。`);
+  } catch (e) {
+    setStatus(`❌ 搬运中断：${e.message || '网络异常'}`);
+    alert(`搬运中断：${e.message || '网络异常'}\n下次再点一次会从断点继续。`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🖼 时间表搬到云存储'; }
+  }
+}
+window.migrateScheduleMediaToStorage = migrateScheduleMediaToStorage;
+
 async function migrateCloudTicketMediaToStorage() {
   if (!canEditContent()) {
     alert('请先通过管理员密码解锁后再使用该工具。');
