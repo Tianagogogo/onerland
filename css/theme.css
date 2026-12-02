@@ -20000,3 +20000,21 @@ body.tool-mode .collection-custom-member-field {
     width: 100%;
   }
 }
+
+/* ===== 出行比价：出发站点选择（高铁站 / 机场） ===== */
+.travel-origin-hubs { padding: 4px 16px 0; }
+.travel-origin-hubs .travel-dest-options {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+.travel-origin-hubs .travel-dest-options::-webkit-scrollbar { display: none; }
+.travel-origin-hubs .travel-dest-chip { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .travel-origin-hubs { padding: 3px 13px 0; }
+}

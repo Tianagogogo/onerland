@@ -55,13 +55,65 @@ const TRAVEL_CITIES = [
   { city: '温州', iata: 'WNZ', station: '温州南' },
   { city: '常州', iata: 'CZX', station: '常州北' },
   { city: '烟台', iata: 'YNT', station: '烟台' },
-  { city: '桂林', iata: 'KWL', station: '桂林北' }
+  { city: '桂林', iata: 'KWL', station: '桂林北' },
+  { city: '南通', iata: 'NTG', station: '南通西' },
+  { city: '徐州', iata: 'XUZ', station: '徐州东' },
+  { city: '洛阳', iata: 'LYA', station: '洛阳龙门' },
+  { city: '绍兴', iata: '', station: '绍兴北' },
+  { city: '嘉兴', iata: '', station: '嘉兴南' },
+  { city: '金华', iata: 'YIW', station: '金华' },
+  { city: '台州', iata: 'HYN', station: '台州西' },
+  { city: '泉州', iata: 'JJN', station: '泉州' },
+  { city: '珠海', iata: 'ZUH', station: '珠海' },
+  { city: '东莞', iata: '', station: '东莞' },
+  { city: '惠州', iata: 'HUZ', station: '惠州北' },
+  { city: '汕头', iata: 'SWA', station: '汕头' },
+  { city: '湛江', iata: 'ZHA', station: '湛江西' },
+  { city: '三亚', iata: 'SYX', station: '三亚' },
+  { city: '柳州', iata: 'LZH', station: '柳州' },
+  { city: '宜昌', iata: 'YIH', station: '宜昌东' },
+  { city: '襄阳', iata: 'XFN', station: '襄阳东' },
+  { city: '绵阳', iata: 'MIG', station: '绵阳' },
+  { city: '昆山', iata: '', station: '昆山南' },
+  { city: '扬州', iata: 'YTY', station: '扬州东' },
+  { city: '盐城', iata: 'YNZ', station: '盐城' },
+  { city: '连云港', iata: 'LYG', station: '连云港' },
+  { city: '芜湖', iata: 'WHA', station: '芜湖' },
+  { city: '阜阳', iata: 'FUG', station: '阜阳西' },
+  { city: '临沂', iata: 'LYI', station: '临沂北' },
+  { city: '潍坊', iata: 'WEF', station: '潍坊' },
+  { city: '淄博', iata: '', station: '淄博' },
+  { city: '威海', iata: 'WEH', station: '威海' },
+  { city: '泰安', iata: '', station: '泰安' },
+  { city: '唐山', iata: 'TVS', station: '唐山' },
+  { city: '保定', iata: '', station: '保定东' },
+  { city: '邯郸', iata: 'HDG', station: '邯郸东' },
+  { city: '包头', iata: 'BAV', station: '包头' },
+  { city: '银川', iata: 'INC', station: '银川' },
+  { city: '西宁', iata: 'XNN', station: '西宁' },
+  { city: '拉萨', iata: 'LXA', station: '拉萨' },
+  { city: '张家界', iata: 'DYG', station: '张家界西' },
+  { city: '常德', iata: 'CGD', station: '常德' },
+  { city: '岳阳', iata: '', station: '岳阳东' },
+  { city: '衡阳', iata: 'HNY', station: '衡阳东' },
+  { city: '株洲', iata: '', station: '株洲西' },
+  { city: '九江', iata: 'JIU', station: '九江' },
+  { city: '赣州', iata: 'KOW', station: '赣州西' },
+  { city: '上饶', iata: 'SQD', station: '上饶' },
+  { city: '莆田', iata: '', station: '莆田' },
+  { city: '漳州', iata: '', station: '漳州' },
+  { city: '肇庆', iata: '', station: '肇庆东' },
+  { city: '北海', iata: 'BHY', station: '北海' },
+  { city: '遵义', iata: 'ZYI', station: '遵义' },
+  { city: '大理', iata: 'DLU', station: '大理' },
+  { city: '丽江', iata: 'LJG', station: '丽江' },
+  { city: '揭阳', iata: 'SWA', station: '揭阳' }
 ];
 
 const TRAVEL_ORIGIN_KEY = 'onerland_travel_origin_v1';
 // 热门出发城市快捷胶囊（点一下就切换出发地）
 const TRAVEL_HOT_CITIES = ['北京', '上海', '广州', '深圳', '成都', '杭州', '重庆', '武汉', '西安', '南京', '长沙', '合肥'];
-const travelHelperState = { show: null, origin: '北京', depart: '', ret: '', openGroup: '', destHub: '' };
+const travelHelperState = { show: null, origin: '北京', depart: '', ret: '', openGroup: '', destHub: '', originHub: '' };
 
 function travelCityMeta(cityName) {
   const name = String(cityName || '').trim();
@@ -1236,6 +1288,10 @@ function buildTravelGroups() {
   const show = travelHelperState.show || {};
   const dest = travelCityMeta(show.city);
   const origin = travelCityMeta(travelHelperState.origin);
+  const originHubs = travelCityHubs(origin.city);
+  const originPick = originHubs.find(h => h.id === travelHelperState.originHub) || null;
+  const originRail = (originPick && originPick.kind === 'rail') ? originPick : (originHubs.find(h => h.kind === 'rail') || { name: origin.station || origin.city, iata: origin.iata || '' });
+  const originAir = (originPick && originPick.kind === 'air') ? originPick : (originHubs.find(h => h.kind === 'air') || { name: origin.city, iata: origin.iata || '' });
   const venue = String(show.venue || dest.city || '').trim() || dest.city;
   const depart = travelHelperState.depart;
   const back = travelHelperState.ret;
@@ -1247,8 +1303,8 @@ function buildTravelGroups() {
   const flightToCode = hub.iata || dest.iata || '';
   const trainTo = railHub.name || dest.station || dest.city;
   const hubSuffix = hubs.length > 1 ? ` · ${hub.name}` : '';
-  const flightParams = `fromCity=${enc(origin.city)}&toCity=${enc(dest.city)}&fromCode=${enc(origin.iata || '')}&toCode=${enc(flightToCode)}&departDate=${enc(depart)}`;
-  const trainParams = `fromStation=${enc(origin.station || origin.city)}&toStation=${enc(trainTo)}&trainDate=${enc(depart)}`;
+  const flightParams = `fromCity=${enc(origin.city)}&toCity=${enc(dest.city)}&fromCode=${enc(originAir.iata || origin.iata || '')}&toCode=${enc(flightToCode)}&departDate=${enc(depart)}`;
+  const trainParams = `fromStation=${enc(originRail.name || origin.station || origin.city)}&toStation=${enc(trainTo)}&trainDate=${enc(depart)}`;
   const keyword = `${origin.city} → ${dest.city}${hubSuffix}${depart || back ? ` ${depart || ''}${back ? `至${back}` : ''}` : ''}${venue ? ` ${venue}` : ''}`.trim();
 
   return {
@@ -1261,7 +1317,7 @@ function buildTravelGroups() {
         id: 'flights',
         icon: '✈️',
         title: '机票',
-        hint: `${origin.city} → ${hub.kind === 'air' ? hub.name : (flightToCode || dest.city)}${depart ? ` · ${depart}` : ''}`,
+        hint: `${originAir.name || origin.city} → ${hub.kind === 'air' ? hub.name : (flightToCode || dest.city)}${depart ? ` · ${depart}` : ''}`,
         links: [
           { label: '携程机票 · 去程', appUrl: 'ctrip://', desc: `${origin.city} → ${dest.city}${depart ? ` · ${depart}` : ''}`, url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(origin.city)}&acity=${enc(dest.city)}${depart ? `&ddate=${enc(depart)}` : ''}` },
           ...(back ? [{ label: '携程机票 · 返程', appUrl: 'ctrip://', desc: `${dest.city} → ${origin.city} · ${back}`, url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(dest.city)}&acity=${enc(origin.city)}&ddate=${enc(back)}` }] : []),
@@ -1272,10 +1328,10 @@ function buildTravelGroups() {
         id: 'trains',
         icon: '🚄',
         title: '高铁',
-        hint: `${origin.station || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`,
+        hint: `${originRail.name || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`,
         links: [
-          { label: '携程火车票 · 去程', appUrl: 'ctrip://', desc: `${origin.station || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`, url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
-          ...(back ? [{ label: '携程火车票 · 返程', appUrl: 'ctrip://', desc: `${trainTo} → ${origin.station || origin.city} · ${back}`, url: `https://m.ctrip.com/webapp/train/list?fromStation=${enc(trainTo)}&toStation=${enc(origin.station || origin.city)}&trainDate=${enc(back)}` }] : []),
+          { label: '携程火车票 · 去程', appUrl: 'ctrip://', desc: `${originRail.name || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`, url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
+          ...(back ? [{ label: '携程火车票 · 返程', appUrl: 'ctrip://', desc: `${trainTo} → ${originRail.name || origin.city} · ${back}`, url: `https://m.ctrip.com/webapp/train/list?fromStation=${enc(trainTo)}&toStation=${enc(originRail.name || origin.city)}&trainDate=${enc(back)}` }] : []),
           { label: '铁路 12306 官方', desc: '官网首页 · 需手动填车站与日期', url: 'https://www.12306.cn/index/' }
         ]
       },
@@ -1442,6 +1498,7 @@ function ensureTravelModal() {
         </label>
       </div>
       <div class="travel-hot-cities" id="travel-hot-cities"></div>
+      <div class="travel-origin-hubs" id="travel-origin-hubs"></div>
       <div class="travel-dest-hubs hidden" id="travel-dest-hubs"></div>
       <div class="travel-body" id="travel-body"></div>
       <div class="travel-foot">
@@ -1469,12 +1526,22 @@ function ensureTravelModal() {
     if (!chip) return;
     event.preventDefault();
     travelHelperState.origin = travelCityMeta(chip.dataset.hotCity).city;
+    travelHelperState.originHub = '';
     setTravelOrigin(travelHelperState.origin);
     renderTravelHelper();
     loadTravelFlightPrices();
   });
 
   modal.addEventListener('click', event => {
+    const originChip = event.target.closest('[data-origin-hub]');
+    if (originChip) {
+      event.preventDefault();
+      event.stopPropagation();
+      travelHelperState.originHub = originChip.dataset.originHub || '';
+      renderTravelHelper();
+      loadTravelFlightPrices();
+      return;
+    }
     const destChip = event.target.closest('[data-dest-hub]');
     if (destChip) {
       event.preventDefault();
@@ -1493,6 +1560,7 @@ function ensureTravelModal() {
     const val = String(event.target.value || '').trim();
     const meta = travelCityMeta(val);
     travelHelperState.origin = meta.city;
+    travelHelperState.originHub = '';
     setTravelOrigin(meta.city);
     renderTravelHelper();
   });
@@ -1525,6 +1593,23 @@ function renderTravelHelper() {
   const dateText = String(show.date || '').slice(0, 10);
   if (dateText) titleParts.push(dateText);
   sub.textContent = titleParts.join(' · ');
+
+  const originHubs = travelCityHubs(data.origin.city);
+  const originBox = modal.querySelector('#travel-origin-hubs');
+  if (originBox) {
+    if (originHubs.length > 1) {
+      const picked = travelHelperState.originHub || (originHubs.find(h => h.kind === 'rail') || originHubs[0]).id;
+      originBox.innerHTML = `
+        <div class="travel-dest-options">
+          ${originHubs.map(item => `
+            <button type="button" class="travel-dest-chip ${item.kind === 'air' ? 'is-air' : 'is-rail'} ${item.id === picked ? 'is-active' : ''}" data-origin-hub="${travelEsc(item.id)}" title="${travelEsc(item.desc)}">
+              <span>${travelEsc(item.name)}</span>
+            </button>`).join('')}
+        </div>`;
+    } else {
+      originBox.innerHTML = '';
+    }
+  }
 
   const hubs = travelCityHubs(data.dest.city);
   const hub = selectedTravelHub(data.dest.city);
