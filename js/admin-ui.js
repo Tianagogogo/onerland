@@ -2495,8 +2495,25 @@ async function fetchPosterBitmap(src) {
   }
 }
 
+// <img crossorigin> 兜底：fetch 被拦截（如旧 Service Worker 命中 opaque 缓存）时仍能出图
+function loadPosterImageFallback(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('图片解码失败'));
+    img.src = src;
+  });
+}
+
 async function buildPosterThumbDataUrl(src) {
-  const bmp = await fetchPosterBitmap(src);
+  let bmp;
+  try {
+    bmp = await fetchPosterBitmap(src);
+  } catch (e) {
+    bmp = await loadPosterImageFallback(src);
+  }
   const w = bmp.width || 1;
   const h = bmp.height || 1;
   const ratio = w > POSTER_THUMB_WIDTH ? POSTER_THUMB_WIDTH / w : 1;
