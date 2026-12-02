@@ -20046,3 +20046,11 @@ body.tool-mode .collection-custom-member-field {
     line-height: 1;
   }
 }
+
+/* 出发城市：手机上收掉胶囊排，改用原生下拉（可选全量城市 / 站点） */
+@media (max-width: 640px) {
+  .travel-hot-cities { display: none !important; }
+  #travel-origin-hubs { display: none !important; }
+  #travel-origin-hub-field { grid-column: 1 / -1; }
+  #travel-origin-hub-field.hidden { display: none !important; }
+}

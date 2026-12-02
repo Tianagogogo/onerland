@@ -1488,6 +1488,10 @@ function ensureTravelModal() {
           <span>出发城市</span>
           <select id="travel-origin" class="travel-select"></select>
         </label>
+        <label class="travel-field" id="travel-origin-hub-field">
+          <span>出发站点</span>
+          <select id="travel-origin-hub" class="travel-select"></select>
+        </label>
         <label class="travel-field">
           <span>去程日期</span>
           <input id="travel-depart" type="date" />
@@ -1533,15 +1537,6 @@ function ensureTravelModal() {
   });
 
   modal.addEventListener('click', event => {
-    const originChip = event.target.closest('[data-origin-hub]');
-    if (originChip) {
-      event.preventDefault();
-      event.stopPropagation();
-      travelHelperState.originHub = originChip.dataset.originHub || '';
-      renderTravelHelper();
-      loadTravelFlightPrices();
-      return;
-    }
     const destChip = event.target.closest('[data-dest-hub]');
     if (destChip) {
       event.preventDefault();
@@ -1556,6 +1551,14 @@ function ensureTravelModal() {
     }
   });
 
+  const originHubSelect = modal.querySelector('#travel-origin-hub');
+  if (originHubSelect) {
+    originHubSelect.addEventListener('change', event => {
+      travelHelperState.originHub = String(event.target.value || '');
+      renderTravelHelper();
+      loadTravelFlightPrices();
+    });
+  }
   originSelect.addEventListener('change', event => {
     const val = String(event.target.value || '').trim();
     const meta = travelCityMeta(val);
@@ -1594,20 +1597,24 @@ function renderTravelHelper() {
   if (dateText) titleParts.push(dateText);
   sub.textContent = titleParts.join(' · ');
 
+  // 出发城市下拉：选中状态要跟着状态走，否则点胶囊后框里还是旧城市
+  const originSelectNow = modal.querySelector('#travel-origin');
+  if (originSelectNow && originSelectNow.value !== data.origin.city) originSelectNow.value = data.origin.city;
+
+  // 出发站点：只有多站点的城市才出现，用一个下拉替掉原来那排挤在一起的胶囊
   const originHubs = travelCityHubs(data.origin.city);
-  const originBox = modal.querySelector('#travel-origin-hubs');
-  if (originBox) {
+  const hubField = modal.querySelector('#travel-origin-hub-field');
+  const hubSelect = modal.querySelector('#travel-origin-hub');
+  if (hubField && hubSelect) {
     if (originHubs.length > 1) {
       const picked = travelHelperState.originHub || (originHubs.find(h => h.kind === 'rail') || originHubs[0]).id;
-      originBox.innerHTML = `
-        <div class="travel-dest-options">
-          ${originHubs.map(item => `
-            <button type="button" class="travel-dest-chip ${item.kind === 'air' ? 'is-air' : 'is-rail'} ${item.id === picked ? 'is-active' : ''}" data-origin-hub="${travelEsc(item.id)}" title="${travelEsc(item.desc)}">
-              <span>${travelEsc(item.name)}</span>
-            </button>`).join('')}
-        </div>`;
+      hubSelect.innerHTML = originHubs.map(item =>
+        `<option value="${travelEsc(item.id)}"${item.id === picked ? ' selected' : ''}>${travelEsc(item.name)}</option>`
+      ).join('');
+      hubField.classList.remove('hidden');
     } else {
-      originBox.innerHTML = '';
+      hubSelect.innerHTML = '';
+      hubField.classList.add('hidden');
     }
   }
 
