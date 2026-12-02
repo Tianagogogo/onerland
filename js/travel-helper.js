@@ -1141,7 +1141,7 @@ function travelHotelLinks(city, hotelName, checkIn, checkOut) {
   const ci = String(checkIn || '').slice(0, 10);
   const co = String(checkOut || '').slice(0, 10);
   return {
-    ctrip: `https://hotels.ctrip.com/hotels/list?cityName=${enc(city)}&keyword=${enc(hotelName)}${ci ? `&checkin=${ci}` : ''}${co ? `&checkout=${co}` : ''}`,
+    ctrip: `https://m.ctrip.com/webapp/hotel/hotellist?cityName=${enc(city)}&keyword=${enc(hotelName)}${ci ? `&checkin=${ci}` : ''}${co ? `&checkout=${co}` : ''}`,
     meituan: `https://i.meituan.com/hotel/?cityName=${enc(city)}&keyword=${enc(hotelName)}${ci ? `&checkin=${ci}` : ''}${co ? `&checkout=${co}` : ''}`
   };
 }
@@ -1158,9 +1158,9 @@ function buildHotelPanelHtml(show, city, venue) {
     : buildFallbackVenueHotels(c);
   const enc = encodeURIComponent;
   const landmark = [
-    { label: `📍 ${v} 周边酒店`, desc: '跳转后可按距离/价格筛选', url: `https://hotels.ctrip.com/hotels/list?cityName=${enc(c)}&keyword=${enc(v)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}` },
-    { label: `🚇 ${c} 地铁沿线酒店`, desc: '地铁沿线通勤便捷', url: `https://hotels.ctrip.com/hotels/list?cityName=${enc(c)}&keyword=${enc(`${c} 地铁 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}` },
-    { label: `🚄 ${c} 高铁站周边酒店`, desc: '高铁站周边返程方便', url: `https://hotels.ctrip.com/hotels/list?cityName=${enc(c)}&keyword=${enc(`${c} 高铁站 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}` }
+    { label: `📍 ${v} 周边酒店`, desc: '美团网页版 · 已带入关键词与日期', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(v)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}` },
+    { label: `🚇 ${c} 地铁沿线酒店`, desc: '地铁沿线通勤便捷', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 地铁 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}` },
+    { label: `🚄 ${c} 高铁站周边酒店`, desc: '高铁站周边返程方便', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 高铁站 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}` }
   ];
   return `
     <div class="travel-hotel-block">
@@ -1229,9 +1229,8 @@ function buildTravelGroups() {
         title: '机票',
         hint: `${origin.city} → ${hub.kind === 'air' ? hub.name : (flightToCode || dest.city)}${depart ? ` · ${depart}` : ''}`,
         links: [
-          { label: '携程机票', desc: '移动端 H5 机票首页', url: `https://m.ctrip.com/html5/flight/swift/index?${flightParams}` },
-          { label: '去哪儿机票', desc: '多航司比价 / 中转', url: `https://flight.qunar.com/?${flightParams}` },
-          { label: '飞猪机票', desc: '阿里系运价与优惠', url: `https://h5.m.taobao.com/trip/flight/search/index.html?${flightParams}` }
+          { label: '携程机票', desc: '网页版 · 已带入城市与日期', url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(origin.city)}&acity=${enc(dest.city)}${depart ? `&ddate=${enc(depart)}` : ''}` },
+          { label: '飞猪机票', desc: '飞猪网页版首页 · 需登录比价', url: 'https://www.fliggy.com/air/' }
         ]
       },
       {
@@ -1240,9 +1239,8 @@ function buildTravelGroups() {
         title: '高铁',
         hint: `${origin.station || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`,
         links: [
-          { label: '铁路 12306 官方', desc: '官方余票与正晚点（移动端自适应）', url: `https://www.12306.cn/index/?${trainParams}` },
-          { label: '携程火车票', desc: '余票 / 票价对比', url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
-          { label: '去哪儿火车票', desc: '车次耗时 / 中转组合', url: `https://train.qunar.com/list_num.html?${trainParams}` }
+          { label: '携程火车票', desc: '网页版 · 已带入车站与日期', url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
+          { label: '铁路 12306 官方', desc: '官网首页 · 需手动填车站与日期', url: 'https://www.12306.cn/index/' }
         ]
       },
       {
@@ -1252,13 +1250,8 @@ function buildTravelGroups() {
         hint: `${venue} · 地铁 / 打车`,
         links: [
           {
-            label: '高德地图 · 路线 / 打车',
-            desc: `${venue} · 公交地铁优先（可唤醒 App）`,
-            url: `https://uri.amap.com/navigation?to=,,${enc(venue)}&mode=bus&src=onerland&callnative=1`
-          },
-          {
-            label: '百度地图 · 地铁换乘',
-            desc: `${venue} · 公交/地铁耗时（可唤醒 App）`,
+            label: '百度地图 · 路线规划',
+            desc: `${venue} · 网页版路线页，终点需手动填`,
             url: `https://api.map.baidu.com/direction?destination=${enc(venue)}&mode=transit&output=html&src=webapp.onerland.onerland`
           }
         ]
