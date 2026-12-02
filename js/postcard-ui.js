@@ -250,15 +250,24 @@
       fromWallet: true
     })));
     const cities = [...new Set(allVisits.map(fp => String(fp.city || '').trim()).filter(Boolean))];
-    const distribution = { tour: 0, festival: 0, anniversary: 0, other: 0 };
+    const distribution = { tour: 0, festival: 0, anniversary: 0, fanmeeting: 0, other: 0 };
+    const showDateOf = s => String(s.show_date || s.showDate || s.date || '').slice(0, 10);
     allVisits.forEach(fp => {
-      const text = [fp.title, fp.city, fp.venue].filter(Boolean).join(' ');
-      const matched = shows.find(s => String(s.showKey || '') === String(fp.showKey || '') && fp.showKey
-        || (String(s.city || '') === String(fp.city || '') && String(s.show_date || s.showDate || '').slice(0, 10) === String(fp.date || '')));
-      let key = matched && typeof getShowCategoryKey === 'function'
-        ? getShowCategoryKey(matched)
-        : (typeof detectShowCategoryFromText === 'function' ? detectShowCategoryFromText(text) : '');
-      if (!key || !distribution[key]) key = 'other';
+      const text = [fp.title, fp.city, fp.venue, fp.theme].filter(Boolean).join(' ');
+      const fpDate = String(fp.date || '').slice(0, 10);
+      // 足迹标题常只存城市名：优先按「日期 + 城市/场馆/标题」找原演出，再退回 showKey
+      const matched = shows.find(s => {
+        if (fpDate && showDateOf(s) !== fpDate) return false;
+        const sameCity = fp.city && String(s.city || '') === String(fp.city);
+        const sameVenue = fp.venue && String(s.venue || '') === String(fp.venue);
+        const sameTitle = fp.title && String(s.title || '') === String(fp.title);
+        return sameCity || sameVenue || sameTitle;
+      }) || shows.find(s => fp.showKey && String(s.showKey || '') === String(fp.showKey))
+        || shows.find(s => fpDate && showDateOf(s) === fpDate);
+      let key = fp.category
+        || (matched && typeof getShowCategoryKey === 'function' ? getShowCategoryKey(matched) : '')
+        || (typeof detectShowCategoryFromText === 'function' ? detectShowCategoryFromText(text) : '');
+      if (!key || !(key in distribution)) key = 'other';
       distribution[key] += 1;
     });
 
@@ -512,7 +521,7 @@
       <p class="postcard-message">${esc(messageFor(stats, period.type))}</p>
       ${noteHtml}
       ${statsHtml(stats)}
-      <div class="postcard-distribution">🎤 演唱会 ${dist.tour || 0} · 🎪 音乐节 ${dist.festival || 0} · 🎂 周年派对 ${dist.anniversary || 0} · ✨ 晚会/歌会/其他 ${dist.other || 0}</div>
+      <div class="postcard-distribution">🎤 演唱会 ${dist.tour || 0} · 🎪 音乐节 ${dist.festival || 0} · 🎂 周年派对 ${dist.anniversary || 0}${Number(dist.fanmeeting) ? ` · 🤝 见面会 ${dist.fanmeeting}` : ''} · ✨ 晚会/歌会/其他 ${dist.other || 0}</div>
       <div class="postcard-paper-foot">ONERLAND · 追星明信片 · 本机生成</div>
     </div>`;
   }

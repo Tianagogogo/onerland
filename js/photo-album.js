@@ -191,20 +191,30 @@
   }
 
   function listShowOptions() {
-    return showRecords().map(row => {
+    const deduped = new Map();
+    showRecords().forEach(row => {
       const range = showDateRange(row);
       const title = String(row.title || row.city || '演出').trim();
       const date = range ? range.start : '';
-      return {
+      const venue = String(row.venue || '').trim();
+      // 云端场次与手动足迹会重复出现同一天同一场：按 日期+标题+场馆 合并，优先保留云端记录
+      const dedupeKey = `${date}|${venue || title}`;
+      const option = {
         id: showIdOf(row),
         albumKey: showAlbumKey(row),
         title,
-        venue: String(row.venue || ''),
+        venue,
         date,
         endDate: range ? range.end : '',
-        label: `${date || '日期待定'} · ${title}`
+        label: `${date || '日期待定'} · ${title}${venue ? ` · ${venue}` : ''}`,
+        manual: Boolean(row.manual),
+        cloud: row.cloudId != null
       };
-    }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const prev = deduped.get(dedupeKey);
+      const scoreOf = o => (o.manual ? 0 : 10) + (o.cloud ? 5 : 0) + Math.min(20, o.title.length / 4);
+      if (!prev || scoreOf(option) > scoreOf(prev)) deduped.set(dedupeKey, option);
+    });
+    return Array.from(deduped.values()).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
 
   function matchShowByDate(date) {
@@ -312,6 +322,7 @@
         <div class="photo-album-group-head">
           <span class="photo-album-group-title">${escapePhotoHtml(label)}</span>
           <span class="photo-album-group-count">${items.length} 张</span>
+          ${key === '__unmatched__' ? `<select class="photo-album-batch-select" title="把这一组照片一次性指定到场次" onchange="assignAllUnmatchedPhotoAlbums(this.value)">${optionHtml('')}<option value="" disabled selected>批量指定这一组场次…</option></select>` : ''}
         </div>
         <div class="photo-album-thumbs">
           ${items.map(item => `<div class="photo-album-thumb" title="${escapePhotoHtml(item.date || '无拍摄时间')}">
@@ -378,6 +389,17 @@
     openPhotoAlbumImport(input.files);
   }
   window.handlePhotoAlbumInput = handlePhotoAlbumInput;
+
+  function assignAllUnmatchedPhotoAlbums(showId) {
+    const id = String(showId || '');
+    if (!id) return;
+    let changed = 0;
+    importDraft.forEach(item => {
+      if (!item.showId) { item.showId = id; changed += 1; }
+    });
+    if (changed) renderImportDraft();
+  }
+  window.assignAllUnmatchedPhotoAlbums = assignAllUnmatchedPhotoAlbums;
 
   function assignPhotoAlbumDraftShow(photoId, showId) {
     if (!importDraft) return;
