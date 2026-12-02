@@ -835,14 +835,16 @@ function checkinRowsHtml(list, adminSide, city) {
     const mapArgs = `'${travelEsc(shopKeyword).replace(/'/g, "")}', '${travelEsc(String(city || '').trim()).replace(/'/g, "")}'`;
     const actionButtons = [
       cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openThirdPartyApp('dianping://shoplist/search?keyword=${encodeURIComponent(shopKeyword)}', '${dianpingUrl}')">⭐ 大众点评评价 ↗</button>` : '',
-      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : '',
-      hasProof ? `<button type="button" class="checkin-mini-btn" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : ''
+      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : ''
     ].filter(Boolean).join('');
     return `
       <div class="checkin-row is-approved">
         <div class="checkin-card-head">
           <div class="checkin-name">${checkinCategoryIcon(sp.category)} ${travelEsc(cleanShopName || '未命名打卡点')}</div>
-          ${adminSide ? `<button type="button" class="checkin-mini-btn is-danger checkin-head-delete" onclick="${adminSide === 'pending' ? 'adminRejectCheckin' : 'deleteApprovedCheckin'}('${travelEsc(sp.id)}')">🗑️ ${adminSide === 'pending' ? '驳回删除' : '删除'}</button>` : ''}
+          <div class="checkin-head-acts">
+            ${hasProof ? `<button type="button" class="checkin-mini-btn checkin-head-proof" onclick="event.stopPropagation(); openCheckinProof('${travelEsc(sp.id)}')">👀 出处</button>` : ''}
+            ${adminSide ? `<button type="button" class="checkin-mini-btn is-danger checkin-head-delete" onclick="${adminSide === 'pending' ? 'adminRejectCheckin' : 'deleteApprovedCheckin'}('${travelEsc(sp.id)}')">🗑️ ${adminSide === 'pending' ? '驳回删除' : '删除'}</button>` : ''}
+          </div>
         </div>
         <div class="checkin-tags">
           <span class="checkin-tag is-member">${travelEsc(members)}</span>
