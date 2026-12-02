@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261202_34" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261202_37" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261201_1952" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
@@ -321,6 +321,9 @@
             </div>
           </div>
         </div>
+        <div class="w-full overflow-x-auto flex justify-center bg-slate-100/80 p-3 rounded-xl border border-slate-200">
+          <canvas id="souvenir-ticket-canvas" width="1520" height="768" class="max-w-full h-auto rounded-xl" style="border-radius:12px;box-shadow:inset 0 1px 1px rgba(255,255,255,0.9), 0 8px 20px rgba(15,23,42,0.12);"></canvas>
+        </div>
         <div class="tw-primary-action-row">
           <button type="button" class="tw-primary-save-btn tw-save-wallet-btn" id="tw-save-btn" onclick="saveTicketWalletRecord()">📥 存入我的票夹</button>
           <button type="button" class="tw-primary-reset-btn" onclick="resetTicketWalletForm()">清空</button>
@@ -334,9 +337,6 @@
               <span>同步记入账本</span>
             </label>
           </div>
-        </div>
-        <div class="w-full overflow-x-auto flex justify-center bg-slate-100/80 p-3 rounded-xl border border-slate-200">
-          <canvas id="souvenir-ticket-canvas" width="1520" height="768" class="max-w-full h-auto rounded-xl" style="border-radius:12px;box-shadow:inset 0 1px 1px rgba(255,255,255,0.9), 0 8px 20px rgba(15,23,42,0.12);"></canvas>
         </div>
         </div>
       </div>

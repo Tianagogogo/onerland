@@ -20346,3 +20346,19 @@ body.tool-mode .collection-custom-member-field {
   .home-quick-tools-mobile { gap: 5px; }
   .home-quick-tools-mobile .almanac-entry-pill { padding: 0 8px; font-size: 10px; }
 }
+/* 保存条紧跟票根预览，导出条再下一层，形成 表单→样式→预览→保存→导出 的顺序 */
+.tw-primary-action-row { margin: 14px 0 6px; }
+.tw-export-bar { margin-top: 4px; }
+@media (min-width: 641px) {
+  .tw-primary-action-row {
+    position: sticky;
+    bottom: 6px;
+    z-index: 3;
+    backdrop-filter: blur(6px);
+  }
+}
+@media (min-width: 641px) {
+  .tw-primary-action-row {
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.10), inset 1px 1px 2px rgba(15, 23, 42, 0.05);
+  }
+}
