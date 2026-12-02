@@ -1014,6 +1014,7 @@ async function submitAdminQuickPostInner() {
   } catch (e) { /* 转存失败不阻塞保存，仍按内嵌版本写入 */ }
 
   // 列表缩略图：海报已是云链接且还没有小图时，现场生成一张（480px WebP）
+  if (mergedPosterThumb && !mergedPosterThumb.includes(`_${POSTER_THUMB_TAG}`)) mergedPosterThumb = '';
   if (!mergedPosterThumb && /^https?:\/\//i.test(mergedPoster)) {
     mergedPosterThumb = await buildAndUploadPosterThumb(mergedPoster);
   }
@@ -2476,8 +2477,9 @@ async function uploadInlineMediaIfNeeded(value, tag) {
 
 
 // 生成 480px 列表缩略图（WebP，回退 JPEG），只影响列表显示，灯箱仍用原图
-const POSTER_THUMB_WIDTH = 480;
-const POSTER_THUMB_QUALITY = 0.8;
+const POSTER_THUMB_WIDTH = 400;
+const POSTER_THUMB_QUALITY = 0.65;
+const POSTER_THUMB_TAG = 't2';
 
 // 取图走 fetch（能拿到真实 HTTP 状态码，好排查），再用 createImageBitmap 缩放
 async function fetchPosterBitmap(src) {
@@ -2544,7 +2546,7 @@ async function buildAndUploadPosterThumb(src) {
   try {
     const dataUrl = await buildPosterThumbDataUrl(source);
     if (!dataUrl) throw new Error('缩略图编码为空');
-    const data = await adminApi('uploadTicketMedia', { dataUrl, name: 'thumb' });
+    const data = await adminApi('uploadTicketMedia', { dataUrl, name: POSTER_THUMB_TAG });
     const url = (data && data.url) ? String(data.url) : '';
     if (!url) throw new Error('上传未返回链接');
     return url;
@@ -2872,7 +2874,7 @@ async function generateCloudPosterThumbs() {
       const poster = String(meta.posterUrl || meta.poster_url || '').trim();
       const thumb = String(meta.posterThumb || meta.poster_thumb || '').trim();
       if (!/^https?:\/\//i.test(poster)) return;
-      if (/^https?:\/\//i.test(thumb)) { skipped += 1; return; }
+      if (/^https?:\/\//i.test(thumb) && thumb.includes(`_${POSTER_THUMB_TAG}`)) { skipped += 1; return; }
       targets.push({ id: row.id, poster });
     });
 
