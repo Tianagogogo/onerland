@@ -20059,12 +20059,11 @@ body.tool-mode .collection-custom-member-field {
   #travel-origin-hub-field.hidden { display: none !important; }
 }
 
-/* 查看出处：桌面端跟「大众点评 / 地图导航」同一排，手机端收进标题行 */
+/* 查看出处：桌面端与手机端统一留在操作行，不再按屏宽隐藏 */
 .checkin-proof-action { display: inline-flex; }
-.checkin-head-proof { display: none; }
+.checkin-head-proof { display: none !important; }
 @media (max-width: 768px) {
-  .checkin-proof-action { display: none !important; }
-  .checkin-head-proof { display: inline-flex; }
+  .checkin-proof-action { display: inline-flex !important; }
 }
 
 /* ===== 城市美食直达卡：横排紧凑卡片，两列铺满不留大片空白 ===== */
