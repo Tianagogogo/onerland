@@ -120,7 +120,7 @@ async function handleAdminScheduleFiles(event) {
   let firstDataUrl = '';
   for (const file of files) {
     // 时间表：最长边 2560px、质量 0.92，保留两天拼图里的小字
-    const dataUrl = await compressTimetableImage(file, 2560, 0.92);
+    const dataUrl = await compressTimetableImage(file, 2000, 0.8);
     adminScheduleImgs.push(dataUrl);
     if (!firstDataUrl) firstDataUrl = dataUrl;
   }

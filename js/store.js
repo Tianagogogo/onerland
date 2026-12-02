@@ -93,12 +93,16 @@ async function fetchShowMedia(showId) {
 async function openShowtimeGallery(galleryId, showId) {
   const box = document.getElementById(galleryId);
   if (!box) return;
+  const trigger = box.previousElementSibling;
+  const triggerLabel = trigger && trigger.tagName === 'BUTTON' ? trigger.textContent : '';
   const read = () => Array.from(box.querySelectorAll('img')).map(img => img.getAttribute('src')).filter(Boolean);
   let imgs = read();
   if (!imgs.length) {
     const targetId = String(showId || box.dataset.showId || '').trim();
     if (targetId) {
+      if (trigger && trigger.tagName === 'BUTTON') { trigger.disabled = true; trigger.textContent = '⏳ 时间表加载中…'; }
       const media = await fetchShowMedia(targetId);
+      if (trigger && trigger.tagName === 'BUTTON' && triggerLabel) { trigger.disabled = false; trigger.textContent = triggerLabel; }
       imgs = media.scheduleImgs;
       if (imgs.length) {
         box.innerHTML = imgs.map(src => `<img src="${__showtimeEsc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`).join('');
@@ -911,7 +915,7 @@ function compressImageToDataURL(source, maxWidth = 640, quality = 0.72, maxBytes
 
 // 音乐节时间表长图专用：按「最大边长」限制而非最大宽度，保留密集小字。
 // 原图 < 1.2MB 时只转 WebP（原分辨率、q=0.92）；否则最长边压到 2560px。
-function compressTimetableImage(file, maxEdge = 2560, quality = 0.92) {
+function compressTimetableImage(file, maxEdge = 2000, quality = 0.8) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = ev => {
