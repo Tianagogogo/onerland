@@ -1027,6 +1027,14 @@ async function submitAdminQuickPostInner() {
     mergedOriginalPoster = relocated.originalPosterUrl || mergedOriginalPoster;
   } catch (e) { /* 转存失败不阻塞保存，仍按内嵌版本写入 */ }
 
+  // 时间表 / 现场图同样先落云存储：以后新上传的也自动变链接，点开不用再吞 1MB base64
+  let cloudScheduleImgs = adminScheduleImgs;
+  if (adminScheduleImgsLoaded && Array.isArray(adminScheduleImgs) && adminScheduleImgs.length) {
+    try {
+      cloudScheduleImgs = await uploadScheduleImgsIfNeeded(adminScheduleImgs, 'schedule');
+    } catch (e) { cloudScheduleImgs = adminScheduleImgs; }
+  }
+
   // 列表缩略图：海报已是云链接且还没有小图时，现场生成一张（480px WebP）
   if (mergedPosterThumb && !mergedPosterThumb.includes(`_${POSTER_THUMB_TAG}`)) mergedPosterThumb = '';
   if (!mergedPosterThumb && /^https?:\/\//i.test(mergedPoster)) {
@@ -1091,7 +1099,7 @@ async function submitAdminQuickPostInner() {
           slot: mergedSlot,
           time_slot: mergedSlot,
           merchBooth: mergedBooth,
-          scheduleImgs: adminScheduleImgsLoaded ? adminScheduleImgs : undefined,
+          scheduleImgs: adminScheduleImgsLoaded ? (cloudScheduleImgs || adminScheduleImgs) : undefined,
           theme: mergedTheme || normalizeSeriesKey(mergedTitle),
           city: cityText || (prevTicket && prevTicket.city) || ''
         }),
@@ -1130,10 +1138,13 @@ async function submitAdminQuickPostInner() {
           slot: mergedSlot,
           time_slot: mergedSlot,
           merchBooth: mergedBooth,
-          scheduleImgs: adminScheduleImgsLoaded ? adminScheduleImgs : undefined,
-          viewImgs: (existing && Array.isArray(existing.viewImgs) && existing.viewImgs.length)
-            ? existing.viewImgs
-            : (Array.isArray(existingMeta.viewImgs) ? existingMeta.viewImgs : []),
+          scheduleImgs: adminScheduleImgsLoaded ? (cloudScheduleImgs || adminScheduleImgs) : undefined,
+          viewImgs: await uploadScheduleImgsIfNeeded(
+            (existing && Array.isArray(existing.viewImgs) && existing.viewImgs.length)
+              ? existing.viewImgs
+              : (Array.isArray(existingMeta.viewImgs) ? existingMeta.viewImgs : []),
+            'view'
+          ),
           setlist: (existing && Array.isArray(existing.setlist) && existing.setlist.length)
             ? existing.setlist
             : (Array.isArray(existingMeta.setlist) ? existingMeta.setlist : []),
@@ -2575,6 +2586,15 @@ async function buildAndUploadPosterThumb(src) {
     notePosterThumbError((e && e.message) || '未知错误');
     return '';
   }
+}
+
+async function uploadScheduleImgsIfNeeded(imgs, tag) {
+  const list = Array.isArray(imgs) ? imgs : [];
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    out.push(await uploadInlineMediaIfNeeded(list[i], `${tag || 'schedule'}-${i}`));
+  }
+  return out;
 }
 
 async function relocateInlineMediaBeforeSave(fields) {
