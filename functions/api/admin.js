@@ -455,10 +455,12 @@ async function handleRelocateTicketMedia(env, payload) {
   let budgetLeft = uploadBudget;
   const failures = [];
 
+  let lastDoneCursor = cursor;
+  let hitBudgetMidRow = false;
+
   for (const row of list) {
+    if (budgetLeft <= 0) break;
     scanned += 1;
-    nextCursor = Number(row.id) || nextCursor;
-    if (budgetLeft <= 0) continue;
 
     let prefix = '';
     let meta = null;
@@ -477,7 +479,7 @@ async function handleRelocateTicketMedia(env, payload) {
       for (const field of TICKET_MEDIA_FIELDS) {
         const value = meta[field];
         if (typeof value !== 'string' || value.length < TICKET_MEDIA_MIN_CHARS) continue;
-        if (budgetLeft <= 0) break;
+        if (budgetLeft <= 0) { hitBudgetMidRow = true; break; }
         const parsed = parseMediaDataUrl(value);
         if (!parsed) continue;
         const ext = TICKET_MEDIA_EXT[parsed.mime];
@@ -549,7 +551,12 @@ async function handleRelocateTicketMedia(env, payload) {
         failures.push(`写回 ${row.id} 失败: ${text.slice(0, 120)}`);
       }
     }
+
+    if (hitBudgetMidRow) break;
+    lastDoneCursor = Number(row.id) || lastDoneCursor;
   }
+
+  nextCursor = lastDoneCursor;
 
   return json({
     ok: true,
@@ -558,7 +565,7 @@ async function handleRelocateTicketMedia(env, payload) {
       moved,
       uploadedKb: Math.round(uploadedBytes / 1024),
       nextCursor,
-      remaining: list.length >= rowLimit,
+      remaining: hitBudgetMidRow || list.length >= rowLimit,
       failures: failures.slice(0, 5),
     },
   });
