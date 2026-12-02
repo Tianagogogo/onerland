@@ -1019,7 +1019,9 @@ function renderUpcomingMiniTimeline() {
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
               ${item.venue
                 ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue)}" title="${escapeContributorText(item.venue)}">📍 ${escapeContributorText(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>`
-                : '<div class="timeline-meta-line tl-online-tag">🌐 线上场 · 无固定场馆</div>'}
+                : (showHasCity(item)
+                  ? `<div class="timeline-meta-line tl-online-tag">📍 ${escapeContributorText(cleanCityText(item.city) || item.city)} · 场馆待定</div>`
+                  : '<div class="timeline-meta-line tl-online-tag">🌐 线上场 · 无固定场馆</div>')}
               ${showtimeRowHtml}
               ${homePriceHtml}
               ${homeTimelineSaleStatusHtml(item, { isCanceled })}
@@ -1031,10 +1033,10 @@ function renderUpcomingMiniTimeline() {
         </div>
         ${mobileActionsHtml}
         <div class="tl-quick-bar" data-tl-bar="${idx}">
-          ${item.venue ? `<button type="button" class="tl-quick-btn" data-tl-action="traffic" data-tl-idx="${idx}" aria-expanded="false">🚇 交通</button>
+          ${item.venue || showHasCity(item) ? `<button type="button" class="tl-quick-btn" data-tl-action="traffic" data-tl-idx="${idx}" aria-expanded="false">🚇 交通</button>
           <button type="button" class="tl-quick-btn" data-tl-action="travel" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🚄 出行比价</button>
-          <button type="button" class="tl-quick-btn" data-tl-action="checkin" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🍜 同款打卡</button>
-          <button type="button" class="tl-quick-btn" data-tl-action="security" data-tl-idx="${idx}" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🛡️ 安检体验</button>` : ''}
+          <button type="button" class="tl-quick-btn" data-tl-action="checkin" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🍜 同款打卡</button>` : ''}
+          ${item.venue ? `<button type="button" class="tl-quick-btn" data-tl-action="security" data-tl-idx="${idx}" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🛡️ 安检体验</button>` : ''}
           <button type="button" class="tl-quick-btn" data-tl-action="buddy" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🤝 找搭子</button>
         </div>
       </div>

@@ -2809,6 +2809,23 @@ function cleanVenueText(value) {
 }
 window.cleanVenueText = cleanVenueText;
 
+// 城市占位 / 线上城市：这些值代表「没有可出行的实体城市」
+const CITY_PLACEHOLDER_RE = /^(待定|待补充|未知|暂无|无|线上|线上场|线下|云端|云演出|网络|网络直播|直播|全网|不限|全国)$/;
+
+function cleanCityText(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  return CITY_PLACEHOLDER_RE.test(text) ? '' : text;
+}
+window.cleanCityText = cleanCityText;
+
+// 场次是否具备可出行城市（有城市就能用交通 / 出行比价 / 同款打卡）
+function showHasCity(item) {
+  if (!item) return false;
+  return Boolean(cleanCityText(item.city) || cleanVenueText(item.venue));
+}
+window.showHasCity = showHasCity;
+
 function isOcrPlaceholderTour(item) {
   if (!item) return true;
   const rawTitle = String(item.title || item.displayTitle || item.name || '').trim();
