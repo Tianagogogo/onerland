@@ -553,8 +553,10 @@
   }
 
   async function runTicketWalletOcr(source) {
-    if (typeof Tesseract === 'undefined') {
-      if (typeof showToast === 'function') showToast('OCR 引擎尚未加载，请稍后重试或手动填写');
+    try {
+      await window.ensureTesseract();
+    } catch (e) {
+      if (typeof showToast === 'function') showToast(e && e.message ? e.message : 'OCR 引擎加载失败，请手动填写');
       return '';
     }
     const res = await Tesseract.recognize(source, 'chi_sim+eng');

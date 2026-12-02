@@ -1123,7 +1123,7 @@ function hydrateHomeTimelineWeather(box) {
     }
   };
 
-  const workerCount = Math.min(4, badges.length);
+  const workerCount = Math.min(2, badges.length);
   Promise.all(Array.from({ length: workerCount }, worker)).catch(() => {});
 }
 

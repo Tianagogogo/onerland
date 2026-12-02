@@ -158,8 +158,10 @@ async function recognizePosterShows(posterUrl, onStatus) {
   }
 
   if (!aiSucceeded) {
-    if (typeof Tesseract === 'undefined') {
-      throw aiError || new Error('这次没识别出来，换个更清晰的图再试一次就好');
+    try {
+      await window.ensureTesseract();
+    } catch (e) {
+      throw aiError || e || new Error('这次没识别出来，换个更清晰的图再试一次就好');
     }
     status(aiError
       ? `⚠️ AI 识别失败（${aiError.message}），已自动切换本地中文 OCR...`
@@ -1020,7 +1022,9 @@ function loadImageAsDataURL(src) {
 
 async function recognizeTimetableSlot(dataUrl) {
   if (!dataUrl) return '';
-  if (typeof Tesseract === 'undefined') return '';
+  try {
+    await window.ensureTesseract();
+  } catch (e) { return ''; }
   const normalizedSrc = await loadImageAsDataURL(dataUrl);
   const enhanced = /^data:image\//i.test(normalizedSrc)
     ? await preprocessImageForLocalOCR(normalizedSrc).catch(() => normalizedSrc)

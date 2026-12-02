@@ -6,7 +6,7 @@
   const GEO_CACHE_KEY = 'onerland_weather_geo_v1';
   const WEATHER_CACHE_KEY = 'onerland_weather_cache_v1';
   const GEO_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-  const FORECAST_TTL_MS = 3 * 60 * 60 * 1000;
+  const FORECAST_TTL_MS = 6 * 60 * 60 * 1000;
   const CURRENT_TTL_MS = 2 * 60 * 60 * 1000;
   const MAX_CACHE_ENTRIES = 160;
 
@@ -155,11 +155,20 @@
       .slice(0, MAX_CACHE_ENTRIES));
   }
 
+  // 同一个 URL 的并发请求只发一次（首页多张卡片同一城市时避免重复拉取）
+  const inflightJson = new Map();
+  function fetchJsonShared(url, timeoutMs) {
+    if (inflightJson.has(url)) return inflightJson.get(url);
+    const task = fetchJson(url, timeoutMs).finally(() => inflightJson.delete(url));
+    inflightJson.set(url, task);
+    return task;
+  }
+
   async function fetchJson(url, timeoutMs) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs || 8000);
     try {
-      const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      const res = await fetch(url, { signal: controller.signal, cache: 'default' });
       if (!res.ok) return null;
       return await res.json();
     } catch (e) {
@@ -186,7 +195,7 @@
     if (geoMemory.has(key)) return geoMemory.get(key);
 
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=zh&format=json`;
-    const data = await fetchJson(url, 7000);
+    const data = await fetchJsonShared(url, 7000);
     const item = data && Array.isArray(data.results) ? data.results[0] : null;
     if (!item || item.latitude == null || item.longitude == null
       || !Number.isFinite(Number(item.latitude)) || !Number.isFinite(Number(item.longitude))) return null;
@@ -224,7 +233,7 @@
     const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}`
       + `&start_date=${dateKey}&end_date=${dateKey}`
       + '&daily=weathercode,temperature_2m_min,temperature_2m_max&timezone=auto';
-    const data = await fetchJson(url, 10000);
+    const data = await fetchJsonShared(url, 10000);
     const daily = data && data.daily;
     if (!daily) return null;
     return formatDaily({
@@ -237,7 +246,7 @@
   async function fetchPastSevenDays(lat, lon, dateKey) {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
       + '&daily=weathercode,temperature_2m_min,temperature_2m_max&past_days=7&forecast_days=1&timezone=auto';
-    const data = await fetchJson(url, 10000);
+    const data = await fetchJsonShared(url, 10000);
     const daily = data && data.daily;
     const idx = daily && Array.isArray(daily.time) ? daily.time.indexOf(dateKey) : -1;
     if (idx < 0) return null;
@@ -285,13 +294,13 @@
       } else if (mode === 'current') {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
           + '&current_weather=true&timezone=auto';
-        const data = await fetchJson(url, 8000);
+        const data = await fetchJsonShared(url, 8000);
         text = data ? formatCurrent(data.current_weather) : null;
       } else {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
           + `&start_date=${dateKey}&end_date=${dateKey}`
           + '&daily=weathercode,temperature_2m_min,temperature_2m_max&timezone=auto';
-        const data = await fetchJson(url, 10000);
+        const data = await fetchJsonShared(url, 10000);
         const daily = data && data.daily;
         text = daily ? formatDaily({
           weathercode: Array.isArray(daily.weathercode) ? daily.weathercode[0] : null,
@@ -316,7 +325,7 @@
     if (!coords) return null;
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat.toFixed(4)}&longitude=${coords.lon.toFixed(4)}`
       + '&current_weather=true&daily=weathercode,temperature_2m_min,temperature_2m_max&forecast_days=7&timezone=auto';
-    const data = await fetchJson(url, 9000);
+    const data = await fetchJsonShared(url, 9000);
     const current = data && data.current_weather;
     if (!current || current.temperature == null || current.weathercode == null) return null;
     const daily = [];
