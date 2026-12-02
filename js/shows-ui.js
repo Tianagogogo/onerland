@@ -3081,7 +3081,7 @@ function renderTourCards() {
           : isTodayShow
             ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-700">🔥 今日开演</span>`
             : isSale
-              ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold text-white" style="background:var(--fan-theme-solid,#C8102E)">🔥 抢票预警</span>`
+              ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold text-white" style="background:#C8102E">🔥 抢票预警</span>`
               : st.status === SHOW_STATUS.ONGOING
                 ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-700 animate-pulse">🎤 Live 进行中</span>`
                 : '';
