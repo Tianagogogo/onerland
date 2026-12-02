@@ -2086,7 +2086,11 @@ function changeBuddyBiasMode(mode, event) {
     }
   } else if (mode === 'cp') {
     let next = cur.biasMembers.filter(m => m !== 'ONER');
-    if (next.length === 0) next = ['岳岳', '木子洋'];
+    if (next.length < 2) {
+      if (next[0] === '灵超') next = ['木子洋', '灵超'];
+      else if (next[0] === '岳岳') next = ['木子洋', '岳岳'];
+      else next = ['木子洋', '岳岳'];
+    }
     patch.biasMembers = next.slice(0, 2);
   } else if (mode === 'group') {
     patch.biasMembers = ['ONER'];
@@ -2094,6 +2098,13 @@ function changeBuddyBiasMode(mode, event) {
   saveFanPrefState(patch);
   syncOpenBuddyModalAfterPrefChange();
 }
+
+function selectBuddyCpPair(m1, m2, event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  saveFanPrefState({ biasType: 'cp', biasMembers: [m1, m2] });
+  syncOpenBuddyModalAfterPrefChange();
+}
+window.selectBuddyCpPair = selectBuddyCpPair;
 
 function toggleBuddySoloMember(memberName, event) {
   if (event && event.stopPropagation) event.stopPropagation();
@@ -3260,7 +3271,7 @@ function renderTourCards() {
               </div>
             </div>
 
-            ${pref.biasType !== 'group' ? `
+            ${pref.biasType === 'solo' ? `
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-[11px] text-slate-500">选择成员：</span>
                 ${['岳岳', '木子洋', '灵超'].map(m => {
@@ -3271,6 +3282,21 @@ function renderTourCards() {
                       class="tour-action-btn tour-action-btn--mini ${active ? 'colored-pill is-active' : ''}"
                       style="${active ? `background:${color};` : ''}">
                       ${active ? '✓ ' : ''}${m}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : pref.biasType === 'cp' ? `
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] text-slate-500">选择组合：</span>
+                ${[['洋岳', '木子洋', '岳岳'], ['洋灵', '木子洋', '灵超'], ['灵岳', '灵超', '岳岳']].map(([label, m1, m2]) => {
+                  const active = pref.biasMembers.includes(m1) && pref.biasMembers.includes(m2);
+                  const bg = typeof buildCpGradient === 'function' ? buildCpGradient(m1, m2) : `linear-gradient(135deg, ${getMemberHex(m1)} 38%, ${getMemberHex(m2)} 62%)`;
+                  return `
+                    <button type="button" onclick="selectBuddyCpPair('${m1}', '${m2}', event)"
+                      class="tour-action-btn tour-action-btn--mini ${active ? 'colored-pill is-active' : ''}"
+                      style="${active ? `background:${bg};` : ''}">
+                      ${active ? '✓ ' : ''}${label}
                     </button>
                   `;
                 }).join('')}

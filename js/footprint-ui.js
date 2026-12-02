@@ -124,6 +124,25 @@ function renderLocalFanPrefBox() {
           </div>
         </div>
 
+        ${biasType === 'cp' ? `
+        <div class="flex items-center gap-2 flex-wrap text-xs">
+          <span class="text-slate-500 w-16 shrink-0">CP 组合：</span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${[['洋岳', '木子洋', '岳岳'], ['洋灵', '木子洋', '灵超'], ['灵岳', '灵超', '岳岳']].map(([label, m1, m2]) => {
+              const active = biasMembers.includes(m1) && biasMembers.includes(m2);
+              const bg = typeof buildCpGradient === 'function' ? buildCpGradient(m1, m2) : '';
+              const style = active && bg ? `background: ${bg};` : '';
+              return `
+                <button type="button" onclick="selectFootprintCpPair('${m1}', '${m2}')"
+                  style="${style}"
+                  class="tour-action-btn tour-action-btn--mini font-medium ${active ? 'colored-pill is-active' : ''}">
+                  ${active ? '✓ ' : ''}${label}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+        ` : `
         <div class="flex items-center gap-2 flex-wrap text-xs">
           <span class="text-slate-500 w-16 shrink-0">关注成员：</span>
           <div class="flex items-center gap-1.5 flex-wrap">
@@ -134,13 +153,14 @@ function renderLocalFanPrefBox() {
               return `
                 <button type="button" onclick="toggleBiasMember('${m}')"
                   style="${style}"
-                  class="tour-action-btn tour-action-btn--mini font-medium ${active ? 'colored-pill' : ''}">
+                  class="tour-action-btn tour-action-btn--mini font-medium ${active ? 'colored-pill is-active' : ''}">
                   ${active ? '✓ ' : ''}${m}
                 </button>
               `;
             }).join('')}
           </div>
         </div>
+        `}
       </div>
       </div>
     </div>
@@ -159,9 +179,12 @@ function updateFanPref(key, val) {
         patch.biasMembers = [AppState.fanPref.biasMembers[0]];
       }
     } else if (val === 'cp') {
-      // CP 模式：最多 2 位，且排除 ONER（只用成员官方双色）
+      // CP 模式：直接配对 2 位成员（洋岳 / 洋灵 / 灵岳）
       let next = AppState.fanPref.biasMembers.filter(m => m !== 'ONER');
-      if (next.length === 0) next = ['岳岳', '木子洋'];
+      if (next.length < 2) {
+        if (next[0] === '灵超') next = ['木子洋', '灵超'];
+        else next = ['木子洋', '岳岳'];
+      }
       patch.biasMembers = next.slice(0, 2);
     } else if (val === 'group') {
       if (AppState.fanPref.biasMembers.length === 0) patch.biasMembers = ['ONER'];
@@ -176,6 +199,12 @@ function updateFanPref(key, val) {
     }
   }
 }
+
+function selectFootprintCpPair(m1, m2) {
+  saveFanPrefState({ biasType: 'cp', biasMembers: [m1, m2] });
+  renderFootprintPage();
+}
+window.selectFootprintCpPair = selectFootprintCpPair;
 
 function toggleBiasMember(member) {
   const biasType = AppState.fanPref.biasType || 'group';
