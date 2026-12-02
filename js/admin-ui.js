@@ -1613,7 +1613,7 @@ async function migrateLocalPosterCropsToCloud(force) {
     try { localStorage.setItem(POSTER_CROP_CLOUD_MIGRATED_KEY, '1'); } catch (e) { /* ignore */ }
     posterCropCloudSyncedAt = Date.now();
     if (fixed) {
-      if (typeof showToast === 'function') showToast(`☁️ 已把 ${fixed} 场本机海报构图同步到云端`);
+      toastForAdmin(`☁️ 已把 ${fixed} 场本机海报构图同步到云端`);
       if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
     }
   } finally {
@@ -1683,7 +1683,7 @@ async function reconcileAnniversaryCategoryMisclassifications(force) {
     }
     if (fixed) {
       if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
-      if (typeof showToast === 'function') showToast(`🔧 已把 ${fixed} 场派对误判场次纠正回「演唱会」`);
+      toastForAdmin(`🔧 已把 ${fixed} 场派对误判场次纠正回「演唱会」`);
     }
   } finally {
     anniversaryCategoryReconciling = false;
@@ -1855,7 +1855,7 @@ async function reconcileTourSeriesTitleTypos(force) {
     // 只有真的改到了文案才重渲染，避免无错字时打扰当前筛选 / 滚动状态
     if (localChanged && typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
     if (fixed) {
-      if (typeof showToast === 'function') showToast(`🏷️ 已把 ${fixed} 场「极致声色」标题统一为「极尽声色」巡演命名`);
+      toastForAdmin(`🏷️ 已把 ${fixed} 场「极致声色」标题统一为「极尽声色」巡演命名`);
     }
   } finally {
     tourTitleReconciling = false;
@@ -1863,6 +1863,14 @@ async function reconcileTourSeriesTitleTypos(force) {
   }
 }
 window.reconcileTourSeriesTitleTypos = reconcileTourSeriesTitleTypos;
+
+// 🔇 数据自愈类提示只给管理员看：访客只需要看到干净的结果，不需要知道后台发生了什么
+function toastForAdmin(message) {
+  try {
+    if (typeof canEditContent !== 'function' || !canEditContent()) return;
+  } catch (e) { return; }
+  if (typeof showToast === 'function') showToast(message);
+}
 
 // ================= 🧹 重复场次自愈：同一天同城市的空海报重复记录 =================
 let dupShowReconciling = false;
@@ -1893,11 +1901,9 @@ async function reconcilePosterlessDuplicateShows(force) {
         } catch (e) { /* 云端已被删除 / 无权限时忽略 */ }
       }
     }
-    if (typeof showToast === 'function') {
-      showToast(removedCloud
-        ? `🧹 已清理 ${removedCloud} 条无海报的重复场次`
-        : `🧹 已隐藏 ${ids.length} 条无海报的重复场次（云端待管理员登录后同步删除）`);
-    }
+    toastForAdmin(removedCloud
+      ? `🧹 已清理 ${removedCloud} 条无海报的重复场次`
+      : `🧹 已隐藏 ${ids.length} 条重复场次（登录后可同步删除云端记录）`);
   } finally {
     dupShowReconciling = false;
     dupShowReconciledAt = Date.now();
@@ -1944,8 +1950,8 @@ async function reconcileUpcomingShowStatuses(force) {
       } catch (e) { /* 单条失败不影响其它场次 */ }
     }
     if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
-    if (fixed && typeof showToast === 'function') {
-      showToast(`🗓️ 已把 ${fixed} 场未开演状态纠正回来（不再计入往期演出）`);
+    if (fixed) {
+      toastForAdmin(`🗓️ 已把 ${fixed} 场未开演状态纠正回来（不再计入往期演出）`);
     }
   } finally {
     upcomingStatusReconciling = false;
