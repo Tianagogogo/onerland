@@ -834,7 +834,7 @@ function checkinRowsHtml(list, adminSide, city) {
     const dianpingUrl = `https://m.dianping.com/shoplist/search?keyword=${encodeURIComponent(shopKeyword)}`;
     const mapArgs = `'${travelEsc(shopKeyword).replace(/'/g, "")}', '${travelEsc(String(city || '').trim()).replace(/'/g, "")}'`;
     const actionButtons = [
-      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openThirdPartyApp('dianping://search?keyword=${encodeURIComponent(shopKeyword)}', '${dianpingUrl}')">⭐ 大众点评评价 ↗</button>` : '',
+      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openThirdPartyApp('dianping://shoplist/search?keyword=${encodeURIComponent(shopKeyword)}', '${dianpingUrl}')">⭐ 大众点评评价 ↗</button>` : '',
       cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : '',
       hasProof ? `<button type="button" class="checkin-mini-btn" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : ''
     ].filter(Boolean).join('');
@@ -973,13 +973,13 @@ function buildCheckinQuickLinks(city) {
       label: '大众点评 · 城市必吃榜',
       desc: `${c} 本地特色美食排行 · 优先唤起 App`,
       url: `https://www.dianping.com/search/keyword/0/0_${enc(`${c} 必吃榜`)}`,
-      appUrl: `dianping://search?keyword=${enc(`${c} 必吃榜`)}`
+      appUrl: `dianping://shoplist/search?keyword=${enc(`${c} 必吃榜`)}`
     },
     {
       label: '小红书 · 城市美食',
       desc: `${c} 探店与排队攻略 · 优先唤起 App`,
-      url: `https://www.xiaohongshu.com/search_result?keyword=${enc(`${c} 必吃`)}`,
-      appUrl: `xhsdiscover://search/result?keyword=${enc(`${c} 必吃`)}`
+      url: `https://www.bing.com/search?q=${enc(`site:xiaohongshu.com ${c} 必吃`)}`,
+      appUrl: `XHS_SEARCH|${enc(`${c} 必吃`)}`
     }
   ];
 }
@@ -1300,6 +1300,11 @@ function resolveAppScheme(scheme) {
     return `${base}?sourceApplication=ONERLAND&keywords=${kw || ''}${city ? `&city=${city}` : ''}`;
   }
   if (raw === 'HIGHTECH') return isIOS ? 'iosamap://' : 'androidamap://';
+  if (raw.startsWith('XHS_SEARCH|')) {
+    const kw = raw.split('|')[1] || '';
+    // iOS 是 xhsdiscover，Android 是 xhsdiscovery，前缀不一样
+    return `${isIOS ? 'xhsdiscover' : 'xhsdiscovery'}://search/result?keyword=${kw}`;
+  }
   return raw;
 }
 window.resolveAppScheme = resolveAppScheme;
@@ -1309,13 +1314,8 @@ function openTravelApp(scheme, fallbackUrl) {
   let left = false;
   const onHide = () => { left = true; };
   document.addEventListener('visibilitychange', onHide, { once: true });
-  try {
-    const frame = document.createElement('iframe');
-    frame.style.display = 'none';
-    document.body.appendChild(frame);
-    frame.src = scheme;
-    setTimeout(() => { try { frame.remove(); } catch (e) {} }, 1200);
-  } catch (e) {}
+  // 直接跳转比 iframe 更可靠（iOS 新版本会拦 iframe 里的自定义 scheme）
+  try { window.location.href = scheme; } catch (e) {}
   setTimeout(() => {
     document.removeEventListener('visibilitychange', onHide);
     if (left || document.hidden) return;

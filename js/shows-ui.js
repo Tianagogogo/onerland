@@ -646,7 +646,9 @@ function confirmExternalToolJump() {
     if (typeof openThirdPartyApp === 'function' && /xiaohongshu\.com\/search_result/.test(url)) {
       const m = url.match(/[?&]keyword=([^&]+)/);
       if (m) {
-        openThirdPartyApp(`xhsdiscover://search/result?keyword=${m[1]}`, url);
+        const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+        const scheme = `${isIOS ? 'xhsdiscover' : 'xhsdiscovery'}://search/result?keyword=${m[1]}`;
+        openThirdPartyApp(scheme, `https://www.bing.com/search?q=${encodeURIComponent(`site:xiaohongshu.com ${decodeURIComponent(m[1])}`)}`);
         return;
       }
     }
