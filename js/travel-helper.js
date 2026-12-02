@@ -1152,7 +1152,9 @@ function travelHotelLinks(city, hotelName, checkIn, checkOut) {
   const co = String(checkOut || '').slice(0, 10);
   return {
     ctrip: `https://m.ctrip.com/webapp/hotel/hotellist?cityName=${enc(city)}&keyword=${enc(hotelName)}${ci ? `&checkin=${ci}` : ''}${co ? `&checkout=${co}` : ''}`,
-    meituan: `https://i.meituan.com/hotel/?cityName=${enc(city)}&keyword=${enc(hotelName)}${ci ? `&checkin=${ci}` : ''}${co ? `&checkout=${co}` : ''}`
+    meituan: `https://i.meituan.com/hotel/?cityName=${enc(city)}&keyword=${enc(hotelName)}${ci ? `&checkin=${ci}` : ''}${co ? `&checkout=${co}` : ''}`,
+    ctripApp: `ctrip://wireless/hotel/hotellist?cityName=${enc(city)}&keyword=${enc(hotelName)}${ci ? `&checkIn=${ci}` : ''}${co ? `&checkOut=${co}` : ''}`,
+    meituanApp: `imeituan://www.meituan.com/search?q=${enc(`${city} ${hotelName} 酒店`)}`
   };
 }
 
@@ -1168,9 +1170,9 @@ function buildHotelPanelHtml(show, city, venue) {
     : buildFallbackVenueHotels(c);
   const enc = encodeURIComponent;
   const landmark = [
-    { label: `📍 ${v} 周边酒店`, desc: '美团网页版 · 已带入关键词与日期', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(v)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}` },
-    { label: `🚇 ${c} 地铁沿线酒店`, desc: '地铁沿线通勤便捷', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 地铁 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}` },
-    { label: `🚄 ${c} 高铁站周边酒店`, desc: '高铁站周边返程方便', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 高铁站 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}` }
+    { label: `📍 ${v} 周边酒店`, desc: '优先唤起美团 App · 已带入关键词与日期', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(v)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${v} 周边 酒店`)}` },
+    { label: `🚇 ${c} 地铁沿线酒店`, desc: '地铁沿线通勤便捷 · 优先唤起 App', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 地铁 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${c} 地铁 酒店`)}` },
+    { label: `🚄 ${c} 高铁站周边酒店`, desc: '高铁站周边返程方便 · 优先唤起 App', url: `https://i.meituan.com/hotel/?cityName=${enc(c)}&keyword=${enc(`${c} 高铁站 酒店`)}${checkIn ? `&checkin=${checkIn}${checkOut ? `&checkout=${checkOut}` : ''}` : ''}`, appUrl: `imeituan://www.meituan.com/search?q=${enc(`${c} 高铁站 酒店`)}` }
   ];
   return `
     <div class="travel-hotel-block">
@@ -1188,8 +1190,8 @@ function buildHotelPanelHtml(show, city, venue) {
               </div>
               <div class="travel-hotel-acts">
                 <button type="button" class="travel-hotel-btn" data-hotel-copy="${travelEsc(keyword)}">📋 复制关键词</button>
-                <a class="travel-hotel-btn" href="${links.ctrip}" target="_blank" rel="noopener noreferrer">携程搜索 ↗</a>
-                <a class="travel-hotel-btn" href="${links.meituan}" target="_blank" rel="noopener noreferrer">美团搜索 ↗</a>
+                <button type="button" class="travel-hotel-btn" onclick="openThirdPartyApp('${travelEsc(links.ctripApp)}', '${travelEsc(links.ctrip)}')">携程 App/网页 ↗</button>
+                <button type="button" class="travel-hotel-btn" onclick="openThirdPartyApp('${travelEsc(links.meituanApp)}', '${travelEsc(links.meituan)}')">美团 App/网页 ↗</button>
               </div>
             </article>`;
         }).join('')}
@@ -1199,10 +1201,12 @@ function buildHotelPanelHtml(show, city, venue) {
       <div class="travel-hotel-head">🧭 周边地标快捷搜索</div>
       <div class="travel-link-grid travel-hotel-landmarks">
         ${landmark.map(item => `
-          <a class="travel-link" href="${item.url}" target="_blank" rel="noopener noreferrer">
-            <span class="travel-link-label">${travelEsc(item.label)} <span class="travel-link-arrow">↗</span></span>
-            <span class="travel-link-desc">${travelEsc(item.desc)}</span>
-          </a>`).join('')}
+          <div class="travel-link-wrap">
+            <button type="button" class="travel-link" onclick="openThirdPartyApp('${travelEsc(item.appUrl || '')}', '${travelEsc(item.url)}')">
+              <span class="travel-link-label">${travelEsc(item.label)} <span class="travel-link-arrow">↗</span></span>
+              <span class="travel-link-desc">${travelEsc(item.desc)}</span>
+            </button>
+          </div>`).join('')}
       </div>
     </div>
     <div class="travel-hotel-note">仅收录正规连锁酒店检索入口，无任何商业推广或返佣链接，跳转至官方平台自行筛选与预订</div>
@@ -1353,15 +1357,24 @@ function travelLinkButtons(list) {
     flat.push(item);
     (item.extraLinks || []).forEach(x => flat.push({ label: x.platform, desc: '同关键词 · 平台搜索结果', url: x.url }));
   });
-  return flat.map(item => `
-    <div class="travel-link-wrap">
-      <a class="travel-link" href="${travelEsc(item.url)}" ${item.memberSearch ? 'data-travel-member="1"' : ''} target="_blank" rel="noopener noreferrer">
+  return flat.map(item => {
+    const inner = `
         <span class="travel-link-label">${travelEsc(item.label)} <span class="travel-link-arrow">↗</span></span>
-        <span class="travel-link-desc">${travelEsc(item.desc)}</span>
+        <span class="travel-link-desc">${travelEsc(item.desc)}</span>`;
+    // 有 App 版本的入口，整张卡就是「App 优先、失败回网页」，不再单独挂网页版
+    if (item.appUrl && !item.memberSearch) {
+      return `
+    <div class="travel-link-wrap">
+      <button type="button" class="travel-link" onclick="openThirdPartyApp('${travelEsc(resolveAppScheme(item.appUrl))}', '${travelEsc(item.url)}')">${inner}
+      </button>
+    </div>`;
+    }
+    return `
+    <div class="travel-link-wrap">
+      <a class="travel-link" href="${travelEsc(item.url)}" ${item.memberSearch ? 'data-travel-member="1"' : ''} target="_blank" rel="noopener noreferrer">${inner}
       </a>
-      ${item.appUrl ? `<button type="button" class="travel-app-chip" onclick="event.stopPropagation(); openTravelApp('${travelEsc(resolveAppScheme(item.appUrl))}', '${travelEsc(item.url)}')">App</button>` : ''}
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 function ensureTravelModal() {
@@ -1504,7 +1517,8 @@ function renderTravelHelper() {
   }
 
   const body = modal.querySelector('#travel-body');
-  body.innerHTML = data.groups.map(group => {
+  const appNotice = `<div class="travel-hotel-note travel-app-note">📱 带 App 的入口会先唤起对应 App（携程 / 美团 / 大众点评 / 小红书 / 高德 / 百度），没装或唤不起来时自动打开网页版，功能不会中断。</div>`;
+  body.innerHTML = appNotice + data.groups.map(group => {
     const open = travelHelperState.openGroup === group.id;
     return `
       <section class="travel-group ${open ? 'is-open' : ''}" data-group="${group.id}">
