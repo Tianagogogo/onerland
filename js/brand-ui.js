@@ -64,6 +64,130 @@ function brandPosterFieldHtml(prefix, value) {
   </div>`;
 }
 
+// ===== 商务图集（多图）：编辑态暂存在 brandFormGallery =====
+let brandFormGallery = [];
+
+function brandGalleryBlockHtml() {
+  return `<div class="brand-form-row brand-gallery-field">
+    <span class="brand-form-label">🖼️ 商务图集（可多张，第一张作封面）</span>
+    <div class="brand-gallery-add">
+      <label class="brand-poster-upload liquid-silver-btn">📁 选择图片（可多选）
+        <input type="file" accept="image/*" multiple class="hidden" onchange="handleBrandGalleryFiles(this)" />
+      </label>
+      <input id="brand-form-gallery-url" class="brand-form-input" type="text" placeholder="或粘贴图片链接后点添加" />
+      <button type="button" class="brand-mini-btn" onclick="addBrandGalleryUrl()">＋ 添加链接</button>
+    </div>
+    <div id="brand-form-gallery" class="brand-gallery-grid"></div>
+    <div class="brand-poster-hint">点缩略图可预览；点「设为封面」把这张移到第一张；单张自动压缩到长边 ≤1200px。</div>
+  </div>`;
+}
+
+function renderBrandGalleryEditor() {
+  const box = document.getElementById('brand-form-gallery');
+  if (!box) return;
+  if (!brandFormGallery.length) {
+    box.innerHTML = '<div class="brand-gallery-empty">还没有图片，可直接多选上传，或用上方链接添加。</div>';
+    return;
+  }
+  box.innerHTML = brandFormGallery.map((src, idx) => `
+    <div class="brand-gallery-item ${idx === 0 ? 'is-cover' : ''}">
+      <button type="button" class="brand-gallery-thumb" onclick="openBrandGalleryIndex(${idx})" title="点击预览大图">
+        <img src="${brandEsc(src)}" alt="商务图 ${idx + 1}" referrerpolicy="no-referrer" loading="lazy" />
+      </button>
+      ${idx === 0 ? '<span class="brand-gallery-cover-tag">封面</span>' : `<button type="button" class="brand-gallery-mini" onclick="setBrandGalleryCover(${idx})">设为封面</button>`}
+      <button type="button" class="brand-gallery-remove" onclick="removeBrandGalleryImage(${idx})" title="移除这张">✕</button>
+    </div>`).join('');
+}
+
+async function handleBrandGalleryFiles(input) {
+  const files = Array.from((input && input.files) || []);
+  if (!files.length) return;
+  try {
+    if (typeof compressImageToDataURL !== 'function') throw new Error('当前浏览器不支持图片压缩');
+    for (const file of files) {
+      if (!/^image\//i.test(file.type)) continue;
+      const dataUrl = await compressImageToDataURL(file, 1200, 0.82, Infinity);
+      if (dataUrl) brandFormGallery.push(dataUrl);
+    }
+    renderBrandGalleryEditor();
+  } catch (e) {
+    alert(`图片处理失败：${e && e.message ? e.message : '请换一张图片重试'}`);
+  } finally {
+    input.value = '';
+  }
+}
+
+function addBrandGalleryUrl() {
+  const input = document.getElementById('brand-form-gallery-url');
+  const src = brandPosterSource(input && input.value);
+  if (!src) { if (typeof toastError === 'function') toastError('请填写有效的图片链接'); return; }
+  brandFormGallery.push(src);
+  if (input) input.value = '';
+  renderBrandGalleryEditor();
+}
+
+function removeBrandGalleryImage(index) {
+  brandFormGallery.splice(index, 1);
+  renderBrandGalleryEditor();
+}
+
+function setBrandGalleryCover(index) {
+  if (index <= 0 || index >= brandFormGallery.length) return;
+  const [picked] = brandFormGallery.splice(index, 1);
+  brandFormGallery.unshift(picked);
+  renderBrandGalleryEditor();
+}
+
+function openBrandGalleryIndex(index) {
+  if (typeof openLightbox === 'function' && brandFormGallery[index]) {
+    openLightbox(brandFormGallery[index], `商务图 ${index + 1} / ${brandFormGallery.length}`);
+  }
+}
+
+// 卡片上的多图入口：标题旁一个「🖼 N 张」按钮，点开可左右翻
+function openBrandGallery(itemId) {
+  const item = getBrand(itemId);
+  const images = (item && item.posterUrls) || [];
+  if (!images.length) return;
+  let idx = 0;
+  const old = document.getElementById('brand-gallery-lightbox');
+  if (old) old.remove();
+  const box = document.createElement('div');
+  box.id = 'brand-gallery-lightbox';
+  box.className = 'brand-gallery-lightbox';
+  box.innerHTML = `
+    <button type="button" class="brand-gallery-close" aria-label="关闭">✕</button>
+    <button type="button" class="brand-gallery-nav is-prev" aria-label="上一张">‹</button>
+    <figure class="brand-gallery-stage"><img alt="${brandEsc(item.brand)} · 商务图" referrerpolicy="no-referrer" /><figcaption></figcaption></figure>
+    <button type="button" class="brand-gallery-nav is-next" aria-label="下一张">›</button>`;
+  document.body.appendChild(box);
+  const img = box.querySelector('img');
+  const cap = box.querySelector('figcaption');
+  const paint = () => {
+    img.src = images[idx];
+    cap.textContent = `${item.brand} · ${idx + 1} / ${images.length}`;
+    box.classList.toggle('is-single', images.length < 2);
+  };
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = ev => {
+    if (ev.key === 'Escape') close();
+    if (ev.key === 'ArrowLeft') { idx = (idx - 1 + images.length) % images.length; paint(); }
+    if (ev.key === 'ArrowRight') { idx = (idx + 1) % images.length; paint(); }
+  };
+  box.querySelector('.brand-gallery-close').onclick = close;
+  box.querySelector('.is-prev').onclick = () => { idx = (idx - 1 + images.length) % images.length; paint(); };
+  box.querySelector('.is-next').onclick = () => { idx = (idx + 1) % images.length; paint(); };
+  box.addEventListener('click', ev => { if (ev.target === box) close(); });
+  document.addEventListener('keydown', onKey);
+  paint();
+}
+window.handleBrandGalleryFiles = handleBrandGalleryFiles;
+window.addBrandGalleryUrl = addBrandGalleryUrl;
+window.removeBrandGalleryImage = removeBrandGalleryImage;
+window.setBrandGalleryCover = setBrandGalleryCover;
+window.openBrandGalleryIndex = openBrandGalleryIndex;
+window.openBrandGallery = openBrandGallery;
+
 function updateBrandPosterPreview(prefix) {
   const input = document.getElementById(`${prefix}-poster-url`);
   const preview = document.getElementById(`${prefix}-poster-preview`);
@@ -152,6 +276,27 @@ function normalizeBrandRecord(row) {
     note: String(r.note || '').trim(),
     officialUrl: String(r.official_url || r.officialUrl || '').trim(),
     posterUrl: String(r.poster_url || r.posterUrl || r.poster || '').trim(),
+    posterUrls: (() => {
+      let list = r.poster_urls || r.posterUrls || [];
+      if (typeof list === 'string') {
+        try { list = JSON.parse(list); } catch (e) { list = []; }
+      }
+      const cover = String(r.poster_url || r.posterUrl || r.poster || '').trim();
+      const out = [];
+      (Array.isArray(list) ? list : []).forEach(u => {
+        const src = brandPosterSource(u);
+        if (src && !out.includes(src)) out.push(src);
+      });
+      if (cover && !out.includes(cover)) out.unshift(cover);
+      return out;
+    })(),
+    coopYear: (() => {
+      const explicit = String(r.coop_year || r.coopYear || '').trim();
+      if (/^\d{4}$/.test(explicit)) return explicit;
+      const date = String(r.announce_date || r.announceDate || '').trim();
+      const m = date.match(/^(\d{4})/);
+      return m ? m[1] : '';
+    })(),
     createdAt: String(r.created_at || r.createdAt || '').trim()
   };
 }
@@ -402,14 +547,15 @@ function brandAnnounceYear(item) {
 function brandYears() {
   const set = new Set();
   getBrands().forEach(item => {
-    const year = brandAnnounceYear(item);
+    const year = String(item.coopYear || brandAnnounceYear(item) || '').trim();
     if (year) set.add(year);
   });
   return Array.from(set).sort((a, b) => Number(b) - Number(a));
 }
 
 function brandYearMatches(item, year) {
-  return !year || year === 'all' || brandAnnounceYear(item) === year;
+  if (!year || year === 'all') return true;
+  return String(item.coopYear || brandAnnounceYear(item) || '') === String(year);
 }
 
 function brandFilteredList() {
@@ -449,6 +595,16 @@ function renderBrandFilters() {
           data-brand-status="${brandEsc(opt.key)}" onclick="setBrandStatusFilter('${brandEsc(opt.key)}')">${brandEsc(opt.label)}<span class="brand-filter-count">${brandStatusCount(opt.key)}</span></button>`).join('')}
       </div>
     </div>
+    ${brandYears().length ? `<div class="brand-filter-block">
+      <span class="brand-filter-label">合作年份</span>
+      <div class="brand-filter-row">
+        <button type="button" class="brand-filter-chip ${brandState.year === 'all' ? 'is-active' : ''}" onclick="setBrandYearFilter('all')">全部</button>
+        ${brandYears().map(year => {
+          const count = getBrands().filter(item => String(item.coopYear || brandAnnounceYear(item) || '') === String(year)).length;
+          return `<button type="button" class="brand-filter-chip ${brandState.year === String(year) ? 'is-active' : ''}" onclick="setBrandYearFilter('${brandEsc(year)}')">${brandEsc(year)}<span class="brand-filter-count">${count}</span></button>`;
+        }).join('')}
+      </div>
+    </div>` : ''}
     <div class="brand-filter-block">
       <span class="brand-filter-label">合作对象</span>
       <div class="brand-filter-row">
@@ -609,10 +765,13 @@ function brandCardHtml(item) {
   const admin = brandIsAdmin();
   const idAttr = brandEsc(item.id);
   const official = brandOfficialUrl(item);
-  const poster = brandPosterSource(item.posterUrl);
+  const images = Array.isArray(item.posterUrls) && item.posterUrls.length
+    ? item.posterUrls
+    : (brandPosterSource(item.posterUrl) ? [brandPosterSource(item.posterUrl)] : []);
+  const poster = images[0] || '';
   return `
     <article class="brand-card ${item.isActive ? 'is-active' : 'is-ended'} ${poster ? 'has-poster' : ''}" data-brand-card="${idAttr}">
-      ${poster ? `<button type="button" class="brand-card-poster" onclick="event.stopPropagation(); if (typeof openLightbox === 'function') openLightbox(this.querySelector('img').src, this.querySelector('img').alt)" title="点击查看商务海报大图"><img src="${brandEsc(poster)}" alt="${brandEsc(item.brand)} · 商务海报" loading="lazy" referrerpolicy="no-referrer" /></button>` : ''}
+      ${poster ? `<button type="button" class="brand-card-poster" onclick="event.stopPropagation(); openBrandGallery('${idAttr}')" title="点击查看商务图${images.length > 1 ? `（共 ${images.length} 张）` : '大图'}"><img src="${brandEsc(poster)}" alt="${brandEsc(item.brand)} · 商务图" loading="lazy" referrerpolicy="no-referrer" />${images.length > 1 ? `<span class="brand-card-poster-count">🖼 ${images.length}</span>` : ''}</button>` : ''}
       <div class="brand-card-content">
       <div class="brand-card-head">
         <div class="brand-identity">
@@ -622,6 +781,7 @@ function brandCardHtml(item) {
               ? `<a class="brand-name-link" href="${brandEsc(official)}" target="_blank" rel="noopener noreferrer">${brandEsc(item.brand)}<span class="link-arrow">↗</span></a>`
               : brandEsc(item.brand)}</h3>
             <p class="brand-role">${brandEsc(item.title || '品牌合作')}</p>
+            ${images.length > 1 ? `<button type="button" class="brand-gallery-entry" onclick="event.stopPropagation(); openBrandGallery('${idAttr}')" title="查看全部商务图">🖼 图集 ${images.length} 张</button>` : ''}
           </div>
         </div>
         ${brandStatusChipHtml(item)}
@@ -712,6 +872,9 @@ function renderBrandEditor(itemId) {
   const active = item ? item.isActive : true;
   const url = item ? item.officialUrl : '';
   const poster = item ? item.posterUrl : '';
+  brandFormGallery = (item && Array.isArray(item.posterUrls) && item.posterUrls.length)
+    ? item.posterUrls.slice()
+    : (brandPosterSource(poster) ? [brandPosterSource(poster)] : []);
   body.innerHTML = `
     <form class="brand-editor-card" onsubmit="event.preventDefault(); submitBrandEditor();">
       <div class="brand-editor-head">
@@ -759,6 +922,11 @@ function renderBrandEditor(itemId) {
           <input id="brand-form-period" class="brand-form-input" type="text" maxlength="60"
             placeholder="如：2026.08 - 2027.08 / 长期合作" value="${item ? brandEsc(item.period) : ''}" />
         </div>
+        <div class="brand-form-row">
+          <label class="brand-form-label" for="brand-form-year">合作年份</label>
+          <input id="brand-form-year" class="brand-form-input" type="number" min="2000" max="2099" step="1"
+            placeholder="如：2026（留空则按官宣日期）" value="${item ? brandEsc(item.coopYear || '') : ''}" />
+        </div>
       </div>
       <div class="brand-form-row">
         <label class="brand-form-label" for="brand-form-note">合作备注</label>
@@ -770,12 +938,13 @@ function renderBrandEditor(itemId) {
         <input id="brand-form-url" class="brand-form-input" type="url" maxlength="400" onblur="normalizeMediaUrlInput(this)"
           placeholder="选填，官方旗舰店 / 官宣微博 / 活动页（无返佣，纯官方入口）" value="${brandEsc(url)}" />
       </div>
-      ${brandPosterFieldHtml('brand-form', poster)}
+      ${brandGalleryBlockHtml()}
       <div class="brand-form-actions">
         <button type="submit" class="brand-action-btn is-primary">💾 保存商务合作</button>
         <button type="button" class="brand-action-btn" onclick="closeBrandEditor()">取消</button>
       </div>
     </form>`;
+  renderBrandGalleryEditor();
 }
 
 function openBrandEditor(itemId) {
@@ -883,18 +1052,22 @@ async function submitBrandEditor() {
     if (typeof toastError === 'function') toastError('官方链接需以 http:// 或 https:// 开头');
     return;
   }
-  let posterUrl = '';
+  // 图集：本机图片先落云存储，记录里只留链接；第一张即封面
+  let gallery = brandFormGallery.slice();
   try {
-    posterUrl = brandPosterInputValue('brand-form');
-    // 🚚 海报同样先落云存储，记录里只留链接
-    if (posterUrl && typeof uploadInlineMediaIfNeeded === 'function') {
-      posterUrl = await uploadInlineMediaIfNeeded(posterUrl, 'brand');
+    if (gallery.length && typeof uploadInlineMediaIfNeeded === 'function') {
+      gallery = await Promise.all(gallery.map(async src => (
+        /^data:image\//i.test(src) ? uploadInlineMediaIfNeeded(src, 'brand') : src
+      )));
     }
   } catch (e) {
     if (typeof toastError === 'function') toastError(e.message);
     else alert(e.message);
     return;
   }
+  const posterUrl = gallery[0] || '';
+  const coopYearRaw = String(document.getElementById('brand-form-year')?.value || '').trim();
+  const coopYear = /^\d{4}$/.test(coopYearRaw) ? Number(coopYearRaw) : null;
 
   const isEdit = Boolean(brandState.editorId);
   const id = isEdit ? brandState.editorId : '';
@@ -908,7 +1081,9 @@ async function submitBrandEditor() {
     period_text: period || null,
     note: note || null,
     official_url: url || null,
-    poster_url: posterUrl || null
+    poster_url: posterUrl || null,
+    poster_urls: gallery,
+    coop_year: coopYear
   });
   const params = brandRpcParams(record);
   if (isEdit) params.p_id = id;
@@ -918,12 +1093,33 @@ async function submitBrandEditor() {
       isEdit ? 'admin_update_brand_endorsement' : 'admin_create_brand_endorsement',
       params
     );
-    const saved = brandRpcRow(data) || record;
-    brandUpsertRemote(saved);
+    const saved = brandRpcRow(data) || normalizeBrandRecord(Object.assign({}, record, { id: isEdit ? id : '' }));
+    // 图集 / 合作年份单独写：不改变原有创建·编辑函数签名，旧库未执行 SQL 时也能保存主记录
+    let savedWithGallery = saved;
+    if (saved && saved.id) {
+      try {
+        const galleryData = await brandAdminRpc('admin_set_brand_gallery', {
+          p_id: saved.id,
+          p_poster_urls: gallery,
+          p_coop_year: coopYear
+        });
+        savedWithGallery = brandRpcRow(galleryData) || saved;
+      } catch (galleryErr) {
+        console.warn('商务图集写入失败：', galleryErr);
+        if (typeof showToast === 'function') {
+          showToast('⚠️ 主记录已保存，但图集/年份未写入：请先执行 supabase/20261202_brand_gallery_year.sql');
+        }
+      }
+    }
+    brandUpsertRemote(savedWithGallery);
     brandState.editorId = null;
     brandState.error = '';
     renderBrandPage();
-    if (typeof showToast === 'function') showToast(isEdit ? '☁️ 商务合作已更新到云端' : '☁️ 商务合作已新增到云端');
+    if (typeof showToast === 'function' && savedWithGallery === saved && gallery.length > 1) {
+      showToast('☁️ 商务合作已保存（图集未能写入云端，请先执行 SQL）');
+    } else if (typeof showToast === 'function') {
+      showToast(isEdit ? '☁️ 商务合作已更新到云端' : '☁️ 商务合作已新增到云端');
+    }
   } catch (err) {
     brandReportError(isEdit ? '更新商务合作' : '新增商务合作', err);
   }
