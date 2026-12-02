@@ -459,11 +459,71 @@ function updateFeedbackCounter() {
   counter.classList.toggle('is-over', len > FEEDBACK_MAX_LEN);
 }
 
+function clearFeedbackScreenshot() {
+  feedbackState.screenshotDataUrl = '';
+  const input = document.getElementById('feedback-screenshot-input');
+  if (input) input.value = '';
+  const wrap = document.getElementById('feedback-screenshot-preview-wrap');
+  if (wrap) wrap.classList.add('hidden');
+  const img = document.getElementById('feedback-screenshot-preview');
+  if (img) img.removeAttribute('src');
+}
+window.clearFeedbackScreenshot = clearFeedbackScreenshot;
+
+async function handleFeedbackScreenshotFile(event) {
+  const file = event && event.target && event.target.files ? event.target.files[0] : null;
+  if (!file) return;
+  if (!/^image\//i.test(file.type || '')) {
+    clearFeedbackScreenshot();
+    return toastError('请选择图片格式的截图');
+  }
+  try {
+    let dataUrl = '';
+    if (typeof compressImageToDataURL === 'function') {
+      dataUrl = await compressImageToDataURL(file, 900, 0.78, 120 * 1024);
+    } else {
+      dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const im = new Image();
+          im.onload = () => {
+            const maxEdge = 900;
+            const ratio = Math.min(1, maxEdge / Math.max(im.width || 1, im.height || 1));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(im.width * ratio));
+            c.height = Math.max(1, Math.round(im.height * ratio));
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(im, 0, 0, c.width, c.height);
+            resolve(c.toDataURL('image/jpeg', 0.78));
+          };
+          im.onerror = reject;
+          im.src = String(reader.result || '');
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+    if (!dataUrl || !/^data:image\//i.test(dataUrl)) throw new Error('图片读取失败');
+    feedbackState.screenshotDataUrl = dataUrl;
+    const img = document.getElementById('feedback-screenshot-preview');
+    const wrap = document.getElementById('feedback-screenshot-preview-wrap');
+    if (img) img.src = dataUrl;
+    if (wrap) wrap.classList.remove('hidden');
+  } catch (e) {
+    clearFeedbackScreenshot();
+    toastError('截图读取失败，请换一张图片试试');
+  }
+}
+window.handleFeedbackScreenshotFile = handleFeedbackScreenshotFile;
+
 function openFeedbackModal() {
   const modal = document.getElementById('feedback-modal');
   if (!modal) return;
   const ta = document.getElementById('feedback-content');
   if (ta) ta.value = '';
+  clearFeedbackScreenshot();
   const nick = document.getElementById('feedback-nick');
   if (nick) nick.value = (typeof getGuestNickname === 'function' ? getGuestNickname() : '') || getSavedFeedbackNick();
   resetHelpGuideSearch();
@@ -556,12 +616,24 @@ async function submitSiteFeedback() {
       });
       return res;
     };
-    let res = await postFeedback({ ...payload, client_token: clientToken });
+    const fullBody = {
+      ...payload,
+      client_token: clientToken,
+      ...(feedbackState.screenshotDataUrl ? { screenshot_url: feedbackState.screenshotDataUrl } : {})
+    };
+    let res = await postFeedback(fullBody);
     if (!res.ok) {
-      // 云端尚未执行升级 SQL（无 client_token 列）时，退回基础字段，保证提交不失败
+      // 云端尚未执行升级 SQL（无 client_token 或 screenshot_url 列）时，逐级退回基础字段，保证提交不失败
       let raw = '';
       try { raw = await res.clone().text(); } catch (e) { raw = ''; }
-      if (res.status === 400 && /client_token/i.test(raw)) {
+      if (res.status === 400 && /screenshot_url/i.test(raw)) {
+        res = await postFeedback({ ...payload, client_token: clientToken });
+        if (!res.ok) {
+          let raw2 = '';
+          try { raw2 = await res.clone().text(); } catch (e) { raw2 = ''; }
+          if (res.status === 400 && /client_token/i.test(raw2)) res = await postFeedback(payload);
+        }
+      } else if (res.status === 400 && /client_token/i.test(raw)) {
         res = await postFeedback(payload);
       }
     }
@@ -586,6 +658,7 @@ async function submitSiteFeedback() {
       at: Date.now()
     });
     if (ta) ta.value = '';
+    clearFeedbackScreenshot();
     updateFeedbackCounter();
     closeFeedbackModal();
     showToast('感谢反馈，管理员已收到！');
@@ -874,6 +947,7 @@ function renderAdminFeedbackList(items) {
           <span class="feedback-inbox-time">${escapeFeedbackText(formatFeedbackTime(item.created_at))}</span>
         </div>
         <div class="feedback-inbox-body">${escapeFeedbackText(item.content)}</div>
+        ${item.screenshot_url ? `<div class="mt-1.5"><img src="${escapeFeedbackText(item.screenshot_url)}" alt="反馈截图" loading="lazy" onclick="if(typeof openLightbox==='function') openLightbox(this.src, '反馈截图')" class="max-h-36 rounded-lg border border-slate-200 cursor-zoom-in bg-slate-50" /></div>` : ''}
         <div class="feedback-inbox-meta">
           <span>🙋 ${escapeFeedbackText(item.nickname || '匿名访客')}</span>
           ${item.page_url ? `<span>🔗 ${escapeFeedbackText(item.page_url)}</span>` : ''}

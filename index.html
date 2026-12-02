@@ -7,9 +7,9 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="./css/theme.css?v=20261202_76" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261202_2129" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261202_2135" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261202_2129" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261202_2135" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -1256,7 +1256,18 @@
           <textarea id="feedback-content" rows="4" maxlength="500" oninput="updateFeedbackCounter()"
             placeholder="说说遇到的问题或想法（必填，最多 500 字）"
             class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-[12px] leading-relaxed resize-y"></textarea>
-          <div class="flex justify-end"><span id="feedback-counter" class="feedback-counter">0/500</span></div>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
+              <input id="feedback-screenshot-input" type="file" accept="image/*" class="hidden" onchange="handleFeedbackScreenshotFile(event)" />
+              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="document.getElementById('feedback-screenshot-input')?.click()">🖼️ 添加截图（选填）</button>
+              <span class="text-[10px] text-slate-400">仅管理员可见，自动压缩</span>
+            </div>
+            <span id="feedback-counter" class="feedback-counter">0/500</span>
+          </div>
+          <div id="feedback-screenshot-preview-wrap" class="hidden flex items-center gap-2 pt-1">
+            <img id="feedback-screenshot-preview" src="" alt="反馈截图预览" onclick="if(this.src && typeof openLightbox==='function') openLightbox(this.src, '反馈截图预览')" class="w-16 h-16 rounded-lg object-cover border border-slate-200 cursor-zoom-in bg-slate-50" />
+            <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="clearFeedbackScreenshot()">✕ 移除截图</button>
+          </div>
         </div>
         <div class="space-y-1">
           <label for="feedback-nick" class="text-[11px] font-semibold text-slate-700">署名昵称（选填，审核通过后登上首页感谢名单）</label>
@@ -1312,37 +1323,37 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script src="./js/config.js?v=20261202_2129"></script>
+  <script src="./js/config.js?v=20261202_2135"></script>
   <script src="./js/ocr-loader.js?v=20261202_1"></script>
-  <script src="./js/poster-local.js?v=20261202_2129"></script>
+  <script src="./js/poster-local.js?v=20261202_2135"></script>
   <script src="./js/store.js?v=20261202_72"></script>
   <script src="./js/weather.js?v=20261202_1"></script>
   <script src="./js/home-ui.js?v=20261202_49"></script>
   <script src="./js/shows-ui.js?v=20261202_57"></script>
-  <script src="./js/daily-ui.js?v=20261202_2129"></script>
+  <script src="./js/daily-ui.js?v=20261202_2135"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261202_2129"></script>
-  <script src="./js/oracle-ui.js?v=20261202_2129"></script>
-  <script src="./js/woodfish-ui.js?v=20261202_2129"></script>
+  <script src="./js/almanac-ui.js?v=20261202_2135"></script>
+  <script src="./js/oracle-ui.js?v=20261202_2135"></script>
+  <script src="./js/woodfish-ui.js?v=20261202_2135"></script>
   <script src="./js/collection-ui.js?v=20261202_30"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261202_2129"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261202_2135"></script>
   <script src="./js/parser.js?v=20261202_48"></script>
-  <script src="./js/china-map-data.js?v=20261202_2129"></script>
+  <script src="./js/china-map-data.js?v=20261202_2135"></script>
   <script src="./js/footprint-ui.js?v=20261202_76"></script>
   <script src="./js/photo-album.js?v=20261202_76"></script>
   <script src="./js/ticket-wallet.js?v=20261202_75"></script>
   <script src="./js/admin-ui.js?v=20261202_53"></script>
   <script src="./js/auth-ui.js?v=20261202_5"></script>
   <script src="./js/travel-helper.js?v=20261202_85"></script>
-  <script src="./js/chant-ui.js?v=20261202_2129"></script>
-  <script src="./js/led-banner.js?v=20261202_2129"></script>
+  <script src="./js/chant-ui.js?v=20261202_2135"></script>
+  <script src="./js/led-banner.js?v=20261202_2135"></script>
   <script src="./js/brand-ui.js?v=20261202_70"></script>
-  <script src="./js/fandom-sync.js?v=20261202_2129"></script>
-  <script src="./js/feedback-ui.js?v=20261202_2129"></script>
-  <script src="./js/postcard-ui.js?v=20261202_2129"></script>
-  <script src="./js/assistant-ui.js?v=20261202_2129"></script>
-  <script src="./js/install-hint.js?v=20261202_2129"></script>
-  <script src="./js/onboarding-ui.js?v=20261202_2129"></script>
+  <script src="./js/fandom-sync.js?v=20261202_2135"></script>
+  <script src="./js/feedback-ui.js?v=20261202_2135"></script>
+  <script src="./js/postcard-ui.js?v=20261202_2135"></script>
+  <script src="./js/assistant-ui.js?v=20261202_2135"></script>
+  <script src="./js/install-hint.js?v=20261202_2135"></script>
+  <script src="./js/onboarding-ui.js?v=20261202_2135"></script>
   <script src="./js/tool-mode.js?v=20261202_78"></script>
   <script src="./js/analytics.js?v=20261202_5"></script>
   <script>
