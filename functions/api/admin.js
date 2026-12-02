@@ -438,7 +438,7 @@ async function handleRelocateTicketMedia(env, payload) {
   const uploadBudget = Math.min(8, Math.max(1, Number(payload && payload.batch) || 5));
 
   const rowsRes = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/tickets?select=id,platform,poster_url&id=gt.${cursor}&order=id.asc&limit=${rowLimit}`,
+    `${env.SUPABASE_URL}/rest/v1/tickets?select=id,platform,original_poster_url&id=gt.${cursor}&order=id.asc&limit=${rowLimit}`,
     { headers: chantStorageHeaders(env, false) }
   );
   if (!rowsRes.ok) {
@@ -509,11 +509,11 @@ async function handleRelocateTicketMedia(env, payload) {
       if (changed) patch.platform = `${prefix}${JSON.stringify(meta)}`;
     }
 
-    const legacyPoster = row.poster_url;
+    const legacyPoster = row.original_poster_url;
     if (typeof legacyPoster === 'string' && budgetLeft > 0 && parseMediaDataUrl(legacyPoster)) {
       const parsed = parseMediaDataUrl(legacyPoster);
       const ext = TICKET_MEDIA_EXT[parsed.mime];
-      const objectPath = `tickets/${row.id}/poster_url.${ext}`;
+      const objectPath = `tickets/${row.id}/original_poster_url.${ext}`;
       const upload = await fetch(
         `${env.SUPABASE_URL}/storage/v1/object/${TICKET_MEDIA_BUCKET}/${objectPath}`,
         {
@@ -531,7 +531,7 @@ async function handleRelocateTicketMedia(env, payload) {
         budgetLeft -= 1;
         moved += 1;
         uploadedBytes += parsed.bytes.length;
-        patch.poster_url = `${env.SUPABASE_URL}/storage/v1/object/public/${TICKET_MEDIA_BUCKET}/${objectPath}`;
+        patch.original_poster_url = `${env.SUPABASE_URL}/storage/v1/object/public/${TICKET_MEDIA_BUCKET}/${objectPath}`;
       }
     }
 
