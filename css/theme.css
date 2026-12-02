@@ -20407,3 +20407,14 @@ body.tool-mode .collection-custom-member-field {
   .brand-gallery-grid { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; }
   .brand-gallery-nav { width: 32px; height: 32px; font-size: 18px; }
 }
+
+/* ===== 商务档案：合作说明（直播空降 / 短期 / 长期 / 自定义） ===== */
+.brand-period-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.brand-period-type { flex: 0 0 auto; min-width: 140px; }
+.brand-period-extra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 240px; min-width: 0; }
+.brand-period-extra .brand-form-input { flex: 1 1 130px; min-width: 0; }
+.brand-period-date { max-width: 190px; }
+.brand-period-tilde { color: #94a3b8; font-weight: 700; }
+@media (max-width: 640px) {
+  .brand-period-type { min-width: 0; width: 100%; }
+}

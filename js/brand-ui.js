@@ -64,6 +64,89 @@ function brandPosterFieldHtml(prefix, value) {
   </div>`;
 }
 
+// ===== 合作说明：直播空降 / 短期合作（可填时间）/ 长期合作 / 自定义 =====
+const BRAND_PERIOD_TYPES = [
+  { key: 'live', label: '直播空降' },
+  { key: 'short', label: '短期合作' },
+  { key: 'long', label: '长期合作' },
+  { key: 'custom', label: '自定义' }
+];
+
+function brandPeriodTypeOf(period) {
+  const text = String(period || '').trim();
+  if (!text) return 'long';
+  if (/^直播空降/.test(text)) return 'live';
+  if (/^长期合作/.test(text)) return 'long';
+  if (/^短期合作/.test(text)) return 'short';
+  return 'custom';
+}
+
+// 从「短期合作 2026.08.01 - 2026.08.15」里拆出两个日期
+function brandShortPeriodDates(period) {
+  const text = String(period || '').replace(/^短期合作/, '').trim();
+  const hits = text.match(/\d{4}[-./]\d{1,2}[-./]\d{1,2}/g) || [];
+  const toIso = v => String(v || '').replace(/[/.]/g, '-');
+  return { start: toIso(hits[0] || ''), end: toIso(hits[1] || '') };
+}
+
+function brandPeriodFieldsHtml(period) {
+  const type = brandPeriodTypeOf(period);
+  const dates = brandShortPeriodDates(period);
+  const custom = type === 'custom' ? String(period || '') : '';
+  return `<div class="brand-form-row brand-period-field">
+    <span class="brand-form-label">合作说明</span>
+    <div class="brand-period-row">
+      <select id="brand-form-period-type" class="select-clean brand-period-type" onchange="updateBrandPeriodFields()">
+        ${BRAND_PERIOD_TYPES.map(t => `<option value="${t.key}" ${t.key === type ? 'selected' : ''}>${t.label}</option>`).join('')}
+      </select>
+      <div id="brand-period-extra" class="brand-period-extra"></div>
+    </div>
+    <div class="brand-poster-hint">短期合作可填起止日期，留空就只显示「短期合作」；选自定义可以随便写。</div>
+  </div>`;
+}
+
+function updateBrandPeriodFields() {
+  const typeEl = document.getElementById('brand-form-period-type');
+  const box = document.getElementById('brand-period-extra');
+  if (!typeEl || !box) return;
+  const type = typeEl.value;
+  if (type === 'short') {
+    if (!box.querySelector('[data-brand-period-start]')) {
+      const existing = brandPeriodShortPeriodDatesCache;
+      box.innerHTML = `
+        <input data-brand-period-start type="date" class="brand-form-input brand-period-date" value="${brandEsc(existing.start || '')}" />
+        <span class="brand-period-tilde">~</span>
+        <input data-brand-period-end type="date" class="brand-form-input brand-period-date" value="${brandEsc(existing.end || '')}" />`;
+    }
+  } else if (type === 'custom') {
+    if (!box.querySelector('[data-brand-period-custom]')) {
+      box.innerHTML = `<input data-brand-period-custom type="text" maxlength="60" class="brand-form-input" placeholder="写你想显示的说明，如 品牌好友（季度）" value="${brandEsc(brandPeriodCustomCache || '')}" />`;
+    }
+  } else {
+    box.innerHTML = '';
+  }
+}
+
+let brandPeriodShortPeriodDatesCache = { start: '', end: '' };
+let brandPeriodCustomCache = '';
+
+function composeBrandPeriodValue() {
+  const typeEl = document.getElementById('brand-form-period-type');
+  const type = typeEl ? typeEl.value : 'long';
+  if (type === 'live') return '直播空降';
+  if (type === 'long') return '长期合作';
+  if (type === 'short') {
+    const start = String(document.querySelector('[data-brand-period-start]')?.value || '').trim();
+    const end = String(document.querySelector('[data-brand-period-end]')?.value || '').trim();
+    const fmt = iso => iso.replace(/-/g, '.');
+    if (start && end) return `短期合作 ${fmt(start)} - ${fmt(end)}`;
+    if (start) return `短期合作 ${fmt(start)} 起`;
+    return '短期合作';
+  }
+  return String(document.querySelector('[data-brand-period-custom]')?.value || '').trim();
+}
+window.updateBrandPeriodFields = updateBrandPeriodFields;
+
 // ===== 商务图集（多图）：编辑态暂存在 brandFormGallery =====
 let brandFormGallery = [];
 
@@ -633,7 +716,7 @@ function brandStatusChipHtml(item) {
 function brandMetaText(item) {
   const date = item.announceDate || '待补充';
   const period = item.period || '长期合作';
-  return `官宣：${date} · 合作周期：${period}`;
+  return `官宣：${date} · 合作说明：${period}`;
 }
 
 const BRAND_LINK_CHECK_KEY = 'onerland_endorse_link_checked_at';
@@ -917,11 +1000,7 @@ function renderBrandEditor(itemId) {
           <label class="brand-form-label" for="brand-form-date">官宣日期</label>
           <input id="brand-form-date" class="brand-form-input" type="date" value="${item ? brandEsc(item.announceDate) : ''}" />
         </div>
-        <div class="brand-form-row">
-          <label class="brand-form-label" for="brand-form-period">合作周期说明</label>
-          <input id="brand-form-period" class="brand-form-input" type="text" maxlength="60"
-            placeholder="如：2026.08 - 2027.08 / 长期合作" value="${item ? brandEsc(item.period) : ''}" />
-        </div>
+        ${brandPeriodFieldsHtml(item ? item.period : '')}
         <div class="brand-form-row">
           <label class="brand-form-label" for="brand-form-year">合作年份</label>
           <input id="brand-form-year" class="brand-form-input" type="number" min="2000" max="2099" step="1"
@@ -944,6 +1023,9 @@ function renderBrandEditor(itemId) {
         <button type="button" class="brand-action-btn" onclick="closeBrandEditor()">取消</button>
       </div>
     </form>`;
+  brandPeriodShortPeriodDatesCache = brandShortPeriodDates(item ? item.period : '');
+  brandPeriodCustomCache = brandPeriodTypeOf(item ? item.period : '') === 'custom' ? String((item && item.period) || '') : '';
+  updateBrandPeriodFields();
   renderBrandGalleryEditor();
 }
 
@@ -1017,7 +1099,6 @@ async function submitBrandEditor() {
   const nameEl = document.getElementById('brand-form-name');
   const titleEl = document.getElementById('brand-form-title');
   const dateEl = document.getElementById('brand-form-date');
-  const periodEl = document.getElementById('brand-form-period');
   const noteEl = document.getElementById('brand-form-note');
   const urlEl = document.getElementById('brand-form-url');
   const categoryEl = document.querySelector('input[name="brand-category"]:checked');
@@ -1027,7 +1108,7 @@ async function submitBrandEditor() {
   const category = categoryEl ? String(categoryEl.value || '') : '';
   const isActive = statusEl ? statusEl.value === 'active' : true;
   const announceDate = String(dateEl ? dateEl.value : '').trim().slice(0, 10);
-  const period = String(periodEl ? periodEl.value : '').trim();
+  const period = composeBrandPeriodValue();
   const note = String(noteEl ? noteEl.value : '').trim();
   const url = typeof normalizeMediaUrl === 'function'
     ? normalizeMediaUrl(urlEl ? urlEl.value : '')
