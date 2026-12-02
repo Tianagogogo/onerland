@@ -1844,6 +1844,7 @@ body.travel-modal-open { overflow: hidden; }
 .travel-link-arrow { color: #64748b; font-weight: 700; }
 .travel-link-desc { font-size: 10px; color: #7c8a9c; line-height: 1.45; }
 .travel-link-wrap { position: relative; }
+.travel-link-wrap .travel-link-label { padding-right: 32px; }
 .travel-app-chip {
   position: absolute; right: 6px; top: 6px;
   padding: 2px 7px; border-radius: 999px;
