@@ -484,6 +484,19 @@ body {
   background: #EEF2F6;
 }
 
+/* 往期演出分类胶囊：始终单行，超出部分横向滑动，不再折成两行 */
+#arc-type-filter {
+  flex-wrap: nowrap !important;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+#arc-type-filter::-webkit-scrollbar { display: none; }
+#arc-type-filter .seg-btn { flex: 0 0 auto; }
+
 .seg-btn {
   height: 26px;
   padding: 0 12px;
