@@ -832,10 +832,10 @@ function checkinRowsHtml(list, adminSide, city) {
       ? checkinFlavorBlockHtml(sp.id, checkinFlavorsFromSpot(sp))
       : '';
     const dianpingUrl = `https://m.dianping.com/shoplist/search?keyword=${encodeURIComponent(shopKeyword)}`;
-    const amapUrl = `https://uri.amap.com/search?keyword=${encodeURIComponent(shopKeyword)}&amp;city=${encodeURIComponent(String(city || '').trim())}&amp;src=onerland&amp;callnative=1`;
+    const mapArgs = `'${travelEsc(shopKeyword).replace(/'/g, "")}', '${travelEsc(String(city || '').trim()).replace(/'/g, "")}'`;
     const actionButtons = [
       cleanShopName ? `<a class="checkin-mini-btn checkin-shop-btn" href="${dianpingUrl}" target="_blank" rel="noopener noreferrer">⭐ 大众点评评价 ↗</a>` : '',
-      cleanShopName ? `<a class="checkin-mini-btn checkin-shop-btn" href="${amapUrl}" target="_blank" rel="noopener noreferrer">🗺️ 地图导航 ↗</a>` : '',
+      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : '',
       hasProof ? `<button type="button" class="checkin-mini-btn" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处</button>` : ''
     ].filter(Boolean).join('');
     return `
@@ -1229,8 +1229,8 @@ function buildTravelGroups() {
         title: '机票',
         hint: `${origin.city} → ${hub.kind === 'air' ? hub.name : (flightToCode || dest.city)}${depart ? ` · ${depart}` : ''}`,
         links: [
-          { label: '携程机票', desc: '网页版 · 已带入城市与日期', url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(origin.city)}&acity=${enc(dest.city)}${depart ? `&ddate=${enc(depart)}` : ''}` },
-          { label: '飞猪机票', desc: '飞猪网页版首页 · 需登录比价', url: 'https://www.fliggy.com/air/' }
+          { label: '携程机票', appUrl: 'ctrip://', desc: '网页版 · 已带入城市与日期', url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(origin.city)}&acity=${enc(dest.city)}${depart ? `&ddate=${enc(depart)}` : ''}` },
+          { label: '飞猪机票', appUrl: 'tbopen://m.taobao.com/tbopen/index.html', desc: '飞猪网页版首页 · 需登录比价', url: 'https://www.fliggy.com/air/' }
         ]
       },
       {
@@ -1239,7 +1239,7 @@ function buildTravelGroups() {
         title: '高铁',
         hint: `${origin.station || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`,
         links: [
-          { label: '携程火车票', desc: '网页版 · 已带入车站与日期', url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
+          { label: '携程火车票', appUrl: 'ctrip://', desc: '网页版 · 已带入车站与日期', url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
           { label: '铁路 12306 官方', desc: '官网首页 · 需手动填车站与日期', url: 'https://www.12306.cn/index/' }
         ]
       },
@@ -1252,7 +1252,8 @@ function buildTravelGroups() {
           {
             label: '百度地图 · 路线规划',
             desc: `${venue} · 网页版路线页，终点需手动填`,
-            url: `https://api.map.baidu.com/direction?destination=${enc(venue)}&mode=transit&output=html&src=webapp.onerland.onerland`
+            url: `https://api.map.baidu.com/direction?destination=${enc(venue)}&mode=transit&output=html&src=webapp.onerland.onerland`,
+            appUrl: `baidumap://map/direction?destination=${enc(venue)}&mode=transit&src=onerland`
           }
         ]
       },
@@ -1270,6 +1271,41 @@ function buildTravelGroups() {
   };
 }
 
+
+// 📱 一键唤起 App：手机上装了就直接跳 App，唤不起来（或没装）1.4 秒后自动回退网页版
+function openTravelApp(scheme, fallbackUrl) {
+  if (!scheme) { if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener'); return; }
+  let left = false;
+  const onHide = () => { left = true; };
+  document.addEventListener('visibilitychange', onHide, { once: true });
+  try {
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    document.body.appendChild(frame);
+    frame.src = scheme;
+    setTimeout(() => { try { frame.remove(); } catch (e) {} }, 1200);
+  } catch (e) {}
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', onHide);
+    if (left || document.hidden) return;
+    if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener');
+  }, 1400);
+}
+window.openTravelApp = openTravelApp;
+
+// 地图：优先高德/百度 App，没装则回退百度网页版路线页
+function openMapForPlace(name, city) {
+  const n = String(name || '').trim();
+  const c = String(city || '').trim();
+  const web = `https://api.map.baidu.com/place/search?query=${encodeURIComponent(n)}${c ? `&region=${encodeURIComponent(c)}` : ''}&output=html&src=onerland`;
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+  const scheme = isIOS
+    ? `iosamap://poi?sourceApplication=ONERLAND&keywords=${encodeURIComponent(n)}&city=${encodeURIComponent(c)}`
+    : `androidamap://poi?sourceApplication=ONERLAND&keywords=${encodeURIComponent(n)}&city=${encodeURIComponent(c)}`;
+  openTravelApp(scheme, web);
+}
+window.openMapForPlace = openMapForPlace;
+
 function travelLinkButtons(list) {
   const flat = [];
   (list || []).forEach(item => {
@@ -1277,10 +1313,13 @@ function travelLinkButtons(list) {
     (item.extraLinks || []).forEach(x => flat.push({ label: x.platform, desc: '同关键词 · 平台搜索结果', url: x.url }));
   });
   return flat.map(item => `
-    <a class="travel-link" href="${travelEsc(item.url)}" ${item.memberSearch ? 'data-travel-member="1"' : ''} target="_blank" rel="noopener noreferrer">
-      <span class="travel-link-label">${travelEsc(item.label)} <span class="travel-link-arrow">↗</span></span>
-      <span class="travel-link-desc">${travelEsc(item.desc)}</span>
-    </a>
+    <div class="travel-link-wrap">
+      <a class="travel-link" href="${travelEsc(item.url)}" ${item.memberSearch ? 'data-travel-member="1"' : ''} target="_blank" rel="noopener noreferrer">
+        <span class="travel-link-label">${travelEsc(item.label)} <span class="travel-link-arrow">↗</span></span>
+        <span class="travel-link-desc">${travelEsc(item.desc)}</span>
+      </a>
+      ${item.appUrl ? `<button type="button" class="travel-app-chip" onclick="event.stopPropagation(); openTravelApp('${travelEsc(item.appUrl)}', '${travelEsc(item.url)}')">App</button>` : ''}
+    </div>
   `).join('');
 }
 
