@@ -882,7 +882,7 @@ function buildCheckinFormHtml(isAdmin, city) {
       ${checkinCategorySupportsFlavors(checkinState.category) ? `<input id="ci-flavors" class="checkin-input" type="text" maxlength="60" value="${travelEsc(checkinState.flavorText)}" oninput="updateCheckinFlavorDraft(this.value)" placeholder="推荐口味/单品投票项（选填，用逗号分隔，如：牛油微辣, 现炸酥肉）" />` : ''}
       <div class="checkin-proof-box">
         <label class="checkin-upload-btn">
-          📷 上传同款出处截图（自动压缩）
+          📷 上传同款出处截图（官方物料）
           <input type="file" accept="image/*" class="hidden" onchange="handleCheckinImage(this)" />
         </label>
         ${checkinState.proofKb ? `<span class="checkin-proof-tip">✅ 已自动压缩至 ${checkinState.proofKb} KB <button type="button" class="checkin-link-btn" onclick="clearCheckinProof()">移除</button></span>` : ''}
