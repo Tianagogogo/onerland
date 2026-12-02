@@ -1314,7 +1314,11 @@
       // 新版本 SW 接管后自动刷新，但 60 秒内只允许刷新一次，
       // 否则 SW_UPDATED 与 controllerchange 会在慢网下先后触发，造成「连刷两次」
       const SW_RELOAD_AT_KEY = 'onerland_sw_reload_at';
+      // 首次访问时页面本来就没被 SW 管过，装好也不需要刷新；
+      // 只有「本来有旧 SW 控制，中途被新版本接管」才值得刷一次
+      const hadController = Boolean(navigator.serviceWorker.controller);
       const guardedReload = () => {
+        if (!hadController) return;
         let last = 0;
         try { last = Number(sessionStorage.getItem(SW_RELOAD_AT_KEY)) || 0; } catch (e) { last = 0; }
         if (last && Date.now() - last < 60000) return;   // 刚刷过，忽略重复触发
