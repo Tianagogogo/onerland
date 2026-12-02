@@ -20018,3 +20018,31 @@ body.tool-mode .collection-custom-member-field {
 @media (max-width: 640px) {
   .travel-origin-hubs { padding: 3px 13px 0; }
 }
+
+/* 日期框：文字垂直居中，贴底问题修正 */
+@media (max-width: 640px) {
+  .travel-controls input[type="date"] {
+    height: 32px;
+    line-height: 1 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    font-size: 13px !important;
+    display: block;
+  }
+  .travel-controls input[type="date"]::-webkit-date-and-time-value {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 100% !important;
+    line-height: 1 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 13px !important;
+    text-align: center !important;
+  }
+  .travel-controls input[type="date"]::-webkit-datetime-edit {
+    align-items: center;
+    height: 100%;
+    line-height: 1;
+  }
+}
