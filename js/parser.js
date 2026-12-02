@@ -348,6 +348,7 @@ function makeOCRBatchDrafts(shows, posterUrl, sourceName) {
       incomplete: placeholder,
       error: placeholder ? '' : '',
       artist: String((s && s.artist) || 'ONER').trim() || 'ONER',
+      showFormat: 'offline',
       title,
       // 识别初始值快照：三个输入框实时改写的都是本对象，重渲染只读取它，不会再回退
       autoTitle: title,
@@ -472,6 +473,13 @@ function renderOCRBatchRows(force) {
               <select onchange="ocrBatchDrafts[${i}].artist = this.value" class="select-clean w-full text-[10.5px]">
                 ${['ONER', '岳岳', '木子洋', '灵超', '坤音娱乐'].map(a => `<option value="${a}" ${item.artist === a ? 'selected' : ''}>${a}</option>`).join('')}
               </select>
+              <select onchange="ocrBatchDrafts[${i}].showFormat = this.value" class="select-clean w-full text-[10.5px]" title="线上活动 / 非公开售票 会隐藏交通、出行比价、同款打卡、场馆体验等实体场次功能">
+                ${[
+                  ['offline', '🏟️ 线下公开'],
+                  ['online', '🌐 线上活动'],
+                  ['private', '🔒 非公开售票']
+                ].map(([key, label]) => `<option value="${key}" ${(item.showFormat || 'offline') === key ? 'selected' : ''}>${label}</option>`).join('')}
+              </select>
               <select onchange="ocrBatchDrafts[${i}].category = this.value" class="select-clean w-full text-[10.5px]">
                 ${[
                   ['tour', '🎤 演唱会'],
@@ -500,6 +508,12 @@ function renderOCRBatchList(shows, options) {
   renderOCRBatchRows(Boolean(opts.force));
 }
 
+function showFormatOf(item) {
+  const raw = String((item && item.showFormat) || '').trim().toLowerCase();
+  if (raw === 'online' || raw === 'private') return raw;
+  return typeof normalizeShowFormat === 'function' ? normalizeShowFormat(raw) : 'offline';
+}
+
 function buildOCRBatchPayload(item, type, posterUrlOverride) {
   const date = String(item.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
   const cityRaw = String(item.city || '').trim();
@@ -521,7 +535,7 @@ function buildOCRBatchPayload(item, type, posterUrlOverride) {
     return {
       title: `ARCHIVE|${item.artist}|${fullTitle}|${date}`,
       ticket_time: `${date}T19:30`,
-      platform: `ARCHIVE:${JSON.stringify({ subType: category, category, venue, posterUrl, theme: seriesName, city })}`,
+      platform: `ARCHIVE:${JSON.stringify({ subType: category, category, venue, posterUrl, theme: seriesName, city, showFormat: showFormatOf(item) })}`,
       poster_url: posterUrl,
       series_name: seriesName,
       show_date: date,
@@ -535,7 +549,7 @@ function buildOCRBatchPayload(item, type, posterUrlOverride) {
   return {
     title: `${item.artist}|${titleSlot}|${venue}|${date}|`,
     ticket_time: `${date}T19:30`,
-    platform: `META:${JSON.stringify({ rounds: [], subType: category, category, posterUrl, theme: seriesName, city, slot: '', time_slot: '' })}`,
+    platform: `META:${JSON.stringify({ rounds: [], subType: category, category, posterUrl, theme: seriesName, city, slot: '', time_slot: '', showFormat: showFormatOf(item) })}`,
     poster_url: posterUrl,
     series_name: seriesName,
     show_date: date,

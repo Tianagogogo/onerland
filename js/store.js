@@ -1968,6 +1968,7 @@ function buildTourStateFromRows(list) {
             subType: archiveCategory,
             category: archiveCategory,
             categoryRaw: String(meta.category || meta.subType || ''),
+            showFormat: normalizeShowFormat(meta.showFormat || meta.show_format),
             venue: cleanVenueText(meta.venue),
             posterUrl: pickPosterUrl(meta, row),
             posterThumb: String(meta.posterThumb || meta.poster_thumb || '').trim(),
@@ -2060,6 +2061,7 @@ function buildTourStateFromRows(list) {
           subType: metaCategory,
           category: metaCategory,
           categoryRaw: String(meta.category || meta.subType || ''),
+          showFormat: normalizeShowFormat(meta.showFormat || meta.show_format),
           rounds,
           posterUrl: pickPosterUrl(meta, row),
           posterThumb: String(meta.posterThumb || meta.poster_thumb || '').trim(),
@@ -2826,6 +2828,24 @@ function showHasCity(item) {
 }
 window.showHasCity = showHasCity;
 
+// 票务形式：offline 线下公开 / online 线上活动 / private 非公开售票
+function normalizeShowFormat(value) {
+  const text = String(value == null ? '' : value).trim().toLowerCase();
+  if (text === 'online' || text === '线上' || text === '线上活动') return 'online';
+  if (text === 'private' || text === '非公开' || text === '非公开售票') return 'private';
+  return 'offline';
+}
+window.normalizeShowFormat = normalizeShowFormat;
+
+// 是否不适用实体场次功能（线上活动 / 非公开售票，或城市和场馆都没有）
+function isVenueFreeShow(item) {
+  if (!item) return false;
+  const format = normalizeShowFormat(item.showFormat || item.show_format || item.showFormatType);
+  if (format === 'online' || format === 'private') return true;
+  return !showHasCity(item);
+}
+window.isVenueFreeShow = isVenueFreeShow;
+
 function isOcrPlaceholderTour(item) {
   if (!item) return true;
   const rawTitle = String(item.title || item.displayTitle || item.name || '').trim();
@@ -3121,6 +3141,7 @@ function applyAdminShowRowPatch(id, patch) {
       const json = raw.startsWith('ARCHIVE:') ? raw.slice(8) : (raw.startsWith('META:') ? raw.slice(5) : raw);
       try { meta = JSON.parse(json); } catch (e) { meta = {}; }
       if (!meta || typeof meta !== 'object') meta = {};
+      if (meta.showFormat || meta.show_format) item.showFormat = normalizeShowFormat(meta.showFormat || meta.show_format);
       if (typeof meta.theme === 'string' && meta.theme.trim()) {
         item.theme = meta.theme.trim();
         if (Object.prototype.hasOwnProperty.call(item, 'seriesKey')) item.seriesKey = item.theme;
@@ -3146,6 +3167,7 @@ function applyAdminShowRowPatch(id, patch) {
       );
       item.subType = category;
       item.category = category;
+      item.showFormat = normalizeShowFormat(meta.showFormat || meta.show_format || item.show_format);
       item.categoryRaw = String(meta.category || meta.subType || '');
     }
   };

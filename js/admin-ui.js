@@ -589,6 +589,11 @@ function startEditShow(kind, cloudId, fallback) {
   document.getElementById('adm-type').value = editKind;
   document.getElementById('adm-artist').value = item.artist || 'ONER';
   setAdminShowCategory(adminCategoryForShow(item));
+  const formatSelect = document.getElementById('adm-show-format');
+  if (formatSelect) {
+    const fmt = typeof normalizeShowFormat === 'function' ? normalizeShowFormat(item.showFormat || item.show_format) : 'offline';
+    formatSelect.value = fmt;
+  }
   const statusSelect = document.getElementById('adm-show-status');
   if (statusSelect) {
     statusSelect.value = typeof isTourCancelled === 'function' && isTourCancelled(item)
@@ -899,6 +904,8 @@ function resetAdminForm() {
   const statusSelect = document.getElementById('adm-show-status');
   if (statusSelect) statusSelect.value = 'scheduled';
   setAdminShowCategory('tour');
+  const resetFormatSel = document.getElementById('adm-show-format');
+  if (resetFormatSel) resetFormatSel.value = 'offline';
   document.getElementById('adm-delete-btn')?.classList.add('hidden');
   document.getElementById('adm-submit-btn').textContent = '☁️ 同步发布';
 }
@@ -965,6 +972,8 @@ async function submitAdminQuickPostInner() {
     const raw = el ? el.value : 'scheduled';
     return typeof normalizeShowLifecycleStatus === 'function' ? normalizeShowLifecycleStatus(raw) : (raw || 'scheduled');
   })();
+  const showFormatRaw = document.getElementById('adm-show-format')?.value || 'offline';
+  const showFormat = typeof normalizeShowFormat === 'function' ? normalizeShowFormat(showFormatRaw) : (showFormatRaw === 'online' || showFormatRaw === 'private' ? showFormatRaw : 'offline');
   const showCategoryRaw = document.getElementById('adm-category')?.value || 'tour';
   const showCategory = typeof normalizeShowCategory === 'function'
     ? normalizeShowCategory(showCategoryRaw, titleOrPlat)
@@ -1010,6 +1019,7 @@ async function submitAdminQuickPostInner() {
   const mergedBooth = keepIfEmpty(merchBooth, prevItem && prevItem.merchBooth);
   const mergedTheme = keepIfEmpty(themeText, prevItem && (prevItem.theme || prevItem.seriesKey));
   const mergedCategory = showCategory || (prevItem && prevItem.category) || 'tour';
+  const mergedShowFormat = showFormat || (prevItem && (prevItem.showFormat || normalizeShowFormat(prevItem.show_format))) || 'offline';
   let mergedOriginalPoster = keepIfEmpty(originalPosterUrl, prevItem && prevItem.originalPosterUrl);
   const mergedRescheduleNote = keepIfEmpty(rescheduleNote, prevItem && prevItem.rescheduleNote);
 
@@ -1101,6 +1111,7 @@ async function submitAdminQuickPostInner() {
           merchBooth: mergedBooth,
           scheduleImgs: adminScheduleImgsLoaded ? (cloudScheduleImgs || adminScheduleImgs) : undefined,
           theme: mergedTheme || normalizeSeriesKey(mergedTitle),
+          showFormat: mergedShowFormat,
           city: cityText || (prevTicket && prevTicket.city) || ''
         }),
         url
@@ -1128,6 +1139,7 @@ async function submitAdminQuickPostInner() {
           endDate: dateFields.endDate || '',
           rounds: saleRounds,
           venue: mergedVenue || '演出现场',
+          showFormat: mergedShowFormat,
           posterUrl: mergedPoster,
           original_poster_url: mergedOriginalPoster,
           reschedule_note: mergedRescheduleNote,
@@ -2094,6 +2106,7 @@ function adminBatchParseEditorModel(row, kind, id) {
     date = String(parts[3] || row.ticket_time || '').replace(' ', 'T').slice(0, 16);
   }
   const status = adminBatchStatusOfRow(row);
+  const showFormat = typeof normalizeShowFormat === 'function' ? normalizeShowFormat(meta.showFormat || meta.show_format) : 'offline';
   const note = meta.reschedule_note || meta.rescheduleNote || '';
   if (kind !== 'archive' && /^\d{4}-\d{2}-\d{2}$/.test(date)) date += 'T19:30';
   // 统一成编辑台生成的标题格式，避免日期只写到天时被误判成「已修改」
@@ -2107,8 +2120,8 @@ function adminBatchParseEditorModel(row, kind, id) {
     meta,
     poster: meta.posterUrl || meta.poster_url || '',
     raw: { title: normalizedTitle, ticket_time: row.ticket_time || '', slot: parts[4] || '' },
-    original: { name, artist, date, city, venue, status, note, title: normalizedTitle, ticket_time: row.ticket_time || '' },
-    fields: { name, artist, date, city, venue, status, note }
+    original: { name, artist, date, city, venue, status, note, showFormat, title: normalizedTitle, ticket_time: row.ticket_time || '' },
+    fields: { name, artist, date, city, venue, status, note, showFormat }
   };
 }
 
@@ -2139,8 +2152,11 @@ function adminBatchEditorBuildPatch(m) {
   }
   const statusChanged = status !== m.original.status;
   const noteChanged = note !== m.original.note;
-  if (statusChanged || noteChanged) {
+  const showFormat = typeof normalizeShowFormat === 'function' ? normalizeShowFormat(f.showFormat) : 'offline';
+  const formatChanged = showFormat !== m.original.showFormat;
+  if (statusChanged || noteChanged || formatChanged) {
     const meta = { ...m.meta, status, reschedule_note: note };
+    if (formatChanged) meta.showFormat = showFormat;
     platform = `${m.prefix || 'META:'}${JSON.stringify(meta)}`;
   }
   const patch = {};
@@ -2174,6 +2190,10 @@ function adminBatchEditorRowHtml(m, idx) {
         <label class="min-w-0"><span class="block text-slate-500 mb-0.5">演出状态</span>
           <select data-field="status" onchange="handleAdminBatchEditorInput(this)" class="select-clean w-full">
             ${statusOptions.map(([v, label]) => `<option value="${v}" ${v === f.status ? 'selected' : ''}>${label}</option>`).join('')}
+          </select></label>
+        <label class="min-w-0"><span class="block text-slate-500 mb-0.5">票务形式</span>
+          <select data-field="showFormat" onchange="handleAdminBatchEditorInput(this)" class="select-clean w-full">
+            ${[['offline', '🏟️ 线下公开'], ['online', '🌐 线上活动'], ['private', '🔒 非公开售票']].map(([v, label]) => `<option value="${v}" ${v === (f.showFormat || 'offline') ? 'selected' : ''}>${label}</option>`).join('')}
           </select></label>
         <label class="min-w-0"><span class="block text-slate-500 mb-0.5">城市</span>
           <input data-field="city" value="${admEditEsc(f.city)}" ${isArchive ? 'disabled' : ''} oninput="handleAdminBatchEditorInput(this)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-400" /></label>

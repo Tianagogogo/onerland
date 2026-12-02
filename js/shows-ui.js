@@ -3018,7 +3018,7 @@ function renderTourCards() {
     const ticketFootprintPillHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeCity}', '${item.show_date}', '${cleanVenue}', '${item.artist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
     const ticketEditTopHtml = canEditContent() ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="ticket" data-edit-title="${safeCity.replace(/"/g, '&quot;')}" data-edit-date="${String(item.show_date || '').slice(0, 10)}" class="plan-chip footprint-chip tour-top-badge card-edit-pill">✏️ 编辑</button>` : '';
     const ticketMetaRowHtml = ticketShowtimePillHtml ? `<div class="showtime-meta-row">${ticketShowtimePillHtml}</div>` : '';
-    const ticketHasVenue = Boolean(cleanVenue);
+    const ticketHasVenue = Boolean(cleanVenue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
     const ticketSeatBtnHtml = (ticketHasVenue && !isCanceled && (seatUrl || item.hasSeatMap)) ? `<button type="button" onclick="openSeatMapForShow('${item.cloudId || ''}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(seatUrl) : seatUrl}" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">💺 查看座位图</button>` : '';
     const ticketCanShowLive = ticketHasVenue && isUpcomingShow && !isCanceled;
     const ticketLiveBtnHtml = ticketCanShowLive ? `<button type="button" onclick="requestExternalToolJump('${shiyeLiveUrl}', '视野 live（非官方座位视野工具站）', '${cleanVenue || safeCity}', findShowRecordById('${safeCloudId}'))" class="tour-action-btn tour-action-btn--mini card-venue-quick-mobile">🔭 视野 live ↗</button>` : '';
@@ -3141,11 +3141,7 @@ function renderTourCards() {
                   ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.show_date))}</span>`
                   : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.show_date))}</button>`}</p>
                 ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
-                ${item.venue
-                  ? `<p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${attrEsc(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>`
-                  : (showHasCity(item)
-                    ? `<p class="show-card-venue tl-online-tag text-xs">📍 ${attrEsc(cleanCityText(item.city) || item.city)} · 场馆待定</p>`
-                    : '<p class="show-card-venue tl-online-tag text-xs">🌐 线上场 · 无固定场馆</p>')}
+                ${item.venue ? `<p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${attrEsc(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>` : ''}
                 ${ticketMetaRowHtml}
                 ${ticketPriceInline}
                 ${ticketPriceDesktopExtra}
@@ -3165,12 +3161,12 @@ function renderTourCards() {
         ${ticketMobileVenueActionsHtml ? `<div class="archive-full-venue-bar">${ticketMobileVenueActionsHtml}</div>` : ''}
 
         <div class="tour-actions-row pt-2 border-t border-slate-200/70">
-          ${item.venue || showHasCity(item) ? `<button type="button" data-footer-tab="traffic" data-tour-toggle="guide-drawer-${idx}" class="tour-action-btn" aria-expanded="false">🚇 交通</button>
+          ${!isVenueFreeShow(item) ? `<button type="button" data-footer-tab="traffic" data-tour-toggle="guide-drawer-${idx}" class="tour-action-btn" aria-expanded="false">🚇 交通</button>
           ${isCanceled ? '' : `<button type="button" class="tour-action-btn" data-travel-btn data-city="${attrEsc(item.city || safeCity)}" data-venue="${attrEsc(cleanVenue || safeCity)}" data-date="${attrEsc(String(item.show_date || '').slice(0, 10))}" data-title="${attrEsc(safeCity)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>`}
           <button type="button" class="tour-action-btn" data-checkin-btn data-city="${attrEsc(item.city || safeCity)}" data-venue="${attrEsc(cleanVenue || safeCity)}" data-date="${attrEsc(String(item.show_date || '').slice(0, 10))}" data-title="${attrEsc(safeCity)}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''} onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>` : ''}
-          ${item.venue ? `<button type="button" data-footer-tab="venue" data-tour-toggle="vexp-tour-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>${isShowStillRunning(item.show_date) ? '🛡️ 安检体验' : '📊 场馆体验'}</button>` : ''}
+          ${item.venue && !isVenueFreeShow(item) ? `<button type="button" data-footer-tab="venue" data-tour-toggle="vexp-tour-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>${isShowStillRunning(item.show_date) ? '🛡️ 安检体验' : '📊 场馆体验'}</button>` : ''}
           <button type="button" data-footer-tab="buddy" data-tour-toggle="buddy-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🤝 找搭子</button>
-          ${item.venue ? `<button type="button" data-footer-tab="seats" data-tour-toggle="seat-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🎟️ 抢票统计</button>` : ''}
+          ${item.venue && !isVenueFreeShow(item) ? `<button type="button" data-footer-tab="seats" data-tour-toggle="seat-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🎟️ 抢票统计</button>` : ''}
         </div>
 
         <div id="seat-drawer-${idx}" data-footer-panel="seats" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200">
@@ -3844,7 +3840,7 @@ function renderArchiveTimelineBody(box) {
     const archiveCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
     const archiveLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(item.venue || safeTitle)}`;
     const archiveCanShowLive = !isCanceled && typeof isShowUpcomingOrToday === 'function' && isShowUpcomingOrToday(item.showDate);
-    const archiveHasVenue = Boolean(item.venue);
+    const archiveHasVenue = Boolean(item.venue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
     const archiveSeatBtnHtml = (archiveHasVenue && !isCanceled && (archiveSeatUrl || item.hasSeatMap)) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${archiveCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${attrEsc(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(archiveSeatUrl) : archiveSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : '';
     const archiveLiveBtnHtml = (archiveHasVenue && archiveCanShowLive) ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${archiveLiveUrl}', '视野 live（非官方座位视野工具站）', '${attrEsc(item.venue)}', findShowRecordById('${archiveCloudId}'))" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button>` : '';
     const archiveVenueActionsHtml = (!isCanceled && (archiveSeatBtnHtml || archiveLiveBtnHtml)) ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${archiveSeatBtnHtml}${archiveLiveBtnHtml}</div></div>` : '';
@@ -3880,11 +3876,7 @@ function renderArchiveTimelineBody(box) {
                   <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.showDate))}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</span>`
                     : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</button>`}</p>
                   ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
-                  ${item.venue
-                    ? `<p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${attrEsc(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>`
-                    : (showHasCity(item)
-                      ? `<p class="archive-venue-row tl-online-tag text-xs">📍 ${attrEsc(cleanCityText(item.city) || item.city)} · 场馆待定</p>`
-                      : '<p class="archive-venue-row tl-online-tag text-xs">🌐 线上场 · 无固定场馆</p>')}
+                  ${item.venue ? `<p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${attrEsc(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>` : ''}
                   ${archiveMetaRowHtml}
                   ${archivePriceHtml}
                   ${archiveVenueActionsHtml}
@@ -3900,8 +3892,8 @@ function renderArchiveTimelineBody(box) {
             ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-official-poster="${attrEsc((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || ''))}" data-original-poster="${attrEsc(item.originalPosterUrl)}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" data-poster-title="${attrEsc(safeTitle)} · 往日海报" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
             ${archivePosterHistoryHtml}
             ${hasSeries ? `<button type="button" data-theme="${safeJumpTheme}" onclick="openSeriesModal(this.dataset.theme)" class="tour-action-btn tour-action-btn--mini font-medium">${isFest ? '🎪 音乐节合集' : `🏛️ 专题页${seriesCount > 1 ? ` (${seriesCount}场)` : ''}`} ↗</button>` : ''}
-            ${((item.venue || showHasCity(item)) && !isCanceled) ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-travel-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>` : ''}
-            ${(item.venue || showHasCity(item)) ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-checkin-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''} onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>` : ''}
+            ${(!isVenueFreeShow(item) && !isCanceled) ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-travel-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>` : ''}
+            ${!isVenueFreeShow(item) ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-checkin-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''} onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>` : ''}
             <button type="button" data-tour-toggle="vexp-arc-drawer-${idx}" class="tour-action-btn tour-action-btn--mini" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>📊 场馆体验<span class="hidden sm:inline text-[10px] opacity-70 ml-1">${venueStats.total}${venueStats.unlocked ? '' : '/5'}</span></button>
           </div>
         </div>

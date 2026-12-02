@@ -776,6 +776,7 @@ function buildHomeTimelineList() {
     city: (isArchive ? (item.title || item.city) : (item.city || item.title)) || (isArchive ? '往日场次' : '待定场次'),
     title: item.title || '',
     theme: item.theme || '',
+    showFormat: item.showFormat || item.show_format || '',
     venue: item.venue || '',
     date: String((isArchive ? item.showDate : item.show_date) || '').slice(0, 10),
     posterUrl: item.posterUrl || item.poster_url || item.poster || item.cover || item.cover_url || item.image || '',
@@ -973,7 +974,7 @@ function renderUpcomingMiniTimeline() {
     const homeVenueArg = homeVenueName.replace(/['"<>]/g, '');
     const homeLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(homeVenueName)}`;
     const homeCanShowLive = isUpcomingShow && !isCanceled;
-    const homeHasVenue = Boolean(item.venue);
+    const homeHasVenue = Boolean(item.venue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
     const homeSeatBtnHtml = (homeHasVenue && (homeSeatUrl || item.hasSeatMap)) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${escapeContributorText(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(homeSeatUrl) : homeSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : '';
     const homeLiveBtnHtml = (homeHasVenue && homeCanShowLive) ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${homeLiveUrl}', '视野 live（非官方座位视野工具站）', '${homeVenueArg}')" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button>` : '';
     const homeVenueActionsHtml = (!isCanceled && (homeSeatBtnHtml || homeLiveBtnHtml)) ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${homeSeatBtnHtml}${homeLiveBtnHtml}</div></div>` : '';
@@ -1017,11 +1018,7 @@ function renderUpcomingMiniTimeline() {
               </div>
               ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
-              ${item.venue
-                ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue)}" title="${escapeContributorText(item.venue)}">📍 ${escapeContributorText(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>`
-                : (showHasCity(item)
-                  ? `<div class="timeline-meta-line tl-online-tag">📍 ${escapeContributorText(cleanCityText(item.city) || item.city)} · 场馆待定</div>`
-                  : '<div class="timeline-meta-line tl-online-tag">🌐 线上场 · 无固定场馆</div>')}
+              ${item.venue ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue)}" title="${escapeContributorText(item.venue)}">📍 ${escapeContributorText(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>` : ''}
               ${showtimeRowHtml}
               ${homePriceHtml}
               ${homeTimelineSaleStatusHtml(item, { isCanceled })}
@@ -1033,10 +1030,10 @@ function renderUpcomingMiniTimeline() {
         </div>
         ${mobileActionsHtml}
         <div class="tl-quick-bar" data-tl-bar="${idx}">
-          ${item.venue || showHasCity(item) ? `<button type="button" class="tl-quick-btn" data-tl-action="traffic" data-tl-idx="${idx}" aria-expanded="false">🚇 交通</button>
+          ${!isVenueFreeShow(item) ? `<button type="button" class="tl-quick-btn" data-tl-action="traffic" data-tl-idx="${idx}" aria-expanded="false">🚇 交通</button>
           <button type="button" class="tl-quick-btn" data-tl-action="travel" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🚄 出行比价</button>
           <button type="button" class="tl-quick-btn" data-tl-action="checkin" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🍜 同款打卡</button>` : ''}
-          ${item.venue ? `<button type="button" class="tl-quick-btn" data-tl-action="security" data-tl-idx="${idx}" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🛡️ 安检体验</button>` : ''}
+          ${item.venue && !isVenueFreeShow(item) ? `<button type="button" class="tl-quick-btn" data-tl-action="security" data-tl-idx="${idx}" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🛡️ 安检体验</button>` : ''}
           <button type="button" class="tl-quick-btn" data-tl-action="buddy" data-tl-idx="${idx}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>🤝 找搭子</button>
         </div>
       </div>

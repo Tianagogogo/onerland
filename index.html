@@ -1001,6 +1001,14 @@
                 <option value="other">✨ 晚会/歌会/其他</option>
               </select>
             </div>
+            <div class="col-span-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50/80">
+              <span class="text-[11px] font-semibold text-slate-600 shrink-0">🎫 票务形式</span>
+              <select id="adm-show-format" class="select-clean flex-1 min-w-0" title="线上活动 / 非公开售票 会隐藏交通、出行比价、同款打卡、场馆体验等实体场次功能" data-adm-sec="base">
+                <option value="offline">🏟️ 线下公开</option>
+                <option value="online">🌐 线上活动</option>
+                <option value="private">🔒 非公开售票</option>
+              </select>
+            </div>
             <input id="adm-title" type="text" placeholder="站次标题 / 演出名称" oninput="handleAdminTitleTyping(this)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
             <input id="adm-theme" type="text" placeholder="巡演主题（选填，如 极尽声色）" oninput="syncAdminTitleFromThemeCity()" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
             <input id="adm-city" type="text" placeholder="城市（选填，如 北京）" oninput="syncAdminTitleFromThemeCity()" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
@@ -1307,10 +1315,10 @@
   <script src="./js/config.js?v=20261201_1952"></script>
   <script src="./js/ocr-loader.js?v=20261202_1"></script>
   <script src="./js/poster-local.js?v=20261201_1952"></script>
-  <script src="./js/store.js?v=20261202_45"></script>
+  <script src="./js/store.js?v=20261202_51"></script>
   <script src="./js/weather.js?v=20261202_1"></script>
-  <script src="./js/home-ui.js?v=20261202_43"></script>
-  <script src="./js/shows-ui.js?v=20261202_44"></script>
+  <script src="./js/home-ui.js?v=20261202_49"></script>
+  <script src="./js/shows-ui.js?v=20261202_50"></script>
   <script src="./js/daily-ui.js?v=20261201_1952"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
   <script src="./js/almanac-ui.js?v=20261201_1952"></script>
@@ -1318,12 +1326,12 @@
   <script src="./js/woodfish-ui.js?v=20261201_1952"></script>
   <script src="./js/collection-ui.js?v=20261202_30"></script>
   <script src="./js/ticket-seat-ui.js?v=20261201_1952"></script>
-  <script src="./js/parser.js?v=20261202_30"></script>
+  <script src="./js/parser.js?v=20261202_48"></script>
   <script src="./js/china-map-data.js?v=20261201_1952"></script>
   <script src="./js/footprint-ui.js?v=20261202_30"></script>
   <script src="./js/photo-album.js?v=20261201_1952"></script>
   <script src="./js/ticket-wallet.js?v=20261202_39"></script>
-  <script src="./js/admin-ui.js?v=20261202_30"></script>
+  <script src="./js/admin-ui.js?v=20261202_47"></script>
   <script src="./js/auth-ui.js?v=20261202_5"></script>
   <script src="./js/travel-helper.js?v=20261202_25"></script>
   <script src="./js/chant-ui.js?v=20261201_1952"></script>
