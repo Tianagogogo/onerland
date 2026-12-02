@@ -20758,3 +20758,28 @@ body.tool-mode .collection-custom-member-field {
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
 }
 .fp-pin-city-chip.is-active b { color: rgba(255, 255, 255, 0.75); }
+
+/* ---------- 反馈：管理员自定义回复 ---------- */
+.fb-custom-reply { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
+.fb-custom-reply-input {
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: linear-gradient(145deg, #ffffff, #f4f7fa);
+  font-size: 12px;
+  line-height: 1.5;
+  color: #334155;
+  resize: vertical;
+  outline: none;
+}
+.fb-custom-reply-input:focus { border-color: rgba(100, 116, 139, 0.7); box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.16); }
+.fb-custom-reply-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fb-reply-btn--primary {
+  background: linear-gradient(145deg, #f8fafc, #e2e8f0) !important;
+  border-color: rgba(100, 116, 139, 0.55) !important;
+  color: #0f172a !important;
+  font-weight: 700;
+}
+.fb-custom-reply-hint { font-size: 10px; color: #94a3b8; }

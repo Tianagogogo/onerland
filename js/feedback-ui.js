@@ -275,7 +275,7 @@ const HELP_GUIDE_ITEMS = [
     points: [
       { t: '👤 免注册本地存储', d: '全站无需注册账号，昵称、足迹、计划前往、私人安检笔记、搭子备注、卡册账本与自定义抢票倒计时均 100% 保存在当前浏览器的本地存储（`localStorage`）中，不上传云端。' },
       { t: '💾 定期导出备份', d: '清理浏览器缓存或更换设备前，请先在「👤 我的身份」弹窗里导出本机 JSON 备份，换机后一键恢复即可找回全部个人数据。' },
-      { t: '💬 隐私留言反馈', d: '任何使用问题、功能建议或演出场次纠错都可通过下方表单提交；所有反馈内容仅站长可见，访客之间互不可见。' }
+      { t: '💬 隐私留言反馈', d: '任何使用问题、功能建议或演出场次纠错都可通过下方表单提交；所有反馈内容仅站长可见，访客之间互不可见。站长处理后可以在「📮 我的反馈进度」里看到文字回复；若已按反馈修复，重新提交前记得刷新页面。' }
     ]
   }
 ];
@@ -956,6 +956,28 @@ function feedbackReplyButtons(item) {
   `).join('');
 }
 
+function feedbackCustomReplyEditor(item) {
+  const id = String(item.id || '');
+  const reply = String(item.admin_reply || '');
+  return `
+    <div class="fb-custom-reply">
+      <textarea id="fb-reply-input-${id}" class="fb-custom-reply-input" maxlength="500" rows="2" placeholder="输入回复内容，访客可在「我的反馈进度」里看到…">${escapeFeedbackText(reply)}</textarea>
+      <div class="fb-custom-reply-actions">
+        <button type="button" class="fb-reply-btn fb-reply-btn--primary" onclick="submitFeedbackCustomReply('${id}')">💬 发送回复</button>
+        <span class="fb-custom-reply-hint">最多 500 字 · 发送后自动标记为已处理</span>
+      </div>
+    </div>`;
+}
+
+async function submitFeedbackCustomReply(id) {
+  const input = document.getElementById(`fb-reply-input-${String(id)}`);
+  const text = String(input && input.value ? input.value : '').trim();
+  if (!text) return toastError('请先输入回复内容');
+  if (text.length > 500) return toastError('回复最多 500 字');
+  await replyFeedbackAsAdmin(id, text);
+}
+window.submitFeedbackCustomReply = submitFeedbackCustomReply;
+
 function renderAdminFeedbackList(items) {
   const box = document.getElementById('feedback-inbox-list');
   if (!box) return;
@@ -987,6 +1009,7 @@ function renderAdminFeedbackList(items) {
           <span>${resolved ? '✅ 已处理' : '🆕 待处理'}</span>
         </div>
         ${resolved && reply ? `<div class="feedback-inbox-reply">💬 站长回复：${escapeFeedbackText(reply)}</div>` : ''}
+        ${feedbackCustomReplyEditor(item)}
         <div class="feedback-inbox-actions">
           ${feedbackReplyButtons(item)}
           ${resolved ? `<button type="button" class="fb-reopen-btn" onclick="replyFeedbackAsAdmin('${id}', '')">↩️ 退回未处理</button>` : ''}
@@ -998,10 +1021,10 @@ function renderAdminFeedbackList(items) {
   }).join('');
 }
 
-// 管理员：写入预设回复（传空字符串 = 退回未处理）
+// 管理员：写入回复（传空字符串 = 退回未处理；预设与自定义均可）
 async function replyFeedbackAsAdmin(id, replyText) {
   const text = String(replyText || '').trim();
-  if (text && !FEEDBACK_REPLY_PRESETS.some(p => p.text === text)) return toastError('只能使用预设回复模板');
+  if (text.length > 500) return toastError('回复最多 500 字');
   try {
     await feedbackAdminRpc('admin_reply_feedback', {
       p_id: String(id),
@@ -1094,7 +1117,9 @@ function renderPublicThanksWall(items, anonCount) {
     </span>
   `).join('');
   // 已有站长回复的建议：公开回显回复胶囊，让提建议的伙伴看到处理结果
-  const replied = list.filter(it => String(it.admin_reply || '').trim()).slice(0, 12);
+  // 公开鸣谢墙只展示两句安全预设；自定义回复可能包含只对当事人说的内容，不公开
+  const presetReplies = FEEDBACK_REPLY_PRESETS.map(p => p.text);
+  const replied = list.filter(it => presetReplies.includes(String(it.admin_reply || '').trim())).slice(0, 12);
   const replyRows = replied.map(it => `
     <div class="fb-thanks-reply-row">
       <span class="fb-thanks-reply-who">@${escapeFeedbackText(it.nickname || '伙伴')}<span class="fb-thanks-chip-sep">·</span>${escapeFeedbackText(thanksCategoryLabel(it.category))}</span>

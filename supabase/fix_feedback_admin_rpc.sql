@@ -121,7 +121,7 @@ $$;
 revoke all on function public.admin_get_feedbacks(text) from public, anon, authenticated;
 grant execute on function public.admin_get_feedbacks(text) to anon, authenticated;
 
--- ---------- 4) 管理员预设回复 / 退回未处理 ----------
+-- ---------- 4) 管理员自定义回复（最多 500 字） / 退回未处理 ----------
 drop function if exists public.admin_reply_feedback(text, text, text);
 drop function if exists public.admin_reply_feedback(uuid, text, text);
 
@@ -146,8 +146,8 @@ begin
     raise exception 'missing feedback id' using errcode = '22023';
   end if;
 
-  if v_reply <> '' and v_reply not in ('已实现，感谢你的反馈🌸', '现阶段无法实现，感谢你的反馈🌸') then
-    raise exception 'invalid feedback reply preset' using errcode = '22023';
+  if char_length(v_reply) > 500 then
+    raise exception 'feedback reply too long (max 500)' using errcode = '22023';
   end if;
 
   update public.site_feedback
