@@ -1311,6 +1311,105 @@ function buildHotelPanelHtml(show, city, venue) {
   `;
 }
 
+// 出行比价的分组数据：机票 / 高铁 / 同城交通 / 酒店
+// 09087ba 重构酒店白名单时这个函数被误删，导致弹窗只剩顶部的地点与日期控件
+function buildTravelGroups() {
+  const show = travelHelperState.show || {};
+  const dest = travelCityMeta(show.city);
+  const origin = travelCityMeta(travelHelperState.origin);
+  const originHubs = travelCityHubs(origin.city);
+  const originPick = originHubs.find(h => h.id === travelHelperState.originHub) || null;
+  const originRail = (originPick && originPick.kind === 'rail') ? originPick : (originHubs.find(h => h.kind === 'rail') || { name: origin.station || origin.city, iata: origin.iata || '' });
+  const originAir = (originPick && originPick.kind === 'air') ? originPick : (originHubs.find(h => h.kind === 'air') || { name: origin.city, iata: origin.iata || '' });
+  const venue = String(show.venue || dest.city || '').trim() || dest.city;
+  const depart = travelHelperState.depart;
+  const back = travelHelperState.ret;
+  const enc = encodeURIComponent;
+  const hubs = travelCityHubs(dest.city);
+  const hub = selectedTravelHub(dest.city);
+  const railHub = hub.kind === 'rail' ? hub : (hubs.find(h => h.kind === 'rail') || hub);
+  const airHub = hub.kind === 'air' ? hub : (hubs.find(h => h.kind === 'air') || null);
+  const flightToCode = hub.iata || dest.iata || '';
+  const trainTo = railHub.name || dest.station || dest.city;
+  const hubSuffix = hubs.length > 1 ? ` · ${hub.name}` : '';
+  const flightParams = `fromCity=${enc(origin.city)}&toCity=${enc(dest.city)}&fromCode=${enc(originAir.iata || origin.iata || '')}&toCode=${enc(flightToCode)}&departDate=${enc(depart)}`;
+  const trainParams = `fromStation=${enc(originRail.name || origin.station || origin.city)}&toStation=${enc(trainTo)}&trainDate=${enc(depart)}`;
+  const keyword = `${origin.city} → ${dest.city}${hubSuffix}${depart || back ? ` ${depart || ''}${back ? `至${back}` : ''}` : ''}${venue ? ` ${venue}` : ''}`.trim();
+
+  return {
+    origin,
+    dest,
+    venue,
+    keyword: keyword.replace(/\s+/g, ' '),
+    groups: [
+      {
+        id: 'flights',
+        icon: '✈️',
+        title: '机票',
+        hint: `${originAir.name || origin.city} → ${hub.kind === 'air' ? hub.name : (flightToCode || dest.city)}${depart ? ` · ${depart}` : ''}`,
+        links: [
+          { label: '携程机票 · 去程', appUrl: 'ctrip://', desc: `${origin.city} → ${dest.city}${depart ? ` · ${depart}` : ''}`, url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(origin.city)}&acity=${enc(dest.city)}${depart ? `&ddate=${enc(depart)}` : ''}` },
+          ...(back ? [{ label: '携程机票 · 返程', appUrl: 'ctrip://', desc: `${dest.city} → ${origin.city} · ${back}`, url: `https://m.ctrip.com/html5/flight/swift/index?dcity=${enc(dest.city)}&acity=${enc(origin.city)}&ddate=${enc(back)}` }] : []),
+          { label: '飞猪机票', appUrl: 'tbopen://m.taobao.com/tbopen/index.html', desc: '飞猪首页', url: 'https://www.fliggy.com/air/' }
+        ]
+      },
+      {
+        id: 'trains',
+        icon: '🚄',
+        title: '高铁',
+        hint: `${originRail.name || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`,
+        links: [
+          { label: '携程火车票 · 去程', appUrl: 'ctrip://', desc: `${originRail.name || origin.city} → ${trainTo}${depart ? ` · ${depart}` : ''}`, url: `https://m.ctrip.com/webapp/train/list?${trainParams}` },
+          ...(back ? [{ label: '携程火车票 · 返程', appUrl: 'ctrip://', desc: `${trainTo} → ${originRail.name || origin.city} · ${back}`, url: `https://m.ctrip.com/webapp/train/list?fromStation=${enc(trainTo)}&toStation=${enc(originRail.name || origin.city)}&trainDate=${enc(back)}` }] : []),
+          { label: '铁路 12306 官方', desc: '官网首页', url: 'https://www.12306.cn/index/' }
+        ]
+      },
+      {
+        id: 'local',
+        icon: '🚇',
+        title: '同城交通',
+        hint: `${venue} · 地铁 / 打车`,
+        links: [
+          ...(airHub ? [{
+            label: `✈️ ${airHub.name} → 场馆`,
+            desc: '落地后换乘方案',
+            url: `https://api.map.baidu.com/direction?origin=${enc(airHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&output=html&src=webapp.onerland.onerland`,
+            appUrl: `baidumap://map/direction?origin=${enc(airHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&src=onerland`
+          }] : []),
+          ...(railHub && railHub.kind === 'rail' ? [{
+            label: `🚄 ${railHub.name} → 场馆`,
+            desc: '出站后换乘方案',
+            url: `https://api.map.baidu.com/direction?origin=${enc(railHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&output=html&src=webapp.onerland.onerland`,
+            appUrl: `baidumap://map/direction?origin=${enc(railHub.name)}&destination=${enc(venue)}&region=${enc(dest.city)}&mode=transit&src=onerland`
+          }] : []),
+          {
+            label: '高德地图 · 路线 / 打车',
+            desc: `${venue} · 地图 / 打车`,
+            url: `https://uri.amap.com/search?keyword=${enc(venue)}&city=${enc(dest.city)}&src=onerland&callnative=1`,
+            appUrl: `AMAP_POI|${enc(venue)}|${enc(dest.city)}`
+          },
+          {
+            label: '百度地图 · 路线规划',
+            desc: `${venue} · 公交 / 步行`,
+            url: `https://api.map.baidu.com/direction?destination=${enc(venue)}&mode=transit&output=html&src=webapp.onerland.onerland`,
+            appUrl: `baidumap://map/direction?destination=${enc(venue)}&mode=transit&src=onerland`
+          }
+        ]
+      },
+      {
+        id: 'hotels',
+        icon: '🏨',
+        title: '酒店',
+        hint: `${venue} 周边${show.date ? ` · ${String(show.date).slice(0, 10)} 入住` : ''}`,
+        links: [],
+        count: 4,
+        copyLabel: '📋 一键复制住宿关键词',
+        customHtml: buildHotelPanelHtml(show, dest.city, venue)
+      }
+    ]
+  };
+}
+
 // 高德 App 的 scheme 分 iOS / Android 两套，统一在点击时按平台解析
 // 支持 AMAP_POI|关键词|城市 这种带参形式，能直接落到那家店的 POI 页
 function resolveAppScheme(scheme) {
