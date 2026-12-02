@@ -19973,3 +19973,30 @@ body.tool-mode .collection-custom-member-field {
   .travel-hot-cities::-webkit-scrollbar { display: none; }
   .travel-hot-chip { flex: 0 0 auto; }
 }
+
+/* iOS / 安卓日期框内文字居中（原生控件内部是 shadow DOM，需要逐层指定） */
+@media (max-width: 640px) {
+  .travel-controls input[type="date"] {
+    text-align: center !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    text-indent: 0;
+  }
+  .travel-controls input[type="date"]::-webkit-date-and-time-value {
+    text-align: center !important;
+    margin: 0 auto;
+    display: block;
+    width: 100%;
+  }
+  .travel-controls input[type="date"]::-webkit-datetime-edit {
+    text-align: center !important;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+  .travel-controls input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+}
