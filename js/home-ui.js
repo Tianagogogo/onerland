@@ -270,7 +270,7 @@ function renderAnniversaryCard() {
     ? `${String(nextMeet.city || nextMeetTitle).replace(/站$/, '')}站 ${String(nextMeet.date).slice(5)}`
     : '';
   const meetText = nextMeet
-    ? `${meetPrefix} <strong class="countdown-value" style="color:${accent.solid}">${nextMeet.days}</strong> 天<span class="meet-place-full">（${nextMeetTitle} ${nextMeet.date}）</span><span class="meet-place-short">（${meetSuffixShort}）</span>`
+    ? `${meetPrefix} <strong class="countdown-value" style="${gradientTextStyle || `color:${accent.solid}`}">${nextMeet.days}</strong> 天<span class="meet-place-full">（${nextMeetTitle} ${nextMeet.date}）</span><span class="meet-place-short">（${meetSuffixShort}）</span>`
     : `与 ${targetLabel} 暂无待开演场次 · 期待下一次线下奔赴`;
 
   const microList = getMergedAnniversaryList().filter(ev => !inToolMode || !ev.official).slice(0, 3);

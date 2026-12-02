@@ -212,7 +212,11 @@ body {
 }
 
 .countdown-value {
-  color: #C8102E;
+  color: var(--fan-theme-solid, #DD0514);
+  background: var(--fan-theme, #DD0514);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
 }
@@ -1194,7 +1198,11 @@ select::-moz-focus-inner { border: 0; }
   flex: 0 0 auto;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #C8102E;
+  color: var(--fan-theme-solid, #C8102E);
+  background: var(--fan-theme, #C8102E);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .tl-sale-status--countdown .tl-sale-status-platform { flex: 1 1 auto; color: #64748b; }
 .tl-sale-status-days { flex: 0 0 auto; color: #64748b; }
@@ -15430,7 +15438,11 @@ footer.site-footer {
 .archive-sale-round.is-active .archive-sale-name { color: #0f172a; }
 .archive-sale-round .archive-sale-countdown {
   font-weight: 700;
-  color: #C8102E;
+  color: var(--fan-theme-solid, #C8102E);
+  background: var(--fan-theme, #C8102E);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
   font-size: 11px;
 }
 @media (max-width: 639.98px) {

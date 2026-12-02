@@ -3081,7 +3081,7 @@ function renderTourCards() {
           : isTodayShow
             ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-700">🔥 今日开演</span>`
             : isSale
-              ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold text-white" style="background:#C8102E">🔥 抢票预警</span>`
+              ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold text-white" style="background:var(--fan-theme,#C8102E)">🔥 抢票预警</span>`
               : st.status === SHOW_STATUS.ONGOING
                 ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-white/80 border border-slate-300 text-slate-700 animate-pulse">🎤 Live 进行中</span>`
                 : '';
@@ -3104,7 +3104,7 @@ function renderTourCards() {
           </div>
           <div class="sale-round-side">
             ${canCalendar ? `<button type="button" class="sale-round-ics" title="存日历提醒" aria-label="存日历提醒" data-sale-time="${attrEsc(r.sale_time)}" onclick="event.stopPropagation(); exportSaleRoundICS('${safeCloudId}', this.getAttribute('data-sale-time'))">📅 <span class="sale-round-ics-text">存日历提醒</span></button>` : ''}
-            ${view.active ? `<span class="countdown-badge countdown-value sale-round-countdown font-mono font-bold" data-time="${attrEsc(r.sale_time)}"></span>` : ''}
+            ${view.active ? `<span class="sale-round-countdown"><span class="countdown-badge countdown-value font-mono font-bold" data-time="${attrEsc(r.sale_time)}"></span></span>` : ''}
           </div>
           <span class="sale-round-status is-${view.tone}">${view.label}</span>
         </div>`;
