@@ -631,6 +631,7 @@ async function submitCheckinSpot() {
     } catch (err) { /* ignore */ }
     if (msg === 'admin-key-cancelled') toastError('已取消：未提供有效的管理员口令');
     else if (isCheckinAuthError(e) || /Unauthorized/i.test(msg)) toastError('管理员口令未通过校验，请用顶部解锁的同一口令重试');
+    else if (e && /note_too_long/.test(String(e.detail || '') + msg)) toastError('备注加出处链接后超出上限，请把备注精简到 20 字内再提交');
     else if (e && e.detail) toastError(`提交失败：${e.detail}（${e.status || 'RPC'}）`);
     else toastError(msg.indexOf('rpc-failed') >= 0 ? '提交失败：后台接口未就绪或已达投稿上限' : `提交失败：${msg}`);
     if (btn) { btn.disabled = false; btn.textContent = isAdmin ? '➕ 免审发布' : '📮 提交审核'; }
