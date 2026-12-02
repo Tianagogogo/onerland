@@ -20418,3 +20418,27 @@ body.tool-mode .collection-custom-member-field {
 @media (max-width: 640px) {
   .brand-period-type { min-width: 0; width: 100%; }
 }
+
+/* ===== 商务档案：批量编辑 ===== */
+.brand-card.is-batch { cursor: pointer; }
+.brand-card.is-batch.is-selected { border-color: #0f172a; box-shadow: 0 0 0 1.5px #0f172a inset; }
+.brand-batch-check { position: absolute; top: 8px; right: 8px; z-index: 3; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid rgba(148,163,184,.7); background: rgba(255,255,255,.92); color: #0f172a; font-size: 13px; font-weight: 800; line-height: 1; cursor: pointer; }
+.brand-batch-check.is-on { background: #0f172a; border-color: #0f172a; color: #fff; }
+.brand-card { position: relative; }
+.brand-batch-bar { margin-top: 12px; padding: 12px; border-radius: 14px; border: 1px solid rgba(148,163,184,.4); background: rgba(248,250,252,.95); display: flex; flex-direction: column; gap: 8px; }
+.brand-batch-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #334155; flex-wrap: wrap; }
+.brand-batch-head strong { font-size: 12.5px; }
+.brand-batch-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.brand-batch-field { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: #64748b; font-weight: 600; }
+.brand-batch-field .select-clean,
+.brand-batch-field .brand-form-input { min-width: 132px; }
+.brand-batch-extra { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.brand-batch-extra .brand-form-input { min-width: 130px; }
+@media (max-width: 640px) {
+  .brand-batch-field, .brand-batch-field .select-clean, .brand-batch-field .brand-form-input { min-width: 0; width: 100%; }
+  .brand-batch-fields { flex-direction: column; align-items: stretch; }
+}
+.brand-batch-period-field { flex: 1 1 320px; min-width: 0; }
+.brand-batch-period-inline { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.brand-batch-period-inline .select-clean { min-width: 118px; }
+.brand-batch-extra .brand-form-input { flex: 1 1 120px; max-width: 170px; width: auto; }

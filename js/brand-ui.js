@@ -31,6 +31,8 @@ const brandState = {
   loading: false,
   linkChecking: false,
   syncing: false,
+  batchMode: false,
+  batchSelected: [],
   error: ''
 };
 
@@ -852,8 +854,10 @@ function brandCardHtml(item) {
     ? item.posterUrls
     : (brandPosterSource(item.posterUrl) ? [brandPosterSource(item.posterUrl)] : []);
   const poster = images[0] || '';
+  const selected = (brandState.batchSelected || []).includes(String(item.id));
   return `
-    <article class="brand-card ${item.isActive ? 'is-active' : 'is-ended'} ${poster ? 'has-poster' : ''}" data-brand-card="${idAttr}">
+    <article class="brand-card ${item.isActive ? 'is-active' : 'is-ended'} ${poster ? 'has-poster' : ''} ${brandState.batchMode ? 'is-batch' : ''} ${selected ? 'is-selected' : ''}" data-brand-card="${idAttr}" ${brandState.batchMode ? `onclick="toggleBrandBatchSelect(event, '${idAttr}')"` : ''}>
+      ${brandState.batchMode ? `<button type="button" class="brand-batch-check ${selected ? 'is-on' : ''}" aria-pressed="${selected}" onclick="event.stopPropagation(); toggleBrandBatchSelect(null, '${idAttr}')">${selected ? '✓' : ''}</button>` : ''}
       ${poster ? `<button type="button" class="brand-card-poster" onclick="event.stopPropagation(); openBrandGallery('${idAttr}')" title="点击查看商务图${images.length > 1 ? `（共 ${images.length} 张）` : '大图'}"><img src="${brandEsc(poster)}" alt="${brandEsc(item.brand)} · 商务图" loading="lazy" referrerpolicy="no-referrer" />${images.length > 1 ? `<span class="brand-card-poster-count">🖼 ${images.length}</span>` : ''}</button>` : ''}
       <div class="brand-card-content">
       <div class="brand-card-head">
@@ -871,7 +875,7 @@ function brandCardHtml(item) {
       </div>
       <p class="brand-meta">📅 ${brandEsc(brandMetaText(item))}</p>
       ${item.note ? `<p class="brand-note">📝 ${brandEsc(item.note)}</p>` : ''}
-      ${admin ? `<div class="brand-card-foot">
+      ${admin && !brandState.batchMode ? `<div class="brand-card-foot">
         <div class="brand-card-admin">
           <button type="button" class="brand-mini-btn" onclick="openBrandEditor('${idAttr}')">✏️ 编辑</button>
           <button type="button" class="brand-mini-btn" onclick="toggleBrandStatus('${idAttr}')">🔄 ${item.isActive ? '标记已结束' : '恢复合作中'}</button>
@@ -880,6 +884,111 @@ function brandCardHtml(item) {
       </div>` : ''}
       </div>
     </article>`;
+}
+
+// ===== 商务档案：批量编辑（合作说明 / 合作年份 / 状态） =====
+function toggleBrandBatchMode() {
+  brandState.batchMode = !brandState.batchMode;
+  if (!brandState.batchMode) brandState.batchSelected = [];
+  renderBrandPage();
+}
+
+function toggleBrandBatchSelect(ev, id) {
+  if (ev && ev.target && ev.target.closest('a, input, .brand-card-poster, .brand-gallery-entry')) return;
+  const key = String(id || '');
+  if (!key) return;
+  const list = Array.isArray(brandState.batchSelected) ? brandState.batchSelected.slice() : [];
+  const at = list.indexOf(key);
+  if (at >= 0) list.splice(at, 1); else list.push(key);
+  brandState.batchSelected = list;
+  renderBrandPage();
+}
+
+function brandBatchSelectAll() {
+  const ids = brandFilteredList().map(item => String(item.id)).filter(Boolean);
+  const allOn = ids.length && ids.every(id => brandState.batchSelected.includes(id));
+  brandState.batchSelected = allOn ? [] : ids;
+  renderBrandPage();
+}
+
+function updateBrandBatchPeriodFields() {
+  const typeEl = document.getElementById('brand-batch-period-type');
+  const box = document.getElementById('brand-batch-period-extra');
+  if (!typeEl || !box) return;
+  const type = typeEl.value;
+  if (type === 'short') {
+    if (!box.querySelector('[data-batch-period-start]')) {
+      box.innerHTML = `<input data-batch-period-start type="date" class="brand-form-input brand-period-date" /><span class="brand-period-tilde">~</span><input data-batch-period-end type="date" class="brand-form-input brand-period-date" />`;
+    }
+  } else if (type === 'custom') {
+    if (!box.querySelector('[data-batch-period-custom]')) {
+      box.innerHTML = `<input data-batch-period-custom type="text" maxlength="60" class="brand-form-input" placeholder="这批统一写什么？" />`;
+    }
+  } else {
+    box.innerHTML = '';
+  }
+}
+
+function composeBrandBatchPeriod() {
+  const type = document.getElementById('brand-batch-period-type')?.value || 'keep';
+  if (type === 'keep') return null;
+  if (type === 'live') return '直播空降';
+  if (type === 'long') return '长期合作';
+  if (type === 'short') {
+    const start = String(document.querySelector('[data-batch-period-start]')?.value || '').trim();
+    const end = String(document.querySelector('[data-batch-period-end]')?.value || '').trim();
+    const fmt = iso => iso.replace(/-/g, '.');
+    if (start && end) return `短期合作 ${fmt(start)} - ${fmt(end)}`;
+    if (start) return `短期合作 ${fmt(start)} 起`;
+    return '短期合作';
+  }
+  return String(document.querySelector('[data-batch-period-custom]')?.value || '').trim() || '长期合作';
+}
+
+async function applyBrandBatchEdit() {
+  if (!brandIsAdmin()) { if (typeof toastError === 'function') toastError('请先解锁管理员口令'); return; }
+  const ids = (brandState.batchSelected || []).slice();
+  if (!ids.length) { if (typeof toastError === 'function') toastError('先勾选要修改的商务记录'); return; }
+  const period = composeBrandBatchPeriod();
+  const yearRaw = String(document.getElementById('brand-batch-year')?.value || '').trim();
+  const coopYear = /^\d{4}$/.test(yearRaw) ? Number(yearRaw) : null;
+  const statusRaw = document.getElementById('brand-batch-status')?.value || 'keep';
+  const btn = document.getElementById('brand-batch-apply');
+  if (btn) { btn.disabled = true; btn.textContent = `⏳ 正在修改 0/${ids.length}`; }
+  let done = 0;
+  const failed = [];
+  for (const id of ids) {
+    const item = getBrand(id);
+    if (!item) { failed.push(id); continue; }
+    try {
+      const nextPeriod = period == null ? item.period : period;
+      const nextActive = statusRaw === 'keep' ? item.isActive : statusRaw === 'active';
+      const params = brandRpcParams(Object.assign({}, item, { period: nextPeriod, isActive: nextActive }));
+      params.p_id = id;
+      const data = await brandAdminRpc('admin_update_brand_endorsement', params);
+      let saved = brandRpcRow(data) || Object.assign({}, item, { period: nextPeriod, isActive: nextActive });
+      if (coopYear || (item.posterUrls || []).length) {
+        try {
+          const g = await brandAdminRpc('admin_set_brand_gallery', {
+            p_id: id,
+            p_poster_urls: item.posterUrls || [],
+            p_coop_year: coopYear || (item.coopYear ? Number(item.coopYear) : null)
+          });
+          saved = brandRpcRow(g) || saved;
+        } catch (e) { /* 图集 RPC 未执行时忽略，主字段已保存 */ }
+      }
+      brandUpsertRemote(saved);
+      done += 1;
+      if (btn) btn.textContent = `⏳ 正在修改 ${done}/${ids.length}`;
+    } catch (e) {
+      failed.push(item.brand || id);
+    }
+  }
+  brandState.batchSelected = [];
+  renderBrandPage();
+  if (typeof showToast === 'function') {
+    showToast(failed.length ? `⚠️ 已修改 ${done} 条，${failed.length} 条失败` : `☁️ 已批量修改 ${done} 条商务记录`);
+  }
 }
 
 function renderBrandPage() {
@@ -902,6 +1011,7 @@ function renderBrandPage() {
         <button type="button" class="brand-submit-btn" onclick="openEndorsementSubmissionModal()">➕ 补充商务</button>
         ${brandIsAdmin() ? `<div class="brand-admin-toolbar">
           <button type="button" class="brand-add-btn" onclick="openBrandEditor()">+ 新增商务合作</button>
+          <button type="button" class="brand-add-btn" onclick="toggleBrandBatchMode()">${brandState.batchMode ? '✕ 退出批量' : '☑️ 批量编辑'}</button>
           <button type="button" class="brand-add-btn" onclick="brandCheckLinksManually()" ${brandState.linkChecking ? 'disabled' : ''}>🔍 ${brandState.linkChecking ? '检测中…' : '检测链接有效性'}</button>
           ${localDraftCount ? `<button type="button" class="brand-sync-btn" onclick="syncLocalBrandsToCloud()">☁️ 将本机商务记录一键同步到云端（${localDraftCount}）</button>` : ''}
           <button type="button" class="brand-refresh-btn" onclick="loadBrands(true)">🔄 刷新云端</button>
@@ -921,6 +1031,39 @@ function renderBrandPage() {
             ? '商务档案还是空的：点「+ 新增商务合作」记录第一条代言吧～'
             : '商务档案整理中，敬请期待～'))}</div>`)}
     ${brandState.error ? `<p class="brand-sync-note">⚠️ ${brandEsc(brandState.error)}</p>` : ''}
+    ${brandState.batchMode ? `<div class="brand-batch-bar">
+      <div class="brand-batch-head">
+        <strong>☑️ 批量编辑</strong>
+        <span>已选 ${(brandState.batchSelected || []).length} 条</span>
+        <button type="button" class="brand-mini-btn" onclick="brandBatchSelectAll()">全选 / 取消</button>
+      </div>
+      <div class="brand-batch-fields">
+        <div class="brand-batch-field brand-batch-period-field"><span>合作说明</span>
+          <div class="brand-batch-period-inline">
+            <select id="brand-batch-period-type" class="select-clean" onchange="updateBrandBatchPeriodFields()">
+              <option value="keep">不修改</option>
+              <option value="live">直播空降</option>
+              <option value="short">短期合作</option>
+              <option value="long">长期合作</option>
+              <option value="custom">自定义</option>
+            </select>
+            <div id="brand-batch-period-extra" class="brand-batch-extra"></div>
+          </div>
+        </div>
+        <label class="brand-batch-field"><span>合作年份</span>
+          <input id="brand-batch-year" type="number" min="2000" max="2099" step="1" class="brand-form-input" placeholder="不改就留空" />
+        </label>
+        <label class="brand-batch-field"><span>状态</span>
+          <select id="brand-batch-status" class="select-clean">
+            <option value="keep">不修改</option>
+            <option value="active">🟢 正在合作中</option>
+            <option value="ended">⚪ 合作已结束</option>
+          </select>
+        </label>
+        <button type="button" id="brand-batch-apply" class="brand-action-btn is-primary" onclick="applyBrandBatchEdit()">应用到已选</button>
+      </div>
+      <div class="brand-poster-hint">只修改你填了的项，留空 / 不修改的保持原样；图片和图集不动。</div>
+    </div>` : ''}
   `;
   renderBrandFilters();
 }
