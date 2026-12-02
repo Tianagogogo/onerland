@@ -1250,8 +1250,14 @@ function buildTravelGroups() {
         hint: `${venue} · 地铁 / 打车`,
         links: [
           {
+            label: '高德地图 · 路线 / 打车',
+            desc: `${venue} · 优先唤起 App，没装走网页版`,
+            url: `https://uri.amap.com/search?keyword=${enc(venue)}&city=${enc(dest.city)}&src=onerland&callnative=1`,
+            appUrl: `AMAP_POI|${enc(venue)}|${enc(dest.city)}`
+          },
+          {
             label: '百度地图 · 路线规划',
-            desc: `${venue} · 网页版路线页，终点需手动填`,
+            desc: `${venue} · 优先唤起 App，没装走网页版`,
             url: `https://api.map.baidu.com/direction?destination=${enc(venue)}&mode=transit&output=html&src=webapp.onerland.onerland`,
             appUrl: `baidumap://map/direction?destination=${enc(venue)}&mode=transit&src=onerland`
           }
@@ -1272,6 +1278,21 @@ function buildTravelGroups() {
 }
 
 
+
+// 高德 App 的 scheme 分 iOS / Android 两套，统一在点击时按平台解析
+// 支持 AMAP_POI|关键词|城市 这种带参形式，能直接落到那家店的 POI 页
+function resolveAppScheme(scheme) {
+  const raw = String(scheme || '');
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+  if (raw.startsWith('AMAP_POI|')) {
+    const [, kw, city] = raw.split('|');
+    const base = isIOS ? 'iosamap://poi' : 'androidamap://poi';
+    return `${base}?sourceApplication=ONERLAND&keywords=${kw || ''}${city ? `&city=${city}` : ''}`;
+  }
+  if (raw === 'HIGHTECH') return isIOS ? 'iosamap://' : 'androidamap://';
+  return raw;
+}
+window.resolveAppScheme = resolveAppScheme;
 // 📱 一键唤起 App：手机上装了就直接跳 App，唤不起来（或没装）1.4 秒后自动回退网页版
 function openTravelApp(scheme, fallbackUrl) {
   if (!scheme) { if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener'); return; }
@@ -1318,7 +1339,7 @@ function travelLinkButtons(list) {
         <span class="travel-link-label">${travelEsc(item.label)} <span class="travel-link-arrow">↗</span></span>
         <span class="travel-link-desc">${travelEsc(item.desc)}</span>
       </a>
-      ${item.appUrl ? `<button type="button" class="travel-app-chip" onclick="event.stopPropagation(); openTravelApp('${travelEsc(item.appUrl)}', '${travelEsc(item.url)}')">App</button>` : ''}
+      ${item.appUrl ? `<button type="button" class="travel-app-chip" onclick="event.stopPropagation(); openTravelApp('${travelEsc(resolveAppScheme(item.appUrl))}', '${travelEsc(item.url)}')">App</button>` : ''}
     </div>
   `).join('');
 }
