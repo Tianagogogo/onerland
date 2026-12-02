@@ -1272,15 +1272,20 @@ function openThirdPartyApp(scheme, fallbackUrl) {
 window.openThirdPartyApp = openThirdPartyApp;
 
 
-// 地图：优先高德/百度 App，没装则回退百度网页版路线页
+// 地图：一键进高德路线规划（终点已填好、起点为当前位置），唤起失败再回退搜索页
 function openMapForPlace(name, city) {
   const n = String(name || '').trim();
   const c = String(city || '').trim();
+  if (!n) return;
   const web = `https://api.map.baidu.com/place/search?query=${encodeURIComponent(n)}${c ? `&region=${encodeURIComponent(c)}` : ''}&output=html&src=onerland`;
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+  const dest = `dname=${encodeURIComponent(n)}${c ? `&dcity=${encodeURIComponent(c)}` : ''}`;
+  // 路线规划：t=0 驾车；起点不传即「我的位置」
   const scheme = isIOS
-    ? `iosamap://poi?sourceApplication=ONERLAND&keywords=${encodeURIComponent(n)}&city=${encodeURIComponent(c)}`
-    : `androidamap://poi?sourceApplication=ONERLAND&keywords=${encodeURIComponent(n)}&city=${encodeURIComponent(c)}`;
+    ? `iosamap://path?sourceApplication=ONERLAND&${dest}&dev=0&t=0`
+    : `androidamap://route?sourceApplication=ONERLAND&${dest}&dev=0&m=0&t=0`;
+  const mobile = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent);
+  if (!mobile) { window.open(web, '_blank', 'noopener'); return; }
   openTravelApp(scheme, web);
 }
 window.openMapForPlace = openMapForPlace;
