@@ -3177,7 +3177,10 @@ function renderTourCards() {
     const ticketPriceText = String(item.prices || '').trim();
     const ticketPriceInline = (ticketPriceText && !ticketShowtimePillHtml && !(seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
     const ticketPriceDesktopExtra = (ticketPriceText && (ticketShowtimePillHtml || seatUrl || item.hasSeatMap)) ? `<p class="ticket-price-row ticket-price-row--desktop meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(ticketPriceText)}" title="${attrEsc(ticketPriceText)}">💰 ${ticketPriceText}</p>` : '';
-    const ticketTopTagsHtml = `<div class="tour-top-tags${ticketEditTopHtml ? ' has-admin-edit' : ''}">${lifecycleChip}${ticketPlanPillHtml}${ticketFootprintPillHtml}${ticketEditTopHtml}</div>`;
+    const ticketSetlistPillHtml = isCanceled ? '' : (typeof window.setlistPillHtml === 'function'
+      ? window.setlistPillHtml({ date: String(item.show_date || '').slice(0, 10), title: displayTicketTitle, city: item.city || '', venue: cleanVenue })
+      : '');
+    const ticketTopTagsHtml = `<div class="tour-top-tags${ticketEditTopHtml ? ' has-admin-edit' : ''}">${lifecycleChip}${ticketPlanPillHtml}${ticketFootprintPillHtml}${ticketSetlistPillHtml}${ticketEditTopHtml}</div>`;
 
     // 距离演出的天数（向上取整，仅精确到天）
     const daysToShow = isNaN(st.showTs)
@@ -4047,7 +4050,10 @@ function renderArchiveTimelineBody(box) {
         </div>`
         : `<div class="archive-sale-rounds">${grouped.primaryHtml}</div>`;
     }
-    const archiveTopTagsHtml = `<div class="tour-top-tags${archiveEditTopHtml ? ' has-admin-edit' : ''}">${lifecycleChip}${planChipHtml}${footprintChipHtml}${archiveEditTopHtml}</div>`;
+    const archiveSetlistPillHtml = isCanceled ? '' : (typeof window.setlistPillHtml === 'function'
+      ? window.setlistPillHtml({ date: String(item.showDate || '').slice(0, 10), title: item.title || safeTitle, city: item.city || '', venue: item.venue || '' })
+      : '');
+    const archiveTopTagsHtml = `<div class="tour-top-tags${archiveEditTopHtml ? ' has-admin-edit' : ''}">${lifecycleChip}${planChipHtml}${footprintChipHtml}${archiveSetlistPillHtml}${archiveEditTopHtml}</div>`;
     const archivePosterHistoryHtml = typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle) : '';
     const archiveActionCount = [
       item.originalPosterUrl,
@@ -4786,3 +4792,12 @@ document.addEventListener('keydown', function (event) {
 window.openShowInfoModal = openShowInfoModal;
 window.exportShowInfoCalendar = exportShowInfoCalendar;
 window.ticketPlatformPillsHtml = ticketPlatformPillsHtml;
+/* 歌单数据就绪后，补渲染演出卡片上的歌单胶囊 */
+document.addEventListener('onerland:setlist-ready', () => {
+  try {
+    const grid = document.getElementById('tour-grid');
+    if (grid && grid.children.length && typeof renderTourCards === 'function') renderTourCards();
+    const arc = document.getElementById('archive-timeline-list');
+    if (arc && arc.children.length && typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+  } catch (e) { /* ignore */ }
+});

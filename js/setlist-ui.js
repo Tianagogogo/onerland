@@ -584,6 +584,22 @@
   }
   window.setlistPillHtml = setlistPillHtml;
 
+  // 预加载歌单数据，供演出卡片上的「🎵 歌单 N 首」胶囊使用
+  let setlistPreloaded = false;
+  function preloadSetlist() {
+    if (setlistPreloaded) return;
+    setlistPreloaded = true;
+    loadDb().then(() => {
+      document.dispatchEvent(new CustomEvent('onerland:setlist-ready'));
+    }).catch(() => { /* 静默失败，打开弹窗时再兜底 */ });
+  }
+  window.ensureSetlistReady = preloadSetlist;
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(preloadSetlist, 900));
+  } else {
+    setTimeout(preloadSetlist, 900);
+  }
+
   document.addEventListener('keydown', event => {
     const box = document.getElementById('setlist-modal');
     if (!box || box.classList.contains('hidden')) return;
