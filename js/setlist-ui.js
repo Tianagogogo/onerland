@@ -9,6 +9,7 @@
   let activeTab = 'shows';
   let query = '';
   let onlyUnheard = false;
+  let adminShowsCache = null;
 
   function esc(text) {
     return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({
@@ -25,6 +26,116 @@
     const pb = Date.parse(String(b) + 'T00:00:00Z');
     if (isNaN(pa) || isNaN(pb)) return NaN;
     return Math.round((pa - pb) / 86400000);
+  }
+
+  function cloudShows() {
+    try {
+      if (typeof AppState === 'undefined') return [];
+      return [].concat(AppState.cloudTickets || [], AppState.cloudArchives || []);
+    } catch (e) { return []; }
+  }
+
+  function canEditSetlist() {
+    try { return typeof canEditContent === 'function' && canEditContent(); } catch (e) { return false; }
+  }
+
+  /** 云端 meta.setlist 优先：同场覆盖静态表，没有的场次补进库 */
+  function mergeCloudSetlists() {
+    if (!dbCache) return;
+    allAdminShows().forEach(raw => {
+      const songs = Array.isArray(raw.setlist) ? raw.setlist.filter(Boolean) : [];
+      if (!songs.length) return;
+      const date = String(raw.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      const t = normTitle(raw.title);
+      const c = normTitle(raw.city);
+      const hit = dbCache.shows.find(x => x.date === date && t && (normTitle(x.title) === t || normTitle(x.title).includes(t) || t.includes(normTitle(x.title))))
+        || dbCache.shows.find(x => x.date === date && c && normTitle(x.city) === c)
+        || dbCache.shows.find(x => x.date === date);
+      if (hit) {
+        hit.songs = songs.slice();
+        hit.fromCloud = true;
+        if (raw.cloudId != null) hit.cloudId = raw.cloudId;
+      } else {
+        dbCache.shows.push({ date, title: String(raw.title || ''), city: String(raw.city || ''), songs: songs.slice(), fromCloud: true, cloudId: raw.cloudId });
+      }
+    });
+    dbCache.shows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+
+  /** 管理态：演出库里还没有歌单、且已经演过的场次 */
+  function pendingShows() {
+    if (!canEditSetlist()) return [];
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const out = [];
+    const seen = new Set();
+    allAdminShows().forEach(raw => {
+      if (String(raw.status || '') === 'canceled') return;
+      const date = String(raw.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) return;
+      if (Array.isArray(raw.setlist) && raw.setlist.length) return;
+      if (findSetlistShow({ date, title: raw.title, city: raw.city, venue: raw.venue })) return;
+      const key = date + '|' + normTitle(raw.title);
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ date, title: String(raw.title || ''), city: String(raw.city || ''), venue: String(raw.venue || ''), cloudId: raw.cloudId });
+    });
+    return out.sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  /** 解析云端原始行（tickets.payload）：标题 | 分段 | meta JSON */
+  function parseRawShow(raw) {
+    if (!raw || raw.id == null) return null;
+    let meta = {};
+    const rawPlat = String(raw.platform || '');
+    try {
+      if (rawPlat.startsWith('ARCHIVE:')) meta = JSON.parse(rawPlat.slice(8)) || {};
+      else if (rawPlat.startsWith('META:')) meta = JSON.parse(rawPlat.slice(5)) || {};
+      else if (rawPlat.trim().startsWith('{')) meta = JSON.parse(rawPlat) || {};
+    } catch (e) { meta = {}; }
+    const parts = String(raw.title || '').split('|');
+    const date = String(meta.date || parts[3] || '').slice(0, 10);
+    return {
+      cloudId: raw.id,
+      date,
+      title: String(parts[2] || meta.theme || '').trim(),
+      city: String(meta.city || ''),
+      venue: String(meta.venue || ''),
+      status: String(meta.status || ''),
+      setlist: Array.isArray(meta.setlist) ? meta.setlist.filter(Boolean) : []
+    };
+  }
+
+  /** 管理态下多拉一次全量演出（用于找“还没录歌单”的场次），只在需要补录时发生 */
+  async function ensureAdminShows() {
+    if (!canEditSetlist() || adminShowsCache) return;
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_shows`, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+        body: '{}',
+        cache: 'no-store'
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = (Array.isArray(data) ? data : []).map(item => (item && item.payload) ? item.payload : item)
+        .map(parseRawShow).filter(Boolean);
+      if (list.length) adminShowsCache = list;
+    } catch (e) { /* 管理态下拉取失败就退回 AppState */ }
+  }
+
+  function allAdminShows() {
+    if (adminShowsCache && adminShowsCache.length) return adminShowsCache;
+    return cloudShows().map(raw => ({
+      cloudId: raw.cloudId,
+      date: String(raw.date || '').slice(0, 10),
+      title: String(raw.title || ''),
+      city: String(raw.city || ''),
+      venue: String(raw.venue || ''),
+      status: String(raw.status || ''),
+      setlist: Array.isArray(raw.setlist) ? raw.setlist : []
+    }));
   }
 
   async function loadDb() {
@@ -219,19 +330,40 @@
         return `${s.date} ${s.title} ${s.city} ${s.songs.join(' ')}`.toLowerCase().includes(query);
       });
       if (stat) stat.textContent = `共 ${dbCache.shows.length} 场演出有歌单记录，按日期从近到远排列；点任意一场看当天唱了什么。`;
-      body.innerHTML = rows.length ? rows.map(s => {
+      const editable = canEditSetlist();
+      const pending = pendingShows();
+      const pendingHtml = (editable && pending.length && !query) ? `
+        <div class="setlist-pending-head">🛠 待补录（${pending.length} 场）：点「＋」按当天实唱录进去</div>
+        ${pending.map(p => `<button type="button" class="setlist-show-row is-pending" data-setlist-fill="${esc(p.date)}|${esc(p.title)}">
+          <span class="setlist-show-date">${esc(p.date)}</span>
+          <span class="setlist-show-main"><strong>${esc(p.title)}</strong><em>${esc(p.city || '')}${p.venue ? ' · ' + esc(p.venue) : ''}</em></span>
+          <span class="setlist-show-count setlist-fill-pill">＋ 补录</span>
+        </button>`).join('')}` : '';
+      body.innerHTML = pendingHtml + (rows.length ? rows.map(s => {
         const hit = findSetlistShow({ date: s.date, title: s.title, city: s.city });
         const mine = hit && isMyShow(s);
-        return `<button type="button" class="setlist-show-row${mine ? ' is-mine' : ''}" data-setlist-show="${esc(s.date)}|${esc(s.title)}">
+        return `<button type="button" class="setlist-show-row${mine ? ' is-mine' : ''}${s.fromCloud ? ' is-cloud' : ''}" data-setlist-show="${esc(s.date)}|${esc(s.title)}">
           <span class="setlist-show-date">${esc(s.date)}</span>
-          <span class="setlist-show-main"><strong>${esc(s.title)}</strong><em>${esc(s.city || '')}${mine ? ' · 你去过' : ''}</em></span>
-          <span class="setlist-show-count">${s.songs.length} 首</span>
+          <span class="setlist-show-main"><strong>${esc(s.title)}</strong><em>${esc(s.city || '')}${mine ? ' · 你去过' : ''}${s.fromCloud ? ' · 站内补录' : ''}</em></span>
+          <span class="setlist-show-count">${s.songs.length} 首${editable ? '<span class="setlist-edit-pill" data-setlist-edit="1" title="修改这一场歌单">✎</span>' : ''}</span>
         </button>`;
-      }).join('') : `<p class="setlist-empty">没有匹配的场次。</p>`;
-      body.querySelectorAll('[data-setlist-show]').forEach(btn => {
+      }).join('') : `<p class="setlist-empty">没有匹配的场次。</p>`);
+      body.querySelectorAll('[data-setlist-fill]').forEach(btn => {
         btn.onclick = () => {
+          const [date, ...rest] = btn.dataset.setlistFill.split('|');
+          openSetlistEditor({ date, title: rest.join('|'), city: '', songs: [] });
+        };
+      });
+      body.querySelectorAll('[data-setlist-show]').forEach(btn => {
+        btn.onclick = event => {
           const [date, ...rest] = btn.dataset.setlistShow.split('|');
-          const show = dbCache.shows.find(s => s.date === date && s.title === rest.join('|'));
+          const title = rest.join('|');
+          if (editable && event.target.closest('[data-setlist-edit]')) {
+            const show = dbCache.shows.find(s => s.date === date && s.title === title);
+            if (show) openSetlistEditor(show);
+            return;
+          }
+          const show = dbCache.shows.find(s => s.date === date && s.title === title);
           if (show) renderShowDetail(show);
         };
       });
@@ -302,6 +434,7 @@
     const heard = buildHeardStats();
     const timesMap = new Map(heard.list.map(h => [h.title, h.times]));
     body.innerHTML = `<button type="button" class="setlist-back" onclick="window.__setlistBack && window.__setlistBack()">‹ 返回列表</button>
+      ${canEditSetlist() ? `<button type="button" class="setlist-detail-edit" onclick="window.openSetlistEditor && window.openSetlistEditor(${esc(JSON.stringify({ date: show.date, title: show.title, city: show.city || '', songs: show.songs }))})">✎ 修改本场歌单</button>` : ''}
       <ol class="setlist-songs">${show.songs.map((song, i) => {
         const total = (dbCache.songs.find(s => s.title === song) || {}).count || 0;
         const mine = timesMap.get(song) || 0;
@@ -312,6 +445,101 @@
   }
 
   window.__setlistBack = () => { activeTab = 'shows'; render(); };
+
+  // ================= 管理态：补录 / 修改歌单 =================
+  function findCloudShowByKey(date, title) {
+    const t = normTitle(title);
+    return cloudShows().find(x => String(x.date || '').slice(0, 10) === date
+        && (normTitle(x.title) === t || normTitle(x.title).includes(t) || t.includes(normTitle(x.title))))
+      || cloudShows().find(x => String(x.date || '').slice(0, 10) === date);
+  }
+
+  async function readTicketRow(id) {
+    const url = `${SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(id)}&select=id,title,platform,url,ticket_time&limit=1`;
+    const res = await fetch(url, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+      cache: 'no-store'
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows[0] : null;
+  }
+
+  /** 把歌单写回这条演出的 meta.setlist（走 /api/admin，需管理态） */
+  async function saveSetlist(meta, songs) {
+    if (!canEditSetlist()) throw new Error('请先用管理员口令解锁');
+    if (typeof adminApi !== 'function') throw new Error('管理接口未加载');
+    const raw = findCloudShowByKey(meta.date, meta.title);
+    const id = meta.cloudId != null ? meta.cloudId : (raw ? raw.cloudId : null);
+    if (id == null) throw new Error('找不到这场演出的云端记录');
+    const row = await readTicketRow(id);
+    if (!row) throw new Error('云端记录读取失败');
+    const rawPlat = String(row.platform || '');
+    let prefix = 'META:';
+    let jsonText = '';
+    if (rawPlat.startsWith('ARCHIVE:')) { prefix = 'ARCHIVE:'; jsonText = rawPlat.slice(8); }
+    else if (rawPlat.startsWith('META:')) { prefix = 'META:'; jsonText = rawPlat.slice(5); }
+    else if (rawPlat.trim().startsWith('{')) { prefix = 'META:'; jsonText = rawPlat; }
+    let metaObj = {};
+    try { metaObj = JSON.parse(jsonText || '{}') || {}; } catch (e) { metaObj = {}; }
+    metaObj.setlist = songs.slice();
+    const payload = { title: row.title, platform: prefix + JSON.stringify(metaObj) };
+    if (row.url != null) payload.url = row.url;
+    if (row.ticket_time != null) payload.ticket_time = row.ticket_time;
+    await adminApi('updateTicket', payload, id);
+    if (raw) raw.setlist = songs.slice();
+    return id;
+  }
+
+  function renderEditor(meta) {
+    const body = document.getElementById('setlist-body');
+    const stat = document.getElementById('setlist-stat');
+    const title = document.getElementById('setlist-title');
+    if (!body) return;
+    if (title) title.textContent = `✎ 歌单录入 · ${meta.date}`;
+    if (stat) stat.textContent = `${meta.city ? meta.city + ' · ' : ''}${meta.title}　一行一首，保存后全站即时生效。`;
+    body.innerHTML = `<button type="button" class="setlist-back" onclick="window.__setlistBack && window.__setlistBack()">‹ 返回列表</button>
+      <div class="setlist-editor">
+        <textarea id="setlist-editor-text" class="setlist-editor-text" spellcheck="false" placeholder="每行一首歌名，例如：&#10;九天狂龙&#10;To The Top">${esc((meta.songs || []).join('\n'))}</textarea>
+        <div class="setlist-editor-actions">
+          <button type="button" class="setlist-editor-save" onclick="window.__setlistSave && window.__setlistSave()">保存歌单</button>
+          <button type="button" class="setlist-editor-cancel" onclick="window.__setlistBack && window.__setlistBack()">取消</button>
+          <span id="setlist-editor-msg" class="setlist-editor-msg"></span>
+        </div>
+      </div>`;
+    window.__setlistEditorMeta = meta;
+  }
+
+  window.__setlistSave = async () => {
+    const meta = window.__setlistEditorMeta;
+    const ta = document.getElementById('setlist-editor-text');
+    const msg = document.getElementById('setlist-editor-msg');
+    if (!meta || !ta) return;
+    const songs = String(ta.value || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+    if (!songs.length) { if (msg) msg.textContent = '至少写一首歌'; return; }
+    if (msg) msg.textContent = '保存中…';
+    try {
+      await saveSetlist(meta, songs);
+      if (msg) msg.textContent = '✅ 已保存';
+      dbCache = null;
+      try { await loadDb(); } catch (e) { /* ignore */ }
+      mergeCloudSetlists();
+      renderShowDetail({ date: meta.date, title: meta.title, city: meta.city, songs: songs.slice() });
+    } catch (e) {
+      if (msg) msg.textContent = '保存失败：' + (e && e.message ? e.message : e);
+    }
+  };
+
+  function openSetlistEditor(show) {
+    renderEditor({
+      date: show.date,
+      title: show.title,
+      city: show.city || '',
+      songs: (findSetlistShow(show) || {}).songs || show.songs || [],
+      cloudId: show.cloudId
+    });
+  }
+  window.openSetlistEditor = openSetlistEditor;
 
   async function openSetlistLibrary(targetShow) {
     const box = ensureModal();
@@ -326,6 +554,8 @@
     activeTab = 'shows';
     query = '';
     onlyUnheard = false;
+    if (canEditSetlist()) await ensureAdminShows();
+    mergeCloudSetlists();
     const input = document.getElementById('setlist-search');
     if (input) input.value = '';
     const check = document.getElementById('setlist-unheard');
