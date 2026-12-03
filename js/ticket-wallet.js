@@ -649,30 +649,44 @@
 
   // 从票面文字里直接抽名称 / 场馆（没对上站内场次时也能把表单喂上）
   function parseTicketFields(text) {
+    // OCR 常把中文拆成「巡 回 演 唱 会」，字段匹配前先去掉所有空白。
     const lines = String(text || '')
       .split(/\n+/)
-      .map(line => line.replace(/\s+/g, ' ').trim())
+      .map(line => line.replace(/\s+/g, '').trim())
       .filter(Boolean);
-    const stripLabel = line => line.replace(/^[^：:]{1,8}[：:]\s*/, '').trim();
+    const stripLabel = line => line.replace(/^[^：:]{1,8}[：:]/, '').trim();
     const titleRe = /(演唱会|巡演|巡回|音乐会|音乐节|见面会|粉丝会|专场|livehouse|LIVE)/i;
-    const venueRe = /(场馆|剧院|体育馆|体育场|文化中心|艺术中心|会展中心|大剧院|中心$|livehouse|hall|arena)/i;
+    const venueRe = /(场馆|剧院|体育馆|体育场|文化中心|艺术中心|会展中心|大剧院|livehouse|hall|arena)/i;
     let title = '';
     let venue = '';
-    for (const line of lines) {
-      const clean = stripLabel(line);
-      if (!title && titleRe.test(clean) && clean.length >= 6) title = clean.slice(0, 60);
+    for (let i = 0; i < lines.length; i++) {
+      const clean = stripLabel(lines[i]).replace(/^[|｜]+/, '').replace(/^\d+网?/, '');
+      if (!title && titleRe.test(clean) && clean.length >= 6) {
+        title = clean;
+        // 标题被 OCR 换行成「…演唱 / 会 2.0 - 沈阳站」时接回下一行。
+        const next = String(lines[i + 1] || '').replace(/^[|｜]+/, '');
+        if (/演唱$/.test(title) && /^会/.test(next)) title += next;
+        title = title.slice(0, 70);
+      }
     }
     for (const line of lines) {
-      const clean = stripLabel(line);
+      const clean = stripLabel(line)
+        .replace(/查看座位图.*$/, '')
+        .replace(/^.*?[|｜]/, '')
+        .replace(/^[|｜]+/, '')
+        .replace(/^\d+/, '');
       if (clean === title) continue;
-      if (venueRe.test(clean) && clean.length >= 4 && !/(票价|价格|时间|日期|座位|订单|排|号)/.test(clean)) {
+      if (venueRe.test(clean) && clean.length >= 4 && !/(票价|价格|时间|日期|订单|排|号)/.test(clean)) {
         venue = clean.slice(0, 60);
         break;
       }
     }
     let date = '';
-    const iso = String(text || '').match(/(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
-    if (iso) date = `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`;
+    // 兼容「2025.0712」这种 OCR 丢分隔符的日期。
+    const iso = String(text || '').match(/(20\d{2})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]?\s*(\d{1,2})/);
+    if (iso && +iso[2] >= 1 && +iso[2] <= 12 && +iso[3] >= 1 && +iso[3] <= 31) {
+      date = `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`;
+    }
     if (!date) {
       const cn = String(text || '').match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
       if (cn) date = `${new Date().getFullYear()}-${String(cn[1]).padStart(2, '0')}-${String(cn[2]).padStart(2, '0')}`;
