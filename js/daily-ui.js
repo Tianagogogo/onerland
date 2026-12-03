@@ -1521,9 +1521,13 @@ function dailyParsePastedText(text) {
       });
       if (!url) url = (raw.match(/https?:\/\/\S+|BV[0-9A-Za-z]{10}/i) || [])[0] || '';
       const bvid = dailyParseBvid(url) || dailyParseBvid(raw);
-      if (!bvid) return null;
-      title = dailyCleanTitle(title);
-      if (!title || /^https?:/i.test(title) || /^BV[0-9A-Za-z]{10}$/i.test(title)) title = `小日常 ${bvid}`;
+      title = dailyCleanTitle(String(title || '')
+        .replace(/^【([^】]+)】.*$/s, '$1')
+        .replace(/[-_—\s]*哔哩哔哩.*$/i, '')
+        .trim());
+      // 只有短链（b23.tv / bili2233.cn）时先保留，稍后统一解析出 BV
+      if (!bvid && !/^https?:\/\//i.test(url)) return null;
+      if (!title || /^https?:/i.test(title) || /^BV[0-9A-Za-z]{10}$/i.test(title)) title = bvid ? `小日常 ${bvid}` : '';
       let page = 1;
       let start = 0;
       try {
@@ -1532,7 +1536,7 @@ function dailyParsePastedText(text) {
         const t = String(parsed.searchParams.get('t') || '');
         start = /^\d+$/.test(t) ? Number(t) : (t.split(':').reduce((acc, n) => acc * 60 + Number(n || 0), 0) || 0);
       } catch (e) { /* ignore */ }
-      return { title, bvid, page_num: page, start_sec: start, episode_date: dailyExtractDate(dateRaw || raw), episode_note: (title.match(/第?\s*(\d+)\s*期/) || [])[0] || '' };
+      return { title, bvid, url: bvid ? '' : (url.match(/https?:\/\/\S+/) || [])[0] || url, page_num: page, start_sec: start, episode_date: dailyExtractDate(dateRaw || raw), episode_note: (title.match(/第?\s*(\d+)\s*期/) || [])[0] || '' };
     })
     .filter(Boolean);
   if (rows.length) return rows;
@@ -1584,12 +1588,178 @@ function dailySetImportStatus(text, tone) {
   el.className = `text-[11px] ${tone === 'error' ? 'text-rose-600' : tone === 'ok' ? 'text-emerald-600' : 'text-slate-500'}`;
 }
 
+// ---------- B 站分享文案解析（手机端快速添加用） ----------
+function dailyParseShareText(text) {
+  const src = String(text || '').replace(/\u00a0/g, ' ');
+  const urlMatch = src.match(/https?:\/\/[^\s）)】」]+/i);
+  const url = urlMatch ? urlMatch[0].replace(/[，。；、,;]+$/, '') : '';
+  const bvid = dailyParseBvid(src);
+  let title = '';
+  const bracket = src.match(/【([^】]{2,200})】/);
+  if (bracket) title = bracket[1];
+  else {
+    title = src
+      .replace(/https?:\/\/[^\s）)】」]+/gi, ' ')
+      .replace(/BV[0-9A-Za-z]{10}/g, ' ')
+      .replace(/^[\s\-—|｜:：]+|[\s\-—|｜:：]+$/g, '');
+  }
+  title = String(title || '')
+    .replace(/[-_—\s]*哔哩哔哩.*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200);
+  return { title, url, bvid, date: dailyExtractDate(src, '') };
+}
+
+async function dailyResolveBiliLink(rawUrl) {
+  const res = await fetch(`/api/bili-proxy?url=${encodeURIComponent(rawUrl)}`, { cache: 'no-store' });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || Number(data.code) !== 0 || !data.data || !data.data.bvid) {
+    throw new Error((data && data.message) || `HTTP ${res.status}`);
+  }
+  return data.data;
+}
+
+// 把「只有短链、没有 BV」的行补全；解析失败的行直接丢弃并回报
+async function dailyResolvePendingRows(rows) {
+  const out = [];
+  const failed = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    let item = rows[i];
+    if (!item.bvid && item.url) {
+      dailySetImportStatus(`正在解析短链 ${i + 1} / ${rows.length}…`);
+      try {
+        const hit = await dailyResolveBiliLink(item.url);
+        item = Object.assign({}, item, {
+          bvid: hit.bvid,
+          title: item.title || dailyCleanTitle(hit.title || '') || `小日常 ${hit.bvid}`,
+          episode_date: item.episode_date || hit.episode_date || ''
+        });
+      } catch (e) {
+        failed.push(`${item.url}：${e && e.message ? e.message : '短链解析失败'}`);
+        continue;
+      }
+    }
+    if (item.bvid) out.push(item);
+  }
+  return { rows: out, failed };
+}
+
+// ---------- 手机端「快速添加一条」 ----------
+let dailyQuickAddTimer = 0;
+let dailyQuickAddBusy = false;
+
+function dailyQuickAddFill(data) {
+  const fields = document.getElementById('daily-quick-fields');
+  const titleEl = document.getElementById('daily-quick-title');
+  const dateEl = document.getElementById('daily-quick-date');
+  const bvidEl = document.getElementById('daily-quick-bvid');
+  if (!fields || !titleEl || !dateEl || !bvidEl) return;
+  titleEl.value = data.title || '';
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  dateEl.value = data.episode_date || data.date || today;
+  bvidEl.textContent = data.bvid || '未识别';
+  fields.hidden = false;
+  fields.dataset.bvid = data.bvid || '';
+}
+
+async function dailyQuickAddParse() {
+  const input = document.getElementById('daily-quick-input');
+  const hint = document.getElementById('daily-quick-hint');
+  const fields = document.getElementById('daily-quick-fields');
+  const bvidEl = document.getElementById('daily-quick-bvid');
+  if (!input || !hint || !fields || !bvidEl) return;
+  const raw = String(input.value || '').trim();
+  if (!raw) { fields.hidden = true; hint.textContent = ''; return; }
+  const parsed = dailyParseShareText(raw);
+  let bvid = parsed.bvid;
+  let title = parsed.title;
+  let date = parsed.date;
+  if (!bvid && parsed.url) {
+    hint.textContent = '正在识别短链…';
+    try {
+      const hit = await dailyResolveBiliLink(parsed.url);
+      bvid = hit.bvid;
+      title = title || dailyCleanTitle(hit.title || '');
+      date = date || hit.episode_date || '';
+    } catch (e) {
+      fields.hidden = true;
+      hint.textContent = `⚠️ 短链识别失败：${e && e.message ? e.message : '网络错误'}，可粘贴完整视频链接`;
+      return;
+    }
+  }
+  if (!bvid) {
+    fields.hidden = true;
+    hint.textContent = '⚠️ 没识别到 BV 号，请粘贴 B 站分享文案、视频链接或 BV 号';
+    return;
+  }
+  dailyQuickAddFill({ title: title || `小日常 ${bvid}`, episode_date: date, bvid });
+  hint.textContent = `已识别 ${bvid}${date ? ` · ${date}` : ' · 日期可手动选'}`;
+}
+
+function dailyQuickAddInput() {
+  clearTimeout(dailyQuickAddTimer);
+  const hint = document.getElementById('daily-quick-hint');
+  if (hint) hint.textContent = '识别中…';
+  dailyQuickAddTimer = setTimeout(() => { dailyQuickAddParse(); }, 380);
+}
+
+async function dailyQuickAddSave() {
+  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (dailyQuickAddBusy) return;
+  const fields = document.getElementById('daily-quick-fields');
+  const titleEl = document.getElementById('daily-quick-title');
+  const dateEl = document.getElementById('daily-quick-date');
+  const bvid = fields ? String(fields.dataset.bvid || '') : '';
+  const title = dailyCleanTitle(titleEl ? titleEl.value : '').slice(0, 200);
+  if (!bvid) return alert('还没识别到 BV 号');
+  if (!title) return alert('请填写视频标题');
+  const categoryEl = document.getElementById('daily-import-category');
+  const category = String(categoryEl ? categoryEl.value : 'ONER小日常').trim() || 'ONER小日常';
+  dailyQuickAddBusy = true;
+  const btn = document.getElementById('daily-quick-save');
+  if (btn) { btn.disabled = true; btn.textContent = '正在入库…'; }
+  try {
+    await adminApi('createOnerDaily', {
+      title,
+      bvid,
+      category,
+      page_num: 1,
+      start_sec: 0,
+      episode_date: dateEl && dateEl.value ? dateEl.value : '',
+      episode_note: ''
+    });
+    if (typeof showToast === 'function') showToast(`✅ 已加入《${title}》`);
+    const input = document.getElementById('daily-quick-input');
+    if (input) input.value = '';
+    if (fields) { fields.hidden = true; fields.dataset.bvid = ''; }
+    const hint = document.getElementById('daily-quick-hint');
+    if (hint) hint.textContent = '已入库，可继续粘贴下一条。';
+    await loadOnerDaily(true);
+  } catch (e) {
+    const hint = document.getElementById('daily-quick-hint');
+    if (hint) hint.textContent = `⚠️ 入库失败：${e && e.message ? e.message : '网络错误'}`;
+  } finally {
+    dailyQuickAddBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = '➕ 加入物料'; }
+  }
+}
+
 async function importOnerDailyText() {
   if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
   const ta = document.getElementById('daily-import-text');
-  const rows = dailyParsePastedText(ta ? ta.value : '');
-  if (!rows.length) return alert('没有识别到有效的「标题 | B站链接」');
-  await dailyInsertRows(rows);
+  const parsedRows = dailyParsePastedText(ta ? ta.value : '');
+  if (!parsedRows.length) return alert('没有识别到有效的「标题 | B站链接」');
+  const pending = parsedRows.some(row => !row.bvid);
+  const resolved = pending ? await dailyResolvePendingRows(parsedRows) : { rows: parsedRows, failed: [] };
+  if (!resolved.rows.length) {
+    return alert(`短链没能解析出 BV 号${resolved.failed.length ? `：${resolved.failed[0]}` : ''}`);
+  }
+  if (resolved.failed.length) {
+    dailySetImportStatus(`有 ${resolved.failed.length} 条短链解析失败，已跳过：${resolved.failed[0]}`, 'error');
+  }
+  await dailyInsertRows(resolved.rows);
 }
 
 async function dailyInsertRows(rows) {
