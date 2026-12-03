@@ -26,9 +26,22 @@
       cache: 'no-store',
       body: JSON.stringify(params || {})
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      const error = new Error(`HTTP ${res.status}`);
+      error.status = res.status;
+      error.code = data && data.code;
+      throw error;
+    }
     const data = await res.json().catch(() => null);
     return Array.isArray(data) ? data : [];
+  }
+
+  // 队列对应的表 / RPC 还没建时，不应当成读取失败反复报警
+  function isMissingQueue(err) {
+    if (!err) return false;
+    if (Number(err.status) === 404) return true;
+    return err.code === 'PGRST202' || err.code === 'PGRST205';
   }
 
   async function fetchCounts() {
@@ -38,26 +51,30 @@
     let proofHeaders = {};
     try { if (typeof getAdminRequestHeaders === 'function') proofHeaders = getAdminRequestHeaders(); } catch (e) { proofHeaders = {}; }
     const jobs = [
-      rpcList('admin_get_feedbacks', { p_admin_key: key }).then(list => {
+      { key: 'feedback', run: () => rpcList('admin_get_feedbacks', { p_admin_key: key }).then(list => {
         state.counts.feedback = list.filter(it => String((it && it.status) || 'new') !== 'resolved').length;
-      }),
-      rpcList('admin_get_pending_checkin_spots', { p_admin_key: key }).then(list => {
+      }) },
+      { key: 'checkin', run: () => rpcList('admin_get_pending_checkin_spots', { p_admin_key: key }).then(list => {
         state.counts.checkin = list.length;
-      }),
-      rpcList('admin_get_pending_media_submissions', { p_passcode: key }).then(list => {
+      }) },
+      { key: 'media', run: () => rpcList('admin_get_pending_media_submissions', { p_passcode: key }).then(list => {
         state.counts.media = list.length;
-      }),
-      rpcList('admin_get_pending_endorsement_submissions', { p_passcode: key }).then(list => {
+      }) },
+      { key: 'endorsement', run: () => rpcList('admin_get_pending_endorsement_submissions', { p_passcode: key }).then(list => {
         state.counts.endorsement = list.length;
-      }),
-      fetch('/api/admin?status=pending&limit=50', { headers: proofHeaders })
+      }) },
+      { key: 'proof', run: () => fetch('/api/admin?status=pending&limit=50', { headers: proofHeaders })
         .then(res => res.ok ? res.json() : null).then(data => {
         const rows = data && Array.isArray(data.data) ? data.data : [];
         state.counts.proof = rows.length;
-      })
+      }) }
     ];
-    const results = await Promise.allSettled(jobs);
-    state.errors = results.filter(r => r.status === 'rejected').length;
+    const results = await Promise.allSettled(jobs.map(job => job.run()));
+    results.forEach((result, index) => {
+      if (result.status !== 'rejected') return;
+      if (jobs[index].key === 'media' && isMissingQueue(result.reason)) return;
+      state.errors += 1;
+    });
   }
 
   function total() {
