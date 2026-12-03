@@ -2267,7 +2267,38 @@ async function fetchTicketRowsCompact() {
   return rows;
 }
 
+// 🛟 静态兜底：Supabase 不可用（限流/暂停/断网）时读取站内快照，保证列表与海报仍可浏览
+const SHOWS_FALLBACK_URL = './assets/shows_fallback.json';
+let showsFallbackPromise = null;
+
+function loadShowsFallbackRows() {
+  if (!showsFallbackPromise) {
+    showsFallbackPromise = fetch(SHOWS_FALLBACK_URL, { cache: 'force-cache' })
+      .then(res => (res.ok ? res.json() : []))
+      .then(rows => (Array.isArray(rows) ? rows.filter(r => r && r.id != null) : []))
+      .catch(() => []);
+  }
+  return showsFallbackPromise.then(rows => {
+    if (!rows.length) showsFallbackPromise = null; // 空结果不缓存，下次仍可重试
+    return rows;
+  });
+}
+window.loadShowsFallbackRows = loadShowsFallbackRows;
+
 async function fetchTicketRows(onFirstPage) {
+  try {
+    return await fetchTicketRowsFromCloud(onFirstPage);
+  } catch (err) {
+    const fallback = await loadShowsFallbackRows();
+    if (!fallback.length) throw err;
+    if (typeof onFirstPage === 'function') {
+      try { onFirstPage(fallback.slice()); } catch (e) { /* 忽略渲染异常 */ }
+    }
+    return fallback;
+  }
+}
+
+async function fetchTicketRowsFromCloud(onFirstPage) {
   try {
     const compactRows = await fetchTicketRowsCompact();
     if (compactRows.length) {

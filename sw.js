@@ -1,9 +1,10 @@
-const CACHE_NAME = 'onerland-pwa-v537';
+const CACHE_NAME = 'onerland-pwa-v538';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './tour_data.json',
+  './assets/shows_fallback.json',
   './css/theme.css',
   './js/config.js',
   './js/ocr-loader.js',
