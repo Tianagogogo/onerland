@@ -753,3 +753,162 @@ document.addEventListener('DOMContentLoaded', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refreshSessionIfNeeded();
 });
+
+// ================= 邮件链接落地：确认邮箱 / 重置密码 =================
+// Supabase 会把 token 放在 location.hash 里带回站点：
+//   重置密码 type=recovery → 弹「设置新密码」
+//   确认邮箱 type=signup / email_change → 直接建立会话并登录
+function parseAuthHash() {
+  const raw = String(typeof location !== 'undefined' ? location.hash : '').replace(/^#/, '');
+  if (!raw) return null;
+  const params = new URLSearchParams(raw);
+  const errDesc = params.get('error_description') || params.get('error');
+  if (errDesc && !params.get('access_token')) return { error: errDesc.replace(/\+/g, ' ') };
+  const accessToken = params.get('access_token');
+  if (!accessToken) return null;
+  return {
+    access_token: accessToken,
+    refresh_token: params.get('refresh_token') || '',
+    expires_in: Number(params.get('expires_in') || 3600),
+    type: String(params.get('type') || '').toLowerCase()
+  };
+}
+
+function clearAuthHash() {
+  try {
+    const clean = location.pathname + (location.search || '');
+    history.replaceState(null, '', clean);
+  } catch (e) { /* ignore */ }
+}
+
+function openPasswordResetModal() {
+  const modal = document.getElementById('password-reset-modal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  const input = document.getElementById('reset-password-input');
+  if (input) { input.value = ''; setTimeout(() => input.focus(), 60); }
+  const confirmInput = document.getElementById('reset-password-confirm');
+  if (confirmInput) confirmInput.value = '';
+  const hint = document.getElementById('reset-password-hint');
+  if (hint) hint.textContent = '';
+}
+
+function closePasswordResetModal() {
+  document.getElementById('password-reset-modal')?.classList.add('hidden');
+}
+window.closePasswordResetModal = closePasswordResetModal;
+
+async function submitNewPassword() {
+  const pwd = document.getElementById('reset-password-input');
+  const confirmEl = document.getElementById('reset-password-confirm');
+  const hint = document.getElementById('reset-password-hint');
+  const value = pwd ? pwd.value : '';
+  const again = confirmEl ? confirmEl.value : '';
+  const say = (msg, tone) => {
+    if (!hint) return;
+    hint.textContent = msg;
+    hint.className = tone === 'error'
+      ? 'text-[11px] text-rose-500 leading-relaxed'
+      : 'text-[11px] text-emerald-600 leading-relaxed';
+  };
+  if (value.length < 6) { say('密码至少需要 6 位字符', 'error'); return; }
+  if (value !== again) { say('两次输入的密码不一致', 'error'); return; }
+  const session = getStoredSession() || getRawStoredSession();
+  if (!session || !session.access_token) { say('登录凭证已失效，请重新点一次邮件里的链接', 'error'); return; }
+  say('保存中…');
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      method: 'PUT',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ password: value })
+    });
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try { const err = await res.json(); detail = err.msg || err.message || err.error_description || detail; } catch (e) { /* ignore */ }
+      throw new Error(translateAuthError(detail, res.status));
+    }
+    closePasswordResetModal();
+    syncAuthState();
+    if (typeof showToast === 'function') showToast('密码已更新，已自动登录');
+    else alert('密码已更新，已自动登录');
+  } catch (e) {
+    say(e.message || '保存失败，请重试', 'error');
+  }
+}
+window.submitNewPassword = submitNewPassword;
+
+async function handleAuthRedirect() {
+  // 新版邮件模板可能用 ?token_hash=...&type=recovery 的形式（不带 hash token）
+  const search = new URLSearchParams(location.search || '');
+  const tokenHash = search.get('token_hash');
+  if (tokenHash) {
+    const type = String(search.get('type') || 'recovery').toLowerCase();
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/verify`, {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, token_hash: tokenHash })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.access_token) {
+          saveSession({
+            access_token: data.access_token,
+            refresh_token: data.refresh_token || '',
+            expires_at: data.expires_at || (Math.floor(Date.now() / 1000) + (data.expires_in || 3600)),
+            user: data.user || {}
+          });
+          clearAuthHash();
+          if (type === 'recovery') { openPasswordResetModal(); return true; }
+          syncAuthState();
+          if (typeof showToast === 'function') showToast('邮箱验证成功，已自动登录');
+          return true;
+        }
+      }
+    } catch (e) { /* 落到下方 hash 逻辑或保持原状 */ }
+  }
+  const parsed = parseAuthHash();
+  if (!parsed) return false;
+  if (parsed.error) {
+    clearAuthHash();
+    if (/expired|invalid/i.test(parsed.error)) {
+      if (typeof showToast === 'function') showToast('链接已失效，请重新发送一封重置邮件');
+    }
+    return false;
+  }
+  saveSession({
+    access_token: parsed.access_token,
+    refresh_token: parsed.refresh_token,
+    expires_at: Math.floor(Date.now() / 1000) + (parsed.expires_in || 3600),
+    user: getRawStoredSession()?.user || {}
+  });
+  // 拿到 token 后补一次用户信息（hash 里通常没有 email）
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${parsed.access_token}` }
+    });
+    if (res.ok) {
+      const user = await res.json();
+      const s = getRawStoredSession();
+      if (s && user) { s.user = user; saveSession(s); }
+    }
+  } catch (e) { /* ignore */ }
+  clearAuthHash();
+  if (parsed.type === 'recovery') {
+    openPasswordResetModal();
+    return true;
+  }
+  // 确认邮箱 / 换绑邮箱：直接建立登录态
+  syncAuthState();
+  if (typeof showToast === 'function') showToast('邮箱验证成功，已自动登录');
+  return true;
+}
+window.handleAuthRedirect = handleAuthRedirect;
+
+document.addEventListener('DOMContentLoaded', () => {
+  handleAuthRedirect();
+});
