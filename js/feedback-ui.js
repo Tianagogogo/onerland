@@ -29,12 +29,12 @@ const FEEDBACK_REPLY_PRESETS = [
 // 本机提交过的反馈凭证（仅存本机，用于回看处理进度与站长回复）
 const FEEDBACK_TOKENS_KEY = 'onerland_feedback_tokens_v1';
 
-// ================= 🆕 更新日志 =================
-// 对外语义版本；构建戳仍在 index.html 的 ?v= 里，两者互不影响
+// ================= 🆕 更新日志（按天） =================
+// 一天一条，同一天的改动往 items 里追加即可；date 用 YYYY-MM-DD，最新的放最前面
 const RELEASE_NOTES = [
   {
-    version: '1.0.1',
     date: '2026-12-03',
+    version: '1.0.1',
     tag: '🔒 安全加固',
     items: [
       '搭子帖的修改与删除改为账号归属校验，只有发布者本人可操作',
@@ -44,25 +44,36 @@ const RELEASE_NOTES = [
   }
 ];
 const RELEASE_SEEN_KEY = 'onerland_release_seen_v1';
-const RELEASE_LATEST = RELEASE_NOTES.length ? RELEASE_NOTES[0].version : '';
+const RELEASE_LATEST = RELEASE_NOTES.length ? RELEASE_NOTES[0].date : '';
 
 function releaseEscape(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+function releaseDateParts(date) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+  if (!m) return { md: releaseEscape(date || ''), y: '' };
+  return { md: `${m[2]}-${m[3]}`, y: m[1] };
+}
+
 function releaseNotesHtml() {
-  return RELEASE_NOTES.map(rel => `
+  return RELEASE_NOTES.map((rel, idx) => {
+    const d = releaseDateParts(rel.date);
+    return `
     <div class="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5">
       <div class="flex items-center gap-2 flex-wrap">
-        <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">v${releaseEscape(rel.version)}</span>
-        <span class="text-[10px] text-slate-400">${releaseEscape(rel.date)}</span>
-        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px]">${releaseEscape(rel.tag || '')}</span>
+        <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">${d.md}</span>
+        <span class="text-[10px] text-slate-400">${d.y}</span>
+        ${rel.tag ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px]">${releaseEscape(rel.tag)}</span>` : ''}
+        ${idx === 0 ? '<span class="text-[10px] text-rose-500 font-semibold">最新</span>' : ''}
+        ${rel.version ? `<span class="text-[10px] text-slate-300">v${releaseEscape(rel.version)}</span>` : ''}
       </div>
       <ul class="space-y-1 text-[11px] leading-relaxed text-slate-600">
         ${(rel.items || []).map(t => `<li class="flex gap-1"><span class="text-slate-300">·</span><span>${releaseEscape(t)}</span></li>`).join('')}
       </ul>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function renderReleaseNotes() {
@@ -72,7 +83,7 @@ function renderReleaseNotes() {
     if (el) el.innerHTML = html;
   });
   const verEl = document.getElementById('footer-release-version');
-  if (verEl) verEl.textContent = RELEASE_LATEST ? `v${RELEASE_LATEST}` : '更新日志';
+  if (verEl) verEl.textContent = RELEASE_LATEST ? releaseDateParts(RELEASE_LATEST).md : '更新日志';
 }
 
 function syncReleaseNotesBadge() {
