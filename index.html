@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261203_2130"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261203_2130" />
+  <script src="./js/vendor/tailwind.js?v=20261203_2145"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261203_2145" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261203_2130" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261203_2145" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261203_2130" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261203_2145" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -63,6 +63,7 @@
         <button type="button" id="top-postcard-btn" onclick="openPostcardMailbox()" class="tour-action-btn header-unified-btn postcard-entry-btn" title="ONERLAND 追星明信片信箱">✉️ 明信片<span id="postcard-unread-dot" class="postcard-unread-dot hidden" aria-label="有未拆的明信片"></span></button>
         <button type="button" id="user-auth-btn" onclick="openUserAuthModal()" class="tour-action-btn header-unified-btn">👤 登录</button>
         <button type="button" id="top-guide-btn" onclick="openFeedbackModal()" class="tour-action-btn header-unified-btn" title="30 秒上手路线图 / 分类指南 / 留言反馈">❓ 指南</button>
+        <button type="button" id="admin-console-entry" class="tour-action-btn header-unified-btn view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')" title="独立管理台：演出 / 物料 / 应援词 / 系统备份" aria-label="打开独立管理台">🛠️</button>
       </div>
     </div>
   </header>
@@ -220,7 +221,6 @@
           <button type="button" id="shows-seg-past" class="seg-btn" role="tab" aria-selected="false" onclick="setShowsArchiveTab('past')">🏛️ 往期演出</button>
         </div>
         <div class="shows-admin-toolbar flex items-center gap-1.5 flex-wrap">
-          <button type="button" class="admin-toolbar-pill view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')">🛠️ 管理演出</button>
           <select class="admin-toolbar-pill admin-batch-only select-clean admin-batch-category-select hidden" aria-label="目标分类" title="批量移动到的分类">
             <option value="tour">🎤 演唱会</option>
             <option value="festival">🎪 音乐节</option>
@@ -260,7 +260,6 @@
         <button type="button" class="view-admin-shortcut-btn fp-tool-btn" onclick="openTicketWallet()" title="我的票夹：制票 / OCR 录票 / 票夹清单 / 4 套模版票根墙与长图导出">🎟️ 我的票夹</button>
         <input id="photo-album-file-input" type="file" accept="image/*" multiple class="hidden" onchange="handlePhotoAlbumInput(this)" />
         <button type="button" class="view-admin-shortcut-btn postcard-entry-btn" onclick="openPostcardMailbox()" title="查看周报 / 月报 / 年报明信片">✉️ 追星明信片信箱<span id="postcard-unread-dot-footprint" class="postcard-unread-dot hidden" aria-label="有未拆的明信片"></span></button>
-        <button type="button" class="view-admin-shortcut-btn" data-admin-context="system" onclick="openAdminConsole('system')">🛠️ 系统与备份</button>
       </div>
       <div id="postcard-mailbox-slot"></div>
       <div id="local-fan-pref-box" class="hidden" aria-hidden="true"></div>
@@ -357,7 +356,6 @@
           <h2 class="text-base font-bold text-slate-900 chant-page-title">📣 应援宝典</h2>
           <div class="flex items-center gap-2 shrink-0">
             <button type="button" class="led-entry-btn" onclick="openLedBanner()" title="全屏横屏手持弹幕灯牌"><span class="led-entry-label-long">📱 手持弹幕</span><span class="led-entry-label-short">📱 弹幕</span></button>
-            <button type="button" class="view-admin-shortcut-btn" data-admin-context="chant" onclick="openAdminConsole('chant')">🛠️ 管理应援词</button>
             <button type="button" class="tour-action-btn tour-action-btn--mini chant-offline-btn" onclick="saveChantsForOffline()"><span class="chant-offline-label-long">⚡ 离线保存全部应援词</span><span class="chant-offline-label-short">⚡ 离线保存全部</span></button>
           </div>
         </div>
@@ -377,9 +375,6 @@
     </section>
 
     <section id="view-daily-page" class="hidden space-y-5">
-      <div class="view-admin-shortcut-row justify-end">
-        <button type="button" class="view-admin-shortcut-btn" data-admin-context="media" onclick="openAdminConsole('media')">🛠️ 管理物料</button>
-      </div>
       <div id="oner-daily-root"></div>
     </section>
     </div>
@@ -1260,11 +1255,9 @@
         <div id="admin-panel-chant" class="admin-console-panel space-y-4 hidden" data-admin-panel="chant">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
             <div class="font-bold text-slate-800">🎤 应援词管理</div>
-            <p class="text-[11px] text-slate-500 leading-relaxed">新增应援词、导入 Word / PDF 双栏歌词，或直接跳到应援宝典管理全部曲目。以下入口复用现有管理功能与权限。</p>
+            <p class="text-[11px] text-slate-500 leading-relaxed">统一进入应援宝典：新增、导入 Word / PDF 双栏歌词、批量选择都在页面内完成。</p>
             <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="openChantAdminFromConsole('new')">➕ 新增应援词</button>
-              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openChantAdminFromConsole('import')">📄 导入 Word / PDF 自动识别</button>
-              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openChantAdminFromConsole('manage')">📚 管理全部应援曲目</button>
+              <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="openChantAdminFromConsole('manage')">📚 打开应援宝典（新增 / 导入 / 管理）</button>
             </div>
             <div id="admin-chant-batch-host" class="space-y-2"></div>
             <p class="text-[10.5px] text-slate-400">PDF 识别会自动按双栏拆分并列歌词；导入后可在应援宝典内继续编辑。</p>
@@ -1421,41 +1414,41 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script src="./js/config.js?v=20261203_2130"></script>
-  <script src="./js/ocr-loader.js?v=20261203_2130"></script>
-  <script src="./js/poster-local.js?v=20261203_2130"></script>
-  <script src="./js/store.js?v=20261203_2130"></script>
-  <script src="./js/weather.js?v=20261203_2130"></script>
-  <script src="./js/home-ui.js?v=20261203_2130"></script>
-  <script src="./js/shows-ui.js?v=20261203_2130"></script>
-  <script src="./js/daily-ui.js?v=20261203_2130"></script>
+  <script src="./js/config.js?v=20261203_2145"></script>
+  <script src="./js/ocr-loader.js?v=20261203_2145"></script>
+  <script src="./js/poster-local.js?v=20261203_2145"></script>
+  <script src="./js/store.js?v=20261203_2145"></script>
+  <script src="./js/weather.js?v=20261203_2145"></script>
+  <script src="./js/home-ui.js?v=20261203_2145"></script>
+  <script src="./js/shows-ui.js?v=20261203_2145"></script>
+  <script src="./js/daily-ui.js?v=20261203_2145"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261203_2130"></script>
-  <script src="./js/oracle-ui.js?v=20261203_2130"></script>
-  <script src="./js/woodfish-ui.js?v=20261203_2130"></script>
-  <script src="./js/collection-ui.js?v=20261203_2130"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261203_2130"></script>
-  <script src="./js/parser.js?v=20261203_2130"></script>
-  <script src="./js/china-map-data.js?v=20261203_2130"></script>
-  <script src="./js/footprint-ui.js?v=20261203_2130"></script>
-  <script src="./js/photo-album.js?v=20261203_2130"></script>
-  <script src="./js/ticket-wallet.js?v=20261203_2130"></script>
-  <script src="./js/ticket-wallet-sync.js?v=20261203_2130"></script>
-  <script src="./js/admin-ui.js?v=20261203_2130"></script>
-  <script src="./js/auth-ui.js?v=20261203_2130"></script>
-  <script src="./js/travel-helper.js?v=20261203_2130"></script>
-  <script src="./js/chant-ui.js?v=20261203_2130"></script>
-  <script src="./js/led-banner.js?v=20261203_2130"></script>
-  <script src="./js/brand-ui.js?v=20261203_2130"></script>
-  <script src="./js/fandom-sync.js?v=20261203_2130"></script>
-  <script src="./js/feedback-ui.js?v=20261203_2130"></script>
-  <script src="./js/postcard-ui.js?v=20261203_2130"></script>
-  <script src="./js/assistant-ui.js?v=20261203_2130"></script>
-  <script src="./js/install-hint.js?v=20261203_2130"></script>
-  <script src="./js/onboarding-ui.js?v=20261203_2130"></script>
-  <script src="./js/tool-mode.js?v=20261203_2130"></script>
-  <script src="./js/site-domain.js?v=20261203_2130"></script>
-  <script src="./js/analytics.js?v=20261203_2130"></script>
+  <script src="./js/almanac-ui.js?v=20261203_2145"></script>
+  <script src="./js/oracle-ui.js?v=20261203_2145"></script>
+  <script src="./js/woodfish-ui.js?v=20261203_2145"></script>
+  <script src="./js/collection-ui.js?v=20261203_2145"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261203_2145"></script>
+  <script src="./js/parser.js?v=20261203_2145"></script>
+  <script src="./js/china-map-data.js?v=20261203_2145"></script>
+  <script src="./js/footprint-ui.js?v=20261203_2145"></script>
+  <script src="./js/photo-album.js?v=20261203_2145"></script>
+  <script src="./js/ticket-wallet.js?v=20261203_2145"></script>
+  <script src="./js/ticket-wallet-sync.js?v=20261203_2145"></script>
+  <script src="./js/admin-ui.js?v=20261203_2145"></script>
+  <script src="./js/auth-ui.js?v=20261203_2145"></script>
+  <script src="./js/travel-helper.js?v=20261203_2145"></script>
+  <script src="./js/chant-ui.js?v=20261203_2145"></script>
+  <script src="./js/led-banner.js?v=20261203_2145"></script>
+  <script src="./js/brand-ui.js?v=20261203_2145"></script>
+  <script src="./js/fandom-sync.js?v=20261203_2145"></script>
+  <script src="./js/feedback-ui.js?v=20261203_2145"></script>
+  <script src="./js/postcard-ui.js?v=20261203_2145"></script>
+  <script src="./js/assistant-ui.js?v=20261203_2145"></script>
+  <script src="./js/install-hint.js?v=20261203_2145"></script>
+  <script src="./js/onboarding-ui.js?v=20261203_2145"></script>
+  <script src="./js/tool-mode.js?v=20261203_2145"></script>
+  <script src="./js/site-domain.js?v=20261203_2145"></script>
+  <script src="./js/analytics.js?v=20261203_2145"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 新版本 SW 接管后自动刷新，但 60 秒内只允许刷新一次，
