@@ -29,6 +29,99 @@ const FEEDBACK_REPLY_PRESETS = [
 // 本机提交过的反馈凭证（仅存本机，用于回看处理进度与站长回复）
 const FEEDBACK_TOKENS_KEY = 'onerland_feedback_tokens_v1';
 
+// ================= 🆕 更新日志 =================
+// 对外语义版本；构建戳仍在 index.html 的 ?v= 里，两者互不影响
+const RELEASE_NOTES = [
+  {
+    version: '1.0.1',
+    date: '2026-12-03',
+    tag: '🔒 安全加固',
+    items: [
+      '搭子帖的修改与删除改为账号归属校验，只有发布者本人可操作',
+      '搭子联系方式仅在对方同意后才会展示',
+      '历史搭子帖支持 7 天内认领，认领后恢复管理权限'
+    ]
+  }
+];
+const RELEASE_SEEN_KEY = 'onerland_release_seen_v1';
+const RELEASE_LATEST = RELEASE_NOTES.length ? RELEASE_NOTES[0].version : '';
+
+function releaseEscape(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function releaseNotesHtml() {
+  return RELEASE_NOTES.map(rel => `
+    <div class="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">v${releaseEscape(rel.version)}</span>
+        <span class="text-[10px] text-slate-400">${releaseEscape(rel.date)}</span>
+        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px]">${releaseEscape(rel.tag || '')}</span>
+      </div>
+      <ul class="space-y-1 text-[11px] leading-relaxed text-slate-600">
+        ${(rel.items || []).map(t => `<li class="flex gap-1"><span class="text-slate-300">·</span><span>${releaseEscape(t)}</span></li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+}
+
+function renderReleaseNotes() {
+  const html = releaseNotesHtml();
+  ['release-notes-list', 'release-notes-list-inline'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  });
+  const verEl = document.getElementById('footer-release-version');
+  if (verEl) verEl.textContent = RELEASE_LATEST ? `v${RELEASE_LATEST}` : '更新日志';
+}
+
+function syncReleaseNotesBadge() {
+  renderReleaseNotes();
+  const dot = document.getElementById('footer-release-dot');
+  if (!dot) return;
+  let seen = '';
+  try { seen = localStorage.getItem(RELEASE_SEEN_KEY) || ''; } catch (e) { seen = ''; }
+  dot.classList.toggle('hidden', !RELEASE_LATEST || seen === RELEASE_LATEST);
+}
+
+function markReleaseNotesRead() {
+  if (!RELEASE_LATEST) return;
+  try { localStorage.setItem(RELEASE_SEEN_KEY, RELEASE_LATEST); } catch (e) { /* 隐私模式忽略 */ }
+  const dot = document.getElementById('footer-release-dot');
+  if (dot) dot.classList.add('hidden');
+}
+
+function openReleaseNotes() {
+  renderReleaseNotes();
+  const modal = document.getElementById('release-modal');
+  if (modal) modal.classList.remove('hidden');
+  markReleaseNotesRead();
+}
+
+function closeReleaseNotes() {
+  const modal = document.getElementById('release-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function toggleReleaseNotesInline() {
+  const list = document.getElementById('release-notes-list-inline');
+  const btn = document.getElementById('release-inline-toggle');
+  if (!list) return;
+  const willOpen = list.classList.contains('hidden');
+  list.classList.toggle('hidden', !willOpen);
+  if (btn) {
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    btn.textContent = willOpen ? '收起 ▴' : '展开 ▾';
+  }
+  if (willOpen) markReleaseNotesRead();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', syncReleaseNotesBadge);
+} else {
+  syncReleaseNotesBadge();
+}
+
 // 🥚 木鱼连击彩蛋说明：直接读 js/woodfish-ui.js 动态生成的规则表与 js/store.js 的内置日期库，
 // 避免「文案写死数字」与「配置改了文案没改」的脱节
 const MOKUGYO_EGG_GUIDE = (() => {
