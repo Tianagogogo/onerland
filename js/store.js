@@ -5558,7 +5558,9 @@ async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatA
       'apikey': SUPABASE_ANON_KEY,
       'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
       'Content-Type': blob.type,
-      'x-upsert': 'false'
+      'x-upsert': 'false',
+      // 票根图内容不变，允许浏览器与 CDN 缓存，避免审核时重复回源
+      'cache-control': '31536000'
     },
     body: blob
   });

@@ -1,0 +1,19 @@
+# Cloudflare Pages 响应头
+# 海报文件带唯一文件名，内容不会原地变化 → 直接长缓存，减少重复下载与回源
+/assets/posters/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 脚本与样式都带 ?v= 版本戳，改版即换 URL，因此同样可以长缓存
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 兜底数据文件路径固定、内容会更新，必须保持可验证，不能长缓存
+/assets/shows_fallback.json
+  Cache-Control: no-cache
+
+# Service Worker 必须每次校验，否则更新会延迟数天
+/sw.js
+  Cache-Control: no-cache
