@@ -122,6 +122,7 @@
     const id = String(raw.id || uid()).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || uid();
     const createdAt = int(raw.createdAt, 1, 9999999999999, Date.now());
     const updatedAt = int(raw.updatedAt, 1, 9999999999999, createdAt);
+    const dateKeyOf = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '').slice(0, 10)) ? String(v).slice(0, 10) : '';
     return {
       id,
       name,
@@ -133,6 +134,8 @@
       soldQty,
       buyPrice: Math.max(0, num(raw.buyPrice, 0)),
       sellPrice: Math.max(0, num(raw.sellPrice, 0)),
+      buyDate: dateKeyOf(raw.buyDate),
+      sellDate: dateKeyOf(raw.sellDate),
       note: String(raw.note || '').slice(0, 240),
       image,
       createdAt,
@@ -181,6 +184,13 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return todayKey();
     const parsed = new Date(`${key}T12:00:00`);
     return Number.isNaN(parsed.getTime()) ? todayKey() : key;
+  }
+
+  function timestampFromDateKey(value) {
+    const key = String(value || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return 0;
+    const parsed = new Date(`${key}T12:00:00`);
+    return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
   }
 
   function normalizeLedgerEntry(raw) {
@@ -400,15 +410,17 @@
       if (!item || item.status === 'wanted') return;
       const acquired = Math.max(0, item.acquiredQty || item.qty || 0);
       if (item.buyPrice > 0 && acquired > 0) {
+        const buyDate = item.buyDate || dateFromTimestamp(item.createdAt);
+        const buyStamp = timestampFromDateKey(buyDate) || item.createdAt || Date.now();
         entries.push({
           id: `col-buy-${item.id}`,
           category: 'other',
           type: 'expense',
           amount: item.buyPrice * acquired,
-          date: dateFromTimestamp(item.createdAt),
+          date: buyDate,
           note: `卡册买入 · ${item.name} ×${acquired}`,
-          createdAt: item.createdAt || Date.now(),
-          updatedAt: item.updatedAt || item.createdAt || Date.now(),
+          createdAt: buyStamp,
+          updatedAt: buyStamp,
           source: 'collection',
           sourceLabel: '卡册联动',
           itemId: item.id,
@@ -417,15 +429,17 @@
       }
       const sold = Math.max(0, item.soldQty || 0);
       if (item.sellPrice > 0 && sold > 0) {
+        const sellDate = item.sellDate || dateFromTimestamp(item.updatedAt);
+        const sellStamp = timestampFromDateKey(sellDate) || item.updatedAt || item.createdAt || Date.now();
         entries.push({
           id: `col-sold-${item.id}`,
           category: 'other',
           type: 'income',
           amount: item.sellPrice * sold,
-          date: dateFromTimestamp(item.updatedAt),
+          date: sellDate,
           note: `卡册回血 · ${item.name} ×${sold}`,
-          createdAt: item.updatedAt || item.createdAt || Date.now(),
-          updatedAt: item.updatedAt || item.createdAt || Date.now(),
+          createdAt: sellStamp,
+          updatedAt: sellStamp,
           source: 'collection',
           sourceLabel: '卡册联动',
           itemId: item.id,
@@ -1010,6 +1024,8 @@
     const qty = $('collection-qty');
     const buy = $('collection-buy-price');
     const sell = $('collection-sell-price');
+    const buyDate = $('collection-buy-date');
+    const sellDate = $('collection-sell-date');
     const note = $('collection-note');
     const title = $('collection-editor-title');
     const del = $('collection-delete-btn');
@@ -1020,6 +1036,8 @@
     if (qty) qty.value = item ? String(item.status === 'sold' ? Math.max(1, item.soldQty) : item.qty) : '1';
     if (buy) buy.value = item && item.buyPrice ? String(item.buyPrice) : '';
     if (sell) sell.value = item && item.sellPrice ? String(item.sellPrice) : '';
+    if (buyDate) buyDate.value = item && item.buyDate ? item.buyDate : '';
+    if (sellDate) sellDate.value = item && item.sellDate ? item.sellDate : '';
     if (note) note.value = item ? item.note : '';
     if (title) title.textContent = item ? '编辑藏品' : '新增藏品';
     if (del) del.classList.toggle('hidden', !item);
@@ -1100,6 +1118,8 @@
     const formQty = int($('collection-qty') && $('collection-qty').value, 1, 9999, 1);
     const buyPrice = Math.max(0, num($('collection-buy-price') && $('collection-buy-price').value, 0));
     const sellPrice = Math.max(0, num($('collection-sell-price') && $('collection-sell-price').value, 0));
+    const buyDate = /^\d{4}-\d{2}-\d{2}$/.test(String($('collection-buy-date') && $('collection-buy-date').value || '').slice(0, 10)) ? String($('collection-buy-date').value).slice(0, 10) : '';
+    const sellDate = /^\d{4}-\d{2}-\d{2}$/.test(String($('collection-sell-date') && $('collection-sell-date').value || '').slice(0, 10)) ? String($('collection-sell-date').value).slice(0, 10) : '';
     const note = String($('collection-note') && $('collection-note').value || '').trim().slice(0, 240);
     const now = Date.now();
     const wasEditing = Boolean(state.editingId);
@@ -1113,6 +1133,8 @@
       item.status = status;
       item.buyPrice = buyPrice;
       item.sellPrice = sellPrice;
+      item.buyDate = buyDate;
+      item.sellDate = sellDate;
       item.note = note;
       item.image = state.pendingImage;
       if (status === 'sold') {
@@ -1141,6 +1163,8 @@
         soldQty: status === 'sold' ? formQty : 0,
         buyPrice,
         sellPrice,
+        buyDate,
+        sellDate,
         note,
         image: state.pendingImage,
         createdAt: now,
@@ -1172,6 +1196,7 @@
       item.soldQty = (item.soldQty || 0) + item.qty;
       item.qty = 0;
       item.status = 'sold';
+      if (!item.sellDate) item.sellDate = todayKey();
       item.updatedAt = Date.now();
       saveData();
       renderAll();

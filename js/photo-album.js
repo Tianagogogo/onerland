@@ -640,20 +640,14 @@
   }
   window.refreshPhotoAlbumMapIndex = refreshPhotoAlbumMapIndex;
 
-  // 把某张照片设为该场演出在地图气泡上的封面
-  function setFootprintMapCover(photoId, showKey) {
+  // 把某张照片设为该场演出在地图气泡上的封面（连开场次带上当天日期，按天独立）
+  function setFootprintMapCover(photoId, showKey, dateStr) {
     const key = String(showKey || '');
     if (!key) return;
+    const day = String(dateStr || '').slice(0, 10);
     const map = readPinCoverMap();
     map[key] = String(photoId);
-    try {
-      (listShowOptions() || []).forEach(o => {
-        if (String(o.id) === key || String(o.albumKey) === key || `${String(o.date || '').slice(0, 10)}|${o.title || ''}` === key) {
-          map[String(o.id)] = String(photoId);
-          map[String(o.albumKey)] = String(photoId);
-        }
-      });
-    } catch (e) { /* ignore */ }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) map[`${key}@${day}`] = String(photoId);
     writePinCoverMap(map);
     refreshPhotoAlbumMapIndex().then(() => {
       // 地图气泡封面缓存在 footprint-ui，需要一并重算才会立刻换成刚选的照片
@@ -662,7 +656,7 @@
           window.preloadFootprintAlbumPhotoMap(window.getUnifiedFootprintList ? window.getUnifiedFootprintList() : AppState.footprints);
         } catch (e) { /* ignore */ }
       }
-      if (typeof showToast === 'function') showToast('📌 已设为该场地图封面');
+      if (typeof showToast === 'function') showToast(day ? `📌 已设为 ${day.slice(5)} 地图封面` : '📌 已设为该场地图封面');
     }).catch(() => {});
   }
   window.setFootprintMapCover = setFootprintMapCover;
@@ -942,7 +936,7 @@
         <button type="button" class="fp-memory-nav" aria-label="下一张" onclick="stepShowMemoryWall(1)">›</button>
       </div>
       <div class="fp-memory-tools">
-        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="setFootprintMapCover('${escapePhotoHtml(cur.id)}','${escapePhotoHtml(String(showKey || ''))}')">📌 设为地图封面</button>
+        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="setFootprintMapCover('${escapePhotoHtml(cur.id)}','${escapePhotoHtml(String(showKey || ''))}','${escapePhotoHtml(date)}')">📌 设为地图封面</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="deleteShowMemoryPhoto('${escapePhotoHtml(cur.id)}')">🗑️ 删除这张</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="pickPhotoAlbumFiles()">📷 追加导入</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openTicketWallet()">🎟️ 看这场票根</button>

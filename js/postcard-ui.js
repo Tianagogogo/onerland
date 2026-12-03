@@ -272,7 +272,15 @@
     });
 
     const cards = readJson(COLLECTION_KEY, { items: [] });
-    const newCards = (Array.isArray(cards.items) ? cards.items : []).filter(item => inRange(Number(item.createdAt) || 0, period));
+    const cardStampOf = item => {
+      const day = String((item && item.buyDate) || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+        const t = new Date(`${day}T12:00:00`).getTime();
+        if (!Number.isNaN(t)) return t;
+      }
+      return Number(item && item.createdAt) || 0;
+    };
+    const newCards = (Array.isArray(cards.items) ? cards.items : []).filter(item => inRange(cardStampOf(item), period));
     const cardCount = newCards.reduce((sum, item) => sum + Math.max(1, Number(item.qty) || 1), 0);
 
     const ledger = readJson(LEDGER_KEY, { entries: [] });

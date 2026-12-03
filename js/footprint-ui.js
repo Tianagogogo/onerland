@@ -478,9 +478,11 @@ function footprintPhotoCacheKeys(f) {
   const keys = [];
   if (!f) return keys;
   const showKey = String(f.showKey || '');
-  if (showKey) keys.push(showKey);
   const date = String(f.date || '').slice(0, 10);
   const title = String(f.title || '');
+  // 同一天单独一把 key：两日连开（如 08-29 / 08-30）各自独立取封面与张数
+  if (date) keys.push(`${showKey || `${date}|${title}`}@${date}`);
+  if (showKey) keys.push(showKey);
   if (date) keys.push(`${date}|${title}`);
   return keys;
 }
@@ -515,12 +517,25 @@ async function preloadFootprintAlbumPhotoMap(list) {
   for (let i = 0; i < rows.length; i++) {
     const f = rows[i];
     if (!f) continue;
+    const fDate = String(f.date || '').slice(0, 10);
     let photos = [];
     const rangeEnd = (typeof window.albumRangeEndOf === 'function') ? String(window.albumRangeEndOf(f.showKey, f.date) || '') : '';
     try { photos = await window.getAlbumPhotosByShow(f.showKey, f.date, rangeEnd); } catch (e) { photos = []; }
     if (!photos || !photos.length) continue;
+    // 连开场次已拆成多张「单日」足迹卡时，各自只认当天照片：
+    // 否则两天的气泡会共用同一张封面，角标也会显示两天相加的张数
+    const hasSiblingDay = rows.some(g => g && g !== f
+      && String(g.showKey || '') === String(f.showKey || '')
+      && fDate && String(g.date || '').slice(0, 10) !== fDate);
+    if (hasSiblingDay && fDate) {
+      const sameDay = photos.filter(p => String(p.date || p.takenAt || '').slice(0, 10) === fDate);
+      if (sameDay.length) photos = sameDay;
+    }
     const keys = footprintPhotoCacheKeys(f);
-    const coverId = keys.map(k => covers[k]).find(Boolean) || '';
+    const baseKey = String(f.showKey || `${fDate}|${f.title || ''}`);
+    const dayKey = fDate ? `${baseKey}@${fDate}` : '';
+    // 拆天场次只认「当天」封面，避免沿用旧的整体封面造成两天联动
+    const coverId = (dayKey && covers[dayKey]) || (!hasSiblingDay && keys.map(k => covers[k]).find(Boolean)) || '';
     const coverPhoto = (coverId && photos.find(p => String(p.id) === String(coverId))) || photos[0];
     const info = {
       count: photos.length,
