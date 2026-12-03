@@ -222,7 +222,13 @@
     const options = listShowOptions().filter(o => o.date);
     // 优先命中区间内（连开场次按 endDate 覆盖），同日多条时取首条
     const hit = options.find(o => date >= o.date && date <= (o.endDate || o.date));
-    return hit || null;
+    if (!hit) return null;
+    // 多日场次：把命中日期一起带上，导入分组里能看出是「第几天」
+    const days = albumDateSpan(hit.date, hit.endDate);
+    if (days.length > 1 && days.includes(date)) {
+      return Object.assign({}, hit, { id: `${hit.id}@${date}`, baseId: hit.id, day: date, date });
+    }
+    return hit;
   }
 
   // ================= 图片压缩 =================
@@ -269,6 +275,28 @@
   // ================= 导入弹窗 =================
   let importDraft = null;
 
+  // 导入下拉专用：多日连开场次（如两天八周年、多日音乐节）拆成「第一天 / 第二天」两行，
+  // 让照片能按天分别入库；单选后写入 baseId + 当天日期
+  function listShowDayOptions() {
+    const out = [];
+    (listShowOptions() || []).forEach(o => {
+      const days = albumDateSpan(o.date, o.endDate);
+      if (days.length <= 1) { out.push(o); return; }
+      days.forEach((day, idx) => {
+        out.push(Object.assign({}, o, {
+          id: `${o.id}@${day}`,
+          baseId: o.id,
+          day,
+          date: day,
+          endDate: day,
+          label: `${day} · ${o.title}${o.venue ? ` · ${o.venue}` : ''}（第 ${idx + 1}/${days.length} 天）`
+        }));
+      });
+    });
+    return out;
+  }
+  window.listShowDayOptions = listShowDayOptions;
+
   function ensureImportModal() {
     let modal = document.getElementById('photo-album-import-modal');
     if (modal) return modal;
@@ -281,7 +309,7 @@
         <button type="button" class="photo-album-close" onclick="closePhotoAlbumImport()" aria-label="关闭">✕</button>
       </div>
       <p class="photo-album-modal-note">全部在本机处理：读取照片拍摄时间后自动归类到对应演出场次，照片不会上传到任何服务器。</p>
-      <p class="photo-album-modal-note">💡 按照片拍摄日期自动匹配演出场次，导入后自动点亮对应城市足迹并在足迹地图「🖼️ 海报气泡」中显示现场缩略图。</p>
+      <p class="photo-album-modal-note">💡 按照片拍摄日期自动匹配演出场次，导入后自动点亮对应城市足迹并在足迹地图「🖼️ 海报气泡」中显示现场缩略图。两天的连开场次（如八周年）可下拉选「第 1 天 / 第 2 天」分别入库。</p>
       <div id="photo-album-import-summary" class="photo-album-summary"></div>
       <div id="photo-album-import-groups" class="photo-album-groups"></div>
       <div class="photo-album-modal-actions">
@@ -305,7 +333,15 @@
         : `已匹配到 ${matchedShows.size} 场演出 · 共 ${importDraft.length} 张照片${unmatched ? `（其中 ${unmatched} 张需手动指定场次）` : ''}`;
     }
     const options = listShowOptions();
-    const optionHtml = (selected) => `<option value="">选择演出场次</option>` + options.map(o =>
+    const dayOptions = listShowDayOptions();
+    const labelOf = value => {
+      const v = String(value || '');
+      const base = v.includes('@') ? v.split('@')[0] : v;
+      const hit = dayOptions.find(o => String(o.id) === v)
+        || options.find(o => String(o.id) === base || String(o.albumKey) === base);
+      return hit ? hit.label : (base || v);
+    };
+    const optionHtml = (selected) => `<option value="">选择演出场次</option>` + dayOptions.map(o =>
       `<option value="${escapePhotoHtml(o.id)}" ${String(selected) === String(o.id) ? 'selected' : ''}>${escapePhotoHtml(o.label)}</option>`
     ).join('');
     const groups = new Map();
@@ -317,7 +353,7 @@
     wrap.innerHTML = Array.from(groups.entries()).map(([key, items]) => {
       const label = key === '__unmatched__'
         ? '⚠️ 未能识别拍摄时间 / 场次'
-        : (options.find(o => String(o.id) === key) || {}).label || key;
+        : labelOf(key);
       return `<div class="photo-album-group">
         <div class="photo-album-group-head">
           <span class="photo-album-group-title">${escapePhotoHtml(label)}</span>
@@ -393,9 +429,14 @@
   function assignAllUnmatchedPhotoAlbums(showId) {
     const id = String(showId || '');
     if (!id) return;
+    const picked = splitDayShowId(id);
     let changed = 0;
     importDraft.forEach(item => {
-      if (!item.showId) { item.showId = id; changed += 1; }
+      if (!item.showId) {
+        item.showId = id;
+        if (picked.day) item.date = picked.day;
+        changed += 1;
+      }
     });
     if (changed) renderImportDraft();
   }
@@ -405,10 +446,24 @@
     if (!importDraft) return;
     const target = importDraft.find(item => item.id === photoId);
     if (!target) return;
-    target.showId = String(showId || '');
+    const value = String(showId || '');
+    target.showId = value;
+    // 选了「某一天的场次」时，把照片日期一并固定到这一天
+    if (value.includes('@')) {
+      const day = value.split('@')[1];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) target.date = day;
+    }
     renderImportDraft();
   }
   window.assignPhotoAlbumDraftShow = assignPhotoAlbumDraftShow;
+
+  /** 「场次@日期」→ { showId, day } */
+  function splitDayShowId(value) {
+    const raw = String(value || '');
+    if (!raw.includes('@')) return { showId: raw, day: '' };
+    const [base, day] = raw.split('@');
+    return { showId: base, day: /^\d{4}-\d{2}-\d{2}$/.test(day || '') ? day : '' };
+  }
 
   function closePhotoAlbumImport() {
     const modal = document.getElementById('photo-album-import-modal');
@@ -443,13 +498,15 @@
         try {
           const full = await compressImage(item.file, FULL_MAX, 0.75);
           const fullUrl = full ? await blobToDataUrl(full) : item.thumbUrl;
+          const picked = splitDayShowId(item.showId);
+          const day = picked.day || String(item.date || '').slice(0, 10);
           const record = {
             id: item.id,
-            showId: String(item.showId),
-            date: String(item.date || '').slice(0, 10),
+            showId: picked.showId,
+            date: day,
             lat: item.lat,
             lng: item.lng,
-            takenAt: String(item.date || '').slice(0, 10),
+            takenAt: day,
             thumb: item.thumbUrl,
             full: fullUrl,
             createdAt: Date.now()
