@@ -1650,6 +1650,7 @@ function renderFootprintMapAndList() {
                   <span class="fp-record-text text-slate-400" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${[fpStripStrayGlyphs(f.date).slice(0, 10), fpStripStrayGlyphs(typeof window.cleanVenueText === 'function' ? window.cleanVenueText(f.venue) : f.venue)].filter(Boolean).join(' · ')}</span>
                 </div>
                 <div class="fp-record-actions flex items-center gap-1 shrink-0">
+                  ${typeof window.setlistPillHtml === 'function' ? window.setlistPillHtml({ date: f.date, title: f.title, city: f.city, venue: f.venue }) : ''}
                   <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="在「我的票夹」中查看 / 录入这场演出的票根">🎟️ 票根</button>
                   <button type="button" onclick="removeFootprint('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')" class="tour-action-btn tour-action-btn--mini">移除</button>
                 </div>
