@@ -174,7 +174,7 @@ function compactOfflineTourRow(row) {
   }
   if (!meta || typeof meta !== 'object') meta = {};
   const kept = {};
-  ['venue', 'transport', 'exit_guide', 'exitGuide', 'subType', 'category', 'status', 'prices', 'seatUrl', 'slot', 'merchBooth', 'merchBoothImgs', 'reschedule_note', 'theme', 'rounds', 'endDate', 'end_date', 'date', 'posterPosition', 'posterScale', 'original_poster_url', 'originalPosterUrl', 'rescheduleNote', 'scheduleImgs', 'viewImgs', 'setlist'].forEach(key => {
+  ['venue', 'transport', 'transportImgs', 'entryGuide', 'entry_guide', 'entryImgs', 'exit_guide', 'exitGuide', 'subType', 'category', 'status', 'prices', 'seatUrl', 'slot', 'merchBooth', 'merchBoothImgs', 'reschedule_note', 'theme', 'rounds', 'endDate', 'end_date', 'date', 'posterPosition', 'posterScale', 'original_poster_url', 'originalPosterUrl', 'rescheduleNote', 'scheduleImgs', 'viewImgs', 'setlist'].forEach(key => {
     if (meta[key] != null && meta[key] !== '') kept[key] = meta[key];
   });
   const posterText = String(meta.posterUrl || '');
@@ -1989,6 +1989,9 @@ function buildTourStateFromRows(list) {
             originalPosterUrl: meta.original_poster_url || meta.originalPosterUrl || '',
             rescheduleNote: meta.reschedule_note || meta.rescheduleNote || '',
             transport: pickTransportText(meta, row),
+            transportImgs: Array.isArray(meta.transportImgs) ? meta.transportImgs : [],
+            entryGuide: meta.entryGuide || meta.entry_guide || '',
+            entryImgs: Array.isArray(meta.entryImgs) ? meta.entryImgs : [],
             exitGuide: pickExitGuideText(meta, row),
             prices: meta.prices || '',
             hasSeatMap: Boolean(pickSeatMapUrl(meta, row)),
@@ -2092,6 +2095,9 @@ function buildTourStateFromRows(list) {
           seatUrl: pickSeatMapUrl(meta, row),
           prices: meta.prices || '',
           transport: pickTransportText(meta, row),
+          transportImgs: Array.isArray(meta.transportImgs) ? meta.transportImgs : [],
+          entryGuide: meta.entryGuide || meta.entry_guide || '',
+          entryImgs: Array.isArray(meta.entryImgs) ? meta.entryImgs : [],
           exitGuide: pickExitGuideText(meta, row),
           slot: ticketSlot,
           showTime: ticketShowTime,
@@ -3210,6 +3216,15 @@ function applyAdminShowRowPatch(id, patch) {
         item.hasSeatMap = Boolean(item.seatUrl);
       }
       if (typeof pickTransportText === 'function') item.transport = pickTransportText(meta, { title: patch.title || '', platform: raw });
+      if (Object.prototype.hasOwnProperty.call(meta, 'transportImgs')) {
+        item.transportImgs = Array.isArray(meta.transportImgs) ? meta.transportImgs : [];
+      }
+      if (Object.prototype.hasOwnProperty.call(meta, 'entryGuide') || Object.prototype.hasOwnProperty.call(meta, 'entry_guide')) {
+        item.entryGuide = String(meta.entryGuide || meta.entry_guide || '').trim();
+      }
+      if (Object.prototype.hasOwnProperty.call(meta, 'entryImgs')) {
+        item.entryImgs = Array.isArray(meta.entryImgs) ? meta.entryImgs : [];
+      }
       if (typeof pickExitGuideText === 'function') item.exitGuide = pickExitGuideText(meta, { title: patch.title || '', platform: raw });
       const category = normalizeShowCategory(
         meta.category || meta.subType || '',

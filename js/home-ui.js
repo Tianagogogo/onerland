@@ -792,6 +792,9 @@ function buildHomeTimelineList() {
       : (Array.isArray(item.timetable_urls) ? item.timetable_urls
       : (Array.isArray(item.schedule_images) ? item.schedule_images : []))),
     transport: pickTransportTextOf(item),
+    transportImgs: Array.isArray(item.transportImgs) ? item.transportImgs : [],
+    entryGuide: item.entryGuide || item.entry_guide || '',
+    entryImgs: Array.isArray(item.entryImgs) ? item.entryImgs : [],
     exitGuide: item.exitGuide || item.exit_guide || '',
     status: item.status || '',
     // 取消 / 延期说明：卡片上温和展示一行，不打断标题与日期
@@ -1230,14 +1233,20 @@ function handleHomeTimelineAction(action, idx, btn) {
 
   if (action === 'traffic') {
     const text = String((typeof getShowTransport === 'function' ? getShowTransport(rec) : rec.transport) || '暂无该场次的交通指南，可在「演出」中补充。').replace(/[<>]/g, '');
+    const entryGuide = String(rec.entryGuide || '').replace(/[<>]/g, '');
+    const transportImgs = typeof metaImgsOf === 'function' ? metaImgsOf(rec, 'transportImgs') : [];
+    const entryImgs = typeof metaImgsOf === 'function' ? metaImgsOf(rec, 'entryImgs') : [];
+    const transportImgsHtml = typeof imgsStripHtml === 'function' ? imgsStripHtml(transportImgs, 'guide', '交通路线图') : '';
+    const entryImgsHtml = typeof imgsStripHtml === 'function' ? imgsStripHtml(entryImgs, 'guide', '入场指引图') : '';
     const exitCard = typeof buildExitGuideCard === 'function' ? buildExitGuideCard(rec) : '';
     closeHomeTimelinePanels();
     if (typeof openShowFeatureModal === 'function') {
       openShowFeatureModal({
-        title: `🚇 场馆交通与散场指南${safeVenue ? ` · ${safeVenue}` : ''}`,
+        title: `🚇 场馆交通与入场指南${safeVenue ? ` · ${safeVenue}` : ''}`,
         sub: [safeTitle, String(rec.date || '')].filter(Boolean).join(' · '),
         html: `<div class="exit-guide-stack">
-          <div class="exit-guide-transport"><div class="exit-guide-transport-title">🚇 场馆交通与入场</div><div class="feature-text">${text.replace(/\n/g, '<br />')}</div></div>
+          <div class="exit-guide-transport"><div class="exit-guide-transport-title">🚇 交通路线</div><div class="feature-text">${text.replace(/\n/g, '<br />')}</div>${transportImgsHtml}</div>
+          ${entryGuide || entryImgs.length ? `<div class="exit-guide-transport" style="margin-top:10px;background:#fffbeb;border-color:#fde68a;"><div class="exit-guide-transport-title">🎫 入场须知</div>${entryGuide ? `<div class="feature-text">${entryGuide.replace(/\n/g, '<br />')}</div>` : ''}${entryImgsHtml}</div>` : ''}
           ${exitCard}
         </div>`
       });

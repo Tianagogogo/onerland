@@ -527,7 +527,7 @@ async function handleRelocateScheduleMedia(env, payload) {
     }
 
     let changed = false;
-    for (const field of ['scheduleImgs', 'viewImgs', 'merchBoothImgs']) {
+    for (const field of ['scheduleImgs', 'viewImgs', 'merchBoothImgs', 'transportImgs', 'entryImgs']) {
       const arr = meta[field];
       if (!Array.isArray(arr) || !arr.length) continue;
       for (let i = 0; i < arr.length; i++) {

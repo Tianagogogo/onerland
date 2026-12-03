@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ONERLAND</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261203_1128" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261203_1134" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261203_1128" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261203_1134" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261203_1128" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261203_1134" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -1137,7 +1137,40 @@
             <p id="adm-schedule-ocr-status" class="hidden text-[11px] text-slate-500"></p>
           </div>
           <textarea id="adm-body" rows="2" placeholder="场馆名称..." class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide"></textarea>
-          <textarea id="adm-transport" rows="4" placeholder="🚇 交通与入场指南（选填，留空自动按场馆匹配内置词库；填写后优先展示云端内容）" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide"></textarea>
+          <div class="p-2.5 rounded-lg bg-white border border-slate-200 space-y-2" data-adm-sec="guide">
+            <div class="flex items-center justify-between flex-wrap gap-2" data-adm-sec="guide">
+              <span class="font-semibold text-slate-700">🚇 交通路线</span>
+              <button type="button" onclick="clearAdminGuideImgs('transport')" class="text-[11px] text-rose-600 hover:underline">清除路线图</button>
+            </div>
+            <textarea id="adm-transport" rows="4" placeholder="选填，留空自动按场馆匹配内置词库；建议分行：地铁：… / 公交：… / 自驾：… / 打车：…" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide"></textarea>
+            <div class="flex gap-1.5" data-adm-sec="guide">
+              <input id="adm-transport-url" type="text" placeholder="或粘贴路线图链接 https://..." onblur="normalizeMediaUrlInput(this)" class="flex-1 min-w-0 px-2 py-1 rounded border border-slate-300 bg-white" />
+              <button type="button" onclick="addAdminGuideUrl('transport')" class="px-2.5 py-1 rounded-lg liquid-silver-btn">添加</button>
+              <label class="cursor-pointer px-2.5 py-1 rounded-lg liquid-silver-btn font-medium shrink-0" onclick="event.stopPropagation()">
+                📁 选图
+                <input type="file" accept="image/*" multiple class="hidden" onclick="event.stopPropagation()" onchange="handleAdminGuideFiles(event, 'transport')" />
+              </label>
+            </div>
+            <div id="adm-transport-thumbs" class="flex gap-2 flex-wrap"></div>
+            <div class="text-[10px] text-slate-400 leading-relaxed">最多 4 张，适合地铁出口、接驳车、场馆外围路线图。</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-white border border-slate-200 space-y-2" data-adm-sec="guide">
+            <div class="flex items-center justify-between flex-wrap gap-2" data-adm-sec="guide">
+              <span class="font-semibold text-slate-700">🎫 入场须知</span>
+              <button type="button" onclick="clearAdminGuideImgs('entry')" class="text-[11px] text-rose-600 hover:underline">清除指引图</button>
+            </div>
+            <textarea id="adm-entry-guide" rows="4" placeholder="选填，如：入场时间 / 证件要求 / 安检禁带 / 寄存 / 应援物限制" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide"></textarea>
+            <div class="flex gap-1.5" data-adm-sec="guide">
+              <input id="adm-entry-url" type="text" placeholder="或粘贴入场指引图链接 https://..." onblur="normalizeMediaUrlInput(this)" class="flex-1 min-w-0 px-2 py-1 rounded border border-slate-300 bg-white" />
+              <button type="button" onclick="addAdminGuideUrl('entry')" class="px-2.5 py-1 rounded-lg liquid-silver-btn">添加</button>
+              <label class="cursor-pointer px-2.5 py-1 rounded-lg liquid-silver-btn font-medium shrink-0" onclick="event.stopPropagation()">
+                📁 选图
+                <input type="file" accept="image/*" multiple class="hidden" onclick="event.stopPropagation()" onchange="handleAdminGuideFiles(event, 'entry')" />
+              </label>
+            </div>
+            <div id="adm-entry-thumbs" class="flex gap-2 flex-wrap"></div>
+            <div class="text-[10px] text-slate-400 leading-relaxed">最多 4 张，适合入场口、安检口、座位入口、官方须知截图。</div>
+          </div>
           <textarea id="adm-exit-guide" rows="4" placeholder="🚇 散场避堵贴士（选填，建议分行：地铁：… / 打车：… / 注意：…）" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide"></textarea>
           <p class="text-[10px] text-slate-400 -mt-1" data-adm-sec="guide">保存后同步到前台「散场离线避堵指南」；支持按「地铁 / 打车 / 注意」分行，缺项自动使用通用建议。</p>
           <div class="adm-form-foot flex items-center justify-between gap-2">
@@ -1345,40 +1378,40 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script src="./js/config.js?v=20261203_1128"></script>
-  <script src="./js/ocr-loader.js?v=20261203_1128"></script>
-  <script src="./js/poster-local.js?v=20261203_1128"></script>
-  <script src="./js/store.js?v=20261203_1128"></script>
-  <script src="./js/weather.js?v=20261203_1128"></script>
-  <script src="./js/home-ui.js?v=20261203_1128"></script>
-  <script src="./js/shows-ui.js?v=20261203_1128"></script>
-  <script src="./js/daily-ui.js?v=20261203_1128"></script>
+  <script src="./js/config.js?v=20261203_1134"></script>
+  <script src="./js/ocr-loader.js?v=20261203_1134"></script>
+  <script src="./js/poster-local.js?v=20261203_1134"></script>
+  <script src="./js/store.js?v=20261203_1134"></script>
+  <script src="./js/weather.js?v=20261203_1134"></script>
+  <script src="./js/home-ui.js?v=20261203_1134"></script>
+  <script src="./js/shows-ui.js?v=20261203_1134"></script>
+  <script src="./js/daily-ui.js?v=20261203_1134"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261203_1128"></script>
-  <script src="./js/oracle-ui.js?v=20261203_1128"></script>
-  <script src="./js/woodfish-ui.js?v=20261203_1128"></script>
-  <script src="./js/collection-ui.js?v=20261203_1128"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261203_1128"></script>
-  <script src="./js/parser.js?v=20261203_1128"></script>
-  <script src="./js/china-map-data.js?v=20261203_1128"></script>
-  <script src="./js/footprint-ui.js?v=20261203_1128"></script>
-  <script src="./js/photo-album.js?v=20261203_1128"></script>
-  <script src="./js/ticket-wallet.js?v=20261203_1128"></script>
-  <script src="./js/admin-ui.js?v=20261203_1128"></script>
-  <script src="./js/auth-ui.js?v=20261203_1128"></script>
-  <script src="./js/travel-helper.js?v=20261203_1128"></script>
-  <script src="./js/chant-ui.js?v=20261203_1128"></script>
-  <script src="./js/led-banner.js?v=20261203_1128"></script>
-  <script src="./js/brand-ui.js?v=20261203_1128"></script>
-  <script src="./js/fandom-sync.js?v=20261203_1128"></script>
-  <script src="./js/feedback-ui.js?v=20261203_1128"></script>
-  <script src="./js/postcard-ui.js?v=20261203_1128"></script>
-  <script src="./js/assistant-ui.js?v=20261203_1128"></script>
-  <script src="./js/install-hint.js?v=20261203_1128"></script>
-  <script src="./js/onboarding-ui.js?v=20261203_1128"></script>
-  <script src="./js/tool-mode.js?v=20261203_1128"></script>
-  <script src="./js/site-domain.js?v=20261203_1128"></script>
-  <script src="./js/analytics.js?v=20261203_1128"></script>
+  <script src="./js/almanac-ui.js?v=20261203_1134"></script>
+  <script src="./js/oracle-ui.js?v=20261203_1134"></script>
+  <script src="./js/woodfish-ui.js?v=20261203_1134"></script>
+  <script src="./js/collection-ui.js?v=20261203_1134"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261203_1134"></script>
+  <script src="./js/parser.js?v=20261203_1134"></script>
+  <script src="./js/china-map-data.js?v=20261203_1134"></script>
+  <script src="./js/footprint-ui.js?v=20261203_1134"></script>
+  <script src="./js/photo-album.js?v=20261203_1134"></script>
+  <script src="./js/ticket-wallet.js?v=20261203_1134"></script>
+  <script src="./js/admin-ui.js?v=20261203_1134"></script>
+  <script src="./js/auth-ui.js?v=20261203_1134"></script>
+  <script src="./js/travel-helper.js?v=20261203_1134"></script>
+  <script src="./js/chant-ui.js?v=20261203_1134"></script>
+  <script src="./js/led-banner.js?v=20261203_1134"></script>
+  <script src="./js/brand-ui.js?v=20261203_1134"></script>
+  <script src="./js/fandom-sync.js?v=20261203_1134"></script>
+  <script src="./js/feedback-ui.js?v=20261203_1134"></script>
+  <script src="./js/postcard-ui.js?v=20261203_1134"></script>
+  <script src="./js/assistant-ui.js?v=20261203_1134"></script>
+  <script src="./js/install-hint.js?v=20261203_1134"></script>
+  <script src="./js/onboarding-ui.js?v=20261203_1134"></script>
+  <script src="./js/tool-mode.js?v=20261203_1134"></script>
+  <script src="./js/site-domain.js?v=20261203_1134"></script>
+  <script src="./js/analytics.js?v=20261203_1134"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 新版本 SW 接管后自动刷新，但 60 秒内只允许刷新一次，

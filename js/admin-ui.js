@@ -1,6 +1,8 @@
 let adminScheduleImgs = [];
 let adminScheduleImgsLoaded = false;
 let adminBoothImgs = [];
+let adminTransportImgs = [];
+let adminEntryImgs = [];
 
 // ================= 🛠️ 独立管理台分板块 Tab =================
 const ADMIN_CONSOLE_TAB_KEY = 'onerland_admin_console_tab_v1';
@@ -159,6 +161,96 @@ function addAdminBoothUrl() {
 function clearAdminBoothImgs() {
   adminBoothImgs = [];
   renderAdminBoothThumbs();
+}
+
+const ADMIN_GUIDE_IMG_CONF = {
+  transport: { box: 'adm-transport-thumbs', input: 'adm-transport-url', label: '交通路线图' },
+  entry: { box: 'adm-entry-thumbs', input: 'adm-entry-url', label: '入场指引图' }
+};
+
+function adminGuideImgsByKind(kind) {
+  return kind === 'entry' ? adminEntryImgs : adminTransportImgs;
+}
+
+function setAdminGuideImgsByKind(kind, list) {
+  if (kind === 'entry') adminEntryImgs = list;
+  else adminTransportImgs = list;
+}
+
+function renderAdminGuideThumbs(kind) {
+  const conf = ADMIN_GUIDE_IMG_CONF[kind];
+  if (!conf) return;
+  const box = document.getElementById(conf.box);
+  if (!box) return;
+  const list = adminGuideImgsByKind(kind);
+  box.innerHTML = list.length
+    ? list.map((src, i) => `
+        <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-300 bg-white">
+          <img src="${String(src).replace(/"/g, '&quot;')}" onclick="openLightbox(this.src, '${conf.label} #${i + 1}')" class="w-full h-full object-cover cursor-zoom-in" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'" />
+          <button type="button" onclick="removeAdminGuideImg('${kind}', ${i})" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-900/80 text-white text-[10px]">✕</button>
+        </div>
+      `).join('')
+    : `<span class="text-[11px] text-slate-400">暂无图片</span>`;
+}
+
+function removeAdminGuideImg(kind, index) {
+  const list = adminGuideImgsByKind(kind).slice();
+  list.splice(index, 1);
+  setAdminGuideImgsByKind(kind, list);
+  renderAdminGuideThumbs(kind);
+}
+
+async function handleAdminGuideFiles(event, kind) {
+  const conf = ADMIN_GUIDE_IMG_CONF[kind];
+  if (!conf) return;
+  const files = Array.from(event.target.files || []);
+  const list = adminGuideImgsByKind(kind).slice();
+  const remain = Math.max(0, 4 - list.length);
+  const picked = files.slice(0, remain);
+  if (files.length > remain && typeof showToast === 'function') showToast(`${conf.label}最多 4 张`);
+  for (const file of picked) {
+    try {
+      const dataUrl = typeof compressTimetableImage === 'function'
+        ? await compressTimetableImage(file, 1600, 0.82)
+        : await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = ev => resolve(ev.target.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+      if (dataUrl) list.push(dataUrl);
+    } catch (e) {
+      console.warn(`${conf.label}读取失败`, e);
+    }
+  }
+  event.target.value = '';
+  setAdminGuideImgsByKind(kind, list);
+  renderAdminGuideThumbs(kind);
+}
+
+function addAdminGuideUrl(kind) {
+  const conf = ADMIN_GUIDE_IMG_CONF[kind];
+  if (!conf) return;
+  const inp = document.getElementById(conf.input);
+  const raw = (inp?.value || '').trim();
+  const val = typeof normalizeMediaUrl === 'function' ? normalizeMediaUrl(raw) : raw;
+  if (inp && val !== raw) inp.value = val;
+  if (!val) return;
+  const list = adminGuideImgsByKind(kind).slice();
+  if (list.length >= 4) {
+    if (typeof showToast === 'function') showToast(`${conf.label}最多 4 张`);
+    return;
+  }
+  if (list.includes(val)) return;
+  list.push(val);
+  inp.value = '';
+  setAdminGuideImgsByKind(kind, list);
+  renderAdminGuideThumbs(kind);
+}
+
+function clearAdminGuideImgs(kind) {
+  setAdminGuideImgsByKind(kind, []);
+  renderAdminGuideThumbs(kind);
 }
 
 function renderAdminScheduleThumbs() {
@@ -708,6 +800,9 @@ function startEditShow(kind, cloudId, fallback) {
   if (document.getElementById('adm-exit-guide')) {
     document.getElementById('adm-exit-guide').value = item.exitGuide || item.exit_guide || '';
   }
+  if (document.getElementById('adm-entry-guide')) {
+    document.getElementById('adm-entry-guide').value = item.entryGuide || item.entry_guide || '';
+  }
   if (document.getElementById('adm-seat')) {
     document.getElementById('adm-seat').value = item.seatUrl || '';
   }
@@ -722,6 +817,10 @@ function startEditShow(kind, cloudId, fallback) {
   }
   adminBoothImgs = Array.isArray(item.merchBoothImgs) ? [...item.merchBoothImgs] : [];
   renderAdminBoothThumbs();
+  adminTransportImgs = Array.isArray(item.transportImgs) ? [...item.transportImgs] : [];
+  renderAdminGuideThumbs('transport');
+  adminEntryImgs = Array.isArray(item.entryImgs) ? [...item.entryImgs] : [];
+  renderAdminGuideThumbs('entry');
   document.getElementById('adm-url').value = (item.url && item.url !== '#') ? item.url : ((item.source_url && item.source_url !== '#') ? item.source_url : '');
   const adminRounds = Array.isArray(item.rounds) ? item.rounds : [];
   setAdminSaleRoundRows(adminRounds);
@@ -973,8 +1072,12 @@ function resetAdminForm() {
   renderAdminScheduleThumbs();
   adminBoothImgs = [];
   renderAdminBoothThumbs();
+  adminTransportImgs = [];
+  renderAdminGuideThumbs('transport');
+  adminEntryImgs = [];
+  renderAdminGuideThumbs('entry');
   resetAdminPosterBatchUI(true);
-  ['adm-title', 'adm-theme', 'adm-city', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-booth-url', 'adm-url', 'adm-reschedule-note', 'adm-original-poster', 'adm-prices'].forEach(id => {
+  ['adm-title', 'adm-theme', 'adm-city', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-entry-guide', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-booth-url', 'adm-transport-url', 'adm-entry-url', 'adm-url', 'adm-reschedule-note', 'adm-original-poster', 'adm-prices'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -1043,6 +1146,9 @@ async function submitAdminQuickPostInner() {
   const posterUrl = (document.getElementById('adm-poster')?.value || '').trim();
   const seatUrl = (document.getElementById('adm-seat')?.value || '').trim();
   const transportText = (document.getElementById('adm-transport')?.value || '').trim();
+  const entryGuideText = (document.getElementById('adm-entry-guide')?.value || '').trim();
+  const transportImgs = adminTransportImgs.map(src => String(src || '').trim()).filter(Boolean).slice(0, 4);
+  const entryImgs = adminEntryImgs.map(src => String(src || '').trim()).filter(Boolean).slice(0, 4);
   const exitGuideText = (document.getElementById('adm-exit-guide')?.value || '').trim();
   const slotText = (document.getElementById('adm-schedule-slot')?.value
     || document.getElementById('adm-slot')?.value || '').trim();
@@ -1123,6 +1229,7 @@ async function submitAdminQuickPostInner() {
   // 近期卡片的时段直接读 slot；用户在日期栏补的开场时间，在 slot 为空时同步进去。
   const effectiveSlot = mergedSlot || (type === 'ticket' ? finalShowTime : '');
   const mergedBooth = keepIfEmpty(merchBooth, prevItem && prevItem.merchBooth);
+  const mergedEntryGuide = keepIfEmpty(entryGuideText, prevItem && prevItem.entryGuide);
   const mergedTheme = keepIfEmpty(themeText, prevItem && (prevItem.theme || prevItem.seriesKey));
   const mergedCategory = showCategory || (prevItem && prevItem.category) || 'tour';
   const mergedShowFormat = showFormat || (prevItem && (prevItem.showFormat || normalizeShowFormat(prevItem.show_format))) || 'offline';
@@ -1157,6 +1264,20 @@ async function submitAdminQuickPostInner() {
     try {
       cloudBoothImgs = await uploadScheduleImgsIfNeeded(merchBoothImgs, 'booth');
     } catch (e) { cloudBoothImgs = merchBoothImgs; }
+  }
+
+  // 交通路线图 / 入场指引图：同样先落云存储
+  let cloudTransportImgs = transportImgs;
+  if (transportImgs.length) {
+    try {
+      cloudTransportImgs = await uploadScheduleImgsIfNeeded(transportImgs, 'transport');
+    } catch (e) { cloudTransportImgs = transportImgs; }
+  }
+  let cloudEntryImgs = entryImgs;
+  if (entryImgs.length) {
+    try {
+      cloudEntryImgs = await uploadScheduleImgsIfNeeded(entryImgs, 'entry');
+    } catch (e) { cloudEntryImgs = entryImgs; }
   }
 
   // 列表缩略图：海报已是云链接且还没有小图时，现场生成一张（480px WebP）
@@ -1219,6 +1340,9 @@ async function submitAdminQuickPostInner() {
           prices: mergedPrices,
           seatUrl: mergedSeat,
           transport: mergedTransport,
+          entryGuide: mergedEntryGuide,
+          transportImgs: cloudTransportImgs,
+          entryImgs: cloudEntryImgs,
           exit_guide: mergedExitGuide,
           slot: effectiveSlot,
           time_slot: effectiveSlot,
@@ -1263,6 +1387,9 @@ async function submitAdminQuickPostInner() {
           prices: mergedPrices,
           seatUrl: mergedSeat,
           transport: mergedTransport,
+          entryGuide: mergedEntryGuide,
+          transportImgs: cloudTransportImgs,
+          entryImgs: cloudEntryImgs,
           exit_guide: mergedExitGuide,
           slot: mergedSlot,
           time_slot: mergedSlot,

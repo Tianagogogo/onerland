@@ -671,20 +671,29 @@ function attrEsc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/['"<>]/g, '');
 }
 
-function boothImgsOf(item) {
-  return (Array.isArray(item && item.merchBoothImgs) ? item.merchBoothImgs : [])
+function metaImgsOf(item, key) {
+  return (Array.isArray(item && item[key]) ? item[key] : [])
     .map(src => String(src || '').trim())
     .filter(src => /^(https?:\/\/|assets\/|data:image\/)/i.test(src))
     .slice(0, 4);
 }
 
-function boothImgsHtml(imgs, variant) {
+function imgsStripHtml(imgs, variant, caption) {
   if (!Array.isArray(imgs) || !imgs.length) return '';
-  const size = variant === 'archive' ? 'w-9 h-9' : 'w-10 h-10';
+  const size = variant === 'archive' ? 'w-9 h-9' : (variant === 'guide' ? 'w-16 h-16' : 'w-10 h-10');
+  const label = String(caption || '图片');
   return `<div class="booth-imgs-row flex items-center gap-1.5 flex-wrap mt-1">${imgs.map((src, i) => {
     const safeSrc = attrEsc(src);
-    return `<img src="${safeSrc}" data-booth-src="${safeSrc}" alt="官方小卖部 ${i + 1}" title="点击查看小卖部图片" loading="lazy" decoding="async" referrerpolicy="no-referrer" onclick="event.stopPropagation(); openLightbox(this.dataset.boothSrc, '官方小卖部')" class="${size} rounded-lg object-cover border border-slate-200 bg-white cursor-zoom-in" onerror="this.style.display='none'" />`;
+    return `<img src="${safeSrc}" data-booth-src="${safeSrc}" alt="${label} ${i + 1}" title="点击查看${label}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onclick="event.stopPropagation(); openLightbox(this.dataset.boothSrc, '${label}')" class="${size} rounded-lg object-cover border border-slate-200 bg-white cursor-zoom-in" onerror="this.style.display='none'" />`;
   }).join('')}</div>`;
+}
+
+function boothImgsOf(item) {
+  return metaImgsOf(item, 'merchBoothImgs');
+}
+
+function boothImgsHtml(imgs, variant) {
+  return imgsStripHtml(imgs, variant, '官方小卖部');
 }
 
 function encodeShowMapValue(value) {
@@ -3083,6 +3092,10 @@ function renderTourCards() {
     const buddyEntries = getMergedBuddyEntries(item.cloudId);
     const safeBooth = String(item.merchBooth || '').replace(/['"<>]/g, '');
     const boothImgs = boothImgsOf(item);
+    const transportImgs = metaImgsOf(item, 'transportImgs');
+    const entryImgs = metaImgsOf(item, 'entryImgs');
+    const safeEntryGuide = String(item.entryGuide || '').replace(/[<>]/g, '');
+    const safeTransport = String(getShowTransport(item) || '').replace(/[<>]/g, '');
     const seatUrl = String(item.seatUrl || '').replace(/['"<>']/g, '');
     const st = item.showState;
     const isSale = st.status === SHOW_STATUS.UPCOMING_SALE;
@@ -3276,9 +3289,17 @@ function renderTourCards() {
           <div data-seat-table-host="${item.cloudId || idx}"></div>
         </div>
 
-        <div id="guide-drawer-${idx}" data-footer-panel="traffic" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 leading-relaxed">
-          <div class="font-bold text-slate-900">🚇 交通与入场指南：</div>
-          <div class="whitespace-pre-line">${getShowTransport(item)}</div>
+        <div id="guide-drawer-${idx}" data-footer-panel="traffic" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2.5 leading-relaxed">
+          <div class="space-y-1.5">
+            <div class="font-bold text-slate-900">🚇 交通路线</div>
+            <div class="whitespace-pre-line">${safeTransport}</div>
+            ${imgsStripHtml(transportImgs, 'guide', '交通路线图')}
+          </div>
+          ${safeEntryGuide || entryImgs.length ? `<div class="space-y-1.5 p-2 rounded-lg bg-amber-50/70 border border-amber-200/70">
+            <div class="font-bold text-slate-900">🎫 入场须知</div>
+            ${safeEntryGuide ? `<div class="whitespace-pre-line">${safeEntryGuide}</div>` : ''}
+            ${imgsStripHtml(entryImgs, 'guide', '入场指引图')}
+          </div>` : ''}
           ${typeof buildExitGuideCard === 'function' ? buildExitGuideCard(item) : ''}
         </div>
 
