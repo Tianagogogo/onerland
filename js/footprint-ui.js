@@ -752,8 +752,10 @@ window.setFootprintMapPinMode = setFootprintMapPinMode;
 let fpAlbumWallToken = 0;
 async function hydrateFootprintAlbumWallsByDate(list) {
   const walls = Array.from(document.querySelectorAll('.fp-album-wall[data-album-date]'));
-  if (!walls.length) return;
-  const token = ++fpAlbumWallToken;
+  const token0 = ++fpAlbumWallToken;
+  if (!walls.length) { renderOrphanAlbumSlot(new Set(), token0); return; }
+  const token = fpAlbumWallToken;
+  const matchedPhotoIds = new Set();
   const rows = Array.isArray(list) ? list : [];
   const rowOfWall = wall => rows.find(f => {
     const key = String(wall.dataset.albumShow || '');
@@ -771,6 +773,7 @@ async function hydrateFootprintAlbumWallsByDate(list) {
     const rangeEnd = (typeof window.albumRangeEndOf === 'function') ? String(window.albumRangeEndOf(showKey, date) || '') : '';
     try { photos = await window.getAlbumPhotosByShow(showKey, date, rangeEnd); } catch (e) { photos = []; }
     if (token !== fpAlbumWallToken) return;
+    (Array.isArray(photos) ? photos : []).forEach(p => { if (p && p.id) matchedPhotoIds.add(String(p.id)); });
     const row = rowOfWall(wall) || {};
     if (!photos || !photos.length) {
       const saved = fpGetShowStory(showKey, date, row.title);
@@ -821,6 +824,69 @@ async function hydrateFootprintAlbumWallsByDate(list) {
       <div class="fp-story-slot"></div>`;
     renderFootprintStoryInWall(wall, showKey, row, photos);
   }
+  renderOrphanAlbumSlot(matchedPhotoIds, token);
+}
+
+// 没被任何足迹卡片认领的本机照片：统一收在「未归类照片」卡里，避免上传后无处可看
+async function renderOrphanAlbumSlot(matchedIds, token) {
+  const slot = document.getElementById('fp-orphan-albums');
+  if (!slot) return;
+  if (typeof window.getAllLocalAlbumPhotos !== 'function') return;
+  let all = [];
+  try { all = await window.getAllLocalAlbumPhotos(); } catch (e) { all = []; }
+  if (token != null && token !== fpAlbumWallToken) return;
+  const matched = matchedIds instanceof Set ? matchedIds : new Set();
+  const leftover = (Array.isArray(all) ? all : []).filter(p => p && p.id && !matched.has(String(p.id)));
+  if (!leftover.length) {
+    slot.innerHTML = '';
+    slot.classList.add('hidden');
+    return;
+  }
+  const byDay = new Map();
+  leftover.forEach(p => {
+    const d = String(p.date || p.takenAt || '').slice(0, 10) || '未标日期';
+    if (!byDay.has(d)) byDay.set(d, []);
+    byDay.get(d).push(p);
+  });
+  const days = Array.from(byDay.keys()).sort();
+  slot.classList.remove('hidden');
+  slot.innerHTML = `<div class="fp-album-head">
+      <span>📷 未归类照片（${leftover.length} 张 · 仅存本机）</span>
+      <button type="button" class="fp-album-more" data-orphan-all="1">看大图 ›</button>
+    </div>
+    <div class="fp-album-desc">这些照片还在本机，但没匹配到任何足迹卡片。点开可查看或删除；想归到某一场，去「📷 批量导入演出相册」重新指定场次即可。</div>
+    ${days.map(d => `<div class="fp-album-day">
+      <div class="fp-album-day-head">
+        <span>${escapeTicketHtml(d)} · ${byDay.get(d).length} 张</span>
+        <button type="button" class="fp-album-more" data-orphan-day="${escapeTicketHtml(d)}">看大图 ›</button>
+      </div>
+      <div class="fp-album-thumbs fp-album-grid">
+        ${byDay.get(d).map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" data-orphan-day-btn="${escapeTicketHtml(d)}">
+          <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="未归类照片" loading="lazy" />
+          <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" data-orphan-del="${escapeTicketHtml(p.id)}">✕</span>
+        </button>`).join('')}
+      </div>
+    </div>`).join('')}`;
+  const openDay = day => {
+    const items = day ? leftover.filter(p => (String(p.date || p.takenAt || '').slice(0, 10) || '未标日期') === day) : leftover;
+    if (typeof window.openShowMemoryWall === 'function') {
+      window.openShowMemoryWall('', '未归类照片', day === '未标日期' ? '' : day, items);
+    }
+  };
+  slot.querySelectorAll('[data-orphan-all]').forEach(btn => { btn.onclick = () => openDay(''); });
+  slot.querySelectorAll('[data-orphan-day]').forEach(btn => { btn.onclick = () => openDay(btn.dataset.orphanDay); });
+  slot.querySelectorAll('[data-orphan-day-btn]').forEach(btn => { btn.onclick = () => openDay(btn.dataset.orphanDay); });
+  slot.querySelectorAll('[data-orphan-del]').forEach(btn => {
+    btn.onclick = async event => {
+      event.stopPropagation();
+      const id = btn.dataset.orphanDel;
+      try {
+        if (typeof window.deleteFootprintPhoto === 'function') await window.deleteFootprintPhoto(id);
+        else if (typeof window.deleteAlbumPhoto === 'function') await window.deleteAlbumPhoto(id);
+      } catch (e) { /* ignore */ }
+      renderOrphanAlbumSlot(matchedIds, token);
+    };
+  });
 }
 window.hydrateFootprintAlbumWallsByDate = hydrateFootprintAlbumWallsByDate;
 

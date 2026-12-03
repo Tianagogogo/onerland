@@ -16512,6 +16512,12 @@ footer.site-footer {
   margin-bottom: 4px;
   letter-spacing: 0.02em;
 }
+.fp-album-desc {
+  font-size: 10px;
+  line-height: 1.6;
+  color: #94a3b8;
+  margin: -2px 0 8px;
+}
 .fp-album-thumbs {
   display: flex;
   gap: 6px;

@@ -823,10 +823,14 @@
     stepShowMemoryWall(event.key === 'ArrowRight' ? 1 : -1);
   });
 
-  async function openShowMemoryWall(showKey, label, dateStr) {
+  async function openShowMemoryWall(showKey, label, dateStr, explicitItems) {
     const date = String(dateStr || '').slice(0, 10);
     let items = [];
-    try { items = await getAlbumPhotosByShow(showKey, date); } catch (e) { items = []; }
+    if (Array.isArray(explicitItems)) {
+      items = explicitItems.slice();
+    } else {
+      try { items = await getAlbumPhotosByShow(showKey, date); } catch (e) { items = []; }
+    }
     let box = document.getElementById('photo-album-lightbox');
     if (!box) {
       box = document.createElement('div');
@@ -956,6 +960,7 @@
 
   // EXIF 匹配/存储能力对外开放，便于其它模块统计
   window.photoAlbumShowKeyOf = showAlbumKey;
+  window.getAllLocalAlbumPhotos = allPhotos;
 
   document.addEventListener('DOMContentLoaded', () => {
     refreshPhotoTotal().catch(() => {});
