@@ -1,7 +1,7 @@
 /* 核心演出海报本地化映射：优先走站内静态资源，规避图床防盗链与外链抖动 */
 window.POSTER_LOCAL_MAP = {
   // 2026 夏日八周年游园会：记录 131 的 posterUrl 为空，实际文件按结束日期 08-30 归档
-  "131": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-08-30/1796051495397-4iy83o.jpg",
+  "131": "assets/posters/posters/shows/2026-08-30/oner-8th-2026.jpg",
   // 第九届太湖湾（记录 136）：文件名实际归档在 2024-10-04，勿按演出年份改成不存在的 2026 目录
   "136": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2024-10-04/1796092542055-mtmrzn.jpg",
   // 第十二届太湖湾（记录 137）：演出 2026-05-02，海报文件归档在 2024-05-02
