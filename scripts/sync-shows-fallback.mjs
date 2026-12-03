@@ -100,6 +100,14 @@ function sh(cmd) {
   const rows = await fetchShows(url, key);
 
   const json = JSON.stringify(rows);
+  const prevRaw = await readFile(OUT_FILE, 'utf8').catch(() => '');
+  let prevJson = '';
+  try { prevJson = prevRaw ? JSON.stringify(JSON.parse(prevRaw)) : ''; } catch (e) { prevJson = ''; }
+  if (!argv.includes('--force') && prevJson && prevJson === json) {
+    log('✓ 数据无变化，跳过（不升版本、不产生提交）');
+    return;
+  }
+
   await writeFile(OUT_FILE, json);
   const kb = (Buffer.byteLength(json) / 1024).toFixed(1);
   log(`✓ 已写入 assets/shows_fallback.json：${rows.length} 场，${kb} KB`);
