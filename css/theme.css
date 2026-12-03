@@ -20823,3 +20823,52 @@ body.tool-mode .collection-custom-member-field {
 @media (max-width: 639.98px) {
   .photo-album-batch-select { width: 100%; }
 }
+
+/* ---------- 🚚 域名搬家提示 ---------- */
+.domain-move-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 1500;
+  width: min(760px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(145deg, rgba(255,255,255,.98), rgba(238,242,247,.98));
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255,255,255,.95);
+  backdrop-filter: blur(10px);
+  color: #334155;
+}
+.domain-move-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 11.5px; line-height: 1.5; }
+.domain-move-copy strong { font-size: 12.5px; color: #0f172a; }
+.domain-move-copy span { color: #64748b; }
+.domain-move-copy code { font-size: 10.5px; padding: 1px 5px; border-radius: 6px; background: #eef2f7; color: #475569; }
+.domain-move-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.domain-move-primary,
+.domain-move-link,
+.domain-move-later {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.domain-move-primary { background: linear-gradient(145deg, #0f172a, #334155); color: #f8fafc; border-color: #0f172a; }
+.domain-move-link { background: #f8fafc; color: #475569; }
+.domain-move-later { background: transparent; color: #94a3b8; border-color: transparent; }
+@media (max-width: 720px) {
+  .domain-move-banner { bottom: 76px; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .domain-move-actions { width: 100%; justify-content: flex-start; }
+}

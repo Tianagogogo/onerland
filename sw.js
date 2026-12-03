@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v520';
+const CACHE_NAME = 'onerland-pwa-v521';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -27,6 +27,7 @@ const STATIC_ASSETS = [
   './js/install-hint.js',
   './js/onboarding-ui.js',
   './js/tool-mode.js',
+  './js/site-domain.js',
   './js/almanac-ui.js',
   './js/oracle-ui.js',
   './js/woodfish-ui.js',
