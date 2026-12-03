@@ -21033,3 +21033,13 @@ body.tool-mode .collection-custom-member-field {
 .setlist-editor-save { padding: 6px 16px; border-radius: 999px; border: none; background: linear-gradient(135deg, #64748b, #475569); color: #f8fafc; font-size: 12px; cursor: pointer; }
 .setlist-editor-cancel { padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, .5); background: transparent; font-size: 12px; color: #64748b; cursor: pointer; }
 .setlist-editor-msg { font-size: 11px; color: #64748b; }
+
+/* 歌单库数据来源署名 */
+.setlist-credit {
+  margin: 2px 0 0;
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #94a3b8;
+  letter-spacing: 0.02em;
+}

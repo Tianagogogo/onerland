@@ -275,6 +275,7 @@
         <strong id="setlist-title">🎵 演出歌单库</strong>
         <button type="button" class="setlist-close" onclick="closeSetlistLibrary()" aria-label="关闭">✕</button>
       </div>
+      <p class="setlist-credit">歌单统计数据来源：樱杏子</p>
       <div class="setlist-tabs" id="setlist-tabs">
         <button type="button" data-setlist-tab="shows" class="setlist-tab is-active">📀 场次歌单</button>
         <button type="button" data-setlist-tab="heard" class="setlist-tab">🎤 我听过的歌</button>
