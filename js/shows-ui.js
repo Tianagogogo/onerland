@@ -2304,7 +2304,13 @@ function renderBuddyEntryCard(cloudId, b, canManage) {
   const myReq = state.myRequest;
 
   let actionHtml = '';
-  if (canManage) {
+  if (canManage && b.isClaimed === false) {
+    actionHtml = `
+      <div class="flex flex-col items-end gap-1 shrink-0">
+        <button type="button" onclick="claimBuddyOwnership('${cloudId}', '${b.id}', event)" class="tour-action-btn tour-action-btn--mini">认领</button>
+        <span class="text-[10px] text-slate-400">旧帖·认领后可管理</span>
+      </div>`;
+  } else if (canManage) {
     actionHtml = `
       <div class="flex flex-col gap-1 shrink-0">
         <button type="button" onclick="withdrawBuddyIntent('${cloudId}', '${b.id}', event)" class="tour-action-btn tour-action-btn--mini">撤销</button>
@@ -2659,6 +2665,21 @@ async function markBuddyFound(cloudId, entryId, event) {
   renderBuddyPanel(cloudId);
 }
 
+async function claimBuddyOwnership(cloudId, entryId, event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  const entry = getMergedBuddyEntries(cloudId).find(x => String(x.id) === String(entryId));
+  if (!entry) return;
+  let ok = false;
+  try {
+    ok = (await buddyRpc('claim_buddy_owner', { p_buddy_id: entryId, p_device_id: getDeviceId() })) === true;
+  } catch (e) { ok = false; }
+  if (!ok) return alert('认领失败：该帖子已被认领，或已超过 7 天认领期');
+  const hit = (window.buddyCloudCache[cloudId] || []).find(x => String(x.id) === String(entryId));
+  if (hit) hit.isClaimed = true;
+  renderBuddyPanel(cloudId);
+  showToast('已认领，可管理这条搭子');
+}
+
 function removeLocalBuddyIntent(cloudId, entryId, event) {
   return withdrawBuddyIntent(cloudId, entryId, event);
 }
@@ -2666,6 +2687,21 @@ function removeLocalBuddyIntent(cloudId, entryId, event) {
 // 搭子卡片配色与全站属性主题保持一致（CP 模式仅两位成员官方色）
 function getBuddyTheme() {
   return getFanPrefThemeColor();
+}
+
+async function claimBuddyOwnership(cloudId, entryId, event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  const entry = getMergedBuddyEntries(cloudId).find(x => String(x.id) === String(entryId));
+  if (!entry) return;
+  let ok = false;
+  try {
+    ok = (await buddyRpc('claim_buddy_owner', { p_buddy_id: entryId, p_device_id: getDeviceId() })) === true;
+  } catch (e) { ok = false; }
+  if (!ok) return alert('认领失败：该帖子已被认领，或已超过 7 天认领期');
+  const hit = (window.buddyCloudCache[cloudId] || []).find(x => String(x.id) === String(entryId));
+  if (hit) hit.isClaimed = true;
+  renderBuddyPanel(cloudId);
+  showToast('已认领，可管理这条搭子');
 }
 
 function removeLocalBuddyIntent(cloudId, entryId, event) {

@@ -3842,6 +3842,7 @@ function normalizeBuddyRow(row) {
     fandomType,
     memberTags,
     tags: toArray(row.need_tags),
+    isClaimed: row.is_claimed === true || row.is_claimed === 'true',
     note: row.public_note || row.note || '',
     contact: row.contact_info || '',
     theme: row.theme || '#64748b',
@@ -3855,14 +3856,15 @@ async function fetchBuddyIntents(eventId) {
   try {
     // 公共列表严格脱敏：绝不查询 contact_info
     // 优先读脱敏视图 concert_buddies_public，视图不存在时回退主表
-    const buildUrl = (table) => `${SUPABASE_URL}/rest/v1/${table}?event_id=eq.${encodeURIComponent(eventId)}`
+    const COLS = 'id,event_id,device_id,nickname,fandom_type,member_tags,need_tags,status,created_at';
+    const buildUrl = (table, cols) => `${SUPABASE_URL}/rest/v1/${table}?event_id=eq.${encodeURIComponent(eventId)}`
       + `&status=eq.${BUDDY_STATUS_OPEN}`
-      + `&select=id,event_id,device_id,nickname,fandom_type,member_tags,need_tags,status,created_at`
+      + `&select=${cols}`
       + `&order=event_id.desc,id.desc&limit=50`;
-    let res = await fetch(buildUrl('concert_buddies_public'), { headers: buddyHeaders(), cache: 'no-store' });
-    if (!res.ok) {
-      res = await fetch(buildUrl(BUDDY_TABLE), { headers: buddyHeaders(), cache: 'no-store' });
-    }
+    // 三级回退：视图+is_claimed → 主表+is_claimed → 主表（SQL 未执行时）
+    let res = await fetch(buildUrl('concert_buddies_public', `${COLS},is_claimed`), { headers: buddyHeaders(), cache: 'no-store' });
+    if (!res.ok) res = await fetch(buildUrl(BUDDY_TABLE, `${COLS},is_claimed`), { headers: buddyHeaders(), cache: 'no-store' });
+    if (!res.ok) res = await fetch(buildUrl(BUDDY_TABLE, COLS), { headers: buddyHeaders(), cache: 'no-store' });
     if (!res.ok) return null;
     const rows = await res.json();
     if (!Array.isArray(rows)) return null;
