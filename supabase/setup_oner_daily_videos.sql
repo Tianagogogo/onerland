@@ -56,7 +56,8 @@ begin
   end if;
 
   for r in select * from jsonb_array_elements(p_rows) loop
-    v_bvid := upper((regexp_match(coalesce(r->>'bvid', ''), 'BV[0-9A-Za-z]{10}', 'i'))[1]);
+    -- BV 号大小写敏感：保留原始大小写，仅比较时统一 upper()
+    v_bvid := (regexp_match(coalesce(r->>'bvid', ''), 'BV[0-9A-Za-z]{10}', 'i'))[1];
     if v_bvid is null then
       continue;
     end if;
@@ -68,7 +69,7 @@ begin
      where upper(coalesce(
              (regexp_match(btrim(coalesce(d.bvid, '')), 'BV[0-9A-Za-z]{10}', 'i'))[1],
              btrim(coalesce(d.bvid, ''))
-           )) = v_bvid
+           )) = upper(v_bvid)
      order by d.created_at desc nulls last, d.id desc
      limit 1;
 
@@ -78,7 +79,7 @@ begin
          and upper(coalesce(
                (regexp_match(btrim(coalesce(d.bvid, '')), 'BV[0-9A-Za-z]{10}', 'i'))[1],
                btrim(coalesce(d.bvid, ''))
-             )) = v_bvid;
+             )) = upper(v_bvid);
 
       update public.oner_daily_videos d
          set category = coalesce(nullif(r->>'category', ''), 'ONER小日常'),
