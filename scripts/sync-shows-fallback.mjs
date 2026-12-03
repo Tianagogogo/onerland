@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 /**
- * 演出数据静态兜底同步脚本
+ * 静态兜底快照同步脚本（演出 / 应援词 / 物料）
  *
- * 作用：把线上 Supabase 的演出数据（oner_public_shows）重新导出成
- *      assets/shows_fallback.json，用于「云端不可用时站点仍可浏览」的兜底。
+ * 作用：把线上 Supabase 的只读数据导出成仓库内的 JSON 快照，
+ *      用于「Supabase 限流或挂掉时站点仍可浏览」的降级兜底：
+ *        oner_public_shows  → assets/shows_fallback.json
+ *        fan_chants         → assets/chants_fallback.json
+ *        oner_daily_videos  → assets/daily_fallback.json
+ *      前端只在实时请求失败时才去取快照，正常访问不会多消耗流量。
  *
  * 用法：
  *   node scripts/sync-shows-fallback.mjs            # 导出 + 升版本 + 提交 + 推送
