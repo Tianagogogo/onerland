@@ -1872,4 +1872,8 @@ window.loadBrands = loadBrands;
 window.getBrands = getBrands;
 window.getBrand = getBrand;
 
-loadBrands();
+// 商务档案只在第一次打开弹窗时拉取，避免每次进站都白跑一趟云端（一次约 1~3 秒）
+function ensureBrandsLoadedForOpen() {
+  if (!brandLoadPromise && !brandLoadedRemote && !brandRemoteRows.length) loadBrands();
+}
+window.ensureBrandsLoadedForOpen = ensureBrandsLoadedForOpen;

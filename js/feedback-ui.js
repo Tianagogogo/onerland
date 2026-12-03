@@ -1425,15 +1425,20 @@ function dismissQuotaNotice() {
 }
 window.dismissQuotaNotice = dismissQuotaNotice;
 
+let quotaNoticeTimer = 0;
 function renderQuotaNotice() {
   const el = document.getElementById('quota-notice');
   if (!el) return;
+  if (quotaNoticeTimer) return;
   let seen = '';
   try { seen = localStorage.getItem(SITE_NOTICE_SEEN_KEY) || ''; } catch (e) { seen = ''; }
   if (seen === SITE_NOTICE.id) return;
-  const body = document.getElementById('quota-notice-body');
-  if (body) body.textContent = SITE_NOTICE.text;
-  el.classList.remove('hidden');
+  // 进站先让人看清内容，5 秒后再浮出公告，避免一打开就压住页面
+  quotaNoticeTimer = setTimeout(() => {
+    const body = document.getElementById('quota-notice-body');
+    if (body) body.textContent = SITE_NOTICE.text;
+    el.classList.remove('hidden');
+  }, 5000);
 }
 window.renderQuotaNotice = renderQuotaNotice;
 
