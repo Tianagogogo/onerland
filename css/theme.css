@@ -3814,6 +3814,47 @@ body.phd-open { overflow: hidden; }
   border-color: #1e293b;
   color: #fff;
 }
+.buddy-matched-fold {
+  margin-top: 2px;
+  padding: 8px 10px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: rgba(248, 250, 252, 0.92);
+}
+.buddy-matched-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+.buddy-matched-summary::-webkit-details-marker { display: none; }
+.buddy-matched-summary::after {
+  content: '展开';
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+.buddy-matched-fold[open] .buddy-matched-summary::after { content: '收起'; }
+.buddy-matched-count {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #1e293b;
+  color: #fff;
+  font-size: 10px;
+  line-height: 18px;
+  text-align: center;
+}
+.buddy-matched-hint {
+  font-size: 10px;
+  font-weight: 400;
+  color: #94a3b8;
+}
 
 /* ================= 🎟️ 抢票与座位对照表 ================= */
 .seat-table-wrap {

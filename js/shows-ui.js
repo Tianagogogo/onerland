@@ -2370,6 +2370,25 @@ function setBuddyTagFilter(cloudId, tag, event) {
   renderBuddyPanel(cloudId);
 }
 
+// 对当前访客而言是否已匹配：我发出的申请被同意，或我发布的卡已有同意的申请
+// 发布者若还有待处理申请，则继续留在主列表，方便先处理完再收起
+function isBuddyMatchedForViewer(b) {
+  const state = buddyStateFor(b.id);
+  if (state.myRequest && state.myRequest.status === 'accepted') return true;
+  if (isBuddyOwner(b)) {
+    const reqs = state.ownerRequests || [];
+    if (reqs.some(r => r.status === 'accepted')) {
+      return !reqs.some(r => r.status === 'pending');
+    }
+  }
+  return false;
+}
+
+function rememberBuddyMatchedFold(cloudId, open) {
+  window.buddyMatchedFoldOpen = window.buddyMatchedFoldOpen || {};
+  window.buddyMatchedFoldOpen[cloudId] = !!open;
+}
+
 function renderBuddyListHtml(cloudId) {
   const all = getMergedBuddyEntries(cloudId);
   const filter = getBuddyTagFilter(cloudId);
@@ -2377,7 +2396,27 @@ function renderBuddyListHtml(cloudId) {
   if (!entries.length) {
     return `<div class="p-4 rounded-xl bg-white border border-dashed border-slate-300 text-[11px] text-slate-400 text-center">${all.length ? '本场暂时还没有这类意向，换个筛选看看～' : '选中上方预设标签，即可一键生成你的同场搭子卡片。'}</div>`;
   }
-  return entries.map(b => renderBuddyEntryCard(cloudId, b, isBuddyOwner(b))).join('');
+  const activeEntries = entries.filter(b => !isBuddyMatchedForViewer(b));
+  const matchedEntries = entries.filter(b => isBuddyMatchedForViewer(b));
+  const cardHtml = list => list.map(b => renderBuddyEntryCard(cloudId, b, isBuddyOwner(b))).join('');
+
+  const activeHtml = activeEntries.length
+    ? cardHtml(activeEntries)
+    : `<div class="p-3 rounded-xl bg-white border border-dashed border-slate-300 text-[11px] text-slate-400 text-center">本场暂时没有进行中的搭子${matchedEntries.length ? '，已匹配的收在下方折叠区。' : '。'}</div>`;
+
+  if (!matchedEntries.length) return activeHtml;
+
+  const foldOpen = !!(window.buddyMatchedFoldOpen && window.buddyMatchedFoldOpen[cloudId]);
+  const foldHtml = `
+    <details class="buddy-matched-fold"${foldOpen ? ' open' : ''} ontoggle="rememberBuddyMatchedFold('${cloudId}', this.open)">
+      <summary class="buddy-matched-summary">
+        <span>🤝 已匹配的搭子</span>
+        <span class="buddy-matched-count">${matchedEntries.length}</span>
+        <span class="buddy-matched-hint">联系方式已互换 · 点开查看</span>
+      </summary>
+      <div class="space-y-1.5 pt-2">${cardHtml(matchedEntries)}</div>
+    </details>`;
+  return activeHtml + foldHtml;
 }
 
 function renderBuddyPanel(cloudId) {
