@@ -275,7 +275,6 @@
         <strong id="setlist-title">🎵 演出歌单库</strong>
         <button type="button" class="setlist-close" onclick="closeSetlistLibrary()" aria-label="关闭">✕</button>
       </div>
-      <p class="setlist-credit">歌单统计数据来源：樱杏子</p>
       <div class="setlist-tabs" id="setlist-tabs">
         <button type="button" data-setlist-tab="shows" class="setlist-tab is-active">📀 场次歌单</button>
         <button type="button" data-setlist-tab="heard" class="setlist-tab">🎤 我听过的歌</button>
@@ -310,6 +309,10 @@
     return box;
   }
 
+  function creditTag() {
+    return '<span class="setlist-credit">· 歌单统计数据来源：樱杏子</span>';
+  }
+
   function setTabs() {
     document.querySelectorAll('#setlist-tabs [data-setlist-tab]').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.setlistTab === activeTab);
@@ -330,7 +333,7 @@
         if (!query) return true;
         return `${s.date} ${s.title} ${s.city} ${s.songs.join(' ')}`.toLowerCase().includes(query);
       });
-      if (stat) stat.textContent = `共 ${dbCache.shows.length} 场演出有歌单记录，按日期从近到远排列；点任意一场看当天唱了什么。`;
+      if (stat) stat.innerHTML = `共 ${dbCache.shows.length} 场演出有歌单记录，按日期从近到远排列；点任意一场看当天唱了什么。${creditTag()}`;
       const editable = canEditSetlist();
       const pending = pendingShows();
       const pendingHtml = (editable && pending.length && !query) ? `
@@ -377,7 +380,7 @@
       let rows = dbCache.songs.slice();
       if (onlyUnheard) rows = rows.filter(s => !heardMap.get(s.title));
       if (query) rows = rows.filter(s => `${s.title} ${s.lastShow} ${s.tag}`.toLowerCase().includes(query));
-      if (stat) stat.textContent = `共 ${dbCache.songs.length} 首有演唱记录；你现场听过 ${heard.heardCount} 首。`;
+      if (stat) stat.innerHTML = `共 ${dbCache.songs.length} 首有演唱记录；你现场听过 ${heard.heardCount} 首。${creditTag()}`;
       body.innerHTML = rows.length ? rows.map(s => {
         const times = heardMap.get(s.title) || 0;
         return `<div class="setlist-song-row">
@@ -396,9 +399,9 @@
     if (onlyUnheard) rows = [];
     const unheard = dbCache.songs.filter(s => !heard.list.some(h => h.title === s.title));
     if (stat) {
-      stat.textContent = heard.shows.length
+      stat.innerHTML = (heard.shows.length
         ? `按本机足迹匹配到 ${heard.shows.length} 场歌单，覆盖 ${heard.heardCount}/${heard.totalSongs} 首歌。`
-        : '本机还没有可匹配的足迹：去「足迹」点亮看过的场次，这里就会自动算出你现场听过哪些歌。';
+        : '本机还没有可匹配的足迹：去「足迹」点亮看过的场次，这里就会自动算出你现场听过哪些歌。') + creditTag();
     }
     if (!rows.length && !onlyUnheard) {
       body.innerHTML = `<p class="setlist-empty">还没有匹配到现场记录。</p>`;
@@ -431,7 +434,7 @@
     const title = document.getElementById('setlist-title');
     if (!body || !show) return;
     if (title) title.textContent = `🎵 ${show.date} · ${show.title}`;
-    if (stat) stat.textContent = `${show.city ? show.city + ' · ' : ''}共 ${show.songs.length} 首${isMyShow(show) ? ' · 这场你在现场' : ''}`;
+    if (stat) stat.innerHTML = `${show.city ? show.city + ' · ' : ''}共 ${show.songs.length} 首${isMyShow(show) ? ' · 这场你在现场' : ''}${creditTag()}`;
     const heard = buildHeardStats();
     const timesMap = new Map(heard.list.map(h => [h.title, h.times]));
     body.innerHTML = `<button type="button" class="setlist-back" onclick="window.__setlistBack && window.__setlistBack()">‹ 返回列表</button>
