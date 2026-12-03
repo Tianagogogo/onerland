@@ -2,7 +2,8 @@
 // Tesseract.js 体积大（约 3MB+ wasm + 语言包），只有「票夹截图识别」「海报 OCR 识别」才需要。
 // 首屏不再同步引入，等到真正要用时再注入，让首页少下载几 MB。
 (() => {
-  const TESSERACT_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  // 自托管：引擎 / worker / wasm / 中英文语言包全部走同源静态资源，避免国内访问 jsDelivr 失败。
+  const TESSERACT_SRC = new URL('assets/ocr/tesseract.min.js', document.baseURI).href;
   const LOAD_TIMEOUT_MS = 25000;
   let pending = null;
 

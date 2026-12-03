@@ -496,6 +496,7 @@
     const src = String(text || '').replace(/\s+/g, ' ');
     const patterns = [
       /((?:内场|看台|VIP|vip|包厢|二层|三层|一层)[^\n，,。;；]{0,14}?(?:区|排|座|号)[^\n，,。;；]{0,10})/,
+      /(\d{1,3}\s*区(?:(?!\d{1,3}\s*区)[^\n，,。;；]){0,16}?\d{1,3}\s*排[^\n，,。;；]{0,8}?\d{1,3}\s*号?)/,
       /([A-Za-z]?\d{1,2}区\s*\d{1,3}排\s*\d{1,3}号?)/,
       /(\d{1,3}排\s*\d{1,3}号?)/,
       /((?:内场|看台|VIP|vip|包厢)[^\n]{0,10})/
@@ -516,15 +517,16 @@
     const src = String(text || '');
     const labeled = src.match(/(?:实付|实付款|应付|应付金额|支付金额|订单金额|订单总额|票价|票面价|票面|单价|总价|总计|合计)[^\d]{0,10}(\d{2,6}(?:\.\d{1,2})?)/);
     if (labeled && labeled[1]) return Number(labeled[1]) || 0;
-    const yen = src.match(/[¥￥]\s*(\d{2,6}(?:\.\d{1,2})?)/);
+    const yen = src.match(/[¥￥Y]\s*(\d{2,6}(?:\.\d{1,2})?)/);
     if (yen && yen[1]) return Number(yen[1]) || 0;
     return 0;
   }
 
   function detectShowFromText(text, options) {
     const src = String(text || '');
-    const iso = src.match(/(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
-    if (iso) {
+    // OCR 常把「2025.07.12」读成「2025.0712」，分隔符缺失也要能还原日期。
+    const iso = src.match(/(20\d{2})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]?\s*(\d{1,2})/);
+    if (iso && +iso[2] >= 1 && +iso[2] <= 12 && +iso[3] >= 1 && +iso[3] <= 31) {
       const isoDate = `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`;
       const exact = options.find(o => o.date === isoDate);
       if (exact) return exact;
@@ -615,6 +617,23 @@
 
   let sharedOcrWorker = null;
   let sharedOcrLang = '';
+  // 全部走同源静态资源：引擎、worker、wasm 核心、中英文语言包都不再依赖 jsDelivr。
+  const OCR_WORKER_OPTIONS = {
+    workerPath: new URL('assets/ocr/worker.min.js', document.baseURI).href,
+    corePath: new URL('assets/ocr/core', document.baseURI).href,
+    langPath: new URL('assets/ocr/lang', document.baseURI).href,
+    workerBlobURL: false
+  };
+  function ticketOcrErrorMessage(err) {
+    const msg = String(err && err.message ? err.message : err || '');
+    if (/traineddata|language|Network error while fetching/i.test(msg)) {
+      return 'OCR 语言包加载失败：请检查网络后重试，或先手动填写';
+    }
+    if (/worker|core|TesseractCore|importScripts|wasm/i.test(msg)) {
+      return 'OCR 引擎加载失败：请刷新页面后重试，或先手动填写';
+    }
+    return '识别失败：可手动填写，或换一张更清晰的截图';
+  }
   async function getOcrWorker(langs) {
     // 语言包必须跟着 langs 切换：旧实现复用 chi_sim 失败后的 worker，eng 兜底实际上从未生效。
     if (sharedOcrWorker && sharedOcrLang === langs) return sharedOcrWorker;
@@ -623,7 +642,7 @@
       sharedOcrWorker = null;
       sharedOcrLang = '';
     }
-    sharedOcrWorker = await Tesseract.createWorker(langs);
+    sharedOcrWorker = await Tesseract.createWorker(langs, undefined, OCR_WORKER_OPTIONS);
     sharedOcrLang = langs;
     return sharedOcrWorker;
   }
@@ -683,6 +702,7 @@
     async function recognizeVariant(image, langsList) {
       let best = '';
       let bestScore = -1;
+      let lastError = null;
       for (const langs of langsList) {
         try {
           const worker = await getOcrWorker(langs);
@@ -693,18 +713,36 @@
           // 已经读到日期 / 金额 / 票务关键词时不再跑英文兜底，避免无谓等待。
           if (bestScore >= 6) return best;
         } catch (e) {
+          lastError = e;
           try { if (sharedOcrWorker) { await sharedOcrWorker.terminate(); } } catch (err) { /* ignore */ }
           sharedOcrWorker = null;
           sharedOcrLang = '';
         }
       }
+      // 两个语言都没跑起来时把真实原因抛出去，交给上层区分「网络/语言包」与「确实没字」。
+      if (!best.trim() && lastError) throw lastError;
       return best;
     }
     // 先识别原图：大麦这类白底订单页原图往往最清楚；只有读不到有效信息时才做增强。
-    const originalText = await recognizeVariant(source, ['chi_sim+eng', 'eng']);
+    let originalText = '';
+    let originalError = null;
+    try {
+      originalText = await recognizeVariant(source, ['chi_sim+eng', 'eng']);
+    } catch (e) {
+      originalError = e;
+    }
     if (ticketOcrTextScore(originalText) >= 4) return originalText;
-    const prepared = await preprocessForOcr(source);
-    const preparedText = await recognizeVariant(prepared, ['chi_sim+eng', 'eng']);
+    let preparedText = '';
+    let preparedError = null;
+    try {
+      const prepared = await preprocessForOcr(source);
+      preparedText = await recognizeVariant(prepared, ['chi_sim+eng', 'eng']);
+    } catch (e) {
+      preparedError = e;
+    }
+    if (!originalText.trim() && !preparedText.trim() && (originalError || preparedError)) {
+      throw preparedError || originalError;
+    }
     return ticketOcrTextScore(preparedText) > ticketOcrTextScore(originalText) ? preparedText : originalText;
   }
 
@@ -715,13 +753,31 @@
     ocrRunning = true;
     const preview = document.getElementById('tk-image-preview');
     try {
-      if (typeof showToast === 'function') showToast('🔍 正在本机识别，首次需下载识别模型，约 10–30 秒…');
+      const debugBox = document.getElementById('tk-ocr-debug');
+      const rawPre = document.getElementById('tk-ocr-raw');
+      const rawCount = document.getElementById('tk-ocr-raw-count');
+      if (debugBox && rawPre) {
+        debugBox.classList.add('hidden');
+        debugBox.open = false;
+        rawPre.textContent = '';
+        if (rawCount) rawCount.textContent = '';
+      }
+      if (typeof showToast === 'function') showToast('🔍 正在本机识别，首次需加载识别模型，约 10–30 秒…');
       // ① 前端 OCR（复用站内 Tesseract，中文 + 英文），仅用于自动填表，不覆盖自定义封面图
       let text = '';
-      try { text = await runTicketWalletOcr(file); } catch (e) { text = ''; }
+      let ocrError = null;
+      try { text = await runTicketWalletOcr(file); } catch (e) { ocrError = e; }
       if (!text.trim()) {
-        if (typeof showToast === 'function') showToast('未识别到文字：可只截订单信息区域，或换一张更清晰的截图');
+        if (typeof showToast === 'function') showToast(ocrError
+          ? ticketOcrErrorMessage(ocrError)
+          : '未识别到文字：可只截订单信息区域，或换一张更清晰的截图');
         return;
+      }
+      // 保留原始识别结果，方便判断是「没读出来」还是「字段规则没匹配上」。
+      if (debugBox && rawPre) {
+        rawPre.textContent = text.trim();
+        if (rawCount) rawCount.textContent = `（${text.trim().length} 字）`;
+        debugBox.classList.remove('hidden');
       }
       // ③ 规则解析回填到唯一主表单（识别后仍可手动修改）
       const options = showOptions();
