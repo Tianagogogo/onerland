@@ -3888,7 +3888,7 @@ async function publishBuddyIntent(eventId, entry) {
     status: BUDDY_STATUS_OPEN
   };
   try {
-    let res = await fetch(`${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}`, {
+    let res = await fetch(`${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}?select=id,created_at`, {
       method: 'POST',
       headers: buddyHeaders(),
       body: JSON.stringify(payload)
@@ -3897,7 +3897,7 @@ async function publishBuddyIntent(eventId, entry) {
     if (!res.ok && res.status === 400) {
       const fallback = { ...payload };
       delete fallback.public_note;
-      res = await fetch(`${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}`, {
+      res = await fetch(`${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}?select=id,created_at`, {
         method: 'POST',
         headers: buddyHeaders(),
         body: JSON.stringify(fallback)
@@ -3924,7 +3924,7 @@ async function markBuddyIntentFound(eventId, entryId, deviceId, nextStatus) {
       + `&device_id=eq.${encodeURIComponent(getDeviceId())}`;
     const res = await fetch(url, {
       method: 'PATCH',
-      headers: buddyHeaders(),
+      headers: buddyHeaders({ 'Prefer': 'return=minimal' }),
       body: JSON.stringify({ status: nextStatus || BUDDY_STATUS_FOUND })
     });
     return { ok: res.ok, reason: res.ok ? '' : `HTTP ${res.status}` };
@@ -4092,7 +4092,7 @@ async function postBuddyRequestPayload(payload) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${BUDDY_REQUESTS_TABLE}`, {
       method: 'POST',
-      headers: buddyHeaders(),
+      headers: buddyHeaders({ 'Prefer': 'return=minimal' }),
       body: JSON.stringify(body)
     });
     if (res.ok) {
