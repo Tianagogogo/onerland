@@ -345,7 +345,7 @@ body {
   font-size: 10px;
   white-space: nowrap;
 }
-.sale-round-footer { padding: 1px 4px 0; font-size: 10.5px; color: #475569; }
+.sale-round-footer { padding: 1px 4px 0; font-size: 10.5px; color: #475569; text-align: center; }
 .adm-sale-round-grid { display: flex; flex-direction: column; gap: 5px; }
 .adm-sale-round-row {
   display: flex;
@@ -21195,6 +21195,12 @@ body.tool-mode .collection-custom-member-field {
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     justify-content: center !important;
+    grid-column: auto !important;
+  }
+
+  /* 奇数个按钮时最后一项不再通栏，避免「找搭子」被拉成一整行 */
+  #home-upcoming-timeline .timeline-card .tl-quick-btn:last-child:nth-child(odd),
+  .show-card .tour-actions-row .tour-action-btn:last-child:nth-child(odd) {
     grid-column: auto !important;
   }
 }
