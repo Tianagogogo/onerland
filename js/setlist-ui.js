@@ -69,24 +69,49 @@
     return { shows, songs };
   }
 
+  /** 晚会 / 直播类：录制日期与库里登记日期常差半个月以上，按名字手工挂到对应歌单 */
+  const SETLIST_ALIASES = [
+    { dbDate: '2026-01-27', dbTitle: '山东卫视春节联欢晚会', slDate: '2026-01-21', slTitle: '山东卫视马年春晚' },
+    { dbDate: '2024-02-08', dbTitle: '川渝春节联欢晚会', slDate: '2026-02-08', slTitle: '川渝春晚' },
+    { dbDate: '2024-02-08', dbTitle: '川渝又一年 幸福更向前', slDate: '2026-02-08', slTitle: '川渝春晚' }
+  ];
+
+  function findByAlias(meta, date) {
+    const t = normTitle(meta.title);
+    const alias = SETLIST_ALIASES.find(a => a.dbDate === date
+      && (normTitle(a.dbTitle) === t || t.includes(normTitle(a.dbTitle)) || normTitle(a.dbTitle).includes(t)));
+    if (!alias) return null;
+    return dbCache.shows.find(s => s.date === alias.slDate
+      && (normTitle(s.title) === normTitle(alias.slTitle)
+        || normTitle(s.title).includes(normTitle(alias.slTitle))
+        || normTitle(alias.slTitle).includes(normTitle(s.title)))) || null;
+  }
+
   /** 场次 → 歌单：先按日期收口，再按演出名、城市贴合 */
   function findSetlistShow(meta) {
     if (!dbCache || !meta) return null;
     const date = String(meta.date || '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    const aliased = findByAlias(meta, date);
+    if (aliased) return aliased;
     let cands = dbCache.shows.filter(s => s.date === date);
     if (!cands.length) {
-      // 演出库与汇总表偶有 1 天误差：仅在演出名或城市对得上时借邻近一天的歌单
       const t0 = normTitle(meta.title);
       const c0 = normTitle(meta.city);
+      // ① 差 1 天：演出名或城市对得上才借
       const near = dbCache.shows.filter(s => Math.abs(dayDiff(s.date, date)) === 1);
       const pick = near.find(s => {
         const st = normTitle(s.title);
         return (t0 && st && (st === t0 || st.includes(t0) || t0.includes(st)))
           || (c0 && normTitle(s.city) === c0);
       });
-      if (!pick) return null;
-      return pick.songs && pick.songs.length ? pick : null;
+      if (pick) return pick;
+      // ② 同名场次（晚会录制 / 播出差几周）：45 天内且名字互相包含
+      const week = dbCache.shows.filter(s => t0 && Math.abs(dayDiff(s.date, date)) <= 45);
+      return week.find(s => {
+        const st = normTitle(s.title);
+        return st && t0.length >= 3 && st.length >= 3 && (st.includes(t0) || t0.includes(st));
+      }) || null;
     }
     if (cands.length === 1) return cands[0];
     const t = normTitle(meta.title);
