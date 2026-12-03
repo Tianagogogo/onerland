@@ -64,8 +64,22 @@
 
   // 同一会话内同一事件 10 秒只报一次，减少无效请求
   const lastSent = new Map();
+  // 本机/局域网预览、以及管理员自己解锁后的浏览，一律不计入统计
+  function shouldSkipTrack() {
+    try {
+      if (location.protocol === 'file:') return true;
+      const host = String(location.hostname || '').toLowerCase();
+      if (!host || host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '[::1]') return true;
+      if (host.endsWith('.local') || host.endsWith('.test') || host.endsWith('.localhost')) return true;
+      if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return true;
+      if (adminGate()) return true;
+    } catch (e) { /* 判断失败就按正常统计处理 */ }
+    return false;
+  }
+
   function track(event, path) {
     try {
+      if (shouldSkipTrack()) return;
       const p = String(path || currentTab()).slice(0, 64);
       const e = String(event || 'page_view').slice(0, 48);
       const key = p + '|' + e;
