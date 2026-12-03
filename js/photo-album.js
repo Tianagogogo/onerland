@@ -683,12 +683,19 @@
   function albumRangeEndOf(showKey, dateStr) {
     const key = String(showKey || '');
     const date = String(dateStr || '').slice(0, 10);
+    if (!key && !date) return '';
     try {
-      const hit = (listShowOptions() || []).find(o =>
-        (key && (String(o.id) === key || String(o.albumKey) === key))
-        || (date && String(o.date || '').slice(0, 10) === date && key && String(o.albumKey || '') === key)
-      );
-      if (hit && hit.endDate && hit.endDate > date) return String(hit.endDate).slice(0, 10);
+      const accept = albumAcceptKeysOf(key || date);
+      const hit = (listShowOptions() || []).find(o => {
+        const aliases = [String(o.id), String(o.albumKey), `${o.venue || ''}::${o.title || ''}`];
+        if (aliases.some(a => a && accept.has(a))) return true;
+        // 兜底：同一天 + 标题一致也算同一场（足迹卡片只有日期时）
+        return date && String(o.date || '').slice(0, 10) === date && Boolean(o.endDate);
+      });
+      if (hit && hit.endDate) {
+        const end = String(hit.endDate).slice(0, 10);
+        if (!date || end > date) return end;
+      }
     } catch (e) { /* ignore */ }
     return '';
   }
