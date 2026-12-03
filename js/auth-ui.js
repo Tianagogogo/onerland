@@ -191,6 +191,9 @@ function syncContextAdminButtons() {
     btn.classList.toggle('is-unlocked', unlocked);
     btn.setAttribute('aria-label', `${unlocked ? '打开' : '验证管理员口令后打开'}${btn.textContent.trim()}`);
   });
+  // 顶栏统一管理台入口：页面里的快捷按钮靠 CSS 隐藏，顶栏按钮被 header 的 flex 规则覆盖，这里显式控制
+  const headerEntry = document.getElementById('admin-console-entry');
+  if (headerEntry) headerEntry.style.display = unlocked ? '' : 'none';
 }
 
 function setGuestNicknameHint(message, tone) {
