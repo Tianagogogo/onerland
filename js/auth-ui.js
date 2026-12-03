@@ -398,6 +398,7 @@ function handleAuthSuccess(data, email, successText) {
   const passwordInput = document.getElementById('auth-password-input');
   if (passwordInput) passwordInput.value = '';
   syncAuthState();
+  syncNicknameWithAccount({ toast: true });
   const modal = document.getElementById('user-auth-modal');
   if (modal) modal.classList.add('hidden');
   showToast(successText);
@@ -641,6 +642,39 @@ function openHiddenAdminDrawer(targetTab, contextOptions) {
   openAdminConsole(targetTab, contextOptions);
 }
 
+// 登录后同步昵称：本机昵称先挂到账号，账号已有昵称则回填到本机
+let nicknameAccountSyncing = false;
+async function syncNicknameWithAccount(options) {
+  const opts = options || {};
+  if (nicknameAccountSyncing) return;
+  if (typeof getStoredSession !== 'function' || !getStoredSession()) return;
+  if (typeof getAccountKey !== 'function' || !getAccountKey()) return;
+  if (typeof bindVisitorNicknameAccount !== 'function' || typeof fetchVisitorNickname !== 'function') return;
+  nicknameAccountSyncing = true;
+  try {
+    const local = typeof getGuestNickname === 'function' ? String(getGuestNickname() || '').trim() : '';
+    if (local) {
+      try { await bindVisitorNicknameAccount(getVisitorHash()); } catch (e) { /* 绑定失败不阻塞 */ }
+    }
+    const remote = await fetchVisitorNickname(getVisitorHash());
+    const cloudName = String((remote && remote.nickname) || '').trim();
+    if (!cloudName) return;
+    // 账号为准：本机先绑定账号，再回填账号最新昵称，保证多设备最终一致
+    if (cloudName && cloudName !== local) {
+      saveGuestNickname(cloudName);
+      syncAuthState();
+      const input = document.getElementById('guest-nickname-input');
+      if (input && document.activeElement !== input) input.value = cloudName;
+      if (opts.toast && typeof showToast === 'function') showToast(`☁️ 已同步账号昵称：${cloudName}`);
+    }
+  } catch (e) {
+    /* 同步失败静默，不影响登录与前台功能 */
+  } finally {
+    nicknameAccountSyncing = false;
+  }
+}
+window.syncNicknameWithAccount = syncNicknameWithAccount;
+
 // 启动时恢复登录态
 document.addEventListener('DOMContentLoaded', () => {
   syncAuthState();
@@ -750,7 +784,10 @@ window.signOutAccount = signOutAccount;
 
 // 启动时先续期再渲染，避免「一小时后打开页面显示未登录」
 document.addEventListener('DOMContentLoaded', () => {
-  refreshSessionIfNeeded().finally(() => syncAuthState());
+  refreshSessionIfNeeded().finally(() => {
+    syncAuthState();
+    syncNicknameWithAccount({ toast: false });
+  });
 });
 // 页面回到前台时补一次续期（手机切后台很久再切回来）
 document.addEventListener('visibilitychange', () => {

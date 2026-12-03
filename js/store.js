@@ -3678,6 +3678,18 @@ function getVisitorHash() {
   }
 }
 
+// 登录账号标识：用于把昵称绑定到账号，实现手机 / 电脑共用同一个昵称
+function getAccountKey() {
+  try {
+    const session = typeof getStoredSession === 'function' ? getStoredSession() : null;
+    const user = session && session.user;
+    if (!user) return '';
+    if (user.id) return `id:${user.id}`;
+    if (user.email) return `email:${String(user.email).trim().toLowerCase()}`;
+  } catch (e) { /* ignore */ }
+  return '';
+}
+
 // 前端本地预校验：长度 + 官方/艺人保留词 + 敏感词归一化拦截
 function validateVisitorNicknameLocal(rawName) {
   const name = String(rawName || '').trim();
@@ -3700,21 +3712,64 @@ function validateVisitorNicknameLocal(rawName) {
 }
 
 async function claimVisitorNickname(name, visitorHash) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/claim_visitor_nickname`, {
+  const payload = {
+    p_nickname: String(name || '').trim(),
+    p_visitor_hash: String(visitorHash || getVisitorHash()).trim(),
+    p_account_key: getAccountKey()
+  };
+  const post = body => fetch(`${SUPABASE_URL}/rest/v1/rpc/claim_visitor_nickname`, {
     method: 'POST',
     headers: SB_HEADERS,
-    body: JSON.stringify({
-      p_nickname: String(name || '').trim(),
-      p_visitor_hash: String(visitorHash || getVisitorHash()).trim()
-    })
+    body: JSON.stringify(body)
   });
+  let res = await post(payload);
   let data = null;
   try { data = await res.json(); } catch (e) { data = null; }
+  // 数据库还没执行账号绑定迁移时，退回旧的两参数签名，保证昵称仍能保存
+  if (!res.ok && (res.status === 404 || (data && /p_account_key|schema cache|function/i.test(String(data.message || data.hint || ''))))) {
+    res = await post({ p_nickname: payload.p_nickname, p_visitor_hash: payload.p_visitor_hash });
+    try { data = await res.json(); } catch (e) { data = null; }
+  }
   if (!res.ok) {
     const message = (data && (data.message || data.hint || data.msg)) || '昵称云端校验失败，请稍后重试';
     throw new Error(message);
   }
   return data || { ok: false, message: '昵称云端校验失败，请稍后重试' };
+}
+
+// 登录后把本机已占用的昵称挂到账号上
+async function bindVisitorNicknameAccount(visitorHash) {
+  const accountKey = getAccountKey();
+  if (!accountKey) return { ok: false };
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/bind_visitor_nickname_account`, {
+    method: 'POST',
+    headers: SB_HEADERS,
+    body: JSON.stringify({
+      p_visitor_hash: String(visitorHash || getVisitorHash()).trim(),
+      p_account_key: accountKey
+    })
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok) return { ok: false };
+  return data || { ok: false };
+}
+
+// 读取账号昵称（换设备登录后自动恢复）
+async function fetchVisitorNickname(visitorHash) {
+  const accountKey = getAccountKey();
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/fetch_visitor_nickname`, {
+    method: 'POST',
+    headers: SB_HEADERS,
+    body: JSON.stringify({
+      p_visitor_hash: String(visitorHash || getVisitorHash()).trim(),
+      p_account_key: accountKey
+    })
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok) return { ok: false, nickname: '' };
+  return data || { ok: false, nickname: '' };
 }
 
 // 全站媒体 / 参考链接归一化：B 站分享短文、独立 BV、裸域名统一清洗
