@@ -2,7 +2,8 @@ name: Auto Extract Tour Schedule
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    # 每小时一次：10 分钟频率会让每月 Pages 构建次数接近免费上限
+    - cron: '0 * * * *'
   workflow_dispatch:
 
 permissions:
