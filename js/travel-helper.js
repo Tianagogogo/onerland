@@ -410,9 +410,10 @@ function checkinMemberList(members) {
 function checkinFilteredSpots(spots) {
   const filter = String(checkinState.memberFilter || 'ONER全员');
   const list = Array.isArray(spots) ? spots : [];
-  if (filter === 'ONER全员') return list;
   return list.filter(sp => {
-    const people = checkinMemberList(sp && sp.members).filter(m => m !== 'ONER全员');
+    const raw = checkinMemberList(sp && sp.members);
+    // 与卡片展示保持一致：带「ONER全员」就视为团体标签，不再叠加个人
+    const people = raw.includes('ONER全员') ? ['ONER全员'] : (raw.length ? raw : ['ONER全员']);
     return people.length === 1 && people[0] === filter;
   });
 }
@@ -1180,7 +1181,7 @@ function renderCheckinSection() {
   const spots = checkinState.spots;
   const visibleSpots = checkinFilteredSpots(spots);
   const memberFilter = String(checkinState.memberFilter || 'ONER全员');
-  const filterLabel = memberFilter === 'ONER全员' ? '' : ` · 仅 ${memberFilter}`;
+  const filterLabel = ` · 仅 ${memberFilter}`;
   const pending = isAdmin ? checkinState.pending : [];
   const memberChips = CHECKIN_MEMBERS.map(m =>
     `<button type="button" class="checkin-chip ${checkinState.memberFilter === m ? 'is-active' : ''}" onclick="setCheckinMemberFilter('${travelEsc(m)}')">${travelEsc(m)}</button>`
@@ -1199,7 +1200,7 @@ function renderCheckinSection() {
       ? `<div class="checkin-empty">⏳ 正在加载同款打卡点…</div>`
       : visibleSpots.length
         ? `<div class="checkin-list">${checkinRowsHtml(visibleSpots, isAdmin ? 'approved' : '', city)}</div>`
-        : `<div class="checkin-empty">${checkinState.failed ? '暂时无法加载打卡点，稍后再看看～' : (spots.length && memberFilter !== 'ONER全员' ? `没有${travelEsc(memberFilter)}的单人打卡，切换「ONER全员」看全部` : '还没有同款打卡点，欢迎下方投稿~')}</div>`}
+        : `<div class="checkin-empty">${checkinState.failed ? '暂时无法加载打卡点，稍后再看看～' : (spots.length ? `没有「${travelEsc(memberFilter)}」标签的打卡，切换其他成员标签看看` : '还没有同款打卡点，欢迎下方投稿~')}</div>`}
 
     <button type="button" class="checkin-toggle-form" onclick="toggleCheckinForm()">
       ${checkinState.formOpen ? '✕ 收起表单' : (isAdmin ? '➕ 录入同款打卡点（免审直发）' : '➕ 投稿同款打卡点（需审核）')}
