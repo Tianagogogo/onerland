@@ -121,6 +121,16 @@ function syncAuthState() {
       : '免注册即可浏览与发布搭子。昵称会做全站唯一性与敏感词校验，用于搭子卡片署名。';
   }
 
+  // 账号登录区：已登录显示邮箱与退出，未登录显示输入框
+  const loggedOutBox = document.getElementById('auth-logged-out');
+  const loggedInBox = document.getElementById('auth-logged-in');
+  const accountEmailEl = document.getElementById('auth-account-email');
+  const accountBadge = document.getElementById('auth-account-badge');
+  if (loggedOutBox) loggedOutBox.classList.toggle('hidden', Boolean(email));
+  if (loggedInBox) loggedInBox.classList.toggle('hidden', !email);
+  if (accountEmailEl) accountEmailEl.textContent = email || '';
+  if (accountBadge) accountBadge.classList.toggle('hidden', !email);
+
   // 管理员的批量瘦身工具：仅在管理弹窗内部、解锁后可见
   const posterShrinkBtn = document.getElementById('adm-poster-shrink-btn');
   const canUseAdminTools = Boolean(AppState.isAdminPasswordVerified || AppState.isAdmin);
@@ -466,6 +476,14 @@ async function signUpThenAutoLogin(email, password) {
   const existing = Boolean(data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0);
   const loginResult = await postPasswordLogin(email, password);
   if (loginResult.ok) return { ok: true, stage: 'login', data: loginResult.data };
+  // 开启了「Confirm email」时：注册已入库但还不能登录，提示去邮箱点确认链接
+  if (/not\s*confirmed/i.test(String(loginResult.detail || ''))) {
+    return {
+      ok: false,
+      stage: 'verify',
+      message: `注册成功，确认邮件已发送到 ${email}，点开邮件里的链接后再回来登录（没收到先看垃圾箱）。`
+    };
+  }
   return {
     ok: false,
     stage: 'login',
@@ -489,6 +507,11 @@ async function signUpWithPassword() {
     }
     if (result.stage === 'signup') {
       alert(`注册失败：${result.message}`);
+      return;
+    }
+    if (result.stage === 'verify') {
+      setAccountHint(result.message);
+      alert(result.message);
       return;
     }
     alert(result.message);
@@ -618,4 +641,115 @@ function openHiddenAdminDrawer(targetTab, contextOptions) {
 // 启动时恢复登录态
 document.addEventListener('DOMContentLoaded', () => {
   syncAuthState();
+});
+
+// ================= 账号登录增强：会话续期 / 找回密码 / 退出登录 =================
+// 说明：access_token 默认 1 小时过期，没有续期的话用户每小时都要重新登录。
+// 这里用 refresh_token 静默续期，登录一次即可长期保持。
+function getRawStoredSession() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+async function refreshSessionIfNeeded(force) {
+  const session = getRawStoredSession();
+  if (!session || !session.refresh_token) return null;
+  const expiresAt = Number(session.expires_at || 0);
+  const expiringSoon = !expiresAt || Date.now() > (expiresAt - 120) * 1000;
+  if (!force && !expiringSoon) return getStoredSession();
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    });
+    if (!res.ok) {
+      // refresh_token 失效（过期/被吊销）：清理本地会话，回到未登录
+      saveSession(null);
+      syncAuthState();
+      return null;
+    }
+    const data = await res.json();
+    if (!data || !data.access_token) {
+      saveSession(null);
+      syncAuthState();
+      return null;
+    }
+    saveSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token || session.refresh_token,
+      expires_at: data.expires_at || (Math.floor(Date.now() / 1000) + (data.expires_in || 3600)),
+      user: data.user || session.user
+    });
+    syncAuthState();
+    return getStoredSession();
+  } catch (e) {
+    return getStoredSession();
+  }
+}
+window.refreshSessionIfNeeded = refreshSessionIfNeeded;
+
+function setAccountHint(message, tone) {
+  const el = document.getElementById('auth-account-hint');
+  if (!el) return;
+  el.textContent = message || '';
+  el.className = tone === 'error'
+    ? 'text-[11px] text-rose-500 leading-relaxed text-right'
+    : 'text-[11px] text-slate-400 leading-relaxed text-right';
+}
+
+async function sendPasswordResetEmail() {
+  const emailInput = document.getElementById('auth-email-input');
+  const email = (emailInput ? emailInput.value : '').trim().toLowerCase();
+  if (!email) { setAccountHint('先填邮箱再点忘记密码', 'error'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setAccountHint('邮箱格式不正确', 'error'); return; }
+  setAccountHint('发送中…');
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try { const err = await res.json(); detail = err.msg || err.error_description || err.message || detail; } catch (e) { /* ignore */ }
+      throw new Error(translateAuthError(detail, res.status));
+    }
+    setAccountHint('重置邮件已发送，请查收（含垃圾箱），点链接重设密码后回来登录');
+  } catch (e) {
+    setAccountHint(e.message || '发送失败，请稍后再试', 'error');
+  }
+}
+window.sendPasswordResetEmail = sendPasswordResetEmail;
+
+async function signOutAccount() {
+  const session = getRawStoredSession();
+  saveSession(null);
+  clearAdminToken();
+  syncAuthState();
+  setAccountHint('已退出登录，本机数据不受影响');
+  if (!session || !session.access_token) return;
+  try {
+    // 让服务端吊销该会话，避免 token 泄漏后仍可用
+    await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json'
+      }
+    });
+  } catch (e) { /* 网络异常时本地已退出，忽略 */ }
+}
+window.signOutAccount = signOutAccount;
+
+// 启动时先续期再渲染，避免「一小时后打开页面显示未登录」
+document.addEventListener('DOMContentLoaded', () => {
+  refreshSessionIfNeeded().finally(() => syncAuthState());
+});
+// 页面回到前台时补一次续期（手机切后台很久再切回来）
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshSessionIfNeeded();
 });
