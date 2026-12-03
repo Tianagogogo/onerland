@@ -17,13 +17,15 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = public, extensions
-as $$
+as $feedback_reply$
 declare
   v_reply text := btrim(coalesce(p_reply, ''));
   v_id text;
   v_status text;
 begin
-  perform public._feedback_admin_ok(p_admin_key);
+  if public._feedback_admin_ok(p_admin_key) is not true then
+    raise exception 'Unauthorized: invalid admin password' using errcode = '28000';
+  end if;
 
   if btrim(coalesce(p_id, '')) = '' then
     raise exception 'missing feedback id' using errcode = '22023';
@@ -47,7 +49,7 @@ begin
 
   return jsonb_build_object('ok', true, 'id', v_id, 'status', v_status);
 end;
-$$;
+$feedback_reply$;
 
 revoke all on function public.admin_reply_feedback(text, text, text) from public, anon, authenticated;
 grant execute on function public.admin_reply_feedback(text, text, text) to anon, authenticated;
