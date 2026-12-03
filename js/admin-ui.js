@@ -637,7 +637,7 @@ function startEditShow(kind, cloudId, fallback) {
   const editDateStart = editKind === 'archive' ? item.showDate : item.show_date;
   const editDateBase = adminShowDateFieldText(editDateStart, item.endDate || item.end_date || '');
   const editShowTime = adminShowClockText(
-    item.showTime || item.show_time || item.slot || item.time_slot || ''
+    item.slot || item.time_slot || item.showTime || item.show_time || ''
   );
   // 开场时间不是独立输入框：回填时拼在日期后面（2026-12-05 17:00），修改其它字段时不用再填一遍
   document.getElementById('adm-date').value = [editDateBase, editShowTime].filter(Boolean).join(' ');
@@ -1034,7 +1034,7 @@ async function submitAdminQuickPostInner() {
   const typedShowTimeRaw = String(dateFields.time || (String(dateOrTime).match(/(\d{1,2}:\d{2})/) || [])[1] || '').trim();
   // 近期演出的时间常存在 slot、归档场次存在 showTime：两者都要能回落，避免编辑别的字段时把时间抹掉。
   const prevShowClock = adminShowClockText(
-    prevItem && (prevItem.showTime || prevItem.show_time || prevItem.slot || prevItem.time_slot || '')
+    prevItem && (prevItem.slot || prevItem.time_slot || prevItem.showTime || prevItem.show_time || '')
   );
   const typedShowTime = typedShowTimeRaw || prevShowClock;
   const finalShowTime = /^\d{1,2}:\d{2}$/.test(typedShowTime)
