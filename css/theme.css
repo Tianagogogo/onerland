@@ -5001,28 +5001,28 @@ input.seat-select { background-image: none; }
   border: 1px solid #e2e8f0;
 }
 .checkin-row.is-pending { border-color: #fcd34d; background: #fffbeb; }
-.checkin-row.is-approved { display: block; padding: 10px 11px; }
+.checkin-row.is-approved { display: block; padding: 7px 9px; }
 .checkin-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .checkin-card-head .checkin-name { flex: 1 1 auto; min-width: 0; }
-.checkin-row.is-approved .checkin-name { font-size: 12.5px; }
+.checkin-row.is-approved .checkin-name { font-size: 12px; line-height: 1.3; }
 .checkin-head-delete { flex-shrink: 0; min-height: 25px; padding: 2px 8px; font-size: 10px; }
-.checkin-head-acts { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.checkin-head-acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 3px; flex-shrink: 0; max-width: 68%; }
 .checkin-head-proof { min-height: 25px; padding: 2px 8px; font-size: 10px; white-space: nowrap; }
 .checkin-main { min-width: 0; flex: 1 1 auto; }
 .checkin-name { font-size: 11.5px; font-weight: 700; color: #0f172a; word-break: break-word; }
-.checkin-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+.checkin-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .checkin-tag {
-  font-size: 11px;
-  line-height: 1.25;
+  font-size: 10px;
+  line-height: 1.2;
   color: #475569;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
-  padding: 2px 8px;
+  padding: 1px 6px;
   white-space: nowrap;
 }
 .checkin-tag.is-member { background: #fff1f2; border-color: #fecdd3; color: #9f1239; font-weight: 600; }
-.checkin-note { font-size: 10.5px; color: #64748b; margin-top: 4px; word-break: break-word; }
+.checkin-note { font-size: 10px; color: #64748b; margin-top: 2px; line-height: 1.35; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .checkin-card-actions {
   display: flex;
   align-items: center;
@@ -5438,7 +5438,7 @@ body.feature-modal-open { overflow: hidden; }
   border: 1px solid rgba(148, 163, 184, 0.5);
   background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
   color: #334155;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
@@ -5961,7 +5961,7 @@ body.feature-modal-open { overflow: hidden; }
   border: 1px solid rgba(148, 163, 184, 0.55);
   background: linear-gradient(180deg, #ffffff 0%, #f4f7fa 45%, #e8eef5 100%);
   color: #1e293b;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -6354,7 +6354,7 @@ body.feature-modal-open { overflow: hidden; }
   border: 1px solid rgba(148, 163, 184, 0.5);
   background: rgba(255, 255, 255, 0.78);
   color: #334155;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -8099,8 +8099,8 @@ body.feature-modal-open { overflow: hidden; }
   margin-right: 2px;
 }
 .chant-batch-btn {
-  height: 27px;
-  padding: 0 9px;
+  height: 22px;
+  padding: 0 7px;
   border-radius: 999px;
   border: 1px solid #cbd5e1;
   background: linear-gradient(180deg, #ffffff, #eef3f8);
@@ -10000,8 +10000,8 @@ body.feature-modal-open { overflow: hidden; }
 
 /* ================= 🍽️ 同款口味投票：预设 + 审核心自定义 ================= */
 .checkin-flavor-block {
-  margin-top: 9px;
-  padding-top: 9px;
+  margin-top: 5px;
+  padding-top: 5px;
   border-top: 1px dashed #dbe3ec;
 }
 .checkin-flavor-title {
@@ -10009,9 +10009,9 @@ body.feature-modal-open { overflow: hidden; }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 3px;
   color: #475569;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   line-height: 1.4;
 }
@@ -10051,15 +10051,15 @@ body.feature-modal-open { overflow: hidden; }
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 27px;
-  padding: 0 9px;
+  height: 22px;
+  padding: 0 7px;
   overflow: hidden;
   border: 1px solid #dbe3ec;
   border-radius: 999px;
   background: linear-gradient(145deg, #ffffff, #eef3f8);
   color: #475569;
   font-family: inherit;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -20202,21 +20202,19 @@ body.tool-mode .collection-custom-member-field {
 }
 
 /* 查看出处：桌面留在操作行；手机收进标题行（地点名右侧），两处只出现一个 */
-.checkin-proof-action { display: inline-flex; }
-.checkin-head-proof { display: none !important; }
+.checkin-proof-action { display: none !important; }
+.checkin-head-proof { display: inline-flex !important; }
 .checkin-head-proof,
 .checkin-head-edit,
 .checkin-head-delete {
-  min-height: 25px;
-  padding: 3px 9px;
-  font-size: 10.5px;
+  min-height: 22px;
+  padding: 1px 6px;
+  font-size: 9.5px;
   white-space: nowrap;
 }
-.checkin-head-acts { gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.checkin-head-acts { gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 768px) {
-  .checkin-head-proof { display: inline-flex !important; }
-  .checkin-proof-action { display: none !important; }
-  .checkin-head-acts { max-width: 62%; }
+  .checkin-head-acts { max-width: 66%; }
 }
 
 /* ===== 城市美食直达卡：横排紧凑卡片，两列铺满不留大片空白 ===== */

@@ -598,7 +598,7 @@ async function submitCheckinSpot() {
     : String((linkEl && linkEl.value) || '').trim();
   if (linkEl && link && linkEl.value !== link) linkEl.value = link;
   if (!city) return toastError('请填写所属城市');
-  if (!name) return toastError('请填写餐厅 / 地标名称');
+  if (!name) return toastError('请填写具体餐厅 / 地标门店名');
   if (name.length > 30) return toastError('名称请控制在 30 字以内');
   if (note.length > 60) return toastError('备注请控制在 60 字以内');
   const flavors = checkinCategorySupportsFlavors(checkinState.category)
@@ -1043,28 +1043,25 @@ function checkinRowsHtml(list, adminSide, city) {
       : '';
     const dianpingUrl = `https://m.dianping.com/shoplist/search?keyword=${encodeURIComponent(shopKeyword)}`;
     const mapArgs = `'${travelEsc(shopKeyword).replace(/'/g, "")}', '${travelEsc(String(city || '').trim()).replace(/'/g, "")}'`;
-    const actionButtons = [
-      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openThirdPartyApp('dianping://shoplist/search?keyword=${encodeURIComponent(shopKeyword)}', '${dianpingUrl}')">⭐ 大众点评评价 ↗</button>` : '',
-      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图导航 ↗</button>` : '',
-      (hasProof || checkinSourceUrl(sp)) ? `<button type="button" class="checkin-mini-btn checkin-proof-action" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 查看出处${checkinSourceUrl(sp) && !hasProof ? ' ↗' : ''}</button>` : ''
+    const headActions = [
+      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" title="大众点评搜同款" onclick="event.stopPropagation(); openThirdPartyApp('dianping://shoplist/search?keyword=${encodeURIComponent(shopKeyword)}', '${dianpingUrl}')">⭐ 点评</button>` : '',
+      cleanShopName ? `<button type="button" class="checkin-mini-btn checkin-shop-btn" title="地图导航" onclick="event.stopPropagation(); openMapForPlace(${mapArgs})">🗺️ 地图</button>` : '',
+      (hasProof || checkinSourceUrl(sp)) ? `<button type="button" class="checkin-mini-btn checkin-head-proof" title="查看出处" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 出处</button>` : '',
+      adminSide === 'approved' ? `<button type="button" class="checkin-mini-btn checkin-head-edit" title="编辑" onclick="openCheckinEdit('${travelEsc(sp.id)}')">✏️</button>` : '',
+      adminSide ? `<button type="button" class="checkin-mini-btn is-danger checkin-head-delete" title="${adminSide === 'pending' ? '驳回删除' : '删除'}" onclick="${adminSide === 'pending' ? 'adminRejectCheckin' : 'deleteApprovedCheckin'}('${travelEsc(sp.id)}')">🗑️</button>` : ''
     ].filter(Boolean).join('');
     return `
       <div class="checkin-row is-approved">
         <div class="checkin-card-head">
           <div class="checkin-name">${checkinCategoryIcon(sp.category)} ${travelEsc(cleanShopName || '未命名打卡点')}</div>
-          <div class="checkin-head-acts">
-            ${(hasProof || checkinSourceUrl(sp)) ? `<button type="button" class="checkin-mini-btn checkin-head-proof" onclick="openCheckinProof('${travelEsc(sp.id)}')">👀 出处</button>` : ''}
-            ${adminSide === 'approved' ? `<button type="button" class="checkin-mini-btn checkin-head-edit" onclick="openCheckinEdit('${travelEsc(sp.id)}')">✏️ 编辑</button>` : ''}
-            ${adminSide ? `<button type="button" class="checkin-mini-btn is-danger checkin-head-delete" onclick="${adminSide === 'pending' ? 'adminRejectCheckin' : 'deleteApprovedCheckin'}('${travelEsc(sp.id)}')">🗑️ ${adminSide === 'pending' ? '驳回删除' : '删除'}</button>` : ''}
-          </div>
+          <div class="checkin-head-acts">${headActions}</div>
         </div>
         <div class="checkin-tags">
           ${checkinMemberTagsHtml(sp.members)}
           <span class="checkin-tag">${travelEsc(sp.category || '🍜 餐厅美食')}</span>
         </div>
-        ${noteText ? `<div class="checkin-note">${travelEsc(noteText)}</div>` : ''}
+        ${noteText ? `<div class="checkin-note" title="${travelEsc(noteText)}">${travelEsc(noteText)}</div>` : ''}
         ${flavorHtml}
-        ${actionButtons ? `<div class="checkin-card-actions">${actionButtons}</div>` : ''}
       </div>`;
   }).join('');
 }
@@ -1123,7 +1120,7 @@ function buildCheckinFormHtml(isAdmin, city) {
       ${checkinState.editId ? `<div class="checkin-form-edit-hint">✏️ 正在编辑已有打卡点，保存后立即更新（不会新增一条）</div>` : ''}
       <div class="checkin-form-row">
         <input id="ci-city" class="checkin-input" type="text" maxlength="12" value="${travelEsc(city)}" placeholder="所属城市" />
-        <input id="ci-name" class="checkin-input" type="text" maxlength="30" value="${travelEsc(checkinState.draftName)}" placeholder="餐厅 / 地标名称（必填，30 字内）" />
+        <input id="ci-name" class="checkin-input" type="text" maxlength="30" value="${travelEsc(checkinState.draftName)}" placeholder="具体门店名（必填，30 字内，如：海底捞·朝阳大悦城店）" />
       </div>
       <div class="checkin-form-block">
         <div class="checkin-form-label">关联成员（可多选）</div>
