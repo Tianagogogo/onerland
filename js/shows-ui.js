@@ -3568,6 +3568,53 @@ function getArchiveSourceList() {
   });
 }
 
+// 连开多日的档案：云端仍是一条记录，仅在展示层按日期拆成多张日次卡片。
+// 每张卡片保留原 cloudId 供编辑/专题/场馆等共享能力使用，但用独立的 data-show-card 键避免面板串场。
+function expandArchiveMultiDayItems(list) {
+  const maxDays = 10;
+  return (Array.isArray(list) ? list : []).flatMap(item => {
+    if (!item || item._splitDay) return [item];
+    // 音乐节本身依赖多日时间表，仍保持单张合集卡；只拆巡演/周年等连开场次。
+    if (typeof isFestivalShow === 'function' && isFestivalShow(item)) return [item];
+    const range = typeof getShowRangeInfo === 'function' ? getShowRangeInfo(item) : null;
+    const days = (range && typeof buildShowDateSpan === 'function')
+      ? buildShowDateSpan(range.startDate, range.endDate, maxDays + 1)
+      : [];
+    if (days.length < 2 || days.length > maxDays) return [item];
+    const baseId = String(item.cloudId == null ? '' : item.cloudId).trim();
+    const rounds = Array.isArray(item.rounds) ? item.rounds : [];
+    const year = String(days[0] || '').slice(0, 4);
+    const roundDay = (round) => {
+      const direct = String(round && (round.show_date || round.showDate || round.date) || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(direct)) return direct.slice(0, 10);
+      const tag = String(round && round.platform || '').match(/第\s*\d\s*场\s*(\d{2})-(\d{2})/);
+      return tag ? `${year}-${tag[1]}-${tag[2]}` : '';
+    };
+    // 时间线按日期降序，日次卡片也保持降序（末场在上）；第 N 场仍按正序编号。
+    return days.slice().reverse().map((day, idx) => {
+      const dayIndex = days.length - 1 - idx;
+      return {
+        ...item,
+        date: day,
+        show_date: day,
+        showDate: day,
+        endDate: day,
+        end_date: day,
+        rounds: rounds.filter(round => {
+          const rd = roundDay(round);
+          return !rd || rd === day;
+        }),
+        _splitDay: day,
+        _splitDayIndex: dayIndex,
+        _splitTotal: days.length,
+        _originShowDate: item.showDate || item.show_date || item.date || '',
+        _originEndDate: item.endDate || item.end_date || '',
+        _cardKey: idx === 0 ? (baseId || `split-${dayIndex}`) : `${baseId || 'split'}__d${idx + 1}`
+      };
+    });
+  });
+}
+
 function updateArchiveFilterOptions() {
   const yearSel = document.getElementById('archive-year-filter');
   const archiveSource = getArchiveSourceList();
@@ -3815,11 +3862,12 @@ function renderArchiveTimelineBody(box) {
     return;
   }
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / ARCHIVE_PAGE_SIZE));
+  const displayList = expandArchiveMultiDayItems(filtered);
+  const totalPages = Math.max(1, Math.ceil(displayList.length / ARCHIVE_PAGE_SIZE));
   if (!Number.isFinite(archivePage) || archivePage < 1) archivePage = 1;
   if (archivePage > totalPages) archivePage = totalPages;
   const pageStart = (archivePage - 1) * ARCHIVE_PAGE_SIZE;
-  const showList = filtered.slice(pageStart, pageStart + ARCHIVE_PAGE_SIZE);
+  const showList = displayList.slice(pageStart, pageStart + ARCHIVE_PAGE_SIZE);
   const buildArchiveCardHtml = (item, idx) => {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
     const displayArchiveTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title) : item.title;
@@ -3863,7 +3911,7 @@ function renderArchiveTimelineBody(box) {
     const archiveClockTime = isFest ? '' : String(item.showTime || '').trim();
     const archiveCanEdit = canEditContent();
     // 与「+ 足迹」共用胶囊样式并紧跟其后，桌面与手机端保持一致。
-    const archiveEditTopHtml = archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item.showDate || '').slice(0, 10)}" class="plan-chip footprint-chip tour-top-badge card-edit-pill">✏️ 编辑</button>` : '';
+    const archiveEditTopHtml = archiveCanEdit ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="archive" data-edit-title="${safeTitle.replace(/"/g, '&quot;')}" data-edit-date="${String(item._originShowDate || item.showDate || '').slice(0, 10)}" class="plan-chip footprint-chip tour-top-badge card-edit-pill">✏️ 编辑</button>` : '';
     const archiveMetaRowHtml = archiveShowtimePillHtml ? `<div class="showtime-meta-row">${archiveShowtimePillHtml}</div>` : '';
     // 多轮开票明细：保留真实轮次名（两场连开同为预售时都显示「预售」+场次标签）
     const archiveRoundsRaw = Array.isArray(item.rounds) ? item.rounds.filter(Boolean) : [];
@@ -3924,6 +3972,8 @@ function renderArchiveTimelineBody(box) {
     const archivePriceHtml = archivePrice ? `<p class="archive-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${attrEsc(archivePrice)}" title="${attrEsc(archivePrice)}">💰 ${archivePrice}</p>` : '';
     const archiveSeatUrl = String(item.seatMapUrl || item.seat_url || item.seatUrl || '').trim();
     const archiveCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
+    const archiveCardKey = String(item._cardKey || archiveCloudId).replace(/['"<>]/g, '');
+    const archiveSplitDayText = item._splitTotal > 1 ? ` · 第${item._splitDayIndex + 1}场` : '';
     const archiveLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(item.venue || safeTitle)}`;
     const archiveCanShowLive = !isCanceled && typeof isShowUpcomingOrToday === 'function' && isShowUpcomingOrToday(item.showDate);
     const archiveHasVenue = Boolean(item.venue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
@@ -3932,7 +3982,7 @@ function renderArchiveTimelineBody(box) {
     const archiveVenueActionsHtml = (!isCanceled && (archiveSeatBtnHtml || archiveLiveBtnHtml)) ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${archiveSeatBtnHtml}${archiveLiveBtnHtml}</div></div>` : '';
 
     return `
-      <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-show-card="${archiveCloudId}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
+      <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-show-card="${archiveCardKey}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="archive-card-main flex items-center gap-3.5 min-w-0 w-full sm:w-auto sm:flex-1">
             <div class="w-16 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
@@ -3959,8 +4009,8 @@ function renderArchiveTimelineBody(box) {
               ${safeBooth ? `<p class="archive-booth-row text-[10px] text-slate-500" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
               <div class="card-venue-meta">
                 <div class="card-venue-meta-main">
-                  <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.showDate))}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</span>`
-                    : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</button>`}</p>
+                  <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.showDate))}${attrEsc(archiveSplitDayText)}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</span>`
+                    : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${attrEsc(archiveSplitDayText)}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</button>`}</p>
                   ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                   ${item.venue ? `<p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${attrEsc(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>` : ''}
                   ${archiveMetaRowHtml}
