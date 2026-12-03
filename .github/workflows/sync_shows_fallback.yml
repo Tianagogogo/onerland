@@ -5,6 +5,11 @@ on:
     # 每天 19:00 UTC（北京时间次日 03:00 / 东京时间 04:00）
     - cron: '0 19 * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: '数据无变化也强制重新发布'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,4 +38,4 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Sync fallback snapshot and push
-        run: node scripts/sync-shows-fallback.mjs
+        run: node scripts/sync-shows-fallback.mjs ${{ (github.event_name == 'workflow_dispatch' && inputs.force) && '--force' || '' }}
