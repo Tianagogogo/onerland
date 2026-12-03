@@ -20,6 +20,13 @@
     return String(text || '').replace(/[\s·・\-—_()（）【】\[\]|/]/g, '').toLowerCase();
   }
 
+  function dayDiff(a, b) {
+    const pa = Date.parse(String(a) + 'T00:00:00Z');
+    const pb = Date.parse(String(b) + 'T00:00:00Z');
+    if (isNaN(pa) || isNaN(pb)) return NaN;
+    return Math.round((pa - pb) / 86400000);
+  }
+
   async function loadDb() {
     if (dbCache) return dbCache;
     if (dbPromise) return dbPromise;
@@ -67,8 +74,20 @@
     if (!dbCache || !meta) return null;
     const date = String(meta.date || '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-    const cands = dbCache.shows.filter(s => s.date === date);
-    if (!cands.length) return null;
+    let cands = dbCache.shows.filter(s => s.date === date);
+    if (!cands.length) {
+      // 演出库与汇总表偶有 1 天误差：仅在演出名或城市对得上时借邻近一天的歌单
+      const t0 = normTitle(meta.title);
+      const c0 = normTitle(meta.city);
+      const near = dbCache.shows.filter(s => Math.abs(dayDiff(s.date, date)) === 1);
+      const pick = near.find(s => {
+        const st = normTitle(s.title);
+        return (t0 && st && (st === t0 || st.includes(t0) || t0.includes(st)))
+          || (c0 && normTitle(s.city) === c0);
+      });
+      if (!pick) return null;
+      return pick.songs && pick.songs.length ? pick : null;
+    }
     if (cands.length === 1) return cands[0];
     const t = normTitle(meta.title);
     const c = normTitle(meta.city);
