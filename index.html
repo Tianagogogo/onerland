@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261203_2015"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261203_2015" />
+  <script src="./js/vendor/tailwind.js?v=20261203_2130"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261203_2130" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261203_2015" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261203_2130" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261203_2015" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261203_2130" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -991,23 +991,11 @@
         </div>
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <div class="flex items-center gap-2 flex-wrap" data-adm-sec="base">
-            <label class="cursor-pointer px-3 py-1.5 rounded-lg liquid-silver-btn font-medium" onclick="event.stopPropagation()">
-              上传海报图片（可多选）
-              <input type="file" accept="image/*" multiple class="hidden" onclick="event.stopPropagation()" onchange="handleAdminPosterFiles(event)" />
-            </label>
             <button type="button" id="adm-ocr-btn" onclick="event.stopPropagation(); runPosterOCRRecognition()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold">🔍 识别海报场次</button>
             <button type="button" onclick="resetAdminForm()" class="adm-reset-btn">重置</button>
             <button type="button" class="admin-batch-toggle hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
-            <button type="button" id="adm-poster-shrink-btn" onclick="compressLegacyCloudPosters()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">🗜️ 压缩云端历史大图</button>
-            <button type="button" id="adm-media-migrate-btn" onclick="migrateCloudTicketMediaToStorage()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">🚚 海报搬到云存储（省流量）</button>
-            <button type="button" id="adm-thumb-gen-btn" onclick="generateCloudPosterThumbs()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">🖼 生成列表小图（省流量）</button>
-            <button type="button" id="adm-sched-migrate-btn" onclick="migrateScheduleMediaToStorage()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-medium hover:text-slate-900">🖼 时间表搬到云存储</button>
           </div>
           <div id="adm-ocr-status" class="hidden text-[11px] text-slate-600 font-medium" data-adm-sec="base"></div>
-          <div id="adm-poster-shrink-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed" data-adm-sec="base"></div>
-          <div id="adm-media-migrate-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed" data-adm-sec="base"></div>
-          <div id="adm-thumb-gen-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed" data-adm-sec="base"></div>
-          <div id="adm-sched-migrate-status" class="hidden text-[11px] text-slate-600 font-medium leading-relaxed" data-adm-sec="base"></div>
           <div id="adm-ocr-batch-box" class="hidden p-2.5 rounded-lg bg-white border border-slate-200 space-y-2" data-adm-sec="base">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="font-bold text-slate-800">批量识别结果预览列表</span>
@@ -1051,7 +1039,10 @@
             <input id="adm-title" type="text" placeholder="站次标题 / 演出名称" oninput="handleAdminTitleTyping(this)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
             <input id="adm-theme" type="text" placeholder="巡演主题（选填，如 极尽声色）" oninput="syncAdminTitleFromThemeCity()" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
             <input id="adm-city" type="text" placeholder="城市（选填，如 北京）" oninput="syncAdminTitleFromThemeCity()" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
-            <input id="adm-date" type="text" placeholder="演出日期 YYYY-MM-DD" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
+            <div class="flex gap-1 items-center" data-adm-sec="base">
+              <input id="adm-date" type="text" inputmode="numeric" placeholder="演出日期 YYYY-MM-DD" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="base">
+              <button type="button" onclick="pickAdminShowDate()" title="选日期" class="shrink-0 px-2.5 py-2 rounded-lg liquid-silver-btn">📅</button>
+            </div>
             <div id="adm-poster-dropzone" class="col-span-2 p-2 rounded-lg bg-white border border-slate-200 space-y-1.5 transition" onclick="event.stopPropagation()" ondragover="handleAdminPosterDragOver(event)" ondragleave="handleAdminPosterDragLeave(event)" ondrop="handleAdminPosterDrop(event)" data-adm-sec="base">
               <div class="flex items-center justify-between">
                 <span class="font-semibold text-slate-700">🖼️ 演出海报</span>
@@ -1206,7 +1197,7 @@
           </div>
           <textarea id="adm-exit-guide" rows="4" placeholder="🚇 散场避堵贴士（选填，建议分行：地铁：… / 打车：… / 注意：…）" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" data-adm-sec="guide"></textarea>
           <p class="text-[10px] text-slate-400 -mt-1" data-adm-sec="guide">保存后同步到前台「散场离线避堵指南」；支持按「地铁 / 打车 / 注意」分行，缺项自动使用通用建议。</p>
-          <div class="adm-form-foot flex items-center justify-between gap-2">
+          <div class="adm-form-foot sticky bottom-0 z-10 flex items-center justify-between gap-2 -mx-3.5 px-3.5 py-2 bg-white/95 backdrop-blur border-t border-slate-200">
             <button id="adm-delete-btn" type="button" onclick="deleteEditingShow()" class="hidden px-3 py-2 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700">🗑️ 删除该场次</button>
             <button id="adm-submit-btn" type="button" data-enter-submit onclick="submitAdminQuickPost()" class="tour-action-btn font-semibold ml-auto">☁️ 同步发布</button>
           </div>
@@ -1430,41 +1421,41 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script src="./js/config.js?v=20261203_2015"></script>
-  <script src="./js/ocr-loader.js?v=20261203_2015"></script>
-  <script src="./js/poster-local.js?v=20261203_2015"></script>
-  <script src="./js/store.js?v=20261203_2015"></script>
-  <script src="./js/weather.js?v=20261203_2015"></script>
-  <script src="./js/home-ui.js?v=20261203_2015"></script>
-  <script src="./js/shows-ui.js?v=20261203_2015"></script>
-  <script src="./js/daily-ui.js?v=20261203_2015"></script>
+  <script src="./js/config.js?v=20261203_2130"></script>
+  <script src="./js/ocr-loader.js?v=20261203_2130"></script>
+  <script src="./js/poster-local.js?v=20261203_2130"></script>
+  <script src="./js/store.js?v=20261203_2130"></script>
+  <script src="./js/weather.js?v=20261203_2130"></script>
+  <script src="./js/home-ui.js?v=20261203_2130"></script>
+  <script src="./js/shows-ui.js?v=20261203_2130"></script>
+  <script src="./js/daily-ui.js?v=20261203_2130"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261203_2015"></script>
-  <script src="./js/oracle-ui.js?v=20261203_2015"></script>
-  <script src="./js/woodfish-ui.js?v=20261203_2015"></script>
-  <script src="./js/collection-ui.js?v=20261203_2015"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261203_2015"></script>
-  <script src="./js/parser.js?v=20261203_2015"></script>
-  <script src="./js/china-map-data.js?v=20261203_2015"></script>
-  <script src="./js/footprint-ui.js?v=20261203_2015"></script>
-  <script src="./js/photo-album.js?v=20261203_2015"></script>
-  <script src="./js/ticket-wallet.js?v=20261203_2015"></script>
-  <script src="./js/ticket-wallet-sync.js?v=20261203_2015"></script>
-  <script src="./js/admin-ui.js?v=20261203_2015"></script>
-  <script src="./js/auth-ui.js?v=20261203_2015"></script>
-  <script src="./js/travel-helper.js?v=20261203_2015"></script>
-  <script src="./js/chant-ui.js?v=20261203_2015"></script>
-  <script src="./js/led-banner.js?v=20261203_2015"></script>
-  <script src="./js/brand-ui.js?v=20261203_2015"></script>
-  <script src="./js/fandom-sync.js?v=20261203_2015"></script>
-  <script src="./js/feedback-ui.js?v=20261203_2015"></script>
-  <script src="./js/postcard-ui.js?v=20261203_2015"></script>
-  <script src="./js/assistant-ui.js?v=20261203_2015"></script>
-  <script src="./js/install-hint.js?v=20261203_2015"></script>
-  <script src="./js/onboarding-ui.js?v=20261203_2015"></script>
-  <script src="./js/tool-mode.js?v=20261203_2015"></script>
-  <script src="./js/site-domain.js?v=20261203_2015"></script>
-  <script src="./js/analytics.js?v=20261203_2015"></script>
+  <script src="./js/almanac-ui.js?v=20261203_2130"></script>
+  <script src="./js/oracle-ui.js?v=20261203_2130"></script>
+  <script src="./js/woodfish-ui.js?v=20261203_2130"></script>
+  <script src="./js/collection-ui.js?v=20261203_2130"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261203_2130"></script>
+  <script src="./js/parser.js?v=20261203_2130"></script>
+  <script src="./js/china-map-data.js?v=20261203_2130"></script>
+  <script src="./js/footprint-ui.js?v=20261203_2130"></script>
+  <script src="./js/photo-album.js?v=20261203_2130"></script>
+  <script src="./js/ticket-wallet.js?v=20261203_2130"></script>
+  <script src="./js/ticket-wallet-sync.js?v=20261203_2130"></script>
+  <script src="./js/admin-ui.js?v=20261203_2130"></script>
+  <script src="./js/auth-ui.js?v=20261203_2130"></script>
+  <script src="./js/travel-helper.js?v=20261203_2130"></script>
+  <script src="./js/chant-ui.js?v=20261203_2130"></script>
+  <script src="./js/led-banner.js?v=20261203_2130"></script>
+  <script src="./js/brand-ui.js?v=20261203_2130"></script>
+  <script src="./js/fandom-sync.js?v=20261203_2130"></script>
+  <script src="./js/feedback-ui.js?v=20261203_2130"></script>
+  <script src="./js/postcard-ui.js?v=20261203_2130"></script>
+  <script src="./js/assistant-ui.js?v=20261203_2130"></script>
+  <script src="./js/install-hint.js?v=20261203_2130"></script>
+  <script src="./js/onboarding-ui.js?v=20261203_2130"></script>
+  <script src="./js/tool-mode.js?v=20261203_2130"></script>
+  <script src="./js/site-domain.js?v=20261203_2130"></script>
+  <script src="./js/analytics.js?v=20261203_2130"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 新版本 SW 接管后自动刷新，但 60 秒内只允许刷新一次，

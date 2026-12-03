@@ -865,7 +865,41 @@ function startEditShow(kind, cloudId, fallback) {
   if (delBtn) delBtn.classList.remove('hidden');
   document.getElementById('adm-submit-btn').textContent = '💾 保存修改';
   renderAdminMergedTourSiblings(item, editKind);
+  // 从「场次列表管理」点编辑时，表单已填好但停在列表标签，标题/日期等字段处于隐藏状态会被误判为没反应
+  if (typeof setAdminFormTab === 'function') setAdminFormTab('base');
+  const adminScroll = document.querySelector('#hidden-admin-modal .overflow-y-auto');
+  if (adminScroll) adminScroll.scrollTop = 0;
 }
+
+// 用系统日期选择器回填演出日期：文本字段保留，原有时间（如 19:30）也一并保留
+function pickAdminShowDate() {
+  const el = document.getElementById('adm-date');
+  if (!el) return;
+  const current = String(el.value || '').trim();
+  const matched = current.match(/\d{4}-\d{2}-\d{2}/);
+  const probe = document.createElement('input');
+  probe.type = 'date';
+  if (matched) probe.value = matched[0];
+  probe.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
+  document.body.appendChild(probe);
+  probe.addEventListener('change', () => {
+    const picked = String(probe.value || '').trim();
+    if (picked) {
+      const rest = current.replace(/\d{4}-\d{2}-\d{2}/, '').trim();
+      el.value = rest ? `${picked} ${rest}` : picked;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    probe.remove();
+  });
+  try {
+    if (typeof probe.showPicker === 'function') probe.showPicker();
+    else probe.click();
+  } catch (e) {
+    probe.click();
+  }
+  setTimeout(() => { if (probe.isConnected) probe.remove(); }, 60000);
+}
+window.pickAdminShowDate = pickAdminShowDate;
 
 const ADMIN_SALE_ROUND_TYPES = ['预售', '一开', '二开', '三开'];
 const ADMIN_SALE_SHOW_TAGS = ['通用', '第1场', '第2场'];
