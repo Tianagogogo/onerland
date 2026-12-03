@@ -87,6 +87,8 @@
   window.refreshTicketWalletCache = () => loadAll().catch(() => []);
   // 调试 / 自动化测试用：直接写入一条票夹记录
   window.putTicketWalletRecord = putRecord;
+  // 云同步用：按 id 直接删除本地记录（不触发界面重绘与足迹联动）
+  window.deleteTicketWalletRecordRaw = deleteRecord;
 
   function esc(text) {
     return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({
@@ -1274,6 +1276,7 @@
     modal.classList.remove('hidden');
   }
   window.openTicketWallet = openTicketWallet;
+  window.renderTicketWallet = renderWallet;
 
   function closeTicketWallet() {
     const modal = document.getElementById('ticket-wallet-modal');
