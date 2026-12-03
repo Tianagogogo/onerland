@@ -4444,6 +4444,8 @@ input.seat-select { background-image: none; }
 }
 .feedback-inbox-reply {
   margin-top: 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
   padding: 5px 9px;
   border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.4);
@@ -4502,6 +4504,8 @@ input.seat-select { background-image: none; }
 .fb-mine-state.is-done { color: #0f172a; }
 .fb-mine-reply {
   margin-top: 5px;
+  white-space: pre-wrap;
+  word-break: break-word;
   font-size: 10.5px;
   color: #334155;
   line-height: 1.6;
@@ -20782,7 +20786,8 @@ body.tool-mode .collection-custom-member-field {
 .fb-custom-reply { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
 .fb-custom-reply-input {
   width: 100%;
-  min-height: 54px;
+  min-height: 96px;
+  max-height: 320px;
   padding: 8px 10px;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.45);
@@ -20802,6 +20807,7 @@ body.tool-mode .collection-custom-member-field {
   font-weight: 700;
 }
 .fb-custom-reply-hint { font-size: 10px; color: #94a3b8; }
+.fb-custom-reply-count { margin-left: auto; font-size: 10px; color: #94a3b8; font-variant-numeric: tabular-nums; }
 
 /* 反馈箱：截图下载 */
 .fb-inbox-shot { position: relative; display: inline-block; margin-top: 6px; margin-right: 6px; }

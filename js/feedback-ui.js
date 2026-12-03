@@ -1053,6 +1053,17 @@ function copyPendingFeedbackSummary() {
 }
 window.copyPendingFeedbackSummary = copyPendingFeedbackSummary;
 
+const FEEDBACK_REPLY_MAX = 2000;
+
+function autoGrowFeedbackReply(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.min(320, Math.max(96, el.scrollHeight))}px`;
+  const count = el.parentElement && el.parentElement.querySelector('.fb-custom-reply-count');
+  if (count) count.textContent = `${Array.from(el.value || '').length}/${FEEDBACK_REPLY_MAX}`;
+}
+window.autoGrowFeedbackReply = autoGrowFeedbackReply;
+
 function feedbackReplyButtons(item) {
   const id = String(item.id || '');
   const current = String(item.admin_reply || '');
@@ -1075,10 +1086,13 @@ function feedbackCustomReplyEditor(item) {
   const reply = String(item.admin_reply || '');
   return `
     <div class="fb-custom-reply">
-      <textarea id="fb-reply-input-${id}" class="fb-custom-reply-input" maxlength="500" rows="2" placeholder="输入回复内容，访客可在「我的反馈进度」里看到…">${escapeFeedbackText(reply)}</textarea>
+      <textarea id="fb-reply-input-${id}" class="fb-custom-reply-input" maxlength="${FEEDBACK_REPLY_MAX}" rows="4"
+        placeholder="输入回复内容，访客可在「我的反馈进度」里看到…"
+        oninput="autoGrowFeedbackReply(this)">${escapeFeedbackText(reply)}</textarea>
       <div class="fb-custom-reply-actions">
         <button type="button" class="fb-reply-btn fb-reply-btn--primary" onclick="submitFeedbackCustomReply('${id}')">💬 发送回复</button>
-        <span class="fb-custom-reply-hint">最多 500 字 · 发送后自动标记为已处理</span>
+        <span class="fb-custom-reply-hint">最多 ${FEEDBACK_REPLY_MAX} 字 · 发送后自动标记为已处理</span>
+        <span class="fb-custom-reply-count" id="fb-reply-count-${id}">${Array.from(reply).length}/${FEEDBACK_REPLY_MAX}</span>
       </div>
     </div>`;
 }
@@ -1087,7 +1101,7 @@ async function submitFeedbackCustomReply(id) {
   const input = document.getElementById(`fb-reply-input-${String(id)}`);
   const text = String(input && input.value ? input.value : '').trim();
   if (!text) return toastError('请先输入回复内容');
-  if (text.length > 500) return toastError('回复最多 500 字');
+  if (Array.from(text).length > FEEDBACK_REPLY_MAX) return toastError(`回复最多 ${FEEDBACK_REPLY_MAX} 字`);
   await replyFeedbackAsAdmin(id, text);
 }
 window.submitFeedbackCustomReply = submitFeedbackCustomReply;
@@ -1138,7 +1152,7 @@ function renderAdminFeedbackList(items) {
 // 管理员：写入回复（传空字符串 = 退回未处理；预设与自定义均可）
 async function replyFeedbackAsAdmin(id, replyText) {
   const text = String(replyText || '').trim();
-  if (text.length > 500) return toastError('回复最多 500 字');
+  if (Array.from(text).length > FEEDBACK_REPLY_MAX) return toastError(`回复最多 ${FEEDBACK_REPLY_MAX} 字`);
   try {
     await feedbackAdminRpc('admin_reply_feedback', {
       p_id: String(id),
