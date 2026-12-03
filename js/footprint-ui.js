@@ -507,7 +507,8 @@ async function preloadFootprintAlbumPhotoMap(list) {
     const f = rows[i];
     if (!f) continue;
     let photos = [];
-    try { photos = await window.getAlbumPhotosByShow(f.showKey, f.date); } catch (e) { photos = []; }
+    const rangeEnd = (typeof window.albumRangeEndOf === 'function') ? String(window.albumRangeEndOf(f.showKey, f.date) || '') : '';
+    try { photos = await window.getAlbumPhotosByShow(f.showKey, f.date, rangeEnd); } catch (e) { photos = []; }
     if (!photos || !photos.length) continue;
     const keys = footprintPhotoCacheKeys(f);
     const coverId = keys.map(k => covers[k]).find(Boolean) || '';
@@ -767,7 +768,8 @@ async function hydrateFootprintAlbumWallsByDate(list) {
     const date = String(wall.dataset.albumDate || '').slice(0, 10);
     if (!showKey && !date) continue;
     let photos = [];
-    try { photos = await window.getAlbumPhotosByShow(showKey, date); } catch (e) { photos = []; }
+    const rangeEnd = (typeof window.albumRangeEndOf === 'function') ? String(window.albumRangeEndOf(showKey, date) || '') : '';
+    try { photos = await window.getAlbumPhotosByShow(showKey, date, rangeEnd); } catch (e) { photos = []; }
     if (token !== fpAlbumWallToken) return;
     const row = rowOfWall(wall) || {};
     if (!photos || !photos.length) {
@@ -786,17 +788,36 @@ async function hydrateFootprintAlbumWallsByDate(list) {
     const label = String(row.title || wall.dataset.albumTitle || '这场演出');
     const keyArg = (showKey || `${date}|${label}`).replace(/'/g, '&#39;');
     const labelArg = label.replace(/'/g, '&#39;');
+    // 多日连开场次（如两天八周年、多日音乐节）：按拍摄日期拆成各自独立的相册，互不混图
+    const dayMap = new Map();
+    photos.forEach(p => {
+      const d = String(p.date || p.takenAt || '').slice(0, 10) || date;
+      if (!dayMap.has(d)) dayMap.set(d, []);
+      dayMap.get(d).push(p);
+    });
+    const days = Array.from(dayMap.keys()).sort();
+    const multiDay = days.length > 1;
+    const daySections = days.map(d => {
+      const items = dayMap.get(d);
+      const title = multiDay ? `${d.slice(5)} · ${items.length} 张` : `共 ${items.length} 张`;
+      return `<div class="fp-album-day">
+        <div class="fp-album-day-head">
+          <span>${escapeTicketHtml(title)}</span>
+          <button type="button" class="fp-album-more" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(d)}')">看大图 ›</button>
+        </div>
+        <div class="fp-album-thumbs fp-album-grid">
+          ${items.map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(d)}')">
+            <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="演出现场照片" loading="lazy" />
+            <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" onclick="event.stopPropagation(); deleteFootprintPhoto('${escapeTicketHtml(p.id)}')">✕</span>
+          </button>`).join('')}
+        </div>
+      </div>`;
+    }).join('');
     wall.classList.remove('hidden');
     wall.innerHTML = `<div class="fp-album-head">
-        <span>📷 现场相册墙（共 ${photos.length} 张）</span>
-        <button type="button" class="fp-album-more" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(date)}')">看大图 ›</button>
+        <span>📷 现场相册墙（共 ${photos.length} 张${multiDay ? ` · ${days.length} 天` : ''}）</span>
       </div>
-      <div class="fp-album-thumbs fp-album-grid">
-        ${photos.map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(date)}')">
-          <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="演出现场照片" loading="lazy" />
-          <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" onclick="event.stopPropagation(); deleteFootprintPhoto('${escapeTicketHtml(p.id)}')">✕</span>
-        </button>`).join('')}
-      </div>
+      ${daySections}
       <div class="fp-story-slot"></div>`;
     renderFootprintStoryInWall(wall, showKey, row, photos);
   }

@@ -16499,6 +16499,19 @@ footer.site-footer {
   overflow: hidden;
 }
 .fp-album-count { font-weight: 500; color: #94a3b8; font-size: 10px; }
+/* 多日连开场次：按天独立的分组 */
+.fp-album-day + .fp-album-day { margin-top: 8px; }
+.fp-album-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 4px;
+  letter-spacing: 0.02em;
+}
 .fp-album-thumbs {
   display: flex;
   gap: 6px;

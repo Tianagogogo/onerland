@@ -524,9 +524,8 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
       if (litDates.has(date) || handled.has(date)) return;
       let show = resolveShowForPhoto(p, opts);
-      if (!show && albumToolModeOn()) {
-        show = { title: '观演现场', venue: '', date };
-      }
+      // 找不到对应场次时也要给它一张卡片，否则照片入库后永远没有入口可看
+      if (!show) show = { title: '观演现场', venue: '', date };
       if (!show || !show.title) return;
       const payload = {
         showKey: typeof buildShowKey === 'function' ? buildShowKey(show.venue || '', show.title || '') : '',
@@ -661,7 +660,40 @@
   // 1) 先按 showKey（含云端 id / albumKey 别名）精确匹配；
   // 2) 再按 dateStr 前 10 位 YYYY-MM-DD 与照片拍摄日期模糊匹配；
   // 3) 两条路径命中的照片按 id 去重后按拍摄时间排序返回。
-  async function getAlbumPhotosByShow(showKey, dateStr) {
+  // 多个日期区间内的所有天（连开场次 / 多日音乐节）
+  function albumDateSpan(startStr, endStr) {
+    const start = String(startStr || '').slice(0, 10);
+    const end = String(endStr || '').slice(0, 10);
+    const days = [];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return days;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) { days.push(start); return days; }
+    const cur = new Date(`${start}T00:00:00`);
+    const last = new Date(`${end}T00:00:00`);
+    let guard = 0;
+    while (cur <= last && guard < 60) {
+      days.push(cur.toISOString().slice(0, 10));
+      cur.setDate(cur.getDate() + 1);
+      guard += 1;
+    }
+    return days.length ? days : [start];
+  }
+
+  // 某场演出的日期区间（云端连开场次带 endDate；找不到时退回单一日期）
+  function albumRangeEndOf(showKey, dateStr) {
+    const key = String(showKey || '');
+    const date = String(dateStr || '').slice(0, 10);
+    try {
+      const hit = (listShowOptions() || []).find(o =>
+        (key && (String(o.id) === key || String(o.albumKey) === key))
+        || (date && String(o.date || '').slice(0, 10) === date && key && String(o.albumKey || '') === key)
+      );
+      if (hit && hit.endDate && hit.endDate > date) return String(hit.endDate).slice(0, 10);
+    } catch (e) { /* ignore */ }
+    return '';
+  }
+  window.albumRangeEndOf = albumRangeEndOf;
+
+  async function getAlbumPhotosByShow(showKey, dateStr, rangeEndStr) {
     const key = String(showKey || '').trim();
     const date = String(dateStr || '').slice(0, 10);
     if (!key && !date) return [];
@@ -678,15 +710,16 @@
       seen.add(id);
       out.push(p);
     };
-    // 同一城市同一系列的连开场次会共用 showKey：按 key 命中时仍要用拍摄日期收口，
-    // 否则 12-03 的照片会被 05-16 的卡片一起读出来，删一张两边都消失。
+    // 连开场次（含多日音乐节）：传入 rangeEnd 时，区间内每一天的照片都算这一场
+    const days = new Set(albumDateSpan(date, rangeEndStr));
     const dateMatches = p => {
       const d = String(p.date || p.takenAt || '').slice(0, 10);
-      return !date || !d || d === date;
+      if (!date || !d) return true;
+      return days.has(d);
     };
     if (key) pool.filter(p => accept.has(String(p.showId)) && dateMatches(p)).forEach(push);
     if (date) {
-      pool.filter(p => String(p.date || p.takenAt || '').slice(0, 10) === date).forEach(push);
+      pool.filter(p => days.has(String(p.date || p.takenAt || '').slice(0, 10))).forEach(push);
     }
     return out.sort((a, b) => String(a.takenAt || a.date || '').localeCompare(String(b.takenAt || b.date || '')));
   }
@@ -700,12 +733,43 @@
   function albumAcceptKeysOf(showKey) {
     const key = String(showKey || '');
     const accept = new Set([key]);
+    if (!key) return accept;
+    const norm = text => String(text || '').replace(/\s+/g, '').trim();
+    const parseKey = value => {
+      const v = String(value || '');
+      if (!v) return {};
+      if (v.includes('::')) {
+        const parts = v.split('::');
+        return { venue: norm(parts[0]), title: norm(parts.slice(1).join('::')) };
+      }
+      if (v.includes('|')) {
+        const parts = v.split('|');
+        return { date: norm(parts[0]).slice(0, 10), title: norm(parts.slice(1).join('|')) };
+      }
+      return { id: norm(v) };
+    };
+    const mine = parseKey(key);
     try {
       (listShowOptions() || []).forEach(o => {
-        if (String(o.id) === key || String(o.albumKey) === key) {
-          accept.add(String(o.id));
-          accept.add(String(o.albumKey));
-        }
+        const aliases = [
+          String(o.id),
+          String(o.albumKey),
+          `${norm(o.venue) || '未命名场馆'}::${norm(o.title)}`,
+          `${String(o.date || '').slice(0, 10)}|${String(o.title || '').trim()}`
+        ];
+        const hit = aliases.some(a => {
+          if (!a) return false;
+          if (a === key) return true;
+          const other = parseKey(a);
+          // 云端 id 只认同一个 id；「场馆::标题」「日期|标题」则按标题 + 场馆/日期互认
+          if (mine.id || other.id) return Boolean(mine.id && other.id && mine.id === other.id);
+          if (!mine.title || !other.title || mine.title !== other.title) return false;
+          if (mine.venue && other.venue) return mine.venue === other.venue;
+          if (mine.date && other.date) return mine.date === other.date;
+          return true;
+        });
+        if (!hit) return;
+        aliases.forEach(a => { if (a) accept.add(a); });
       });
     } catch (e) { /* ignore */ }
     return accept;
