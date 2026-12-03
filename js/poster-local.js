@@ -36,3 +36,15 @@ window.POSTER_LOCAL_MAP = {
   "68": "assets/posters/68.jpg",
   "72": "assets/posters/72.jpg"
 };
+
+/* 海报出站迁移：云端 Storage 公网地址 → 站内静态资源（Cloudflare Pages 不计流量）
+   路径结构完全保留：storage/v1/object/public/<bucket>/<path> → /assets/posters/<bucket>/<path>
+   未命中的地址原样返回，缺失文件由 handlePosterImageError 回退 data-remote-src */
+window.POSTER_LOCAL_BASE = '/assets/posters/';
+window.localizePosterUrl = function localizePosterUrl(url) {
+  const s = String(url == null ? '' : url).trim();
+  if (!s || /^data:/i.test(s) || /^assets\//i.test(s) || s.indexOf('/assets/posters/') === 0) return s;
+  const m = s.match(/^https?:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/([^?#\s]+)$/i);
+  if (!m) return s;
+  return window.POSTER_LOCAL_BASE + m[1];
+};

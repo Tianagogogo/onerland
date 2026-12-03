@@ -1024,12 +1024,21 @@ function findSeriesPosterFallback(item) {
   return inlineFallback;
 }
 
+// 云端公网海报地址统一改走站内静态资源，Cloudflare Pages 出站不计量
+function withLocalPoster(url) {
+  const s = String(url || '');
+  if (!s) return s;
+  return (typeof window !== 'undefined' && typeof window.localizePosterUrl === 'function')
+    ? window.localizePosterUrl(s)
+    : s;
+}
+
 function posterHdSrcFor(item, rawUrl) {
   const local = localPosterFor(item);
-  if (local) return local;
+  if (local) return withLocalPoster(local);
   const raw = String(rawUrl || (item && (item.posterUrl || item.poster_url || item.poster || item.cover || item.image)) || '');
   const clean = isOversizedInlinePoster(raw) ? '' : raw;
-  return clean || findSeriesPosterFallback(item);
+  return withLocalPoster(clean || findSeriesPosterFallback(item));
 }
 
 function posterSrcFor(item, rawUrl) {
@@ -1037,9 +1046,9 @@ function posterSrcFor(item, rawUrl) {
   if (!hd) return '';
   // 云端缩略图（480px WebP）：列表用它，点开灯箱仍加载 data-hd-src 的原图
   const explicit = String((item && (item.posterThumb || item.poster_thumb)) || '').trim();
-  if (explicit && !/^data:/i.test(explicit)) return explicit;
+  if (explicit && !/^data:/i.test(explicit)) return withLocalPoster(explicit);
   const thumb = posterThumbFor(hd);
-  return thumb || hd;
+  return withLocalPoster(thumb || hd);
 }
 
 function escapeAttrValue(v) {
