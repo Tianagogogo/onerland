@@ -2,7 +2,10 @@ function renderHomeDashboard() {
   renderAnniversaryCard();
   renderUpcomingMiniTimeline();
   renderContributorCredits();
-  loadContributorCredits();
+  // 特别鸣谢在首屏下方，晚一点再拉云端数据，别和演出列表抢带宽
+  const deferredLoadCredits = () => setTimeout(() => loadContributorCredits(), 1800);
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(deferredLoadCredits, { timeout: 4000 });
+  else deferredLoadCredits();
 }
 
 // ================= 💖 特别鸣谢 =================

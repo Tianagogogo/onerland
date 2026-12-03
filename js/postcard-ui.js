@@ -469,11 +469,21 @@
     const reminderEl = REMINDER();
     const reminderClosed = !reminderEl || reminderEl.classList.contains('hidden');
     if (autoPop && pendingKey && !state.reminderShown && modalClosed && reminderClosed) {
-      state.reminderShown = true;
       const meta = all[pendingKey];
       const period = meta.type === 'week'
         ? recentPeriods('week', 1).find(p => p.key === pendingKey)
         : (meta.type === 'month' ? recentPeriods('month', 1).find(p => p.key === pendingKey) : null);
+      // 新访客没有观演记录时不自动弹「0 场」的空周报，避免首次打开就被无意义弹窗打断
+      let hasData = false;
+      if (period) {
+        try {
+          const stats = collectStats(period);
+          hasData = Boolean(stats && (Number(stats.visits) > 0 || Number(stats.cardCount) > 0
+            || Number(stats.photos) > 0 || Number(stats.watched) > 0 || Number(stats.expense) > 0));
+        } catch (e) { hasData = false; }
+      }
+      if (!hasData) return all;
+      state.reminderShown = true;
       setTimeout(() => openPostcardReminder(period || { type: meta.type, key: pendingKey, label: meta.label, stamp: pendingKey }), 600);
     }
     return all;
