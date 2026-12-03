@@ -212,6 +212,9 @@
           <button type="button" onclick="event.stopPropagation();syncTicketToAnniversary()" class="tour-action-btn tour-action-btn--mini font-semibold">🔗 同步纪念日</button>
           <button type="button" onclick="event.stopPropagation();linkTicketToCollection('checklist')" class="tour-action-btn tour-action-btn--mini font-semibold">🧳 去清单</button>
           <button type="button" onclick="event.stopPropagation();linkTicketToCollection('ledger')" class="tour-action-btn tour-action-btn--mini font-semibold">💰 去账本</button>
+          <button type="button" onclick="event.stopPropagation();exportTicketWalletBackup()" class="tour-action-btn tour-action-btn--mini font-semibold" title="把票夹（含票根图）导出成文件，换设备时导入">⬇️ 备份票夹</button>
+          <button type="button" onclick="event.stopPropagation();triggerTicketWalletBackupImport()" class="tour-action-btn tour-action-btn--mini font-semibold" title="从备份文件恢复票夹（含票根图）">⬆️ 恢复票夹</button>
+          <input id="ticket-wallet-backup-input" type="file" accept="application/json,.json" class="hidden" onchange="importTicketWalletBackupFile(this.files && this.files[0])" />
         </div>
       </div>
       <div id="tw-pane-make" class="tw-pane hidden">

@@ -226,3 +226,98 @@
     if (document.visibilityState === 'visible') syncNow({ force: false });
   });
 })();
+
+/* ================= 💾 票夹本地备份（含票根图，不经过服务器） =================
+ * 用途：换手机 / 换电脑时把整份票夹搬过去。
+ * 内容：全部文字字段 + 票根图（base64），导出成一个 .json 存到本机。
+ * 风险：文件里含票根图与场次信息，请不要发给别人或上传到公开网盘。
+ */
+function ticketWalletBackupFileName() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `onerland-ticket-wallet-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+}
+
+function exportTicketWalletBackup() {
+  const records = (typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : []) || [];
+  if (!records.length) {
+    if (typeof showToast === 'function') showToast('票夹还是空的，没有可备份的内容');
+    return;
+  }
+  const payload = {
+    app: 'onerland',
+    kind: 'ticket-wallet',
+    schema: 1,
+    exportedAt: new Date().toISOString(),
+    count: records.length,
+    records
+  };
+  try {
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = ticketWalletBackupFileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    const mb = (blob.size / 1048576).toFixed(1);
+    if (typeof showToast === 'function') showToast(`已导出 ${records.length} 张票 · ${mb}MB，文件在下载目录`);
+  } catch (e) {
+    alert('导出失败：' + (e && e.message ? e.message : '未知错误'));
+  }
+}
+window.exportTicketWalletBackup = exportTicketWalletBackup;
+
+function triggerTicketWalletBackupImport() {
+  const input = document.getElementById('ticket-wallet-backup-input');
+  if (!input) return;
+  input.value = '';
+  input.click();
+}
+
+async function importTicketWalletBackupFile(file) {
+  if (!file) return;
+  let payload = null;
+  try {
+    payload = JSON.parse(await file.text());
+  } catch (e) {
+    alert('❌ 文件解析失败，请选择由票夹「备份票夹」导出的 .json 文件');
+    return;
+  }
+  if (!payload || payload.kind !== 'ticket-wallet' || !Array.isArray(payload.records) || !payload.records.length) {
+    alert('❌ 这不是票夹备份文件');
+    return;
+  }
+  const local = (typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : []) || [];
+  const localMap = new Map(local.map(r => [String(r.id), r]));
+  let added = 0;
+  let updated = 0;
+  let skipped = 0;
+  const stamp = v => Number((v && (v.updatedAt || v.createdAt)) || 0);
+  if (!confirm(`将导入 ${payload.records.length} 张票（含票根图）。\n同名记录以时间较新的为准，本地多出来的记录不会被删。继续吗？`)) return;
+  for (const rec of payload.records) {
+    if (!rec || !rec.id) { skipped += 1; continue; }
+    const mine = localMap.get(String(rec.id));
+    if (!mine) {
+      await window.putTicketWalletRecord(rec);
+      added += 1;
+    } else if (stamp(rec) > stamp(mine)) {
+      // 以导入文件为准，但保留本机已有的图（若文件里没有）
+      const merged = Object.assign({}, mine, rec);
+      ['thumb', 'full', 'ticketImage'].forEach(k => { if (!rec[k] && mine[k]) merged[k] = mine[k]; });
+      await window.putTicketWalletRecord(merged);
+      updated += 1;
+    } else {
+      skipped += 1;
+    }
+  }
+  try { if (typeof window.refreshTicketWalletCache === 'function') await window.refreshTicketWalletCache(); } catch (e) { /* ignore */ }
+  try { if (typeof window.renderTicketWallet === 'function') window.renderTicketWallet(); } catch (e) { /* ignore */ }
+  if (typeof showToast === 'function') showToast(`票夹恢复完成：新增 ${added} · 更新 ${updated} · 跳过 ${skipped}`);
+  // 恢复后顺手往云端同步一次文字部分
+  syncNow({ force: true });
+}
+window.importTicketWalletBackupFile = importTicketWalletBackupFile;
+window.triggerTicketWalletBackupImport = triggerTicketWalletBackupImport;
