@@ -183,6 +183,10 @@ function syncAuthState() {
     if (brandModal && !brandModal.classList.contains('hidden') && typeof renderBrandPage === 'function') renderBrandPage();
   } catch (e) { /* ignore */ }
   syncContextAdminButtons();
+  // 🛎️ 解锁后刷新管理台待审核提醒（访客反馈 / 打卡 / 物料 / 商务 / 票根）
+  if (typeof window.refreshAdminPendingSummary === 'function') {
+    try { window.refreshAdminPendingSummary({ force: true }); } catch (e) { /* ignore */ }
+  }
 }
 
 function syncContextAdminButtons() {
@@ -636,6 +640,7 @@ function openAdminConsole(targetTab, contextOptions) {
   if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI();
   // 打开管理台时自动拉一次待复核票根
   if (typeof loadProofReviewQueue === 'function') loadProofReviewQueue('pending');
+  if (typeof window.refreshAdminPendingSummary === 'function') window.refreshAdminPendingSummary({ force: true });
 }
 
 function openHiddenAdminDrawer(targetTab, contextOptions) {

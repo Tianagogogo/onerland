@@ -1160,6 +1160,7 @@ async function replyFeedbackAsAdmin(id, replyText) {
     });
     showToast(text ? '已回复并标记为已处理' : '已退回未处理');
     await loadAdminFeedbacks();
+    if (typeof window.refreshAdminPendingSummary === 'function') window.refreshAdminPendingSummary({ force: true });
     refreshFeedbackCreditsSurfaces();
   } catch (e) {
     toastError(`操作失败：${e && e.message ? e.message : '网络异常'}`);
@@ -1171,6 +1172,7 @@ async function markFeedbackRead(id) {
     await feedbackAdminRpc('admin_mark_feedback_read', { p_id: String(id) });
     showToast('已标记为处理完成');
     await loadAdminFeedbacks();
+    if (typeof window.refreshAdminPendingSummary === 'function') window.refreshAdminPendingSummary({ force: true });
     refreshFeedbackCreditsSurfaces();
   } catch (e) {
     toastError(`操作失败：${e && e.message ? e.message : '网络异常'}`);
