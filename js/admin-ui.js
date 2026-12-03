@@ -564,6 +564,27 @@ function adminShowDateStart(raw) {
   return m ? m[0].replace(/[/.]/g, '-') : text.slice(0, 10);
 }
 
+// 编辑弹窗的日期栏：多日场次必须带出结束日期，保存时才不会把 endDate 清空。
+function adminShowDateFieldText(startRaw, endRaw) {
+  const start = adminDateFieldValue(startRaw);
+  if (!start) return '';
+  const endText = String(endRaw == null ? '' : endRaw).trim();
+  const endMatch = endText.match(/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/);
+  if (!endMatch) return start;
+  const end = endMatch[0].replace(/[/.]/g, '-');
+  const startIso = adminShowDateStart(start);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startIso) || end <= startIso) return start;
+  return `${startIso} ~ ${end}`;
+}
+
+// 统一提取开场钟点：ticket 的时间常存在 slot（19:30 / 19:30-21:00），archive 用 showTime。
+function adminShowClockText(raw) {
+  const m = String(raw == null ? '' : raw).match(/(\d{1,2}):(\d{2})/);
+  if (!m) return '';
+  const hh = String(Number(m[1])).padStart(2, '0');
+  return `${hh}:${m[2]}`;
+}
+
 function startEditShow(kind, cloudId, fallback) {
   if (!canEditContent()) {
     if (typeof openAdminUnlockModal === 'function') openAdminUnlockModal();
@@ -613,12 +634,13 @@ function startEditShow(kind, cloudId, fallback) {
   const cityInput = document.getElementById('adm-city');
   if (cityInput) cityInput.value = item.city || '';
   document.getElementById('adm-title').dataset.originalTitle = editTitle;
-  const editDateBase = adminDateFieldValue(editKind === 'archive' ? item.showDate : item.show_date);
-  const editShowTime = String(item.showTime || '').trim();
+  const editDateStart = editKind === 'archive' ? item.showDate : item.show_date;
+  const editDateBase = adminShowDateFieldText(editDateStart, item.endDate || item.end_date || '');
+  const editShowTime = adminShowClockText(
+    item.showTime || item.show_time || item.slot || item.time_slot || ''
+  );
   // 开场时间不是独立输入框：回填时拼在日期后面（2026-12-05 17:00），修改其它字段时不用再填一遍
-  document.getElementById('adm-date').value = (editShowTime && /^\d{4}-\d{2}-\d{2}$/.test(editDateBase))
-    ? `${editDateBase} ${editShowTime}`
-    : editDateBase;
+  document.getElementById('adm-date').value = [editDateBase, editShowTime].filter(Boolean).join(' ');
   document.getElementById('adm-body').value = item.venue || '';
   document.getElementById('adm-poster').value = item.posterUrl || '';
   if (document.getElementById('adm-transport')) {
@@ -1009,8 +1031,15 @@ async function submitAdminQuickPostInner() {
   };
   const prevDateIso = isoOf(prevItem && (prevItem.date || prevItem.show_date || prevItem.showDate));
   const startIso = isoOf(dateFields.date) || prevDateIso || '';
-  const typedShowTime = String(dateFields.time || (String(dateOrTime).match(/(\d{1,2}:\d{2})/) || [])[1] || (prevItem && prevItem.showTime) || '').trim();
-  const finalShowTime = /^\d{1,2}:\d{2}$/.test(typedShowTime) ? (typedShowTime.length === 4 ? `0${typedShowTime}` : typedShowTime) : '19:30';
+  const typedShowTimeRaw = String(dateFields.time || (String(dateOrTime).match(/(\d{1,2}:\d{2})/) || [])[1] || '').trim();
+  // 近期演出的时间常存在 slot、归档场次存在 showTime：两者都要能回落，避免编辑别的字段时把时间抹掉。
+  const prevShowClock = adminShowClockText(
+    prevItem && (prevItem.showTime || prevItem.show_time || prevItem.slot || prevItem.time_slot || '')
+  );
+  const typedShowTime = typedShowTimeRaw || prevShowClock;
+  const finalShowTime = /^\d{1,2}:\d{2}$/.test(typedShowTime)
+    ? String(adminShowClockText(typedShowTime))
+    : '';
   const endIsoRaw = isoOf(dateFields.endDate);
   dateFields.date = startIso;
   dateFields.endDate = (endIsoRaw && startIso && endIsoRaw > startIso) ? endIsoRaw : '';
@@ -1027,6 +1056,8 @@ async function submitAdminQuickPostInner() {
   const mergedExitGuide = keepIfEmpty(exitGuideText, prevItem && prevItem.exitGuide);
   const mergedPrices = keepIfEmpty(pricesText, prevItem && prevItem.prices);
   const mergedSlot = keepIfEmpty(slotText, prevItem && prevItem.slot);
+  // 近期卡片的时段直接读 slot；用户在日期栏补的开场时间，在 slot 为空时同步进去。
+  const effectiveSlot = mergedSlot || (type === 'ticket' ? finalShowTime : '');
   const mergedBooth = keepIfEmpty(merchBooth, prevItem && prevItem.merchBooth);
   const mergedTheme = keepIfEmpty(themeText, prevItem && (prevItem.theme || prevItem.seriesKey));
   const mergedCategory = showCategory || (prevItem && prevItem.category) || 'tour';
@@ -1088,7 +1119,7 @@ async function submitAdminQuickPostInner() {
       const out = {};
       Object.keys(fields).forEach(key => {
         const value = fields[key];
-        if (typeof value === 'string' && !value.trim() && key !== 'endDate' && key !== 'date') return;
+        if (typeof value === 'string' && !value.trim() && key !== 'endDate' && key !== 'date' && key !== 'showTime') return;
         if (value === undefined || value === null) return;
         out[key] = value;
       });
@@ -1099,8 +1130,8 @@ async function submitAdminQuickPostInner() {
       const showDate = dateFields.date || new Date().toISOString().slice(0, 10);
       const rounds = saleRounds;
       const payload = {
-        title: `${mergedArtist}|${mergedTitle}|${mergedVenue || ''}|${showDate}|${mergedSlot}`,
-        ticket_time: firstSaleRound ? firstSaleRound.sale_time.replace(' ', 'T') : `${adminShowDateStart(showDate)}T${finalShowTime}`,
+        title: `${mergedArtist}|${mergedTitle}|${mergedVenue || ''}|${showDate}|${effectiveSlot}`,
+        ticket_time: firstSaleRound ? firstSaleRound.sale_time.replace(' ', 'T') : `${adminShowDateStart(showDate)}T${finalShowTime || '00:00'}`,
         status: showStatus,
         platform: buildPlatform({
           rounds,
@@ -1117,8 +1148,10 @@ async function submitAdminQuickPostInner() {
           seatUrl: mergedSeat,
           transport: mergedTransport,
           exit_guide: mergedExitGuide,
-          slot: mergedSlot,
-          time_slot: mergedSlot,
+          slot: effectiveSlot,
+          time_slot: effectiveSlot,
+          showTime: finalShowTime,
+          show_time: finalShowTime,
           merchBooth: mergedBooth,
           scheduleImgs: adminScheduleImgsLoaded ? (cloudScheduleImgs || adminScheduleImgs) : undefined,
           theme: mergedTheme || normalizeSeriesKey(mergedTitle),
@@ -1140,7 +1173,7 @@ async function submitAdminQuickPostInner() {
       const existing = AppState.cloudArchives.find(a => String(a.cloudId) === String(AppState.editingTicketId));
       const payload = {
         title: `ARCHIVE|${mergedArtist}|${mergedTitle}|${showDate}`,
-        ticket_time: `${adminShowDateStart(showDate)}T${finalShowTime}`,
+        ticket_time: `${adminShowDateStart(showDate)}T${finalShowTime || '00:00'}`,
         status: showStatus,
         platform: buildPlatform({
           subType: mergedCategory,
@@ -1160,6 +1193,8 @@ async function submitAdminQuickPostInner() {
           exit_guide: mergedExitGuide,
           slot: mergedSlot,
           time_slot: mergedSlot,
+          showTime: finalShowTime,
+          show_time: finalShowTime,
           merchBooth: mergedBooth,
           scheduleImgs: adminScheduleImgsLoaded ? (cloudScheduleImgs || adminScheduleImgs) : undefined,
           viewImgs: await uploadScheduleImgsIfNeeded(

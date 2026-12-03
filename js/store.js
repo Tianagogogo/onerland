@@ -1941,9 +1941,14 @@ function buildTourStateFromRows(list) {
           title = normalizeMirrorTour2022Title(title, showDate.slice(0, 4) || String(row.ticket_time || '').slice(0, 4));
           // 同一天可能有多场（如连开两天），需要保留具体开场时间用于时间线排序。
           const showTimeMatch = String(row.ticket_time || '').match(/[T ](\d{1,2}):(\d{2})/);
-          const showTime = showTimeMatch
-            ? `${showTimeMatch[1].padStart(2, '0')}:${showTimeMatch[2]}`
+          const metaHasShowTime = Object.prototype.hasOwnProperty.call(meta, 'showTime')
+            || Object.prototype.hasOwnProperty.call(meta, 'show_time');
+          const metaShowTime = normalizeShowClockText(meta.showTime || meta.show_time || '');
+          const legacyShowTime = showTimeMatch
+            ? `${String(showTimeMatch[1]).padStart(2, '0')}:${showTimeMatch[2]}`
             : (archiveDateInfo.time || '');
+          // 新记录显式写 showTime（允许为空）；旧记录没有该键时才回落到 ticket_time。
+          const showTime = metaHasShowTime ? metaShowTime : legacyShowTime;
           const theme = meta.theme == null ? '' : normalizeTourSeriesTheme(String(meta.theme));
           let seriesKey = theme;
           if (typeof normalizeSeriesKey === 'function') {
@@ -2045,6 +2050,12 @@ function buildTourStateFromRows(list) {
           if (parsedCity) city = parsedCity;
         }
         const slotFromTitle = parts[4] || '';
+        const ticketSlot = pickSlotText(meta, row) || slotFromTitle || ticketDateInfo.time || '';
+        const metaHasTicketShowTime = Object.prototype.hasOwnProperty.call(meta, 'showTime')
+          || Object.prototype.hasOwnProperty.call(meta, 'show_time');
+        const ticketShowTime = metaHasTicketShowTime
+          ? normalizeShowClockText(meta.showTime || meta.show_time || '')
+          : normalizeShowClockText(ticketSlot);
 
         const rounds = Array.isArray(meta.rounds) ? meta.rounds : [];
         if (String(city).includes('极尽声色') || ticketTitleText.includes('极尽声色')) artist = 'ONER';
@@ -2081,7 +2092,8 @@ function buildTourStateFromRows(list) {
           prices: meta.prices || '',
           transport: pickTransportText(meta, row),
           exitGuide: pickExitGuideText(meta, row),
-          slot: pickSlotText(meta, row) || slotFromTitle || ticketDateInfo.time || '',
+          slot: ticketSlot,
+          showTime: ticketShowTime,
           merchBooth: meta.merchBooth || '',
           scheduleImgs: Array.isArray(meta.scheduleImgs) ? meta.scheduleImgs : [],
           theme: meta.theme == null ? '' : normalizeTourSeriesTheme(String(meta.theme)),
@@ -3137,8 +3149,11 @@ function applyAdminShowRowPatch(id, patch) {
         else item.show_date = String(patch.ticket_time).replace('T', ' ').slice(0, 16) || item.show_date;
       }
     }
-    // 日期字段统一规范化：date / show_date 只留 YYYY-MM-DD，连开结束日写 endDate
-    if (patch.endDate) item.endDate = String(patch.endDate).slice(0, 10);
+    // 日期字段统一规范化：date / show_date 只留 YYYY-MM-DD，连开结束日写 endDate。
+    // patch 带 endDate（含空串）时必须同步，否则清空结束日后页面仍会显示旧的两天区间。
+    if (Object.prototype.hasOwnProperty.call(patch, 'endDate')) {
+      item.endDate = String(patch.endDate == null ? '' : patch.endDate).slice(0, 10);
+    }
     const rawDate = isArchive ? item.showDate : item.show_date;
     if (rawDate) {
       const dateInfo = normalizeShowDateFields(rawDate, item.endDate);
@@ -3165,7 +3180,20 @@ function applyAdminShowRowPatch(id, patch) {
       }
       if (Array.isArray(meta.rounds)) item.rounds = meta.rounds;
       const metaEnd = String(meta.endDate || meta.end_date || '').slice(0, 10);
-      if (metaEnd) item.endDate = metaEnd;
+      if (Object.prototype.hasOwnProperty.call(meta, 'endDate') || Object.prototype.hasOwnProperty.call(meta, 'end_date')) {
+        item.endDate = metaEnd;
+      }
+      if (Object.prototype.hasOwnProperty.call(meta, 'showTime') || Object.prototype.hasOwnProperty.call(meta, 'show_time')) {
+        item.showTime = typeof normalizeShowClockText === 'function'
+          ? normalizeShowClockText(meta.showTime || meta.show_time || '')
+          : String(meta.showTime || meta.show_time || '').trim();
+      }
+      if (Object.prototype.hasOwnProperty.call(meta, 'slot') || Object.prototype.hasOwnProperty.call(meta, 'time_slot')) {
+        item.slot = String(meta.slot || meta.time_slot || '').trim();
+      }
+      if (Object.prototype.hasOwnProperty.call(meta, 'venue')) item.venue = String(meta.venue || '').trim();
+      if (Object.prototype.hasOwnProperty.call(meta, 'prices')) item.prices = String(meta.prices || '').trim();
+      if (Object.prototype.hasOwnProperty.call(meta, 'merchBooth')) item.merchBooth = String(meta.merchBooth || '').trim();
       if (typeof pickPosterUrl === 'function') item.posterUrl = pickPosterUrl(meta, { title: patch.title || '', platform: raw });
       item.originalPosterUrl = meta.original_poster_url || meta.originalPosterUrl || '';
       item.rescheduleNote = meta.reschedule_note || meta.rescheduleNote || '';
@@ -4186,6 +4214,16 @@ function deletePrivateShowNote(showKey, noteId) {
 }
 
 // ================= 0. 演出日期区间解析（单日 / 连开区间） =================
+// 统一开场钟点：兼容 showTime 19:30 / slot 19:30-21:00 / 带秒的时间戳。
+function normalizeShowClockText(raw) {
+  const m = String(raw == null ? '' : raw).match(/(\d{1,2}):(\d{2})/);
+  if (!m) return '';
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (!(hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59)) return '';
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
 // 兼容：2026-12-12 / 2026-12-26 (周六) / 2026-12-05 ~ 12-06 (连演2天) / 2026/12/05-2026/12/06
 // 无横杠 8 位连写日期标准化：20261205 → 2026-12-05；20261205-20261206 19:30 → 起止日期 + 时间
 // 只处理紧凑格式；标准日期仍交给 getShowDateRange，避免两套规则互相递归
