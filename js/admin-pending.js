@@ -8,6 +8,7 @@
     at: 0,
     counts: { feedback: 0, checkin: 0, media: 0, endorsement: 0, proof: 0 },
     errors: 0,
+    keyMissing: false,
     loaded: false
   };
 
@@ -46,7 +47,8 @@
 
   async function fetchCounts() {
     const key = adminKey();
-    if (!key) return;
+    if (!key) { state.keyMissing = true; return; }
+    state.keyMissing = false;
     state.errors = 0;
     let proofHeaders = {};
     try { if (typeof getAdminRequestHeaders === 'function') proofHeaders = getAdminRequestHeaders(); } catch (e) { proofHeaders = {}; }
@@ -107,9 +109,14 @@
     const box = document.getElementById('admin-pending-banner');
     if (!box) return;
     if (!unlocked()) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    if (state.keyMissing) {
+      box.innerHTML = '<span class="admin-pending-title">⏳ 待审核</span><button type="button" class="admin-pending-chip is-link" onclick="openAdminUnlockModal()">🔑 重新输入口令</button>';
+      box.classList.remove('hidden');
+      return;
+    }
     const c = state.counts;
     const n = total();
-    if (!n) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    if (!n && !state.errors) { box.classList.add('hidden'); box.innerHTML = ''; return; }
     const parts = [
       chip('feedback', '💬 反馈待处理', c.feedback, "openAdminFeedbackInbox()"),
       chip('checkin', '🍜 同款打卡', c.checkin, ''),
