@@ -32,6 +32,47 @@
     } catch (e) { return null; }
   }
 
+  // 登录用户单独用账号哈希上报，后台才能区分「匿名 UV」和「登录 UV」
+  const ACCOUNT_PREFIX = 'a_';
+  let accountVisitorCache = { account: '', id: '' };
+
+  function fallbackHash(text) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i += 1) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0') + text.length.toString(16);
+  }
+
+  async function accountVisitorId(accountKey) {
+    if (accountVisitorCache.account === accountKey && accountVisitorCache.id) {
+      return accountVisitorCache.id;
+    }
+    let hash = '';
+    try {
+      const bytes = new TextEncoder().encode('onerland|' + accountKey);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      hash = Array.from(new Uint8Array(digest))
+        .slice(0, 16)
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    } catch (e) {
+      hash = fallbackHash('onerland|' + accountKey);
+    }
+    const id = ACCOUNT_PREFIX + hash;
+    accountVisitorCache = { account: accountKey, id };
+    return id;
+  }
+
+  async function visitorForTrack() {
+    try {
+      const accountKey = (typeof getAccountKey === 'function') ? getAccountKey() : '';
+      if (accountKey) return await accountVisitorId(accountKey);
+    } catch (e) { /* 登录态读取失败就退回匿名 */ }
+    return visitorId();
+  }
+
   function currentTab() {
     const active = document.querySelector('#top-tab-home.nav-pill-active, [id^="top-tab-"].nav-pill-active');
     if (active) return (active.id || '').replace('top-tab-', '');
@@ -88,7 +129,9 @@
       lastSent.set(key, now);
       let ref = '';
       try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (err) { ref = ''; }
-      rpc('oner_track_view', { p_path: p, p_event: e, p_ref: ref, p_visitor: visitorId() }).catch(() => {});
+      visitorForTrack()
+        .then(visitor => rpc('oner_track_view', { p_path: p, p_event: e, p_ref: ref, p_visitor: visitor }))
+        .catch(() => {});
     } catch (e) { /* 统计永不影响页面 */ }
   }
   window.trackSiteEvent = track;
@@ -141,7 +184,10 @@
     return `<div class="an-chart">${rows.map(r => {
       const h = Math.max(3, Math.round((Number(r.pv) || 0) / max * 100));
       const d = String(r.day || '').slice(5);
-      return `<div class="an-bar-wrap" title="${r.day} · PV ${r.pv} · UV ${r.uv}">
+      const split = r.login_uv != null
+        ? ` · 登录 UV ${r.login_uv} · 匿名 UV ${r.anon_uv}`
+        : '';
+      return `<div class="an-bar-wrap" title="${r.day} · PV ${r.pv} · UV ${r.uv}${split}">
         <span class="an-bar-value">${r.pv}</span>
         <div class="an-bar" style="height:${h}%"></div>
         <span class="an-bar-day">${d}</span>
@@ -175,7 +221,7 @@
       <div class="an-head">
         <div>
           <h3>📈 访问统计</h3>
-          <p>只看聚合数据：栏目/功能点击、来源域名。不记录 IP 与个人信息。</p>
+          <p>只看聚合数据：栏目/功能点击、来源域名。不记录 IP；登录用户仅上报不可逆账号哈希。</p>
         </div>
         <div class="an-head-actions">
           <button type="button" class="tour-action-btn" data-an-range="7" onclick="loadAnalytics(7)">近 7 天</button>
@@ -189,11 +235,14 @@
     return el;
   }
 
-  function kpiCard(title, pv, uv) {
+  function kpiCard(title, pv, uv, loginUv, anonUv) {
+    const split = (loginUv != null || anonUv != null)
+      ? `匿名 ${fmt(anonUv || 0)} · 登录 ${fmt(loginUv || 0)}`
+      : `独立访客 ${fmt(uv)}`;
     return `<div class="an-kpi">
       <span class="an-kpi-title">${title}</span>
       <strong class="an-kpi-num">${fmt(pv)}</strong>
-      <span class="an-kpi-sub">独立访客 ${fmt(uv)}</span>
+      <span class="an-kpi-sub">${split}</span>
     </div>`;
   }
 
@@ -206,10 +255,11 @@
     }
     body.innerHTML = `
       <div class="an-kpi-grid">
-        ${kpiCard('今日', data.today_pv, data.today_uv)}
-        ${kpiCard(`近 ${data.days} 天`, data.range_pv, data.range_uv)}
-        ${kpiCard('累计', data.total_pv, data.total_uv)}
+        ${kpiCard('今日', data.today_pv, data.today_uv, data.today_login_uv, data.today_anon_uv)}
+        ${kpiCard(`近 ${data.days} 天`, data.range_pv, data.range_uv, data.range_login_uv, data.range_anon_uv)}
+        ${kpiCard('累计', data.total_pv, data.total_uv, data.total_login_uv, data.total_anon_uv)}
       </div>
+      <p class="an-note">匿名 UV 按浏览器去重；登录 UV 按账号哈希去重，跨设备算同一人。登录前后会各计一次。</p>
       <section class="an-block">
         <h4>每日访问趋势</h4>
         ${barChart(data.daily)}

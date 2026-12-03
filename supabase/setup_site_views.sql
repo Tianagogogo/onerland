@@ -86,23 +86,45 @@ begin
     'generated_at', now(),
     'total_pv', (select count(*) from public.oner_site_views),
     'total_uv', (select count(distinct visitor) from public.oner_site_views where visitor is not null),
+    'total_login_uv', (select count(distinct visitor) from public.oner_site_views
+                        where visitor is not null and left(visitor, 2) = 'a_'),
+    'total_anon_uv', (select count(distinct visitor) from public.oner_site_views
+                       where visitor is not null and left(visitor, 2) <> 'a_'),
     'today_pv', (select count(*) from public.oner_site_views
                   where (created_at at time zone 'Asia/Shanghai')::date = (now() at time zone 'Asia/Shanghai')::date),
     'today_uv', (select count(distinct visitor) from public.oner_site_views
                   where visitor is not null
                     and (created_at at time zone 'Asia/Shanghai')::date = (now() at time zone 'Asia/Shanghai')::date),
+    'today_login_uv', (select count(distinct visitor) from public.oner_site_views
+                        where visitor is not null and left(visitor, 2) = 'a_'
+                          and (created_at at time zone 'Asia/Shanghai')::date = (now() at time zone 'Asia/Shanghai')::date),
+    'today_anon_uv', (select count(distinct visitor) from public.oner_site_views
+                       where visitor is not null and left(visitor, 2) <> 'a_'
+                         and (created_at at time zone 'Asia/Shanghai')::date = (now() at time zone 'Asia/Shanghai')::date),
     'range_pv', (select count(*) from public.oner_site_views where created_at >= v_start),
     'range_uv', (select count(distinct visitor) from public.oner_site_views
                   where visitor is not null and created_at >= v_start),
+    'range_login_uv', (select count(distinct visitor) from public.oner_site_views
+                        where visitor is not null and left(visitor, 2) = 'a_' and created_at >= v_start),
+    'range_anon_uv', (select count(distinct visitor) from public.oner_site_views
+                       where visitor is not null and left(visitor, 2) <> 'a_' and created_at >= v_start),
     'daily', coalesce((
-      select jsonb_agg(jsonb_build_object('day', d, 'pv', pv, 'uv', uv) order by d)
+      select jsonb_agg(jsonb_build_object(
+        'day', d, 'pv', pv, 'uv', uv, 'login_uv', login_uv, 'anon_uv', anon_uv
+      ) order by d)
       from (
         select (g.day)::date as d,
                (select count(*) from public.oner_site_views v
                  where (v.created_at at time zone 'Asia/Shanghai')::date = g.day) as pv,
                (select count(distinct v.visitor) from public.oner_site_views v
                  where v.visitor is not null
-                   and (v.created_at at time zone 'Asia/Shanghai')::date = g.day) as uv
+                   and (v.created_at at time zone 'Asia/Shanghai')::date = g.day) as uv,
+               (select count(distinct v.visitor) from public.oner_site_views v
+                 where v.visitor is not null and left(v.visitor, 2) = 'a_'
+                   and (v.created_at at time zone 'Asia/Shanghai')::date = g.day) as login_uv,
+               (select count(distinct v.visitor) from public.oner_site_views v
+                 where v.visitor is not null and left(v.visitor, 2) <> 'a_'
+                   and (v.created_at at time zone 'Asia/Shanghai')::date = g.day) as anon_uv
         from generate_series((now() at time zone 'Asia/Shanghai')::date - (v_days - 1),
                              (now() at time zone 'Asia/Shanghai')::date,
                              interval '1 day') as g(day)
