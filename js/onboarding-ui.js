@@ -163,7 +163,16 @@
     return modal;
   }
 
+  function anotherOverlayOpen() {
+    return [...document.querySelectorAll('div.fixed:not(.hidden)')].some(el => {
+      if (el.id === 'quota-notice' || el.id === 'onb-welcome-modal') return false;
+      return true;
+    });
+  }
+
   function openWelcomeModal() {
+    // 用户已经打开了别的弹窗时不抢焦点，等下次空手进站再提示
+    if (anotherOverlayOpen()) return;
     const modal = buildWelcomeModal();
     modal.classList.remove('hidden');
     requestAnimationFrame(() => modal.classList.add('is-open'));
