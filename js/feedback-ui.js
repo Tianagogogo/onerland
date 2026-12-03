@@ -1409,3 +1409,32 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 window.HELP_GUIDE_ITEMS = HELP_GUIDE_ITEMS;
 window.getHelpGuideItems = getHelpGuideItems;
+
+// ================= 服务状态公告（数据库额度提醒，可关闭） =================
+// 换一条公告只需改 id 和 text；同一 id 关闭后不再打扰
+const SITE_NOTICE = {
+  id: 'quota-20261203',
+  text: '数据库服务本月额度已用尽，站点可能随时进入只读状态：演出列表、海报可正常浏览，票夹、搭子、投稿、反馈等提交功能可能暂时不可用。预计 12 月 26 日额度重置后恢复。'
+};
+const SITE_NOTICE_SEEN_KEY = 'onerland_site_notice_seen_v1';
+
+function dismissQuotaNotice() {
+  const el = document.getElementById('quota-notice');
+  if (el) el.classList.add('hidden');
+  try { localStorage.setItem(SITE_NOTICE_SEEN_KEY, SITE_NOTICE.id); } catch (e) { /* ignore */ }
+}
+window.dismissQuotaNotice = dismissQuotaNotice;
+
+function renderQuotaNotice() {
+  const el = document.getElementById('quota-notice');
+  if (!el) return;
+  let seen = '';
+  try { seen = localStorage.getItem(SITE_NOTICE_SEEN_KEY) || ''; } catch (e) { seen = ''; }
+  if (seen === SITE_NOTICE.id) return;
+  const body = document.getElementById('quota-notice-body');
+  if (body) body.textContent = SITE_NOTICE.text;
+  el.classList.remove('hidden');
+}
+window.renderQuotaNotice = renderQuotaNotice;
+
+document.addEventListener('DOMContentLoaded', renderQuotaNotice);
