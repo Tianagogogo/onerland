@@ -514,7 +514,7 @@
 
   function detectPriceFromText(text) {
     const src = String(text || '');
-    const labeled = src.match(/(?:实付|实付款|支付金额|订单金额|票价|票面价|总价|合计)[^\d]{0,8}(\d{2,6}(?:\.\d{1,2})?)/);
+    const labeled = src.match(/(?:实付|实付款|应付|应付金额|支付金额|订单金额|订单总额|票价|票面价|票面|单价|总价|总计|合计)[^\d]{0,10}(\d{2,6}(?:\.\d{1,2})?)/);
     if (labeled && labeled[1]) return Number(labeled[1]) || 0;
     const yen = src.match(/[¥￥]\s*(\d{2,6}(?:\.\d{1,2})?)/);
     if (yen && yen[1]) return Number(yen[1]) || 0;
@@ -554,26 +554,51 @@
     return null;
   }
 
-  // 识别前预处理：缩到合理尺寸 + 灰度 + 提高对比，票根截图字太浅时命中率会高很多
+  // 识别前预处理：保留浅灰字 + 自动反转深色模式 + 放大偏小的截图。
+  // 旧逻辑把 >140 的灰阶直接刷成纯白，大麦订单里大量浅灰文字会在 OCR 前被抹掉。
   function preprocessForOcr(source) {
     return new Promise(resolve => {
       const img = new Image();
       img.onload = () => {
         try {
-          const maxSide = 1500;
-          const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
-          const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
-          const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+          const srcW = img.naturalWidth || img.width || 1;
+          const srcH = img.naturalHeight || img.height || 1;
+          const longSide = Math.max(srcW, srcH);
+          // 长截图不盲目缩到 1500：字会小一半；小图则放大，Tesseract 对小字更敏感。
+          let scale = 1;
+          if (longSide > 2600) scale = 2600 / longSide;
+          else if (longSide < 1600) scale = Math.min(2, 2200 / longSide);
+          const w = Math.max(1, Math.round(srcW * scale));
+          const h = Math.max(1, Math.round(srcH * scale));
           const canvas = document.createElement('canvas');
           canvas.width = w; canvas.height = h;
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, w, h);
           const data = ctx.getImageData(0, 0, w, h);
           const px = data.data;
+          const total = w * h;
+          let mean = 0;
           for (let i = 0; i < px.length; i += 4) {
-            const gray = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
-            // 对比拉伸：让浅灰字变黑、深色底变白
-            const v = gray > 140 ? 255 : (gray < 90 ? 0 : Math.round((gray - 90) / 50 * 255));
+            mean += px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+          }
+          mean /= Math.max(1, total);
+          // 深色模式截图：先反相，避免白字黑底直接送进 OCR。
+          const invert = mean < 128;
+          let meanAfter = 0;
+          const grays = new Float32Array(total);
+          for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+            let gray = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+            if (invert) gray = 255 - gray;
+            grays[j] = gray;
+            meanAfter += gray;
+          }
+          meanAfter /= Math.max(1, total);
+          for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+            // 保留灰阶层次，不做二值化：浅灰字仍能留下笔画，背景拉到接近纯白。
+            let v = Math.round((grays[j] - meanAfter) * 1.55 + 245);
+            v = Math.max(0, Math.min(255, v));
             px[i] = v; px[i + 1] = v; px[i + 2] = v;
           }
           ctx.putImageData(data, 0, 0);
@@ -589,9 +614,17 @@
   }
 
   let sharedOcrWorker = null;
+  let sharedOcrLang = '';
   async function getOcrWorker(langs) {
-    if (sharedOcrWorker) return sharedOcrWorker;
+    // 语言包必须跟着 langs 切换：旧实现复用 chi_sim 失败后的 worker，eng 兜底实际上从未生效。
+    if (sharedOcrWorker && sharedOcrLang === langs) return sharedOcrWorker;
+    if (sharedOcrWorker) {
+      try { await sharedOcrWorker.terminate(); } catch (e) { /* ignore */ }
+      sharedOcrWorker = null;
+      sharedOcrLang = '';
+    }
     sharedOcrWorker = await Tesseract.createWorker(langs);
+    sharedOcrLang = langs;
     return sharedOcrWorker;
   }
 
@@ -628,6 +661,18 @@
     return { title, venue, date };
   }
 
+  // OCR 结果打分：有日期 / 时间 / 金额 / 票务关键词才算读到了东西，避免把乱码当成功。
+  function ticketOcrTextScore(text) {
+    const src = String(text || '');
+    if (!src.trim()) return 0;
+    let score = Math.min(3, src.trim().length / 120);
+    if (/20\d{2}\s*[-/.年]\s*\d{1,2}/.test(src)) score += 3;
+    if (/\d{1,2}\s*[:：]\s*\d{2}/.test(src)) score += 2;
+    if (/[¥￥]\s*\d/.test(src)) score += 3;
+    if (/(实付|应付|票价|票面|订单|合计|演出|演唱会|音乐节|场次|座位)/.test(src)) score += 2;
+    return score;
+  }
+
   async function runTicketWalletOcr(source) {
     try {
       await window.ensureTesseract();
@@ -635,20 +680,32 @@
       if (typeof showToast === 'function') showToast(e && e.message ? e.message : 'OCR 引擎加载失败，请手动填写');
       return '';
     }
-    const prepared = await preprocessForOcr(source);
-    // 主语言包失败（中文包没下载下来）时退回纯英文，至少能拿到日期 / 价格 / 订单号
-    for (const langs of ['chi_sim+eng', 'eng']) {
-      try {
-        const worker = await getOcrWorker(langs);
-        const res = await worker.recognize(prepared);
-        const text = String((res && res.data && res.data.text) || '');
-        if (text.trim()) return text;
-      } catch (e) {
-        try { if (sharedOcrWorker) { await sharedOcrWorker.terminate(); } } catch (err) { /* ignore */ }
-        sharedOcrWorker = null;
+    async function recognizeVariant(image, langsList) {
+      let best = '';
+      let bestScore = -1;
+      for (const langs of langsList) {
+        try {
+          const worker = await getOcrWorker(langs);
+          const res = await worker.recognize(image);
+          const text = String((res && res.data && res.data.text) || '');
+          const score = ticketOcrTextScore(text);
+          if (score > bestScore) { best = text; bestScore = score; }
+          // 已经读到日期 / 金额 / 票务关键词时不再跑英文兜底，避免无谓等待。
+          if (bestScore >= 6) return best;
+        } catch (e) {
+          try { if (sharedOcrWorker) { await sharedOcrWorker.terminate(); } } catch (err) { /* ignore */ }
+          sharedOcrWorker = null;
+          sharedOcrLang = '';
+        }
       }
+      return best;
     }
-    return '';
+    // 先识别原图：大麦这类白底订单页原图往往最清楚；只有读不到有效信息时才做增强。
+    const originalText = await recognizeVariant(source, ['chi_sim+eng', 'eng']);
+    if (ticketOcrTextScore(originalText) >= 4) return originalText;
+    const prepared = await preprocessForOcr(source);
+    const preparedText = await recognizeVariant(prepared, ['chi_sim+eng', 'eng']);
+    return ticketOcrTextScore(preparedText) > ticketOcrTextScore(originalText) ? preparedText : originalText;
   }
 
   async function handleTicketWalletOcr(input) {
@@ -663,7 +720,7 @@
       let text = '';
       try { text = await runTicketWalletOcr(file); } catch (e) { text = ''; }
       if (!text.trim()) {
-        if (typeof showToast === 'function') showToast('未识别到文字，可手动填写或换一张更清晰的截图');
+        if (typeof showToast === 'function') showToast('未识别到文字：可只截订单信息区域，或换一张更清晰的截图');
         return;
       }
       // ③ 规则解析回填到唯一主表单（识别后仍可手动修改）

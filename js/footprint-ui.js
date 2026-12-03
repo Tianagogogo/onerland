@@ -1767,13 +1767,29 @@ function refreshTicketShowOptions() {
     const days = typeof buildShowDateSpan === 'function' ? buildShowDateSpan(rec.date, rec.endDate) : [rec.date];
     (days.length ? days : [rec.date]).forEach(day => expanded.push(Object.assign({}, rec, { date: day })));
   });
-  // 已取消场次排到末尾并显式标注，避免误录票根，同时保留历史选择入口。
-  expanded.sort((a, b) => Number(a.canceled) - Number(b.canceled));
+  // 已取消场次排到末尾并显式标注；其余按演出日期倒序（最近的在上），同日再按名称稳定排序。
+  expanded.sort((a, b) => {
+    const canceledDiff = Number(Boolean(a.canceled)) - Number(Boolean(b.canceled));
+    if (canceledDiff) return canceledDiff;
+    const da = String(a.date || '').slice(0, 10);
+    const db = String(b.date || '').slice(0, 10);
+    if (da !== db) {
+      if (!da) return 1;
+      if (!db) return -1;
+      return db.localeCompare(da);
+    }
+    return String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN');
+  });
   const current = sel.value;
+  const currentRec = current ? ticketShowRecords[Number(current)] : null;
   ticketShowRecords = expanded;
   sel.innerHTML = `<option value="">选择场次自动带入</option>` +
     expanded.map((rec, i) => `<option value="${i}">${rec.canceled ? '[已取消] ' : ''}${escapeTicketHtml(rec.name)}${rec.date ? ` · ${rec.date}` : ''}${rec.venue ? ` · ${escapeTicketHtml(rec.venue)}` : ''}</option>`).join('');
-  sel.value = current && expanded[Number(current)] ? current : '';
+  // 排序后旧索引会指向别的场次：按「名称 + 日期」找回原选择。
+  const nextIndex = currentRec
+    ? expanded.findIndex(rec => rec.name === currentRec.name && String(rec.date || '') === String(currentRec.date || ''))
+    : -1;
+  sel.value = nextIndex >= 0 ? String(nextIndex) : '';
 }
 
 function applyTicketShowPick(value) {
