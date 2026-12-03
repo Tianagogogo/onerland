@@ -21038,9 +21038,10 @@ body.tool-mode .collection-custom-member-field {
 .setlist-credit {
   display: inline;
   margin-left: 4px;
-  font-size: 11px;
-  font-style: italic;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 400;
   line-height: 1.5;
-  color: #a16207;
+  color: #3f3f46;
   letter-spacing: 0.02em;
 }
