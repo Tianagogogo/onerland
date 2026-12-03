@@ -385,6 +385,7 @@ function checkinMembersText(members) {
 }
 
 // 成员标签：颜色直接取 config.js 的 ARTIST_COLORS（团=红渐变，岳岳紫、木子洋玫红、灵超蓝）
+// 单人标签可点击，直接筛选「只含该成员」的打卡点
 function checkinMemberTagsHtml(members) {
   const list = Array.isArray(members) ? members.filter(Boolean) : [];
   const shown = list.length ? (list.includes('ONER全员') ? ['ONER全员'] : list) : ['ONER全员'];
@@ -395,8 +396,25 @@ function checkinMemberTagsHtml(members) {
     const style = palette
       ? ` style="background:${palette.bg};border-color:transparent;color:#fff;"`
       : '';
-    return `<span class="checkin-tag is-member"${style}>${travelEsc(m)}</span>`;
+    return `<button type="button" class="checkin-tag is-member is-filter" title="只看 ${travelEsc(m)} 的单人打卡" onclick="event.stopPropagation(); setCheckinMemberFilter('${travelEsc(m)}')"${style}>${travelEsc(m)}</button>`;
   }).join('');
+}
+
+function checkinMemberList(members) {
+  if (Array.isArray(members)) return members.map(m => String(m || '').trim()).filter(Boolean);
+  const raw = String(members || '').trim();
+  if (!raw) return [];
+  return raw.replace(/^\{|\}$/g, '').split(/[·,，|]/).map(m => m.trim()).filter(Boolean);
+}
+
+function checkinFilteredSpots(spots) {
+  const filter = String(checkinState.memberFilter || 'ONER全员');
+  const list = Array.isArray(spots) ? spots : [];
+  if (filter === 'ONER全员') return list;
+  return list.filter(sp => {
+    const people = checkinMemberList(sp && sp.members).filter(m => m !== 'ONER全员');
+    return people.length === 1 && people[0] === filter;
+  });
 }
 
 function checkinCategoryIcon(category) {
@@ -1160,6 +1178,9 @@ function renderCheckinSection() {
   const isAdmin = checkinIsAdmin();
   const city = String(checkinState.city || box.dataset.city || '').trim();
   const spots = checkinState.spots;
+  const visibleSpots = checkinFilteredSpots(spots);
+  const memberFilter = String(checkinState.memberFilter || 'ONER全员');
+  const filterLabel = memberFilter === 'ONER全员' ? '' : ` · 仅 ${memberFilter}`;
   const pending = isAdmin ? checkinState.pending : [];
   const memberChips = CHECKIN_MEMBERS.map(m =>
     `<button type="button" class="checkin-chip ${checkinState.memberFilter === m ? 'is-active' : ''}" onclick="setCheckinMemberFilter('${travelEsc(m)}')">${travelEsc(m)}</button>`
@@ -1172,13 +1193,13 @@ function renderCheckinSection() {
     </div>
 
     <div class="checkin-list-head">
-      <span>📍 ${travelEsc(city)} · 同款打卡 (${spots.length})</span>
+      <span>📍 ${travelEsc(city)} · 同款打卡 (${visibleSpots.length})${travelEsc(filterLabel)}</span>
     </div>
     ${checkinState.loading
       ? `<div class="checkin-empty">⏳ 正在加载同款打卡点…</div>`
-      : spots.length
-        ? `<div class="checkin-list">${checkinRowsHtml(spots, isAdmin ? 'approved' : '', city)}</div>`
-        : `<div class="checkin-empty">${checkinState.failed ? '暂时无法加载打卡点，稍后再看看～' : '还没有同款打卡点，欢迎下方投稿~'}</div>`}
+      : visibleSpots.length
+        ? `<div class="checkin-list">${checkinRowsHtml(visibleSpots, isAdmin ? 'approved' : '', city)}</div>`
+        : `<div class="checkin-empty">${checkinState.failed ? '暂时无法加载打卡点，稍后再看看～' : (spots.length && memberFilter !== 'ONER全员' ? `没有${travelEsc(memberFilter)}的单人打卡，切换「ONER全员」看全部` : '还没有同款打卡点，欢迎下方投稿~')}</div>`}
 
     <button type="button" class="checkin-toggle-form" onclick="toggleCheckinForm()">
       ${checkinState.formOpen ? '✕ 收起表单' : (isAdmin ? '➕ 录入同款打卡点（免审直发）' : '➕ 投稿同款打卡点（需审核）')}
