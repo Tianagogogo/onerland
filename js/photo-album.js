@@ -667,11 +667,12 @@
     const days = [];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return days;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) { days.push(start); return days; }
-    const cur = new Date(`${start}T00:00:00`);
-    const last = new Date(`${end}T00:00:00`);
+    const cur = new Date(`${start}T12:00:00`);
+    const last = new Date(`${end}T12:00:00`);
     let guard = 0;
     while (cur <= last && guard < 60) {
-      days.push(cur.toISOString().slice(0, 10));
+      const pad = n => String(n).padStart(2, '0');
+      days.push(`${cur.getFullYear()}-${pad(cur.getMonth() + 1)}-${pad(cur.getDate())}`);
       cur.setDate(cur.getDate() + 1);
       guard += 1;
     }
