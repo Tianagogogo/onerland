@@ -31,15 +31,21 @@
         "round_name": "预售",
         "sale_time": "2026-11-20 13:14",
         "platform": "大麦 / 坤音商城小程序 / 猫眼 / 携程"
+      },
+      {
+        "round_name": "二开",
+        "sale_time": "2026-12-04 13:14",
+        "platform": "大麦｜坤音商城小程序｜猫眼｜携程"
       }
     ],
-    "source_url": "https://weibo.com/6524267181/Rsep5h8Zc",
+    "source_url": "https://weibo.com/6524267181/RudMPuAqa",
     "related_urls": [
       "https://weibo.com/6400910760/Rs5TNeLks",
       "https://weibo.com/6400910962/Rs5U8agNf",
       "https://weibo.com/6524267181/Rsfo6bEZu",
       "https://weibo.com/6524267181/Rsep5h8Zc",
-      "https://weibo.com/6392771552/Rs5Tnwav6"
+      "https://weibo.com/6392771552/Rs5Tnwav6",
+      "https://weibo.com/6524267181/RudMPuAqa"
     ],
     "_priority": 1
   },
@@ -108,12 +114,18 @@
         "round_name": "二开",
         "sale_time": "2026-11-23 13:14",
         "platform": "大麦 / 猫眼"
+      },
+      {
+        "round_name": "三开",
+        "sale_time": "2026-12-03 17:17（12月5日场）、2026-12-03 18:17（12月6日场）",
+        "platform": "大麦 / 猫眼 / 坤音商城小程序 / 携程"
       }
     ],
-    "source_url": "https://weibo.com/6524267181/Ru6PcrrXv",
+    "source_url": "https://weibo.com/6524267181/RucXCoGT2",
     "related_urls": [
       "https://weibo.com/6524267181/RsGGvmZ6m",
-      "https://weibo.com/6524267181/Ru6PcrrXv"
+      "https://weibo.com/6524267181/Ru6PcrrXv",
+      "https://weibo.com/6524267181/RucXCoGT2"
     ],
     "_priority": 1
   },
