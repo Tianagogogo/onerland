@@ -903,7 +903,7 @@ function buildShowCalendarModel(item) {
 function buildShowCalendarICS(item, model) {
   if (!item || !model) return '';
   const summary = `🎫 ONERLAND提醒：${model.summaryTitle} - ${model.label}`;
-  const uidSeed = String(item.cloudId || `${model.dateKey}-${item.venue || item.city || ''}`)
+  const uidSeed = String(`${item.cloudId || `${model.dateKey}-${item.venue || item.city || ''}`}${item._calendarDateOverride ? `-${item._calendarDateOverride}` : ''}`)
     .replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'local';
   const lines = [
     'BEGIN:VCALENDAR',
@@ -1106,9 +1106,9 @@ function findShowRecordById(cloudId) {
 }
 
 // 日期行与时间胶囊共用同一个日历入口
-function handleShowCalendarClick(cloudId, fallbackItem) {
+function handleShowCalendarClick(cloudId, fallbackItem, dateOverride) {
   try {
-    return exportShowICS(cloudId, { mode: 'show', fallbackItem: fallbackItem || null });
+    return exportShowICS(cloudId, { mode: 'show', fallbackItem: fallbackItem || null, dateOverride: dateOverride || '' });
   } catch (e) {
     if (typeof toastError === 'function') toastError(`日历生成失败：${e.message || '未知错误'}`);
     return 'error';
@@ -1117,11 +1117,25 @@ function handleShowCalendarClick(cloudId, fallbackItem) {
 
 function exportShowICS(cloudId, options) {
   const opts = options || {};
-  const item = findShowRecordById(cloudId) || opts.fallbackItem || null;
-  if (!item) {
+  const foundItem = findShowRecordById(cloudId) || opts.fallbackItem || null;
+  if (!foundItem) {
     if (typeof toastError === 'function') toastError('未找到该场次，无法生成日历');
     return 'missing';
   }
+  // 展示层拆开的日次卡片：把日历日期钉在该场当天，而不是整段连开区间。
+  const dateOverride = String(opts.dateOverride || '').slice(0, 10);
+  const item = dateOverride
+    ? {
+        ...foundItem,
+        date: dateOverride,
+        show_date: dateOverride,
+        showDate: dateOverride,
+        endDate: dateOverride,
+        end_date: dateOverride,
+        rounds: [],
+        _calendarDateOverride: dateOverride
+      }
+    : foundItem;
 
   let ics = '';
   let label = '';
@@ -4010,7 +4024,7 @@ function renderArchiveTimelineBody(box) {
               <div class="card-venue-meta">
                 <div class="card-venue-meta-main">
                   <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.showDate))}${attrEsc(archiveSplitDayText)}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</span>`
-                    : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${attrEsc(archiveSplitDayText)}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</button>`}</p>
+                    : `<button type="button" class="archive-date-ics meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '')}', null, '${String(item._splitDay || '').replace(/['<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.showDate))}${attrEsc(archiveSplitDayText)}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</button>`}</p>
                   ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
                   ${item.venue ? `<p class="archive-venue-row meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${attrEsc(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>` : ''}
                   ${archiveMetaRowHtml}
