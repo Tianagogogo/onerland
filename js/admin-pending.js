@@ -119,9 +119,9 @@
     if (!n && !state.errors) { box.classList.add('hidden'); box.innerHTML = ''; return; }
     const parts = [
       chip('feedback', '💬 反馈待处理', c.feedback, "openAdminFeedbackInbox()"),
-      chip('checkin', '🍜 同款打卡', c.checkin, ''),
+      chip('checkin', '🍜 同款打卡', c.checkin, "jumpAdminPendingCheckin()"),
       chip('media', '🎬 物料投稿', c.media, "jumpAdminPendingMedia()"),
-      chip('endorsement', '💼 商务投稿', c.endorsement, ''),
+      chip('endorsement', '💼 商务投稿', c.endorsement, "jumpAdminPendingEndorsement()"),
       chip('proof', '🎟️ 票根复核', c.proof, "jumpAdminPendingProof()")
     ].filter(Boolean).join('');
     box.innerHTML = `<span class="admin-pending-title">⏳ 待审核 ${n} 条</span>${parts}${state.errors ? '<span class="admin-pending-warn">部分队列读取失败</span>' : ''}`;
@@ -162,6 +162,20 @@
     }, 60);
   };
 
+  window.jumpAdminPendingCheckin = function () {
+    if (typeof openCheckinHelper !== 'function') return;
+    openCheckinHelper({ city: '', title: '全站同款打卡' });
+    setTimeout(() => {
+      try {
+        if (typeof checkinState !== 'undefined') checkinState.pendingOpen = true;
+        if (typeof renderCheckinSection === 'function') renderCheckinSection();
+      } catch (e) { /* ignore */ }
+      if (typeof loadCheckinPending === 'function') loadCheckinPending();
+      const el = document.querySelector('#checkin-modal .checkin-admin');
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+  };
+
   window.jumpAdminPendingProof = function () {
     if (typeof setAdminConsoleTab === 'function') setAdminConsoleTab('shows');
     setTimeout(() => {
@@ -169,6 +183,16 @@
       if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       if (typeof loadProofReviewQueue === 'function') loadProofReviewQueue('pending');
     }, 60);
+  };
+
+  window.jumpAdminPendingEndorsement = function () {
+    if (typeof openBrandModal !== 'function') return;
+    openBrandModal('all');
+    setTimeout(() => {
+      if (typeof loadEndorsementSubmissions === 'function') loadEndorsementSubmissions(true);
+      const el = document.getElementById('endorsement-submission-title');
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
   };
 
   document.addEventListener('DOMContentLoaded', () => {
