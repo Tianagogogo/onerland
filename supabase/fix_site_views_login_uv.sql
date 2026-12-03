@@ -10,10 +10,12 @@ security definer
 set search_path = public
 as $$
 declare
-  v_days int := greatest(1, least(90, coalesce(p_days, 7)));
+  v_days int := coalesce(p_days, 7);
   v_start timestamptz;
   v_result jsonb;
 begin
+  if v_days < 1 then v_days := 1; end if;
+  if v_days > 90 then v_days := 90; end if;
   v_start := ((now() at time zone 'Asia/Shanghai')::date - (v_days - 1))::timestamp at time zone 'Asia/Shanghai';
 
   select jsonb_build_object(
