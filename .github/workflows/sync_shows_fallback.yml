@@ -1,4 +1,4 @@
-name: Sync Shows Fallback Snapshot
+name: Sync Static Fallback Snapshots
 
 on:
   schedule:
@@ -37,5 +37,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Sync fallback snapshot and push
+      - name: Sync static fallback snapshots and push
         run: node scripts/sync-shows-fallback.mjs ${{ (github.event_name == 'workflow_dispatch' && inputs.force) && '--force' || '' }}

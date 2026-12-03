@@ -514,6 +514,27 @@ async function fetchChantRemoteSongs() {
   }
 }
 
+/** 读取仓库内的应援词静态快照（assets/chants_fallback.json，由每日同步脚本生成，只读） */
+async function chantStaticSnapshotRead() {
+  if (typeof fetch !== 'function') return null;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+  try {
+    const res = await fetch('assets/chants_fallback.json', {
+      cache: 'force-cache',
+      signal: controller ? controller.signal : undefined
+    });
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return null;
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) return null;
+    return rows;
+  } catch (e) {
+    if (timer) clearTimeout(timer);
+    return null;
+  }
+}
+
 async function loadChantSongs(force) {
   force = Boolean(force);
   if (chantLoadPromise && !force) return chantLoadPromise;
@@ -543,9 +564,16 @@ async function loadChantSongs(force) {
         chantRemoteSongs = offline.rows.map(normalizeChantRecord);
         chantState.error = `云端应援词库读取失败，已自动切换到本机离线副本（${offline.rows.length} 首 · ${new Date(offline.savedAt).toLocaleString()}）。`;
       } else {
-        chantState.error = `云端应援词库读取失败：${remote.error || '未知错误'}。当前只显示本机草稿，其他设备与访客看不到云端数据。`;
+        const snapshot = await chantStaticSnapshotRead();
+        if (snapshot && snapshot.length) {
+          chantRemoteSongs = snapshot.map(normalizeChantRecord);
+          chantLoadedFromRemote = false;
+          chantState.error = `云端应援词库暂时不可用，当前显示「静态备份」（${snapshot.length} 首，只读，新增与修改暂不可用）。`;
+        } else {
+          chantState.error = `云端应援词库读取失败：${remote.error || '未知错误'}。当前只显示本机草稿，其他设备与访客看不到云端数据。`;
+        }
       }
-      if (typeof toastError === 'function') toastError(chantState.error, 5200);
+      if (chantState.error && typeof toastError === 'function') toastError(chantState.error, 5200);
     }
     renderChantPage();
     loadChantRatingStats(true);

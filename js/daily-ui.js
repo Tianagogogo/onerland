@@ -196,6 +196,26 @@ function dailyDedupMediaRows(rows) {
   return Array.from(kept.values());
 }
 
+/** 读取仓库内的物料静态快照（assets/daily_fallback.json，由每日同步脚本生成，只读） */
+async function dailyStaticSnapshotRead() {
+  if (typeof fetch !== 'function') return null;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+  try {
+    const res = await fetch('assets/daily_fallback.json', {
+      cache: 'force-cache',
+      signal: controller ? controller.signal : undefined
+    });
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows : null;
+  } catch (e) {
+    if (timer) clearTimeout(timer);
+    return null;
+  }
+}
+
 async function loadOnerDaily(force) {
   if (!force) {
     const cached = dailyReadCache();
@@ -219,7 +239,14 @@ async function loadOnerDaily(force) {
   } catch (e) {
     console.warn('加载 ONER 小日常失败:', e);
     const cached = dailyReadCache();
-    dailyState.rows = cached ? dailyDedupMediaRows(cached.rows.map(dailyNormalizeRow)) : [];
+    if (cached) {
+      dailyState.rows = dailyDedupMediaRows(cached.rows.map(dailyNormalizeRow));
+    } else {
+      const snapshot = await dailyStaticSnapshotRead();
+      dailyState.rows = snapshot && snapshot.length
+        ? dailyDedupMediaRows(snapshot.map(dailyNormalizeRow))
+        : [];
+    }
   } finally {
     dailyState.loading = false;
     renderOnerDaily();

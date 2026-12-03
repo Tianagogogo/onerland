@@ -20,6 +20,8 @@ import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT_FILE = path.join(ROOT, 'assets/shows_fallback.json');
+const CHANT_OUT_FILE = path.join(ROOT, 'assets/chants_fallback.json');
+const DAILY_OUT_FILE = path.join(ROOT, 'assets/daily_fallback.json');
 const INDEX_FILE = path.join(ROOT, 'index.html');
 const SW_FILE = path.join(ROOT, 'sw.js');
 
@@ -56,6 +58,31 @@ async function fetchShows(url, key) {
     .map(item => (item && item.payload) ? item.payload : item)
     .filter(item => item && item.id != null);
   if (!rows.length) fail('拉取结果为空，未覆盖旧快照（避免把兜底清空）');
+  return rows;
+}
+
+/** 通用表读取：只读 anon key 拿全表，失败返回 null（不覆盖旧快照） */
+async function fetchTable(url, key, table, select, order) {
+  const build = fields => `${url}/rest/v1/${table}?select=${fields}&order=${order}`;
+  let res = await fetch(build(select), { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+  if (!res.ok) {
+    const raw = await res.text().catch(() => '');
+    // 兼容旧库缺列：去掉报错里提到的列再试一次
+    const m = raw.match(/column\s+"?([a-z_]+)"?\s+does not exist/i);
+    if (m && select.includes(m[1])) {
+      const narrow = select.split(',').filter(f => f !== m[1]).join(',');
+      res = await fetch(build(narrow), { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    }
+    if (!res.ok) {
+      log(`⚠ ${table} 拉取失败：HTTP ${res.status}（保留旧快照）`);
+      return null;
+    }
+  }
+  const rows = await res.json().catch(() => null);
+  if (!Array.isArray(rows) || !rows.length) {
+    log(`⚠ ${table} 拉取结果为空（保留旧快照）`);
+    return null;
+  }
   return rows;
 }
 
@@ -96,21 +123,50 @@ function sh(cmd) {
 
 (async () => {
   const { url, key } = await readSupabaseConfig();
+
   log(`→ 拉取 ${url} 演出数据…`);
   const rows = await fetchShows(url, key);
 
+  log('→ 拉取应援词 / 物料数据…');
+  const chants = await fetchTable(
+    url, key, 'fan_chants',
+    'id,title,category,album,video_url,content,created_at,audio_url',
+    'created_at.asc'
+  );
+  const dailies = await fetchTable(
+    url, key, 'oner_daily_videos',
+    'id,category,title,bvid,page_num,start_sec,episode_date,episode_note,sort_order,created_at',
+    'episode_date.desc.nullslast,id.desc'
+  );
+
   const json = JSON.stringify(rows);
-  const prevRaw = await readFile(OUT_FILE, 'utf8').catch(() => '');
-  let prevJson = '';
-  try { prevJson = prevRaw ? JSON.stringify(JSON.parse(prevRaw)) : ''; } catch (e) { prevJson = ''; }
-  if (!argv.includes('--force') && prevJson && prevJson === json) {
-    log('✓ 数据无变化，跳过（不升版本、不产生提交）');
+  const chantJson = chants ? JSON.stringify(chants) : null;
+  const dailyJson = dailies ? JSON.stringify(dailies) : null;
+
+  let changed = 0;
+  const writeIfChanged = async (file, data, label, count, unit) => {
+    if (data == null) return;
+    const prevRaw = await readFile(file, 'utf8').catch(() => '');
+    let prevJson = '';
+    try { prevJson = prevRaw ? JSON.stringify(JSON.parse(prevRaw)) : ''; } catch (e) { prevJson = ''; }
+    if (!argv.includes('--force') && prevJson === data) {
+      log(`✓ ${label} 无变化`);
+      return;
+    }
+    await writeFile(file, data);
+    changed += 1;
+    const kb = (Buffer.byteLength(data) / 1024).toFixed(1);
+    log(`✓ 已写入 ${path.relative(ROOT, file)}：${count} ${unit}，${kb} KB`);
+  };
+
+  await writeIfChanged(OUT_FILE, json, '演出', rows.length, '场');
+  await writeIfChanged(CHANT_OUT_FILE, chantJson, '应援词', chants ? chants.length : 0, '首');
+  await writeIfChanged(DAILY_OUT_FILE, dailyJson, '物料', dailies ? dailies.length : 0, '条');
+
+  if (!changed) {
+    log('✓ 三份快照均无变化，跳过（不升版本、不产生提交）');
     return;
   }
-
-  await writeFile(OUT_FILE, json);
-  const kb = (Buffer.byteLength(json) / 1024).toFixed(1);
-  log(`✓ 已写入 assets/shows_fallback.json：${rows.length} 场，${kb} KB`);
 
   if (DRY) {
     log('（--dry：未升版本、未提交）');
@@ -122,7 +178,7 @@ function sh(cmd) {
   log(`✓ 版本号 ${stamp.from} → ${stamp.to}，SW ${swVersion}`);
 
   sh('git add -A');
-  const msg = `chore: 同步演出静态兜底快照（${rows.length} 场）`;
+  const msg = `chore: 同步静态兜底快照（演出 ${rows.length} 场${chants ? ` / 应援词 ${chants.length} 首` : ''}${dailies ? ` / 物料 ${dailies.length} 条` : ''}）`;
   sh(`git commit -q -m "${msg}"`);
   log(`✓ 已提交：${sh('git log --oneline -1')}`);
 
