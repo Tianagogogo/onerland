@@ -629,7 +629,7 @@
     if (/traineddata|language|Network error while fetching/i.test(msg)) {
       return 'OCR 语言包加载失败：请检查网络后重试，或先手动填写';
     }
-    if (/worker|core|TesseractCore|importScripts|wasm/i.test(msg)) {
+    if (/OCR 引擎|超时|worker|core|TesseractCore|importScripts|wasm/i.test(msg)) {
       return 'OCR 引擎加载失败：请刷新页面后重试，或先手动填写';
     }
     return '识别失败：可手动填写，或换一张更清晰的截图';
