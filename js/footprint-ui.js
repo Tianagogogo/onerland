@@ -65,6 +65,15 @@ function renderFootprintPage() {
   refreshTicketShowOptions();
   renderTicketCanvasPreview();
   syncFootprintVisualTheme();
+  // 相册墙 / 未归类照片：页面打开后一定跑一次，避免无足迹卡片时照片没入口
+  if (typeof hydrateFootprintAlbumWallsByDate === 'function') {
+    setTimeout(() => {
+      try {
+        const list = typeof getUnifiedFootprintList === 'function' ? getUnifiedFootprintList() : [];
+        hydrateFootprintAlbumWallsByDate(list);
+      } catch (e) { /* ignore */ }
+    }, 0);
+  }
 }
 
 // 同步足迹模块的视觉主题（与全局应援色共用同一套 CSS 变量）
