@@ -1,1 +1,5 @@
 .aider*
+
+# 本地备份与密钥（不要提交）
+.env.backup
+backups/
