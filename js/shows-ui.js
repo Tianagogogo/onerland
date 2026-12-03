@@ -671,6 +671,22 @@ function attrEsc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/['"<>]/g, '');
 }
 
+function boothImgsOf(item) {
+  return (Array.isArray(item && item.merchBoothImgs) ? item.merchBoothImgs : [])
+    .map(src => String(src || '').trim())
+    .filter(src => /^(https?:\/\/|assets\/|data:image\/)/i.test(src))
+    .slice(0, 4);
+}
+
+function boothImgsHtml(imgs, variant) {
+  if (!Array.isArray(imgs) || !imgs.length) return '';
+  const size = variant === 'archive' ? 'w-9 h-9' : 'w-10 h-10';
+  return `<div class="booth-imgs-row flex items-center gap-1.5 flex-wrap mt-1">${imgs.map((src, i) => {
+    const safeSrc = attrEsc(src);
+    return `<img src="${safeSrc}" data-booth-src="${safeSrc}" alt="官方小卖部 ${i + 1}" title="点击查看小卖部图片" loading="lazy" decoding="async" referrerpolicy="no-referrer" onclick="event.stopPropagation(); openLightbox(this.dataset.boothSrc, '官方小卖部')" class="${size} rounded-lg object-cover border border-slate-200 bg-white cursor-zoom-in" onerror="this.style.display='none'" />`;
+  }).join('')}</div>`;
+}
+
 function encodeShowMapValue(value) {
   try {
     return encodeURIComponent(String(value || ''));
@@ -3066,6 +3082,7 @@ function renderTourCards() {
     const slotPopoverId = `tour-slot-pop-${item.cloudId || idx}`;
     const buddyEntries = getMergedBuddyEntries(item.cloudId);
     const safeBooth = String(item.merchBooth || '').replace(/['"<>]/g, '');
+    const boothImgs = boothImgsOf(item);
     const seatUrl = String(item.seatUrl || '').replace(/['"<>']/g, '');
     const st = item.showState;
     const isSale = st.status === SHOW_STATUS.UPCOMING_SALE;
@@ -3233,6 +3250,7 @@ function renderTourCards() {
               </div>
             </div>
             ${safeBooth ? `<p class="text-[11px] text-slate-500 truncate" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
+            ${boothImgsHtml(boothImgs)}
             ${item.rescheduleNote ? `<p class="text-[11px] text-amber-700">📝 改期记录：${item.rescheduleNote}</p>` : ''}
             ${isCanceled && typeof getShowCancelNote === 'function' && getShowCancelNote(item) ? `<p class="show-cancel-note">📝 ${attrEsc(getShowCancelNote(item))}</p>` : ''}
             ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
@@ -3888,6 +3906,7 @@ function renderArchiveTimelineBody(box) {
     const safeTitle = String(displayArchiveTitle || '').replace(/['"<>]/g, '');
     const slotPopoverId = `arc-slot-pop-${item.cloudId || idx}`;
     const safeBooth = String(item.merchBooth || '').replace(/['"<>]/g, '');
+    const boothImgs = boothImgsOf(item);
     const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));
     const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
     const isRescheduled = typeof isShowRescheduled === 'function' && isShowRescheduled(item);
@@ -4021,6 +4040,7 @@ function renderArchiveTimelineBody(box) {
               </div>
               <span class="archive-strip-title title-clickable font-bold text-sm text-slate-900 leading-snug" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${attrEsc(safeTitle)}" data-info-venue="${attrEsc(item.venue)}" data-info-price="${attrEsc(archivePrice)}" data-info-date="${attrEsc(`${item.showDate || ''}${item.showTime ? ` ${item.showTime}` : ''}`)}" data-info-slot="${attrEsc(item.slot)}" data-info-sale="${attrEsc(item.saleInfo || item.sale_note || '')}" data-info-cloud-id="${attrEsc(item.cloudId)}">${safeTitle}<span class="title-chevron" aria-hidden="true">›</span></span>
               ${safeBooth ? `<p class="archive-booth-row text-[10px] text-slate-500" title="${safeBooth}">🛍️ 官方小卖部：${safeBooth}</p>` : ''}
+              ${boothImgsHtml(boothImgs, 'archive')}
               <div class="card-venue-meta">
                 <div class="card-venue-meta-main">
                   <p class="archive-date-row text-xs text-slate-500">${isCanceled                ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.showDate))}${attrEsc(archiveSplitDayText)}${archiveClockTime ? ` ${attrEsc(archiveClockTime)}` : ''}</span>`

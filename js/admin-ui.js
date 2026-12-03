@@ -1,5 +1,6 @@
 let adminScheduleImgs = [];
 let adminScheduleImgsLoaded = false;
+let adminBoothImgs = [];
 
 // ================= 🛠️ 独立管理台分板块 Tab =================
 const ADMIN_CONSOLE_TAB_KEY = 'onerland_admin_console_tab_v1';
@@ -101,6 +102,64 @@ async function clearOnerlandAdminCaches() {
 }
 
 
+
+function renderAdminBoothThumbs() {
+  const box = document.getElementById('adm-booth-thumbs');
+  if (!box) return;
+  box.innerHTML = adminBoothImgs.length
+    ? adminBoothImgs.map((src, i) => `
+        <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-300 bg-white">
+          <img src="${String(src).replace(/"/g, '&quot;')}" onclick="openLightbox(this.src, '官方小卖部 #${i + 1}')" class="w-full h-full object-cover cursor-zoom-in" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'" />
+          <button type="button" onclick="adminBoothImgs.splice(${i}, 1); renderAdminBoothThumbs();" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-900/80 text-white text-[10px]">✕</button>
+        </div>
+      `).join('')
+    : `<span class="text-[11px] text-slate-400">暂无图片（可上传位置图、价目表或现场实拍）</span>`;
+}
+
+async function handleAdminBoothFiles(event) {
+  const files = Array.from(event.target.files || []);
+  const remain = Math.max(0, 4 - adminBoothImgs.length);
+  const picked = files.slice(0, remain);
+  if (files.length > remain && typeof showToast === 'function') showToast('小卖部图片最多 4 张');
+  for (const file of picked) {
+    try {
+      const dataUrl = typeof compressTimetableImage === 'function'
+        ? await compressTimetableImage(file, 1600, 0.82)
+        : await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = ev => resolve(ev.target.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+      if (dataUrl) adminBoothImgs.push(dataUrl);
+    } catch (e) {
+      console.warn('小卖部图片读取失败', e);
+    }
+  }
+  event.target.value = '';
+  renderAdminBoothThumbs();
+}
+
+function addAdminBoothUrl() {
+  const inp = document.getElementById('adm-booth-url');
+  const raw = (inp?.value || '').trim();
+  const val = typeof normalizeMediaUrl === 'function' ? normalizeMediaUrl(raw) : raw;
+  if (inp && val !== raw) inp.value = val;
+  if (!val) return;
+  if (adminBoothImgs.length >= 4) {
+    if (typeof showToast === 'function') showToast('小卖部图片最多 4 张');
+    return;
+  }
+  if (adminBoothImgs.includes(val)) return;
+  adminBoothImgs.push(val);
+  inp.value = '';
+  renderAdminBoothThumbs();
+}
+
+function clearAdminBoothImgs() {
+  adminBoothImgs = [];
+  renderAdminBoothThumbs();
+}
 
 function renderAdminScheduleThumbs() {
   const box = document.getElementById('adm-schedule-thumbs');
@@ -661,6 +720,8 @@ function startEditShow(kind, cloudId, fallback) {
   if (document.getElementById('adm-merch-booth')) {
     document.getElementById('adm-merch-booth').value = item.merchBooth || '';
   }
+  adminBoothImgs = Array.isArray(item.merchBoothImgs) ? [...item.merchBoothImgs] : [];
+  renderAdminBoothThumbs();
   document.getElementById('adm-url').value = (item.url && item.url !== '#') ? item.url : ((item.source_url && item.source_url !== '#') ? item.source_url : '');
   const adminRounds = Array.isArray(item.rounds) ? item.rounds : [];
   setAdminSaleRoundRows(adminRounds);
@@ -910,8 +971,10 @@ function resetAdminForm() {
   if (modalEl && modalEl.dataset) modalEl.dataset.editingId = '';
   adminScheduleImgs = [];
   renderAdminScheduleThumbs();
+  adminBoothImgs = [];
+  renderAdminBoothThumbs();
   resetAdminPosterBatchUI(true);
-  ['adm-title', 'adm-theme', 'adm-city', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-url', 'adm-reschedule-note', 'adm-original-poster', 'adm-prices'].forEach(id => {
+  ['adm-title', 'adm-theme', 'adm-city', 'adm-date', 'adm-body', 'adm-poster', 'adm-seat', 'adm-transport', 'adm-exit-guide', 'adm-slot', 'adm-schedule-slot', 'adm-merch-booth', 'adm-booth-url', 'adm-url', 'adm-reschedule-note', 'adm-original-poster', 'adm-prices'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -984,6 +1047,7 @@ async function submitAdminQuickPostInner() {
   const slotText = (document.getElementById('adm-schedule-slot')?.value
     || document.getElementById('adm-slot')?.value || '').trim();
   const merchBooth = (document.getElementById('adm-merch-booth')?.value || '').trim();
+  const merchBoothImgs = adminBoothImgs.map(src => String(src || '').trim()).filter(Boolean).slice(0, 4);
   const rescheduleNote = (document.getElementById('adm-reschedule-note')?.value || '').trim();
   const pricesText = (document.getElementById('adm-prices')?.value || '').trim();
   const originalPosterUrl = (document.getElementById('adm-original-poster')?.value || '').trim();
@@ -1087,6 +1151,14 @@ async function submitAdminQuickPostInner() {
     } catch (e) { cloudScheduleImgs = adminScheduleImgs; }
   }
 
+  // 小卖部图片：同样先落云存储，meta 只留链接
+  let cloudBoothImgs = merchBoothImgs;
+  if (merchBoothImgs.length) {
+    try {
+      cloudBoothImgs = await uploadScheduleImgsIfNeeded(merchBoothImgs, 'booth');
+    } catch (e) { cloudBoothImgs = merchBoothImgs; }
+  }
+
   // 列表缩略图：海报已是云链接且还没有小图时，现场生成一张（480px WebP）
   if (mergedPosterThumb && !mergedPosterThumb.includes(`_${POSTER_THUMB_TAG}`)) mergedPosterThumb = '';
   if (!mergedPosterThumb && /^https?:\/\//i.test(mergedPoster)) {
@@ -1153,6 +1225,7 @@ async function submitAdminQuickPostInner() {
           showTime: finalShowTime,
           show_time: finalShowTime,
           merchBooth: mergedBooth,
+          merchBoothImgs: cloudBoothImgs,
           scheduleImgs: adminScheduleImgsLoaded ? (cloudScheduleImgs || adminScheduleImgs) : undefined,
           theme: mergedTheme || normalizeSeriesKey(mergedTitle),
           showFormat: mergedShowFormat,
@@ -1196,6 +1269,7 @@ async function submitAdminQuickPostInner() {
           showTime: finalShowTime,
           show_time: finalShowTime,
           merchBooth: mergedBooth,
+          merchBoothImgs: cloudBoothImgs,
           scheduleImgs: adminScheduleImgsLoaded ? (cloudScheduleImgs || adminScheduleImgs) : undefined,
           viewImgs: await uploadScheduleImgsIfNeeded(
             (existing && Array.isArray(existing.viewImgs) && existing.viewImgs.length)
