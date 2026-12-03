@@ -3854,11 +3854,15 @@ function normalizeBuddyRow(row) {
 async function fetchBuddyIntents(eventId) {
   try {
     // 公共列表严格脱敏：绝不查询 contact_info
-    const url = `${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}?event_id=eq.${encodeURIComponent(eventId)}`
+    // 优先读脱敏视图 concert_buddies_public，视图不存在时回退主表
+    const buildUrl = (table) => `${SUPABASE_URL}/rest/v1/${table}?event_id=eq.${encodeURIComponent(eventId)}`
       + `&status=eq.${BUDDY_STATUS_OPEN}`
       + `&select=id,event_id,device_id,nickname,fandom_type,member_tags,need_tags,status,created_at`
       + `&order=event_id.desc,id.desc&limit=50`;
-    const res = await fetch(url, { headers: buddyHeaders(), cache: 'no-store' });
+    let res = await fetch(buildUrl('concert_buddies_public'), { headers: buddyHeaders(), cache: 'no-store' });
+    if (!res.ok) {
+      res = await fetch(buildUrl(BUDDY_TABLE), { headers: buddyHeaders(), cache: 'no-store' });
+    }
     if (!res.ok) return null;
     const rows = await res.json();
     if (!Array.isArray(rows)) return null;
@@ -4024,8 +4028,32 @@ function buddyStateFor(buddyId) {
   return window.buddyState[key];
 }
 
+// 搭子相关 RPC 统一入口（数据库函数未部署时抛错，调用方回退旧 REST）
+async function buddyRpc(fnName, params) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+    method: 'POST',
+    headers: { ...buddyHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(params || {})
+  });
+  if (!res.ok) {
+    const err = new Error(`HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json().catch(() => null);
+}
+
 // 发布者联系方式（仅在自己申请被同意后按需查询单条）
 async function fetchBuddyContact(buddyId) {
+  try {
+    const text = await buddyRpc('get_buddy_contact', {
+      p_buddy_id: buddyId,
+      p_device_id: getDeviceId()
+    });
+    return typeof text === 'string' ? text : '';
+  } catch (e) {
+    // 函数未部署时回退旧直读（SQL 上线后此分支不可用）
+  }
   try {
     const url = `${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}?id=eq.${encodeURIComponent(buddyId)}&select=contact_info`;
     const res = await fetch(url, { headers: buddyHeaders(), cache: 'no-store' });
@@ -4124,6 +4152,19 @@ async function sendBuddyRequest(buddy, note, contact, context) {
 async function fetchBuddyRequests(buddyId, ownerDeviceId) {
   if (String(ownerDeviceId || '') !== String(getDeviceId())) return [];
   try {
+    const rows = await buddyRpc('list_buddy_requests', {
+      p_buddy_id: buddyId,
+      p_owner_device_id: getDeviceId()
+    });
+    if (Array.isArray(rows)) {
+      const list = rows.map(normalizeBuddyRequest);
+      buddyStateFor(buddyId).ownerRequests = list;
+      return list;
+    }
+  } catch (e) {
+    // 函数未部署时回退旧直读
+  }
+  try {
     const url = `${SUPABASE_URL}/rest/v1/${BUDDY_REQUESTS_TABLE}?buddy_id=eq.${encodeURIComponent(buddyId)}`
       + `&select=id,buddy_id,note,contact,contact_type,sender_device_id,sender_contact,sender_nickname,status,created_at&order=created_at.desc&limit=30`;
     const res = await fetch(url, { headers: buddyHeaders(), cache: 'no-store' });
@@ -4140,6 +4181,16 @@ async function fetchBuddyRequests(buddyId, ownerDeviceId) {
 // 发布者：同意申请（status → accepted），带 owner_device_id 过滤
 async function acceptBuddyRequest(buddyId, requestId) {
   try {
+    const ok = await buddyRpc('accept_buddy_request', {
+      p_request_id: requestId,
+      p_buddy_id: buddyId,
+      p_owner_device_id: getDeviceId()
+    });
+    return { ok: ok === true, reason: ok === true ? '' : '无权操作该申请' };
+  } catch (e) {
+    // 函数未部署时回退旧 PATCH
+  }
+  try {
     const url = `${SUPABASE_URL}/rest/v1/${BUDDY_REQUESTS_TABLE}?id=eq.${encodeURIComponent(requestId)}`
       + `&buddy_id=eq.${encodeURIComponent(buddyId)}`;
     const res = await fetch(url, {
@@ -4155,6 +4206,23 @@ async function acceptBuddyRequest(buddyId, requestId) {
 
 // 申请者：查询自己在该搭子上的申请状态
 async function fetchMyBuddyRequest(buddyId) {
+  try {
+    const rows = await buddyRpc('get_my_buddy_request', {
+      p_buddy_id: buddyId,
+      p_device_id: getDeviceId()
+    });
+    if (Array.isArray(rows)) {
+      const req = rows[0] ? normalizeBuddyRequest(rows[0]) : null;
+      const state = buddyStateFor(buddyId);
+      state.myRequest = req;
+      if (req && req.status === 'accepted' && !state.publisherContact) {
+        state.publisherContact = await fetchBuddyContact(buddyId);
+      }
+      return req;
+    }
+  } catch (e) {
+    // 函数未部署时回退旧直读
+  }
   try {
     const url = `${SUPABASE_URL}/rest/v1/${BUDDY_REQUESTS_TABLE}?buddy_id=eq.${encodeURIComponent(buddyId)}`
       + `&sender_device_id=eq.${encodeURIComponent(getDeviceId())}&select=id,buddy_id,note,contact,contact_type,sender_device_id,sender_contact,sender_nickname,status,created_at&order=created_at.desc&limit=1`;
