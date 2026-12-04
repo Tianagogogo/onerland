@@ -625,13 +625,14 @@ async function uploadFeedbackScreenshot(dataUrl, clientToken) {
   const path = `${String(clientToken || 'anon').replace(/[^a-z0-9]/gi, '')}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const res = await fetch(`${SUPABASE_URL}/storage/v1/object/feedback-shots/${path}`, {
     method: 'POST',
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-      'Content-Type': mime,
-      'x-upsert': 'false',
-      'cache-control': '31536000'
-    },
+    headers: Object.assign(
+      typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getHeaders() : {},
+      {
+        'Content-Type': mime,
+        'x-upsert': 'false',
+        'cache-control': '31536000'
+      }
+    ),
     body: blob
   });
   if (!res.ok) {

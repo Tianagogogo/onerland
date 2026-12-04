@@ -22,7 +22,7 @@
     return typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '';
   }
   function anonKey() {
-    return typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '';
+    return typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : '';
   }
   function accessToken() {
     try { return (typeof AppState !== 'undefined' && AppState.accessToken) || ''; }

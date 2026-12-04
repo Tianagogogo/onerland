@@ -498,10 +498,8 @@ function brandReportError(action, err) {
 // ===== 云端读取（匿名 SELECT）=====
 function brandRestHeaders() {
   if (typeof SB_HEADERS !== 'undefined') return SB_HEADERS;
-  return {
-    apikey: typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '',
-    Authorization: `Bearer ${typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : ''}`
-  };
+  if (typeof OnerSupabaseConfig !== 'undefined') return OnerSupabaseConfig.getHeaders();
+  return {};
 }
 
 async function fetchBrandRemote() {

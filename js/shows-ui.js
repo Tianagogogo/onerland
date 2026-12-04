@@ -1274,7 +1274,24 @@ async function handleTicketProofVerify(event, showKey, formPrefix, rerenderScope
   const file = event?.target?.files?.[0] || null;
   if (event?.target) event.target.value = ''; // 允许重复选择同一张图
   if (!file) return;
-  if (!/^image\//i.test(file.type || '')) return toastError('请上传图片格式的脱敏票根');
+  if (typeof window.hasAuthenticatedUserSession === 'function' && !window.hasAuthenticatedUserSession()) {
+    if (typeof window.showStatusDialog === 'function') {
+      window.showStatusDialog('需要登录', '上传脱敏票根核验需先登录账号，云端将同步执行 RLS 权限校验。', {
+        code: 'FORBIDDEN',
+        actionLabel: '👤 去登录',
+        onAction: () => { if (typeof window.openUserAuthModal === 'function') window.openUserAuthModal(); }
+      });
+    } else {
+      toastError('请先登录账号后再上传票根');
+    }
+    return;
+  }
+  if (typeof window.validateImageFile === 'function') {
+    const imgCheck = window.validateImageFile(file, { maxSizeMB: 5 });
+    if (!imgCheck.ok) return toastError(imgCheck.reason);
+  } else if (!/^image\//i.test(file.type || '')) {
+    return toastError('请上传图片格式的脱敏票根');
+  }
   const nickEl = document.getElementById(`${formPrefix}-proof-nickname`);
   const submitter = typeof validateSubmitterNickname === 'function'
     ? validateSubmitterNickname(nickEl ? nickEl.value : '')
@@ -2495,6 +2512,18 @@ function openBuddyRequestDialog(buddyId, eventId) {
 async function submitBuddyRequestFromModal() {
   const target = window.buddyRequestTarget || {};
   if (!target.buddyId) return;
+  if (typeof window.hasAuthenticatedUserSession === 'function' && !window.hasAuthenticatedUserSession()) {
+    if (typeof window.showStatusDialog === 'function') {
+      window.showStatusDialog('需要登录', '提交搭子互换申请需先登录账号，云端将同步执行 RLS 权限校验。', {
+        code: 'FORBIDDEN',
+        actionLabel: '👤 去登录',
+        onAction: () => { if (typeof window.openUserAuthModal === 'function') window.openUserAuthModal(); }
+      });
+    } else {
+      toastError('请先登录账号后再申请搭子');
+    }
+    return;
+  }
   const noteEl = document.getElementById('buddy-req-note');
   const contactEl = document.getElementById('buddy-req-contact');
   const note = (noteEl ? noteEl.value : '').trim();
@@ -2597,6 +2626,18 @@ function findBuddyPublicNoteLeak(text) {
 
 async function saveLocalBuddyIntent(cloudId, showTitle, event) {
   if (event && event.stopPropagation) event.stopPropagation();
+  if (typeof window.hasAuthenticatedUserSession === 'function' && !window.hasAuthenticatedUserSession()) {
+    if (typeof window.showStatusDialog === 'function') {
+      window.showStatusDialog('需要登录', '发布同场搭子意向需先登录账号，云端将同步执行 RLS 权限校验。', {
+        code: 'FORBIDDEN',
+        actionLabel: '👤 去登录',
+        onAction: () => { if (typeof window.openUserAuthModal === 'function') window.openUserAuthModal(); }
+      });
+    } else {
+      toastError('请先登录账号后再发布搭子');
+    }
+    return;
+  }
 
   // 同设备 60 秒冷却（先于其它校验，防止连点刷屏）
   const cooldownKey = `publish:${cloudId}`;

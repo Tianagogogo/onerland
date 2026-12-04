@@ -1,31 +1,6 @@
-// ================= 全局 Supabase 402 熔断：额度用尽后不再发任何自动请求 =================
-(function installSupabaseQuotaGuard() {
-  if (window.__supabaseQuotaGuardInstalled) return;
-  window.__supabaseQuotaGuardInstalled = true;
-  let blocked = false;
-  try { blocked = sessionStorage.getItem('onerland_supabase_quota_blocked_v1') === '1'; } catch (e) { blocked = false; }
-  window.__SUPABASE_QUOTA_BLOCKED__ = blocked;
-  window.isSupabaseQuotaBlocked = () => Boolean(window.__SUPABASE_QUOTA_BLOCKED__);
-  window.markSupabaseQuotaBlocked = () => {
-    window.__SUPABASE_QUOTA_BLOCKED__ = true;
-    try { sessionStorage.setItem('onerland_supabase_quota_blocked_v1', '1'); } catch (e) { /* ignore */ }
-    try { document.documentElement.setAttribute('data-supabase-quota-blocked', '1'); } catch (e) { /* ignore */ }
-  };
-  const isSupabaseUrl = url => /supabase\.(co|in)\//i.test(String(url || ''));
-  const originalFetch = window.fetch.bind(window);
-  window.fetch = async function guardedFetch(input, init) {
-    const url = typeof input === 'string' ? input : (input && input.url) || '';
-    if (window.__SUPABASE_QUOTA_BLOCKED__ && isSupabaseUrl(url)) {
-      return new Response(JSON.stringify({ message: 'exceed_egress_quota', code: '402' }), {
-        status: 402,
-        headers: { 'Content-Type': 'application/json' }
-      });
-    }
-    const res = await originalFetch(input, init);
-    if (res && res.status === 402 && isSupabaseUrl(url)) window.markSupabaseQuotaBlocked();
-    return res;
-  };
-})();
+// ================= 全局 Supabase 402 熔断与统一请求由 js/net-guard.js 接管（5 分钟 TTL 熔断锁） =================
+const __onerFetch = (input, init) => (typeof window.fetchWrapper === 'function' ? window.fetchWrapper(input, init) : fetch(input, init));
+const __onerSbKey = () => (typeof OnerSupabaseConfig !== 'undefined' && typeof OnerSupabaseConfig.getKey === 'function' ? OnerSupabaseConfig.getKey() : '');
 
 // ================= 全局轻量反馈：Toast + 表单回车提交 =================
 let __globalToastTimer = null;
@@ -142,13 +117,10 @@ async function fetchShowMedia(showId) {
   if (__showMediaCache.has(key)) return __showMediaCache.get(key);
   const task = (async () => {
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_show_images`, {
+      const res = await __onerFetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_show_images`, {
         method: 'POST',
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json'
-        },
+        idempotent: true,
+        headers: (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getHeaders() : SB_HEADERS),
         body: JSON.stringify({ p_id: Number(key) })
       });
       if (!res.ok) return { scheduleImgs: [], viewImgs: [] };
@@ -1296,23 +1268,89 @@ function ensurePosterImagesVisible(root) {
 window.ensurePosterImagesVisible = ensurePosterImagesVisible;
 window.preloadPosterImages = preloadPosterImages;
 
-// 座位图/视野大图不随列表预加载，点击时按 id 单独查询云端记录，并支持同场馆兜底
-async function fetchSeatUrlByCloudId(targetId) {
-  if (!targetId || typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return '';
+// 从 tickets.platform 元数据中提取 seatUrl
+function extractSeatUrlFromPlatform(raw) {
+  const str = String(raw || '');
+  if (!str) return '';
+  const jsonText = str.startsWith('ARCHIVE:') ? str.slice(8) : (str.startsWith('META:') ? str.slice(5) : str);
+  let meta = {};
+  try { meta = JSON.parse(jsonText); } catch (e) { return ''; }
+  return String(meta.seatUrl || meta.seatMapUrl || meta.seatMap || meta.seat_map || meta.seat_url || '').trim();
+}
+
+// P0.1 & P0.2：仅在本地快照与 IndexedDB 均无缓存时才按 id 查询云端，并区分 402/403/404/离线状态
+async function fetchSeatUrlByCloudId(targetId, returnDetail) {
+  const fail = (status, err) => (returnDetail ? { url: '', status, err: err || null } : '');
+  if (!targetId || typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return fail(404);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return fail(0, { isOffline: true });
+  if (typeof window.isSupabaseQuotaBlocked === 'function' && window.isSupabaseQuotaBlocked()) return fail(402);
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(targetId)}&select=platform`, {
-      headers: SB_HEADERS, cache: 'no-store'
+    const res = await __onerFetch(`${SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(targetId)}&select=platform`, {
+      headers: SB_HEADERS,
+      cache: 'no-store',
+      idempotent: true
     });
-    if (res.ok) {
-      const rows = await res.json();
-      const raw = rows && rows[0] ? String(rows[0].platform || '') : '';
-      const jsonText = raw.startsWith('META:') ? raw.slice(5) : raw;
-      let meta = {};
-      try { meta = JSON.parse(jsonText); } catch (e) { meta = {}; }
-      const url = meta.seatUrl || meta.seatMapUrl || meta.seatMap || meta.seat_map || meta.seat_url || '';
-      if (url) return url;
+    if (!res.ok) return fail(res.status);
+    const rows = await res.json();
+    const raw = rows && rows[0] ? String(rows[0].platform || '') : '';
+    const url = extractSeatUrlFromPlatform(raw);
+    if (url) {
+      if (window.OnerShowsIDB && typeof window.OnerShowsIDB.setSeatUrl === 'function') {
+        window.OnerShowsIDB.setSeatUrl(targetId, url);
+      }
+      return returnDetail ? { url, status: 200, err: null } : url;
     }
-  } catch (e) { /* 网络失败走本地兜底 */ }
+    return fail(404);
+  } catch (e) {
+    const status = (e && typeof e.status === 'number') ? e.status : (e && e.isOffline ? 0 : 0);
+    return fail(status, e);
+  }
+}
+
+async function findLocalSeatUrl(cloudId, curItem, allLists) {
+  const idStr = String(cloudId || '').trim();
+  // 1) 静态本地快照 data/shows-fallback.json
+  try {
+    const snapRows = typeof loadShowsFallbackRows === 'function' ? await loadShowsFallbackRows() : [];
+    if (idStr && Array.isArray(snapRows) && snapRows.length) {
+      const matched = snapRows.find(r => String(r && r.id || '') === idStr);
+      const snapUrl = matched ? extractSeatUrlFromPlatform(matched.platform) : '';
+      if (snapUrl) return snapUrl;
+    }
+  } catch (e) { /* ignore */ }
+
+  // 2) IndexedDB 缓存（seatUrl 独立键 + shows 表缓存）
+  if (idStr && window.OnerShowsIDB) {
+    try {
+      const cachedSeat = await window.OnerShowsIDB.getSeatUrl(idStr);
+      if (cachedSeat) return cachedSeat;
+      const idbShows = await window.OnerShowsIDB.getShows();
+      if (Array.isArray(idbShows) && idbShows.length) {
+        const matched = idbShows.find(r => String(r && r.id || '') === idStr);
+        const idbUrl = matched ? extractSeatUrlFromPlatform(matched.platform) : '';
+        if (idbUrl) return idbUrl;
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // 3) 同场馆本地兄弟场次兜底（零云端请求）
+  if (curItem) {
+    const normVenue = v => String(v || '').replace(/[\s·•・]/g, '').trim();
+    const targetVenue = normVenue(curItem.venue);
+    const sibling = (Array.isArray(allLists) ? allLists : []).find(it => {
+      if (!it || it === curItem) return false;
+      const u = String(it.seatUrl || it.seatMapUrl || it.seat_url || '').trim();
+      if (!u) return false;
+      if (targetVenue && targetVenue !== '演出现场' && targetVenue !== '场馆待定') {
+        return normVenue(it.venue) === targetVenue;
+      }
+      return Boolean(curItem.city && it.city === curItem.city && curItem.title && it.title === curItem.title);
+    });
+    if (sibling) {
+      const sibUrl = String(sibling.seatUrl || sibling.seatMapUrl || sibling.seat_url || '').trim();
+      if (sibUrl) return sibUrl;
+    }
+  }
   return '';
 }
 
@@ -1328,36 +1366,40 @@ async function openSeatMapForShow(cloudId, fallbackUrl, caption) {
     : allLists.find(it => String(it && it.cloudId || '') === String(cloudId || ''));
   const memUrl = curItem ? String(curItem.seatUrl || curItem.seatMapUrl || curItem.seat_url || '').trim() : '';
 
-  let seatUrl = '';
-  if (cloudId) {
-    seatUrl = await fetchSeatUrlByCloudId(cloudId);
-  }
-
-  // 同场馆 / 同城同主题兜底（例如连开多场的北京站 12-05 / 12-06 共用同场馆座位图）
-  let venueFallbackUrl = '';
-  if (!seatUrl && !localUrl && !memUrl && curItem) {
-    const normVenue = v => String(v || '').replace(/[\s·•・]/g, '').trim();
-    const targetVenue = normVenue(curItem.venue);
-    const sibling = allLists.find(it => {
-      if (!it || it === curItem) return false;
-      const hasSeat = Boolean(it.seatUrl || it.seatMapUrl || it.seat_url || it.hasSeatMap);
-      if (!hasSeat) return false;
-      if (targetVenue && targetVenue !== '演出现场' && targetVenue !== '场馆待定') {
-        return normVenue(it.venue) === targetVenue;
-      }
-      return Boolean(curItem.city && it.city === curItem.city && curItem.title && it.title === curItem.title);
-    });
-    if (sibling) {
-      venueFallbackUrl = String(sibling.seatUrl || sibling.seatMapUrl || sibling.seat_url || '').trim();
-      if (!venueFallbackUrl && sibling.cloudId) {
-        venueFallbackUrl = await fetchSeatUrlByCloudId(sibling.cloudId);
-      }
+  // P0.1 严格顺序：内存/入参 → 本地快照 → IndexedDB → 同场馆本地缓存；命中即秒开，零云端请求
+  const immediateUrl = memUrl || localUrl || await findLocalSeatUrl(cloudId, curItem, allLists);
+  if (immediateUrl) {
+    if (cloudId && window.OnerShowsIDB && typeof window.OnerShowsIDB.setSeatUrl === 'function') {
+      window.OnerShowsIDB.setSeatUrl(cloudId, immediateUrl);
     }
+    openLightbox(immediateUrl, caption || '座位图');
+    return;
   }
 
-  const finalUrl = seatUrl || memUrl || localUrl || venueFallbackUrl;
-  if (finalUrl) openLightbox(finalUrl, caption || '座位图');
-  else alert('该场次暂未上传座位图');
+  // 本地均未命中时，才尝试云端按 id 单独查询
+  let result = { url: '', status: 404, err: null };
+  if (cloudId) {
+    result = await fetchSeatUrlByCloudId(cloudId, true);
+  }
+  if (result && result.url) {
+    openLightbox(result.url, caption || '座位图');
+    return;
+  }
+
+  // P0.2 精准区分报错文案，复用冷白银灰弹窗，不再统一提示“暂无座位图”
+  const classified = typeof window.classifyHttpError === 'function'
+    ? window.classifyHttpError(result ? result.status : 404, result ? result.err : null, '座位图')
+    : { code: 'NOT_FOUND', title: '暂无座位图', message: '该场次暂未上传座位图。' };
+  const dialogOpts = { code: classified.code };
+  if (classified.code === 'FORBIDDEN' && typeof window.openUserAuthModal === 'function') {
+    dialogOpts.actionLabel = '👤 去登录';
+    dialogOpts.onAction = () => window.openUserAuthModal();
+  }
+  if (typeof window.showStatusDialog === 'function') {
+    window.showStatusDialog(classified.title, classified.message, dialogOpts);
+  } else if (typeof showGlobalToast === 'function') {
+    showGlobalToast(`${classified.title}：${classified.message}`);
+  }
 }
 
 // ================= 全局图片灯箱（置顶防遮挡 + 双指缩放 / 拖动） =================
@@ -2272,7 +2314,7 @@ const LITE_ROWS_CACHE_KEY = 'onerland_lite_rows_v1';
 async function fetchTicketRowsLite() {
   if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) throw new Error('exceed_egress_quota');
   const url = `${SUPABASE_URL}/rest/v1/tickets?select=id,title,ticket_time,url,status&order=ticket_time.desc.nullslast&limit=300`;
-  const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+  const res = await __onerFetch(url, { headers: SB_HEADERS, cache: 'no-store', idempotent: true });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const rows = await res.json();
   return Array.isArray(rows) ? rows : [];
@@ -2284,7 +2326,7 @@ async function fetchTicketRowsByIds(ids) {
   const wanted = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id == null ? '' : id).trim()).filter(id => /^\d+$/.test(id)))].slice(0, 30);
   if (!wanted.length) return [];
   const url = `${SUPABASE_URL}/rest/v1/tickets?select=id,title,ticket_time,url,status&id=in.(${wanted.join(',')})&limit=30`;
-  const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+  const res = await __onerFetch(url, { headers: SB_HEADERS, cache: 'no-store', idempotent: true });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const rows = await res.json();
   return Array.isArray(rows) ? rows : [];
@@ -2349,8 +2391,8 @@ function clearShowsPayloadCache() {
 window.clearShowsPayloadCache = clearShowsPayloadCache;
 
 async function fetchContentVersion() {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_content_version`, {
-    method: 'POST', headers: SB_HEADERS, body: '{}', cache: 'no-store'
+  const res = await __onerFetch(`${SUPABASE_URL}/rest/v1/rpc/oner_content_version`, {
+    method: 'POST', headers: SB_HEADERS, body: '{}', cache: 'no-store', idempotent: true
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
@@ -2372,8 +2414,8 @@ async function fetchTicketRowsCompact() {
     if (cached && String(cached.v) === String(version)) return cached.rows;
   }
 
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_shows`, {
-    method: 'POST', headers: SB_HEADERS, body: '{}', cache: 'no-store'
+  const res = await __onerFetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_shows`, {
+    method: 'POST', headers: SB_HEADERS, body: '{}', cache: 'no-store', idempotent: true
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
@@ -2381,6 +2423,9 @@ async function fetchTicketRowsCompact() {
     .map(item => (item && item.payload) ? item.payload : item)
     .filter(item => item && item.id != null);
   if (version && rows.length) writeShowsPayloadCache(version, rows);
+  if (rows.length && window.OnerShowsIDB && typeof window.OnerShowsIDB.saveShows === 'function') {
+    window.OnerShowsIDB.saveShows(rows);
+  }
   return rows;
 }
 
@@ -2441,7 +2486,7 @@ async function fetchTicketRowsFromCloud(onFirstPage) {
   if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) throw new Error('exceed_egress_quota');
   // 只拉一次、最多 30 条短字段；不传 platform，彻底避免把 Base64 海报重新带回列表。
   const url = `${SUPABASE_URL}/rest/v1/tickets?select=id,title,ticket_time,url,status&order=ticket_time.desc.nullslast&limit=30`;
-  const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+  const res = await __onerFetch(url, { headers: SB_HEADERS, cache: 'no-store', idempotent: true });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   const rows = Array.isArray(data) ? data : [];
@@ -3514,6 +3559,14 @@ function renderLoadedTourData() {
 }
 
 let tourLoadSeq = 0;
+function applyTourRowsToState(rows) {
+  const nextState = buildTourStateFromRows(rows);
+  AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(nextState.tickets, false));
+  AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(nextState.archives, true));
+  AppState.showLoadError = '';
+  AppState.lastTourSyncAt = Date.now();
+}
+
 async function loadTourData(force) {
   force = Boolean(force);
   const loadSeq = ++tourLoadSeq;
@@ -3521,28 +3574,62 @@ async function loadTourData(force) {
     window.updateAuthButtonUI();
   }
 
-  if (force) {
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const isQuotaLocked = typeof window.isSupabaseQuotaBlocked === 'function' && window.isSupabaseQuotaBlocked();
+
+  // P1.3 降级顺序：本地快照 > IndexedDB > 云端（配额恢复前，常规访问直接走本地快照，零云端批量拉取）
+  if (!force) {
+    // 第 1 层：本地静态快照 data/shows-fallback.json
+    const snapRows = await loadShowsFallbackRows();
+    if (Array.isArray(snapRows) && snapRows.length) {
+      applyTourRowsToState(snapRows);
+      setShowsFallbackMode(true);
+      renderLoadedTourData();
+      if (window.OnerShowsIDB && typeof window.OnerShowsIDB.saveShows === 'function') {
+        window.OnerShowsIDB.saveShows(snapRows);
+      }
+      return;
+    }
+    // 第 2 层：IndexedDB 本地缓存
+    if (window.OnerShowsIDB && typeof window.OnerShowsIDB.getShows === 'function') {
+      const idbRows = await window.OnerShowsIDB.getShows();
+      if (Array.isArray(idbRows) && idbRows.length) {
+        applyTourRowsToState(idbRows);
+        setShowsFallbackMode(true);
+        renderLoadedTourData();
+        return;
+      }
+    }
+    // 额外本地兜底：localStorage 离线快照
+    const lsRows = readOfflineTourSnapshot() || publicDataCacheReadStale('tour:full');
+    if (Array.isArray(lsRows) && lsRows.length) {
+      applyTourRowsToState(lsRows);
+      renderLoadedTourData();
+      return;
+    }
+  } else {
     publicDataCacheClearAll();
     try { localStorage.removeItem(LITE_ROWS_CACHE_KEY); } catch (e) { /* ignore */ }
     if (typeof loadContributorCredits === 'function') loadContributorCredits(true);
-  }
-
-  // 已进入静态只读模式：直接读本地 JSON，不再请求任何云端接口。
-  if (AppState.showsFallbackMode) {
-    const fallbackRows = await loadShowsFallbackRows();
-    if (fallbackRows.length) {
-      const fallbackState = buildTourStateFromRows(fallbackRows);
-      AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(fallbackState.tickets, false));
-      AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(fallbackState.archives, true));
-      AppState.showLoadError = '';
-      AppState.lastTourSyncAt = Date.now();
-      setShowsFallbackMode(true);
-      renderLoadedTourData();
+    // 手动强刷时若离线或处于 402 5 分钟熔断锁内，直接明确提示并用本地快照/IDB 兜底
+    if (isOffline || isQuotaLocked) {
+      const fallbackRows = (await loadShowsFallbackRows()).length
+        ? await loadShowsFallbackRows()
+        : ((window.OnerShowsIDB && await window.OnerShowsIDB.getShows()) || readOfflineTourSnapshot() || []);
+      if (fallbackRows.length) {
+        applyTourRowsToState(fallbackRows);
+        setShowsFallbackMode(true);
+        renderLoadedTourData();
+      }
+      if (typeof window.classifyHttpError === 'function' && typeof window.showStatusDialog === 'function') {
+        const c = window.classifyHttpError(isQuotaLocked ? 402 : 0, isOffline ? { isOffline: true } : null, '演出数据');
+        window.showStatusDialog(c.title, c.message, { code: c.code });
+      }
       return;
     }
   }
 
-  // 不再合并任何本地预置数据：仅渲染 Supabase 查询到的真实记录
+  // 进入云端层（仅在本地快照与 IDB 均为空，或用户主动在线强制刷新且未熔断时触发）
   AppState.cloudTickets = [];
   AppState.cloudArchives = [];
   renderLoadedTourData();
@@ -3556,11 +3643,7 @@ async function loadTourData(force) {
   // ===== 阶段零：10 分钟内直接使用完整快照，访客刷新 / 切页不再重复拉取 =====
   const cachedFull = publicDataCacheRead('tour:full');
   if (Array.isArray(cachedFull) && cachedFull.length) {
-    const cachedState = buildTourStateFromRows(cachedFull);
-    AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(cachedState.tickets, false));
-    AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(cachedState.archives, true));
-    AppState.showLoadError = '';
-    // 完整快照含海报：先就地清掉同城同日的空海报重复场次，避免旧缓存里的脏数据继续显示
+    applyTourRowsToState(cachedFull);
     const cachedPrune = typeof cleanupPosterlessDuplicateShows === 'function'
       ? cleanupPosterlessDuplicateShows()
       : null;
@@ -3572,28 +3655,23 @@ async function loadTourData(force) {
     return;
   }
 
-  // ===== 阶段一：先看轻量快照，老访客几乎 0 等待 =====
   let liteOk = false;
   const cachedLite = publicDataCacheRead('tour:lite');
   if (Array.isArray(cachedLite) && cachedLite.length) {
     const cachedRichRows = publicDataCacheReadStale('tour:full') || readOfflineTourSnapshot();
-    const cachedState = buildTourStateFromRows(mergeTourSnapshotPlatforms(cachedLite, cachedRichRows));
-    AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(cachedState.tickets, false));
-    AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(cachedState.archives, true));
+    applyTourRowsToState(mergeTourSnapshotPlatforms(cachedLite, cachedRichRows));
     liteOk = true;
     renderLoadedTourData();
   }
 
-  // ===== 离线优先：断网且本机有快照时直接秒开，绝不等待请求超时 =====
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    const offlineRows = readOfflineTourSnapshot()
+  if (isOffline) {
+    const offlineRows = (await loadShowsFallbackRows())
+      || (window.OnerShowsIDB && await window.OnerShowsIDB.getShows())
+      || readOfflineTourSnapshot()
       || publicDataCacheReadStale('tour:full')
       || publicDataCacheReadStale('tour:lite');
     if (Array.isArray(offlineRows) && offlineRows.length) {
-      const offlineState = buildTourStateFromRows(offlineRows);
-      AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(offlineState.tickets, false));
-      AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(offlineState.archives, true));
-      AppState.showLoadError = '';
+      applyTourRowsToState(offlineRows);
       renderLoadedTourData();
       return;
     }
@@ -3999,9 +4077,10 @@ async function ensureGuestIdentity() {
   }
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+    const res = await __onerFetch(`${SUPABASE_URL}/auth/v1/signup`, {
       method: 'POST',
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      idempotent: false,
+      headers: { 'apikey': __onerSbKey(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ data: { anonymous: true }, gotrue_meta_security: {} })
     });
     if (res.ok) {
@@ -4034,11 +4113,12 @@ if (!window.buddyCloudCache) window.buddyCloudCache = {};
 
 function buddyHeaders(extra) {
   const headers = Object.assign({
-    'apikey': SUPABASE_ANON_KEY,
+    'apikey': __onerSbKey(),
     'Content-Type': 'application/json',
     'Prefer': 'return=representation'
   }, extra || {});
-  const token = AppState.anonymousAccessToken || (typeof getStoredSession === 'function' && getStoredSession() ? getStoredSession().access_token : '');
+  const session = typeof getStoredSession === 'function' ? getStoredSession() : null;
+  const token = (session && session.access_token) || AppState.anonymousAccessToken || '';
   if (token) headers['Authorization'] = `Bearer ${token}`;
   return headers;
 }
@@ -4118,8 +4198,9 @@ async function publishBuddyIntent(eventId, entry) {
     status: BUDDY_STATUS_OPEN
   };
   try {
-    let res = await fetch(`${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}?select=id,created_at`, {
+    let res = await __onerFetch(`${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}?select=id,created_at`, {
       method: 'POST',
+      idempotent: false,
       headers: buddyHeaders(),
       body: JSON.stringify(payload)
     });
@@ -4127,13 +4208,14 @@ async function publishBuddyIntent(eventId, entry) {
     if (!res.ok && res.status === 400) {
       const fallback = { ...payload };
       delete fallback.public_note;
-      res = await fetch(`${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}?select=id,created_at`, {
+      res = await __onerFetch(`${SUPABASE_URL}/rest/v1/${BUDDY_TABLE}?select=id,created_at`, {
         method: 'POST',
+        idempotent: false,
         headers: buddyHeaders(),
         body: JSON.stringify(fallback)
       });
     }
-    if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+    if (!res.ok) return { ok: false, status: res.status, reason: `HTTP ${res.status}` };
     let rows = null;
     try { rows = await res.json(); } catch (e) { rows = null; }
     const row = Array.isArray(rows) ? rows[0] : rows;
@@ -4320,8 +4402,9 @@ const BUDDY_REQUEST_COLUMNS = ['buddy_id', 'note', 'contact', 'contact_type', 's
 async function postBuddyRequestPayload(payload) {
   let body = { ...payload };
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${BUDDY_REQUESTS_TABLE}`, {
+    const res = await __onerFetch(`${SUPABASE_URL}/rest/v1/${BUDDY_REQUESTS_TABLE}`, {
       method: 'POST',
+      idempotent: false,
       headers: buddyHeaders({ 'Prefer': 'return=minimal' }),
       body: JSON.stringify(body)
     });
@@ -5667,12 +5750,34 @@ function setProofCloudStatus(showKey, status, extra) {
 // 单条保存与批量 OCR 保存共用同一个真实 Bucket，避免批量路径写出不存在的桶名
 const SHOW_POSTER_STORAGE_BUCKET = 'posters';
 
+async function uploadBlobToExternalHostIfConfigured(blob, filename, folder) {
+  const extUrl = (typeof OnerSupabaseConfig !== 'undefined' && typeof OnerSupabaseConfig.getExternalImageUploadUrl === 'function')
+    ? OnerSupabaseConfig.getExternalImageUploadUrl()
+    : '';
+  if (!extUrl) return '';
+  const form = new FormData();
+  form.append('file', blob, filename);
+  if (folder) form.append('folder', folder);
+  const res = await __onerFetch(extUrl, { method: 'POST', idempotent: false, body: form });
+  if (!res.ok) throw new Error(`外部图床上传失败 HTTP ${res.status}`);
+  const data = await res.json();
+  const url = String((data && (data.url || (data.data && data.data.url))) || '').trim();
+  if (!url) throw new Error('外部图床未返回图片地址');
+  return url;
+}
+
 async function uploadTourPosterToCloud(source, folder) {
   const raw = source;
   if (!raw) return '';
   if (typeof raw === 'string' && /^https?:\/\//i.test(raw)) return raw;
-  if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL || typeof SUPABASE_ANON_KEY === 'undefined' || !SUPABASE_ANON_KEY) {
+  const sbKey = __onerSbKey();
+  if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL || !sbKey) {
     throw new Error('图片存储服务未配置');
+  }
+
+  if (typeof raw !== 'string' && typeof window.validateImageFile === 'function') {
+    const check = window.validateImageFile(raw, { maxSizeMB: 5 });
+    if (!check.ok) throw new Error(check.reason);
   }
 
   let dataUrl = raw;
@@ -5691,11 +5796,18 @@ async function uploadTourPosterToCloud(source, folder) {
   const safeFolder = String(folder || 'shows').replace(/[^a-zA-Z0-9/_-]/g, '').replace(/^\/+|\/+$/g, '') || 'shows';
   const path = `${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
-  const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${SHOW_POSTER_STORAGE_BUCKET}/${path}`, {
+  // P2.2 长期方案：若配置了外部图床，优先走外部图床降低 Supabase 出网流量
+  const externalUrl = await uploadBlobToExternalHostIfConfigured(blob, path.split('/').pop(), safeFolder);
+  if (externalUrl) return externalUrl;
+
+  const session = typeof getStoredSession === 'function' ? getStoredSession() : null;
+  const authToken = (session && session.access_token) || sbKey;
+  const upRes = await __onerFetch(`${SUPABASE_URL}/storage/v1/object/${SHOW_POSTER_STORAGE_BUCKET}/${path}`, {
     method: 'POST',
+    idempotent: false,
     headers: {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'apikey': sbKey,
+      'Authorization': `Bearer ${authToken}`,
       'Content-Type': mime,
       'x-upsert': 'false',
       'cache-control': '31536000'
@@ -5717,33 +5829,49 @@ window.uploadTourPosterToCloud = uploadTourPosterToCloud;
 // 上传脱敏票根到云端，settle 后返回结果但不阻塞本地解锁
 async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatArea, file, submitterNickname }) {
   if (!file) return null;
+  if (typeof window.validateImageFile === 'function') {
+    const check = window.validateImageFile(file, { maxSizeMB: 5 });
+    if (!check.ok) throw new Error(check.reason);
+  }
+  const sbKey = __onerSbKey();
+  const session = typeof getStoredSession === 'function' ? getStoredSession() : null;
+  const authToken = (session && session.access_token) || sbKey;
 
   // 脱敏票根需保留可读性，单独允许 150KB；与海报/打卡的 60KB 入库压缩区分。
-  const dataUrl = await compressImageToDataURL(file, 1200, 0.72, 150 * 1024);  const blob = await (await fetch(dataUrl)).blob();
+  const dataUrl = await compressImageToDataURL(file, 1200, 0.72, 150 * 1024);
+  const blob = await (await fetch(dataUrl)).blob();
   const ext = (blob.type.split('/')[1] || 'jpeg').replace('jpeg', 'jpg');
   const path = `${showKey}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
-  const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/ticket-proofs/${path}`, {
-    method: 'POST',
-    headers: {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-      'Content-Type': blob.type,
-      'x-upsert': 'false',
-      // 票根图内容不变，允许浏览器与 CDN 缓存，避免审核时重复回源
-      'cache-control': '31536000'
-    },
-    body: blob
-  });
-  if (!upRes.ok) {
-    throw new Error(`图片上传失败 HTTP ${upRes.status}`);
+  let storedImageRef = path;
+  const externalUrl = await uploadBlobToExternalHostIfConfigured(blob, path.split('/').pop(), 'ticket-proofs');
+  if (externalUrl) {
+    storedImageRef = externalUrl;
+  } else {
+    const upRes = await __onerFetch(`${SUPABASE_URL}/storage/v1/object/ticket-proofs/${path}`, {
+      method: 'POST',
+      idempotent: false,
+      headers: {
+        'apikey': sbKey,
+        'Authorization': `Bearer ${authToken}`,
+        'Content-Type': blob.type,
+        'x-upsert': 'false',
+        // 票根图内容不变，允许浏览器与 CDN 缓存，避免审核时重复回源
+        'cache-control': '31536000'
+      },
+      body: blob
+    });
+    if (!upRes.ok) {
+      throw new Error(`图片上传失败 HTTP ${upRes.status}`);
+    }
   }
 
-  const insRes = await fetch(`${SUPABASE_URL}/rest/v1/ticket_proofs`, {
+  const insRes = await __onerFetch(`${SUPABASE_URL}/rest/v1/ticket_proofs`, {
     method: 'POST',
+    idempotent: false,
     headers: {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'apikey': sbKey,
+      'Authorization': `Bearer ${authToken}`,
       'Content-Type': 'application/json',
       'Prefer': 'return=representation'
     },
@@ -5753,7 +5881,7 @@ async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatA
       city: city || null,
       show_date: showDate || null,
       seat_area: seatArea || null,
-      image_url: path,
+      image_url: storedImageRef,
       submitter_nickname: String(submitterNickname || '').trim().slice(0, 16) || null,
       review_status: 'pending'
     })
@@ -5762,7 +5890,7 @@ async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatA
     throw new Error(`核验记录提交失败 HTTP ${insRes.status}`);
   }
   const rows = await insRes.json();
-  return { proofId: rows?.[0]?.id || null, imagePath: path };
+  return { proofId: rows?.[0]?.id || null, imagePath: storedImageRef };
 }
 
 // 查询某场次已通过复核的人数（用于展示可信度）

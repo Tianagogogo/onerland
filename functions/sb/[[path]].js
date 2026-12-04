@@ -22,6 +22,17 @@ export async function onRequest(context) {
   const newHeaders = new Headers(resp.headers);
   newHeaders.set('Access-Control-Allow-Origin', '*');
 
+  // P3.2 低成本观测：监控 402 配额超限，仅记录路径与方法（不记录任何用户隐私/Token）
+  if (resp.status === 402) {
+    newHeaders.set('X-Onerland-Quota-Alert', '402');
+    console.warn(JSON.stringify({
+      tag: 'ONERLAND_402',
+      status: 402,
+      method: context.request.method,
+      path: targetPath
+    }));
+  }
+
   return new Response(resp.body, {
     status: resp.status,
     statusText: resp.statusText,

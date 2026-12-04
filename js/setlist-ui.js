@@ -113,7 +113,7 @@
     try {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_shows`, {
         method: 'POST',
-        headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+        headers: typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getHeaders() : SB_HEADERS,
         body: '{}',
         cache: 'no-store'
       });
@@ -461,7 +461,7 @@
   async function readTicketRow(id) {
     const url = `${SUPABASE_URL}/rest/v1/tickets?id=eq.${encodeURIComponent(id)}&select=id,title,platform,url,ticket_time&limit=1`;
     const res = await fetch(url, {
-      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+      headers: typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getHeaders() : SB_HEADERS,
       cache: 'no-store'
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

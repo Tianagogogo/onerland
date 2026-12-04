@@ -28,7 +28,13 @@
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error || new Error('本地相册打开失败'));
-    }).catch(err => { dbPromise = null; throw err; });
+    }).catch(err => {
+      dbPromise = null;
+      if (window.OnerObserver && typeof window.OnerObserver.report === 'function') {
+        window.OnerObserver.report('idb', 'photo_album_open_failed', { error: err && err.message ? err.message : 'open_error' });
+      }
+      throw err;
+    });
     return dbPromise;
   }
 
@@ -58,6 +64,9 @@
       const tx = db.transaction(STORE, 'readonly');
       return await reqToPromise(tx.objectStore(STORE).getAll()) || [];
     } catch (e) {
+      if (window.OnerObserver && typeof window.OnerObserver.report === 'function') {
+        window.OnerObserver.report('idb', 'photo_album_read_failed', { error: e && e.message ? e.message : 'read_error' });
+      }
       return [];
     }
   }
@@ -377,10 +386,31 @@
   }
 
   async function openPhotoAlbumImport(files) {
-    const list = Array.from(files || []).filter(f => f && /^image\//i.test(f.type || ''));
+    const rawFiles = Array.from(files || []);
+    const list = [];
+    let rejectedReason = '';
+    let rejectedCount = 0;
+    for (const f of rawFiles) {
+      if (!f) continue;
+      if (typeof window.validateImageFile === 'function') {
+        const check = window.validateImageFile(f, { maxSizeMB: 15 });
+        if (!check.ok) {
+          rejectedCount += 1;
+          if (!rejectedReason) rejectedReason = check.reason;
+          continue;
+        }
+      } else if (!/^image\//i.test(f.type || '')) {
+        rejectedCount += 1;
+        continue;
+      }
+      list.push(f);
+    }
     if (!list.length) {
-      if (typeof showToast === 'function') showToast('请选择照片文件（支持多选）');
+      if (typeof showToast === 'function') showToast(rejectedReason || '请选择 JPG / PNG / WebP 格式的照片（单张 ≤ 15MB）');
       return;
+    }
+    if (rejectedCount > 0 && typeof showToast === 'function') {
+      showToast(`已跳过 ${rejectedCount} 个不合规文件（${rejectedReason || '格式或大小超限'}）`);
     }
     if (typeof showToast === 'function') showToast(`正在本地解析 ${list.length} 张照片的拍摄时间…`);
     importDraft = [];

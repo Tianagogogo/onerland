@@ -422,7 +422,7 @@ async function signInWithPassword() {
   try {
     const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
       method: 'POST',
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      headers: { 'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''), 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: cred.email, password: cred.password })
     });
     if (!res.ok) {
@@ -448,7 +448,7 @@ async function postPasswordLogin(email, password) {
   try {
     const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
       method: 'POST',
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      headers: { 'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''), 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password })
     });
     let data = null;
@@ -464,7 +464,7 @@ async function postPasswordLogin(email, password) {
 async function signUpThenAutoLogin(email, password) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
     method: 'POST',
-    headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+    headers: { 'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''), 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password })
   });
   let data = null;
@@ -548,7 +548,7 @@ function getAuthHeaders() {
   const session = getStoredSession();
   if (!session) return SB_HEADERS;
   return {
-    'apikey': SUPABASE_ANON_KEY,
+    'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''),
     'Authorization': `Bearer ${session.access_token}`,
     'Content-Type': 'application/json',
     'Prefer': 'return=representation'
@@ -709,7 +709,7 @@ async function refreshSessionIfNeeded(force) {
   try {
     const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
       method: 'POST',
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      headers: { 'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''), 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: session.refresh_token })
     });
     if (!res.ok) {
@@ -756,7 +756,7 @@ async function sendPasswordResetEmail() {
   try {
     const res = await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
       method: 'POST',
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      headers: { 'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''), 'Content-Type': 'application/json' },
       body: JSON.stringify({ email })
     });
     if (!res.ok) {
@@ -783,7 +783,7 @@ async function signOutAccount() {
     await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
       method: 'POST',
       headers: {
-        'apikey': SUPABASE_ANON_KEY,
+        'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''),
         'Authorization': `Bearer ${session.access_token}`,
         'Content-Type': 'application/json'
       }
@@ -870,7 +870,7 @@ async function submitNewPassword() {
     const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
       method: 'PUT',
       headers: {
-        'apikey': SUPABASE_ANON_KEY,
+        'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''),
         'Authorization': `Bearer ${session.access_token}`,
         'Content-Type': 'application/json'
       },
@@ -900,7 +900,7 @@ async function handleAuthRedirect() {
     try {
       const res = await fetch(`${SUPABASE_URL}/auth/v1/verify`, {
         method: 'POST',
-        headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+        headers: { 'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''), 'Content-Type': 'application/json' },
         body: JSON.stringify({ type, token_hash: tokenHash })
       });
       if (res.ok) {
@@ -939,7 +939,7 @@ async function handleAuthRedirect() {
   // 拿到 token 后补一次用户信息（hash 里通常没有 email）
   try {
     const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${parsed.access_token}` }
+      headers: { 'apikey': (typeof OnerSupabaseConfig !== 'undefined' ? OnerSupabaseConfig.getKey() : ''), 'Authorization': `Bearer ${parsed.access_token}` }
     });
     if (res.ok) {
       const user = await res.json();

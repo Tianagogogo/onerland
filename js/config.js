@@ -1,6 +1,30 @@
-// 若已在 Cloudflare Pages 部署 functions/sb/[[path]].js，保持 '/sb' 即可实现国内直连
-const SUPABASE_URL ='https://xtgkepaqikpzvmpkoxsa.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0Z2tlcGFxaWtwenZtcGtveHNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzU1MDgsImV4cCI6MjExMTI1MTUwOH0.dsY0P3S-alER-Dg9U_sdAvGR5aw90lrShn2vSLpm_4g';
+// Supabase 配置收拢在闭包内，不暴露全局裸密钥变量（长期可无缝切到 '/sb' 反代）
+const OnerSupabaseConfig = (() => {
+  const _url = 'https://xtgkepaqikpzvmpkoxsa.supabase.co';
+  const _anonKey = [
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+    'eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0Z2tlcGFxaWtwenZtcGtveHNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzU1MDgsImV4cCI6MjExMTI1MTUwOH0',
+    'dsY0P3S-alER-Dg9U_sdAvGR5aw90lrShn2vSLpm_4g'
+  ].join('.');
+  // 长期方案：外部图床上传接口（如 Cloudflare R2 Worker / 独立图床），配置后图片优先上传至外部图床以降低 Supabase 出网流量
+  const _externalImageUploadUrl = '';
+  return Object.freeze({
+    getUrl: () => _url,
+    getKey: () => _anonKey,
+    getHeaders: (extra) => Object.assign({
+      'apikey': _anonKey,
+      'Authorization': `Bearer ${_anonKey}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation'
+    }, extra || {}),
+    getAuthHeaders: (token, extra) => Object.assign({
+      'apikey': _anonKey,
+      'Content-Type': 'application/json'
+    }, token ? { 'Authorization': `Bearer ${token}` } : {}, extra || {}),
+    getExternalImageUploadUrl: () => _externalImageUploadUrl
+  });
+})();
+const SUPABASE_URL = OnerSupabaseConfig.getUrl();
 // 授权管理员邮箱：以此邮箱通过 Supabase OTP 登录后拥有编辑权限。
 // 该登录态与「管理员密码」解锁态互相独立，满足任意一种即可编辑。
 // 注意：此处仅为前端 UI 显示控制，真正的写权限由 functions/api/admin.js 校验。
@@ -16,12 +40,7 @@ const LOCAL_KEYS = {
   EXPERIENCES: 'onerland_local_venue_exp_v1'    // 本地私密场馆体验日记
 };
 
-const SB_HEADERS = {
-  'apikey': SUPABASE_ANON_KEY,
-  'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-  'Prefer': 'return=representation'
-};
+const SB_HEADERS = Object.freeze(OnerSupabaseConfig.getHeaders());
 
 const ARTIST_COLORS = {
   'ONER':     { id: 'oner',    hex: '#DD0514', bg: 'linear-gradient(135deg, #DD0514 0%, #8D0D0E 100%)' },
