@@ -674,7 +674,7 @@ function attrEsc(v) {
 function metaImgsOf(item, key) {
   return (Array.isArray(item && item[key]) ? item[key] : [])
     .map(src => String(src || '').trim())
-    .filter(src => /^(https?:\/\/|assets\/|data:image\/)/i.test(src))
+    .filter(src => /^(https?:\/\/|\.?\/?assets\/|data:image\/)/i.test(src))
     .slice(0, 4);
 }
 
