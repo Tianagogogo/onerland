@@ -4,7 +4,7 @@
 
 ### 同步演出静态兜底快照
 
-站点在 Supabase 请求失败时会回退读取 `assets/shows_fallback.json`，保证「只能看不能写」而不是白屏。快照不会自动更新，**每次演出信息有增删改之后跑一次**：
+站点在 Supabase 请求失败时会回退读取 `data/shows-fallback.json`，保证「只能看不能写」而不是白屏。快照不会自动更新，**每次演出信息有增删改之后跑一次**：
 
 ```bash
 node scripts/sync-shows-fallback.mjs            # 导出 + 升版本 + 提交 + 推送

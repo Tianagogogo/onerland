@@ -474,6 +474,7 @@ const AppState = {
   activeArchiveCity: 'ALL',
   isArchiveExpanded: false,
   showLoadError: '',
+  showsFallbackMode: false,
   editingTicketId: null,
   editingKind: null,
   isAdmin: false,
@@ -526,6 +527,32 @@ if (!Array.isArray(AppState.footprints)) AppState.footprints = [];
 
 
 window.AppState = AppState;
+
+function renderShowsFallbackBanner() {
+  const page = document.getElementById('view-shows-page');
+  if (!page) return;
+  let el = document.getElementById('shows-fallback-banner');
+  if (!AppState.showsFallbackMode) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'shows-fallback-banner';
+    el.setAttribute('role', 'status');
+    el.className = 'rounded-2xl px-4 py-3 text-xs leading-relaxed text-slate-600 flex items-start gap-2';
+    el.style.cssText = 'background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(226,232,240,.76));border:1px solid rgba(255,255,255,.92);box-shadow:8px 8px 18px rgba(148,163,184,.16),-8px -8px 18px rgba(255,255,255,.82);margin-bottom:12px;';
+    page.insertBefore(el, page.firstChild);
+  }
+  el.innerHTML = '<span aria-hidden="true">📴</span><span><strong class="text-slate-800">当前为静态只读模式</strong>，抢票倒计时与交通入场攻略可正常查看；登录与互动提交暂不可用。本地票夹与足迹不受影响。</span>';
+}
+
+function setShowsFallbackMode(on) {
+  AppState.showsFallbackMode = Boolean(on);
+  renderShowsFallbackBanner();
+}
+window.setShowsFallbackMode = setShowsFallbackMode;
+window.renderShowsFallbackBanner = renderShowsFallbackBanner;
 
 // 编辑权限：授权邮箱登录态与管理员密码解锁态互相独立，满足任意一种即可。
 function canEditContent() {
@@ -2351,7 +2378,7 @@ async function fetchTicketRowsCompact() {
 }
 
 // 🛟 静态兜底：Supabase 不可用（限流/暂停/断网）时读取站内快照，保证列表与海报仍可浏览
-const SHOWS_FALLBACK_URL = './assets/shows_fallback.json';
+const SHOWS_FALLBACK_URL = './data/shows-fallback.json';
 let showsFallbackPromise = null;
 
 function loadShowsFallbackRows() {
@@ -2369,11 +2396,25 @@ function loadShowsFallbackRows() {
 window.loadShowsFallbackRows = loadShowsFallbackRows;
 
 async function fetchTicketRows(onFirstPage) {
+  // 已经进入兜底模式后只读静态文件，绝不再触碰 Supabase，避免 402 循环请求。
+  if (AppState.showsFallbackMode) {
+    const cachedFallback = await loadShowsFallbackRows();
+    if (cachedFallback.length) {
+      if (typeof onFirstPage === 'function') {
+        try { onFirstPage(cachedFallback.slice()); } catch (e) { /* 忽略渲染异常 */ }
+      }
+      setShowsFallbackMode(true);
+      return cachedFallback;
+    }
+  }
   try {
-    return await fetchTicketRowsFromCloud(onFirstPage);
+    const rows = await fetchTicketRowsFromCloud(onFirstPage);
+    setShowsFallbackMode(false);
+    return rows;
   } catch (err) {
     const fallback = await loadShowsFallbackRows();
     if (!fallback.length) throw err;
+    setShowsFallbackMode(true);
     if (typeof onFirstPage === 'function') {
       try { onFirstPage(fallback.slice()); } catch (e) { /* 忽略渲染异常 */ }
     }
@@ -3450,14 +3491,15 @@ function renderLoadedTourData() {
   run('upcomingMiniTimeline', typeof renderUpcomingMiniTimeline === 'function' ? renderUpcomingMiniTimeline : null);
   run('homeDashboard', typeof renderHomeDashboard === 'function' ? renderHomeDashboard : null);
   run('adminTodoQueue', typeof renderAdminTodoQueue === 'function' ? renderAdminTodoQueue : null);
+  renderShowsFallbackBanner();
   // 数据加载后校准分类：把历史误判成「周年派对」的 CHILL PARTY / 万能狂欢派对 场次纠正回巡演
-  if (typeof window.reconcileAnniversaryCategoryMisclassifications === 'function') {
+  if (!AppState.showsFallbackMode && typeof window.reconcileAnniversaryCategoryMisclassifications === 'function') {
     setTimeout(() => {
       try { window.reconcileAnniversaryCategoryMisclassifications(); } catch (e) { /* 校准失败不影响渲染 */ }
     }, 0);
   }
   // 数据加载后校准日期：把 title 里的「2026-12-05 ~ 2026-12-06」拆成 date + endDate 并写回云端
-  if (typeof window.reconcileInvalidShowDateRecords === 'function') {
+  if (!AppState.showsFallbackMode && typeof window.reconcileInvalidShowDateRecords === 'function') {
     setTimeout(() => {
       try { window.reconcileInvalidShowDateRecords(); } catch (e) { /* 校准失败不影响渲染 */ }
     }, 0);
@@ -3476,6 +3518,21 @@ async function loadTourData(force) {
     publicDataCacheClearAll();
     try { localStorage.removeItem(LITE_ROWS_CACHE_KEY); } catch (e) { /* ignore */ }
     if (typeof loadContributorCredits === 'function') loadContributorCredits(true);
+  }
+
+  // 已进入静态只读模式：直接读本地 JSON，不再请求任何云端接口。
+  if (AppState.showsFallbackMode) {
+    const fallbackRows = await loadShowsFallbackRows();
+    if (fallbackRows.length) {
+      const fallbackState = buildTourStateFromRows(fallbackRows);
+      AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(fallbackState.tickets, false));
+      AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(fallbackState.archives, true));
+      AppState.showLoadError = '';
+      AppState.lastTourSyncAt = Date.now();
+      setShowsFallbackMode(true);
+      renderLoadedTourData();
+      return;
+    }
   }
 
   // 不再合并任何本地预置数据：仅渲染 Supabase 查询到的真实记录
@@ -3594,20 +3651,23 @@ async function loadTourData(force) {
       renderLoadedTourData();
     });
     if (loadSeq !== tourLoadSeq) return;
-    publicDataCacheWrite('tour:full', list);
     const fullState = buildTourStateFromRows(list);
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(fullState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(fullState.archives, true));
     AppState.showLoadError = '';
     AppState.lastTourSyncAt = Date.now();
-    // 云端完整数据到位后清掉空海报重复场次（同城同日同专题，仅保留带海报的一条）
-    const fullPrune = typeof cleanupPosterlessDuplicateShows === 'function'
-      ? cleanupPosterlessDuplicateShows()
-      : null;
-    const prunedIds = (fullPrune && fullPrune.ids) || [];
-    writeOfflineTourSnapshot(prunedIds.length
-      ? list.filter(row => !prunedIds.includes(String(row && row.id)))
-      : list);
+    // 静态兜底数据不回写完整缓存，避免下次启动把只读快照误当成云端新数据。
+    if (!AppState.showsFallbackMode) {
+      publicDataCacheWrite('tour:full', list);
+      // 云端完整数据到位后清掉空海报重复场次（同城同日同专题，仅保留带海报的一条）
+      const fullPrune = typeof cleanupPosterlessDuplicateShows === 'function'
+        ? cleanupPosterlessDuplicateShows()
+        : null;
+      const prunedIds = (fullPrune && fullPrune.ids) || [];
+      writeOfflineTourSnapshot(prunedIds.length
+        ? list.filter(row => !prunedIds.includes(String(row && row.id)))
+        : list);
+    }
   } catch (err) {
     const fallbackRows = readOfflineTourSnapshot() || publicDataCacheReadStale('tour:full');
     if (Array.isArray(fallbackRows) && fallbackRows.length) {

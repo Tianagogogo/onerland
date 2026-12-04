@@ -11,7 +11,7 @@
   Cache-Control: public, max-age=0, must-revalidate
 
 # 兜底数据文件路径固定、内容会更新，必须保持可验证，不能长缓存
-/assets/shows_fallback.json
+/data/shows-fallback.json
   Cache-Control: no-cache
 
 # Service Worker 必须每次校验，否则更新会延迟数天

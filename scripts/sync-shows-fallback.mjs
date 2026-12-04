@@ -4,7 +4,7 @@
  *
  * 作用：把线上 Supabase 的只读数据导出成仓库内的 JSON 快照，
  *      用于「Supabase 限流或挂掉时站点仍可浏览」的降级兜底：
- *        oner_public_shows  → assets/shows_fallback.json
+ *        oner_public_shows  → data/shows-fallback.json
  *        fan_chants         → assets/chants_fallback.json
  *        oner_daily_videos  → assets/daily_fallback.json
  *      前端只在实时请求失败时才去取快照，正常访问不会多消耗流量。
@@ -23,7 +23,7 @@ import { execSync } from 'node:child_process';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const OUT_FILE = path.join(ROOT, 'assets/shows_fallback.json');
+const OUT_FILE = path.join(ROOT, 'data/shows-fallback.json');
 const CHANT_OUT_FILE = path.join(ROOT, 'assets/chants_fallback.json');
 const DAILY_OUT_FILE = path.join(ROOT, 'assets/daily_fallback.json');
 const INDEX_FILE = path.join(ROOT, 'index.html');
