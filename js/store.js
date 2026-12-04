@@ -2066,6 +2066,54 @@ function repairKnownJijinBeijingShow(item) {
 }
 window.repairKnownJijinBeijingShow = repairKnownJijinBeijingShow;
 
+const KNOWN_SHOW_PERKS_BY_ID = {
+  '35': {
+    period: '2026年12月25日—12月27日',
+    note: '凭本场演唱会票根，可享合肥十大收费景区免大门票，合作酒店入住立减50元。',
+    rules: [
+      '核验：现场出示本人演唱会电子票（完整订单界面）+ 本人有效身份证，人、证、票信息一致。',
+      '单人单张票根，单个景区仅免大门票一次（合肥野生动物园入园 9:00–16:00）。',
+      '同一张票根可分时段、分天数打卡全部十大景区。',
+      '仅免景区大门票，不含园内二次消费、游乐项目及其他经营性收费。',
+      '酒店：以当日同房型网络平台价为基准，电话预约、线下支付立减50元，入住时同样核验票根与身份证。'
+    ],
+    spots: ['合肥野生动物园', '合肥植物园', '紫微洞景区', '银屏山景区', '冶父山国家森林公园', '祥源花世界', '中国（合肥）非物质文化遗产园', '刘园·古徽州文化园', '合肥融创乐园', '天鸣花海景区'],
+    hotels: [
+      { district: '瑶海区', name: '合肥古井假日酒店', star: '五星', address: '长江东路1104号' },
+      { district: '瑶海区', name: '合肥合惠酒店有限公司合肥海汇丽呈酒店', star: '四星', address: '明光路6号' },
+      { district: '庐阳区', name: '安徽黄山大厦酒店投资发展有限公司黄山大厦城市酒店', star: '四星', address: '长江中路111号' },
+      { district: '庐阳区', name: '合肥栢景假日酒店', star: '四星', address: '濉溪路118号' },
+      { district: '蜀山区', name: '合肥泓瑞金陵大酒店', star: '五星', address: '祁门路1799号' },
+      { district: '蜀山区', name: '天鹅湖大酒店', star: '五星', address: '东流路888号' },
+      { district: '蜀山区', name: '安徽饭店', star: '四星', address: '梅山路18号' },
+      { district: '包河区', name: '合肥威斯丁酒店', star: '五星', address: '马鞍山路150号' },
+      { district: '包河区', name: '合肥辰茂和平酒店有限公司', star: '四星', address: '徽州大道239号' },
+      { district: '包河区', name: '安徽金环大酒店有限公司', star: '四星', address: '屯溪路528号' },
+      { district: '包河区', name: '安徽省皖能大厦有限责任公司', star: '四星', address: '马鞍山路99号' },
+      { district: '经开区', name: '磬苑宾馆', star: '三星', address: '九龙路以东、汤口路北' },
+      { district: '经开区', name: '合肥经开星达城逸扉酒店', star: '四星', address: '丹霞路2668号' },
+      { district: '高新区', name: '合肥两淮天鹅湖大酒店有限公司', star: '五星', address: '科学大道6号' },
+      { district: '高新区', name: '合肥恒悦国际外商俱乐部酒店', star: '五星', address: '科学大道83号' }
+    ]
+  }
+};
+
+function repairKnownShowPerks(item) {
+  if (!item || (item.perks && typeof item.perks === 'object')) return item;
+  const cid = String(item.cloudId || item.id || '').trim();
+  if (cid && KNOWN_SHOW_PERKS_BY_ID[cid]) {
+    item.perks = KNOWN_SHOW_PERKS_BY_ID[cid];
+    return item;
+  }
+  const date = String(item.showDate || item.show_date || item.date || '').slice(0, 10);
+  const probe = `${item.title || ''} ${item.city || ''} ${item.venue || ''}`;
+  if (date === '2026-12-26' && probe.indexOf('合肥') >= 0) {
+    item.perks = KNOWN_SHOW_PERKS_BY_ID['35'];
+  }
+  return item;
+}
+window.repairKnownShowPerks = repairKnownShowPerks;
+
 window.normalizeShowRowPlatformText = normalizeShowRowPlatformText;
 window.repairStoredTourTitleCache = repairStoredTourTitleCache;
 
@@ -2283,6 +2331,8 @@ function buildTourStateFromRows(list) {
   // 已知北京站两场：恢复被写成完整巡演名的城市、场馆、票价与海报（幂等）
   tickets.forEach(repairKnownJijinBeijingShow);
   archives.forEach(repairKnownJijinBeijingShow);
+  tickets.forEach(repairKnownShowPerks);
+  archives.forEach(repairKnownShowPerks);
   normalizeUpcomingShowStatusRows(tickets);
   normalizeUpcomingShowStatusRows(archives);
   return {
