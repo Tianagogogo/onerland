@@ -3856,6 +3856,67 @@ body.phd-open { overflow: hidden; }
   color: #94a3b8;
 }
 
+/* ================= 🎟️ 票根文旅福利 ================= */
+.perks-fold {
+  background: rgba(241, 245, 249, 0.92);
+}
+.perks-body {
+  padding-top: 8px;
+}
+.perks-period {
+  font-size: 11px;
+  font-weight: 600;
+  color: #334155;
+}
+.perks-rules {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11px;
+  color: #475569;
+}
+.perks-rules li {
+  margin-bottom: 4px;
+}
+.perks-sub {
+  margin-top: 4px;
+  background: rgba(255, 255, 255, 0.85);
+}
+.perks-list {
+  margin: 6px 0 0;
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 11px;
+  color: #334155;
+}
+.perks-list li {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid #e2e8f0;
+}
+.perks-hotel-district {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 10px;
+}
+.perks-hotel-star {
+  display: inline-block;
+  color: #b45309;
+  font-size: 10px;
+}
+.perks-hotel-addr {
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 10.5px;
+}
+
 /* ================= 🎟️ 抢票与座位对照表 ================= */
 .seat-table-wrap {
   border-radius: 12px;

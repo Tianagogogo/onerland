@@ -222,7 +222,7 @@ function compactOfflineTourRow(row) {
   }
   if (!meta || typeof meta !== 'object') meta = {};
   const kept = {};
-  ['venue', 'transport', 'transportImgs', 'entryGuide', 'entry_guide', 'entryImgs', 'exit_guide', 'exitGuide', 'subType', 'category', 'status', 'prices', 'seatUrl', 'slot', 'merchBooth', 'merchBoothImgs', 'reschedule_note', 'theme', 'rounds', 'endDate', 'end_date', 'date', 'posterPosition', 'posterScale', 'original_poster_url', 'originalPosterUrl', 'rescheduleNote', 'scheduleImgs', 'viewImgs', 'setlist'].forEach(key => {
+  ['venue', 'transport', 'transportImgs', 'entryGuide', 'entry_guide', 'entryImgs', 'exit_guide', 'exitGuide', 'subType', 'category', 'status', 'prices', 'seatUrl', 'slot', 'merchBooth', 'merchBoothImgs', 'reschedule_note', 'theme', 'rounds', 'endDate', 'end_date', 'date', 'posterPosition', 'posterScale', 'original_poster_url', 'originalPosterUrl', 'rescheduleNote', 'scheduleImgs', 'viewImgs', 'setlist', 'perks'].forEach(key => {
     if (meta[key] != null && meta[key] !== '') kept[key] = meta[key];
   });
   const posterText = String(meta.posterUrl || '');
@@ -2167,6 +2167,7 @@ function buildTourStateFromRows(list) {
             scheduleImgs: Array.isArray(meta.scheduleImgs) ? meta.scheduleImgs : [],
             viewImgs: Array.isArray(meta.viewImgs) ? meta.viewImgs : [],
             setlist: Array.isArray(meta.setlist) ? meta.setlist : [],
+            perks: (meta.perks && typeof meta.perks === 'object') ? meta.perks : null,
             theme: seriesKey || (archiveCategory === 'anniversary' ? '周年派对' : ''),
             seriesKey: seriesKey || (archiveCategory === 'anniversary' ? '周年派对' : ''),
             url: row.url || '#',
@@ -2269,6 +2270,7 @@ function buildTourStateFromRows(list) {
           merchBooth: meta.merchBooth || '',
           merchBoothImgs: Array.isArray(meta.merchBoothImgs) ? meta.merchBoothImgs : [],
           scheduleImgs: Array.isArray(meta.scheduleImgs) ? meta.scheduleImgs : [],
+          perks: (meta.perks && typeof meta.perks === 'object') ? meta.perks : null,
           theme: meta.theme == null ? '' : normalizeTourSeriesTheme(String(meta.theme)),
           url: row.url || '#',
           source_url: row.url || '#'
@@ -3404,6 +3406,7 @@ function applyAdminShowRowPatch(id, patch) {
       if (Object.prototype.hasOwnProperty.call(meta, 'merchBoothImgs')) {
         item.merchBoothImgs = Array.isArray(meta.merchBoothImgs) ? meta.merchBoothImgs : [];
       }
+      if (meta.perks && typeof meta.perks === 'object') item.perks = meta.perks;
       if (typeof pickPosterUrl === 'function') item.posterUrl = pickPosterUrl(meta, { title: patch.title || '', platform: raw });
       item.originalPosterUrl = meta.original_poster_url || meta.originalPosterUrl || '';
       item.rescheduleNote = meta.reschedule_note || meta.rescheduleNote || '';

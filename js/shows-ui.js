@@ -671,6 +671,31 @@ function attrEsc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/['"<>]/g, '');
 }
 
+function textEsc(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// 票根文旅福利：景区免票 + 合作酒店立减，默认折叠
+function buildPerksFoldHtml(perks) {
+  if (!perks || typeof perks !== 'object') return '';
+  const spots = Array.isArray(perks.spots) ? perks.spots : [];
+  const hotels = Array.isArray(perks.hotels) ? perks.hotels : [];
+  const rules = Array.isArray(perks.rules) ? perks.rules : [];
+  const spotHtml = spots.map(s => `<li>${textEsc(s)}</li>`).join('');
+  const hotelHtml = hotels.map(h => `<li><span class="perks-hotel-district">${textEsc(h.district || '')}</span><span class="perks-hotel-star">${textEsc(h.star || '')}</span><div>${textEsc(h.name || '')}</div><div class="perks-hotel-addr">${textEsc(h.address || '')}</div></li>`).join('');
+  return `
+  <details class="buddy-matched-fold perks-fold">
+    <summary class="buddy-matched-summary">🎟️ 票根文旅福利<span class="buddy-matched-count">${spots.length + hotels.length}</span></summary>
+    <div class="perks-body space-y-2.5">
+      ${perks.period ? `<div class="perks-period">📅 福利时间：${textEsc(perks.period)}</div>` : ''}
+      ${perks.note ? `<div class="text-slate-700">${textEsc(perks.note)}</div>` : ''}
+      ${rules.length ? `<ul class="perks-rules space-y-1">${rules.map(r => `<li>${textEsc(r)}</li>`).join('')}</ul>` : ''}
+      ${spots.length ? `<details class="buddy-matched-fold perks-sub"><summary class="buddy-matched-summary">🏞️ 十大免票景区<span class="buddy-matched-count">${spots.length}</span></summary><ul class="perks-list">${spotHtml}</ul></details>` : ''}
+      ${hotels.length ? `<details class="buddy-matched-fold perks-sub"><summary class="buddy-matched-summary">🏨 专属合作酒店<span class="buddy-matched-count">${hotels.length}</span></summary><ul class="perks-list">${hotelHtml}</ul></details>` : ''}
+    </div>
+  </details>`;
+}
+
 function metaImgsOf(item, key) {
   return (Array.isArray(item && item[key]) ? item[key] : [])
     .map(src => String(src || '').trim())
@@ -3431,6 +3456,7 @@ function renderTourCards() {
             ${imgsStripHtml(entryImgs, 'guide', '入场指引图')}
           </div>` : ''}
           ${typeof buildExitGuideCard === 'function' ? buildExitGuideCard(item) : ''}
+          ${typeof buildPerksFoldHtml === 'function' ? buildPerksFoldHtml(item.perks) : ''}
         </div>
 
         ${item.venue ? buildVenueExperienceDrawerHTML(item.venue, `vexp-tour-drawer-${idx}`, `vexp-tour-${item.cloudId || idx}`, safeCity, 'ticket', { showDate: item.show_date, artist: item.artist, city: safeCity }) : ''}

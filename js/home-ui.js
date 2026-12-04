@@ -799,6 +799,7 @@ function buildHomeTimelineList() {
     entryGuide: item.entryGuide || item.entry_guide || '',
     entryImgs: Array.isArray(item.entryImgs) ? item.entryImgs : [],
     exitGuide: item.exitGuide || item.exit_guide || '',
+    perks: (item.perks && typeof item.perks === 'object') ? item.perks : null,
     status: item.status || '',
     // 取消 / 延期说明：卡片上温和展示一行，不打断标题与日期
     statusNote: item.statusNote || item.status_note || item.cancelNote || item.cancel_note || item.rescheduleNote || item.reschedule_note || '',
@@ -1242,6 +1243,7 @@ function handleHomeTimelineAction(action, idx, btn) {
     const transportImgsHtml = typeof imgsStripHtml === 'function' ? imgsStripHtml(transportImgs, 'guide', '交通路线图') : '';
     const entryImgsHtml = typeof imgsStripHtml === 'function' ? imgsStripHtml(entryImgs, 'guide', '入场指引图') : '';
     const exitCard = typeof buildExitGuideCard === 'function' ? buildExitGuideCard(rec) : '';
+    const perksHtml = typeof buildPerksFoldHtml === 'function' ? buildPerksFoldHtml(rec.perks) : '';
     closeHomeTimelinePanels();
     if (typeof openShowFeatureModal === 'function') {
       openShowFeatureModal({
@@ -1251,6 +1253,7 @@ function handleHomeTimelineAction(action, idx, btn) {
           <div class="exit-guide-transport"><div class="exit-guide-transport-title">🚇 交通路线</div><div class="feature-text">${text.replace(/\n/g, '<br />')}</div>${transportImgsHtml}</div>
           ${entryGuide || entryImgs.length ? `<div class="exit-guide-transport" style="margin-top:10px;background:#fffbeb;border-color:#fde68a;"><div class="exit-guide-transport-title">🎫 入场须知</div>${entryGuide ? `<div class="feature-text">${entryGuide.replace(/\n/g, '<br />')}</div>` : ''}${entryImgsHtml}</div>` : ''}
           ${exitCard}
+          ${perksHtml}
         </div>`
       });
     }
