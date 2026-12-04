@@ -1464,8 +1464,8 @@ window.getHelpGuideItems = getHelpGuideItems;
 // ================= 服务状态公告（数据库额度提醒，可关闭） =================
 // 额度恢复前每次进站都会提示；关闭仅对当前这次浏览生效
 const SITE_NOTICE = {
-  id: 'quota-20261203b',
-  text: '数据库服务本月额度已用尽，站点可能随时进入只读状态：演出列表、海报可正常浏览，票夹、搭子、投稿、反馈等提交功能可能暂时不可用；账号注册与登录同样依赖该服务，若点登录后无响应或报错，请稍后重试。预计 12 月 26 日额度重置后恢复。'
+  id: 'quota-20261204',
+  html: '<strong>原因：</strong>云端数据库本月额度已用尽，站点进入静态只读模式。<br><strong>仍可用：</strong>演出时间轴、抢票倒计时、交通与入场攻略、本地票夹、足迹、纪念日、本地票根。<br><strong>暂不可用：</strong>注册/登录、评论、同款打卡发布、找搭子、安检投票、反馈提交与云端审核。<br><strong>已注册用户：</strong>账号与此前已同步数据不会丢失；当前设备上的票夹与足迹请先保留，不要清理缓存或更换设备。恢复后直接登录即可。<br><strong>预计恢复：</strong>2026 年 12 月 26 日额度重置后，具体以实际恢复时间为准。'
 };
 
 function dismissQuotaNotice() {
@@ -1479,13 +1479,12 @@ function renderQuotaNotice() {
   const el = document.getElementById('quota-notice');
   if (!el) return;
   if (quotaNoticeTimer) return;
-  // 额度恢复前每次进站都提示；关闭只在本次浏览内生效
-  // 进站先让人看清内容，5 秒后再浮出公告，避免一打开就压住页面
+  // 进站立即显示；关闭只在本次浏览内生效
   quotaNoticeTimer = setTimeout(() => {
     const body = document.getElementById('quota-notice-body');
-    if (body) body.textContent = SITE_NOTICE.text;
+    if (body) body.innerHTML = SITE_NOTICE.html;
     el.classList.remove('hidden');
-  }, 5000);
+  }, 0);
 }
 window.renderQuotaNotice = renderQuotaNotice;
 
