@@ -1474,18 +1474,18 @@ function dismissQuotaNotice() {
 }
 window.dismissQuotaNotice = dismissQuotaNotice;
 
-let quotaNoticeTimer = 0;
 function renderQuotaNotice() {
   const el = document.getElementById('quota-notice');
   if (!el) return;
-  if (quotaNoticeTimer) return;
-  // 进站立即显示；关闭只在本次浏览内生效
-  quotaNoticeTimer = setTimeout(() => {
-    const body = document.getElementById('quota-notice-body');
-    if (body) body.innerHTML = SITE_NOTICE.html;
-    el.classList.remove('hidden');
-  }, 0);
+  if (!isFeedbackAdminUnlocked()) {
+    el.classList.add('hidden');
+    return;
+  }
+  const body = document.getElementById('quota-notice-body');
+  if (body) body.innerHTML = SITE_NOTICE.html;
+  el.classList.remove('hidden');
 }
 window.renderQuotaNotice = renderQuotaNotice;
 
 document.addEventListener('DOMContentLoaded', renderQuotaNotice);
+document.addEventListener('onerland:auth-change', renderQuotaNotice);
