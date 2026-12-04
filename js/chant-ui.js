@@ -573,7 +573,7 @@ async function loadChantSongs(force) {
           chantState.error = `云端应援词库读取失败：${remote.error || '未知错误'}。当前只显示本机草稿，其他设备与访客看不到云端数据。`;
         }
       }
-      if (chantState.error && typeof toastError === 'function') toastError(chantState.error, 5200);
+      if (chantState.error && chantIsAdmin() && typeof toastError === 'function') toastError(chantState.error, 5200);
     }
     renderChantPage();
     loadChantRatingStats(true);
@@ -1229,7 +1229,7 @@ function renderChantPage() {
 
   const syncStatus = document.getElementById('chant-sync-status');
   if (syncStatus) {
-    if (chantState.error) {
+    if (chantState.error && chantIsAdmin()) {
       syncStatus.className = 'chant-sync-alert';
       syncStatus.innerHTML = `⚠️ ${travelEsc(chantState.error)}`;
     } else {
@@ -4224,6 +4224,9 @@ function openLedBannerFromChantDict() {
 window.openLedBannerFromChantDict = openLedBannerFromChantDict;
 
 window.renderChantPage = renderChantPage;
+document.addEventListener('onerland:auth-change', () => {
+  if (document.getElementById('chant-sync-status')) renderChantPage();
+});
 window.setChantFilter = setChantFilter;
 window.openChantSong = openChantSong;
 window.closeChantDetail = closeChantDetail;
