@@ -675,6 +675,14 @@ function textEsc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function hasShowPerks(perks) {
+  if (!perks || typeof perks !== 'object') return false;
+  const spots = Array.isArray(perks.spots) ? perks.spots : [];
+  const hotels = Array.isArray(perks.hotels) ? perks.hotels : [];
+  const rules = Array.isArray(perks.rules) ? perks.rules : [];
+  return !!(spots.length || hotels.length || rules.length || perks.note || perks.period);
+}
+
 // 票根文旅福利：景区免票 + 合作酒店立减，默认折叠
 function buildPerksFoldHtml(perks) {
   if (!perks || typeof perks !== 'object') return '';
@@ -3104,12 +3112,25 @@ function openCardFeatureModal(trigger, tab, event) {
   if (anchor) title += ` · ${anchor}`;
   const sub = [showTitle, dateText].filter(Boolean).join(' · ');
 
+  const focusPerks = trigger.dataset.focusPerks === '1';
+
   openShowFeatureModal({
     title,
     sub,
     panel,
     button: trigger,
     onOpen: () => {
+      if (tab === 'traffic') {
+        const perksFold = panel.querySelector('details.perks-fold');
+        if (perksFold) {
+          perksFold.open = focusPerks;
+          if (focusPerks) {
+            requestAnimationFrame(() => {
+              try { perksFold.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ }
+            });
+          }
+        }
+      }
       if (tab === 'venue' && typeof hydrateSecurityVoteBlocks === 'function') hydrateSecurityVoteBlocks();
       if (tab === 'buddy') {
         const cid = card.dataset.showCard;
@@ -3433,6 +3454,7 @@ function renderTourCards() {
 
         <div class="tour-actions-row pt-2 border-t border-slate-200/70">
           ${!isVenueFreeShow(item) ? `<button type="button" data-footer-tab="traffic" data-tour-toggle="guide-drawer-${idx}" class="tour-action-btn" aria-expanded="false">🚇 交通</button>
+          ${hasShowPerks(item.perks) ? `<button type="button" data-footer-tab="traffic" data-tour-toggle="guide-drawer-${idx}" data-focus-perks="1" class="tour-action-btn tour-action-btn--perks colored-pill" aria-expanded="false">🎟️ 文旅福利</button>` : ''}
           ${isCanceled ? '' : `<button type="button" class="tour-action-btn" data-travel-btn data-city="${attrEsc(item.city || safeCity)}" data-venue="${attrEsc(cleanVenue || safeCity)}" data-date="${attrEsc(String(item.show_date || '').slice(0, 10))}" data-title="${attrEsc(safeCity)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>`}
           <button type="button" class="tour-action-btn" data-checkin-btn data-city="${attrEsc(item.city || safeCity)}" data-venue="${attrEsc(cleanVenue || safeCity)}" data-date="${attrEsc(String(item.show_date || '').slice(0, 10))}" data-title="${attrEsc(safeCity)}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''} onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>` : ''}
           ${item.venue && !isVenueFreeShow(item) ? `<button type="button" data-footer-tab="venue" data-tour-toggle="vexp-tour-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>${isShowStillRunning(item.show_date) ? '🛡️ 安检体验' : '📊 场馆体验'}</button>` : ''}
