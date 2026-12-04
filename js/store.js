@@ -525,6 +525,13 @@ if (!AppState.anniversary.builtinOverrides || typeof AppState.anniversary.builti
 }
 if (!Array.isArray(AppState.footprints)) AppState.footprints = [];
 
+function notifyFootprintsChanged(detail = {}) {
+  try {
+    document.dispatchEvent(new CustomEvent('onerland:footprints-change', { detail }));
+  } catch (e) { /* ignore */ }
+}
+window.notifyFootprintsChanged = notifyFootprintsChanged;
+
 
 window.AppState = AppState;
 
@@ -5575,7 +5582,8 @@ function upsertFootprintEntry(payload = {}) {
     venue: payload.venue || base.venue || '',
     city,
     artist: payload.artist || base.artist || 'ONER',
-    updatedAt: new Date().toLocaleString('zh-CN')
+    updatedAt: new Date().toLocaleString('zh-CN'),
+    updatedAtMs: Date.now()
   };
   ['seatArea', 'venueScores', 'experienceNote', 'ratedAt', 'noteUpdatedAt', 'securityLevel', 'securityDetail', 'securityUpdatedAt', 'buddyName'].forEach(key => {
     if (payload[key] !== undefined) next[key] = payload[key];
@@ -5584,6 +5592,7 @@ function upsertFootprintEntry(payload = {}) {
   else list.unshift(next);
   AppState.footprints = list;
   localStorage.setItem(LOCAL_KEYS.FOOTPRINTS, JSON.stringify(AppState.footprints));
+  notifyFootprintsChanged({ reason: idx >= 0 ? 'update' : 'create', record: next });
   return next;
 }
 
@@ -5597,9 +5606,10 @@ function updateFootprintBuddy(id, buddyName) {
   const idx = list.findIndex(f => String(f.id) === String(id));
   if (idx < 0) return { ok: false };
   const name = String(buddyName || '').trim().slice(0, 20);
-  list[idx] = { ...list[idx], buddyName: name, buddyUpdatedAt: new Date().toLocaleString('zh-CN') };
+  list[idx] = { ...list[idx], buddyName: name, buddyUpdatedAt: new Date().toLocaleString('zh-CN'), updatedAtMs: Date.now() };
   AppState.footprints = list;
   localStorage.setItem(LOCAL_KEYS.FOOTPRINTS, JSON.stringify(AppState.footprints));
+  notifyFootprintsChanged({ reason: 'update', record: list[idx] });
   return { ok: true, entry: list[idx] };
 }
 window.updateFootprintBuddy = updateFootprintBuddy;

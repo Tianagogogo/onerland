@@ -444,7 +444,7 @@ function repairUnknownFootprintCities(options = {}) {
       : fpCityFromLandmark(`${f.venue || ''} ${f.title || ''}`);
     if (!city || fpIsUnknownCity(city)) return f;
     fixed += 1;
-    return { ...f, city, cityRepairedAt: new Date().toLocaleString('zh-CN') };
+    return { ...f, city, cityRepairedAt: new Date().toLocaleString('zh-CN'), updatedAtMs: Date.now() };
   });
   if (fixed) {
     AppState.footprints = next;
@@ -452,6 +452,9 @@ function repairUnknownFootprintCities(options = {}) {
       const key = (typeof LOCAL_KEYS !== 'undefined' && LOCAL_KEYS.FOOTPRINTS) || 'onerland_local_footprints_v1';
       localStorage.setItem(key, JSON.stringify(next));
     } catch (e) { /* 写回失败不影响页面渲染 */ }
+    if (typeof notifyFootprintsChanged === 'function') {
+      notifyFootprintsChanged({ reason: 'repair' });
+    }
     if (!options.silent && typeof showToast === 'function') {
       showToast(`🧭 已自动修正 ${fixed} 条足迹的城市归属`);
     }
@@ -1545,14 +1548,18 @@ function createBuddyAnniversary(id) {
 }
 
 function removeFootprint(id) {
-  const before = (Array.isArray(AppState.footprints) ? AppState.footprints : []).length;
-  AppState.footprints = (Array.isArray(AppState.footprints) ? AppState.footprints : [])
-    .filter(f => String(f.id) !== String(id));
+  const list = Array.isArray(AppState.footprints) ? AppState.footprints : [];
+  const before = list.length;
+  const removed = list.find(f => String(f.id) === String(id)) || null;
+  AppState.footprints = list.filter(f => String(f.id) !== String(id));
   if (AppState.footprints.length === before) {
     if (typeof toastError === 'function') toastError('这条足迹来自票夹「已观看」，请到票夹里取消已观看后再移除');
     return;
   }
   localStorage.setItem(LOCAL_KEYS.FOOTPRINTS, JSON.stringify(AppState.footprints));
+  if (removed && typeof notifyFootprintsChanged === 'function') {
+    notifyFootprintsChanged({ reason: 'delete', deleted: [removed] });
+  }
   renderFootprintPage();
   renderAnniversaryCard();
   renderUpcomingMiniTimeline();

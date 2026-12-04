@@ -187,6 +187,11 @@ function syncAuthState() {
   if (typeof window.refreshAdminPendingSummary === 'function') {
     try { window.refreshAdminPendingSummary({ force: true }); } catch (e) { /* ignore */ }
   }
+  try {
+    document.dispatchEvent(new CustomEvent('onerland:auth-change', {
+      detail: { email: email || '', signedIn: Boolean(email) }
+    }));
+  } catch (e) { /* ignore */ }
 }
 
 function syncContextAdminButtons() {
