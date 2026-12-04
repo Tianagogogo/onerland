@@ -21292,3 +21292,21 @@ body {
   background: linear-gradient(145deg, #fafafa, #e9e9e9) !important;
   border-color: rgba(100, 116, 139, 0.34) !important;
 }
+
+/* 本地预览：近期倒计时紧凑层级与左对齐 */
+.archive-full-countdown {
+  margin-top: 4px !important;
+}
+.archive-full-countdown > div {
+  margin-top: 4px !important;
+}
+.archive-full-countdown .countdown-glass {
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 1px 3px rgba(100, 116, 139, 0.06);
+}
+.archive-full-countdown .sale-round-footer {
+  padding-left: 4px;
+  text-align: left;
+}
