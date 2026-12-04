@@ -2066,6 +2066,18 @@ function repairKnownJijinBeijingShow(item) {
 }
 window.repairKnownJijinBeijingShow = repairKnownJijinBeijingShow;
 
+const BEIJING_MELT_SEASON_PERKS = {
+  period: '即日起 — 2026年12月7日',
+  note: '凭 ONER「极尽声色」演唱会北京站购票信息，前往 melt season 北京任意线下门店可享「万能人」专属香氛福利：',
+  rules: [
+    '一重礼遇（9折）：购买任意正装香水享 9 折优惠',
+    '二重礼遇（加 99 元）：任意消费加 99 元换购原价 340 元香氛随行礼一套（内含护手霜 + 香水随行装 8ml）',
+    '参与门店：北京隆福寺店、北京三里屯店',
+    '说明：详情咨询门店店员，一个 ID 限参与活动一次'
+  ],
+  source: 'melt season（小红书）'
+};
+
 const KNOWN_SHOW_PERKS_BY_ID = {
   '35': {
     period: '2026年12月25日—12月27日',
@@ -2094,8 +2106,11 @@ const KNOWN_SHOW_PERKS_BY_ID = {
       { district: '经开区', name: '合肥经开星达城逸扉酒店', star: '四星', address: '丹霞路2668号' },
       { district: '高新区', name: '合肥两淮天鹅湖大酒店有限公司', star: '五星', address: '科学大道6号' },
       { district: '高新区', name: '合肥恒悦国际外商俱乐部酒店', star: '五星', address: '科学大道83号' }
-    ]
-  }
+    ],
+    source: '合肥文旅'
+  },
+  '132': BEIJING_MELT_SEASON_PERKS,
+  '133': BEIJING_MELT_SEASON_PERKS
 };
 
 function repairKnownShowPerks(item) {
@@ -2109,6 +2124,8 @@ function repairKnownShowPerks(item) {
   const probe = `${item.title || ''} ${item.city || ''} ${item.venue || ''}`;
   if (date === '2026-12-26' && probe.indexOf('合肥') >= 0) {
     item.perks = KNOWN_SHOW_PERKS_BY_ID['35'];
+  } else if ((date === '2026-12-05' || date === '2026-12-06') && probe.indexOf('北京') >= 0) {
+    item.perks = BEIJING_MELT_SEASON_PERKS;
   }
   return item;
 }

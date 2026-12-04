@@ -1015,7 +1015,10 @@ function renderUpcomingMiniTimeline() {
                 ${statusChip}
               </div>
             </div>
-            <div class="timeline-card-title title-clickable font-bold text-sm text-slate-900 leading-snug break-words" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${escapeContributorText(safeTitle)}" data-info-venue="${escapeContributorText(item.venue || '')}" data-info-price="${escapeContributorText(homePriceText)}" data-info-date="${escapeContributorText(item.date || '')}" data-info-slot="${escapeContributorText(item.slot || '')}" data-info-cloud-id="${escapeContributorText(item.cloudId == null ? '' : item.cloudId)}">${safeTitle}<span class="title-chevron" aria-hidden="true">›</span></div>
+            <div class="show-card-title-row">
+              <div class="timeline-card-title show-card-title title-clickable font-bold text-sm text-slate-900 leading-snug break-words" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${escapeContributorText(safeTitle)}" data-info-venue="${escapeContributorText(item.venue || '')}" data-info-price="${escapeContributorText(homePriceText)}" data-info-date="${escapeContributorText(item.date || '')}" data-info-slot="${escapeContributorText(item.slot || '')}" data-info-cloud-id="${escapeContributorText(item.cloudId == null ? '' : item.cloudId)}">${safeTitle}<span class="title-chevron" aria-hidden="true">›</span></div>
+              ${(!isVenueFreeShow(item) && typeof hasShowPerks === 'function' && hasShowPerks(item.perks)) ? `<button type="button" class="perks-title-badge" data-tl-action="perks" data-tl-idx="${idx}" aria-expanded="false">🎟️ 限定福利</button>` : ''}
+            </div>
             <div class="timeline-card-meta text-xs text-slate-500 mt-1">
               <div class="card-venue-meta-main">
               <div class="timeline-meta-head">
@@ -1243,7 +1246,6 @@ function handleHomeTimelineAction(action, idx, btn) {
     const transportImgsHtml = typeof imgsStripHtml === 'function' ? imgsStripHtml(transportImgs, 'guide', '交通路线图') : '';
     const entryImgsHtml = typeof imgsStripHtml === 'function' ? imgsStripHtml(entryImgs, 'guide', '入场指引图') : '';
     const exitCard = typeof buildExitGuideCard === 'function' ? buildExitGuideCard(rec) : '';
-    const perksHtml = typeof buildPerksFoldHtml === 'function' ? buildPerksFoldHtml(rec.perks) : '';
     closeHomeTimelinePanels();
     if (typeof openShowFeatureModal === 'function') {
       openShowFeatureModal({
@@ -1253,8 +1255,22 @@ function handleHomeTimelineAction(action, idx, btn) {
           <div class="exit-guide-transport"><div class="exit-guide-transport-title">🚇 交通路线</div><div class="feature-text">${text.replace(/\n/g, '<br />')}</div>${transportImgsHtml}</div>
           ${entryGuide || entryImgs.length ? `<div class="exit-guide-transport" style="margin-top:10px;background:#fffbeb;border-color:#fde68a;"><div class="exit-guide-transport-title">🎫 入场须知</div>${entryGuide ? `<div class="feature-text">${entryGuide.replace(/\n/g, '<br />')}</div>` : ''}${entryImgsHtml}</div>` : ''}
           ${exitCard}
-          ${perksHtml}
         </div>`
+      });
+    }
+    return;
+  }
+
+  if (action === 'perks') {
+    const perksHtml = typeof buildPerksFoldHtml === 'function' ? buildPerksFoldHtml(rec.perks) : '';
+    if (!perksHtml) return;
+    const foldTitle = typeof getPerksFoldTitle === 'function' ? getPerksFoldTitle(rec.perks) : '🎟️ 场次限定福利';
+    closeHomeTimelinePanels();
+    if (typeof openShowFeatureModal === 'function') {
+      openShowFeatureModal({
+        title: `${foldTitle}${safeTitle ? ` · ${safeTitle}` : ''}`,
+        sub: [safeTitle, String(rec.date || '')].filter(Boolean).join(' · '),
+        html: `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">${perksHtml}</div>`
       });
     }
     return;

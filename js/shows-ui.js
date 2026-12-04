@@ -683,7 +683,23 @@ function hasShowPerks(perks) {
   return !!(spots.length || hotels.length || rules.length || perks.note || perks.period);
 }
 
-// 票根文旅福利：景区免票 + 合作酒店立减，默认折叠
+function getPerksFoldTitle(perks) {
+  if (!perks || typeof perks !== 'object') return '🎟️ 限定福利';
+  if (perks.title && String(perks.title).trim()) return String(perks.title).trim();
+  const spots = Array.isArray(perks.spots) ? perks.spots : [];
+  const hotels = Array.isArray(perks.hotels) ? perks.hotels : [];
+  const rules = Array.isArray(perks.rules) ? perks.rules : [];
+  const probe = `${perks.note || ''} ${perks.period || ''} ${rules.join(' ')}`;
+  if (spots.length || hotels.length || /文旅|景区|酒店|门票|住宿/.test(probe)) {
+    return '🎟️ 票根文旅福利';
+  }
+  const fallbacks = ['🎁 本场限定礼遇', '✨ 场次专属福利', '🎟️ 观演限定权益', '🎊 本站特别福利'];
+  let hash = 0;
+  for (let i = 0; i < probe.length; i++) hash = ((hash << 5) - hash + probe.charCodeAt(i)) | 0;
+  return fallbacks[Math.abs(hash) % fallbacks.length];
+}
+
+// 票根限定/文旅福利：独立弹窗内容
 function buildPerksFoldHtml(perks) {
   if (!perks || typeof perks !== 'object') return '';
   const spots = Array.isArray(perks.spots) ? perks.spots : [];
@@ -692,16 +708,14 @@ function buildPerksFoldHtml(perks) {
   const spotHtml = spots.map(s => `<li>${textEsc(s)}</li>`).join('');
   const hotelHtml = hotels.map(h => `<li><span class="perks-hotel-district">${textEsc(h.district || '')}</span><span class="perks-hotel-star">${textEsc(h.star || '')}</span><div>${textEsc(h.name || '')}</div><div class="perks-hotel-addr">${textEsc(h.address || '')}</div></li>`).join('');
   return `
-  <details class="buddy-matched-fold perks-fold">
-    <summary class="buddy-matched-summary">🎟️ 票根文旅福利<span class="buddy-matched-count">${spots.length + hotels.length}</span></summary>
-    <div class="perks-body space-y-2.5">
-      ${perks.period ? `<div class="perks-period">📅 福利时间：${textEsc(perks.period)}</div>` : ''}
-      ${perks.note ? `<div class="text-slate-700">${textEsc(perks.note)}</div>` : ''}
-      ${rules.length ? `<ul class="perks-rules space-y-1">${rules.map(r => `<li>${textEsc(r)}</li>`).join('')}</ul>` : ''}
-      ${spots.length ? `<details class="buddy-matched-fold perks-sub"><summary class="buddy-matched-summary">🏞️ 十大免票景区<span class="buddy-matched-count">${spots.length}</span></summary><ul class="perks-list">${spotHtml}</ul></details>` : ''}
-      ${hotels.length ? `<details class="buddy-matched-fold perks-sub"><summary class="buddy-matched-summary">🏨 专属合作酒店<span class="buddy-matched-count">${hotels.length}</span></summary><ul class="perks-list">${hotelHtml}</ul></details>` : ''}
-    </div>
-  </details>`;
+  <div class="perks-body space-y-2.5">
+    ${perks.period ? `<div class="perks-period">📅 福利时间：${textEsc(perks.period)}</div>` : ''}
+    ${perks.note ? `<div class="text-slate-700 leading-relaxed">${textEsc(perks.note)}</div>` : ''}
+    ${rules.length ? `<ul class="perks-rules space-y-1">${rules.map(r => `<li>${textEsc(r)}</li>`).join('')}</ul>` : ''}
+    ${spots.length ? `<details class="buddy-matched-fold perks-sub" open><summary class="buddy-matched-summary">🏞️ 免票景区清单<span class="buddy-matched-count">${spots.length}</span></summary><ul class="perks-list">${spotHtml}</ul></details>` : ''}
+    ${hotels.length ? `<details class="buddy-matched-fold perks-sub"><summary class="buddy-matched-summary">🏨 专属合作酒店<span class="buddy-matched-count">${hotels.length}</span></summary><ul class="perks-list">${hotelHtml}</ul></details>` : ''}
+    ${perks.source ? `<div class="perks-source">📌 来源：${textEsc(perks.source)}</div>` : ''}
+  </div>`;
 }
 
 function metaImgsOf(item, key) {
@@ -2984,8 +2998,8 @@ if (!window.openTourDrawers) window.openTourDrawers = new Set();
 
 // ================= 统一居中功能浮窗：交通 / 安检 / 找搭子 / 抢票 =================
 // 复用「出行比价 / 同款打卡」的 .travel-modal 外壳：毛玻璃遮罩 + 居中卡片 + × / Esc / 点遮罩关闭
-const MODAL_DRAWER_PREFIXES = ['guide-drawer-', 'vexp-tour-drawer-', 'buddy-drawer-', 'seat-drawer-'];
-const MODAL_FOOTER_TABS = ['traffic', 'venue', 'buddy', 'seats'];
+const MODAL_DRAWER_PREFIXES = ['guide-drawer-', 'vexp-tour-drawer-', 'buddy-drawer-', 'seat-drawer-', 'perks-drawer-'];
+const MODAL_FOOTER_TABS = ['traffic', 'venue', 'buddy', 'seats', 'perks'];
 let featureModalCtx = null;
 
 function ensureFeatureModal() {
@@ -3106,13 +3120,11 @@ function openCardFeatureModal(trigger, tab, event) {
   const panel = panelId ? document.getElementById(panelId) : null;
   if (!panel) return toastError('内容还在加载，请稍后再点一次');
 
-  const base = { traffic: '🚇 场馆交通指南', venue: '🛡️ 场馆安检体验', buddy: '🤝 同场观演找搭子', seats: '🎟️ 抢票与座位对照表' };
+  const base = { traffic: '🚇 场馆交通指南', venue: '🛡️ 场馆安检体验', buddy: '🤝 同场观演找搭子', seats: '🎟️ 抢票与座位对照表', perks: (trigger.dataset.perksTitle || '🎟️ 场次限定福利') };
   let title = base[tab] || '演出功能';
-  const anchor = (tab === 'buddy' || tab === 'seats') ? (showTitle || venue) : venue;
+  const anchor = (tab === 'buddy' || tab === 'seats' || tab === 'perks') ? (showTitle || venue) : venue;
   if (anchor) title += ` · ${anchor}`;
   const sub = [showTitle, dateText].filter(Boolean).join(' · ');
-
-  const focusPerks = trigger.dataset.focusPerks === '1';
 
   openShowFeatureModal({
     title,
@@ -3120,17 +3132,6 @@ function openCardFeatureModal(trigger, tab, event) {
     panel,
     button: trigger,
     onOpen: () => {
-      if (tab === 'traffic') {
-        const perksFold = panel.querySelector('details.perks-fold');
-        if (perksFold) {
-          perksFold.open = focusPerks;
-          if (focusPerks) {
-            requestAnimationFrame(() => {
-              try { perksFold.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ }
-            });
-          }
-        }
-      }
       if (tab === 'venue' && typeof hydrateSecurityVoteBlocks === 'function') hydrateSecurityVoteBlocks();
       if (tab === 'buddy') {
         const cid = card.dataset.showCard;
@@ -3424,7 +3425,10 @@ function renderTourCards() {
                   ${statusBadge ? `<span class="show-card-status-wrap">${statusBadge}</span>` : ''}
                 </div>
               </div>
-              <h3 class="show-card-title title-clickable font-bold text-base text-slate-900 leading-snug break-words" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${attrEsc(safeCity)}" data-info-venue="${attrEsc(item.venue)}" data-info-price="${attrEsc(ticketPriceText)}" data-info-date="${attrEsc(item.show_date)}" data-info-slot="${attrEsc(item.slot)}" data-info-sale="${attrEsc(item.saleInfo || item.sale_note || '')}" data-info-cloud-id="${attrEsc(item.cloudId)}">${safeCity}<span class="title-chevron" aria-hidden="true">›</span></h3>
+              <div class="show-card-title-row">
+                <h3 class="show-card-title title-clickable font-bold text-base text-slate-900 leading-snug break-words" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${attrEsc(safeCity)}" data-info-venue="${attrEsc(item.venue)}" data-info-price="${attrEsc(ticketPriceText)}" data-info-date="${attrEsc(item.show_date)}" data-info-slot="${attrEsc(item.slot)}" data-info-sale="${attrEsc(item.saleInfo || item.sale_note || '')}" data-info-cloud-id="${attrEsc(item.cloudId)}">${safeCity}<span class="title-chevron" aria-hidden="true">›</span></h3>
+                ${(!isVenueFreeShow(item) && hasShowPerks(item.perks)) ? `<button type="button" data-footer-tab="perks" data-tour-toggle="perks-drawer-${idx}" data-perks-title="${attrEsc(getPerksFoldTitle(item.perks))}" class="perks-title-badge" aria-expanded="false">🎟️ 限定福利</button>` : ''}
+              </div>
             </div>
             <div class="card-venue-meta">
               <div class="card-venue-meta-main">
@@ -3454,7 +3458,6 @@ function renderTourCards() {
 
         <div class="tour-actions-row pt-2 border-t border-slate-200/70">
           ${!isVenueFreeShow(item) ? `<button type="button" data-footer-tab="traffic" data-tour-toggle="guide-drawer-${idx}" class="tour-action-btn" aria-expanded="false">🚇 交通</button>
-          ${hasShowPerks(item.perks) ? `<button type="button" data-footer-tab="traffic" data-tour-toggle="guide-drawer-${idx}" data-focus-perks="1" class="tour-action-btn tour-action-btn--perks colored-pill" aria-expanded="false">🎟️ 文旅福利</button>` : ''}
           ${isCanceled ? '' : `<button type="button" class="tour-action-btn" data-travel-btn data-city="${attrEsc(item.city || safeCity)}" data-venue="${attrEsc(cleanVenue || safeCity)}" data-date="${attrEsc(String(item.show_date || '').slice(0, 10))}" data-title="${attrEsc(safeCity)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>`}
           <button type="button" class="tour-action-btn" data-checkin-btn data-city="${attrEsc(item.city || safeCity)}" data-venue="${attrEsc(cleanVenue || safeCity)}" data-date="${attrEsc(String(item.show_date || '').slice(0, 10))}" data-title="${attrEsc(safeCity)}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''} onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>` : ''}
           ${item.venue && !isVenueFreeShow(item) ? `<button type="button" data-footer-tab="venue" data-tour-toggle="vexp-tour-drawer-${idx}" class="tour-action-btn" aria-expanded="false" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>${isShowStillRunning(item.show_date) ? '🛡️ 安检体验' : '📊 场馆体验'}</button>` : ''}
@@ -3478,8 +3481,9 @@ function renderTourCards() {
             ${imgsStripHtml(entryImgs, 'guide', '入场指引图')}
           </div>` : ''}
           ${typeof buildExitGuideCard === 'function' ? buildExitGuideCard(item) : ''}
-          ${typeof buildPerksFoldHtml === 'function' ? buildPerksFoldHtml(item.perks) : ''}
         </div>
+
+        ${(!isVenueFreeShow(item) && hasShowPerks(item.perks)) ? `<div id="perks-drawer-${idx}" data-footer-panel="perks" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2.5 leading-relaxed">${buildPerksFoldHtml(item.perks)}</div>` : ''}
 
         ${item.venue ? buildVenueExperienceDrawerHTML(item.venue, `vexp-tour-drawer-${idx}`, `vexp-tour-${item.cloudId || idx}`, safeCity, 'ticket', { showDate: item.show_date, artist: item.artist, city: safeCity }) : ''}
 
@@ -4876,6 +4880,7 @@ function exportShowInfoCalendar() {
 }
 
 document.addEventListener('click', function (event) {
+  if (event.target && event.target.closest && event.target.closest('.perks-title-badge')) return;
   const titleEl = event.target && event.target.closest ? event.target.closest('[data-show-info]') : null;
   if (!titleEl) return;
   event.preventDefault();

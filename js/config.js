@@ -142,6 +142,7 @@ function resolveExitGuide(show) {
 function buildExitGuideCard(show) {
   const item = show || {};
   const guide = resolveExitGuide(item);
+  if (!guide.hasCustom) return '';
   const taxiAttr = exitGuideEsc(guide.taxi);
   return `<section class="exit-guide-card" data-exit-guide>
     <div class="exit-guide-top">
