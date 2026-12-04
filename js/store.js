@@ -1,3 +1,32 @@
+// ================= 全局 Supabase 402 熔断：额度用尽后不再发任何自动请求 =================
+(function installSupabaseQuotaGuard() {
+  if (window.__supabaseQuotaGuardInstalled) return;
+  window.__supabaseQuotaGuardInstalled = true;
+  let blocked = false;
+  try { blocked = sessionStorage.getItem('onerland_supabase_quota_blocked_v1') === '1'; } catch (e) { blocked = false; }
+  window.__SUPABASE_QUOTA_BLOCKED__ = blocked;
+  window.isSupabaseQuotaBlocked = () => Boolean(window.__SUPABASE_QUOTA_BLOCKED__);
+  window.markSupabaseQuotaBlocked = () => {
+    window.__SUPABASE_QUOTA_BLOCKED__ = true;
+    try { sessionStorage.setItem('onerland_supabase_quota_blocked_v1', '1'); } catch (e) { /* ignore */ }
+    try { document.documentElement.setAttribute('data-supabase-quota-blocked', '1'); } catch (e) { /* ignore */ }
+  };
+  const isSupabaseUrl = url => /supabase\.(co|in)\//i.test(String(url || ''));
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = async function guardedFetch(input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (window.__SUPABASE_QUOTA_BLOCKED__ && isSupabaseUrl(url)) {
+      return new Response(JSON.stringify({ message: 'exceed_egress_quota', code: '402' }), {
+        status: 402,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    const res = await originalFetch(input, init);
+    if (res && res.status === 402 && isSupabaseUrl(url)) window.markSupabaseQuotaBlocked();
+    return res;
+  };
+})();
+
 // ================= 全局轻量反馈：Toast + 表单回车提交 =================
 let __globalToastTimer = null;
 
@@ -60,6 +89,53 @@ function buildShowtimePillHtml(slotText, scheduleImgs, options = {}) {
 }
 
 const __showMediaCache = new Map();
+const __showDetailCache = new Map();
+async function fetchShowDetailRow(showId) {
+  const key = String(showId == null ? '' : showId).trim();
+  if (!key) return null;
+  if (__showDetailCache.has(key)) return __showDetailCache.get(key);
+  const task = (async () => {
+    try {
+      if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) return null;
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/oner_public_show_detail`, {
+        method: 'POST',
+        headers: { ...SB_HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_id: Number(key) }),
+        cache: 'no-store'
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const row = Array.isArray(data) ? data[0] : data;
+      const payload = row && row.payload ? row.payload : row;
+      return payload && payload.id != null ? payload : null;
+    } catch (e) {
+      return null;
+    }
+  })();
+  __showDetailCache.set(key, task);
+  return task;
+}
+async function openShowPosterDetail(showId) {
+  const id = String(showId == null ? '' : showId).search(/^\d+$/) === 0 ? String(showId) : '';
+  if (!id) return;
+  if (typeof toastInfo === 'function') toastInfo('海报加载中…');
+  const row = await fetchShowDetailRow(id);
+  if (!row || typeof buildTourStateFromRows !== 'function') {
+    if (typeof toastError === 'function') toastError('海报暂时加载失败，请稍后再试');
+    return;
+  }
+  const state = buildTourStateFromRows([row]);
+  const record = [...(state.tickets || []), ...(state.archives || [])][0];
+  const src = record && (record.posterUrl || record.poster_url);
+  if (!src) {
+    if (typeof toastInfo === 'function') toastInfo('该场次还没有上传海报');
+    return;
+  }
+  if (typeof openPosterLightbox === 'function') openPosterLightbox(src, `${record.city || record.title || '演出'} · 演出海报`, record.originalPosterUrl || '');
+}
+window.openShowPosterDetail = openShowPosterDetail;
+window.fetchShowDetailRow = fetchShowDetailRow;
+
 async function fetchShowMedia(showId) {
   const key = String(showId == null ? '' : showId).trim();
   if (!key) return { scheduleImgs: [], viewImgs: [] };
@@ -1078,8 +1154,12 @@ function posterAttrsFor(item, rawUrl, index) {
 }
 
 // 无海报时的专属渐变文字封面（不再出现灰色 ONER 方块）
-function posterPlaceholderHtml(label) {
+function posterPlaceholderHtml(label, showId) {
   const text = String(label || 'ONER').replace(/[<>"]/g, '').slice(0, 16) || 'ONER';
+  const id = String(showId == null ? '' : showId).replace(/[^\d]/g, '');
+  if (id) {
+    return `<button type="button" class="w-full h-full poster-placeholder" onclick="event.stopPropagation(); openShowPosterDetail('${id}')" title="点击按需加载完整海报"><span class="poster-fallback-label">${text} · 点击加载海报</span></button>`;
+  }
   return `<div class="w-full h-full poster-placeholder"><span class="poster-fallback-label">${text}</span></div>`;
 }
 
@@ -2156,18 +2236,20 @@ window.collectUpcomingStatusFixTargets = collectUpcomingStatusFixTargets;
 // 轻量抓取：不拉 platform（内含 base64 海报，响应体可达数 MB）
 const LITE_ROWS_CACHE_KEY = 'onerland_lite_rows_v1';
 async function fetchTicketRowsLite() {
-  const url = `${SUPABASE_URL}/rest/v1/tickets?select=id,title,ticket_time,url&order=id.desc`;
+  if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) throw new Error('exceed_egress_quota');
+  const url = `${SUPABASE_URL}/rest/v1/tickets?select=id,title,ticket_time,url,status&order=ticket_time.desc.nullslast&limit=300`;
   const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const rows = await res.json();
   return Array.isArray(rows) ? rows : [];
 }
 
-// 轻量列表不含 platform；先按近期场次补取重字段，避免整表内联图片阻塞近期卡片。
+// 轻量列表不含 platform；按 id 补取时也只拿短字段，绝不把内联 Base64 重新拉回来。
 async function fetchTicketRowsByIds(ids) {
-  const wanted = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id == null ? '' : id).trim()).filter(id => /^\d+$/.test(id)))];
+  if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) throw new Error('exceed_egress_quota');
+  const wanted = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id == null ? '' : id).trim()).filter(id => /^\d+$/.test(id)))].slice(0, 30);
   if (!wanted.length) return [];
-  const url = `${SUPABASE_URL}/rest/v1/tickets?select=*&id=in.(${wanted.join(',')})`;
+  const url = `${SUPABASE_URL}/rest/v1/tickets?select=id,title,ticket_time,url,status&id=in.(${wanted.join(',')})&limit=30`;
   const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const rows = await res.json();
@@ -2245,10 +2327,11 @@ async function fetchContentVersion() {
 // 分页按演出日期倒序拉取：首屏先拿到最近场次（含大体积内联海报），其余分批补齐，
 // 避免单次 7MB+ 的整表响应把海报 / 场馆一直卡在轻量占位状态。
 async function fetchTicketRowsCompact() {
+  if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) throw new Error('exceed_egress_quota');
   let version = null;
   try {
     version = await fetchContentVersion();
-  } catch (e) { /* 版本接口未部署时退回全量拉取 */ }
+  } catch (e) { /* 版本接口未部署时退回紧凑列表 */ }
 
   if (version) {
     const cached = readShowsPayloadCache();
@@ -2299,42 +2382,25 @@ async function fetchTicketRows(onFirstPage) {
 }
 
 async function fetchTicketRowsFromCloud(onFirstPage) {
+  if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) throw new Error('exceed_egress_quota');
   try {
     const compactRows = await fetchTicketRowsCompact();
     if (compactRows.length) {
       if (typeof onFirstPage === 'function') onFirstPage(compactRows.slice());
       return compactRows;
     }
-  } catch (e) { /* RPC 未部署时回退分页拉取 */ }
-  const pageSize = 10;
-  const all = [];
-  let offset = 0;
-  while (offset < 2000) {
-    const url = `${SUPABASE_URL}/rest/v1/tickets?select=*&order=ticket_time.desc.nullslast&limit=${pageSize}&offset=${offset}`;
-    let rows = null;
-    let lastErr;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        rows = Array.isArray(data) ? data : [];
-        break;
-      } catch (e) {
-        lastErr = e;
-        if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 800));
-      }
-    }
-    if (!rows) throw lastErr;
-    if (!rows.length) break;
-    all.push(...rows);
-    if (offset === 0 && typeof onFirstPage === 'function') {
-      try { onFirstPage(all.slice()); } catch (e) { /* 首屏局部渲染失败不影响后续 */ }
-    }
-    if (rows.length < pageSize) break;
-    offset += pageSize;
+  } catch (e) { /* RPC 未部署时回退紧凑分页 */ }
+  if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) throw new Error('exceed_egress_quota');
+  // 只拉一次、最多 30 条短字段；不传 platform，彻底避免把 Base64 海报重新带回列表。
+  const url = `${SUPABASE_URL}/rest/v1/tickets?select=id,title,ticket_time,url,status&order=ticket_time.desc.nullslast&limit=30`;
+  const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const rows = Array.isArray(data) ? data : [];
+  if (rows.length && typeof onFirstPage === 'function') {
+    try { onFirstPage(rows.slice()); } catch (e) { /* 首屏局部渲染失败不影响返回 */ }
   }
-  return all;
+  return rows;
 }
 // 本地默认场次已彻底移除：所有演出数据 100% 来自 Supabase 云端表
 async function loadLocalTourData() {
@@ -5115,7 +5181,7 @@ async function fetchSecurityTagStats(showId, venue) {
   }
   if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return empty();
   try {
-    // 首选 RPC：数据库内部用 md5(出口IP:硬件指纹) 做 voter_key，微信/Safari/无痕共用同一票
+    // 只发一次 RPC；失败（含 402 / 网络错误 / 未部署）直接降级，不做任何自动回退或重试。
     const rpcData = await securityRpc('get_security_votes', {
       p_show_id: key,
       p_hw_hash: getDeviceSignature(),
@@ -5127,34 +5193,8 @@ async function fetchSecurityTagStats(showId, venue) {
       publicDataCacheWrite(cacheKey, stats);
       return stats;
     }
-    throw new Error('暂时没有拿到数据，请稍后点击刷新重试');
-  } catch (rpcErr) {
-    // RPC 未部署时回退 REST 直读（旧部署不受影响）
-  }
-  try {
-    const url = `${SUPABASE_URL}/rest/v1/${SECURITY_VOTE_TABLE}?show_id=eq.${encodeURIComponent(key)}&select=tag,visitor_id`;
-    const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const rows = await res.json();
-    const mine = Array.isArray(rows)
-      ? rows.filter(r => String(r.visitor_id || '') === getVisitorId()).map(r => String(r.tag || ''))
-      : [];
-    if (mine.length) setMySecurityTags(key, mine);
-    let venueRows = [];
-    if (venue) {
-      try {
-        const vurl = `${SUPABASE_URL}/rest/v1/${SECURITY_VOTE_TABLE}?venue=eq.${encodeURIComponent(venue)}&select=tag`;
-        const vres = await fetch(vurl, { headers: SB_HEADERS, cache: 'no-store' });
-        if (vres.ok) venueRows = await vres.json();
-      } catch (e) { venueRows = []; }
-    }
-    const stats = aggregateSecurityTags(rows, mine.length ? mine : getMySecurityTags(key), venueRows);
-    securityVoteCache.set(key, stats);
-    publicDataCacheWrite(cacheKey, stats);
-    return stats;
-  } catch (e) {
-    return empty();
-  }
+  } catch (e) { /* 静默降级，等用户重新打开详情再试 */ }
+  return empty();
 }
 
 // 兼容旧调用名：level 版页面已升级为标签版
@@ -5260,8 +5300,14 @@ if (!window.__securityTagsStorageBound) {
     if (event.key !== SECURITY_TAGS_LOCAL_KEY && event.key !== 'onerland_visitor_id_v1') return;
     syncSecurityTagsAcrossTabs();
   });
+  let __lastSecurityFocusSyncAt = 0;
   window.addEventListener('focus', () => {
-    if (document.visibilityState === 'visible') syncSecurityTagsAcrossTabs();
+    if (document.visibilityState !== 'visible') return;
+    if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) return;
+    const now = Date.now();
+    if (now - __lastSecurityFocusSyncAt < 30000) return;
+    __lastSecurityFocusSyncAt = now;
+    syncSecurityTagsAcrossTabs();
   });
 }
 

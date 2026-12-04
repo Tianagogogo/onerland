@@ -1272,46 +1272,36 @@ async function submitAdminQuickPostInner() {
 
   let mergedPosterThumb = String((prevItem && (prevItem.posterThumb || prevItem.poster_thumb)) || '').trim();
 
-  // 图片先落云存储：数据库只留链接，避免每行几百 KB 的 base64 反复进出
-  try {
-    const relocated = await relocateInlineMediaBeforeSave({
-      posterUrl: mergedPoster,
-      seatUrl: mergedSeat,
-      originalPosterUrl: mergedOriginalPoster
-    });
-    mergedPoster = relocated.posterUrl || mergedPoster;
-    mergedSeat = relocated.seatUrl || mergedSeat;
-    mergedOriginalPoster = relocated.originalPosterUrl || mergedOriginalPoster;
-  } catch (e) { /* 转存失败不阻塞保存，仍按内嵌版本写入 */ }
+  // 图片先落云存储：数据库只留链接；上传失败直接中止保存，绝不把 Base64 写回库
+  const relocated = await relocateInlineMediaBeforeSave({
+    posterUrl: mergedPoster,
+    seatUrl: mergedSeat,
+    originalPosterUrl: mergedOriginalPoster
+  });
+  mergedPoster = relocated.posterUrl || mergedPoster;
+  mergedSeat = relocated.seatUrl || mergedSeat;
+  mergedOriginalPoster = relocated.originalPosterUrl || mergedOriginalPoster;
 
-  // 时间表 / 现场图同样先落云存储：以后新上传的也自动变链接，点开不用再吞 1MB base64
+  // 时间表 / 现场图同样先落云存储：上传失败即中止，避免继续写入内联图
   let cloudScheduleImgs = adminScheduleImgs;
   if (adminScheduleImgsLoaded && Array.isArray(adminScheduleImgs) && adminScheduleImgs.length) {
-    try {
-      cloudScheduleImgs = await uploadScheduleImgsIfNeeded(adminScheduleImgs, 'schedule');
-    } catch (e) { cloudScheduleImgs = adminScheduleImgs; }
+    cloudScheduleImgs = await uploadScheduleImgsIfNeeded(adminScheduleImgs, 'schedule');
   }
 
   // 小卖部图片：同样先落云存储，meta 只留链接
   let cloudBoothImgs = merchBoothImgs;
   if (merchBoothImgs.length) {
-    try {
-      cloudBoothImgs = await uploadScheduleImgsIfNeeded(merchBoothImgs, 'booth');
-    } catch (e) { cloudBoothImgs = merchBoothImgs; }
+    cloudBoothImgs = await uploadScheduleImgsIfNeeded(merchBoothImgs, 'booth');
   }
 
   // 交通路线图 / 入场指引图：同样先落云存储
   let cloudTransportImgs = transportImgs;
   if (transportImgs.length) {
-    try {
-      cloudTransportImgs = await uploadScheduleImgsIfNeeded(transportImgs, 'transport');
-    } catch (e) { cloudTransportImgs = transportImgs; }
+    cloudTransportImgs = await uploadScheduleImgsIfNeeded(transportImgs, 'transport');
   }
   let cloudEntryImgs = entryImgs;
   if (entryImgs.length) {
-    try {
-      cloudEntryImgs = await uploadScheduleImgsIfNeeded(entryImgs, 'entry');
-    } catch (e) { cloudEntryImgs = entryImgs; }
+    cloudEntryImgs = await uploadScheduleImgsIfNeeded(entryImgs, 'entry');
   }
 
   // 列表缩略图：海报已是云链接且还没有小图时，现场生成一张（480px WebP）
@@ -2794,19 +2784,16 @@ async function adminApi(action, payload = {}, id) {
 
 // ================= 🚚 保存前把内嵌 Base64 图片转成云存储链接 =================
 // 目标：数据库里不再堆 base64 海报，列表接口只返回短链接，月度出站流量显著下降。
-const INLINE_MEDIA_MIN_CHARS = 2000;
-
 async function uploadInlineMediaIfNeeded(value, tag) {
   const text = String(value || '');
   if (!/^data:image\//i.test(text)) return text;
-  if (text.length < INLINE_MEDIA_MIN_CHARS) return text;
   try {
     const data = await adminApi('uploadTicketMedia', { dataUrl: text, name: tag || 'image' });
     const url = data && data.url ? String(data.url) : '';
-    return url || text;
+    if (!url) throw new Error('云存储未返回图片地址');
+    return url;
   } catch (e) {
-    console.warn('内嵌图片转存云存储失败，暂时保留内嵌版本', tag, e);
-    return text;
+    throw new Error(`图片转存云存储失败，已中止保存：${e && e.message ? e.message : '未知错误'}`);
   }
 }
 
@@ -2982,12 +2969,12 @@ function pickOversizedPosterTarget(meta, row) {
 async function fetchCloudShowRowsForPosterShrink() {
   const baseSelect = 'id,title,ticket_time,platform,url';
   const withPosterColumn = `${baseSelect},poster_url`;
-  let res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=${encodeURIComponent(withPosterColumn)}&order=id.desc`, {
+  let res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=${encodeURIComponent(withPosterColumn)}&order=id.desc&limit=300`, {
     headers: SB_HEADERS,
     cache: 'no-store'
   });
   if (!res.ok) {
-    res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=${encodeURIComponent(baseSelect)}&order=id.desc`, {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=${encodeURIComponent(baseSelect)}&order=id.desc&limit=300`, {
       headers: SB_HEADERS,
       cache: 'no-store'
     });
@@ -3255,7 +3242,7 @@ async function generateCloudPosterThumbs() {
   let failed = 0;
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=id,platform&order=id.desc`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tickets?select=id,platform&order=id.desc&limit=300`, {
       headers: SB_HEADERS,
       cache: 'no-store'
     });

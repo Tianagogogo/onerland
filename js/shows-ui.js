@@ -1459,18 +1459,27 @@ function escapeVoteText(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+const __securityVoteInflight = new Set();
 async function hydrateSecurityVoteBlocks() {
-  const hosts = Array.from(document.querySelectorAll('[data-security-vote]'));
+  // 只在用户真正打开了某个场馆/详情浮窗时加载，绝不在列表初始化时遍历所有卡片发请求。
+  const modal = document.getElementById('show-feature-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) return;
+  const hosts = Array.from(modal.querySelectorAll('[data-security-vote]'));
   for (const host of hosts) {
     if (host.dataset.hydrating === '1' || host.dataset.ready === '1') continue;
     const key = host.dataset.showKey;
     if (!key) continue;
+    if (__securityVoteInflight.has(key)) continue;
+    __securityVoteInflight.add(key);
     host.dataset.hydrating = '1';
     let stats;
     try {
       stats = await fetchSecurityTagStats(key, host.dataset.venue || '');
     } catch (e) {
       stats = null;
+    } finally {
+      __securityVoteInflight.delete(key);
     }
     host.dataset.hydrating = '0';
     if (!document.body.contains(host)) continue;
@@ -1563,9 +1572,11 @@ async function clearSecurityVotesAsAdmin(showKey, tag, event) {
 }
 
 async function refreshAllSecurityVoteHosts(showKey) {
-  const hosts = showKey
-    ? Array.from(document.querySelectorAll('[data-security-vote]')).filter(h => h.dataset.showKey === showKey)
-    : Array.from(document.querySelectorAll('[data-security-vote]'));
+  if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) return;
+  const modal = document.getElementById('show-feature-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  const hosts = Array.from(modal.querySelectorAll('[data-security-vote]'))
+    .filter(h => !showKey || h.dataset.showKey === showKey);
   for (const host of hosts) {
     host.dataset.ready = '0';
     let stats;
@@ -3313,7 +3324,7 @@ function renderTourCards() {
         ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('ticket', item.cloudId) : '')}
         <div class="show-card-main flex gap-3.5">
           <div class="w-24 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
-            ${(() => { const raw = item.posterUrl || item.poster_url || item.poster || item.cover || item.image || ''; const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, raw) : raw; return ps ? `<img src="${ps}" alt="${safeCity}" data-cap="${safeCity} · 演出海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, raw, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeCity) : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
+            ${(() => { const raw = item.posterUrl || item.poster_url || item.poster || item.cover || item.image || ''; const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, raw) : raw; return ps ? `<img src="${ps}" alt="${safeCity}" data-cap="${safeCity} · 演出海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, raw, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeCity, item.cloudId || item.id || '') : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
             ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
           </div>
           <div class="show-card-body flex-1 min-w-0 space-y-1.5">
@@ -3491,7 +3502,6 @@ function renderTourCards() {
 
   restoreOpenTourDrawers();
   restoreFooterTabs();
-  hydrateSecurityVoteBlocks();
   updateCountdowns();
 
   // 档案页前 6 张海报：eager 预加载 + 点亮（缓存命中时 onload 可能不触发）
@@ -4123,7 +4133,7 @@ function renderArchiveTimelineBody(box) {
             <div class="w-16 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
               ${(() => {
                 const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl;
-                if (!ps) return (typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle) : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">ONER</div>`;
+                if (!ps) return (typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle, item.cloudId || item.id || '') : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">ONER</div>`;
                 const crop = resolveArchivePosterCrop(item);
                 const cropKey = getArchivePosterCropKey(item);
                 const cropStyle = `--poster-pos:${attrEsc(crop.position)};--poster-scale:${crop.scale};object-position:${attrEsc(crop.position)};transform:scale(${crop.scale});transform-origin:${attrEsc(crop.position)};`;
@@ -4223,7 +4233,6 @@ function renderArchiveTimelineBody(box) {
   // 结构已由模板保证：上层双栏 + 中间通栏（倒计时 / 座位按钮）+ 底部功能按钮
 
   try { restoreOpenTourDrawers(); } catch (e) { /* ignore */ }
-  try { hydrateSecurityVoteBlocks(); } catch (e) { /* ignore */ }
 }
 
 const ARCHIVE_POSTER_CROP_KEY = 'onerland_archive_poster_crop_v1';

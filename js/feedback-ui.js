@@ -247,8 +247,8 @@ const HELP_GUIDE_ITEMS = [
       { t: '🎫 计划前往与历史打卡', d: '未来场次可标记 `🎫 计划前往`（联动首页见面倒计时）；已落幕场次点击 `+ 足迹` 计入线下见面总场次。' },
       { t: '💺 座位图与视野参考', d: '即将开演的场馆卡片提供「查看座位图」与「视野 live ↗」外链跳转，方便选座前查看不同区域看主舞台的真实视角。完整票价（如 `💰 380/580/780/980/1180/1380`）与紧随其下的抢票倒计时 / 开票状态栏（`⏳ 距【二开】开票还有 …` 或 `🎫 二开已售罄 · 距开演还有 X 天`）统一排在场馆地址行下方、「查看座位图 / 视野 live」按钮组的正上方（票价在上、倒计时在下），桌面端与手机端位置一致；没有票价或没有开票数据时对应行不渲染，不留空白，超长内容自动省略为单行，不会撑破卡片或挤动按钮；两个按钮固定在两列等宽网格中（`💺 查看座位图` 左、`🔭 视野 live ↗` 右），平薄全圆角胶囊、互不重叠，图标与文字不会被裁切；往期演出卡片右侧的音乐节合集 / 出行比价 / 同款打卡 / 场馆体验也使用同款全圆角平薄胶囊。' },
       { t: '🚄 出行比价与同城导航', d: '点击 `🚄 出行比价` 可选出发城市（本地记忆）与往返日期，展开「机票 / 高铁 / 同城交通 / 酒店」四大分类直达正规平台（手机浏览器打开可唤醒对应 App），并支持一键复制行程关键词。' },
-      { t: '🍜 同款打卡', d: '点击卡片上的 `🍜 同款打卡` 打开独立弹窗：顶部三张直达卡（大众点评必吃榜 / 小红书城市美食 / 小红书成员同款），成员分流检索一键拼 `岳岳 上海 同款 探店` 关键词；访客可投稿打卡点（截图自动压缩到 60KB 内，先审后发），通过审核后显示 `👀 查看出处` 大图灯箱。' },
-      { t: '🛡️ 安检体验与 🤝 找搭子', d: '免票根即可参与安检严格度与长焦 / 翻包标签投票（同设备限 1 票，再点可取消），并记录仅本机可见的私人安检笔记；找搭子须双方互相申请并确认同意后才会解锁展示联系方式。' },
+      { t: '🍜 同款打卡', d: '点击卡片上的 `🍜 同款打卡` 打开独立弹窗：顶部三张直达卡（大众点评必吃榜 / 小红书城市美食 / 小红书成员同款），成员分流检索一键拼 `岳岳 上海 同款 探店` 关键词；访客可投稿打卡点（截图自动压缩并上传云存储，先审后发），通过审核后显示 `👀 查看出处`；列表不再预载截图，点开单条出处时才加载大图灯箱。' },
+      { t: '🛡️ 安检体验与 🤝 找搭子', d: '免票根即可参与安检严格度与长焦 / 翻包标签投票（同设备限 1 票，再点可取消），并记录仅本机可见的私人安检笔记；投票面板只在点开场馆 / 演出详情时加载，不会在列表初始化时批量请求。找搭子须双方互相申请并确认同意后才会解锁展示联系方式。' },
       { t: '🚇 场馆散场离线避堵卡', d: '演出详情页提供散场地铁避堵口、外围叫车定位点一键复制，并标注信源状态（`✅ 官方已确认` / `⏳ 待官宣`）；进场前打开一次即自动离线缓存，散场断网也能查看。' },
       { t: '🔄 改期轨迹标识', d: '系列专题档案与演出卡片会展示「已改期」印章、`🔄 已改期` 状态胶囊，并在日期下方保留「原定 XXXX-XX-XX」原定日期说明；胶囊文字被截断时，电脑端悬停（手机端点按）可浮层查看完整改期说明。在时间线卡片或系列专题（合集）档案里点开改期场次海报，都可用「改期前（原定）/ 改期后（最终）」切换对比；若没存初版海报，弹窗顶部会显示「原定 → 改期后」变更条幅。' },
       { t: '📍 场馆全称一键复制', d: '全站任意卡片或详情页点击场馆名称（或其后 `📋` 微图标）即可一键复制场馆全称；过长地址还会自动展开完整气泡并支持气泡内复制，短地址不会弹出多余气泡。' }
@@ -615,6 +615,31 @@ async function compressFeedbackShot(file) {
   });
 }
 
+async function uploadFeedbackScreenshot(dataUrl, clientToken) {
+  if (!/^data:image\//i.test(String(dataUrl || ''))) throw new Error('截图格式不正确');
+  const blob = await (await fetch(dataUrl)).blob();
+  const mime = blob.type || 'image/jpeg';
+  const ext = (mime.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+  const path = `${String(clientToken || 'anon').replace(/[^a-z0-9]/gi, '')}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/feedback-shots/${path}`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      'Content-Type': mime,
+      'x-upsert': 'false',
+      'cache-control': '31536000'
+    },
+    body: blob
+  });
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.text()).slice(0, 160); } catch (e) { detail = ''; }
+    throw new Error(`截图上传失败 HTTP ${res.status}${detail ? `：${detail}` : ''}`);
+  }
+  return `${SUPABASE_URL}/storage/v1/object/public/feedback-shots/${path}`;
+}
+
 async function handleFeedbackScreenshotFile(event) {
   const files = Array.from((event && event.target && event.target.files) || []);
   if (!files.length) return;
@@ -742,7 +767,13 @@ async function submitSiteFeedback() {
       return res;
     };
     const shots = feedbackScreenshotList();
-    const shotField = shots.length === 1 ? shots[0] : (shots.length > 1 ? JSON.stringify(shots) : '');
+    let shotUrls = [];
+    if (shots.length) {
+      if (btn) btn.textContent = '上传截图中…';
+      for (const shot of shots) shotUrls.push(await uploadFeedbackScreenshot(shot, clientToken));
+      if (btn) btn.textContent = '提交中…';
+    }
+    const shotField = shotUrls.length === 1 ? shotUrls[0] : (shotUrls.length > 1 ? JSON.stringify(shotUrls) : '');
     const fullBody = {
       ...payload,
       client_token: clientToken,
@@ -792,7 +823,8 @@ async function submitSiteFeedback() {
     showFeedbackThanksModal(nickname);
     loadPublicThanksList();
   } catch (e) {
-    toastError('暂时没能提交成功，请稍后点击刷新重试');
+    const msg = String(e && e.message || '');
+    toastError(msg.indexOf('截图上传失败') >= 0 ? msg : '暂时没能提交成功，请稍后点击刷新重试');
   } finally {
     feedbackState.submitting = false;
     if (btn) { btn.disabled = false; btn.textContent = oldText || '提交反馈'; }

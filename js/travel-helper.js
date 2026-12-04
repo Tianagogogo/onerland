@@ -207,7 +207,7 @@ function hotelSearchLinks(city, keyword) {
 const CHECKIN_MEMBERS = ['ONER全员', '岳岳', '木子洋', '灵超'];
 const CHECKIN_CATEGORIES = ['🍜 餐厅美食', '☕ 咖啡甜品', '📸 拍照地标'];
 const CHECKIN_PAGE_SIZE_LIMIT = 60;
-const CHECKIN_SPOTS_CACHE_PREFIX = 'checkin:spots:';
+const CHECKIN_SPOTS_CACHE_PREFIX = 'checkin:spots:v2:';
 const CHECKIN_BASE_FLAVORS = ['🔥 闭眼冲', '👍 值得打卡', '🌶️ 偏辣重口', '🍬 偏甜清爽', '😐 中规中矩'];
 const CHECKIN_FLAVOR_MARK_RE = /\s*\[\[fav:([^\]]*)\]\]\s*/;
 const CHECKIN_SRC_MARK_RE = /\s*\[\[src:([^\]]+)\]\]\s*/i;
@@ -499,6 +499,24 @@ function clearCheckinProof() {
   renderCheckinSection();
 }
 
+const __checkinProofCache = new Map();
+async function fetchCheckinProofData(spotId) {
+  const id = String(spotId || '').trim();
+  if (!id) return '';
+  if (__checkinProofCache.has(id)) return __checkinProofCache.get(id);
+  const task = (async () => {
+    try {
+      const data = await checkinRpc('get_public_checkin_spot', { p_id: id });
+      const row = Array.isArray(data) ? data[0] : data;
+      return row && row.proof_data ? String(row.proof_data) : '';
+    } catch (e) {
+      return '';
+    }
+  })();
+  __checkinProofCache.set(id, task);
+  return task;
+}
+
 async function loadCheckinSpots(city, force) {
   const c = String(city || '').trim();
   if (!c) return;
@@ -698,10 +716,18 @@ async function submitCheckinSpot() {
   }
 }
 
-function openCheckinProof(spotId) {
+async function openCheckinProof(spotId) {
   const spot = checkinState.spots.concat(checkinState.pending).find(sp => String(sp.id) === String(spotId));
   if (!spot) return;
-  const proof = String(spot.proof_data || '');
+  let proof = String(spot.proof_data || '');
+  if (!proof && spot.has_proof) {
+    proof = await fetchCheckinProofData(spot.id);
+    if (proof) spot.proof_data = proof;
+    else {
+      toastError('出处图加载失败，请稍后再试');
+      return;
+    }
+  }
   const link = checkinSourceUrl(spot);
   const caption = String(spot.spot_name || spot.brand || '同款出处');
   if (checkinProofIsImage(proof)) {
@@ -1052,7 +1078,7 @@ function checkinRowsHtml(list, adminSide, city) {
   if (!list.length) return '';
   return list.map(sp => {
     const proof = String(sp.proof_data || '');
-    const hasProof = checkinProofIsImage(proof) || checkinProofIsLink(proof);
+    const hasProof = Boolean(sp.has_proof) || checkinProofIsImage(proof) || checkinProofIsLink(proof);
     const members = checkinMembersText(sp.members);
     const cleanShopName = cleanCheckinShopName(sp);
     const shopKeyword = checkinShopSearchKeyword(city, cleanShopName);
@@ -1085,14 +1111,15 @@ function checkinRowsHtml(list, adminSide, city) {
   }).join('');
 }
 
-function openCheckinEdit(spotId) {
+async function openCheckinEdit(spotId) {
   if (!checkinIsAdmin()) return toastError('请先解锁管理员口令后再编辑');
   const sp = checkinState.spots.concat(checkinState.pending).find(x => String(x.id) === String(spotId));
   if (!sp) return toastError('未找到这条打卡点，请刷新后重试');
   checkinState.editId = String(sp.id);
   checkinState.members = Array.isArray(sp.members) && sp.members.length ? sp.members.slice() : ['ONER全员'];
   checkinState.category = CHECKIN_CATEGORIES.includes(sp.category) ? sp.category : CHECKIN_CATEGORIES[0];
-  const proof = String(sp.proof_data || '');
+  let proof = String(sp.proof_data || '');
+  if (!proof && sp.has_proof) proof = await fetchCheckinProofData(sp.id);
   checkinState.proofData = checkinProofIsImage(proof) ? proof : '';
   checkinState.proofKb = 0;
   checkinState.flavorText = (checkinFlavorsFromSpot(sp) || []).join(', ');

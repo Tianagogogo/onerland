@@ -512,7 +512,7 @@ async function fetchBrandRemote() {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${BRAND_TABLE}?select=*`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${BRAND_TABLE}?select=id,brand_name,title,artist,is_active,announce_date,period_text,note,official_url,poster_url,poster_urls,coop_year,created_at&order=created_at.desc&limit=200`, {
       headers: brandRestHeaders(),
       signal: controller ? controller.signal : undefined
     });
@@ -532,11 +532,13 @@ async function fetchBrandRemote() {
   }
 }
 
+const BRAND_LIST_CACHE_TTL_MS = 30 * 60 * 1000;
+
 async function loadBrands(force) {
   force = Boolean(force);
   if (brandLoadPromise && !force) return brandLoadPromise;
   if (force) publicDataCacheClear('brand:list');
-  const cachedRows = !force ? publicDataCacheRead('brand:list') : null;
+  const cachedRows = !force ? publicDataCacheRead('brand:list', BRAND_LIST_CACHE_TTL_MS) : null;
   if (Array.isArray(cachedRows)) {
     brandRemoteRows = cachedRows;
     brandLoadedRemote = true;
