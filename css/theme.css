@@ -21310,3 +21310,38 @@ body {
   padding-left: 4px;
   text-align: left;
 }
+
+/* 本地预览：工具箱凹槽层级与按压反馈 */
+#tool-mode-home {
+  padding: 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(241, 245, 249, 0.58);
+  box-shadow: inset 0 1px 4px rgba(100, 116, 139, 0.08);
+}
+#tool-mode-home .tool-accordion-list {
+  margin-top: 10px;
+  gap: 8px;
+}
+#tool-mode-home .tool-acc-item {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(248, 250, 252, 0.82));
+}
+#tool-mode-home .tool-acc-head {
+  transition: transform 120ms ease, background 120ms ease, border-radius 120ms ease;
+}
+#tool-mode-home .tool-acc-head:hover {
+  background: rgba(255, 255, 255, 0.42);
+}
+#tool-mode-home .tool-acc-head:active {
+  transform: scale(0.985);
+  background: rgba(255, 255, 255, 0.56);
+  border-radius: 12px;
+}
+#tool-mode-home .tool-acc-head:focus-visible {
+  outline: 2px solid rgba(100, 116, 139, 0.28);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #tool-mode-home .tool-acc-head { transition: none; }
+  #tool-mode-home .tool-acc-head:active { transform: none; }
+}
