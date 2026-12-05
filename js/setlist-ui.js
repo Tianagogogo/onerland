@@ -9,6 +9,7 @@
   let activeTab = 'shows';
   let query = '';
   let onlyUnheard = false;
+  let unlockFilter = 'all';
   let adminShowsCache = null;
 
   function esc(text) {
@@ -19,6 +20,11 @@
 
   function normTitle(text) {
     return String(text || '').replace(/[\s·・\-—_()（）【】\[\]|/]/g, '').toLowerCase();
+  }
+
+  /** 跨数据源匹配用：去掉首尾空格与全部中英文符号，只留字母数字汉字 */
+  function matchKey(text) {
+    return String(text == null ? '' : text).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
   }
 
   function dayDiff(a, b) {
@@ -61,6 +67,7 @@
       }
     });
     dbCache.shows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    rarityMapCache = null;
   }
 
   /** 管理态：演出库里还没有歌单、且已经演过的场次 */
@@ -263,6 +270,120 @@
     return { list, shows: matchedShows, heardCount: list.length, totalSongs: dbCache ? dbCache.songs.length : 0 };
   }
 
+  // ================= 稀有现场 / 应援宝典联动 =================
+  let rarityMapCache = null;
+
+  /** 每首歌在全站往期歌单里的总出现次数 */
+  function rarityMap() {
+    if (rarityMapCache) return rarityMapCache;
+    const map = new Map();
+    if (dbCache) {
+      (dbCache.shows || []).forEach(show => {
+        const seen = new Set();
+        (show.songs || []).forEach(song => {
+          const key = matchKey(song);
+          if (!key || seen.has(key)) return;
+          seen.add(key);
+          map.set(key, (map.get(key) || 0) + 1);
+        });
+      });
+      (dbCache.songs || []).forEach(s => {
+        const key = matchKey(s.title);
+        if (!key) return;
+        const total = Number(s.count || 0);
+        if (total > (map.get(key) || 0)) map.set(key, total);
+      });
+    }
+    rarityMapCache = map;
+    return map;
+  }
+
+  function songTotalTimes(title) {
+    return rarityMap().get(matchKey(title)) || 0;
+  }
+
+  function isRareSong(title) {
+    const total = songTotalTimes(title);
+    return total > 0 && total <= 2;
+  }
+
+  function rareBadgeHtml(title, times) {
+    return (times > 0 && isRareSong(title)) ? '<span class="setlist-rare-badge" title="全站仅唱过 1～2 次">稀有现场</span>' : '';
+  }
+
+  /** 应援宝典曲目索引（按去符号曲名匹配） */
+  function chantSongIndex() {
+    const map = new Map();
+    try {
+      const list = typeof window.getChantSongs === 'function' ? (window.getChantSongs() || []) : [];
+      list.forEach(song => {
+        const key = matchKey(song && song.title);
+        if (key && !map.has(key)) map.set(key, song);
+      });
+    } catch (e) { /* ignore */ }
+    return map;
+  }
+
+  function findChantSong(title) {
+    const key = matchKey(title);
+    if (!key) return null;
+    const map = chantSongIndex();
+    if (map.has(key)) return map.get(key);
+    let hit = null;
+    map.forEach((song, k) => {
+      if (hit || k.length < 2 || key.length < 2) return;
+      if (k.includes(key) || key.includes(k)) hit = song;
+    });
+    return hit;
+  }
+
+  function chantBtnHtml(title) {
+    const song = findChantSong(title);
+    if (!song) return '';
+    return `<button type="button" class="setlist-chant-link" title="打应援宝典「${esc(song.title)}」" onclick="event.stopPropagation(); window.__openChantFromSetlist('${esc(String(song.id))}')">练应援</button>`;
+  }
+
+  /** 歌单直达应援宝典：关弹窗 → 切到应援页 → 打开对应曲目 */
+  window.__openChantFromSetlist = function (songId) {
+    closeSetlistLibrary();
+    if (typeof window.switchMainTab !== 'function' || typeof window.openChantSong !== 'function') return;
+    window.switchMainTab('chant');
+    setTimeout(() => { try { window.openChantSong(String(songId || '')); } catch (e) { /* ignore */ } }, 60);
+  };
+
+  /** 明信片用：统计某个日期区间内现场听过的曲目与稀有解锁 */
+  window.onerlandSetlistPeriodHighlights = function (start, end) {
+    if (!dbCache) return null;
+    const from = String(start || '').slice(0, 10);
+    const to = String(end || '').slice(0, 10);
+    if (!from || !to) return null;
+    const perSong = new Map();
+    const seenShows = new Set();
+    myFootprints().forEach(f => {
+      const date = String(f.date || f.showDate || '').slice(0, 10);
+      if (!date || date < from || date > to) return;
+      const hit = findSetlistShow(f);
+      if (!hit) return;
+      const key = `${hit.date}|${hit.title}`;
+      if (seenShows.has(key)) return;
+      seenShows.add(key);
+      (hit.songs || []).forEach(song => {
+        const k = matchKey(song);
+        if (!k) return;
+        const prev = perSong.get(k) || { title: song, times: 0 };
+        prev.times += 1;
+        perSong.set(k, prev);
+      });
+    });
+    if (!perSong.size) return null;
+    const list = Array.from(perSong.values());
+    const top = list.slice().sort((a, b) => b.times - a.times)[0] || null;
+    const rare = list.filter(item => item.times > 0 && isRareSong(item.title)).map(item => item.title);
+    return { top, rare, songs: list.length, shows: seenShows.size };
+  };
+
+  window.onerlandSetlistReady = function () { return Boolean(dbCache); };
+
   // ================= 弹窗 =================
   function ensureModal() {
     let box = document.getElementById('setlist-modal');
@@ -375,20 +496,33 @@
     }
     if (activeTab === 'songs') {
       const heard = buildHeardStats();
-      const heardMap = new Map(heard.list.map(h => [h.title, h.times]));
+      const heardMap = new Map();
+      heard.list.forEach(h => {
+        const key = matchKey(h.title);
+        if (key) heardMap.set(key, (heardMap.get(key) || 0) + h.times);
+      });
+      const timesOf = s => heardMap.get(matchKey(s.title)) || 0;
+      const totalSongs = dbCache.songs.length;
+      const unlockedCount = dbCache.songs.filter(s => timesOf(s) > 0).length;
       if (title) title.textContent = `📚 全部歌曲（${dbCache.songs.length} 首）`;
       let rows = dbCache.songs.slice();
-      if (onlyUnheard) rows = rows.filter(s => !heardMap.get(s.title));
+      if (unlockFilter === 'unlocked') rows = rows.filter(s => timesOf(s) > 0);
+      if (unlockFilter === 'unheard' || onlyUnheard) rows = rows.filter(s => !timesOf(s));
       if (query) rows = rows.filter(s => `${s.title} ${s.lastShow} ${s.tag}`.toLowerCase().includes(query));
-      if (stat) stat.innerHTML = `共 ${dbCache.songs.length} 首有演唱记录；你现场听过 ${heard.heardCount} 首。${creditTag()}`;
-      body.innerHTML = rows.length ? rows.map(s => {
-        const times = heardMap.get(s.title) || 0;
-        return `<div class="setlist-song-row">
-          <span class="setlist-song-name">${esc(s.title)}${s.tag ? `<em>${esc(s.tag)}</em>` : ''}</span>
+      if (stat) stat.innerHTML = `共 ${totalSongs} 首有演唱记录 · 已解锁 <b>${unlockedCount}</b> / ${totalSongs} 首${creditTag()}`;
+      const pills = `<div class="setlist-unlock-pills">${[['all', '全部'], ['unlocked', '已解锁'], ['unheard', '遗珠未听']].map(([key, label]) => `<button type="button" class="setlist-unlock-pill${unlockFilter === key ? ' is-active' : ''}" data-setlist-unlock="${key}">${label}</button>`).join('')}</div>`;
+      body.innerHTML = pills + (rows.length ? rows.map(s => {
+        const times = timesOf(s);
+        return `<div class="setlist-song-row${times ? ' is-heard' : ' is-locked'}">
+          <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, times)}${s.tag ? `<em>${esc(s.tag)}</em>` : ''}</span>
           <span class="setlist-song-meta">共唱 ${s.count} 次${s.lastDate ? ` · 最近 ${esc(s.lastDate)} ${esc(s.lastShow)}` : ''}</span>
           <span class="setlist-song-mine">${times ? `你听过 ${times} 次` : '还没听过'}</span>
+          ${chantBtnHtml(s.title)}
         </div>`;
-      }).join('') : `<p class="setlist-empty">没有匹配的歌曲。</p>`;
+      }).join('') : `<p class="setlist-empty">没有匹配的歌曲。</p>`);
+      body.querySelectorAll('[data-setlist-unlock]').forEach(btn => {
+        btn.onclick = () => { unlockFilter = btn.dataset.setlistUnlock; render(); };
+      });
       return;
     }
     // heard
@@ -408,14 +542,16 @@
       return;
     }
     const listHtml = rows.map(s => `<div class="setlist-song-row is-heard">
-        <span class="setlist-song-name">${esc(s.title)}</span>
+        <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, s.times)}</span>
         <span class="setlist-song-meta">${s.shows.length} 场 · ${s.shows.slice(0, 3).map(x => esc(x.date.slice(5))).join(' / ')}${s.shows.length > 3 ? ' …' : ''}</span>
         <span class="setlist-song-mine">听过 ${s.times} 次</span>
+        ${chantBtnHtml(s.title)}
       </div>`).join('');
-    const unheardHtml = (onlyUnheard ? unheard : []).map(s => `<div class="setlist-song-row">
+    const unheardHtml = (onlyUnheard ? unheard : []).map(s => `<div class="setlist-song-row is-locked">
         <span class="setlist-song-name">${esc(s.title)}</span>
         <span class="setlist-song-meta">共唱 ${s.count} 次 · 最近 ${esc(s.lastDate)}</span>
         <span class="setlist-song-mine">还没听过</span>
+        ${chantBtnHtml(s.title)}
       </div>`).join('');
     body.innerHTML = listHtml + unheardHtml;
   }
@@ -443,8 +579,9 @@
         const total = (dbCache.songs.find(s => s.title === song) || {}).count || 0;
         const mine = timesMap.get(song) || 0;
         return `<li><span class="setlist-idx">${i + 1}</span>
-          <span class="setlist-song-name">${esc(song)}</span>
-          <span class="setlist-song-meta">${total ? `史唱 ${total} 次` : ''}${mine ? ` · 你听过 ${mine} 次` : ''}</span></li>`;
+          <span class="setlist-song-name">${esc(song)}${rareBadgeHtml(song, mine)}</span>
+          <span class="setlist-song-meta">${total ? `史唱 ${total} 次` : ''}${mine ? ` · 你听过 ${mine} 次` : ''}</span>
+          ${chantBtnHtml(song)}</li>`;
       }).join('')}</ol>`;
   }
 

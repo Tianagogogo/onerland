@@ -515,6 +515,32 @@
     </div>`;
   }
 
+  /** 歌单亮点：本期现场单曲循环 / 高光解锁稀有现场；无数据整块隐藏 */
+  function setlistHighlightHtml(period) {
+    if (!period || !period.start || !period.end) return '';
+    let data = null;
+    try {
+      if (typeof window.onerlandSetlistPeriodHighlights === 'function') {
+        data = window.onerlandSetlistPeriodHighlights(period.start, period.end);
+      }
+    } catch (e) { data = null; }
+    if (!data) {
+      if (typeof window.ensureSetlistReady === 'function') {
+        try { window.ensureSetlistReady(); } catch (e) { /* ignore */ }
+      }
+      return '';
+    }
+    const lines = [];
+    if (data.top && data.top.times > 0) {
+      lines.push(`<div class="postcard-setlist-line">🎧 本期现场单曲循环 · 《${esc(data.top.title)}》 现场 ${data.top.times} 次</div>`);
+    }
+    (data.rare || []).forEach(title => {
+      lines.push(`<div class="postcard-setlist-line is-rare">✨ 解锁稀有现场 · 《${esc(title)}》</div>`);
+    });
+    if (!lines.length) return '';
+    return `<div class="postcard-setlist-hl">${lines.join('')}</div>`;
+  }
+
   function cardHtml(period, stats) {
     const theme = postcardTheme(period);
     const dist = stats.distribution || {};
@@ -525,6 +551,7 @@
     const noteHtml = noteInfo.text
       ? `<div class="postcard-note${noteInfo.isDefault ? ' is-pool' : ''}"><div class="postcard-note-label">${esc(noteInfo.label)}</div><div class="postcard-note-text">${esc(noteInfo.text)}</div></div>`
       : '';
+    const setlistHtml = setlistHighlightHtml(period);
     return `<div class="postcard-paper${theme.anniversary ? ' is-anniversary' : ''}" style="--postcard-accent:${esc(theme.color)}">
       <div class="postcard-paper-top">
         <div class="postcard-postmark"><strong>ONERLAND POST</strong><span>${esc(theme.stamp)}</span></div>
@@ -540,6 +567,7 @@
       ${noteHtml}
       ${statsHtml(stats)}
       <div class="postcard-distribution">🎤 演唱会 ${dist.tour || 0} · 🎪 音乐节 ${dist.festival || 0} · 🎂 周年派对 ${dist.anniversary || 0}${Number(dist.fanmeeting) ? ` · 🤝 见面会 ${dist.fanmeeting}` : ''} · ✨ 晚会/歌会/其他 ${dist.other || 0}</div>
+      ${setlistHtml}
       <div class="postcard-paper-foot">ONERLAND · 追星明信片 · 本机生成</div>
     </div>`;
   }
@@ -1242,7 +1270,8 @@
         { t: '👁️ 立即预览当期', d: '信箱顶部点「👁️ 立即预览当期明信片」即可不等待派件时间，实时查看本周 / 本月 / 年度明信片；年报预览可右侧选年份。预览可直接导出长图，不会写入派件与已签收记录。' },
         { t: '📬 信箱与隐私', d: '「🎫 足迹」页顶部或首页右上角的「✉️ 追星明信片」都可打开信箱，切换周报 / 月报 / 年报查看当期与历史明信片；周期花销可点「🙈 隐藏金额」切换为圆点，设置只存本机。' },
         { t: '🎨 配色与内置纪念日', d: '常规明信片的火漆印章、邮戳与边框光晕跟随本地粉籍应援色（团粉默认全员心跳红，唯粉 / CP 取对应成员色）；若统计周期包含 01-09、04-21、07-11 或 08-30（以首页时光提醒的内置日期库为准），则该张明信片自动切换为对应成员 / ONER 组合应援色，并加盖「XX 限定邮戳」、从对应数字语录池随机展示一句。颜色与日期都读项目配置，语录池与电子木鱼共用同一份，不在明信片里另写一份。' },
-        { t: '🖼️ 明信片内容与长图', d: '冷白银灰微拟态纸张，右上角带 ONERLAND POST 邮戳；卡片顶部以「To: 昵称」作为主标题，昵称读取本机已保存的称呼（未设置默认「万能人」），点昵称即可改名并同步保存到本机；周期称号改为昵称下方的小胶囊徽章，与周期副标题并列。自动汇总该周期足迹场次与城市、演唱会/音乐节/周年派对/晚会歌会分布、新增小卡与花销、物料观看条数、电子木鱼累计功德，并生成寄语。点「⬇️ 保存明信片长图」在本机生成 3:4 高清竖版 PNG（顶部同样带 To: 昵称），不上传服务器。' }
+        { t: '🖼️ 明信片内容与长图', d: '冷白银灰微拟态纸张，右上角带 ONERLAND POST 邮戳；卡片顶部以「To: 昵称」作为主标题，昵称读取本机已保存的称呼（未设置默认「万能人」），点昵称即可改名并同步保存到本机；周期称号改为昵称下方的小胶囊徽章，与周期副标题并列。自动汇总该周期足迹场次与城市、演唱会/音乐节/周年派对/晚会歌会分布、新增小卡与花销、物料观看条数、电子木鱼累计功德，并生成寄语。点「⬇️ 保存明信片长图」在本机生成 3:4 高清竖版 PNG（顶部同样带 To: 昵称），不上传服务器。' },
+        { t: '🎧 明信片里的歌单亮点', d: '周报 / 月报 / 年报会自动读取当期日期范围内你标记已看的演出歌单，额外展示两行亮点：`🎧 本期现场单曲循环 · 《歌名》 现场 N 次`（该周期现场听过次数最多的曲目）与 `✨ 解锁稀有现场 · 《歌名》`（当期解锁了全站只唱过 1～2 次的稀有曲目时出现）。当期没有观演记录或对应演出暂无歌单数据时，这两行会整体隐藏，不留空白占位。' }
       ]
     });
     if (typeof renderHelpGuide === 'function') renderHelpGuide();
@@ -1280,6 +1309,11 @@
   function boot() {
     registerGuide();
     refreshUnreadDots();
+    document.addEventListener('onerland:setlist-ready', () => {
+      const modal = MODAL && MODAL();
+      if (!modal || modal.classList.contains('hidden')) return;
+      try { renderMailbox(); } catch (e) { /* ignore */ }
+    });
     setTimeout(() => { try { ensureDelivery(true); } catch (e) { /* ignore */ } }, 900);
     setTimeout(() => { try { checkCapsuleReminders(); } catch (e) { /* ignore */ } }, 1500);
   }
