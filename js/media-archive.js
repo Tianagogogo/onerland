@@ -609,7 +609,25 @@
     if (field === 'account') state.wbAccount = value || 'oner';
   };
   window.setWeiboKeyword = function (value) { state.wbKeyword = String(value || ''); };
+  function isMobileUA() {
+    return /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '');
+  }
+
   window.openWeiboProfile = function () {
+    const row = WB_ACCOUNTS.find(([key]) => key === state.wbAccount) || WB_ACCOUNTS[0];
+    const kw = state.wbKeyword.trim();
+    // 移动端微博会强制跳到 m.weibo.cn，主页搜索参数会失效：改为打开主页并自动复制关键词
+    if (isMobileUA()) {
+      window.open(`https://m.weibo.cn/u/${row[2]}`, '_blank', 'noopener');
+      if (kw) {
+        copyText(kw).then(ok => {
+          if (typeof showToast === 'function') {
+            showToast(ok ? '📋 关键词已复制，点主页顶部搜索框粘贴即可' : '已打开主页，请手动输入关键词搜索');
+          }
+        });
+      }
+      return;
+    }
     window.open(weiboUrl(), '_blank', 'noopener');
   };
   window.copyWeiboQuery = function () {
