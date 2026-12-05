@@ -41,8 +41,6 @@
     collapsedMonths: new Set(),
     wbOpen: false,
     wbAccount: 'oner',
-    wbYear: '',
-    wbMonth: '',
     wbKeyword: ''
   };
   const MONTH_BATCH = 4;
@@ -180,66 +178,16 @@
     ['yang', '木子洋', '6400910760'],
     ['ling', '灵超', '6400910962']
   ];
-  const WB_NAME = { oner: 'ONER', qy: '坤音娱乐', yue: '岳岳', yang: '木子洋', ling: '灵超' };
-  const WB_UID = { oner: '6524267181', qy: '6062604272', yue: '6392771552', yang: '6400910760', ling: '6400910962' };
 
-  /** 艺人主页内搜索：weibo.com/u/<uid>?is_search=1&key_word=… */
-  function weiboProfileUrl() {
-    const uid = WB_UID[state.wbAccount];
+  function weiboUrl() {
+    const row = WB_ACCOUNTS.find(([key]) => key === state.wbAccount) || WB_ACCOUNTS[0];
     const kw = state.wbKeyword.trim();
-    if (!uid) return '';
-    return `https://weibo.com/u/${uid}?is_search=1&visible=0&is_all=1&key_word=${encodeURIComponent(kw)}`;
-  }
-
-  /** 关键词 + 时间过滤（全站高级搜索用） */
-  function weiboKeywordWithTime() {
-    const parts = [];
-    if (state.wbKeyword.trim()) parts.push(state.wbKeyword.trim());
-    if (state.wbYear) {
-      const y = state.wbYear;
-      if (state.wbMonth) {
-        const mm = Number(state.wbMonth);
-        const last = new Date(Number(y), mm, 0).getDate();
-        parts.push(`since:${y}-${state.wbMonth}-01`);
-        parts.push(`until:${y}-${state.wbMonth}-${String(last).padStart(2, '0')}`);
-      } else {
-        parts.push(`since:${y}-01-01`);
-        parts.push(`until:${y}-12-31`);
-      }
-    }
-    return parts.join(' ').trim();
-  }
-
-  function weiboQuery() {
-    const parts = [];
-    if (state.wbKeyword.trim()) parts.push(state.wbKeyword.trim());
-    if (state.wbAccount) parts.push(WB_NAME[state.wbAccount] || '');
-    if (state.wbYear) {
-      const y = state.wbYear;
-      if (state.wbMonth) {
-        const mm = Number(state.wbMonth);
-        const last = new Date(Number(y), mm, 0).getDate();
-        parts.push(`since:${y}-${state.wbMonth}-01`);
-        parts.push(`until:${y}-${state.wbMonth}-${String(last).padStart(2, '0')}`);
-      } else {
-        parts.push(`since:${y}-01-01`);
-        parts.push(`until:${y}-12-31`);
-      }
-    }
-    return parts.filter(Boolean).join(' ').trim();
+    return kw
+      ? `https://weibo.com/u/${row[2]}?key_word=${encodeURIComponent(kw)}`
+      : `https://weibo.com/u/${row[2]}`;
   }
 
   function weiboPanelHtml() {
-    const years = [];
-    const nowY = new Date().getFullYear();
-    for (let y = nowY; y >= 2016; y -= 1) years.push(String(y));
-    const yearOpts = ['<option value="">全年份</option>'].concat(
-      years.map(y => `<option value="${y}"${state.wbYear === y ? ' selected' : ''}>${y}</option>`)
-    ).join('');
-    const monthOpts = ['<option value="">全月</option>'].concat(
-      Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
-        .map(m => `<option value="${m}"${state.wbMonth === m ? ' selected' : ''}>${Number(m)}月</option>`)
-    ).join('');
     const accOpts = WB_ACCOUNTS.map(([k, label]) =>
       `<option value="${k}"${state.wbAccount === k ? ' selected' : ''}>${label}</option>`
     ).join('');
@@ -248,31 +196,15 @@
       <div class="ma-wb-body">
         <div class="ma-wb-row">
           <select class="ma-wb-select" onchange="window.setWeiboField('account', this.value)">${accOpts}</select>
-          <select class="ma-wb-select" onchange="window.setWeiboField('year', this.value)">${yearOpts}</select>
-          <select class="ma-wb-select" onchange="window.setWeiboField('month', this.value)">${monthOpts}</select>
+          <input class="ma-search ma-wb-search" type="search" value="${esc(state.wbKeyword)}" placeholder="关键词（可空），如：生日、舞台、机场" oninput="window.setWeiboKeyword(this.value)" />
         </div>
-        <input class="ma-search ma-wb-search" type="search" value="${esc(state.wbKeyword)}" placeholder="关键词（可空），如：生日、舞台、机场" oninput="window.setWeiboKeyword(this.value)" />
-        <div class="ma-wb-preview" id="ma-wb-preview">${esc(weiboPreviewText())}</div>
         <div class="ma-wb-actions">
-          <button type="button" class="ma-action" onclick="window.openWeiboProfileSearch()">🔎 在艺人主页里搜</button>
+          <button type="button" class="ma-action" onclick="window.openWeiboProfile()">🔎 直达主页检索</button>
           <button type="button" class="ma-action" onclick="window.copyWeiboQuery()">📋 复制关键词</button>
-          <button type="button" class="ma-action" onclick="window.openWeiboSearch()">🌐 全站高级搜索</button>
         </div>
+        <div class="ma-wb-preview">* 直达后是微博个人主页，时间范围请在页面内「高级搜索」里选，链接无法预设月份。</div>
       </div>
     </details>`;
-  }
-
-  function weiboPreviewText() {
-    const acc = WB_NAME[state.wbAccount] || '账号';
-    const kw = state.wbKeyword.trim();
-    const time = weiboKeywordWithTime().replace(kw, '').trim();
-    if (!kw && !time) return `将打开「${acc}」主页，可再输入关键词`;
-    return `「${acc}」主页内搜：${kw || '（未填关键词）'}${time ? ' · ' + time : ''}`;
-  }
-
-  function syncWeiboPreview() {
-    const el = document.getElementById('ma-wb-preview');
-    if (el) el.textContent = weiboPreviewText();
   }
 
   function render() {
@@ -674,34 +606,17 @@
   };
   window.setWeiboOpen = function (open) { state.wbOpen = Boolean(open); };
   window.setWeiboField = function (field, value) {
-    if (field === 'account') state.wbAccount = value || '';
-    else if (field === 'year') state.wbYear = value || '';
-    else if (field === 'month') state.wbMonth = value || '';
-    syncWeiboPreview();
+    if (field === 'account') state.wbAccount = value || 'oner';
   };
-  window.setWeiboKeyword = function (value) { state.wbKeyword = String(value || ''); syncWeiboPreview(); };
-  window.openWeiboProfileSearch = function () {
-    if (!state.wbKeyword.trim()) {
-      const uid = WB_UID[state.wbAccount];
-      if (!uid) { if (typeof showToast === 'function') showToast('先选择艺人账号'); return; }
-      window.open(`https://weibo.com/u/${uid}`, '_blank', 'noopener');
-      if (typeof showToast === 'function') showToast('未填关键词，已打开艺人主页');
-      return;
-    }
-    const url = weiboProfileUrl();
-    if (!url) { if (typeof showToast === 'function') showToast('先选择艺人账号'); return; }
-    window.open(url, '_blank', 'noopener');
-  };
-  window.openWeiboSearch = function () {
-    const q = weiboQuery();
-    if (!q) { if (typeof showToast === 'function') showToast('先选账号或输入关键词'); return; }
-    window.open(`https://s.weibo.com/weibo?q=${encodeURIComponent(q)}`, '_blank', 'noopener');
+  window.setWeiboKeyword = function (value) { state.wbKeyword = String(value || ''); };
+  window.openWeiboProfile = function () {
+    window.open(weiboUrl(), '_blank', 'noopener');
   };
   window.copyWeiboQuery = function () {
-    const q = weiboKeywordWithTime();
-    if (!q) { if (typeof showToast === 'function') showToast('检索词为空，先选账号或关键词'); return; }
-    copyText(q).then(ok => {
-      if (typeof showToast === 'function') showToast(ok ? '✅ 检索词已复制，去微博粘贴搜索' : '⚠️ 复制失败，请手动复制');
+    const kw = state.wbKeyword.trim();
+    if (!kw) { if (typeof showToast === 'function') showToast('先填关键词'); return; }
+    copyText(kw).then(ok => {
+      if (typeof showToast === 'function') showToast(ok ? '✅ 关键词已复制，可去主页粘贴搜索' : '⚠️ 复制失败，请手动复制');
     });
   };
   window.openMediaArchiveDetail = openDetail;
