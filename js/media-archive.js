@@ -174,13 +174,41 @@
 
   // ================= 🕰️ 微博考古直达 =================
   const WB_ACCOUNTS = [
-    ['oner', 'ONER 官博'],
-    ['qy', '坤音娱乐'],
-    ['yue', '岳岳'],
-    ['yang', '木子洋'],
-    ['ling', '灵超']
+    ['oner', 'ONER 官博', '6524267181'],
+    ['qy', '坤音娱乐', '6062604272'],
+    ['yue', '岳岳', '6392771552'],
+    ['yang', '木子洋', '6400910760'],
+    ['ling', '灵超', '6400910962']
   ];
   const WB_NAME = { oner: 'ONER', qy: '坤音娱乐', yue: '岳岳', yang: '木子洋', ling: '灵超' };
+  const WB_UID = { oner: '6524267181', qy: '6062604272', yue: '6392771552', yang: '6400910760', ling: '6400910962' };
+
+  /** 艺人主页内搜索：weibo.com/u/<uid>?is_search=1&key_word=… */
+  function weiboProfileUrl() {
+    const uid = WB_UID[state.wbAccount];
+    const kw = state.wbKeyword.trim();
+    if (!uid) return '';
+    return `https://weibo.com/u/${uid}?is_search=1&visible=0&is_all=1&key_word=${encodeURIComponent(kw)}`;
+  }
+
+  /** 关键词 + 时间过滤（全站高级搜索用） */
+  function weiboKeywordWithTime() {
+    const parts = [];
+    if (state.wbKeyword.trim()) parts.push(state.wbKeyword.trim());
+    if (state.wbYear) {
+      const y = state.wbYear;
+      if (state.wbMonth) {
+        const mm = Number(state.wbMonth);
+        const last = new Date(Number(y), mm, 0).getDate();
+        parts.push(`since:${y}-${state.wbMonth}-01`);
+        parts.push(`until:${y}-${state.wbMonth}-${String(last).padStart(2, '0')}`);
+      } else {
+        parts.push(`since:${y}-01-01`);
+        parts.push(`until:${y}-12-31`);
+      }
+    }
+    return parts.join(' ').trim();
+  }
 
   function weiboQuery() {
     const parts = [];
@@ -224,18 +252,27 @@
           <select class="ma-wb-select" onchange="window.setWeiboField('month', this.value)">${monthOpts}</select>
         </div>
         <input class="ma-search ma-wb-search" type="search" value="${esc(state.wbKeyword)}" placeholder="关键词（可空），如：生日、舞台、机场" oninput="window.setWeiboKeyword(this.value)" />
-        <div class="ma-wb-preview" id="ma-wb-preview">检索词：${esc(weiboQuery())}</div>
+        <div class="ma-wb-preview" id="ma-wb-preview">${esc(weiboPreviewText())}</div>
         <div class="ma-wb-actions">
-          <button type="button" class="ma-action" onclick="window.openWeiboSearch()">🔎 直达微博搜索</button>
-          <button type="button" class="ma-action" onclick="window.copyWeiboQuery()">📋 一键复制检索词</button>
+          <button type="button" class="ma-action" onclick="window.openWeiboProfileSearch()">🔎 在艺人主页里搜</button>
+          <button type="button" class="ma-action" onclick="window.copyWeiboQuery()">📋 复制关键词</button>
+          <button type="button" class="ma-action" onclick="window.openWeiboSearch()">🌐 全站高级搜索</button>
         </div>
       </div>
     </details>`;
   }
 
+  function weiboPreviewText() {
+    const acc = WB_NAME[state.wbAccount] || '账号';
+    const kw = state.wbKeyword.trim();
+    const time = weiboKeywordWithTime().replace(kw, '').trim();
+    if (!kw && !time) return `将打开「${acc}」主页，可再输入关键词`;
+    return `「${acc}」主页内搜：${kw || '（未填关键词）'}${time ? ' · ' + time : ''}`;
+  }
+
   function syncWeiboPreview() {
     const el = document.getElementById('ma-wb-preview');
-    if (el) el.textContent = `检索词：${weiboQuery()}`;
+    if (el) el.textContent = weiboPreviewText();
   }
 
   function render() {
@@ -643,13 +680,25 @@
     syncWeiboPreview();
   };
   window.setWeiboKeyword = function (value) { state.wbKeyword = String(value || ''); syncWeiboPreview(); };
+  window.openWeiboProfileSearch = function () {
+    if (!state.wbKeyword.trim()) {
+      const uid = WB_UID[state.wbAccount];
+      if (!uid) { if (typeof showToast === 'function') showToast('先选择艺人账号'); return; }
+      window.open(`https://weibo.com/u/${uid}`, '_blank', 'noopener');
+      if (typeof showToast === 'function') showToast('未填关键词，已打开艺人主页');
+      return;
+    }
+    const url = weiboProfileUrl();
+    if (!url) { if (typeof showToast === 'function') showToast('先选择艺人账号'); return; }
+    window.open(url, '_blank', 'noopener');
+  };
   window.openWeiboSearch = function () {
     const q = weiboQuery();
     if (!q) { if (typeof showToast === 'function') showToast('先选账号或输入关键词'); return; }
     window.open(`https://s.weibo.com/weibo?q=${encodeURIComponent(q)}`, '_blank', 'noopener');
   };
   window.copyWeiboQuery = function () {
-    const q = weiboQuery();
+    const q = weiboKeywordWithTime();
     if (!q) { if (typeof showToast === 'function') showToast('检索词为空，先选账号或关键词'); return; }
     copyText(q).then(ok => {
       if (typeof showToast === 'function') showToast(ok ? '✅ 检索词已复制，去微博粘贴搜索' : '⚠️ 复制失败，请手动复制');
