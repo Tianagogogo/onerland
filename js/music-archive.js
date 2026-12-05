@@ -1,0 +1,251 @@
+/* ================= 🎵 音乐档案：团专 / 个人单曲时间轴 + 物料墙、应援词双向联动 =================
+   数据来源优先级：应援宝典已加载曲目（含云端）→ assets/chants_fallback.json 静态快照。
+   不新增任何数据接口，不改动既有应援/歌词结构；纯前端只读视图。 */
+(function () {
+  const FALLBACK_URL = 'assets/chants_fallback.json';
+  const CATS = [
+    ['all', '全部'],
+    ['ONER团歌', 'ONER 团歌'],
+    ['岳岳', '岳岳'],
+    ['木子洋', '木子洋'],
+    ['灵超', '灵超']
+  ];
+
+  const state = { songs: [], loaded: false, loading: false, cat: 'all', query: '', focusId: '' };
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function toast(msg) {
+    if (typeof showToast === 'function') showToast(msg);
+  }
+
+  function normalizeSong(raw) {
+    if (!raw || !raw.id || !raw.title) return null;
+    return {
+      id: String(raw.id),
+      title: String(raw.title).replace(/\s+/g, ' ').trim(),
+      category: String(raw.category || 'ONER团歌').trim(),
+      album: String(raw.album || '').trim(),
+      content: String(raw.content || ''),
+      videoUrl: String(raw.video_url || '')
+    };
+  }
+
+  function yearOf(album, title) {
+    const m = `${album} ${title}`.match(/(20\d{2})/);
+    return m ? m[1] : '';
+  }
+
+  function lyricsPreview(content) {
+    return String(content || '')
+      .replace(/\[([^\]]+)\]/g, '$1')
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(line => line && !/^[^：:]{1,6}[：:]$/.test(line))
+      .slice(0, 4)
+      .join(' / ')
+      .slice(0, 120);
+  }
+
+  function readFromChant() {
+    try {
+      if (typeof getChantSongs === 'function') {
+        const list = getChantSongs();
+        if (Array.isArray(list) && list.length) return list;
+      }
+    } catch (e) { /* ignore */ }
+    return [];
+  }
+
+  function loadSongs() {
+    if (state.loaded) return Promise.resolve(state.songs);
+    if (state.loading) return Promise.resolve(state.songs);
+    state.loading = true;
+    const local = readFromChant();
+    if (local.length) {
+      state.songs = local.map(normalizeSong).filter(Boolean);
+      state.loaded = true;
+      state.loading = false;
+      render();
+      return Promise.resolve(state.songs);
+    }
+    return fetch(`${FALLBACK_URL}?t=${Date.now()}`, { cache: 'no-store' })
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then(data => {
+        const list = Array.isArray(data) ? data : (Array.isArray(data && data.songs) ? data.songs : []);
+        state.songs = list.map(normalizeSong).filter(Boolean);
+        state.loaded = true;
+        state.loading = false;
+        render();
+        return state.songs;
+      })
+      .catch(() => {
+        state.loading = false;
+        state.loaded = true;
+        render();
+        return [];
+      });
+  }
+
+  function filtered() {
+    const q = state.query.trim().toLowerCase();
+    return state.songs.filter(song => {
+      if (state.cat !== 'all' && song.category !== state.cat) return false;
+      if (q) {
+        const hay = `${song.title} ${song.album} ${song.category} ${song.content}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function songCard(song) {
+    const year = yearOf(song.album, song.title);
+    const preview = lyricsPreview(song.content);
+    return `<div class="mu-card${state.focusId === song.id ? ' is-focus' : ''}" id="mu-card-${esc(song.id)}">
+      <div class="mu-card-head">
+        <strong>${esc(song.title)}</strong>
+        <span class="mu-badge">${esc(song.category)}</span>
+      </div>
+      <div class="mu-meta">
+        <span>📀 ${esc(song.album || '专辑未标注')}</span>
+        ${year ? `<span>🗓️ ${esc(year)}</span>` : '<span>🗓️ 年份未标注</span>'}
+      </div>
+      ${preview ? `<p class="mu-preview">${esc(preview)}…</p>` : ''}
+      <div class="mu-actions">
+        <button type="button" class="mu-btn" onclick="window.openMusicArchiveSong('${esc(song.id)}')">📣 应援词</button>
+        <button type="button" class="mu-btn" onclick="window.gotoMediaByMusic('${esc(song.id)}')">🖼️ 查看相关物料</button>
+      </div>
+    </div>`;
+  }
+
+  function ensureModal() {
+    let box = document.getElementById('music-archive-modal');
+    if (box) return box;
+    box = document.createElement('div');
+    box.id = 'music-archive-modal';
+    box.className = 'mu-modal hidden';
+    box.addEventListener('click', ev => { if (ev.target === box) window.closeMusicArchive(); });
+    document.body.appendChild(box);
+    return box;
+  }
+
+  function render() {
+    const box = ensureModal();
+    if (!state.loaded && !state.loading) { loadSongs(); }
+    const rows = filtered();
+    const chips = CATS.map(([key, label]) =>
+      `<button type="button" class="mu-chip${state.cat === key ? ' is-active' : ''}" onclick="window.setMusicArchiveCat('${esc(key)}')">${esc(label)}</button>`
+    ).join('');
+    box.innerHTML = `<div class="mu-panel" role="dialog" aria-modal="true" aria-label="音乐档案">
+      <div class="mu-head">
+        <strong>🎵 音乐档案</strong>
+        <button type="button" class="ma-modal-close" onclick="window.closeMusicArchive()" aria-label="关闭">✕</button>
+      </div>
+      <div class="mu-body">
+        <div class="mu-filter-row">${chips}</div>
+        <input class="ma-search mu-search" type="search" value="${esc(state.query)}" placeholder="搜歌名 / 专辑 / 应援词，如：Yellow、势不可挡" oninput="window.handleMusicArchiveSearch(this.value)" />
+        <div class="mu-count">共 ${rows.length} 首 · 数据来自应援宝典曲库${state.loading ? '（载入中…）' : ''}</div>
+        <div class="mu-list">${rows.length ? rows.map(songCard).join('') : '<div class="ma-empty">没有匹配的曲目，换个关键词试试。</div>'}</div>
+        <p class="ma-note">* 曲目与应援词来自站内应援宝典曲库，按团歌 / 个人单曲分类；年份以专辑标注为准，未标注时显示「未标注」。</p>
+      </div>
+    </div>`;
+    box.classList.remove('hidden');
+    document.body.classList.add('travel-modal-open');
+    if (state.focusId) {
+      const card = document.getElementById(`mu-card-${state.focusId}`);
+      if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  window.openMusicArchive = function (songId) {
+    state.focusId = String(songId || '');
+    if (state.focusId) {
+      const found = state.songs.find(s => s.id === state.focusId);
+      if (!found) { state.cat = 'all'; state.query = ''; }
+    }
+    render();
+  };
+
+  window.closeMusicArchive = function () {
+    const box = document.getElementById('music-archive-modal');
+    if (box) box.classList.add('hidden');
+    document.body.classList.remove('travel-modal-open');
+    state.focusId = '';
+  };
+
+  window.setMusicArchiveCat = function (key) {
+    state.cat = CATS.some(([k]) => k === key) ? key : 'all';
+    state.focusId = '';
+    render();
+  };
+
+  window.handleMusicArchiveSearch = function (value) {
+    state.query = String(value || '');
+    const list = document.querySelector('#music-archive-modal .mu-list');
+    if (list) {
+      const rows = filtered();
+      list.innerHTML = rows.length ? rows.map(songCard).join('') : '<div class="ma-empty">没有匹配的曲目，换个关键词试试。</div>';
+      const count = document.querySelector('#music-archive-modal .mu-count');
+      if (count) count.textContent = `共 ${rows.length} 首 · 数据来自应援宝典曲库`;
+    } else {
+      render();
+    }
+  };
+
+  /** 应援词：优先打开应援宝典曲目详情，缺失时提示 */
+  window.openMusicArchiveSong = function (songId) {
+    const id = String(songId || '');
+    const song = state.songs.find(s => s.id === id);
+    window.closeMusicArchive();
+    if (typeof window.openChantSong === 'function' && id) {
+      try {
+        window.openChantSong(id);
+        return;
+      } catch (e) { /* fallthrough */ }
+    }
+    if (song) toast(`📣 ${song.title}：请到「应援宝典」搜索歌名查看完整应援词`);
+    else toast('未找到该曲目的应援词');
+  };
+
+  /** 音乐档案 → 物料墙：切到封面墙并按歌名/专辑过滤 */
+  window.gotoMediaByMusic = function (songId) {
+    const song = state.songs.find(s => s.id === String(songId || ''));
+    if (!song) return;
+    window.closeMusicArchive();
+    if (typeof window.setDailySubTab === 'function') window.setDailySubTab('archive');
+    const keyword = song.title.replace(/\s*\(.*?\)\s*/g, '').trim() || song.title;
+    if (typeof window.handleMediaArchiveSearch === 'function') window.handleMediaArchiveSearch(keyword);
+    toast(`🖼️ 已按「${keyword}」筛选相关物料`);
+  };
+
+  /** 物料墙 → 音乐档案：按标题/标签命中曲目或专辑名 */
+  window.matchMusicForItem = function (item) {
+    if (!item || !state.songs.length) return [];
+    const hay = `${item.desc || ''} ${item.title || ''} ${Array.isArray(item.tags) ? item.tags.join(' ') : ''}`.toLowerCase();
+    if (!hay.trim()) return [];
+    const hits = [];
+    state.songs.forEach(song => {
+      const title = song.title.replace(/\s*\(.*?\)\s*/g, '').toLowerCase().trim();
+      const album = song.album.toLowerCase().trim();
+      const hitTitle = title && title.length >= 3 && hay.includes(title);
+      const hitAlbum = album && album.length >= 3 && album !== 'oner' && hay.includes(album);
+      if (hitTitle || hitAlbum) hits.push(song);
+    });
+    return hits.slice(0, 3);
+  };
+
+  window.preloadMusicArchive = function () {
+    if (!state.loaded && !state.loading) loadSongs();
+  };
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const box = document.getElementById('music-archive-modal');
+    if (box && !box.classList.contains('hidden')) window.closeMusicArchive();
+  });
+})();

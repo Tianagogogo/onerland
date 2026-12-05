@@ -21637,3 +21637,44 @@ body {
 @media (max-width: 640px) {
   .ma-backtop { left: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 36px; height: 36px; font-size: 15px; }
 }
+
+/* ================= 🕰️ 微博考古直达 + 🎵 音乐档案 ================= */
+.ma-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ma-wb { margin: 10px 0 4px; border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(255, 255, 255, 0.72); overflow: hidden; }
+.ma-wb > summary { cursor: pointer; list-style: none; padding: 9px 14px; font-size: 12px; font-weight: 700; color: #475569; user-select: none; }
+.ma-wb > summary::-webkit-details-marker { display: none; }
+.ma-wb[open] > summary { border-bottom: 1px solid rgba(148, 163, 184, 0.28); }
+.ma-wb-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ma-wb-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ma-wb-select { flex: 1 1 110px; min-width: 100px; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.45); background: #fff; color: #334155; font-size: 12px; }
+.ma-wb-search { width: 100%; }
+.ma-wb-preview { font-size: 11px; color: #64748b; background: rgba(241, 245, 249, 0.9); border-radius: 10px; padding: 7px 10px; word-break: break-all; }
+.ma-wb-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ma-music-link { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; font-size: 11px; color: #64748b; }
+.ma-music-pill { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(99, 102, 241, 0.35); background: rgba(238, 242, 255, 0.9); color: #4f46e5; font-size: 11px; font-weight: 600; cursor: pointer; }
+.ma-music-pill:hover { background: rgba(224, 231, 255, 0.95); }
+.mu-modal { position: fixed; inset: 0; z-index: 2100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(6px); }
+.mu-modal.hidden { display: none; }
+.mu-panel { width: min(680px, 100%); max-height: 86vh; display: flex; flex-direction: column; border-radius: 22px; background: linear-gradient(160deg, #ffffff, #f1f5f9); box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24); overflow: hidden; }
+.mu-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid rgba(148, 163, 184, 0.25); font-size: 14px; color: #1e293b; }
+.mu-body { padding: 14px 18px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.mu-filter-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.mu-chip { padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.45); background: rgba(255, 255, 255, 0.85); color: #475569; font-size: 11px; font-weight: 600; cursor: pointer; }
+.mu-chip.is-active { background: linear-gradient(150deg, #6366f1, #8b5cf6); color: #fff; border-color: transparent; }
+.mu-search { width: 100%; }
+.mu-count { font-size: 11px; color: #64748b; }
+.mu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.mu-card { padding: 12px 13px; border-radius: 16px; border: 1px solid rgba(148, 163, 184, 0.3); background: rgba(255, 255, 255, 0.9); display: flex; flex-direction: column; gap: 6px; }
+.mu-card.is-focus { border-color: rgba(99, 102, 241, 0.6); box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15); }
+.mu-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: #1e293b; }
+.mu-badge { flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: rgba(226, 232, 240, 0.9); color: #475569; font-size: 10px; font-weight: 600; }
+.mu-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: #64748b; }
+.mu-preview { margin: 0; font-size: 11px; line-height: 1.6; color: #475569; }
+.mu-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.mu-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.45); background: rgba(248, 250, 252, 0.95); color: #334155; font-size: 11px; font-weight: 600; cursor: pointer; }
+.mu-btn:hover { background: linear-gradient(150deg, #eef2ff, #e0e7ff); }
+@media (max-width: 640px) {
+  .mu-panel { max-height: 90vh; border-radius: 18px; }
+  .mu-list { grid-template-columns: 1fr; }
+  .ma-head-actions { width: 100%; }
+}

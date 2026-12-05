@@ -20,7 +20,6 @@
     ['douyin', '抖音'],
     ['tiktok', 'TikTok'],
     ['xiaohongshu', '小红书'],
-    ['youtube', 'YouTube'],
     ['instagram', 'Instagram']
   ];
   const MEMBER_LABEL = { oner: 'ONER', yue: '岳岳', yang: '木子洋', ling: '灵超', ling_yue: '灵超 · 岳岳', yang_yue: '木子洋 · 岳岳', yang_ling: '木子洋 · 灵超' };
@@ -39,7 +38,12 @@
     tagsExpanded: false,
     monthsLimit: 4,
     expandedMonths: new Set(),
-    collapsedMonths: new Set()
+    collapsedMonths: new Set(),
+    wbOpen: false,
+    wbAccount: 'oner',
+    wbYear: '',
+    wbMonth: '',
+    wbKeyword: ''
   };
   const MONTH_BATCH = 4;
   let basket = readBasket();
@@ -95,7 +99,8 @@
       })
       .then(data => {
         const list = Array.isArray(data) ? data : (Array.isArray(data && data.items) ? data.items : []);
-        state.items = list.map(normalizeItem).filter(Boolean);
+        state.items = list.map(normalizeItem).filter(Boolean)
+          .filter(item => item.platform !== 'youtube');
         state.loaded = true;
         state.loading = false;
         render();
@@ -167,6 +172,72 @@
 
   function basketCount() { return basket.size; }
 
+  // ================= 🕰️ 微博考古直达 =================
+  const WB_ACCOUNTS = [
+    ['oner', 'ONER 官博'],
+    ['qy', '坤音娱乐'],
+    ['yue', '岳岳'],
+    ['yang', '木子洋'],
+    ['ling', '灵超']
+  ];
+  const WB_NAME = { oner: 'ONER', qy: '坤音娱乐', yue: '岳岳', yang: '木子洋', ling: '灵超' };
+
+  function weiboQuery() {
+    const parts = [];
+    if (state.wbKeyword.trim()) parts.push(state.wbKeyword.trim());
+    if (state.wbAccount) parts.push(WB_NAME[state.wbAccount] || '');
+    if (state.wbYear) {
+      const y = state.wbYear;
+      if (state.wbMonth) {
+        const mm = Number(state.wbMonth);
+        const last = new Date(Number(y), mm, 0).getDate();
+        parts.push(`since:${y}-${state.wbMonth}-01`);
+        parts.push(`until:${y}-${state.wbMonth}-${String(last).padStart(2, '0')}`);
+      } else {
+        parts.push(`since:${y}-01-01`);
+        parts.push(`until:${y}-12-31`);
+      }
+    }
+    return parts.filter(Boolean).join(' ').trim();
+  }
+
+  function weiboPanelHtml() {
+    const years = [];
+    const nowY = new Date().getFullYear();
+    for (let y = nowY; y >= 2016; y -= 1) years.push(String(y));
+    const yearOpts = ['<option value="">全年份</option>'].concat(
+      years.map(y => `<option value="${y}"${state.wbYear === y ? ' selected' : ''}>${y}</option>`)
+    ).join('');
+    const monthOpts = ['<option value="">全月</option>'].concat(
+      Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
+        .map(m => `<option value="${m}"${state.wbMonth === m ? ' selected' : ''}>${Number(m)}月</option>`)
+    ).join('');
+    const accOpts = WB_ACCOUNTS.map(([k, label]) =>
+      `<option value="${k}"${state.wbAccount === k ? ' selected' : ''}>${label}</option>`
+    ).join('');
+    return `<details class="ma-wb"${state.wbOpen ? ' open' : ''} ontoggle="window.setWeiboOpen(this.open)">
+      <summary>🕰️ 微博考古直达</summary>
+      <div class="ma-wb-body">
+        <div class="ma-wb-row">
+          <select class="ma-wb-select" onchange="window.setWeiboField('account', this.value)">${accOpts}</select>
+          <select class="ma-wb-select" onchange="window.setWeiboField('year', this.value)">${yearOpts}</select>
+          <select class="ma-wb-select" onchange="window.setWeiboField('month', this.value)">${monthOpts}</select>
+        </div>
+        <input class="ma-search ma-wb-search" type="search" value="${esc(state.wbKeyword)}" placeholder="关键词（可空），如：生日、舞台、机场" oninput="window.setWeiboKeyword(this.value)" />
+        <div class="ma-wb-preview" id="ma-wb-preview">检索词：${esc(weiboQuery())}</div>
+        <div class="ma-wb-actions">
+          <button type="button" class="ma-action" onclick="window.openWeiboSearch()">🔎 直达微博搜索</button>
+          <button type="button" class="ma-action" onclick="window.copyWeiboQuery()">📋 一键复制检索词</button>
+        </div>
+      </div>
+    </details>`;
+  }
+
+  function syncWeiboPreview() {
+    const el = document.getElementById('ma-wb-preview');
+    if (el) el.textContent = `检索词：${weiboQuery()}`;
+  }
+
   function render() {
     const host = document.getElementById('media-archive-root');
     if (!host) return;
@@ -187,7 +258,10 @@
           <h3 class="ma-title">🖼️ 物料封面墙</h3>
           <p class="ma-sub">按账号、平台与画面标签检索历史物料封面 · 共 ${state.items.length} 条 · 点卡片看详情</p>
         </div>
-        <button type="button" class="ma-basket-btn" onclick="window.openMediaArchiveBasket()">🧺 备选篮 (${basketCount()})</button>
+        <div class="ma-head-actions">
+          <button type="button" class="ma-basket-btn" onclick="window.openMusicArchive()">🎵 音乐档案</button>
+          <button type="button" class="ma-basket-btn" onclick="window.openMediaArchiveBasket()">🧺 备选篮 (${basketCount()})</button>
+        </div>
       </div>
       <div class="ma-filter-row">
         <span class="ma-filter-label">账号</span>
@@ -205,6 +279,7 @@
         <input id="ma-search" type="search" class="ma-search" value="${esc(state.query)}" placeholder="搜原视频文案 / 日期 / 标签，如：红毯、西装、2024-01" oninput="window.handleMediaArchiveSearch(this.value)" />
         <button type="button" class="ma-chip ma-clear" onclick="window.clearMediaArchiveFilter()">清空筛选</button>
       </div>
+      ${weiboPanelHtml()}
       <div id="ma-results">${resultsHtml(tags, filteredItems())}</div>
     </div>`;
   }
@@ -319,6 +394,7 @@
         ${item.source ? `<div class="ma-detail-meta ma-detail-source">📮 发布账号：${esc(item.source)}</div>` : ''}
         <p class="ma-detail-desc">${esc(item.desc)}</p>
         ${item.tags.length ? `<div class="ma-detail-tags">${tags}</div>` : ''}
+        ${musicCapsuleHtml(item)}
         <div class="ma-detail-actions">
           <button type="button" class="ma-action${inBasket ? ' is-on' : ''}" onclick="window.toggleMediaArchiveBasket('${esc(item.id)}'); window.renderMediaArchiveDetail('${esc(item.id)}')">${inBasket ? '✓ 移出备选篮' : '🧺 加入备选篮'}</button>
           <button type="button" class="ma-action" onclick="window.openMediaArchiveLink('${esc(item.id)}')">${linkLabel(item.platform)}</button>
@@ -328,6 +404,15 @@
     </div>`;
     box.classList.remove('hidden');
     document.body.classList.add('travel-modal-open');
+  }
+
+  function musicCapsuleHtml(item) {
+    if (typeof window.matchMusicForItem !== 'function' || typeof window.preloadMusicArchive !== 'function') return '';
+    window.preloadMusicArchive();
+    const hits = window.matchMusicForItem(item) || [];
+    if (!hits.length) return '';
+    const pills = hits.map(song => `<button type="button" class="ma-music-pill" onclick="window.openMediaArchiveDetail('${esc(item.id)}'); window.openMusicArchive('${esc(song.id)}')">🎵 ${esc(song.title)}</button>`).join('');
+    return `<div class="ma-music-link"><span>音乐档案</span>${pills}</div>`;
   }
 
   function linkLabel(platform) {
@@ -549,6 +634,26 @@
     state.tagsExpanded = false;
     resetMonths();
     render();
+  };
+  window.setWeiboOpen = function (open) { state.wbOpen = Boolean(open); };
+  window.setWeiboField = function (field, value) {
+    if (field === 'account') state.wbAccount = value || '';
+    else if (field === 'year') state.wbYear = value || '';
+    else if (field === 'month') state.wbMonth = value || '';
+    syncWeiboPreview();
+  };
+  window.setWeiboKeyword = function (value) { state.wbKeyword = String(value || ''); syncWeiboPreview(); };
+  window.openWeiboSearch = function () {
+    const q = weiboQuery();
+    if (!q) { if (typeof showToast === 'function') showToast('先选账号或输入关键词'); return; }
+    window.open(`https://s.weibo.com/weibo?q=${encodeURIComponent(q)}`, '_blank', 'noopener');
+  };
+  window.copyWeiboQuery = function () {
+    const q = weiboQuery();
+    if (!q) { if (typeof showToast === 'function') showToast('检索词为空，先选账号或关键词'); return; }
+    copyText(q).then(ok => {
+      if (typeof showToast === 'function') showToast(ok ? '✅ 检索词已复制，去微博粘贴搜索' : '⚠️ 复制失败，请手动复制');
+    });
   };
   window.openMediaArchiveDetail = openDetail;
   window.closeMediaArchiveDetail = closeDetail;
