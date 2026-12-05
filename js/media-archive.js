@@ -265,7 +265,7 @@
       : '<span class="ma-hint">当前筛选下暂无可统计的标签</span>';
     const moreBtn = allTags.length > TAG_TOP || state.tagsExpanded
       ? `<button type="button" class="ma-tag ma-tag-more" onclick="window.toggleMediaArchiveTagsExpand()">${state.tagsExpanded ? '收起 ▴' : '全部标签 ▾'}</button>` : '';
-    return `<div class="ma-tagbar${state.tagsExpanded ? ' is-expanded' : ''}">${chips}${moreBtn}</div>`;
+    return `<div class="ma-tagbar${state.tagsExpanded ? ' is-expanded' : ''}">${state.tagsExpanded ? moreBtn : ''}${chips}${state.tagsExpanded ? '' : moreBtn}</div>`;
   }
 
   function resultsHtml(allTags, rows) {

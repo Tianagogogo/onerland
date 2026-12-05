@@ -21593,6 +21593,7 @@ body {
 .ma-tagbar { display: flex; align-items: center; gap: 6px; margin: 6px 0 8px; overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
 .ma-tagbar::-webkit-scrollbar { display: none; }
 .ma-tagbar.is-expanded { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; max-height: 168px; padding-right: 2px; }
+.ma-tagbar.is-expanded .ma-tag-more { position: sticky; bottom: 0; z-index: 2; background: linear-gradient(150deg, #f8fafc, #eef2f7); box-shadow: 0 -6px 12px rgba(148, 163, 184, 0.18); }
 .ma-tagbar .ma-tag { flex: 0 0 auto; }
 .ma-tag-more { border-style: dashed; color: #64748b; }
 .ma-cover-foot { padding: 18px 7px 6px; gap: 3px; }
