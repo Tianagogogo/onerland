@@ -3,3 +3,6 @@
 # 本地备份与密钥（不要提交）
 .env.backup
 backups/
+
+# 本地预览临时封面（勿提交）
+temp_covers/
