@@ -183,7 +183,7 @@
     const row = WB_ACCOUNTS.find(([key]) => key === state.wbAccount) || WB_ACCOUNTS[0];
     const kw = state.wbKeyword.trim();
     return kw
-      ? `https://weibo.com/u/${row[2]}?key_word=${encodeURIComponent(kw)}`
+      ? `https://weibo.com/u/${row[2]}?is_search=1&visible=0&is_all=1&key_word=${encodeURIComponent(kw)}`
       : `https://weibo.com/u/${row[2]}`;
   }
 
