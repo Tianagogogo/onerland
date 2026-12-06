@@ -31,6 +31,9 @@ function setAdminConsoleTab(tab, persist) {
   if (target === 'media' && typeof loadMediaSubmissions === 'function') {
     try { loadMediaSubmissions(true); } catch (e) { /* ignore */ }
   }
+  if (target === 'system' && typeof loadAdminVisitStats === 'function') {
+    try { loadAdminVisitStats(false); } catch (e) { /* ignore */ }
+  }
 }
 
 function restoreAdminConsoleTab() {
@@ -2662,6 +2665,45 @@ window.closeAdminBatchEditor = closeAdminBatchEditor;
 window.handleAdminBatchEditorInput = handleAdminBatchEditorInput;
 window.saveAdminBatchEditor = saveAdminBatchEditor;
 window.confirmAdminBatchDelete = confirmAdminBatchDelete;
+
+// ================= 📈 站点访问统计（仅管理员可见） =================
+let adminVisitStatsAt = 0;
+let adminVisitStatsBusy = false;
+
+function renderAdminVisitStats(data) {
+  const box = document.getElementById('admin-visit-stats');
+  if (!box) return;
+  if (!data || data.configured === false) {
+    box.innerHTML = '未配置统计密钥：在 Cloudflare Pages 环境变量里添加 <code>CF_ANALYTICS_TOKEN</code> 与 <code>CF_ACCOUNT_ID</code> 后即可显示。';
+    return;
+  }
+  if (data.error) {
+    box.textContent = `读取失败：${data.error}`;
+    return;
+  }
+  const n = (v) => Number(v || 0).toLocaleString('zh-CN');
+  box.innerHTML = `今日 <b class="text-slate-800">${n(data.todayPv)}</b> 次浏览 · <b class="text-slate-800">${n(data.todayUv)}</b> 位访客<br>`
+    + `近 7 日 <b class="text-slate-800">${n(data.weekPv)}</b> 次浏览 · <b class="text-slate-800">${n(data.weekUv)}</b> 位访客`;
+}
+
+async function loadAdminVisitStats(force) {
+  const box = document.getElementById('admin-visit-stats');
+  if (!box) return;
+  const now = Date.now();
+  if (!force && adminVisitStatsAt && now - adminVisitStatsAt < 5 * 60 * 1000) return;
+  if (adminVisitStatsBusy) return;
+  adminVisitStatsBusy = true;
+  box.textContent = '正在读取 Cloudflare 统计…';
+  try {
+    const data = await adminApi('visitStats', {});
+    adminVisitStatsAt = Date.now();
+    renderAdminVisitStats(data);
+  } catch (e) {
+    box.textContent = `读取失败：${e && e.message ? e.message : '未知错误'}`;
+  } finally {
+    adminVisitStatsBusy = false;
+  }
+}
 
 // 统一调用服务端写接口（functions/api/admin.js），由服务端校验授权邮箱或管理员密码令牌。
 function isCloudTicketId(value) {

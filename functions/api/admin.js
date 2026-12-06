@@ -36,6 +36,7 @@ const ALLOWED_ACTIONS = new Set([
   'relocateScheduleMedia',
   'uploadTicketMedia',
   'setTicketPosterThumb',
+  'visitStats',
 ]);
 
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -85,6 +86,76 @@ function json(data, status = 200) {
       'Cache-Control': 'no-store',
     },
   });
+}
+
+// 📈 站点访问统计：读取 Cloudflare Web Analytics（RUM）汇总，仅管理员可见。
+// 需要环境变量：CF_ANALYTICS_TOKEN（只读 Account Analytics 权限）、CF_ACCOUNT_ID。
+// 不缓存访客明细，只返回今日与近 7 日的页浏览量 / 访客数。
+async function handleVisitStats(env) {
+  if (!env.CF_ANALYTICS_TOKEN || !env.CF_ACCOUNT_ID) {
+    return json({ ok: true, data: { configured: false, error: 'missing CF_ANALYTICS_TOKEN / CF_ACCOUNT_ID' } });
+  }
+
+  const tz = 'Asia/Shanghai';
+  const fmt = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
+  const now = new Date();
+  const today = fmt(now);
+  const weekAgo = fmt(new Date(now.getTime() - 6 * 86400000));
+
+  const query = `query($account:String!,$from:String!,$to:String!){
+    viewer { accounts(filter:{accountTag:$account}) {
+      rumPageloadEventsAdaptiveGroups(limit:100, filter:{date_geq:$from, date_leq:$to}, orderBy:[date_ASC]) {
+        count
+        sum { visits }
+        dimensions { date }
+      }
+    } }
+  }`;
+
+  let res;
+  try {
+    res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${env.CF_ANALYTICS_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ query, variables: { account: env.CF_ACCOUNT_ID, from: weekAgo, to: today } }),
+    });
+  } catch (e) {
+    return json({ ok: true, data: { configured: true, error: 'network' } });
+  }
+
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 300);
+    return json({ ok: true, data: { configured: true, error: `cloudflare ${res.status}`, detail } });
+  }
+
+  const body = await res.json();
+  const groups = (((body || {}).data || {}).viewer || {}).accounts?.[0]?.rumPageloadEventsAdaptiveGroups;
+  if (!Array.isArray(groups)) {
+    const msg = body && body.errors && body.errors[0] && body.errors[0].message;
+    return json({ ok: true, data: { configured: true, error: msg || 'no data' } });
+  }
+
+  let pv = 0;
+  let uv = 0;
+  let todayPv = 0;
+  let todayUv = 0;
+  const daily = [];
+  groups.forEach((g) => {
+    const p = Number(g.count) || 0;
+    const v = Number(g && g.sum && g.sum.visits) || 0;
+    pv += p;
+    uv += v;
+    if (g && g.dimensions && g.dimensions.date === today) {
+      todayPv = p;
+      todayUv = v;
+    }
+    daily.push({ date: g && g.dimensions ? g.dimensions.date : '', pv: p, uv: v });
+  });
+
+  return json({ ok: true, data: { configured: true, today, todayPv, todayUv, weekPv: pv, weekUv: uv, daily } });
 }
 
 function timingSafeEqual(a, b) {
@@ -933,6 +1004,10 @@ export async function onRequest(context) {
     'Content-Type': 'application/json',
     'Prefer': 'return=representation',
   };
+
+  if (action === 'visitStats') {
+    return handleVisitStats(env);
+  }
 
   if (action === 'relocateTicketMedia') {
     return handleRelocateTicketMedia(env, payload);
