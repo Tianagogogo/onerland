@@ -104,10 +104,18 @@ async function handleVisitStats(env) {
 
   const query = `query($account:String!,$from:String!,$to:String!){
     viewer { accounts(filter:{accountTag:$account}) {
-      rumPageloadEventsAdaptiveGroups(limit:100, filter:{date_geq:$from, date_leq:$to}, orderBy:[date_ASC]) {
+      daily: rumPageloadEventsAdaptiveGroups(limit:100, filter:{date_geq:$from, date_leq:$to}, orderBy:[date_ASC]) {
         count
         sum { visits }
         dimensions { date }
+      }
+      refs: rumPageloadEventsAdaptiveGroups(limit:10, filter:{date_geq:$from, date_leq:$to}, orderBy:[count_DESC]) {
+        count
+        dimensions { refererHost }
+      }
+      countries: rumPageloadEventsAdaptiveGroups(limit:8, filter:{date_geq:$from, date_leq:$to}, orderBy:[count_DESC]) {
+        count
+        dimensions { countryName }
       }
     } }
   }`;
@@ -132,7 +140,8 @@ async function handleVisitStats(env) {
   }
 
   const body = await res.json();
-  const groups = (((body || {}).data || {}).viewer || {}).accounts?.[0]?.rumPageloadEventsAdaptiveGroups;
+  const acct = (((body || {}).data || {}).viewer || {}).accounts?.[0] || {};
+  const groups = acct.daily;
   if (!Array.isArray(groups)) {
     const msg = body && body.errors && body.errors[0] && body.errors[0].message;
     return json({ ok: true, data: { configured: true, error: msg || 'no data' } });
@@ -155,7 +164,17 @@ async function handleVisitStats(env) {
     daily.push({ date: g && g.dimensions ? g.dimensions.date : '', pv: p, uv: v });
   });
 
-  return json({ ok: true, data: { configured: true, today, todayPv, todayUv, weekPv: pv, weekUv: uv, daily } });
+  const referrers = (Array.isArray(acct.refs) ? acct.refs : []).map((g) => ({
+    host: (g && g.dimensions && g.dimensions.refererHost) || '',
+    pv: Number(g && g.count) || 0,
+  })).filter((r) => r.pv > 0);
+
+  const countries = (Array.isArray(acct.countries) ? acct.countries : []).map((g) => ({
+    name: (g && g.dimensions && g.dimensions.countryName) || '未知',
+    pv: Number(g && g.count) || 0,
+  })).filter((r) => r.pv > 0);
+
+  return json({ ok: true, data: { configured: true, today, todayPv, todayUv, weekPv: pv, weekUv: uv, daily, referrers, countries } });
 }
 
 function timingSafeEqual(a, b) {

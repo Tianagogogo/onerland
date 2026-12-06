@@ -2682,8 +2682,25 @@ function renderAdminVisitStats(data) {
     return;
   }
   const n = (v) => Number(v || 0).toLocaleString('zh-CN');
+  const list = (rows, key, empty) => {
+    if (!Array.isArray(rows) || !rows.length) return `<div class="text-slate-400 mt-1">${empty}</div>`;
+    const max = Math.max(1, ...rows.map(r => Number(r.pv) || 0));
+    return '<div class="mt-1 space-y-1">' + rows.map(r => {
+      const label = key === 'host' ? (r.host || '直接访问') : (r.name || '未知');
+      const w = Math.max(3, Math.round((Number(r.pv) || 0) / max * 100));
+      return `<div class="flex items-center gap-2 text-xs">
+        <span class="w-32 truncate text-slate-600" title="${label}">${label}</span>
+        <span class="flex-1 h-1.5 rounded bg-slate-200/70 overflow-hidden"><i class="block h-full bg-slate-500/70" style="width:${w}%"></i></span>
+        <span class="w-14 text-right text-slate-500">${n(r.pv)}</span>
+      </div>`;
+    }).join('') + '</div>';
+  };
   box.innerHTML = `今日 <b class="text-slate-800">${n(data.todayPv)}</b> 次浏览 · <b class="text-slate-800">${n(data.todayUv)}</b> 位访客<br>`
-    + `近 7 日 <b class="text-slate-800">${n(data.weekPv)}</b> 次浏览 · <b class="text-slate-800">${n(data.weekUv)}</b> 位访客`;
+    + `近 7 日 <b class="text-slate-800">${n(data.weekPv)}</b> 次浏览 · <b class="text-slate-800">${n(data.weekUv)}</b> 位访客`
+    + `<div class="mt-3 text-xs font-medium text-slate-500">近 7 日来源</div>`
+    + list(data.referrers, 'host', '暂无外部来源（以直接访问为主）')
+    + `<div class="mt-3 text-xs font-medium text-slate-500">近 7 日地区</div>`
+    + list(data.countries, 'name', '暂无地区数据');
 }
 
 async function loadAdminVisitStats(force) {
