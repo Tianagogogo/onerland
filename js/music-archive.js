@@ -11,7 +11,7 @@
     ['灵超', '灵超']
   ];
 
-  const state = { songs: [], loaded: false, loading: false, cat: 'all', query: '', focusId: '' };
+  const state = { songs: [], loaded: false, loading: false, cat: 'all', query: '', focusId: '', open: false };
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
@@ -154,6 +154,7 @@
         <p class="ma-note">* 曲目与应援词来自站内应援宝典曲库，按团歌 / 个人单曲分类；年份以专辑标注为准，未标注时显示「未标注」。</p>
       </div>
     </div>`;
+    if (!state.open) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
     document.body.classList.add('travel-modal-open');
     if (state.focusId) {
@@ -163,6 +164,7 @@
   }
 
   window.openMusicArchive = function (songId) {
+    state.open = true;
     state.focusId = String(songId || '');
     if (state.focusId) {
       const found = state.songs.find(s => s.id === state.focusId);
@@ -172,6 +174,7 @@
   };
 
   window.closeMusicArchive = function () {
+    state.open = false;
     const box = document.getElementById('music-archive-modal');
     if (box) box.classList.add('hidden');
     document.body.classList.remove('travel-modal-open');
