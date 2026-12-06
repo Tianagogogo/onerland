@@ -570,7 +570,8 @@
     const title = document.getElementById('setlist-title');
     if (!body || !show) return;
     if (title) title.textContent = `🎵 ${show.date} · ${show.title}`;
-    if (stat) stat.innerHTML = `${show.city ? show.city + ' · ' : ''}共 ${show.songs.length} 首${isMyShow(show) ? ' · 这场你在现场' : ''}${creditTag()}`;
+    const guestTxt = (show.guests && show.guests.length) ? ` · 嘉宾 ${show.guests.map(esc).join(' / ')}` : '';
+    if (stat) stat.innerHTML = `${show.city ? show.city + ' · ' : ''}共 ${show.songs.length} 首${guestTxt}${isMyShow(show) ? ' · 这场你在现场' : ''}${creditTag()}`;
     const heard = buildHeardStats();
     const timesMap = new Map(heard.list.map(h => [h.title, h.times]));
     body.innerHTML = `<button type="button" class="setlist-back" onclick="window.__setlistBack && window.__setlistBack()">‹ 返回列表</button>
