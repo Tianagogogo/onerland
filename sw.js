@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v615';
+const CACHE_NAME = 'onerland-pwa-v616';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   './css/theme.css',
   './js/config.js',
   './js/net-guard.js',
+  './js/kill-switch.js',
   './js/vendor/tailwind.js',
   './js/ocr-loader.js',
   './js/store.js',
