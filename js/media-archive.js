@@ -318,7 +318,7 @@
     const platform = PLATFORM_LABEL[item.platform] || item.platform;
     return `<div class="ma-card" role="button" tabindex="0" onclick="window.openMediaArchiveDetail('${esc(item.id)}')">
       <div class="ma-cover">
-        <img src="${esc(MEDIA_R2_BASE + item.cover)}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" />
+        ${item.cover ? `<img src="${esc(MEDIA_R2_BASE + item.cover)}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" />` : '<span class="ma-cover-ph">原帖已下架</span>'}
         ${platform ? `<span class="ma-plat">${esc(platform)}</span>` : ''}
         <button type="button" class="ma-plus${inBasket ? ' is-on' : ''}" title="${inBasket ? '移出备选篮' : '加入备选篮'}" onclick="event.stopPropagation(); window.toggleMediaArchiveBasket('${esc(item.id)}')">${inBasket ? '✓' : '+'}</button>
         <div class="ma-cover-foot">
@@ -358,7 +358,7 @@
         <button type="button" class="ma-modal-close" onclick="window.closeMediaArchiveDetail()" aria-label="关闭">✕</button>
       </div>
       <div class="ma-detail-body">
-        <div class="ma-detail-cover"><img src="${esc(MEDIA_R2_BASE + item.cover)}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" /></div>
+        <div class="ma-detail-cover">${item.cover ? `<img src="${esc(MEDIA_R2_BASE + item.cover)}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" />` : '<span class="ma-cover-ph">原帖已下架</span>'}</div>
         <div class="ma-detail-meta">📅 ${esc(item.date)} · 👤 ${esc(MEMBER_LABEL[item.member] || item.member || '')} · ${esc(platform)}</div>
         ${item.source ? `<div class="ma-detail-meta ma-detail-source">📮 发布账号：${esc(item.source)}</div>` : ''}
         <p class="ma-detail-desc">${esc(item.desc)}</p>
