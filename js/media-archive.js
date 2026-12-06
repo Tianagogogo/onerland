@@ -229,8 +229,8 @@
         </div>
         <div class="ma-head-actions">
           <button type="button" class="ma-basket-btn ma-refresh-btn" onclick="window.onerlandRefresh ? window.onerlandRefresh() : location.reload()">🔄 刷新</button>
-          <button type="button" class="ma-basket-btn" onclick="window.openMusicArchive()">🎵 音乐档案</button>
-          <button type="button" class="ma-basket-btn" onclick="window.openMediaArchiveBasket()">🧺 备选篮 (${basketCount()})</button>
+          <button type="button" class="ma-basket-btn ma-music-btn" onclick="window.openMusicArchive()">🎵 音乐档案</button>
+          <button type="button" class="ma-basket-btn" id="ma-basket-toggle" onclick="window.openMediaArchiveBasket()">🧺 备选篮 (${basketCount()})</button>
         </div>
       </div>
       <div class="ma-filter-row">
@@ -523,7 +523,7 @@
   }
 
   function syncBasketBtn() {
-    const btn = document.querySelector('.ma-basket-btn');
+    const btn = document.getElementById('ma-basket-toggle');
     if (btn) btn.textContent = `🧺 备选篮 (${basketCount()})`;
   }
 
