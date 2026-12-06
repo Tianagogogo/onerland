@@ -1,0 +1,10 @@
+# ONERLAND · 爬虫策略
+# 站点为单页应用（hash 路由），正文均在首页渲染；
+# 但应援词与媒体库的原始数据文件不应被当作独立内容页收录。
+User-agent: *
+Disallow: /assets/chants_fallback.json
+Disallow: /data/
+Disallow: /functions/
+Disallow: /api/
+
+# 图片资源可抓取（用于正常的页面展示），不做限制

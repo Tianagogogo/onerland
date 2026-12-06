@@ -17,3 +17,13 @@
 # Service Worker 必须每次校验，否则更新会延迟数天
 /sw.js
   Cache-Control: no-cache
+
+# 搜索引擎：不应把应援词/媒体库的原始数据当"网页内容"收录
+/assets/chants_fallback.json
+  X-Robots-Tag: noindex, nofollow
+
+/data/*
+  X-Robots-Tag: noindex, nofollow
+
+/functions/*
+  X-Robots-Tag: noindex, nofollow
