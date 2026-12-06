@@ -228,6 +228,7 @@
           <p class="ma-sub">按账号、平台与画面标签检索历史物料封面 · 共 ${state.items.length} 条 · 点卡片看详情</p>
         </div>
         <div class="ma-head-actions">
+          <button type="button" class="ma-basket-btn ma-refresh-btn" onclick="window.onerlandRefresh ? window.onerlandRefresh() : location.reload()">🔄 刷新</button>
           <button type="button" class="ma-basket-btn" onclick="window.openMusicArchive()">🎵 音乐档案</button>
           <button type="button" class="ma-basket-btn" onclick="window.openMediaArchiveBasket()">🧺 备选篮 (${basketCount()})</button>
         </div>

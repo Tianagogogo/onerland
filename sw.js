@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v610';
+const CACHE_NAME = 'onerland-pwa-v611';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -38,6 +38,7 @@ const STATIC_ASSETS = [
   './js/woodfish-ui.js',
   './js/collection-ui.js',
   './js/analytics.js',
+  './js/pull-refresh.js',
   './manifest.json'
 ];
 
