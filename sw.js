@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v611';
+const CACHE_NAME = 'onerland-pwa-v612';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
