@@ -469,7 +469,7 @@
         const mine = hit && isMyShow(s);
         return `<button type="button" class="setlist-show-row${mine ? ' is-mine' : ''}${s.fromCloud ? ' is-cloud' : ''}" data-setlist-show="${esc(s.date)}|${esc(s.title)}">
           <span class="setlist-show-date">${esc(s.date)}</span>
-          <span class="setlist-show-main"><strong>${esc(s.title)}</strong><em>${esc(s.city || '')}${mine ? ' · 你去过' : ''}${s.fromCloud ? ' · 站内补录' : ''}</em></span>
+          <span class="setlist-show-main"><strong>${esc(s.title)}</strong><em>${esc(s.city || '')}${mine ? ' · 你去过' : ''}${s.fromCloud ? ' · 站内补录' : ''}${(s.guests && s.guests.length) ? ' · 嘉宾 ' + s.guests.map(esc).join(' / ') : ''}</em></span>
           <span class="setlist-show-count">${s.songs.length} 首${editable ? '<span class="setlist-edit-pill" data-setlist-edit="1" title="修改这一场歌单">✎</span>' : ''}</span>
         </button>`;
       }).join('') : `<p class="setlist-empty">没有匹配的场次。</p>`);
