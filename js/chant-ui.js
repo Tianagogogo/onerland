@@ -1481,26 +1481,58 @@ function chantPartsBadgeHtml(text) {
   }).join('');
 }
 
-function chantLineHtml(line) {
+function chantLineHtml(line, opt) {
   if (!line) return '';
+  const o = opt || {};
   const segs = Array.isArray(line.segments) ? line.segments : [{ text: chantLinePlain(line), chant: !!line.chant, type: line.chant ? 'chant' : 'normal' }];
   if (!line.singer) {
     const badge = chantPartsBadgeHtml(chantLinePlain({ segments: segs }));
     if (badge) return `<p class="chant-singer">${badge}</p>`;
   }
   const inner = chantSegmentsHtml(segs, !!line.chant);
-  const singer = chantSingerTagHtml(line);
+  const singer = chantSingerTagHtml(line) + (o.badge || '');
   const hasBody = segs.some(seg => String(seg && seg.text || '').trim());
   if (!hasBody) return singer;
   const body = `<span class="chant-line-body">${inner}</span>`;
   return singer + `<p class="chant-line">${body}</p>`;
 }
 
+// 按演唱段分组：段内有【】口令即「跟喊」，整段没有即「不喊」
 function chantLinesHtml(song) {
-  return (song.lines || [])
-    .filter(line => line && (line.singer || (line.segments || []).some(seg => !chantLineIsBlank(seg && seg.text))))
-    .map(chantLineHtml)
+  const list = (song.lines || [])
+    .filter(line => line && (line.singer || (line.segments || []).some(seg => !chantLineIsBlank(seg && seg.text))));
+  const secChant = [];
+  let cur = -1;
+  const secOf = list.map(line => {
+    if (line.singer) { cur += 1; secChant[cur] = false; }
+    if (cur < 0) { cur = 0; secChant[0] = false; }
+    if ((line.segments || []).some(seg => seg && seg.chant)) secChant[cur] = true;
+    return cur;
+  });
+  const groups = [];
+  list.forEach((line, idx) => {
+    const id = secOf[idx];
+    if (!groups[id]) groups[id] = { chant: !!secChant[id], items: [] };
+    const badge = line.singer
+      ? `<span class="chant-sec-badge ${secChant[id] ? 'is-call' : 'is-quiet'}">${secChant[id] ? '跟喊' : '不喊'}</span>`
+      : '';
+    groups[id].items.push(chantLineHtml(line, { badge }));
+  });
+  return groups.filter(Boolean)
+    .map(g => `<div class="chant-sec ${g.chant ? 'is-call' : 'is-quiet'}">${g.items.join('')}</div>`)
     .join('');
+}
+
+function toggleChantOnlyCall() {
+  const box = document.getElementById('chant-detail-view');
+  if (!box) return;
+  const on = box.classList.toggle('is-only-call');
+  const btn = document.getElementById('chant-only-call-toggle');
+  if (btn) {
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? '显示全部' : '只看要喊的';
+  }
 }
 
 function chantVideoEntries(raw) {
@@ -2274,7 +2306,10 @@ function renderChantDetail(song) {
       <p class="chant-level-hint" id="chant-rating-hint">${travelEsc(chantRatingHintHtml(song))}</p>
       <p class="chant-level-hint chant-community-hint" id="chant-rating-community">${travelEsc(chantCommunityLineHtml(song))}</p>
       ${chantPracticeBarHtml(song)}
-      <div class="chant-detail-legend">红色加粗文字为需要应援部分</div>
+      <div class="chant-detail-tools">
+        <div class="chant-detail-legend">红色加粗文字为需要应援部分</div>
+        <button type="button" class="chant-only-call-btn" id="chant-only-call-toggle" aria-pressed="false" onclick="toggleChantOnlyCall()">只看要喊的</button>
+      </div>
       <div class="chant-lyrics">${chantLinesHtml(song)}</div>
       <div class="chant-detail-actions">
         <button type="button" class="chant-action-btn" onclick="copyChantLyrics('${safeId}')">📋 复制本首应援词</button>
