@@ -2347,6 +2347,7 @@ function mediaSubmissionResetForm() {
 }
 
 async function submitMediaSubmission() {
+  if (typeof window.onerlandReadOnlyGate === 'function' && window.onerlandReadOnlyGate('物料投稿')) return;
   const categoryEl = document.getElementById('media-submit-category');
   const linkEl = document.getElementById('media-submit-link');
   const titleEl = document.getElementById('media-submit-title');

@@ -72,13 +72,27 @@ function renderQuotaNotice() {
   // 进站时闪一次高亮，之后静止
   el.classList.add('is-fresh');
   window.setTimeout(() => el.classList.remove('is-fresh'), 4200);
+  // 每个会话首访自动展开详情 4 秒，让人不用点也能看到内容
+  const peekKey = 'onerland_site_notice_peeked';
+  let peeked = false;
+  try { peeked = sessionStorage.getItem(peekKey) === SITE_NOTICE.id; } catch (e) {}
+  if (!peeked) {
+    try { sessionStorage.setItem(peekKey, SITE_NOTICE.id); } catch (e) {}
+    const bodyEl = document.getElementById('quota-notice-body');
+    if (bodyEl && bodyEl.classList.contains('hidden')) toggleQuotaNoticeDetail();
+    window.setTimeout(() => {
+      const b = document.getElementById('quota-notice-body');
+      if (b && !b.classList.contains('hidden') && !el.dataset.userToggled) toggleQuotaNoticeDetail();
+    }, 4200);
+  }
 }
 window.renderQuotaNotice = renderQuotaNotice;
 
-function toggleQuotaNoticeDetail() {
+function toggleQuotaNoticeDetail(event) {
   const el = document.getElementById('quota-notice');
   const body = document.getElementById('quota-notice-body');
   if (!el || !body) return;
+  if (event && event.type === 'click') el.dataset.userToggled = '1';
   const open = body.classList.toggle('hidden') === false;
   el.classList.toggle('is-open', open);
   const head = el.querySelector('.site-notice-head');
@@ -98,3 +112,45 @@ window.dismissQuotaNotice = dismissQuotaNotice;
 
 document.addEventListener('DOMContentLoaded', renderQuotaNotice);
 document.addEventListener('onerland:auth-change', renderQuotaNotice);
+
+// ================= 只读模式：点到云端写入功能时的即时提示 =================
+// 恢复云端后把 READ_ONLY_MODE 改为 false 即可整体失效（横幅那头也照旧显示）。
+const READ_ONLY_MODE = true;
+
+function ensureNoticeToast() {
+  let el = document.getElementById('site-notice-toast');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'site-notice-toast';
+  el.className = 'site-notice-toast';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.addEventListener('click', () => {
+    const bar = document.getElementById('quota-notice');
+    const body = document.getElementById('quota-notice-body');
+    if (bar && body && body.classList.contains('hidden')) toggleQuotaNoticeDetail();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.body.appendChild(el);
+  return el;
+}
+
+function noticeBlocked(action) {
+  const el = ensureNoticeToast();
+  const label = String(action || '该功能').trim();
+  el.innerHTML = `<span class="site-notice-toast-dot" aria-hidden="true"></span>`
+    + `<span><strong>${label}暂不可用</strong> · 云端额度恢复中${quotaNoticeRestoreText() ? '（' + quotaNoticeRestoreText() + '）' : ''}`
+    + `<em>点此查看说明</em></span>`;
+  el.classList.add('is-show');
+  window.clearTimeout(noticeBlocked._t);
+  noticeBlocked._t = window.setTimeout(() => el.classList.remove('is-show'), 2800);
+}
+window.noticeBlocked = noticeBlocked;
+
+// 返回值 true 表示已拦截，调用方直接 return
+function onerlandReadOnlyGate(action) {
+  if (!READ_ONLY_MODE) return false;
+  noticeBlocked(action);
+  return true;
+}
+window.onerlandReadOnlyGate = onerlandReadOnlyGate;

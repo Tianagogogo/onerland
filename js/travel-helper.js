@@ -621,6 +621,7 @@ async function retryCheckinAdminKey() {
 }
 
 async function submitCheckinSpot() {
+  if (typeof window.onerlandReadOnlyGate === 'function' && window.onerlandReadOnlyGate('同款打卡发布')) return;
   const isAdmin = checkinIsAdmin();
   const cityEl = document.getElementById('ci-city');
   const nameEl = document.getElementById('ci-name');

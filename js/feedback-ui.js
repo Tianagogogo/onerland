@@ -727,6 +727,7 @@ function saveMyFeedbackRecord(rec) {
 
 // 提交匿名反馈：纯 INSERT，前端不会也不应拿到任何 SELECT 能力
 async function submitSiteFeedback() {
+  if (!feedbackState.submitting && typeof window.onerlandReadOnlyGate === 'function' && window.onerlandReadOnlyGate('反馈提交')) return;
   if (feedbackState.submitting) return;
   const ta = document.getElementById('feedback-content');
   const nickEl = document.getElementById('feedback-nick');

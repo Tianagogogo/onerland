@@ -2559,6 +2559,7 @@ function openBuddyRequestDialog(buddyId, eventId) {
 async function submitBuddyRequestFromModal() {
   const target = window.buddyRequestTarget || {};
   if (!target.buddyId) return;
+  if (typeof window.onerlandReadOnlyGate === 'function' && window.onerlandReadOnlyGate('找搭子')) return;
   if (typeof window.hasAuthenticatedUserSession === 'function' && !window.hasAuthenticatedUserSession()) {
     if (typeof window.showStatusDialog === 'function') {
       window.showStatusDialog('需要登录', '提交搭子互换申请需先登录账号，云端将同步执行 RLS 权限校验。', {

@@ -417,6 +417,7 @@ function handleAuthSuccess(data, email, successText) {
 async function signInWithPassword() {
   const cred = readAuthCredentials();
   if (!cred) return;
+  if (typeof window.onerlandReadOnlyGate === 'function' && window.onerlandReadOnlyGate('登录')) return;
   const btn = document.querySelector('#user-auth-modal button[onclick="signInWithPassword()"]');
   setAuthBusy(btn, true, '登录中…');
   try {
@@ -510,6 +511,7 @@ async function signUpThenAutoLogin(email, password) {
 async function signUpWithPassword() {
   const cred = readAuthCredentials();
   if (!cred) return;
+  if (typeof window.onerlandReadOnlyGate === 'function' && window.onerlandReadOnlyGate('注册')) return;
   const btn = document.querySelector('#user-auth-modal button[onclick="signUpWithPassword()"]');
   setAuthBusy(btn, true, '注册中…');
   try {

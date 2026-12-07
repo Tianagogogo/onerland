@@ -5491,6 +5491,7 @@ async function toggleSecurityTag(showId, venue, tag) {
 async function submitSecurityVote(showKey, venue, level, tags) {
   const key = String(showKey || '');
   if (!key) return { ok: false, error: '缺少场次' };
+  if (typeof window.onerlandReadOnlyGate === 'function' && window.onerlandReadOnlyGate('安检投票')) return { ok: false, error: 'readonly' };
   if (!level) {
     const mine = getMySecurityTags(key);
     for (const t of mine) await toggleSecurityTag(key, venue, t);
