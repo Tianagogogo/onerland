@@ -2,7 +2,7 @@
 // 数据来源：assets/setlists.json（由《ONER演出歌曲汇总 2018-2026.xlsx》离线生成）
 // 纯静态、按需加载：进站不请求，第一次点「歌单」才拉一次（约 70KB），不消耗 Supabase 额度。
 (function () {
-  const DATA_URL = 'assets/setlists.json?v=20261207_1340';
+  const DATA_URL = 'assets/setlists.json?v=20261207_1350';
   const CACHE_KEY = 'onerland_setlist_db_v1';
   let dbPromise = null;
   let dbCache = null;
@@ -10,6 +10,7 @@
   let query = '';
   let onlyUnheard = false;
   let unlockFilter = 'all';
+  let sortMode = '';
   let adminShowsCache = null;
 
   function esc(text) {
@@ -525,19 +526,32 @@
       if (unlockFilter === 'unlocked') rows = rows.filter(s => timesOf(s) > 0);
       if (unlockFilter === 'unheard' || onlyUnheard) rows = rows.filter(s => !timesOf(s));
       if (query) rows = rows.filter(s => `${s.title} ${s.lastShow} ${s.tag}`.toLowerCase().includes(query));
+      if (sortMode === 'rare') rows.sort((a, b) => a.count - b.count || a.title.localeCompare(b.title));
+      else if (sortMode === 'hot') rows.sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
       if (stat) stat.innerHTML = `共 ${totalSongs} 首有演唱记录 · 已解锁 <b>${unlockedCount}</b> / ${totalSongs} 首${creditTag()}`;
-      const pills = `<div class="setlist-unlock-pills">${[['all', '全部'], ['unlocked', '已解锁'], ['unheard', '遗珠未听']].map(([key, label]) => `<button type="button" class="setlist-unlock-pill${unlockFilter === key ? ' is-active' : ''}" data-setlist-unlock="${key}">${label}</button>`).join('')}</div>`;
+      const unlockPills = [['all', '全部'], ['unlocked', '已解锁'], ['unheard', '遗珠未听']]
+        .map(([key, label]) => `<button type="button" class="setlist-unlock-pill${unlockFilter === key ? ' is-active' : ''}" data-setlist-unlock="${key}">${label}</button>`).join('');
+      const sortPills = [['rare', '稀有优先'], ['hot', '常唱优先']]
+        .map(([key, label]) => `<button type="button" class="setlist-unlock-pill${sortMode === key ? ' is-active' : ''}" data-setlist-sort="${key}">${label}</button>`).join('');
+      const pills = `<div class="setlist-unlock-pills">${unlockPills}<span class="setlist-pill-sep"></span>${sortPills}</div>`;
       body.innerHTML = pills + (rows.length ? rows.map(s => {
         const times = timesOf(s);
-        return `<div class="setlist-song-row${times ? ' is-heard' : ' is-locked'}">
-          <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, times)}${s.tag ? `<em>${esc(s.tag)}</em>` : ''}</span>
-          <span class="setlist-song-meta">共唱 ${s.count} 次${s.lastDate ? ` · 最近 ${esc(s.lastDate)} ${esc(s.lastShow)}` : ''}</span>
-          <span class="setlist-song-mine">${times ? `你听过 ${times} 次` : '还没听过'}</span>
-          ${chantBtnHtml(s.title)}
+        return `<div class="setlist-song-row is-two-line${times ? ' is-heard' : ' is-locked'}">
+          <span class="setlist-song-main">
+            <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, s.count)}${s.tag ? `<em>${esc(s.tag)}</em>` : ''}</span>
+            <span class="setlist-song-meta">共唱 ${s.count} 次${s.lastDate ? ` · ${esc(s.lastDate)} ${esc(s.lastShow)}` : ''}</span>
+          </span>
+          <span class="setlist-song-side">
+            <span class="setlist-song-mine">${times ? `你听过 ${times} 次` : '还没听过'}</span>
+            ${chantBtnHtml(s.title)}
+          </span>
         </div>`;
       }).join('') : `<p class="setlist-empty">没有匹配的歌曲。</p>`);
       body.querySelectorAll('[data-setlist-unlock]').forEach(btn => {
         btn.onclick = () => { unlockFilter = btn.dataset.setlistUnlock; render(); };
+      });
+      body.querySelectorAll('[data-setlist-sort]').forEach(btn => {
+        btn.onclick = () => { sortMode = sortMode === btn.dataset.setlistSort ? '' : btn.dataset.setlistSort; render(); };
       });
       return;
     }
@@ -557,17 +571,25 @@
       body.innerHTML = `<p class="setlist-empty">还没有匹配到现场记录。</p>`;
       return;
     }
-    const listHtml = rows.map(s => `<div class="setlist-song-row is-heard">
-        <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, s.times)}</span>
-        <span class="setlist-song-meta">${s.shows.length} 场 · ${s.shows.slice(0, 3).map(x => esc(x.date.slice(5))).join(' / ')}${s.shows.length > 3 ? ' …' : ''}</span>
-        <span class="setlist-song-mine">听过 ${s.times} 次</span>
-        ${chantBtnHtml(s.title)}
+    const listHtml = rows.map(s => `<div class="setlist-song-row is-two-line is-heard">
+        <span class="setlist-song-main">
+          <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, s.times)}</span>
+          <span class="setlist-song-meta">${s.shows.length} 场 · ${s.shows.slice(0, 3).map(x => esc(x.date.slice(5))).join(' / ')}${s.shows.length > 3 ? ' …' : ''}</span>
+        </span>
+        <span class="setlist-song-side">
+          <span class="setlist-song-mine">听过 ${s.times} 次</span>
+          ${chantBtnHtml(s.title)}
+        </span>
       </div>`).join('');
-    const unheardHtml = (onlyUnheard ? unheard : []).map(s => `<div class="setlist-song-row is-locked">
-        <span class="setlist-song-name">${esc(s.title)}</span>
-        <span class="setlist-song-meta">共唱 ${s.count} 次 · 最近 ${esc(s.lastDate)}</span>
-        <span class="setlist-song-mine">还没听过</span>
-        ${chantBtnHtml(s.title)}
+    const unheardHtml = (onlyUnheard ? unheard : []).map(s => `<div class="setlist-song-row is-two-line is-locked">
+        <span class="setlist-song-main">
+          <span class="setlist-song-name">${esc(s.title)}</span>
+          <span class="setlist-song-meta">共唱 ${s.count} 次${s.lastDate ? ` · ${esc(s.lastDate)}` : ''}</span>
+        </span>
+        <span class="setlist-song-side">
+          <span class="setlist-song-mine">还没听过</span>
+          ${chantBtnHtml(s.title)}
+        </span>
       </div>`).join('');
     body.innerHTML = listHtml + unheardHtml;
   }
@@ -593,7 +615,7 @@
     body.innerHTML = `<button type="button" class="setlist-back" onclick="window.__setlistBack && window.__setlistBack()">‹ 返回列表</button>
       ${canEditSetlist() ? `<button type="button" class="setlist-detail-edit" onclick="window.openSetlistEditor && window.openSetlistEditor(${esc(JSON.stringify({ date: show.date, title: show.title, city: show.city || '', songs: show.songs }))})">✎ 修改本场歌单</button>` : ''}
       <ol class="setlist-songs">${show.songs.map((song, i) => {
-        const total = (dbCache.songs.find(s => s.title === song) || {}).count || 0;
+        const total = songTotalTimes(song);
         const mine = timesMap.get(song) || 0;
         return `<li><span class="setlist-idx">${i + 1}</span>
           <span class="setlist-song-name">${esc(song)}${rareBadgeHtml(song, mine)}</span>

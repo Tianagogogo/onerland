@@ -21737,3 +21737,11 @@ body {
   line-height: 1.7;
   color: #64748b;
 }
+/* 歌单库：条目两行布局，歌名独占一行不被挤 */
+.setlist-song-row.is-two-line { align-items: flex-start; gap: 10px; }
+.setlist-song-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.setlist-song-main .setlist-song-name { display: block; }
+.setlist-song-main .setlist-song-meta { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setlist-song-side { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+.setlist-unlock-pills { flex-wrap: wrap; align-items: center; }
+.setlist-pill-sep { width: 1px; height: 14px; background: rgba(148, 163, 184, 0.45); margin: 0 2px; }
