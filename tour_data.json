@@ -16,14 +16,15 @@
         "platform": "大麦/猫眼/坤音商城小程序/携程"
       }
     ],
-    "source_url": "https://weibo.com/6524267181/RuHGk5Flq",
+    "source_url": "https://weibo.com/6524267181/RuOFvCoHp",
     "related_urls": [
       "https://weibo.com/6400910760/RtbKdeznG",
       "https://weibo.com/6524267181/Rtjq3cnIv",
       "https://weibo.com/6524267181/Rtiov3F1g",
       "https://weibo.com/6524267181/Rt9NK4nxD",
       "https://weibo.com/6392771552/RtbJU3luk",
-      "https://weibo.com/6524267181/RuHGk5Flq"
+      "https://weibo.com/6524267181/RuHGk5Flq",
+      "https://weibo.com/6524267181/RuOFvCoHp"
     ],
     "_priority": 1
   },
@@ -69,11 +70,12 @@
         "platform": "大麦｜坤音商城小程序｜猫眼｜携程"
       }
     ],
-    "source_url": "https://weibo.com/6400910962/RtbKO8AVN",
+    "source_url": "https://weibo.com/6524267181/RuQdG8gUa",
     "related_urls": [
-      "https://weibo.com/6400910962/RtbKO8AVN"
+      "https://weibo.com/6400910962/RtbKO8AVN",
+      "https://weibo.com/6524267181/RuQdG8gUa"
     ],
-    "_priority": 3
+    "_priority": 1
   },
   {
     "artist": "ONER",
@@ -190,6 +192,18 @@
     "source_url": "https://weibo.com/6062604272/RuG6B2VLy",
     "related_urls": [
       "https://weibo.com/6062604272/RuG6B2VLy"
+    ],
+    "_priority": 1
+  },
+  {
+    "artist": "ONER",
+    "city": "北京站",
+    "venue": "待公布",
+    "show_date": "2025-12-05 00:00",
+    "rounds": [],
+    "source_url": "https://weibo.com/6524267181/RuSzzCFqp",
+    "related_urls": [
+      "https://weibo.com/6524267181/RuSzzCFqp"
     ],
     "_priority": 1
   }
