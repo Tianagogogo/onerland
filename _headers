@@ -3,12 +3,12 @@
 /assets/posters/*
   Cache-Control: public, max-age=31536000, immutable
 
-# 脚本与样式：必须可校验，避免 CDN 缓存旧脚本导致改版不生效
+# 脚本与样式：文件名带 ?v= 版本号，改版必然换 URL → 可以长缓存，省掉每次启动的往返校验
 /js/*
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
 /css/*
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
 # 兜底数据文件路径固定、内容会更新，必须保持可验证，不能长缓存
 /data/shows-fallback.json

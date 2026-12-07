@@ -592,12 +592,36 @@ function switchAlmanacTab(tab) {
   if (almanacState.tab === 'inspiration') requestAlmanacMotionPermission();
   renderAlmanacBody();
 }
+// 黄历库按需加载：95KB 的农历库不参与首屏，点开黄历才拉
+function ensureLunarLibrary() {
+  if (typeof window.Lunar !== 'undefined') return Promise.resolve(true);
+  if (window.__lunarPromise) return window.__lunarPromise;
+  window.__lunarPromise = new Promise(resolve => {
+    const script = document.createElement('script');
+    script.src = './js/vendor/lunar.min.js?v=20261207_1567';
+    script.async = true;
+    script.onload = () => resolve(typeof window.Lunar !== 'undefined');
+    script.onerror = () => resolve(false);
+    document.head.appendChild(script);
+  });
+  return window.__lunarPromise;
+}
+
 function openAlmanacModal(tab) {
   const modal = document.getElementById('almanac-modal');
   if (!modal) return;
   almanacState.date = almanacDateAtNoon(almanacState.date || new Date());
   modal.classList.remove('hidden');
   modal.setAttribute('aria-hidden', 'false');
+  if (typeof window.Lunar === 'undefined') {
+    const body = document.getElementById('almanac-body');
+    if (body) body.innerHTML = '<div class="ma-empty" style="padding:24px;text-align:center">⏳ 正在载入黄历…</div>';
+    ensureLunarLibrary().then(ok => {
+      if (!ok || modal.classList.contains('hidden')) return;
+      switchAlmanacTab(tab || almanacState.tab || 'almanac');
+    });
+    return;
+  }
   switchAlmanacTab(tab || almanacState.tab || 'almanac');
 }
 function closeAlmanacModal() {
