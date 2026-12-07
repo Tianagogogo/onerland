@@ -2,7 +2,7 @@
 // 数据来源：assets/setlists.json（由《ONER演出歌曲汇总 2018-2026.xlsx》离线生成）
 // 纯静态、按需加载：进站不请求，第一次点「歌单」才拉一次（约 70KB），不消耗 Supabase 额度。
 (function () {
-  const DATA_URL = 'assets/setlists.json?v=20261207_1350';
+  const DATA_URL = 'assets/setlists.json?v=20261207_1400';
   const CACHE_KEY = 'onerland_setlist_db_v1';
   let dbPromise = null;
   let dbCache = null;
@@ -25,8 +25,10 @@
 
   /** 跨数据源匹配用：去掉首尾空格与全部中英文符号，只留字母数字汉字 */
   function matchKey(text) {
-    // 安可不单列：场次里的「X（安可）」与基曲共用同一首的统计
-    const raw = String(text == null ? '' : text).replace(/（安可）|\(安可\)/g, '');
+    // 安可、双人曲版本（如（13）（23））都不单列：与基曲共用同一首的统计
+    const raw = String(text == null ? '' : text)
+      .replace(/（安可）|\(安可\)/g, '')
+      .replace(/（\d+）|\(\d+\)\s*$/, '');
     return raw.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
   }
 
@@ -319,7 +321,18 @@
     return rarityMap().get(resolveSongKey(title)) || 0;
   }
 
+  /** 不参与稀有度排名的曲目（按 tag 标记，比如成员 solo 纪念曲） */
+  const RANK_EXCLUDE_TAGS = ['卜凡solo'];
+
+  function isRankExcluded(title) {
+    const key = matchKey(title);
+    if (!key || !dbCache || !Array.isArray(dbCache.songs)) return false;
+    const hit = dbCache.songs.find(s => matchKey(s.title) === key);
+    return !!(hit && RANK_EXCLUDE_TAGS.includes(String(hit.tag || '').trim()));
+  }
+
   function isRareSong(title) {
+    if (isRankExcluded(title)) return false;
     const total = songTotalTimes(title);
     return total > 0 && total <= 2;
   }
@@ -526,8 +539,10 @@
       if (unlockFilter === 'unlocked') rows = rows.filter(s => timesOf(s) > 0);
       if (unlockFilter === 'unheard' || onlyUnheard) rows = rows.filter(s => !timesOf(s));
       if (query) rows = rows.filter(s => `${s.title} ${s.lastShow} ${s.tag}`.toLowerCase().includes(query));
-      if (sortMode === 'rare') rows.sort((a, b) => a.count - b.count || a.title.localeCompare(b.title));
-      else if (sortMode === 'hot') rows.sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
+      // 不参与排名的曲目统一垫底，不占稀有/常唱顺序
+      const rankOf = s => (isRankExcluded(s.title) ? 1 : 0);
+      if (sortMode === 'rare') rows.sort((a, b) => rankOf(a) - rankOf(b) || a.count - b.count || a.title.localeCompare(b.title));
+      else if (sortMode === 'hot') rows.sort((a, b) => rankOf(a) - rankOf(b) || b.count - a.count || a.title.localeCompare(b.title));
       if (stat) stat.innerHTML = `共 ${totalSongs} 首有演唱记录 · 已解锁 <b>${unlockedCount}</b> / ${totalSongs} 首${creditTag()}`;
       const unlockPills = [['all', '全部'], ['unlocked', '已解锁'], ['unheard', '遗珠未听']]
         .map(([key, label]) => `<button type="button" class="setlist-unlock-pill${unlockFilter === key ? ' is-active' : ''}" data-setlist-unlock="${key}">${label}</button>`).join('');
