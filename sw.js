@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v636';
+const CACHE_NAME = 'onerland-pwa-v637';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -123,22 +123,25 @@ function isCodeAssetRequest(request) {
 // 页面导航：先用缓存秒开，再后台静默更新（下次启动即最新）
 // 移动端冷启动最贵的就是这一趟网络往返，缓存优先能把开屏时间压到最低。
 function handleNavigation(request) {
-  const key = './index.html';
-  return caches.open(CACHE_NAME).then(cache =>
-    cache.match(key).then(cached => {
-      const network = fetch(request, { cache: 'no-store' })
-        .then(resp => {
-          if (resp && resp.ok) cache.put(key, resp.clone()).catch(() => {});
-          return resp;
-        })
-        .catch(() => null);
+  const KEY = './index.html';
+  return caches.open(CACHE_NAME).then(cache => {
+    return cache.match(KEY).then(cached => {
+      // 后台更新：无论命中与否都顺手刷新缓存，绝不阻塞返回
+      const refresh = fetch(request, { cache: 'no-store' })
+        .then(resp => { if (resp && resp.ok) cache.put(KEY, resp.clone()).catch(() => {}); })
+        .catch(() => {});
       if (cached) {
-        network.catch(() => {});
+        refresh.catch(() => {});
         return cached;
       }
-      return network.then(resp => resp || cache.match(key) || Response.error());
-    })
-  );
+      return fetch(request, { cache: 'no-store' })
+        .then(resp => {
+          if (resp && resp.ok) cache.put(KEY, resp.clone()).catch(() => {});
+          return resp;
+        })
+        .catch(() => cache.match(KEY).then(c => c || new Response('网络不可用，请稍后重试', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })));
+    });
+  }).catch(() => fetch(request));
 }
 
 function handleCodeRequest(request) {
