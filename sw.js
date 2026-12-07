@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v639';
+const CACHE_NAME = 'onerland-pwa-v640';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -156,17 +156,20 @@ function handleCachedAsset(request) {
   ).catch(() => fetch(request));
 }
 
-// 数据文件（json）：网络优先，保证数据新鲜；断网才回退缓存
+// 数据文件（json）：缓存优先立即返回，网络在后台刷新（下次启动即最新）
+// 手机弱网时网络优先会一直转圈，缓存优先保证进页面就有内容。
 function handleDataRequest(request) {
-  return fetch(request, { cache: 'no-store' })
-    .then(resp => {
-      if (resp && resp.ok) {
-        const clone = resp.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(request, clone)).catch(() => {});
-      }
-      return resp;
+  return caches.open(CACHE_NAME).then(cache =>
+    cache.match(request).then(cached => {
+      const refresh = fetch(request, { cache: 'no-store' })
+        .then(resp => { if (resp && resp.ok) cache.put(request, resp.clone()).catch(() => {}); })
+        .catch(() => {});
+      if (cached) { refresh.catch(() => {}); return cached; }
+      return fetch(request, { cache: 'no-store' })
+        .then(resp => { if (resp && resp.ok) cache.put(request, resp.clone()).catch(() => {}); return resp; })
+        .catch(() => new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }));
     })
-    .catch(() => caches.match(request).then(c => c || Response.error()));
+  ).catch(() => fetch(request));
 }
 
 function handleCodeRequest(request) {

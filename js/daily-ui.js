@@ -228,6 +228,17 @@ async function loadOnerDaily(force) {
   }
   dailyState.loading = true;
   renderOnerDaily();
+  // 先用仓库内静态快照铺一屏，云端慢/超时也不会空白等待
+  if (!dailyState.rows.length) {
+    try {
+      const preSnapshot = await dailyStaticSnapshotRead();
+      if (preSnapshot && preSnapshot.length) {
+        dailyState.rows = dailyDedupMediaRows(preSnapshot.map(dailyNormalizeRow));
+        dailyState.loading = false;
+        renderOnerDaily();
+      }
+    } catch (e) { /* ignore */ }
+  }
   try {
     if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) throw new Error('未配置数据库');
     const url = `${SUPABASE_URL}/rest/v1/${ONER_DAILY_TABLE}?select=id,category,title,bvid,page_num,start_sec,episode_date,episode_note,sort_order,created_at&order=episode_date.desc.nullslast,id.desc`;

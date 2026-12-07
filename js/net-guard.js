@@ -2,8 +2,8 @@
 (function () {
   const QUOTA_LOCK_KEY = 'onerland_sb_402_lock_until_v1';
   const QUOTA_LOCK_MS = 5 * 60 * 1000; // 402 熔断锁：5 分钟
-  const DEFAULT_TIMEOUT_MS = 8000;     // 统一超时：8 秒
-  const MAX_READ_RETRIES = 2;          // 幂等查询最多重试 2 次
+  const DEFAULT_TIMEOUT_MS = 5000;     // 统一超时：5 秒
+  const MAX_READ_RETRIES = 1;          // 幂等查询最多重试 1 次
   const OBS_STORAGE_KEY = 'onerland_obs_errors_v1';
   const OBS_MAX_ITEMS = 50;
 
