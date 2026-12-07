@@ -2,7 +2,7 @@
 // 数据来源：assets/setlists.json（由《ONER演出歌曲汇总 2018-2026.xlsx》离线生成）
 // 纯静态、按需加载：进站不请求，第一次点「歌单」才拉一次（约 70KB），不消耗 Supabase 额度。
 (function () {
-  const DATA_URL = 'assets/setlists.json?v=20261207_1510';
+  const DATA_URL = 'assets/setlists.json?v=20261207_1520';
   const CACHE_KEY = 'onerland_setlist_db_v1';
   let dbPromise = null;
   let dbCache = null;

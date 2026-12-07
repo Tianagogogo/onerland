@@ -4,7 +4,15 @@
 (function () {
   // R2 自定义域（bucket: onerland-media，对象前缀 covers/）
   const MEDIA_R2_BASE = 'https://img.onerland.com/covers/';
-  const DATA_URL = 'data/media-archive.json';
+
+  // 封面来源：R2 只存文件名；新抓的封面先落在仓库 assets/covers/，用相对路径直接引用
+  function coverSrc(cover) {
+    const c = String(cover || '');
+    if (!c) return '';
+    if (/^(https?:)?\/\//i.test(c) || c.startsWith('/') || c.startsWith('./') || c.startsWith('../') || c.startsWith('assets/')) return c;
+    return MEDIA_R2_BASE + c;
+  }
+  const DATA_URL = 'data/media-archive.json?v=20261207_1520';
   const BASKET_KEY = 'onerland_clip_basket';
   const TAG_TOP = 12;
 
@@ -90,7 +98,8 @@
     state.loading = true;
     state.error = '';
     render();
-    return fetch(`${DATA_URL}${force ? `?t=${Date.now()}` : ''}`, { cache: 'no-store' })
+    const bust = `${DATA_URL.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    return fetch(force ? DATA_URL + bust : DATA_URL, { cache: 'no-store' })
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -319,7 +328,7 @@
     const platform = PLATFORM_LABEL[item.platform] || item.platform;
     return `<div class="ma-card" role="button" tabindex="0" onclick="window.openMediaArchiveDetail('${esc(item.id)}')">
       <div class="ma-cover">
-        ${item.cover ? `<img src="${esc(MEDIA_R2_BASE + item.cover)}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" />` : '<span class="ma-cover-ph">原帖已下架</span>'}
+        ${item.cover ? `<img src="${esc(coverSrc(item.cover))}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" />` : '<span class="ma-cover-ph">封面待补</span>'}
         ${platform ? `<span class="ma-plat">${esc(platform)}</span>` : ''}
         <button type="button" class="ma-plus${inBasket ? ' is-on' : ''}" title="${inBasket ? '移出备选篮' : '加入备选篮'}" onclick="event.stopPropagation(); window.toggleMediaArchiveBasket('${esc(item.id)}')">${inBasket ? '✓' : '+'}</button>
         <div class="ma-cover-foot">
@@ -359,7 +368,7 @@
         <button type="button" class="ma-modal-close" onclick="window.closeMediaArchiveDetail()" aria-label="关闭">✕</button>
       </div>
       <div class="ma-detail-body">
-        <div class="ma-detail-cover">${item.cover ? `<img src="${esc(MEDIA_R2_BASE + item.cover)}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" />` : '<span class="ma-cover-ph">原帖已下架</span>'}</div>
+        <div class="ma-detail-cover">${item.cover ? `<img src="${esc(coverSrc(item.cover))}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" />` : '<span class="ma-cover-ph">封面待补</span>'}</div>
         <div class="ma-detail-meta">📅 ${esc(item.date)} · 👤 ${esc(MEMBER_LABEL[item.member] || item.member || '')} · ${esc(platform)}</div>
         ${item.source ? `<div class="ma-detail-meta ma-detail-source">📮 发布账号：${esc(item.source)}</div>` : ''}
         <p class="ma-detail-desc">${esc(item.desc)}</p>
