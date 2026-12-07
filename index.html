@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261207_1568"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261207_1568" />
+  <script src="./js/vendor/tailwind.js?v=20261207_1569"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261207_1569" />
   <link rel="manifest" href="./manifest.json" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
@@ -34,9 +34,9 @@
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261207_1568" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261207_1569" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261207_1568" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261207_1569" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -434,12 +434,48 @@
         🆕 <span id="footer-release-version">更新日志</span>
         <span id="footer-release-dot" class="hidden absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-rose-500"></span>
       </button>
+      <button type="button" onclick="openPwaGuide()" class="feedback-entry-btn">📲 装到桌面</button>
       <button type="button" onclick="loadTourData(true)" class="feedback-entry-btn">🔄 刷新同步</button>
       <button type="button" id="footer-feedback-inbox-btn" onclick="openAdminFeedbackInbox()" class="feedback-entry-btn hidden">
         📬 查看反馈箱<span id="footer-feedback-badge" class="feedback-entry-badge hidden">0</span>
       </button>
     </div>
   </footer>
+
+
+  <!-- 📲 装到桌面 / 快捷进入 说明 -->
+  <div id="pwa-guide-modal" class="fixed inset-0 z-[60] hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-3" onclick="if(event.target===this)closePwaGuide()">
+    <div class="chronicle-card rounded-2xl max-w-md w-full p-5 space-y-3 bg-white text-xs max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900">📲 装到手机桌面</h3>
+        <button type="button" onclick="closePwaGuide()" class="text-slate-400 hover:text-slate-800" aria-label="关闭">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-500 leading-relaxed">装到桌面后不用再输网址，回访几乎是秒开；安卓上还能长按图标直接跳进常用功能。</p>
+
+      <div class="rounded-xl border border-slate-200 p-3 space-y-2">
+        <p class="font-bold text-slate-800">🤖 安卓（Chrome）</p>
+        <ol class="list-decimal ml-4 space-y-1 text-[11px] text-slate-600 leading-relaxed">
+          <li>用 Chrome 打开 onerland.com；</li>
+          <li>点右上角 <b>⋮</b> →「<b>安装应用</b>」（有的机型写“添加到主屏幕”）；</li>
+          <li>桌面出现 ONERLAND 图标后，<b>长按图标</b>，菜单里有：抢票倒计时 / 应援宝典 / 物料封面墙；</li>
+          <li>点其中任意一项，直接进入对应页面。</li>
+        </ol>
+        <p class="text-[10px] text-slate-400 leading-relaxed">菜单第 4 项「网站设置」是 Chrome 自带的，不是站内功能。若长按没有菜单，先点开图标一次让它同步，或卸载后重新安装。</p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 p-3 space-y-2">
+        <p class="font-bold text-slate-800">🍎 iPhone（Safari）</p>
+        <ol class="list-decimal ml-4 space-y-1 text-[11px] text-slate-600 leading-relaxed">
+          <li>用 Safari 打开 onerland.com；</li>
+          <li>点底部「分享 ⍗」→「<b>添加到主屏幕</b>」；</li>
+          <li>之后从桌面图标进入，站内功能都在底部标签页，一步可达。</li>
+        </ol>
+        <p class="text-[10px] text-slate-400 leading-relaxed">iPhone 不支持长按图标弹出功能菜单，用「快捷指令」做入口每次都要重新加载网页，反而更慢，不推荐。</p>
+      </div>
+
+      <button type="button" onclick="closePwaGuide()" class="w-full py-2 rounded-lg bg-slate-900 text-white text-[12px] font-bold">知道了</button>
+    </div>
+  </div>
 
   <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xl border-t border-slate-300 p-1.5 text-[11px]"><div class="nav-segment nav-segment--block">
     <button type="button" id="bottom-tab-home" onclick="switchMainTab('home')" class="nav-pill nav-pill-active w-full">🏠 <span class="nav-label">首页</span></button>
@@ -1486,49 +1522,49 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script defer src="./js/config.js?v=20261207_1568"></script>
-  <script defer src="./js/net-guard.js?v=20261207_1568"></script>
-  <script defer src="./js/kill-switch.js?v=20261207_1568"></script>
-  <script defer src="./js/ocr-loader.js?v=20261207_1568"></script>
-  <script defer src="./js/poster-local.js?v=20261207_1568"></script>
-  <script defer src="./js/store.js?v=20261207_1568"></script>
-  <script defer src="./js/weather.js?v=20261207_1568"></script>
-  <script defer src="./js/home-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/shows-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/daily-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/almanac-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/oracle-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/woodfish-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/collection-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/ticket-seat-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/parser.js?v=20261207_1568"></script>
-  <script defer src="./js/china-map-data.js?v=20261207_1568"></script>
-  <script defer src="./js/footprint-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/photo-album.js?v=20261207_1568"></script>
-  <script defer src="./js/setlist-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/ticket-wallet.js?v=20261207_1568"></script>
-  <script defer src="./js/ticket-wallet-sync.js?v=20261207_1568"></script>
-  <script defer src="./js/admin-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/auth-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/footprint-sync.js?v=20261207_1568"></script>
-  <script defer src="./js/travel-helper.js?v=20261207_1568"></script>
-  <script defer src="./js/chant-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/led-banner.js?v=20261207_1568"></script>
-  <script defer src="./js/brand-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/fandom-sync.js?v=20261207_1568"></script>
-  <script defer src="./js/feedback-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/quick-nav.js?v=20261207_1568"></script>
-  <script defer src="./js/site-notice.js?v=20261207_1568"></script>
-  <script defer src="./js/admin-pending.js?v=20261207_1568"></script>
-  <script defer src="./js/postcard-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/media-archive.js?v=20261207_1568"></script>
-  <script defer src="./js/music-archive.js?v=20261207_1568"></script>
-  <script defer src="./js/assistant-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/install-hint.js?v=20261207_1568"></script>
-  <script defer src="./js/onboarding-ui.js?v=20261207_1568"></script>
-  <script defer src="./js/tool-mode.js?v=20261207_1568"></script>
-  <script defer src="./js/site-domain.js?v=20261207_1568"></script>
-  <script defer src="./js/pull-refresh.js?v=20261207_1568"></script>
+  <script defer src="./js/config.js?v=20261207_1569"></script>
+  <script defer src="./js/net-guard.js?v=20261207_1569"></script>
+  <script defer src="./js/kill-switch.js?v=20261207_1569"></script>
+  <script defer src="./js/ocr-loader.js?v=20261207_1569"></script>
+  <script defer src="./js/poster-local.js?v=20261207_1569"></script>
+  <script defer src="./js/store.js?v=20261207_1569"></script>
+  <script defer src="./js/weather.js?v=20261207_1569"></script>
+  <script defer src="./js/home-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/shows-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/daily-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/almanac-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/oracle-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/woodfish-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/collection-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/ticket-seat-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/parser.js?v=20261207_1569"></script>
+  <script defer src="./js/china-map-data.js?v=20261207_1569"></script>
+  <script defer src="./js/footprint-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/photo-album.js?v=20261207_1569"></script>
+  <script defer src="./js/setlist-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/ticket-wallet.js?v=20261207_1569"></script>
+  <script defer src="./js/ticket-wallet-sync.js?v=20261207_1569"></script>
+  <script defer src="./js/admin-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/auth-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/footprint-sync.js?v=20261207_1569"></script>
+  <script defer src="./js/travel-helper.js?v=20261207_1569"></script>
+  <script defer src="./js/chant-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/led-banner.js?v=20261207_1569"></script>
+  <script defer src="./js/brand-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/fandom-sync.js?v=20261207_1569"></script>
+  <script defer src="./js/feedback-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/quick-nav.js?v=20261207_1569"></script>
+  <script defer src="./js/site-notice.js?v=20261207_1569"></script>
+  <script defer src="./js/admin-pending.js?v=20261207_1569"></script>
+  <script defer src="./js/postcard-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/media-archive.js?v=20261207_1569"></script>
+  <script defer src="./js/music-archive.js?v=20261207_1569"></script>
+  <script defer src="./js/assistant-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/install-hint.js?v=20261207_1569"></script>
+  <script defer src="./js/onboarding-ui.js?v=20261207_1569"></script>
+  <script defer src="./js/tool-mode.js?v=20261207_1569"></script>
+  <script defer src="./js/site-domain.js?v=20261207_1569"></script>
+  <script defer src="./js/pull-refresh.js?v=20261207_1569"></script>
   <script>
     // 业务脚本已改为 defer，启动逻辑必须等它们执行完（DOMContentLoaded 之前）再跑
     document.addEventListener('DOMContentLoaded', function () {

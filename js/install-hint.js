@@ -97,7 +97,9 @@
     const action = banner.querySelector('[data-pwa-action]');
     const close = banner.querySelector('[data-pwa-close]');
     if (action) action.addEventListener('click', () => {
-      if (action.dataset.pwaAction === 'install') triggerNativeInstall();
+      const kind = action.dataset.pwaAction;
+      if (kind === 'install') triggerNativeInstall();
+      else if (kind === 'guide') { openPwaGuide(); dismissBanner(); }
       else dismissBanner();
     });
     if (close) close.addEventListener('click', dismissBanner);
@@ -117,6 +119,7 @@
       <span class="install-hint-text">${copy.text}</span>
       <span class="pwa-install-actions">
         <button type="button" class="pwa-install-action" data-pwa-action="${copy.action}">${copy.actionLabel}</button>
+        <button type="button" class="pwa-install-action" data-pwa-action="guide">用法</button>
         ${copy.action === 'install' ? '<button type="button" class="install-hint-close" data-pwa-close aria-label="关闭安装引导">✕</button>' : ''}
       </span>`;
     document.body.appendChild(banner);
@@ -148,6 +151,27 @@
   } else {
     scheduleAutoShow();
   }
+
+  // 📲 装到桌面 / 快捷进入 说明弹窗
+  function openPwaGuide() {
+    const modal = document.getElementById('pwa-guide-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closePwaGuide() {
+    const modal = document.getElementById('pwa-guide-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+
+  window.openPwaGuide = openPwaGuide;
+  window.closePwaGuide = closePwaGuide;
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closePwaGuide();
+  });
 
   window.showInstallTip = showInstallTip;
   window.reopenInstallTipGuide = showInstallTip;
