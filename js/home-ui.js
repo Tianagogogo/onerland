@@ -348,6 +348,7 @@ function renderAnniversaryCard() {
           ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="tour-action-btn tour-action-btn--mini">🔮 今日黄历与签运</button>` : ''}
           <button type="button" onclick="openChantDictModal()" class="tour-action-btn tour-action-btn--mini">📣 应援宝典</button>
           <button type="button" onclick="openBrandModal()" class="tour-action-btn tour-action-btn--mini brand-entry-btn">💼 商务档案</button>
+          <button type="button" onclick="switchMainTab('daily')" class="tour-action-btn tour-action-btn--mini home-media-entry" title="物料封面墙：按账号 / 平台 / 标签找图，直接进剪辑">🎬 物料墙</button>
         </div>
       </div>
 

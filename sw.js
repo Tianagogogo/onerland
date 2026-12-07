@@ -25,6 +25,7 @@ const STATIC_ASSETS = [
   './js/travel-helper.js',
   './js/fandom-sync.js',
   './js/feedback-ui.js',
+  './js/quick-nav.js',
   './js/site-notice.js',
   './js/ticket-seat-ui.js',
   './js/china-map-data.js',

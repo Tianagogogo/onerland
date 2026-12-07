@@ -33,5 +33,51 @@
       "type": "image/png",
       "purpose": "any"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "抢票倒计时",
+      "short_name": "倒计时",
+      "url": "./index.html?go=countdown",
+      "icons": [
+        {
+          "src": "./assets/icons/icon-192.png?v=20261128_earth",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "应援宝典",
+      "short_name": "应援",
+      "url": "./index.html?go=chant",
+      "icons": [
+        {
+          "src": "./assets/icons/icon-192.png?v=20261128_earth",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "物料封面墙",
+      "short_name": "物料",
+      "url": "./index.html?go=daily",
+      "icons": [
+        {
+          "src": "./assets/icons/icon-192.png?v=20261128_earth",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "我的足迹",
+      "short_name": "足迹",
+      "url": "./index.html?go=footprint",
+      "icons": [
+        {
+          "src": "./assets/icons/icon-192.png?v=20261128_earth",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }
