@@ -3,11 +3,29 @@
   if (window.__ptrReady) return;
   window.__ptrReady = true;
 
-  const THRESHOLD = 72;
-  const MAX_PULL = 110;
+  // 阈值调高 + 阻尼调小：需要明显、持续的向下拖才触发，减少误触
+  const THRESHOLD = 96;
+  const DAMPING = 0.45;
+  const MAX_PULL = 130;
+  const START_SLOP = 10;
+  const CANCEL_SLOP = 14;
+  const BLOCK_SELECTOR = [
+    '.ptr-no',
+    '#setlist-modal',
+    '.travel-modal',
+    '[role="dialog"]',
+    '.photo-strip',
+    '.chant-detail-card.is-scroll',
+    'input',
+    'textarea',
+    'select'
+  ].join(',');
+
+  let startX = 0;
   let startY = 0;
   let pull = 0;
   let tracking = false;
+  let cancelled = false;
   let indicator = null;
 
   function ensureIndicator() {
@@ -39,10 +57,33 @@
     pull = 0;
   }
 
-  function canPull() {
-    if (document.body.classList.contains('travel-modal-open')) return false;
+  function atTop() {
     const y = window.scrollY || document.documentElement.scrollTop || 0;
     return y <= 0;
+  }
+
+  /** 手势起点落在可横滑/可内滚的容器里时不接管，避免和轮播、弹窗打架 */
+  function insideScroller(node) {
+    let el = node && node.nodeType === 1 ? node : (node && node.parentElement);
+    let depth = 0;
+    while (el && el !== document.body && depth < 8) {
+      const style = window.getComputedStyle(el);
+      const scrollable = /(auto|scroll)/.test(style.overflowY) || /(auto|scroll)/.test(style.overflowX);
+      if (scrollable && (el.scrollWidth > el.clientWidth + 4 || el.scrollHeight > el.clientHeight + 4)) return true;
+      el = el.parentElement;
+      depth += 1;
+    }
+    return false;
+  }
+
+  function canStart(ev) {
+    if (document.body.classList.contains('travel-modal-open')) return false;
+    if (!atTop()) return false;
+    const target = ev.target;
+    try {
+      if (target && target.closest && target.closest(BLOCK_SELECTOR)) return false;
+    } catch (e) { /* ignore */ }
+    return !insideScroller(target);
   }
 
   function hardReload() {
@@ -65,32 +106,35 @@
   window.onerlandRefresh = hardReload;
 
   document.addEventListener('touchstart', ev => {
-    if (ev.touches.length !== 1 || !canPull()) return;
+    if (ev.touches.length !== 1 || !canStart(ev)) { tracking = false; return; }
+    startX = ev.touches[0].clientX;
     startY = ev.touches[0].clientY;
     tracking = true;
+    cancelled = false;
     pull = 0;
   }, { passive: true });
 
   document.addEventListener('touchmove', ev => {
-    if (!tracking || ev.touches.length !== 1) return;
+    if (!tracking || cancelled || ev.touches.length !== 1) return;
+    const dx = ev.touches[0].clientX - startX;
     const dy = ev.touches[0].clientY - startY;
-    if (dy <= 0) {
-      if (pull > 0) reset();
-      return;
-    }
-    if (!canPull()) { reset(); return; }
-    pull = Math.min(dy * 0.55, MAX_PULL);
-    if (pull > 6 && ev.cancelable) ev.preventDefault();
+    // 先判断手势方向：横向或斜向滑动直接放弃，交给页面本身滚动
+    if (Math.abs(dx) > CANCEL_SLOP && Math.abs(dx) > Math.abs(dy)) { cancelled = true; reset(); return; }
+    if (dy <= 0) { if (pull > 0) reset(); return; }
+    if (!atTop()) { reset(); return; }
+    if (pull === 0 && dy < START_SLOP) return;
+    pull = Math.min((dy - START_SLOP) * DAMPING, MAX_PULL);
+    if (pull > 10 && ev.cancelable) ev.preventDefault();
     paint();
   }, { passive: false });
 
   function finish() {
     if (!tracking) return;
-    const shouldReload = pull >= THRESHOLD;
+    const shouldReload = !cancelled && pull >= THRESHOLD;
     if (shouldReload) { hardReload(); return; }
     reset();
   }
 
   document.addEventListener('touchend', finish, { passive: true });
-  document.addEventListener('touchcancel', () => reset(), { passive: true });
+  document.addEventListener('touchcancel', () => { cancelled = true; reset(); }, { passive: true });
 })();
