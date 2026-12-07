@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v637';
+const CACHE_NAME = 'onerland-pwa-v638';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -123,25 +123,23 @@ function isCodeAssetRequest(request) {
 // 页面导航：先用缓存秒开，再后台静默更新（下次启动即最新）
 // 移动端冷启动最贵的就是这一趟网络往返，缓存优先能把开屏时间压到最低。
 function handleNavigation(request) {
-  const KEY = './index.html';
-  return caches.open(CACHE_NAME).then(cache => {
-    return cache.match(KEY).then(cached => {
-      // 后台更新：无论命中与否都顺手刷新缓存，绝不阻塞返回
+  // 站点根路径是 /（Cloudflare 会把 /index.html 308 到 /），两个键都认
+  const KEYS = ['./', './index.html'];
+  const put = (cache, resp) => { if (resp && resp.ok) KEYS.forEach(k => cache.put(k, resp.clone()).catch(() => {})); };
+  return caches.open(CACHE_NAME).then(cache =>
+    cache.match(KEYS[0]).then(hit => hit || cache.match(KEYS[1])).then(cached => {
       const refresh = fetch(request, { cache: 'no-store' })
-        .then(resp => { if (resp && resp.ok) cache.put(KEY, resp.clone()).catch(() => {}); })
-        .catch(() => {});
+        .then(resp => { put(cache, resp); });
       if (cached) {
         refresh.catch(() => {});
         return cached;
       }
       return fetch(request, { cache: 'no-store' })
-        .then(resp => {
-          if (resp && resp.ok) cache.put(KEY, resp.clone()).catch(() => {});
-          return resp;
-        })
-        .catch(() => cache.match(KEY).then(c => c || new Response('网络不可用，请稍后重试', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })));
-    });
-  }).catch(() => fetch(request));
+        .then(resp => { put(cache, resp); return resp; })
+        .catch(() => cache.match(KEYS[0]).then(c => c || cache.match(KEYS[1])).then(c => c ||
+          new Response('网络不可用，请稍后重试', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })));
+    })
+  );
 }
 
 function handleCodeRequest(request) {
@@ -164,6 +162,10 @@ function handleCodeRequest(request) {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  try { routeFetch(event); } catch (e) { /* 异常时保持默认网络行为，避免 ERR_FAILED */ }
+});
+
+function routeFetch(event) {
   if (isImageRequest(event.request)) {
     event.respondWith(handleImageRequest(event.request));
     return;
@@ -190,4 +192,4 @@ self.addEventListener('fetch', event => {
       })
       .catch(() => caches.match(event.request))
   );
-});
+}
