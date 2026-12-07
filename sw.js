@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v638';
+const CACHE_NAME = 'onerland-pwa-v639';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -142,8 +142,22 @@ function handleNavigation(request) {
   );
 }
 
-function handleCodeRequest(request) {
-  if (request.mode === 'navigate') return handleNavigation(request);
+// 代码资源（js/css）：缓存优先 + 后台静默更新
+// 这些文件都带 ?v= 版本号，缓存命中即可秒开；网络只在后台刷新，不阻塞首屏。
+function handleCachedAsset(request) {
+  return caches.open(CACHE_NAME).then(cache =>
+    cache.match(request).then(cached => {
+      const refresh = fetch(request, { cache: 'no-store' })
+        .then(resp => { if (resp && resp.ok) cache.put(request, resp.clone()).catch(() => {}); })
+        .catch(() => {});
+      if (cached) { refresh.catch(() => {}); return cached; }
+      return refresh.then(() => cache.match(request)).then(c => c || fetch(request));
+    })
+  ).catch(() => fetch(request));
+}
+
+// 数据文件（json）：网络优先，保证数据新鲜；断网才回退缓存
+function handleDataRequest(request) {
   return fetch(request, { cache: 'no-store' })
     .then(resp => {
       if (resp && resp.ok) {
@@ -152,12 +166,14 @@ function handleCodeRequest(request) {
       }
       return resp;
     })
-    .catch(() => caches.match(request).then(cached => {
-      if (cached) return cached;
-      // 页面导航离线兜底：回到首页缓存
-      if (request.mode === 'navigate') return caches.match('./index.html');
-      return Response.error();
-    }));
+    .catch(() => caches.match(request).then(c => c || Response.error()));
+}
+
+function handleCodeRequest(request) {
+  if (request.mode === 'navigate') return handleNavigation(request);
+  const path = (() => { try { return new URL(request.url).pathname; } catch (e) { return ''; } })();
+  if (/\.json$/i.test(path)) return handleDataRequest(request);
+  return handleCachedAsset(request);
 }
 
 self.addEventListener('fetch', event => {
