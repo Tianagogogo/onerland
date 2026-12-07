@@ -2,7 +2,7 @@
 // 数据来源：assets/setlists.json（由《ONER演出歌曲汇总 2018-2026.xlsx》离线生成）
 // 纯静态、按需加载：进站不请求，第一次点「歌单」才拉一次（约 70KB），不消耗 Supabase 额度。
 (function () {
-  const DATA_URL = 'assets/setlists.json?v=20261207_1410';
+  const DATA_URL = 'assets/setlists.json?v=20261207_1420';
   const CACHE_KEY = 'onerland_setlist_db_v1';
   let dbPromise = null;
   let dbCache = null;
@@ -25,10 +25,11 @@
 
   /** 跨数据源匹配用：去掉首尾空格与全部中英文符号，只留字母数字汉字 */
   function matchKey(text) {
-    // 安可、双人曲版本（如（13）（23））都不单列：与基曲共用同一首的统计
+    // 曲名后的括注（安可/双人曲版本/合作等）一律不单列，按前面的歌名累计
     const raw = String(text == null ? '' : text)
-      .replace(/（安可）|\(安可\)/g, '')
-      .replace(/（\d+）|\(\d+\)\s*$/, '');
+      .replace(/（[^（）]*）\s*$/, '')
+      .replace(/\([^()]*\)\s*$/, '')
+      .trim();
     return raw.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
   }
 
