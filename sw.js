@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v635';
+const CACHE_NAME = 'onerland-pwa-v636';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -120,7 +120,29 @@ function isCodeAssetRequest(request) {
   }
 }
 
+// 页面导航：先用缓存秒开，再后台静默更新（下次启动即最新）
+// 移动端冷启动最贵的就是这一趟网络往返，缓存优先能把开屏时间压到最低。
+function handleNavigation(request) {
+  const key = './index.html';
+  return caches.open(CACHE_NAME).then(cache =>
+    cache.match(key).then(cached => {
+      const network = fetch(request, { cache: 'no-store' })
+        .then(resp => {
+          if (resp && resp.ok) cache.put(key, resp.clone()).catch(() => {});
+          return resp;
+        })
+        .catch(() => null);
+      if (cached) {
+        network.catch(() => {});
+        return cached;
+      }
+      return network.then(resp => resp || cache.match(key) || Response.error());
+    })
+  );
+}
+
 function handleCodeRequest(request) {
+  if (request.mode === 'navigate') return handleNavigation(request);
   return fetch(request, { cache: 'no-store' })
     .then(resp => {
       if (resp && resp.ok) {
