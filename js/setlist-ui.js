@@ -2,7 +2,7 @@
 // 数据来源：assets/setlists.json（由《ONER演出歌曲汇总 2018-2026.xlsx》离线生成）
 // 纯静态、按需加载：进站不请求，第一次点「歌单」才拉一次（约 70KB），不消耗 Supabase 额度。
 (function () {
-  const DATA_URL = 'assets/setlists.json?v=20261207_1330';
+  const DATA_URL = 'assets/setlists.json?v=20261207_1340';
   const CACHE_KEY = 'onerland_setlist_db_v1';
   let dbPromise = null;
   let dbCache = null;
@@ -24,7 +24,9 @@
 
   /** 跨数据源匹配用：去掉首尾空格与全部中英文符号，只留字母数字汉字 */
   function matchKey(text) {
-    return String(text == null ? '' : text).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    // 安可不单列：场次里的「X（安可）」与基曲共用同一首的统计
+    const raw = String(text == null ? '' : text).replace(/（安可）|\(安可\)/g, '');
+    return raw.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
   }
 
   function dayDiff(a, b) {
@@ -298,8 +300,22 @@
     return map;
   }
 
+  /** 曲名简称兜底：「造乐者」→「造乐者Producer」这类中英混排基曲 */
+  function resolveSongKey(title) {
+    const key = matchKey(title);
+    if (!key) return key;
+    const map = rarityMap();
+    if (map.has(key)) return key;
+    let hit = '';
+    map.forEach((_, k) => {
+      if (hit || k.length < 3 || key.length < 3) return;
+      if (k.startsWith(key) || key.startsWith(k)) hit = k;
+    });
+    return hit || key;
+  }
+
   function songTotalTimes(title) {
-    return rarityMap().get(matchKey(title)) || 0;
+    return rarityMap().get(resolveSongKey(title)) || 0;
   }
 
   function isRareSong(title) {
