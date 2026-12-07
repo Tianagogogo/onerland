@@ -2306,6 +2306,7 @@ function renderChantDetail(song) {
       <p class="chant-level-hint" id="chant-rating-hint">${travelEsc(chantRatingHintHtml(song))}</p>
       <p class="chant-level-hint chant-community-hint" id="chant-rating-community">${travelEsc(chantCommunityLineHtml(song))}</p>
       ${chantPracticeBarHtml(song)}
+      <p class="chant-copyright-notice">本页为应援口令版：只保留起句词、收句词与跟喊口令，不提供完整歌词。完整歌词请支持正版音源。</p>
       <div class="chant-detail-tools">
         <div class="chant-detail-legend">红色加粗文字为需要应援部分</div>
         <button type="button" class="chant-only-call-btn" id="chant-only-call-toggle" aria-pressed="false" onclick="toggleChantOnlyCall()">只看要喊的</button>
