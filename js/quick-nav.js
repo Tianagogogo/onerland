@@ -23,23 +23,42 @@
     try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { window.scrollTo(0, 0); }
   }
 
+  const SECTION = { home: 'view-home-page', shows: 'view-shows-page', footprint: 'view-footprint-page', chant: 'view-chant-page', daily: 'view-daily-page' };
+
+  function land(conf) {
+    if (conf.scroll) scrollToId(conf.scroll);
+    else if (!conf.fn) window.scrollTo({ top: 0, behavior: 'auto' });
+    if (conf.fn && typeof window[conf.fn] === 'function') {
+      try { window[conf.fn](conf.arg); } catch (e) {}
+    }
+    document.documentElement.classList.add('go-ready');
+  }
+
   function goFeature(feature) {
     const conf = MAP[feature] || MAP.home;
-    if (typeof window.switchMainTab === 'function') window.switchMainTab(conf.tab);
     try {
       const url = new URL(location.href);
       if (feature === 'home' || !MAP[feature]) url.searchParams.delete('go');
       else url.searchParams.set('go', feature);
       history.replaceState(null, '', url.toString());
     } catch (e) {}
-    // 页面切换 / 渲染有约 260ms 的异步，落点动作延后执行
-    window.setTimeout(() => {
-      if (conf.scroll) scrollToId(conf.scroll);
-      else if (!conf.fn) window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (conf.fn && typeof window[conf.fn] === 'function') {
-        try { window[conf.fn](conf.arg); } catch (e) {}
+    // 不等待：一旦 switchMainTab 可用就立刻切换，逐帧重试（一帧 ≈ 16ms）
+    (function run(tries) {
+      if (typeof window.switchMainTab === 'function') {
+        window.switchMainTab(conf.tab);
+        land(conf);
+        return;
       }
-    }, 320);
+      if (tries < 60) requestAnimationFrame(() => run(tries + 1));
+    })(0);
+    // 校正：首屏异步渲染可能把页面重置回首页，只补切页，不重复开弹窗
+    [300, 800].forEach(ms => setTimeout(() => {
+      const sec = document.getElementById(SECTION[conf.tab]);
+      if (sec && sec.classList.contains('hidden') && typeof window.switchMainTab === 'function') {
+        window.switchMainTab(conf.tab);
+        if (conf.scroll) scrollToId(conf.scroll);
+      }
+    }, ms));
   }
   window.goFeature = goFeature;
   window.ONERLAND_GO_FEATURES = Object.keys(MAP);
@@ -49,8 +68,7 @@
     try { feature = new URLSearchParams(location.search).get('go') || ''; } catch (e) {}
     if (!feature) feature = (location.hash || '').replace(/^#\/?/, '');
     if (feature && MAP[feature]) {
-      // 等本地快照 / 渲染跑完再切，避免被首屏渲染重置回首页
-      window.setTimeout(() => goFeature(feature), 260);
+      goFeature(feature);
     }
   }
 
