@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261207_1440"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261207_1440" />
+  <script src="./js/vendor/tailwind.js?v=20261207_1450"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261207_1450" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261207_1440" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261207_1450" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261207_1440" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261207_1450" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -65,6 +65,20 @@
         <button type="button" id="top-guide-btn" onclick="openFeedbackModal()" class="tour-action-btn header-unified-btn" title="30 秒上手路线图 / 分类指南 / 留言反馈">❓ 指南</button>
         <button type="button" id="admin-console-entry" class="tour-action-btn header-unified-btn view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')" title="独立管理台：演出 / 物料 / 应援词 / 系统备份" aria-label="打开独立管理台" style="display:none">🛠️<span id="admin-pending-badge" class="admin-pending-badge hidden" aria-hidden="true"></span></button>
       </div>
+    </div>
+
+    <!-- 站点临时公告：进站即见的顶部横幅（可折叠 / 可关闭，按公告编号仅在新公告时重现） -->
+    <div id="quota-notice" class="site-notice hidden" role="region" aria-label="站点临时公告">
+      <div class="site-notice-inner">
+        <button type="button" class="site-notice-head" onclick="toggleQuotaNoticeDetail()" aria-expanded="false" aria-controls="quota-notice-body">
+          <span class="site-notice-dot" aria-hidden="true"></span>
+          <span class="site-notice-title">站点临时公告 · 云端额度恢复中</span>
+          <span id="quota-notice-countdown" class="site-notice-countdown"></span>
+          <span class="site-notice-toggle" aria-hidden="true">详情</span>
+        </button>
+        <button type="button" onclick="dismissQuotaNotice()" class="site-notice-close" aria-label="关闭公告">✕</button>
+      </div>
+      <div id="quota-notice-body" class="site-notice-body hidden"></div>
     </div>
   </header>
 
@@ -1449,49 +1463,49 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script src="./js/config.js?v=20261207_1440"></script>
-  <script src="./js/net-guard.js?v=20261207_1440"></script>
-  <script src="./js/kill-switch.js?v=20261207_1440"></script>
-  <script src="./js/ocr-loader.js?v=20261207_1440"></script>
-  <script src="./js/poster-local.js?v=20261207_1440"></script>
-  <script src="./js/store.js?v=20261207_1440"></script>
-  <script src="./js/weather.js?v=20261207_1440"></script>
-  <script src="./js/home-ui.js?v=20261207_1440"></script>
-  <script src="./js/shows-ui.js?v=20261207_1440"></script>
-  <script src="./js/daily-ui.js?v=20261207_1440"></script>
+  <script src="./js/config.js?v=20261207_1450"></script>
+  <script src="./js/net-guard.js?v=20261207_1450"></script>
+  <script src="./js/kill-switch.js?v=20261207_1450"></script>
+  <script src="./js/ocr-loader.js?v=20261207_1450"></script>
+  <script src="./js/poster-local.js?v=20261207_1450"></script>
+  <script src="./js/store.js?v=20261207_1450"></script>
+  <script src="./js/weather.js?v=20261207_1450"></script>
+  <script src="./js/home-ui.js?v=20261207_1450"></script>
+  <script src="./js/shows-ui.js?v=20261207_1450"></script>
+  <script src="./js/daily-ui.js?v=20261207_1450"></script>
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.min.js"></script>
-  <script src="./js/almanac-ui.js?v=20261207_1440"></script>
-  <script src="./js/oracle-ui.js?v=20261207_1440"></script>
-  <script src="./js/woodfish-ui.js?v=20261207_1440"></script>
-  <script src="./js/collection-ui.js?v=20261207_1440"></script>
-  <script src="./js/ticket-seat-ui.js?v=20261207_1440"></script>
-  <script src="./js/parser.js?v=20261207_1440"></script>
-  <script src="./js/china-map-data.js?v=20261207_1440"></script>
-  <script src="./js/footprint-ui.js?v=20261207_1440"></script>
-  <script src="./js/photo-album.js?v=20261207_1440"></script>
-  <script src="./js/setlist-ui.js?v=20261207_1440"></script>
-  <script src="./js/ticket-wallet.js?v=20261207_1440"></script>
-  <script src="./js/ticket-wallet-sync.js?v=20261207_1440"></script>
-  <script src="./js/admin-ui.js?v=20261207_1440"></script>
-  <script src="./js/auth-ui.js?v=20261207_1440"></script>
-  <script src="./js/footprint-sync.js?v=20261207_1440"></script>
-  <script src="./js/travel-helper.js?v=20261207_1440"></script>
-  <script src="./js/chant-ui.js?v=20261207_1440"></script>
-  <script src="./js/led-banner.js?v=20261207_1440"></script>
-  <script src="./js/brand-ui.js?v=20261207_1440"></script>
-  <script src="./js/fandom-sync.js?v=20261207_1440"></script>
-  <script src="./js/feedback-ui.js?v=20261207_1440"></script>
-  <script src="./js/site-notice.js?v=20261207_1440"></script>
-  <script src="./js/admin-pending.js?v=20261207_1440"></script>
-  <script src="./js/postcard-ui.js?v=20261207_1440"></script>
-  <script src="./js/media-archive.js?v=20261207_1440"></script>
-  <script src="./js/music-archive.js?v=20261207_1440"></script>
-  <script src="./js/assistant-ui.js?v=20261207_1440"></script>
-  <script src="./js/install-hint.js?v=20261207_1440"></script>
-  <script src="./js/onboarding-ui.js?v=20261207_1440"></script>
-  <script src="./js/tool-mode.js?v=20261207_1440"></script>
-  <script src="./js/site-domain.js?v=20261207_1440"></script>
-  <script src="./js/pull-refresh.js?v=20261207_1440"></script>
+  <script src="./js/almanac-ui.js?v=20261207_1450"></script>
+  <script src="./js/oracle-ui.js?v=20261207_1450"></script>
+  <script src="./js/woodfish-ui.js?v=20261207_1450"></script>
+  <script src="./js/collection-ui.js?v=20261207_1450"></script>
+  <script src="./js/ticket-seat-ui.js?v=20261207_1450"></script>
+  <script src="./js/parser.js?v=20261207_1450"></script>
+  <script src="./js/china-map-data.js?v=20261207_1450"></script>
+  <script src="./js/footprint-ui.js?v=20261207_1450"></script>
+  <script src="./js/photo-album.js?v=20261207_1450"></script>
+  <script src="./js/setlist-ui.js?v=20261207_1450"></script>
+  <script src="./js/ticket-wallet.js?v=20261207_1450"></script>
+  <script src="./js/ticket-wallet-sync.js?v=20261207_1450"></script>
+  <script src="./js/admin-ui.js?v=20261207_1450"></script>
+  <script src="./js/auth-ui.js?v=20261207_1450"></script>
+  <script src="./js/footprint-sync.js?v=20261207_1450"></script>
+  <script src="./js/travel-helper.js?v=20261207_1450"></script>
+  <script src="./js/chant-ui.js?v=20261207_1450"></script>
+  <script src="./js/led-banner.js?v=20261207_1450"></script>
+  <script src="./js/brand-ui.js?v=20261207_1450"></script>
+  <script src="./js/fandom-sync.js?v=20261207_1450"></script>
+  <script src="./js/feedback-ui.js?v=20261207_1450"></script>
+  <script src="./js/site-notice.js?v=20261207_1450"></script>
+  <script src="./js/admin-pending.js?v=20261207_1450"></script>
+  <script src="./js/postcard-ui.js?v=20261207_1450"></script>
+  <script src="./js/media-archive.js?v=20261207_1450"></script>
+  <script src="./js/music-archive.js?v=20261207_1450"></script>
+  <script src="./js/assistant-ui.js?v=20261207_1450"></script>
+  <script src="./js/install-hint.js?v=20261207_1450"></script>
+  <script src="./js/onboarding-ui.js?v=20261207_1450"></script>
+  <script src="./js/tool-mode.js?v=20261207_1450"></script>
+  <script src="./js/site-domain.js?v=20261207_1450"></script>
+  <script src="./js/pull-refresh.js?v=20261207_1450"></script>
   <script>
     if ('serviceWorker' in navigator) {
       // 新版本 SW 接管后自动刷新，但 60 秒内只允许刷新一次，
@@ -1542,20 +1556,6 @@
     });
     setInterval(updateCountdowns, 1000);
   </script>
-
-  <!-- 服务状态公告：数据库额度提醒，可关闭，按公告编号只在新的公告出现时再次提示 -->
-  <div id="quota-notice" class="hidden fixed left-3 right-3 bottom-16 sm:left-auto sm:right-4 sm:bottom-4 sm:max-w-sm z-40">
-    <div class="rounded-2xl border border-slate-300 bg-white/95 backdrop-blur-xl shadow-lg px-4 py-3 max-h-[70vh] overflow-y-auto">
-      <div class="flex items-start gap-2">
-        <span class="text-base leading-none mt-0.5">📢</span>
-        <div class="flex-1">
-          <p class="text-[12px] font-bold text-slate-900">临时公告 · 云端额度恢复中</p>
-          <p id="quota-notice-body" class="text-[11px] leading-relaxed text-slate-600 mt-1"></p>
-        </div>
-        <button type="button" onclick="dismissQuotaNotice()" class="tour-action-btn tour-action-btn--mini shrink-0" aria-label="关闭公告">✕</button>
-      </div>
-    </div>
-  </div>
 
   <!-- 🔐 重置密码：从邮件链接带 token 回来时弹出 -->
   <div id="password-reset-modal" onclick="if(event.target===this&&false)return" class="fixed inset-0 z-[60] hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
