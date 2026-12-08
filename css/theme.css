@@ -22382,7 +22382,15 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   }
 }
 
-/* 🎬 物料合集：投稿/刷新并入分段栏，避免单独占一行（v1599） */
+/* 🎬 物料合集：投稿/刷新并入分段栏，避免单独占一行（v1600） */
+#view-daily-page .daily-subtab-bar {
+  margin-bottom: 16px;
+}
+
+#view-daily-page > #oner-daily-root {
+  margin-top: 0 !important;
+}
+
 .daily-subtab-bar {
   display: flex;
   align-items: center;
@@ -22408,9 +22416,10 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 .daily-header-actions .daily-hero-btn {
   height: 34px;
   min-height: 34px;
-  padding: 0 13px;
-  font-size: 12.5px;
-  border-radius: var(--r-lg);
+  padding: 0 15px;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: var(--r-pill);
 }
 
 .daily-header-btn-text--short {
@@ -22424,12 +22433,18 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 
   .daily-subtab-bar .daily-subtabs {
     gap: 4px;
-    padding: 3px;
+    padding: 4px;
   }
 
   .daily-subtab-bar .daily-subtab {
-    padding: 7px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    min-height: 34px;
+    padding: 0 14px;
     font-size: 13px;
+    line-height: 1;
   }
 
   .daily-header-actions {
@@ -22437,10 +22452,10 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   }
 
   .daily-header-actions .daily-hero-btn {
-    height: 32px;
-    min-height: 32px;
-    padding: 0 10px;
-    font-size: 12px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
   }
 
   .daily-header-btn-text--full {
@@ -22449,5 +22464,19 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 
   .daily-header-btn-text--short {
     display: inline;
+  }
+}
+
+/* iOS 聚焦搜索框时字号小于 16px 会自动放大页面；移动端统一为 16px */
+@media (pointer: coarse) {
+  #view-daily-page #oner-daily-search,
+  #view-daily-page .daily-search {
+    font-size: 16px !important;
+    line-height: 1.2 !important;
+  }
+
+  #view-daily-page #oner-daily-search::placeholder,
+  #view-daily-page .daily-search::placeholder {
+    font-size: 16px !important;
   }
 }

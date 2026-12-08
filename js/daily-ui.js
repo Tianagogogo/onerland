@@ -96,6 +96,7 @@ const dailyState = {
   invalid: new Set(),
   previewId: '',
   notesOnly: false,
+  unwatchedOnly: false,
   noteToolsOpen: false,
   noteEditId: '',
   // 📝 有笔记筛选：排序维度（updatedAt 最近更新 / createdAt 创建时间）
@@ -296,6 +297,10 @@ function dailyFilteredRows() {
   if (dailyState.notesOnly) {
     const notes = dailyReadNotes();
     rows = rows.filter(r => String(dailyNoteText(notes[String(r.id)]) || '').trim());
+  }
+  if (dailyState.unwatchedOnly) {
+    const watch = dailyReadWatch();
+    rows = rows.filter(r => !watch[String(r.id)]);
   }
   rows.sort((a, b) => {
     const da = a.episodeDate || '0000-00-00';
@@ -985,6 +990,7 @@ function importOnerDailyNotes() {
 function toggleOnerDailyNotesOnly() {
   dailyState.page = 1;
   dailyState.notesOnly = !dailyState.notesOnly;
+  if (dailyState.notesOnly) dailyState.unwatchedOnly = false;
   dailyState.noteEditId = '';
   renderOnerDaily();
   if (dailyState.notesOnly) {
@@ -993,6 +999,13 @@ function toggleOnerDailyNotesOnly() {
       setTimeout(() => { try { bar.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* ignore */ } }, 60);
     }
   }
+}
+
+function toggleOnerDailyUnwatchedOnly() {
+  dailyState.page = 1;
+  dailyState.unwatchedOnly = !dailyState.unwatchedOnly;
+  if (dailyState.unwatchedOnly) dailyState.notesOnly = false;
+  renderOnerDaily();
 }
 
 function toggleOnerDailyNoteTools() {
@@ -1014,8 +1027,10 @@ function renderOnerDaily() {
   const last = dailyLastWatched();
   const notes = dailyReadNotes();
   const noteCount = dailyNoteCount();
+  const unwatchedCount = dailyState.rows.filter(r => !watch[String(r.id)]).length;
   const noteItems = dailyNoteItems();
   const notesOnly = Boolean(dailyState.notesOnly);
+  const unwatchedOnly = Boolean(dailyState.unwatchedOnly);
   // 有笔记视图：独立观看笔记置顶 + 绑定物料的笔记按所选维度排序
   const standaloneNoteItems = noteItems.filter(item => item.standalone);
   const noteSortBy = dailyState.noteSortBy === 'createdAt' ? 'createdAt' : 'updatedAt';
@@ -1086,6 +1101,7 @@ function renderOnerDaily() {
     <div class="daily-tool-row">
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
         <button type="button" class="tour-action-btn daily-notes-only-btn${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">📝 有笔记(<span id="daily-notes-filter-count">${noteCount}</span>)</button>
+        <button type="button" class="tour-action-btn daily-unwatched-only-btn${unwatchedOnly ? ' is-active' : ''}" aria-pressed="${unwatchedOnly}" onclick="toggleOnerDailyUnwatchedOnly()">⬜ 未看(${unwatchedCount})</button>
         <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="handleOnerDailySearchInput(event, this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
     </div>
     ${isAdmin ? `<div class="daily-batch-bar">
