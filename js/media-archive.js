@@ -12,7 +12,7 @@
     if (/^(https?:)?\/\//i.test(c) || c.startsWith('/') || c.startsWith('./') || c.startsWith('../') || c.startsWith('assets/')) return c;
     return MEDIA_R2_BASE + c;
   }
-  const DATA_URL = 'data/media-archive.json?v=20261208_1579';
+  const DATA_URL = 'data/media-archive.json?v=20261208_1581';
   const BASKET_KEY = 'onerland_clip_basket';
   const TAG_TOP = 12;
 
@@ -320,13 +320,15 @@
   function updateResults() {
     const box = document.getElementById('ma-results');
     if (!box) { render(); return; }
-    box.innerHTML = resultsHtml(tagCounts(baseFiltered()), filteredItems());
+    const paint = () => { box.innerHTML = resultsHtml(tagCounts(baseFiltered()), filteredItems()); };
+    if (typeof window.flipApply === 'function') window.flipApply(box, paint, '.ma-card[data-mid]');
+    else paint();
   }
 
   function cardHtml(item) {
     const inBasket = basket.has(item.id);
     const platform = PLATFORM_LABEL[item.platform] || item.platform;
-    return `<div class="ma-card" role="button" tabindex="0" onclick="window.openMediaArchiveDetail('${esc(item.id)}')">
+    return `<div class="ma-card" role="button" tabindex="0" data-mid="${esc(item.id)}" onclick="window.openMediaArchiveDetail('${esc(item.id)}', this)">
       <div class="ma-cover">
         ${item.cover ? `<img src="${esc(coverSrc(item.cover))}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" />` : '<span class="ma-cover-ph">封面待补</span>'}
         ${platform ? `<span class="ma-plat">${esc(platform)}</span>` : ''}
@@ -352,7 +354,7 @@
 
   function findItem(id) { return state.items.find(item => item.id === String(id)) || null; }
 
-  function openDetail(id) {
+  function openDetail(id, fromEl) {
     const item = findItem(id);
     if (!item) return;
     detailId = item.id;
@@ -383,6 +385,29 @@
     </div>`;
     box.classList.remove('hidden');
     document.body.classList.add('travel-modal-open');
+    return box;
+  }
+
+  // 共享元素转场：封面从网格位置放大到详情位置（View Transitions，不支持则直接打开）
+  function openDetailWithTransition(id, fromEl) {
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cardImg = fromEl && fromEl.querySelector ? fromEl.querySelector('.ma-cover img') : null;
+    if (reduceMotion || !cardImg || typeof document.startViewTransition !== 'function') {
+      openDetail(id, fromEl);
+      return;
+    }
+    cardImg.style.viewTransitionName = 'ma-cover';
+    const transition = document.startViewTransition(() => {
+      const box = openDetail(id, fromEl);
+      const hero = box && box.querySelector('.ma-detail-cover img');
+      if (hero) hero.style.viewTransitionName = 'ma-cover';
+    });
+    const reset = () => {
+      cardImg.style.viewTransitionName = '';
+      const hero = document.querySelector('#ma-detail-modal .ma-detail-cover img');
+      if (hero) hero.style.viewTransitionName = '';
+    };
+    transition.finished.then(reset).catch(reset);
   }
 
   function musicCapsuleHtml(item) {
@@ -647,7 +672,7 @@
       if (typeof showToast === 'function') showToast(ok ? '✅ 关键词已复制，可去主页粘贴搜索' : '⚠️ 复制失败，请手动复制');
     });
   };
-  window.openMediaArchiveDetail = openDetail;
+  window.openMediaArchiveDetail = openDetailWithTransition;
   window.closeMediaArchiveDetail = closeDetail;
   window.renderMediaArchiveDetail = renderDetail;
   window.openMediaArchiveLink = openLink;

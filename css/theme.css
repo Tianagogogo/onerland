@@ -22059,3 +22059,17 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 }
 .shows-seg-group.seg-slide-host > button.is-active { color: #1F2A44 !important; }
 .shows-seg-group.seg-slide-host > button { cursor: pointer; }
+
+/* ✨ 滚动渐入 / 错峰入场（reveal.js）：视口下方卡片淡入上移，同批有 45ms 阶梯 */
+.rv-pending { opacity: 0; transform: translate3d(0, 14px, 0); }
+.rv-in {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.42s ease, transform 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+  transition-delay: var(--rv-d, 0s);
+}
+
+/* 🖼️ 共享元素转场（物料封面 → 详情）：View Transitions 时长与曲线 */
+::view-transition-group(ma-cover) { animation-duration: 0.34s; animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1); }
+::view-transition-old(ma-cover) { animation-duration: 0.24s; }
+::view-transition-new(ma-cover) { animation-duration: 0.3s; }
