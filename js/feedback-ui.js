@@ -33,6 +33,14 @@ const FEEDBACK_TOKENS_KEY = 'onerland_feedback_tokens_v1';
 // 一天一条，同一天的改动往 items 里追加即可；date 用 YYYY-MM-DD，最新的放最前面
 const RELEASE_NOTES = [
   {
+    date: '2026-12-09',
+    version: '1.0.3',
+    tag: '🩹 修复更新',
+    items: [
+      '修好海报裂图：数据改走 /sb 同源通道后，海报地址不再被识别为云端存储地址，站内已有的海报镜像失效，看起来像海报全没了；现在两种地址都能对应到站内海报，海报恢复显示，只有真正没镜像的才落到占位图，并且失败时会先用原地址重试一次，尽量吃到设备上的旧缓存。'
+    ]
+  },
+  {
     date: '2026-12-08',
     version: '1.0.2',
     tag: '✨ 体验更新',

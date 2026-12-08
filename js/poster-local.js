@@ -44,7 +44,8 @@ window.POSTER_LOCAL_BASE = '/assets/posters/';
 window.localizePosterUrl = function localizePosterUrl(url) {
   const s = String(url == null ? '' : url).trim();
   if (!s || /^data:/i.test(s) || /^assets\//i.test(s) || s.indexOf('/assets/posters/') === 0) return s;
-  const m = s.match(/^https?:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/([^?#\s]+)$/i);
+  // 线上数据走 /sb 同源反代后，地址已变成 /sb/storage/...，必须一并识别，否则本地镜像全部失效
+  const m = s.match(/^(?:https?:\/\/[a-z0-9]+\.supabase\.co|\/sb)?\/storage\/v1\/object\/public\/([^?#\s]+)$/i);
   if (!m) return s;
   return window.POSTER_LOCAL_BASE + m[1];
 };

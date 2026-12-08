@@ -53,10 +53,24 @@ function __onerMediaFallbackSrc() {
 function __onerIsCloudMediaUrl(url) {
   const s = String(url || '');
   if (!s || s.indexOf('data:') === 0) return false;
+  // 线上已改走 /sb 同源反代，这类地址同样属于云端媒体，失败时要换成占位图而不是浏览器破图标
+  if (s.indexOf('/sb/storage/v1/object/') === 0) return true;
   try {
     if (typeof window.isSupabaseUrl === 'function') return window.isSupabaseUrl(s);
   } catch (e) { /* ignore */ }
   return /supabase\.(co|in)\//i.test(s);
+}
+
+// /sb/storage/... → 原始 Supabase 绝对地址：命中用户设备上早前缓存的同一张图，避免新地址必然回源 402
+function __onerDirectMediaUrl(url) {
+  const s = String(url || '');
+  if (s.indexOf('/sb/storage/v1/object/') !== 0) return '';
+  try {
+    if (typeof OnerSupabaseConfig !== 'undefined' && typeof OnerSupabaseConfig.getDirectUrl === 'function') {
+      return String(OnerSupabaseConfig.getDirectUrl()).replace(/\/+$/, '') + s.slice(3);
+    }
+  } catch (e) { /* ignore */ }
+  return '';
 }
 
 function installCloudMediaFallback() {
@@ -66,6 +80,16 @@ function installCloudMediaFallback() {
     if (img.dataset.mediaFallback === '1') return;
     const raw = img.dataset.mediaRetry || img.getAttribute('src') || img.currentSrc || '';
     if (!__onerIsCloudMediaUrl(raw)) return;
+    // 第一跳：反代地址失败时先退回原始绝对地址（设备缓存可能仍有原图），再失败才上占位图
+    if (!img.dataset.mediaDirectTried) {
+      const direct = __onerDirectMediaUrl(raw);
+      if (direct) {
+        img.dataset.mediaDirectTried = '1';
+        img.dataset.mediaRetry = direct;
+        img.src = direct;
+        return;
+      }
+    }
     img.dataset.mediaFallback = '1';
     img.dataset.mediaRetry = raw;
     img.classList.add('is-media-fallback');
@@ -75,6 +99,7 @@ function installCloudMediaFallback() {
       e.preventDefault();
       e.stopPropagation();
       delete img.dataset.mediaFallback;
+      delete img.dataset.mediaDirectTried;
       img.classList.remove('is-media-fallback');
       const base = img.dataset.mediaRetry || raw;
       img.src = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'cb=' + Date.now();
