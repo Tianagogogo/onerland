@@ -1238,7 +1238,9 @@ window.gotoOnerDailyPage = gotoOnerDailyPage;
 
 function setOnerDailyChannel(key) {
   dailyState.page = 1;
-  dailyState.channel = ONER_DAILY_CHANNELS.some(channel => channel.key === key) ? key : 'all';
+  // 自定义分类的 key 是 custom:<名称>，必须按当前完整分类列表校验，不能只认内置项
+  const validKey = getOnerDailyChannels().some(channel => channel.key === key);
+  dailyState.channel = validKey ? key : 'all';
   dailyState.month = 'all';
   renderOnerDaily();
 }
