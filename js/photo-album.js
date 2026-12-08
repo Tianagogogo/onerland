@@ -245,10 +245,27 @@
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
-      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
+      const timer = setTimeout(() => {
+        URL.revokeObjectURL(url);
+        reject(new Error('图片读取超时'));
+      }, 30000);
+      img.onload = () => { clearTimeout(timer); URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { clearTimeout(timer); URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
       img.src = url;
     });
+  }
+
+  function yieldToMain() {
+    return new Promise(resolve => setTimeout(resolve, 0));
+  }
+
+  function setPhotoImportProgress(done, total, text) {
+    const summary = document.getElementById('photo-album-import-summary');
+    const bar = document.getElementById('photo-album-import-bar');
+    const track = document.getElementById('photo-album-import-progress');
+    if (track) track.hidden = false;
+    if (bar) bar.style.width = `${total ? Math.min(100, Math.round(done / total * 100)) : 0}%`;
+    if (summary) summary.textContent = text || `正在处理 ${done}/${total}…`;
   }
 
   function canvasToBlob(canvas, quality) {
@@ -319,6 +336,7 @@
       </div>
       <p class="photo-album-modal-note">全部在本机处理：读取照片拍摄时间后自动归类到对应演出场次，照片不会上传到任何服务器。</p>
       <p class="photo-album-modal-note">💡 按照片拍摄日期自动匹配演出场次，导入后自动点亮对应城市足迹并在足迹地图「🖼️ 海报气泡」中显示现场缩略图。两天的连开场次（如八周年）可下拉选「第 1 天 / 第 2 天」分别入库。</p>
+      <div id="photo-album-import-progress" class="photo-album-import-progress" hidden><span id="photo-album-import-bar"></span></div>
       <div id="photo-album-import-summary" class="photo-album-summary"></div>
       <div id="photo-album-import-groups" class="photo-album-groups"></div>
       <div class="photo-album-modal-actions">
@@ -412,17 +430,21 @@
     if (rejectedCount > 0 && typeof showToast === 'function') {
       showToast(`已跳过 ${rejectedCount} 个不合规文件（${rejectedReason || '格式或大小超限'}）`);
     }
-    if (typeof showToast === 'function') showToast(`正在本地解析 ${list.length} 张照片的拍摄时间…`);
+    const modal = ensureImportModal();
+    modal.classList.remove('hidden');
     importDraft = [];
-    for (const file of list) {
+    let parseFailed = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const file = list[i];
+      setPhotoImportProgress(i, list.length, `正在解析 ${i + 1}/${list.length}：${String(file.name || '照片').slice(0, 28)}`);
       try {
         const meta = await readExifMeta(file);
         const matched = matchShowByDate(meta.date);
         const thumb = await compressImage(file, THUMB_MAX, 0.72);
         const thumbUrl = thumb ? await blobToDataUrl(thumb) : '';
-        if (!thumbUrl) continue;
+        if (!thumbUrl) throw new Error('缩略图生成失败');
         importDraft.push({
-          id: `ph-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          id: `ph-${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${i}`,
           file,
           date: meta.date,
           lat: meta.lat,
@@ -430,15 +452,22 @@
           showId: matched ? matched.id : '',
           thumbUrl
         });
-      } catch (e) { /* 单张失败不影响其它照片 */ }
+      } catch (e) {
+        parseFailed += 1;
+      }
+      await yieldToMain();
     }
+    const progressTrack = document.getElementById('photo-album-import-progress');
+    if (progressTrack) progressTrack.hidden = true;
     if (!importDraft.length) {
+      closePhotoAlbumImport();
       if (typeof showToast === 'function') showToast('未能读取所选照片，请换一张试试');
       return;
     }
-    const modal = ensureImportModal();
-    modal.classList.remove('hidden');
     renderImportDraft();
+    if (parseFailed > 0 && typeof showToast === 'function') {
+      showToast(`已跳过 ${parseFailed} 张无法解析或超时的照片，其余可继续导入`);
+    }
   }
   window.openPhotoAlbumImport = openPhotoAlbumImport;
 
@@ -521,10 +550,14 @@
     const btn = document.getElementById('photo-album-import-confirm');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在保存…'; }
     let saved = 0;
+    let saveFailed = 0;
+    let quotaExceeded = false;
     const savedRecords = [];
     try {
-      for (const item of importDraft) {
-        if (!item.showId) continue;
+      for (const item of pending) {
+        const done = saved + saveFailed;
+        setPhotoImportProgress(done, pending.length, `正在保存 ${done + 1}/${pending.length}…`);
+        if (btn) btn.textContent = `⏳ 保存中 ${done + 1}/${pending.length}`;
         try {
           const full = await compressImage(item.file, FULL_MAX, 0.75);
           const fullUrl = full ? await blobToDataUrl(full) : item.thumbUrl;
@@ -544,8 +577,17 @@
           await addPhoto(record);
           savedRecords.push(record);
           saved += 1;
-        } catch (e) { /* 单张失败继续 */ }
+        } catch (e) {
+          saveFailed += 1;
+          const message = String(e && e.message || '');
+          if (e && (e.name === 'QuotaExceededError' || /quota|storage/i.test(message))) {
+            quotaExceeded = true;
+            break;
+          }
+        }
+        await yieldToMain();
       }
+      if (!saveFailed) setPhotoImportProgress(pending.length, pending.length, `已处理 ${pending.length} 张`);
       await refreshPhotoTotal();
       // 该日期还没点亮足迹的，入库后立刻写进 AppState.footprints（仅存本机）
       let created = 0;
@@ -557,6 +599,16 @@
         created = autoLightFootprintsForAlbumPhotos(savedRecords, genericOpts);
       } catch (e) { created = 0; }
       await refreshPhotoAlbumMapIndex();
+      if (saveFailed > 0) {
+        setPhotoImportProgress(saved + saveFailed, pending.length, `已保存 ${saved} 张，${saveFailed} 张失败`);
+        if (typeof renderFootprintPage === 'function') renderFootprintPage();
+        if (typeof showToast === 'function') {
+          showToast(quotaExceeded
+            ? `本地存储空间不足：已保存 ${saved} 张，请删除部分旧照片后重试剩余照片`
+            : `已保存 ${saved} 张，${saveFailed} 张因图片读取或存储异常未入库，可重试`);
+        }
+        return;
+      }
       closePhotoAlbumImport();
       if (typeof renderFootprintPage === 'function') renderFootprintPage();
       if (typeof renderFootprintMapAndList === 'function') {
