@@ -22627,7 +22627,7 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  gap: 6px;
   width: 100%;
 }
 
@@ -22640,11 +22640,11 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 
 .daily-header-actions {
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-left: 0;
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 6px;
 }
 
 .daily-header-actions .daily-hero-btn {
@@ -22662,7 +22662,7 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 
 @media (max-width: 639.98px) {
   .daily-subtab-bar {
-    gap: 8px;
+    gap: 6px;
   }
 
   .daily-subtab-bar .daily-subtabs {
