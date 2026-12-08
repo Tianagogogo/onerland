@@ -219,6 +219,7 @@
       message: (err && err.message && !/^HTTP \d+$/.test(err.message)) ? err.message : `获取${resourceName}失败，请稍后重试。`
     };
   }
+  window.isSupabaseUrl = isSupabaseUrl;
   window.classifyHttpError = classifyHttpError;
 
   function ensureStatusDialog() {

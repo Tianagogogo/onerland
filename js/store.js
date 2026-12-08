@@ -38,6 +38,52 @@ function showToast(message, type = 'success', duration = 2400) {
 
 function toastError(message, duration = 3200) { return showToast(message, 'error', duration); }
 
+// ================= 云端图片（海报 / 座位图 / 时间表）加载失败兜底 =================
+// Supabase 出网超限时存储会返回 402，<img> 只会显示裂图；这里统一换成冷银灰占位图，点一下可重试。
+function __onerMediaFallbackSrc() {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'
+    + '<rect width="640" height="360" fill="#eef2f7"/>'
+    + '<rect x="14" y="14" width="612" height="332" rx="18" fill="none" stroke="#d5dee8" stroke-width="2" stroke-dasharray="8 8"/>'
+    + '<text x="320" y="168" font-family="-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif" font-size="22" fill="#7b8a9d" text-anchor="middle">云端额度恢复中 · 图片暂时打不开</text>'
+    + '<text x="320" y="202" font-family="-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,sans-serif" font-size="15" fill="#a3afbd" text-anchor="middle">图片仍在云端，恢复后点一下即可重试</text>'
+    + '</svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+function __onerIsCloudMediaUrl(url) {
+  const s = String(url || '');
+  if (!s || s.indexOf('data:') === 0) return false;
+  try {
+    if (typeof window.isSupabaseUrl === 'function') return window.isSupabaseUrl(s);
+  } catch (e) { /* ignore */ }
+  return /supabase\.(co|in)\//i.test(s);
+}
+
+function installCloudMediaFallback() {
+  document.addEventListener('error', (event) => {
+    const img = event && event.target;
+    if (!img || img.tagName !== 'IMG') return;
+    if (img.dataset.mediaFallback === '1') return;
+    const raw = img.dataset.mediaRetry || img.getAttribute('src') || img.currentSrc || '';
+    if (!__onerIsCloudMediaUrl(raw)) return;
+    img.dataset.mediaFallback = '1';
+    img.dataset.mediaRetry = raw;
+    img.classList.add('is-media-fallback');
+    img.src = __onerMediaFallbackSrc();
+    img.addEventListener('click', (e) => {
+      if (img.dataset.mediaFallback !== '1') return;
+      e.preventDefault();
+      e.stopPropagation();
+      delete img.dataset.mediaFallback;
+      img.classList.remove('is-media-fallback');
+      const base = img.dataset.mediaRetry || raw;
+      img.src = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'cb=' + Date.now();
+      if (typeof showToast === 'function') showToast('正在重试加载图片…', 'info', 1600);
+    });
+  }, true);
+}
+installCloudMediaFallback();
+
 // ================= 🗓️ 音乐节演出时间 + 时间表合并胶囊 =================
 let __showtimeGallerySeq = 0;
 
@@ -158,6 +204,19 @@ async function openShowtimeGallery(galleryId, showId) {
     }
   }
   if (!imgs.length) {
+    const quotaBlocked = typeof window.isSupabaseQuotaBlocked === 'function' && window.isSupabaseQuotaBlocked();
+    if (quotaBlocked) {
+      if (typeof window.showStatusDialog === 'function') {
+        window.showStatusDialog(
+          '云端额度恢复中',
+          '时间表图片存在云端，当前额度受限暂时取不到。已上传的时间表不会丢失，恢复后重新点开即可查看。',
+          { code: 'QUOTA_EXCEEDED' }
+        );
+      } else if (typeof toastInfo === 'function') {
+        toastInfo('云端额度恢复中，时间表暂时取不到（已上传的内容不会丢失）');
+      }
+      return;
+    }
     if (typeof toastInfo === 'function') toastInfo('该场次还没有上传时间表');
     return;
   }

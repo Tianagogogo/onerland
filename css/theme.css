@@ -14347,6 +14347,13 @@ footer.site-footer {
 .fp-record-card.is-collapsed .fp-record-body { display: none; }
 .fp-record-card.is-collapsed [data-fp-card-toggle]:hover .fp-record-caret { color: var(--c-slate-600); }
 
+/* 云端图片（海报 / 座位图 / 时间表）加载失败后的占位图：保持比例、可点击重试 */
+img.is-media-fallback {
+  object-fit: contain !important;
+  background: #eef2f7;
+  cursor: pointer;
+}
+
 /* 足迹档案筛选：时间 / 地点 / 关键词 */
 .fp-filter-bar {
   display: flex;
