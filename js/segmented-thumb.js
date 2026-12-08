@@ -46,6 +46,129 @@
     }
   }
 
+  // —— 拖拽跟随：按住滑块所在标签左右拖，滑块实时跟着手指走，松手吸附到落点标签 ——
+  const DRAG_ATTR = 'data-seg-drag';
+  const DRAG_THRESHOLD = 5;
+  // 拖拽结束后我们自己补发的那次 click 要放行，只有浏览器原生补的 click 需要吃掉
+  const syntheticClick = new WeakSet();
+
+  function hostScrollable(host) {
+    return host.scrollWidth - host.clientWidth > 4;
+  }
+
+  function centerOf(el) {
+    const rect = el.getBoundingClientRect();
+    return rect.left + rect.width / 2;
+  }
+
+  function buttonAt(host, x) {
+    const buttons = Array.from(host.querySelectorAll('button'));
+    let nearest = null;
+    let nearestDist = Infinity;
+    for (const btn of buttons) {
+      const rect = btn.getBoundingClientRect();
+      if (x >= rect.left && x <= rect.right) return btn;
+      const dist = Math.min(Math.abs(x - rect.left), Math.abs(x - rect.right));
+      if (dist < nearestDist) { nearestDist = dist; nearest = btn; }
+    }
+    return nearest;
+  }
+
+  function attachDrag(host, thumb) {
+    if (host.getAttribute(DRAG_ATTR) === '1') return;
+    host.setAttribute(DRAG_ATTR, '1');
+
+    let drag = null;
+
+    host.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (hostScrollable(host)) return;
+      const btn = event.target.closest ? event.target.closest('button') : null;
+      if (!btn || !host.contains(btn)) return;
+      const active = activeButton(host);
+      if (!active) return;
+      drag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        active,
+        top: active.offsetTop,
+        left: active.offsetLeft,
+        width: active.offsetWidth,
+        target: active,
+        moved: false
+      };
+    }, { passive: true });
+
+    host.addEventListener('pointermove', event => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const dx = event.clientX - drag.startX;
+      if (!drag.moved) {
+        if (Math.abs(dx) < DRAG_THRESHOLD) return;
+        drag.moved = true;
+        thumb.style.transition = 'none';
+        host.classList.add('seg-dragging');
+        document.body.classList.add('seg-dragging');
+        try { host.setPointerCapture(event.pointerId); } catch (e) { /* 忽略 */ }
+      }
+      const target = buttonAt(host, event.clientX) || drag.target;
+      drag.target = target;
+      const fromCenter = centerOf(drag.active);
+      const toCenter = centerOf(target);
+      let progress = 1;
+      if (toCenter !== fromCenter) {
+        progress = (event.clientX - fromCenter) / (toCenter - fromCenter);
+        progress = Math.max(0, Math.min(1, progress));
+      }
+      const left = drag.left + (target.offsetLeft - drag.left) * progress;
+      const width = drag.width + (target.offsetWidth - drag.width) * progress;
+      thumb.style.transform = `translate3d(${left}px, ${drag.top}px, 0)`;
+      thumb.style.width = `${width}px`;
+    }, { passive: true });
+
+    function settle(event) {
+      if (!drag || (event && event.pointerId !== drag.pointerId)) return;
+      const done = drag;
+      drag = null;
+      host.classList.remove('seg-dragging');
+      document.body.classList.remove('seg-dragging');
+      thumb.style.transition = '';
+      if (!done.moved) return;
+      suppressNextClick(host);
+      const target = done.target;
+      if (target && target !== done.active && !target.classList.contains('is-active') && !target.classList.contains('nav-pill-active')) {
+        // 先让滑块顺势滑到落点，再触发切换
+        thumb.style.transform = `translate3d(${target.offsetLeft}px, ${target.offsetTop}px, 0)`;
+        thumb.style.width = `${target.offsetWidth}px`;
+        window.setTimeout(() => {
+          syntheticClick.add(host);
+          try { target.click(); } catch (e) { /* 忽略 */ } finally {
+            window.setTimeout(() => syntheticClick.delete(host), 60);
+          }
+        }, 10);
+      } else {
+        place(host, thumb, false);
+      }
+    }
+
+    host.addEventListener('pointerup', settle);
+    host.addEventListener('pointercancel', settle);
+  }
+
+  function suppressNextClick(host) {
+    const swallow = event => {
+      if (syntheticClick.has(host)) {
+        syntheticClick.delete(host);
+        host.removeEventListener('click', swallow, true);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      host.removeEventListener('click', swallow, true);
+    };
+    host.addEventListener('click', swallow, true);
+    window.setTimeout(() => host.removeEventListener('click', swallow, true), 350);
+  }
+
   function initHost(host) {
     if (!host || host.getAttribute(SKIP_ATTR) === '1') return null;
     const buttons = host.querySelectorAll('button');
@@ -53,6 +176,7 @@
     host.setAttribute(SKIP_ATTR, '1');
     const thumb = ensureThumb(host);
     place(host, thumb, true);
+    attachDrag(host, thumb);
     return thumb;
   }
 
