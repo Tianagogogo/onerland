@@ -16702,6 +16702,13 @@ footer.site-footer {
   margin-bottom: 4px;
   letter-spacing: 0.02em;
 }
+.fp-album-day-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.fp-album-assign-select { height: 26px; max-width: 176px; font-size: 10px; }
+@media (max-width: 639.98px) {
+  .fp-album-day-head { flex-wrap: wrap; }
+  .fp-album-day-actions { width: 100%; }
+  .fp-album-assign-select { flex: 1; width: auto; max-width: none; }
+}
 .fp-album-desc {
   font-size: 10px;
   line-height: 1.6;

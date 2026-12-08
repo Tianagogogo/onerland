@@ -3626,6 +3626,9 @@ function renderLoadedTourData() {
       try { window.reconcileInvalidShowDateRecords(); } catch (e) { /* 校准失败不影响渲染 */ }
     }, 0);
   }
+  try {
+    document.dispatchEvent(new CustomEvent('onerland:tour-data-loaded'));
+  } catch (e) { /* 事件广播失败不影响渲染 */ }
 }
 
 let tourLoadSeq = 0;

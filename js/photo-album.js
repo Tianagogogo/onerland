@@ -114,6 +114,91 @@
   window.getFootprintPhotoTotal = () => globalPhotoTotal;
   window.refreshFootprintPhotoTotal = refreshPhotoTotal;
 
+  let albumDateBackfillSyncAt = 0;
+  let albumDateBackfillRunning = false;
+  async function backfillAlbumPhotoDates(options = {}) {
+    const force = Boolean(options.force);
+    const syncAt = Number((typeof AppState !== 'undefined' && AppState.lastTourSyncAt) || 0);
+    if (albumDateBackfillRunning) return 0;
+    if (!force && albumDateBackfillSyncAt === syncAt) return 0;
+    albumDateBackfillSyncAt = syncAt;
+    albumDateBackfillRunning = true;
+    try {
+      const pool = await albumPhotoPool();
+      let changed = 0;
+      for (const photo of pool) {
+        if (!photo || !photo.showId) continue;
+        if (validDateStr(photo.date) && validDateStr(photo.takenAt)) continue;
+        const day = showDateForShowId(photo.showId, photo.date || photo.takenAt);
+        if (!day) continue;
+        photo.date = day;
+        photo.takenAt = day;
+        await addPhoto(photo);
+        changed += 1;
+      }
+      if (changed) {
+        invalidateAlbumReadCache();
+        await refreshPhotoTotal();
+        try {
+          const updated = await albumPhotoPool();
+          const created = autoLightFootprintsForAlbumPhotos(updated);
+          const footprintPage = document.getElementById('view-footprint-page');
+          if (footprintPage && !footprintPage.classList.contains('hidden')) {
+            if (created && typeof renderFootprintPage === 'function') renderFootprintPage();
+            else if (typeof renderFootprintMapAndList === 'function') renderFootprintMapAndList();
+          }
+        } catch (e) { /* 足迹刷新失败不影响日期修复 */ }
+      }
+      return changed;
+    } finally {
+      albumDateBackfillRunning = false;
+    }
+  }
+  window.backfillAlbumPhotoDates = backfillAlbumPhotoDates;
+
+  async function assignOrphanAlbumPhotos(photoIds, showId) {
+    const idSet = new Set((Array.isArray(photoIds) ? photoIds : []).map(String));
+    const selected = String(showId || '');
+    if (!idSet.size || !selected) return 0;
+    const day = showDateForShowId(selected, '');
+    const pool = await albumPhotoPool();
+    let changed = 0;
+    for (const photo of pool) {
+      if (!photo || !idSet.has(String(photo.id))) continue;
+      photo.showId = selected;
+      if (day) {
+        photo.date = day;
+        photo.takenAt = day;
+      }
+      await addPhoto(photo);
+      changed += 1;
+    }
+    if (changed) {
+      invalidateAlbumReadCache();
+      await refreshPhotoTotal();
+      try {
+        const updated = await albumPhotoPool();
+        const created = autoLightFootprintsForAlbumPhotos(updated);
+        if (created && typeof renderFootprintPage === 'function') renderFootprintPage();
+        else if (typeof renderFootprintMapAndList === 'function') renderFootprintMapAndList();
+      } catch (e) { /* 足迹刷新失败不影响照片归属保存 */ }
+    }
+    return changed;
+  }
+  window.assignOrphanAlbumPhotos = assignOrphanAlbumPhotos;
+
+  document.addEventListener('change', event => {
+    const select = event.target && event.target.closest ? event.target.closest('select[data-orphan-assign]') : null;
+    if (!select) return;
+    let ids = [];
+    try { ids = JSON.parse(decodeURIComponent(select.dataset.orphanIds || '[]')); } catch (e) { ids = []; }
+    assignOrphanAlbumPhotos(ids, select.value).then(count => {
+      if (count && typeof showToast === 'function') showToast(`已更新 ${count} 张照片的场次与日期`);
+    }).catch(() => {
+      if (typeof showToast === 'function') showToast('场次保存失败，请重试');
+    });
+  });
+
   // ================= EXIF =================
   function loadExifr() {
     if (window.exifr) return Promise.resolve(window.exifr);
@@ -323,6 +408,16 @@
     return out;
   }
   window.listShowDayOptions = listShowDayOptions;
+
+  function albumShowOptionsHtml(selected = '') {
+    const current = String(selected || '');
+    return `<option value="">选择场次…</option>` + listShowDayOptions().map(o => {
+      const value = escapeTicketHtml(o.id);
+      const label = escapeTicketHtml(o.label);
+      return `<option value="${value}"${o.id === current ? ' selected' : ''}>${label}</option>`;
+    }).join('');
+  }
+  window.albumShowOptionsHtml = albumShowOptionsHtml;
 
   function albumMatchNotice() {
     if (albumToolModeOn()) return '';
@@ -541,7 +636,8 @@
     importDraft.forEach(item => {
       if (!item.showId) {
         item.showId = id;
-        if (picked.day) item.date = picked.day;
+        const fallbackDate = showDateForShowId(id, item.date);
+        if (fallbackDate) item.date = fallbackDate;
         changed += 1;
       }
     });
@@ -555,11 +651,9 @@
     if (!target) return;
     const value = String(showId || '');
     target.showId = value;
-    // 选了「某一天的场次」时，把照片日期一并固定到这一天
-    if (value.includes('@')) {
-      const day = value.split('@')[1];
-      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) target.date = day;
-    }
+    // 选了场次后，即使照片没有 EXIF 日期，也用所选场次日期兜底；多日场次优先取具体日期
+    const fallbackDate = showDateForShowId(value, target.date);
+    if (fallbackDate) target.date = fallbackDate;
     renderImportDraft();
   }
   window.assignPhotoAlbumDraftShow = assignPhotoAlbumDraftShow;
@@ -570,6 +664,29 @@
     if (!raw.includes('@')) return { showId: raw, day: '' };
     const [base, day] = raw.split('@');
     return { showId: base, day: /^\d{4}-\d{2}-\d{2}$/.test(day || '') ? day : '' };
+  }
+
+  function validDateStr(value) {
+    const d = String(value || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+  }
+
+  /** 手动选择场次后，从具体日期、多日选项或单场日期中解析照片应归属的日期 */
+  function showDateForShowId(showId, fallbackDate = '') {
+    const raw = String(showId || '');
+    const picked = splitDayShowId(raw);
+    if (picked.day) return picked.day;
+    const existing = validDateStr(fallbackDate);
+    if (existing) return existing;
+    const dayOptions = listShowDayOptions();
+    const exact = dayOptions.find(o => String(o.id) === raw);
+    if (exact && exact.date) return validDateStr(exact.date);
+    const base = picked.showId;
+    const hit = listShowOptions().find(o => String(o.id) === base || String(o.albumKey) === base);
+    if (!hit) return '';
+    // 多日连开且旧记录没有具体日期时，不能臆造第一天；需用户在分组里选择具体某天
+    if (hit.endDate && hit.endDate !== hit.date) return '';
+    return validDateStr(hit.date);
   }
 
   function closePhotoAlbumImport() {
@@ -610,7 +727,7 @@
           const full = await compressImage(item.file, FULL_MAX, 0.75);
           const fullUrl = full ? await blobToDataUrl(full) : item.thumbUrl;
           const picked = splitDayShowId(item.showId);
-          const day = picked.day || String(item.date || '').slice(0, 10);
+          const day = validDateStr(item.date) || showDateForShowId(item.showId, item.date);
           const record = {
             id: item.id,
             showId: picked.showId,
@@ -1154,5 +1271,8 @@
       const created = autoLightFootprintsForAlbumPhotos(list);
       if (created && typeof renderFootprintPage === 'function') renderFootprintPage();
     }).catch(() => {});
+  });
+  document.addEventListener('onerland:tour-data-loaded', () => {
+    backfillAlbumPhotoDates().catch(() => {});
   });
 })();

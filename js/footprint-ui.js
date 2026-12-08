@@ -881,19 +881,27 @@ async function renderOrphanAlbumSlot(matchedIds, token) {
       <span>📷 未归类照片（${leftover.length} 张 · 仅存本机）</span>
       <button type="button" class="fp-album-more" data-orphan-all="1">看大图 ›</button>
     </div>
-    <div class="fp-album-desc">这些照片还在本机，但没匹配到任何足迹卡片。点开可查看或删除；想归到某一场，去「📷 批量导入演出相册」重新指定场次即可。</div>
-    ${days.map(d => `<div class="fp-album-day">
+    <div class="fp-album-desc">这些照片还在本机，但没匹配到任何足迹卡片。可在下方直接指定场次并补日期，也可以点开查看或删除；重新导入不会覆盖已保存的原图。</div>
+    ${days.map(d => {
+      const items = byDay.get(d);
+      const idsAttr = encodeURIComponent(JSON.stringify(items.map(p => p.id)));
+      const options = typeof window.albumShowOptionsHtml === 'function' ? window.albumShowOptionsHtml() : '';
+      return `<div class="fp-album-day">
       <div class="fp-album-day-head">
-        <span>${escapeTicketHtml(d)} · ${byDay.get(d).length} 张</span>
-        <button type="button" class="fp-album-more" data-orphan-day="${escapeTicketHtml(d)}">看大图 ›</button>
+        <span>${escapeTicketHtml(d)} · ${items.length} 张</span>
+        <span class="fp-album-day-actions">
+          <select class="photo-album-batch-select fp-album-assign-select" data-orphan-assign="1" data-orphan-ids="${idsAttr}" aria-label="为这组照片指定场次">${options}</select>
+          <button type="button" class="fp-album-more" data-orphan-day="${escapeTicketHtml(d)}">看大图 ›</button>
+        </span>
       </div>
       <div class="fp-album-thumbs fp-album-grid">
-        ${byDay.get(d).map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" data-orphan-day-btn="${escapeTicketHtml(d)}">
+        ${items.map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" data-orphan-day-btn="${escapeTicketHtml(d)}">
           <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="未归类照片" loading="lazy" />
           <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" data-orphan-del="${escapeTicketHtml(p.id)}">✕</span>
         </button>`).join('')}
       </div>
-    </div>`).join('')}`;
+    </div>`;
+    }).join('')}`;
   const openDay = day => {
     const items = day ? leftover.filter(p => (String(p.date || p.takenAt || '').slice(0, 10) || '未标日期') === day) : leftover;
     if (typeof window.openShowMemoryWall === 'function') {
