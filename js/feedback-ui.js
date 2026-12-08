@@ -52,10 +52,10 @@ const RELEASE_NOTES = [
     version: '1.0.1',
     tag: '🔐 账号与安全',
     items: [
-      '支持邮箱注册、登录、邮件确认与密码重置；登录后可绑定昵称。',
-      '搭子帖的修改与删除改为账号归属校验，只有发布者本人可操作',
-      '搭子联系方式仅在对方同意后才会展示',
-      '历史搭子帖支持 7 天内认领，认领后恢复管理权限'
+      '账号登录：支持邮箱注册、登录、邮件确认与密码重置；登录后可绑定昵称。',
+      '搭子权限：修改与删除改为账号归属校验，只有发布者本人可操作。',
+      '联系方式：仅在对方同意后才会展示。',
+      '历史认领：历史搭子帖支持 7 天内认领，认领后恢复管理权限。'
     ]
   }
 ];
@@ -72,20 +72,29 @@ function releaseDateParts(date) {
   return { md: `${m[2]}-${m[3]}`, y: m[1] };
 }
 
+function releaseItemHtml(item) {
+  const raw = String(item || '');
+  const colonAt = raw.indexOf('：');
+  if (colonAt <= 0) return releaseEscape(raw);
+  const title = releaseEscape(raw.slice(0, colonAt));
+  const body = releaseEscape(raw.slice(colonAt + 1));
+  return `<strong class="font-semibold text-slate-900">${title}：</strong><span class="text-slate-600">${body}</span>`;
+}
+
 function releaseNotesHtml() {
   return RELEASE_NOTES.map((rel, idx) => {
     const d = releaseDateParts(rel.date);
     return `
-    <div class="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5">
-      <div class="flex items-center gap-2 flex-wrap">
+    <div class="release-note-card rounded-xl border border-slate-200 bg-white p-3">
+      <div class="flex items-center gap-2 flex-wrap pb-2 mb-2 border-b border-slate-100">
         <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">${d.md}</span>
         <span class="text-[10px] text-slate-400">${d.y}</span>
-        ${rel.tag ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px]">${releaseEscape(rel.tag)}</span>` : ''}
+        ${rel.tag ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold">${releaseEscape(rel.tag)}</span>` : ''}
         ${idx === 0 ? '<span class="text-[10px] text-rose-500 font-semibold">最新</span>' : ''}
         ${rel.version ? `<span class="text-[10px] text-slate-300">v${releaseEscape(rel.version)}</span>` : ''}
       </div>
-      <ul class="space-y-1 text-[11px] leading-relaxed text-slate-600">
-        ${(rel.items || []).map(t => `<li class="flex gap-1"><span class="text-slate-300">·</span><span>${releaseEscape(t)}</span></li>`).join('')}
+      <ul class="space-y-1.5 text-[11px] leading-relaxed">
+        ${(rel.items || []).map(t => `<li class="flex gap-1.5"><span class="text-slate-300 leading-5">·</span><span>${releaseItemHtml(t)}</span></li>`).join('')}
       </ul>
     </div>
   `;
