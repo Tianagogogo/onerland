@@ -22231,3 +22231,39 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   font-size: var(--fs-lg);
   line-height: 1.7;
 }
+
+/* 🫧 全局交互层级：触控高亮、键盘焦点、标准弹层弹簧入场 */
+:where(button, a[href], [role="button"], summary) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+:where(button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.55);
+  outline-offset: 2px;
+}
+
+[id$="-modal"].fixed:not(.hidden) > div {
+  animation: modalSpringIn 0.34s cubic-bezier(0.34, 1.45, 0.5, 1) both;
+}
+
+@keyframes modalSpringIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [id$="-modal"].fixed:not(.hidden) > div {
+    animation: none;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}
