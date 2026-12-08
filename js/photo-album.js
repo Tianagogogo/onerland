@@ -1484,6 +1484,8 @@
     const bar = albumSelEnsureBar();
     bar.classList.remove('hidden');
     albumSelSync();
+    // 通知相册墙铺开折叠的照片，保证「全选」不漏
+    document.dispatchEvent(new CustomEvent('onerland:album-select-mode', { detail: { active: true } }));
   }
   window.enterAlbumSelect = enterAlbumSelect;
 
@@ -1494,6 +1496,7 @@
     const bar = document.getElementById('fp-album-selbar');
     if (bar) bar.classList.add('hidden');
     albumSelSync();
+    document.dispatchEvent(new CustomEvent('onerland:album-select-mode', { detail: { active: false } }));
   }
   window.exitAlbumSelect = exitAlbumSelect;
 

@@ -777,6 +777,15 @@ window.setFootprintMapPinMode = setFootprintMapPinMode;
 
 // 档案卡片下方的「📷 现场相册墙」：按 showKey + YYYY-MM-DD 强匹配 IndexedDB 照片
 let fpAlbumWallToken = 0;
+// 相册墙折叠：默认只露第一屏，其余收进「+N」展开块，避免单场照片多时铺满整屏
+const FP_ALBUM_COLLAPSE_LIMIT = 8;
+const fpAlbumExpanded = new Set();
+function fpAlbumFoldKey(base, day) {
+  return encodeURIComponent(`${String(base || '')}||${String(day || '')}`);
+}
+function fpAlbumSelectMode() {
+  return document.body.classList.contains('album-selecting');
+}
 async function hydrateFootprintAlbumWallsByDate(list) {
   const walls = Array.from(document.querySelectorAll('.fp-album-wall[data-album-date]'));
   const token0 = ++fpAlbumWallToken;
@@ -830,16 +839,29 @@ async function hydrateFootprintAlbumWallsByDate(list) {
     const daySections = days.map(d => {
       const items = dayMap.get(d);
       const title = multiDay ? `${d.slice(5)} · ${items.length} 张` : `共 ${items.length} 张`;
+      // 多选态强制全展开，避免「全选」漏掉折叠的照片
+      const foldKey = fpAlbumFoldKey(showKey || `${date}|${label}`, d);
+      const expanded = fpAlbumSelectMode() || fpAlbumExpanded.has(foldKey);
+      const shownItems = expanded ? items : items.slice(0, FP_ALBUM_COLLAPSE_LIMIT);
+      const restCount = items.length - shownItems.length;
+      const foldTile = restCount > 0
+        ? `<button type="button" class="fp-album-thumb fp-album-fold" data-album-fold-open="${foldKey}" title="展开剩余 ${restCount} 张照片"><span>+${restCount}</span></button>`
+        : '';
+      const foldClose = (expanded && !fpAlbumSelectMode() && items.length > FP_ALBUM_COLLAPSE_LIMIT)
+        ? `<button type="button" class="fp-album-more" data-album-fold-close="${foldKey}">收起</button>`
+        : '';
       return `<div class="fp-album-day">
         <div class="fp-album-day-head">
           <span>${escapeTicketHtml(title)}</span>
+          ${foldClose}
           <button type="button" class="fp-album-more" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(d)}')">看大图 ›</button>
         </div>
         <div class="fp-album-thumbs fp-album-grid">
-          ${items.map(p => `<button type="button" class="fp-album-thumb" data-album-photo-id="${escapeTicketHtml(p.id)}" title="点击查看大图" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(d)}')">
+          ${shownItems.map(p => `<button type="button" class="fp-album-thumb" data-album-photo-id="${escapeTicketHtml(p.id)}" title="点击查看大图" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(d)}')">
             <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="演出现场照片" loading="lazy" />
             <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" onclick="event.stopPropagation(); deleteFootprintPhoto('${escapeTicketHtml(p.id)}')">✕</span>
           </button>`).join('')}
+          ${foldTile}
         </div>
       </div>`;
     }).join('');
@@ -854,6 +876,31 @@ async function hydrateFootprintAlbumWallsByDate(list) {
   }
   renderOrphanAlbumSlot(matchedPhotoIds, token);
 }
+
+// 相册墙折叠/展开：重渲染当前足迹档案的相册墙
+function fpAlbumRehydrate() {
+  const list = (typeof window.getUnifiedFootprintList === 'function')
+    ? window.getUnifiedFootprintList()
+    : (Array.isArray(AppState.footprints) ? AppState.footprints : []);
+  return hydrateFootprintAlbumWallsByDate(list);
+}
+document.addEventListener('click', event => {
+  const btn = event.target && event.target.closest
+    ? event.target.closest('[data-album-fold-open],[data-album-fold-close]')
+    : null;
+  if (!btn) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const key = btn.dataset.albumFoldOpen || btn.dataset.albumFoldClose;
+  if (!key) return;
+  if (btn.dataset.albumFoldOpen) fpAlbumExpanded.add(key);
+  else fpAlbumExpanded.delete(key);
+  fpAlbumRehydrate().catch(() => {});
+});
+// 多选模式下强制铺开全部照片（photo-album.js 广播）
+document.addEventListener('onerland:album-select-mode', () => {
+  fpAlbumRehydrate().catch(() => {});
+});
 
 // 没被任何足迹卡片认领的本机照片：统一收在「未归类照片」卡里，避免上传后无处可看
 async function renderOrphanAlbumSlot(matchedIds, token) {
@@ -889,19 +936,31 @@ async function renderOrphanAlbumSlot(matchedIds, token) {
     ${days.map(d => {
       const items = byDay.get(d);
       const idsAttr = encodeURIComponent(JSON.stringify(items.map(p => p.id)));
+      const foldKey = fpAlbumFoldKey('orphan', d);
+      const expanded = fpAlbumSelectMode() || fpAlbumExpanded.has(foldKey);
+      const shownItems = expanded ? items : items.slice(0, FP_ALBUM_COLLAPSE_LIMIT);
+      const restCount = items.length - shownItems.length;
+      const foldTile = restCount > 0
+        ? `<button type="button" class="fp-album-thumb fp-album-fold" data-album-fold-open="${foldKey}" title="展开剩余 ${restCount} 张照片"><span>+${restCount}</span></button>`
+        : '';
+      const foldClose = (expanded && !fpAlbumSelectMode() && items.length > FP_ALBUM_COLLAPSE_LIMIT)
+        ? `<button type="button" class="fp-album-more" data-album-fold-close="${foldKey}">收起</button>`
+        : '';
       return `<div class="fp-album-day">
       <div class="fp-album-day-head">
         <span>${escapeTicketHtml(d)} · ${items.length} 张</span>
         <span class="fp-album-day-actions">
+          ${foldClose}
           <button type="button" class="photo-album-pick-btn fp-album-assign-btn" data-album-picker="orphan" data-orphan-ids="${idsAttr}">指定场次</button>
           <button type="button" class="fp-album-more" data-orphan-day="${escapeTicketHtml(d)}">看大图 ›</button>
         </span>
       </div>
       <div class="fp-album-thumbs fp-album-grid">
-        ${items.map(p => `<button type="button" class="fp-album-thumb" data-album-photo-id="${escapeTicketHtml(p.id)}" title="点击查看大图" data-orphan-day-btn="${escapeTicketHtml(d)}">
+        ${shownItems.map(p => `<button type="button" class="fp-album-thumb" data-album-photo-id="${escapeTicketHtml(p.id)}" title="点击查看大图" data-orphan-day-btn="${escapeTicketHtml(d)}">
           <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="未归类照片" loading="lazy" />
           <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" data-orphan-del="${escapeTicketHtml(p.id)}">✕</span>
         </button>`).join('')}
+        ${foldTile}
       </div>
     </div>`;
     }).join('')}`;
