@@ -21633,8 +21633,36 @@ body {
 /* ===== 物料封面墙：折叠标签栏 / 封面文案 ===== */
 .ma-tagbar { display: flex; align-items: center; gap: 6px; margin: 6px 0 8px; overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
 .ma-tagbar::-webkit-scrollbar { display: none; }
-.ma-tagbar.is-expanded { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; max-height: 168px; padding-right: 2px; }
-.ma-tagbar.is-expanded .ma-tag-more { position: sticky; bottom: 0; z-index: 2; background: linear-gradient(150deg, var(--c-slate-50), var(--c-mist)); box-shadow: 0 -6px 12px rgba(148, 163, 184, 0.18); }
+.ma-tagbar.is-expanded {
+  flex-wrap: wrap;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: 224px;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: var(--r-xl);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.82), rgba(241, 245, 249, 0.66));
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
+}
+.ma-tagbar.is-expanded::-webkit-scrollbar { width: 4px; }
+.ma-tagbar.is-expanded::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.28); border-radius: var(--r-pill); }
+.ma-tagbar.is-expanded .ma-tag { background: rgba(255, 255, 255, 0.72); }
+.ma-tagbar.is-expanded .ma-tag-more {
+  flex: 1 1 100%;
+  position: static;
+  margin-bottom: 2px;
+  padding: 7px var(--r-md);
+  border-style: solid;
+  border-color: rgba(148, 163, 184, 0.32);
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: none;
+}
+.ma-tagbar.is-expanded .ma-tag-more:hover { background: rgba(255, 255, 255, 0.9); }
 .ma-tagbar .ma-tag { flex: 0 0 auto; }
 .ma-tag-more { border-style: dashed; color: var(--c-slate-500); }
 .ma-cover-foot { padding: 18px 7px 6px; gap: 3px; }
