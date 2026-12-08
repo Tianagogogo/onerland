@@ -22626,19 +22626,21 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 .daily-subtab-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 10px;
   width: 100%;
 }
 
 .daily-subtab-bar .daily-subtabs {
-  flex: 1 1 auto;
-  width: auto;
+  flex: 0 1 auto;
+  width: max-content;
+  max-width: 100%;
   min-width: 0;
 }
 
 .daily-header-actions {
   flex: 0 0 auto;
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
@@ -22696,6 +22698,27 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 
   .daily-header-btn-text--short {
     display: inline;
+  }
+}
+
+@media (max-width: 360px) {
+  .daily-subtab-bar { gap: 6px; }
+  .daily-subtab-bar .daily-subtabs {
+    gap: 3px;
+    padding: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .daily-subtab-bar .daily-subtabs::-webkit-scrollbar { display: none; }
+  .daily-subtab-bar .daily-subtab {
+    height: 32px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .daily-header-actions .daily-hero-btn {
+    height: 32px;
+    padding: 0 11px;
+    font-size: 12px;
   }
 }
 
