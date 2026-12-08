@@ -1051,7 +1051,7 @@ function renderOnerDaily() {
     dailyHeaderActions.classList.remove('hidden');
     dailyHeaderActions.innerHTML = `
       ${isAdmin ? `<button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-admin-only" onclick="loadOnerDaily(true)" title="刷新合集">🔄 <span class="daily-header-btn-text">刷新合集</span></button>` : ''}
-      <button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-submit-entry" onclick="openMediaSubmissionModal()" title="投稿物料">➕ <span class="daily-header-btn-text daily-header-btn-text--full">投稿物料</span><span class="daily-header-btn-text daily-header-btn-text--short">投稿</span></button>
+      <button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-submit-entry" onclick="openMediaSubmissionModal()" title="投稿物料"><span class="daily-submit-plus" aria-hidden="true">+</span><span class="daily-header-btn-text daily-header-btn-text--full">投稿物料</span><span class="daily-header-btn-text daily-header-btn-text--short">投稿</span></button>
     `;
   }
   const rowIdSet = new Set(dailyState.rows.map(r => String(r.id)));
