@@ -22051,3 +22051,11 @@ body.tool-mode .home-quick-nav { display: none; }
 .seg-slide-host.seg-dragging .seg-thumb { transition: none !important; }
 .seg-slide-host.seg-dragging > button { cursor: grabbing; }
 body.seg-dragging { user-select: none; -webkit-user-select: none; }
+
+/* 演出页 近期/往期：滑块沿用同一套动效，底色对齐该分组原本的白渐变质感 */
+.shows-seg-group.seg-slide-host .seg-thumb {
+  background: linear-gradient(180deg, #ffffff, #f1f5f9);
+  box-shadow: 0 1px 3px rgba(148, 163, 184, 0.24), inset 0 1px 0 #ffffff;
+}
+.shows-seg-group.seg-slide-host > button.is-active { color: #1F2A44 !important; }
+.shows-seg-group.seg-slide-host > button { cursor: pointer; }

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  const HOST_SELECTORS = ['.nav-segment', '.daily-subtabs'];
+  const HOST_SELECTORS = ['.nav-segment', '.daily-subtabs', '.shows-seg-group'];
   const ACTIVE_SELECTOR = '.nav-pill-active, .is-active';
   const THUMB_CLASS = 'seg-thumb';
   const SKIP_ATTR = 'data-seg-thumb';
