@@ -187,16 +187,37 @@
   }
   window.assignOrphanAlbumPhotos = assignOrphanAlbumPhotos;
 
-  document.addEventListener('change', event => {
-    const select = event.target && event.target.closest ? event.target.closest('select[data-orphan-assign]') : null;
-    if (!select) return;
-    let ids = [];
-    try { ids = JSON.parse(decodeURIComponent(select.dataset.orphanIds || '[]')); } catch (e) { ids = []; }
-    assignOrphanAlbumPhotos(ids, select.value).then(count => {
-      if (count && typeof showToast === 'function') showToast(`已更新 ${count} 张照片的场次与日期`);
-    }).catch(() => {
-      if (typeof showToast === 'function') showToast('场次保存失败，请重试');
-    });
+  document.addEventListener('click', event => {
+    const trigger = event.target && event.target.closest ? event.target.closest('[data-album-picker]') : null;
+    if (!trigger) return;
+    const type = trigger.dataset.albumPicker;
+    if (type === 'batch') {
+      openAlbumShowPicker({
+        title: '批量指定这一组场次',
+        onPick: id => assignAllUnmatchedPhotoAlbums(id)
+      });
+      return;
+    }
+    if (type === 'photo') {
+      const photoId = trigger.dataset.photoId;
+      openAlbumShowPicker({
+        title: '为这张照片指定场次',
+        onPick: id => assignPhotoAlbumDraftShow(photoId, id)
+      });
+      return;
+    }
+    if (type === 'orphan') {
+      let ids = [];
+      try { ids = JSON.parse(decodeURIComponent(trigger.dataset.orphanIds || '[]')); } catch (e) { ids = []; }
+      openAlbumShowPicker({
+        title: '为这组未归类照片指定场次',
+        onPick: id => assignOrphanAlbumPhotos(ids, id).then(count => {
+          if (count && typeof showToast === 'function') showToast(`已更新 ${count} 张照片的场次与日期`);
+        }).catch(() => {
+          if (typeof showToast === 'function') showToast('场次保存失败，请重试');
+        })
+      });
+    }
   });
 
   // ================= EXIF =================
@@ -419,6 +440,161 @@
   }
   window.albumShowOptionsHtml = albumShowOptionsHtml;
 
+  // 长场次列表改为：年份快捷筛选 → 演出卡片 → 多日连开日期展开；搜索可跨年份直接定位
+  let albumPickerState = null;
+  function albumPickerShows() {
+    const map = new Map();
+    listShowDayOptions().forEach(o => {
+      const base = o.baseId || splitDayShowId(o.id).showId;
+      if (!map.has(base)) {
+        map.set(base, {
+          base,
+          title: o.title || o.label || base,
+          venue: o.venue || '',
+          date: o.date || '',
+          endDate: o.endDate || o.date || '',
+          days: []
+        });
+      }
+      const group = map.get(base);
+      group.days.push(o);
+      if (o.date && (!group.date || o.date < group.date)) group.date = o.date;
+      if (o.endDate && o.endDate > group.endDate) group.endDate = o.endDate;
+    });
+    return Array.from(map.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  }
+
+  function ensureAlbumShowPicker() {
+    let modal = document.getElementById('album-show-picker');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'album-show-picker';
+    modal.className = 'album-picker-modal hidden';
+    modal.innerHTML = `<div class="album-picker-panel" role="dialog" aria-modal="true" aria-label="选择演出场次">
+      <div class="album-picker-head">
+        <h3 id="album-picker-title">选择场次</h3>
+        <button type="button" class="album-picker-close" data-picker-close aria-label="关闭">✕</button>
+      </div>
+      <div class="album-picker-search">
+        <input id="album-picker-search" type="search" placeholder="搜索日期、城市或演出名" enterkeyhint="search" />
+      </div>
+      <div id="album-picker-years" class="album-picker-years"></div>
+      <div id="album-picker-list" class="album-picker-list"></div>
+    </div>`;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', event => {
+      if (event.target === modal || event.target.closest('[data-picker-close]')) {
+        closeAlbumShowPicker();
+        return;
+      }
+      const pick = event.target.closest('[data-pick-id]');
+      if (pick) {
+        const id = pick.dataset.pickId;
+        const callback = albumPickerState && albumPickerState.onPick;
+        closeAlbumShowPicker();
+        if (typeof callback === 'function') callback(id);
+        return;
+      }
+      const toggle = event.target.closest('[data-toggle-days]');
+      if (toggle && albumPickerState) {
+        const base = toggle.dataset.toggleDays;
+        if (albumPickerState.expandedBases.has(base)) albumPickerState.expandedBases.delete(base);
+        else albumPickerState.expandedBases.add(base);
+        renderAlbumShowPicker();
+        return;
+      }
+      const yearBtn = event.target.closest('[data-picker-year]');
+      if (yearBtn && albumPickerState) {
+        albumPickerState.year = yearBtn.dataset.pickerYear;
+        renderAlbumShowPicker();
+      }
+    });
+    document.getElementById('album-picker-search').addEventListener('input', event => {
+      if (!albumPickerState) return;
+      albumPickerState.query = event.target.value.trim();
+      renderAlbumShowPicker();
+    });
+    return modal;
+  }
+
+  function renderAlbumShowPicker() {
+    const list = document.getElementById('album-picker-list');
+    const yearBar = document.getElementById('album-picker-years');
+    if (!list || !yearBar || !albumPickerState) return;
+    const all = albumPickerShows();
+    const query = albumPickerState.query.toLowerCase();
+    const years = Array.from(new Set(all.map(g => String(g.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
+    const currentYear = String(new Date().getFullYear());
+    if (albumPickerState.year === 'auto') {
+      albumPickerState.year = years.includes(currentYear) ? currentYear : 'all';
+    }
+    const filtered = all.filter(group => {
+      if (albumPickerState.year !== 'all' && String(group.date || '').slice(0, 4) !== albumPickerState.year) return false;
+      if (!query) return true;
+      const haystack = [group.title, group.venue, group.date, group.endDate, group.days.map(d => d.label).join(' ')]
+        .join(' ').toLowerCase();
+      return haystack.includes(query);
+    });
+    yearBar.innerHTML = ['all', ...years].map(year => {
+      const label = year === 'all' ? '全部' : `${year} 年`;
+      const active = albumPickerState.year === year;
+      return `<button type="button" class="album-picker-year${active ? ' is-active' : ''}" data-picker-year="${escapePhotoHtml(year)}">${label}</button>`;
+    }).join('');
+    if (!filtered.length) {
+      list.innerHTML = `<div class="album-picker-empty">没有找到匹配场次，可换个关键词，或先在足迹页手动添加场次。</div>`;
+      return;
+    }
+    list.innerHTML = filtered.map(group => {
+      const dateText = group.date && group.endDate && group.endDate !== group.date
+        ? `${group.date} ~ ${group.endDate}`
+        : (group.date || '日期未设置');
+      const expanded = Boolean(query) || albumPickerState.expandedBases.has(group.base);
+      const selectedDay = group.days.find(day => day.id === albumPickerState.selected);
+      const dayButtons = group.days.map(day => {
+        const active = day.id === albumPickerState.selected;
+        return `<button type="button" class="album-picker-day${active ? ' is-active' : ''}" data-pick-id="${escapePhotoHtml(day.id)}">
+          <span>${escapePhotoHtml(day.label)}</span>${active ? '<b>✓</b>' : ''}
+        </button>`;
+      }).join('');
+      return `<div class="album-picker-card${selectedDay ? ' is-selected' : ''}">
+        <div class="album-picker-info">
+          <div class="album-picker-title">${escapePhotoHtml(group.title)}</div>
+          <div class="album-picker-meta">${escapePhotoHtml(dateText)}${group.venue ? ` · ${escapePhotoHtml(group.venue)}` : ''}</div>
+        </div>
+        ${group.days.length === 1
+          ? `<button type="button" class="album-picker-select" data-pick-id="${escapePhotoHtml(group.days[0].id)}">${selectedDay ? '已选' : '选择'}</button>`
+          : `<button type="button" class="album-picker-select" data-toggle-days="${escapePhotoHtml(group.base)}">${expanded ? '收起日期' : `选日期 · ${group.days.length} 天`}</button>`}
+        ${group.days.length > 1 && expanded ? `<div class="album-picker-days">${dayButtons}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  function openAlbumShowPicker(options = {}) {
+    const modal = ensureAlbumShowPicker();
+    albumPickerState = {
+      title: options.title || '选择场次',
+      selected: String(options.selected || ''),
+      query: '',
+      year: 'auto',
+      expandedBases: new Set(),
+      onPick: typeof options.onPick === 'function' ? options.onPick : null
+    };
+    const title = document.getElementById('album-picker-title');
+    if (title) title.textContent = albumPickerState.title;
+    const search = document.getElementById('album-picker-search');
+    if (search) search.value = '';
+    modal.classList.remove('hidden');
+    renderAlbumShowPicker();
+    setTimeout(() => { try { search && search.focus(); } catch (e) {} }, 80);
+  }
+  function closeAlbumShowPicker() {
+    const modal = document.getElementById('album-show-picker');
+    if (modal) modal.classList.add('hidden');
+    albumPickerState = null;
+  }
+  window.openAlbumShowPicker = openAlbumShowPicker;
+  window.closeAlbumShowPicker = closeAlbumShowPicker;
+
   function albumMatchNotice() {
     if (albumToolModeOn()) return '';
     const quotaBlocked = typeof window.isSupabaseQuotaBlocked === 'function' && window.isSupabaseQuotaBlocked();
@@ -489,9 +665,6 @@
         || options.find(o => String(o.id) === base || String(o.albumKey) === base);
       return hit ? hit.label : (base || v);
     };
-    const optionHtml = (selected) => `<option value="">选择演出场次</option>` + dayOptions.map(o =>
-      `<option value="${escapePhotoHtml(o.id)}" ${String(selected) === String(o.id) ? 'selected' : ''}>${escapePhotoHtml(o.label)}</option>`
-    ).join('');
     const groups = new Map();
     importDraft.forEach(item => {
       const key = item.showId ? String(item.showId) : '__unmatched__';
@@ -506,12 +679,12 @@
         <div class="photo-album-group-head">
           <span class="photo-album-group-title">${escapePhotoHtml(label)}</span>
           <span class="photo-album-group-count">${items.length} 张</span>
-          ${key === '__unmatched__' ? `<select class="photo-album-batch-select" title="把这一组照片一次性指定到场次" onchange="assignAllUnmatchedPhotoAlbums(this.value)">${optionHtml('')}<option value="" disabled selected>批量指定这一组场次…</option></select>` : ''}
+          ${key === '__unmatched__' ? `<button type="button" class="photo-album-pick-btn" title="把这一组照片一次性指定到场次" data-album-picker="batch">选择场次</button>` : ''}
         </div>
         <div class="photo-album-thumbs">
           ${items.map(item => `<div class="photo-album-thumb" title="${escapePhotoHtml(item.date || '无拍摄时间')}">
             <img src="${item.thumbUrl}" alt="待导入照片" loading="lazy" />
-            ${key === '__unmatched__' ? `<select class="photo-album-thumb-select" onchange="assignPhotoAlbumDraftShow('${item.id}', this.value)">${optionHtml(item.showId)}</select>` : `<span class="photo-album-thumb-date">${escapePhotoHtml(item.date || '')}</span>`}
+            ${key === '__unmatched__' ? `<button type="button" class="photo-album-thumb-pick" data-album-picker="photo" data-photo-id="${escapePhotoHtml(item.id)}">指定场次</button>` : `<span class="photo-album-thumb-date">${escapePhotoHtml(item.date || '')}</span>`}
           </div>`).join('')}
         </div>
       </div>`;

@@ -885,12 +885,11 @@ async function renderOrphanAlbumSlot(matchedIds, token) {
     ${days.map(d => {
       const items = byDay.get(d);
       const idsAttr = encodeURIComponent(JSON.stringify(items.map(p => p.id)));
-      const options = typeof window.albumShowOptionsHtml === 'function' ? window.albumShowOptionsHtml() : '';
       return `<div class="fp-album-day">
       <div class="fp-album-day-head">
         <span>${escapeTicketHtml(d)} · ${items.length} 张</span>
         <span class="fp-album-day-actions">
-          <select class="photo-album-batch-select fp-album-assign-select" data-orphan-assign="1" data-orphan-ids="${idsAttr}" aria-label="为这组照片指定场次">${options}</select>
+          <button type="button" class="photo-album-pick-btn fp-album-assign-btn" data-album-picker="orphan" data-orphan-ids="${idsAttr}">指定场次</button>
           <button type="button" class="fp-album-more" data-orphan-day="${escapeTicketHtml(d)}">看大图 ›</button>
         </span>
       </div>
