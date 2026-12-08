@@ -36,7 +36,9 @@
     el.dataset.rvTracked = '1';
     if (el.parentElement && el.parentElement.closest && el.parentElement.closest(TARGET_SELECTOR)) return;
     const rect = el.getBoundingClientRect();
-    if (rect.width > 0 && rect.top < (window.innerHeight || 800) * 0.92) return;
+    // 隐藏标签页里的元素（宽高为 0）不做待入场处理，避免切过去时先透明一片
+    if (!rect.width || !rect.height) return;
+    if (rect.top < (window.innerHeight || 800) * 0.92) return;
     el.classList.add(PENDING);
     if (observer) observer.observe(el);
   }

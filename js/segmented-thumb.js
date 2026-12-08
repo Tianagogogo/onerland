@@ -48,7 +48,7 @@
 
   // —— 拖拽跟随：按住滑块所在标签左右拖，滑块实时跟着手指走，松手吸附到落点标签 ——
   const DRAG_ATTR = 'data-seg-drag';
-  const DRAG_THRESHOLD = 5;
+  const DRAG_THRESHOLD = 8;
   // 拖拽结束后我们自己补发的那次 click 要放行，只有浏览器原生补的 click 需要吃掉
   const syntheticClick = new WeakSet();
 
@@ -87,9 +87,11 @@
       if (!btn || !host.contains(btn)) return;
       const active = activeButton(host);
       if (!active) return;
+      cancelPendingSwitch(host);
       drag = {
         pointerId: event.pointerId,
         startX: event.clientX,
+        startY: event.clientY,
         active,
         top: active.offsetTop,
         left: active.offsetLeft,
@@ -103,7 +105,9 @@
       if (!drag || event.pointerId !== drag.pointerId) return;
       const dx = event.clientX - drag.startX;
       if (!drag.moved) {
-        if (Math.abs(dx) < DRAG_THRESHOLD) return;
+        const dy = event.clientY - drag.startY;
+        // 只有明确的横向位移才进入拖拽，避免点按时手指抖一下就吃掉这次点击
+        if (Math.abs(dx) < DRAG_THRESHOLD || Math.abs(dx) <= Math.abs(dy)) return;
         drag.moved = true;
         thumb.style.transition = 'none';
         host.classList.add('seg-dragging');
@@ -133,18 +137,12 @@
       document.body.classList.remove('seg-dragging');
       thumb.style.transition = '';
       if (!done.moved) return;
-      suppressNextClick(host);
       const target = done.target;
       if (target && target !== done.active && !target.classList.contains('is-active') && !target.classList.contains('nav-pill-active')) {
         // 先让滑块顺势滑到落点，再触发切换
         thumb.style.transform = `translate3d(${target.offsetLeft}px, ${target.offsetTop}px, 0)`;
         thumb.style.width = `${target.offsetWidth}px`;
-        window.setTimeout(() => {
-          syntheticClick.add(host);
-          try { target.click(); } catch (e) { /* 忽略 */ } finally {
-            window.setTimeout(() => syntheticClick.delete(host), 60);
-          }
-        }, 10);
+        commitSwitch(host, target);
       } else {
         place(host, thumb, false);
       }
@@ -154,19 +152,47 @@
     host.addEventListener('pointercancel', settle);
   }
 
-  function suppressNextClick(host) {
-    const swallow = event => {
-      if (syntheticClick.has(host)) {
-        syntheticClick.delete(host);
-        host.removeEventListener('click', swallow, true);
-        return;
+  // 拖拽落点切换：优先让浏览器原生 click 生效（正好落在落点按钮时才放行），
+  // 没等到原生 click 才补发一次；守卫只活到这次手势结束，绝不吞掉用户的下一次点按。
+  const pendingSwitch = new WeakMap();
+
+  function cancelPendingSwitch(host) {
+    const entry = pendingSwitch.get(host);
+    if (!entry) return;
+    window.clearTimeout(entry.timer);
+    pendingSwitch.delete(host);
+  }
+
+  function commitSwitch(host, target) {
+    cancelPendingSwitch(host);
+    let resolved = false;
+
+    const finish = nativeClickUsed => {
+      if (resolved) return;
+      resolved = true;
+      host.removeEventListener('click', guard, true);
+      const entry = pendingSwitch.get(host);
+      if (entry) window.clearTimeout(entry.timer);
+      if (pendingSwitch.get(host) && pendingSwitch.get(host).target === target) pendingSwitch.delete(host);
+      if (nativeClickUsed) return;
+      syntheticClick.add(host);
+      try { target.click(); } catch (e) { /* 忽略 */ } finally {
+        window.setTimeout(() => syntheticClick.delete(host), 120);
       }
+    };
+
+    const guard = event => {
+      if (syntheticClick.has(host)) return;
+      const btn = event.target && event.target.closest ? event.target.closest('button') : null;
+      if (btn === target) { finish(true); return; }
       event.preventDefault();
       event.stopPropagation();
-      host.removeEventListener('click', swallow, true);
+      finish(false);
     };
-    host.addEventListener('click', swallow, true);
-    window.setTimeout(() => host.removeEventListener('click', swallow, true), 350);
+
+    const entry = { target, timer: window.setTimeout(() => finish(false), 90) };
+    pendingSwitch.set(host, entry);
+    host.addEventListener('click', guard, true);
   }
 
   function initHost(host) {
