@@ -22002,3 +22002,23 @@ body.tool-mode .home-quick-nav { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .rd-reel { transition: none !important; }
 }
+
+/* 🖼️ 物料封面墙：桌面端悬停放大 + 邻图让位（手机端保持点击直达详情，不受影响） */
+@media (hover: hover) and (min-width: 640px) {
+  .ma-grid .ma-card {
+    position: relative;
+    transform-origin: center center;
+    transition: transform 0.26s cubic-bezier(0.22, 0.8, 0.25, 1), opacity 0.26s ease;
+  }
+  .ma-grid:hover .ma-card { opacity: 0.72; }
+  .ma-grid .ma-card:hover {
+    opacity: 1;
+    transform: scale(1.07);
+    z-index: 4;
+  }
+  .ma-grid .ma-card:hover .ma-cover { box-shadow: 0 14px 30px rgba(15, 23, 42, 0.2); }
+  .ma-grid .ma-card:hover .ma-desc { -webkit-line-clamp: 4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ma-grid .ma-card { transition: none !important; transform: none !important; }
+}
