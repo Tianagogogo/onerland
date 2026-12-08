@@ -19858,6 +19858,32 @@ body.album-selecting .fp-album-thumb.is-selected::before {
   transform: none !important;
 }
 
+/* 修复：上面的白底收口把激活态一起压成白底，导致「有笔记 / 未看 / 想去」等选中按钮白字看不见 */
+.daily-tool-row .tour-action-btn.is-active,
+#view-daily-page .daily-tool-row .tour-action-btn.is-active,
+.daily-tool-row .tour-action-btn[aria-expanded="true"],
+.daily-batch-bar .tour-action-btn.is-active,
+.daily-batch-bar .tour-action-btn.is-active:hover,
+.show-card .tour-actions-row .tour-action-btn.is-active,
+.archive-card .tour-action-btn.is-active,
+.archive-actions-row .tour-action-btn.is-active,
+.archive-full-venue-bar .tour-action-btn.is-active,
+.card-venue-quick-pair .tour-action-btn.is-active,
+.anniv-shortcuts .tour-action-btn.is-active {
+  background-color: var(--fan-theme-solid, var(--c-slate-700)) !important;
+  background-image: var(--fan-theme, none) !important;
+  border-color: transparent !important;
+  color: var(--c-white) !important;
+  -webkit-text-fill-color: var(--c-white) !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16) !important;
+  text-shadow: none !important;
+}
+.daily-tool-row .tour-action-btn.is-active span,
+.daily-tool-row .tour-action-btn[aria-expanded="true"] span {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
 /* 管理员胶囊：保留柔和浅粉描边与极轻微光 */
 .admin-toolbar-pill,
 .shows-admin-toolbar .admin-toolbar-pill,
