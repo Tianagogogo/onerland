@@ -8,6 +8,7 @@
   const EXIFR_CDN = 'https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js';
   const THUMB_MAX = 480;
   const FULL_MAX = 1600;
+  const IMPORT_BATCH_LIMIT = 20;
 
   let dbPromise = null;
   let exifrPromise = null;
@@ -323,6 +324,23 @@
   }
   window.listShowDayOptions = listShowDayOptions;
 
+  function albumMatchNotice() {
+    if (albumToolModeOn()) return '';
+    const quotaBlocked = typeof window.isSupabaseQuotaBlocked === 'function' && window.isSupabaseQuotaBlocked();
+    const cloudCount = (Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets.length : 0)
+      + (Array.isArray(AppState.cloudArchives) ? AppState.cloudArchives.length : 0);
+    if (quotaBlocked) {
+      return '⚠️ 当前云端额度受限，场次仅来自本机缓存或手动足迹；若照片日期不在缓存场次中，请在下方手动指定。';
+    }
+    if (!cloudCount && AppState.showLoadError) {
+      return '⚠️ 云端场次暂时未加载，当前仅可按本机足迹匹配；未匹配的照片可在下方手动指定场次。';
+    }
+    if (!listShowOptions().length) {
+      return '⚠️ 当前没有可自动匹配的演出场次，请在下方为照片手动指定场次或日期。';
+    }
+    return '';
+  }
+
   function ensureImportModal() {
     let modal = document.getElementById('photo-album-import-modal');
     if (modal) return modal;
@@ -335,7 +353,9 @@
         <button type="button" class="photo-album-close" onclick="closePhotoAlbumImport()" aria-label="关闭">✕</button>
       </div>
       <p class="photo-album-modal-note">全部在本机处理：读取照片拍摄时间后自动归类到对应演出场次，照片不会上传到任何服务器。</p>
+      <p class="photo-album-modal-note">📷 每批最多选择 ${IMPORT_BATCH_LIMIT} 张；照片较多请分批导入，避免手机内存不足或系统相册选择器卡住。</p>
       <p class="photo-album-modal-note">💡 按照片拍摄日期自动匹配演出场次，导入后自动点亮对应城市足迹并在足迹地图「🖼️ 海报气泡」中显示现场缩略图。两天的连开场次（如八周年）可下拉选「第 1 天 / 第 2 天」分别入库。</p>
+      <div id="photo-album-import-cloud-warning" class="photo-album-import-warning" hidden></div>
       <div id="photo-album-import-progress" class="photo-album-import-progress" hidden><span id="photo-album-import-bar"></span></div>
       <div id="photo-album-import-summary" class="photo-album-summary"></div>
       <div id="photo-album-import-groups" class="photo-album-groups"></div>
@@ -351,7 +371,13 @@
   function renderImportDraft() {
     const wrap = document.getElementById('photo-album-import-groups');
     const summary = document.getElementById('photo-album-import-summary');
+    const cloudWarning = document.getElementById('photo-album-import-cloud-warning');
     if (!wrap || !importDraft) return;
+    const notice = albumMatchNotice();
+    if (cloudWarning) {
+      cloudWarning.hidden = !notice;
+      cloudWarning.textContent = notice;
+    }
     const matchedShows = new Set(importDraft.filter(item => item.showId).map(item => String(item.showId)));
     const unmatched = importDraft.filter(item => !item.showId).length;
     if (summary) {
@@ -429,6 +455,12 @@
     }
     if (rejectedCount > 0 && typeof showToast === 'function') {
       showToast(`已跳过 ${rejectedCount} 个不合规文件（${rejectedReason || '格式或大小超限'}）`);
+    }
+    if (list.length > IMPORT_BATCH_LIMIT) {
+      if (typeof showToast === 'function') {
+        showToast(`一次最多导入 ${IMPORT_BATCH_LIMIT} 张，请分批选择；本次未开始解析`);
+      }
+      return;
     }
     const modal = ensureImportModal();
     modal.classList.remove('hidden');
