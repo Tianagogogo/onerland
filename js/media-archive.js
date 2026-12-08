@@ -331,7 +331,7 @@
     return `<div class="ma-card" role="button" tabindex="0" data-mid="${esc(item.id)}" onclick="window.openMediaArchiveDetail('${esc(item.id)}', this)">
       <div class="ma-cover">
         ${item.cover ? `<img src="${esc(coverSrc(item.cover))}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onerror="this.classList.add('is-broken')" />` : '<span class="ma-cover-ph">封面待补</span>'}
-        ${platform ? `<span class="ma-plat">${esc(platform)}</span>` : ''}
+        ${platform ? `<button type="button" class="ma-plat" title="只看${esc(platform)}" onclick="event.stopPropagation(); window.filterMediaArchiveBy('platform','${esc(item.platform)}')">${esc(platform)}</button>` : ''}
         <button type="button" class="ma-plus${inBasket ? ' is-on' : ''}" title="${inBasket ? '移出备选篮' : '加入备选篮'}" onclick="event.stopPropagation(); window.toggleMediaArchiveBasket('${esc(item.id)}')">${inBasket ? '✓' : '+'}</button>
         <div class="ma-cover-foot">
           <span class="ma-date">${esc(item.date)}</span>
@@ -366,7 +366,10 @@
       ? `<button type="button" class="ma-action" onclick="window.copyMediaArchiveTitle()">📋 复制标题去小红书搜</button>` : '';
     box.innerHTML = `<div class="ma-modal-panel" role="dialog" aria-modal="true" aria-label="物料详情">
       <div class="ma-modal-head">
-        <strong>${esc(platform)} · ${esc(MEMBER_LABEL[item.member] || item.member || '')}</strong>
+        <strong class="ma-modal-title">
+          <button type="button" class="ma-modal-filter" title="只看该平台" onclick="window.filterMediaArchiveBy('platform','${esc(item.platform)}')">${esc(platform)}</button>
+          ${item.member ? `<span class="ma-modal-title-sep">·</span><button type="button" class="ma-modal-filter" title="只看该账号" onclick="window.filterMediaArchiveBy('member','${esc(item.member)}')">${esc(MEMBER_LABEL[item.member] || item.member || '')}</button>` : ''}
+        </strong>
         <button type="button" class="ma-modal-close" onclick="window.closeMediaArchiveDetail()" aria-label="关闭">✕</button>
       </div>
       <div class="ma-detail-body">
@@ -587,6 +590,17 @@
 
   window.setMediaArchiveMember = function (key) { state.member = key || 'all'; resetMonths(); render(); };
   window.setMediaArchivePlatform = function (key) { state.platform = key || 'all'; resetMonths(); render(); };
+  window.filterMediaArchiveBy = function (kind, key) {
+    const k = String(key || '');
+    if (!k) return;
+    if (kind === 'member') state.member = k;
+    else if (kind === 'platform') state.platform = k;
+    else return;
+    resetMonths();
+    closeDetail();
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   window.setMediaArchiveYear = function (key) { state.year = key || 'all'; resetMonths(); render(); };
   window.toggleMediaArchiveMonth = function (key) {
     const k = String(key || '');

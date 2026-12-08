@@ -183,6 +183,17 @@ function compareShowChronology(a, b) {
 
 
 // ================= 全局标签切换 =================
+// 高频来回切换时合并重复的全量渲染：页签内的增删改/同步都会自行 render，
+// 这里只挡住 1.2s 内的重复进入，避免连续重建大量 DOM 与图片解码造成卡顿。
+const tabRenderAt = {};
+const TAB_RENDER_COALESCE_MS = 1200;
+function shouldRenderTab(tabId) {
+  const now = Date.now();
+  if (tabRenderAt[tabId] && now - tabRenderAt[tabId] < TAB_RENDER_COALESCE_MS) return false;
+  tabRenderAt[tabId] = now;
+  return true;
+}
+
 function switchMainTab(tabId) {
   // 🧰 纯工具模式只保留「工具首页 / 足迹」，其余入口一律回到首页
   if (document.body.classList.contains('tool-mode') && tabId !== 'home' && tabId !== 'footprint') {
@@ -219,15 +230,17 @@ function switchMainTab(tabId) {
   }
   const target = document.getElementById(sections[tabId]);
   if (target) target.classList.remove('hidden');
-  if (tabId === 'home' && typeof renderHomeDashboard === 'function') renderHomeDashboard();
-  if (tabId === 'shows') {
-    if (typeof renderTourCards === 'function') renderTourCards();
-    if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
-    if (typeof setShowsArchiveTab === 'function') setShowsArchiveTab(AppState.showsArchiveTab || 'upcoming');
+  if (shouldRenderTab(tabId)) {
+    if (tabId === 'home' && typeof renderHomeDashboard === 'function') renderHomeDashboard();
+    if (tabId === 'shows') {
+      if (typeof renderTourCards === 'function') renderTourCards();
+      if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+      if (typeof setShowsArchiveTab === 'function') setShowsArchiveTab(AppState.showsArchiveTab || 'upcoming');
+    }
+    if (tabId === 'footprint' && typeof renderFootprintPage === 'function') renderFootprintPage();
+    if (tabId === 'chant' && typeof renderChantPage === 'function') renderChantPage();
+    if (tabId === 'daily' && typeof loadOnerDaily === 'function') loadOnerDaily();
   }
-  if (tabId === 'footprint' && typeof renderFootprintPage === 'function') renderFootprintPage();
-  if (tabId === 'chant' && typeof renderChantPage === 'function') renderChantPage();
-  if (tabId === 'daily' && typeof loadOnerDaily === 'function') loadOnerDaily();
   if (tabId === 'footprint' && typeof mountFeatureTip === 'function') {
     setTimeout(() => {
       mountFeatureTip('footprints_tab', document.getElementById('local-fan-pref-box') || document.getElementById('view-footprint-page'));
