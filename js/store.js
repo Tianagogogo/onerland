@@ -3918,11 +3918,29 @@ function getGuestNickname() {
   try { return localStorage.getItem(GUEST_NICKNAME_KEY) || ''; } catch (e) { return ''; }
 }
 
+// 昵称「待云端同步」标记：云端额度/网络异常时先存本机，恢复后自动补登记
+const GUEST_NICKNAME_PENDING_KEY = 'onerland_guest_nickname_pending_v1';
+
+function isGuestNicknamePending() {
+  try { return localStorage.getItem(GUEST_NICKNAME_PENDING_KEY) === '1'; } catch (e) { return false; }
+}
+
+function setGuestNicknamePending(pending) {
+  try {
+    if (pending) localStorage.setItem(GUEST_NICKNAME_PENDING_KEY, '1');
+    else localStorage.removeItem(GUEST_NICKNAME_PENDING_KEY);
+  } catch (e) { /* 忽略存储失败 */ }
+  return Boolean(pending);
+}
+
 function saveGuestNickname(name) {
   const clean = String(name || '').trim().slice(0, 16);
   try {
     if (clean) localStorage.setItem(GUEST_NICKNAME_KEY, clean);
-    else localStorage.removeItem(GUEST_NICKNAME_KEY);
+    else {
+      localStorage.removeItem(GUEST_NICKNAME_KEY);
+      localStorage.removeItem(GUEST_NICKNAME_PENDING_KEY);
+    }
   } catch (e) { /* 忽略存储失败 */ }
   return clean;
 }

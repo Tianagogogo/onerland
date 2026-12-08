@@ -224,6 +224,41 @@ function handleGuestNicknameInput(input) {
   setGuestNicknameHint(check.ok ? '' : check.message, check.ok ? 'muted' : 'error');
 }
 
+function claimWithTimeout(name, hash, ms) {
+  const timeout = new Promise(resolve => {
+    window.setTimeout(() => resolve({ __timeout: true }), ms || 6000);
+  });
+  return Promise.race([
+    claimVisitorNickname(name, hash),
+    timeout
+  ]).then(data => ({ ok: true, data })).catch(error => ({ ok: false, error }));
+}
+
+// 云端可用时补登记待同步昵称；成功清标记，重名则提示用户改名
+async function flushPendingGuestNickname(opts) {
+  const options = opts || {};
+  if (typeof isGuestNicknamePending !== 'function' || !isGuestNicknamePending()) return false;
+  const name = getGuestNickname();
+  if (!name) { setGuestNicknamePending(false); return false; }
+  const check = typeof validateVisitorNicknameLocal === 'function' ? validateVisitorNicknameLocal(name) : { ok: true };
+  if (!check.ok) return false;
+
+  const result = await claimWithTimeout(check.nickname, getVisitorHash(), 6000);
+  if (!result.ok || result.data.__timeout) return false;   // 云端仍不可用，继续保留标记
+  const data = result.data;
+  if (data && data.ok === true) {
+    saveGuestNickname(data.nickname || check.nickname);
+    setGuestNicknamePending(false);
+    syncAuthState();
+    if (options.toast && typeof showToast === 'function') showToast(`☁️ 昵称已同步到全站：${getGuestNickname()}`);
+    return true;
+  }
+  const message = (data && data.message) || '昵称已被占用，请重新设置';
+  setGuestNicknamePending(false);
+  if (typeof showToast === 'function') showToast(`⚠️ ${message}`);
+  return false;
+}
+
 async function saveGuestNicknameFromModal() {
   const input = document.getElementById('guest-nickname-input');
   const btn = document.getElementById('guest-nickname-save-btn');
@@ -248,24 +283,39 @@ async function saveGuestNicknameFromModal() {
     return;
   }
 
-  if (btn) { btn.disabled = true; btn.textContent = '校验中…'; }
-  setGuestNicknameHint('正在确认全站唯一性…', 'muted');
+  // 先落本机：云端额度超限 / 网络异常时也不丢掉用户设置
+  const previous = getGuestNickname();
+  const savedName = saveGuestNickname(check.nickname);
+  setGuestNicknamePending(true);
+  if (input) input.value = savedName;
+  syncAuthState();
+  closeModalWithToast('user-auth-modal', `昵称已保存：${savedName}`);
+
+  if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
   try {
-    const data = await claimVisitorNickname(check.nickname, getVisitorHash());
-    if (!data || data.ok !== true) {
-      const message = (data && data.message) || '昵称保存失败，请稍后重试';
-      setGuestNicknameHint(message, 'error');
-      if (input) input.focus();
+    const result = await claimWithTimeout(savedName, getVisitorHash(), 6000);
+    if (!result.ok || result.data.__timeout) {
+      // 云端暂时不可用：保留本机昵称与待同步标记
       return;
     }
-    const savedName = saveGuestNickname(data.nickname || check.nickname);
-    if (input) input.value = savedName;
-    setGuestNicknameHint('', 'muted');
+    const data = result.data;
+    if (data && data.ok === true) {
+      const finalName = saveGuestNickname(data.nickname || savedName);
+      setGuestNicknamePending(false);
+      if (input) input.value = finalName;
+      syncAuthState();
+      if (typeof showToast === 'function') showToast(`☁️ 昵称已同步到全站：${finalName}`);
+      return;
+    }
+    // 云端明确拒绝（重名 / 敏感词）：回滚到原昵称并提示
+    const message = (data && data.message) || '昵称已被占用，请换一个';
+    saveGuestNickname(previous);
+    setGuestNicknamePending(false);
+    if (input) input.value = previous;
     syncAuthState();
-    closeModalWithToast('user-auth-modal', `昵称已保存：${savedName}`);
+    if (typeof showToast === 'function') showToast(`⚠️ ${message}`);
   } catch (e) {
-    setGuestNicknameHint((e && e.message) || '昵称云端校验失败，请稍后重试', 'error');
-    if (input) input.focus();
+    // 异常保持本机昵称，等下次进站自动补同步
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '保存昵称'; }
   }
@@ -964,3 +1014,23 @@ window.handleAuthRedirect = handleAuthRedirect;
 document.addEventListener('DOMContentLoaded', () => {
   handleAuthRedirect();
 });
+
+// 昵称补同步：进站或恢复联网后静默把本机待同步昵称登记到云端
+(function scheduleGuestNicknameFlush() {
+  let running = false;
+  function run(delay) {
+    window.setTimeout(async () => {
+      if (running) return;
+      running = true;
+      try { await flushPendingGuestNickname({ toast: false }); } catch (e) { /* ignore */ }
+      running = false;
+    }, delay || 0);
+  }
+  window.flushPendingGuestNickname = flushPendingGuestNickname;
+  window.addEventListener('online', () => run(1500));
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => run(3000));
+  } else {
+    run(3000);
+  }
+})();
