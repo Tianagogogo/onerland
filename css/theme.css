@@ -22356,3 +22356,28 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
     pointer-events: auto;
   }
 }
+
+/* 🗺️ 足迹页：地图与档案拉开层级；空档案弱化为引导条（v1597） */
+#footprint-map-box > * + * {
+  margin-top: 16px;
+}
+
+#footprint-map-box .fp-archive-card--empty {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.62), rgba(241, 244, 249, 0.52)) !important;
+  border: 1px dashed rgba(148, 163, 184, 0.48) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 2px 10px rgba(15, 23, 42, 0.03) !important;
+}
+
+#footprint-map-box .fp-archive-card--empty .fp-collapse-title {
+  color: var(--c-slate-700) !important;
+}
+
+@media (max-width: 639.98px) {
+  #footprint-map-box > * + * {
+    margin-top: 14px !important;
+  }
+
+  #footprint-map-box .fp-archive-card--empty {
+    padding: 10px 12px !important;
+  }
+}

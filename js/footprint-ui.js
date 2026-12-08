@@ -1651,7 +1651,7 @@ function renderFootprintMapAndList() {
 
   box.innerHTML = `
     ${renderChinaProvinceMap(list)}
-    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.archive ? '' : ' fp-card-collapsed'}">
+    <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.archive ? '' : ' fp-card-collapsed'}${list.length ? '' : ' fp-archive-card--empty'}">
       ${fpCollapseHead(fpSectionOpen.archive, `🎫 足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button><button type="button" class="fp-story-neu-btn is-memoir" title="查看全部写过的现场回忆" onclick="event.stopPropagation(); openFootprintMemoir()">📖 回忆录 (${memoirCount})</button>`)}
       <div class="fp-collapse-body"${fpSectionOpen.archive ? '' : ' hidden'}>
       <p class="footprint-archive-note">仅保存在本机</p>
