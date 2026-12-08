@@ -22035,10 +22035,10 @@ body.tool-mode .home-quick-nav { display: none; }
   background: #ffffff;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   /* iOS 分段控件的丝滑感：无回弹、缓入缓出、位移与宽度同步 */
-  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), width 0.3s cubic-bezier(0.32, 0.72, 0, 1), height 0.24s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), width 0.3s cubic-bezier(0.25, 1, 0.5, 1), height 0.24s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.2s ease;
   will-change: transform, width;
 }
-.seg-slide-host > button { position: relative; z-index: 1; }
+.seg-slide-host > button { position: relative; z-index: 1; touch-action: pan-y; }
 /* 滑块接管底之后，选中态自身的底色/阴影要去掉，只保留文字变化 */
 .seg-slide-host > button.nav-pill-active,
 .seg-slide-host > button.is-active,
