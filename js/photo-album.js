@@ -1429,6 +1429,128 @@
   }
   window.deleteFootprintPhoto = deleteFootprintPhoto;
 
+  // ================= 🗑️ 相册多选批量删除 =================
+  const albumSel = { active: false, ids: new Set() };
+
+  function albumSelThumbs() {
+    return Array.from(document.querySelectorAll('.fp-album-thumb[data-album-photo-id]'));
+  }
+
+  function albumSelEnsureBar() {
+    let bar = document.getElementById('fp-album-selbar');
+    if (bar) return bar;
+    bar = document.createElement('div');
+    bar.id = 'fp-album-selbar';
+    bar.className = 'fp-album-selbar hidden';
+    bar.innerHTML = `<span class="fp-album-selbar-count" id="fp-album-selbar-count">已选 0 张</span>
+      <span class="fp-album-selbar-actions">
+        <button type="button" class="fp-album-selbar-btn" data-album-sel="all">全选</button>
+        <button type="button" class="fp-album-selbar-btn is-danger" data-album-sel="delete">删除</button>
+        <button type="button" class="fp-album-selbar-btn" data-album-sel="cancel">取消</button>
+      </span>`;
+    document.body.appendChild(bar);
+    bar.addEventListener('click', event => {
+      const btn = event.target.closest ? event.target.closest('[data-album-sel]') : null;
+      if (!btn) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const act = btn.dataset.albumSel;
+      if (act === 'cancel') exitAlbumSelect();
+      else if (act === 'all') toggleAlbumSelectAll();
+      else if (act === 'delete') deleteSelectedAlbumPhotos();
+    });
+    return bar;
+  }
+
+  function albumSelSync() {
+    albumSelThumbs().forEach(thumb => {
+      const id = String(thumb.dataset.albumPhotoId || '');
+      thumb.classList.toggle('is-selected', albumSel.ids.has(id));
+    });
+    const count = document.getElementById('fp-album-selbar-count');
+    if (count) count.textContent = albumSel.ids.size ? `已选 ${albumSel.ids.size} 张` : '请选择照片';
+    const allBtn = document.querySelector('#fp-album-selbar [data-album-sel="all"]');
+    const thumbs = albumSelThumbs();
+    const allOn = thumbs.length > 0 && albumSel.ids.size >= thumbs.length;
+    if (allBtn) allBtn.textContent = allOn ? '取消全选' : '全选';
+    const delBtn = document.querySelector('#fp-album-selbar [data-album-sel="delete"]');
+    if (delBtn) delBtn.disabled = albumSel.ids.size === 0;
+  }
+
+  function enterAlbumSelect() {
+    albumSel.active = true;
+    albumSel.ids.clear();
+    document.body.classList.add('album-selecting');
+    const bar = albumSelEnsureBar();
+    bar.classList.remove('hidden');
+    albumSelSync();
+  }
+  window.enterAlbumSelect = enterAlbumSelect;
+
+  function exitAlbumSelect() {
+    albumSel.active = false;
+    albumSel.ids.clear();
+    document.body.classList.remove('album-selecting');
+    const bar = document.getElementById('fp-album-selbar');
+    if (bar) bar.classList.add('hidden');
+    albumSelSync();
+  }
+  window.exitAlbumSelect = exitAlbumSelect;
+
+  function toggleAlbumSelectAll() {
+    const thumbs = albumSelThumbs();
+    const ids = thumbs.map(t => String(t.dataset.albumPhotoId || '')).filter(Boolean);
+    const allOn = ids.length > 0 && albumSel.ids.size >= ids.length;
+    albumSel.ids = new Set(allOn ? [] : ids);
+    albumSelSync();
+  }
+  window.toggleAlbumSelectAll = toggleAlbumSelectAll;
+
+  async function deleteSelectedAlbumPhotos() {
+    const ids = Array.from(albumSel.ids);
+    if (!ids.length) return;
+    if (typeof confirm === 'function' && !confirm(`删除已选的 ${ids.length} 张照片？仅从本机删除，无法恢复。`)) return;
+    let done = 0;
+    for (const id of ids) {
+      try { await deletePhoto(id); done += 1; } catch (e) { /* 单张失败不影响其余 */ }
+    }
+    exitAlbumSelect();
+    await refreshPhotoTotal();
+    await hydrateFootprintAlbumWalls();
+    try { await refreshPhotoAlbumMapIndex(); } catch (e) { /* ignore */ }
+    if (typeof window.preloadFootprintAlbumPhotoMap === 'function') {
+      try { window.preloadFootprintAlbumPhotoMap(window.getUnifiedFootprintList ? window.getUnifiedFootprintList() : AppState.footprints); } catch (e) { /* ignore */ }
+    }
+    if (typeof refreshPostcardIfOpen === 'function') refreshPostcardIfOpen();
+    if (typeof showToast === 'function') showToast(done ? `已删除 ${done} 张本机照片` : '删除失败，请重试');
+  }
+  window.deleteSelectedAlbumPhotos = deleteSelectedAlbumPhotos;
+
+  // 进入/退出多选：墙头的「多选」按钮（两处相册墙共用）
+  document.addEventListener('click', event => {
+    const btn = event.target && event.target.closest ? event.target.closest('[data-album-select-toggle]') : null;
+    if (!btn) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (albumSel.active) exitAlbumSelect();
+    else enterAlbumSelect();
+  });
+
+  // 多选态下点缩略图只切换勾选，不再打开大图灯箱
+  document.addEventListener('click', event => {
+    if (!albumSel.active) return;
+    const thumb = event.target && event.target.closest ? event.target.closest('.fp-album-thumb[data-album-photo-id]') : null;
+    if (!thumb) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const id = String(thumb.dataset.albumPhotoId || '');
+    if (!id) return;
+    if (albumSel.ids.has(id)) albumSel.ids.delete(id);
+    else albumSel.ids.add(id);
+    thumb.classList.toggle('is-selected', albumSel.ids.has(id));
+    albumSelSync();
+  }, true);
+
   // EXIF 匹配/存储能力对外开放，便于其它模块统计
   window.photoAlbumShowKeyOf = showAlbumKey;
   window.getAllLocalAlbumPhotos = allPhotos;

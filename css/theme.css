@@ -16694,6 +16694,15 @@ footer.site-footer {
   overflow: hidden;
 }
 .fp-album-count { font-weight: 500; color: var(--c-slate-400); font-size: 10px; }
+/* 墙头标题让位给「多选」按钮，窄屏不裁掉操作入口 */
+.fp-album-head > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fp-album-head > button,
+.fp-album-head > .fp-album-day-actions { flex: 0 0 auto; }
 /* 多日连开场次：按天独立的分组 */
 .fp-album-day + .fp-album-day { margin-top: 8px; }
 .fp-album-day-head {
@@ -16778,6 +16787,107 @@ footer.site-footer {
   white-space: nowrap;
 }
 .fp-album-more:hover { color: var(--c-slate-900); text-decoration: underline; }
+
+/* ================= 🗑️ 相册多选批量删除 ================= */
+body.album-selecting .fp-album-del { display: none !important; }
+body.album-selecting .fp-album-thumb { cursor: pointer; }
+body.album-selecting .fp-album-thumb img { transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+body.album-selecting .fp-album-thumb.is-selected img { transform: scale(0.94); }
+body.album-selecting .fp-album-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.04);
+  transition: background 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.album-selecting .fp-album-thumb.is-selected::after {
+  background: rgba(221, 5, 20, 0.16);
+  box-shadow: inset 0 0 0 2px var(--c-brand);
+}
+body.album-selecting .fp-album-thumb.is-selected::before {
+  content: "✓";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--c-brand);
+  color: var(--c-white);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+  animation: fpAlbumCheckIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes fpAlbumCheckIn {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.fp-album-selbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 10px 8px 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  transform: translateX(-50%);
+  animation: fpAlbumSelBarIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fp-album-selbar.hidden { display: none !important; }
+@keyframes fpAlbumSelBarIn {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+.fp-album-selbar-count {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-slate-700);
+  white-space: nowrap;
+}
+.fp-album-selbar-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.fp-album-selbar-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: linear-gradient(180deg, var(--c-white), #eef2f7);
+  color: var(--c-slate-700);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fp-album-selbar-btn:hover:not(:disabled) { filter: brightness(1.04); box-shadow: 0 3px 10px rgba(15, 23, 42, 0.1); }
+.fp-album-selbar-btn:active:not(:disabled) { transform: translateY(0.5px); }
+.fp-album-selbar-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.fp-album-selbar-btn.is-danger {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--c-brand), var(--c-brand-deep));
+  color: var(--c-white);
+  box-shadow: 0 6px 14px rgba(221, 5, 20, 0.24);
+}
+@media (min-width: 640px) {
+  .fp-album-selbar { bottom: 24px; }
+}
 .photo-album-lightbox {
   position: fixed;
   inset: 0;

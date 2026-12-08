@@ -836,7 +836,7 @@ async function hydrateFootprintAlbumWallsByDate(list) {
           <button type="button" class="fp-album-more" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(d)}')">看大图 ›</button>
         </div>
         <div class="fp-album-thumbs fp-album-grid">
-          ${items.map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(d)}')">
+          ${items.map(p => `<button type="button" class="fp-album-thumb" data-album-photo-id="${escapeTicketHtml(p.id)}" title="点击查看大图" onclick="event.stopPropagation(); openShowMemoryWall('${keyArg}','${labelArg}','${escapeTicketHtml(d)}')">
             <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="演出现场照片" loading="lazy" />
             <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" onclick="event.stopPropagation(); deleteFootprintPhoto('${escapeTicketHtml(p.id)}')">✕</span>
           </button>`).join('')}
@@ -846,6 +846,7 @@ async function hydrateFootprintAlbumWallsByDate(list) {
     wall.classList.remove('hidden');
     wall.innerHTML = `<div class="fp-album-head">
         <span>📷 现场相册墙（共 ${photos.length} 张${multiDay ? ` · ${days.length} 天` : ''}）</span>
+        <button type="button" class="fp-album-more" data-album-select-toggle="1">🗑️ 多选</button>
       </div>
       ${daySections}
       <div class="fp-story-slot"></div>`;
@@ -879,7 +880,10 @@ async function renderOrphanAlbumSlot(matchedIds, token) {
   slot.classList.remove('hidden');
   slot.innerHTML = `<div class="fp-album-head">
       <span>📷 未归类照片（${leftover.length} 张 · 仅存本机）</span>
-      <button type="button" class="fp-album-more" data-orphan-all="1">看大图 ›</button>
+      <span class="fp-album-day-actions">
+        <button type="button" class="fp-album-more" data-album-select-toggle="1">🗑️ 多选</button>
+        <button type="button" class="fp-album-more" data-orphan-all="1">看大图 ›</button>
+      </span>
     </div>
     <div class="fp-album-desc">这些照片还在本机，但没匹配到任何足迹卡片。可在下方直接指定场次并补日期，也可以点开查看或删除；重新导入不会覆盖已保存的原图。</div>
     ${days.map(d => {
@@ -894,7 +898,7 @@ async function renderOrphanAlbumSlot(matchedIds, token) {
         </span>
       </div>
       <div class="fp-album-thumbs fp-album-grid">
-        ${items.map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" data-orphan-day-btn="${escapeTicketHtml(d)}">
+        ${items.map(p => `<button type="button" class="fp-album-thumb" data-album-photo-id="${escapeTicketHtml(p.id)}" title="点击查看大图" data-orphan-day-btn="${escapeTicketHtml(d)}">
           <img src="${escapeTicketHtml(p.thumb || p.full || '')}" alt="未归类照片" loading="lazy" />
           <span class="fp-album-del" role="button" tabindex="0" title="删除这张照片" data-orphan-del="${escapeTicketHtml(p.id)}">✕</span>
         </button>`).join('')}
