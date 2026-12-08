@@ -22638,6 +22638,18 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   min-width: 0;
 }
 
+.daily-subtab-bar .daily-subtab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 15px;
+  font-size: 13px;
+  line-height: 1;
+}
+
 .daily-header-actions {
   flex: 0 0 auto;
   margin-left: 0;
