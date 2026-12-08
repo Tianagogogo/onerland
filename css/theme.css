@@ -22660,11 +22660,12 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 }
 
 .daily-header-actions .daily-hero-btn {
-  height: 34px;
-  min-height: 34px;
-  padding: 0 15px;
-  font-size: 13px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 18px;
+  font-size: 14px;
   line-height: 1;
+  gap: 6px;
   border-radius: var(--r-pill);
 }
 
@@ -22698,10 +22699,10 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   }
 
   .daily-header-actions .daily-hero-btn {
-    height: 34px;
-    min-height: 34px;
-    padding: 0 14px;
-    font-size: 13px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 16px;
+    font-size: 14px;
   }
 
   .daily-header-btn-text--full {
@@ -22728,9 +22729,9 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
     font-size: 12px;
   }
   .daily-header-actions .daily-hero-btn {
-    height: 32px;
-    padding: 0 11px;
-    font-size: 12px;
+    height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
   }
 }
 
