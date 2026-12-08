@@ -1743,6 +1743,138 @@ function getUnifiedFootprintList() {
 }
 window.getUnifiedFootprintList = getUnifiedFootprintList;
 
+// 足迹档案筛选：时间（年份）/ 地点（城市）/ 关键词
+const fpArchiveFilter = { year: 'all', city: 'all', q: '' };
+let fpArchiveAllList = [];
+
+function fpArchiveCityOf(item) {
+  if (!item) return '';
+  const direct = String(item.city || '').trim();
+  if (direct) return direct;
+  try {
+    if (typeof window.detectFootprintCity === 'function') {
+      return String(window.detectFootprintCity({ city: '', title: item.title || '', venue: item.venue || '' }) || '').trim();
+    }
+  } catch (e) { /* ignore */ }
+  return '';
+}
+
+function fpArchiveYears(list) {
+  const set = new Set();
+  (list || []).forEach(item => {
+    const y = String(item && item.date || '').slice(0, 4);
+    if (/^\d{4}$/.test(y)) set.add(y);
+  });
+  return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
+function fpArchiveCities(list) {
+  const map = new Map();
+  (list || []).forEach(item => {
+    const c = fpArchiveCityOf(item);
+    if (!c) return;
+    map.set(c, (map.get(c) || 0) + 1);
+  });
+  return Array.from(map.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hans-CN'));
+}
+
+function fpFilterFootprints(list) {
+  const cur = fpArchiveFilter;
+  const q = String(cur.q || '').trim().toLowerCase();
+  return (list || []).filter(item => {
+    const date = String(item && item.date || '').slice(0, 10);
+    if (cur.year !== 'all' && date.slice(0, 4) !== cur.year) return false;
+    if (cur.city !== 'all' && fpArchiveCityOf(item) !== cur.city) return false;
+    if (q) {
+      const hay = [item.title, item.venue, item.city, item.buddyName, item.seatArea]
+        .map(v => String(v == null ? '' : v)).join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function fpArchiveHasFilter() {
+  const cur = fpArchiveFilter;
+  return cur.year !== 'all' || cur.city !== 'all' || String(cur.q || '').trim() !== '';
+}
+
+function fpArchiveFilterBarHtml() {
+  const list = fpArchiveAllList || [];
+  if (!Array.isArray(list) || list.length < 2) return '';
+  const years = fpArchiveYears(list);
+  const cities = fpArchiveCities(list);
+  const cur = fpArchiveFilter;
+  const esc = v => escapeTicketHtml(String(v == null ? '' : v));
+  const chip = (key, value, label, active) =>
+    `<button type="button" class="fp-filter-chip${active ? ' is-active' : ''}" data-fp-filter="${key}" onclick="fpSetArchiveFilter('${key}','${esc(value)}')">${esc(label)}</button>`;
+  return `
+    <div class="fp-filter-bar">
+      <div class="fp-filter-scroll">
+        <span class="fp-filter-label">时间</span>
+        ${chip('year', 'all', '全部', cur.year === 'all')}
+        ${years.map(y => chip('year', y, `${y} 年`, cur.year === y)).join('')}
+      </div>
+      ${cities.length ? `<div class="fp-filter-scroll">
+        <span class="fp-filter-label">地点</span>
+        ${chip('city', 'all', '全部', cur.city === 'all')}
+        ${cities.map(([c, n]) => chip('city', c, n > 1 ? `${c} · ${n}` : c, cur.city === c)).join('')}
+      </div>` : ''}
+      <div class="fp-filter-search">
+        <input type="search" inputmode="search" enterkeyhint="search" placeholder="搜场馆 / 标题 / 同行搭子" value="${esc(cur.q)}" oninput="fpSetArchiveFilter('q', this.value)" />
+        <button type="button" class="fp-filter-clear${fpArchiveHasFilter() ? '' : ' hidden'}" onclick="fpSetArchiveFilter('reset','')">清空</button>
+      </div>
+    </div>`;
+}
+window.fpArchiveFilterBarHtml = fpArchiveFilterBarHtml;
+
+function fpRefreshArchiveList() {
+  const wrap = document.querySelector('.fp-archive-list[data-fp-archive-list]');
+  if (!wrap) return;
+  const themeSolid = getComputedStyle(document.documentElement).getPropertyValue('--footprint-theme-solid').trim() || '#C8102E';
+  const all = Array.isArray(fpArchiveAllList) ? fpArchiveAllList : [];
+  const filtered = fpFilterFootprints(all);
+  wrap.innerHTML = filtered.length
+    ? fpArchiveRecordsHtml(filtered, themeSolid)
+    : `<div class="fp-filter-empty">没有符合筛选条件的场次<button type="button" class="fp-filter-reset-btn" onclick="fpSetArchiveFilter('reset','')">清空筛选</button></div>`;
+  const countEl = document.getElementById('fp-archive-filter-count');
+  if (countEl) countEl.textContent = filtered.length === all.length ? '' : ` · 筛选后 ${filtered.length} / ${all.length} 场`;
+  if (typeof preloadFootprintAlbumPhotoMap === 'function') {
+    setTimeout(() => { try { preloadFootprintAlbumPhotoMap(filtered); } catch (e) { /* ignore */ } }, 0);
+  }
+  if (typeof hydrateFootprintAlbumWallsByDate === 'function') {
+    setTimeout(() => { try { hydrateFootprintAlbumWallsByDate(filtered); } catch (e) { /* ignore */ } }, 0);
+  }
+}
+window.fpRefreshArchiveList = fpRefreshArchiveList;
+
+function fpSetArchiveFilter(key, value) {
+  const k = String(key || '');
+  if (k === 'reset') {
+    fpArchiveFilter.year = 'all';
+    fpArchiveFilter.city = 'all';
+    fpArchiveFilter.q = '';
+  } else if (k === 'year' || k === 'city' || k === 'q') {
+    fpArchiveFilter[k] = String(value == null ? '' : value);
+  } else {
+    return;
+  }
+  const bar = document.querySelector('.fp-filter-bar');
+  if (bar) {
+    if (k === 'q') {
+      const clearBtn = bar.querySelector('.fp-filter-clear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !fpArchiveHasFilter());
+    } else {
+      const holder = document.createElement('div');
+      holder.innerHTML = fpArchiveFilterBarHtml();
+      const next = holder.firstElementChild;
+      if (next) bar.replaceWith(next);
+    }
+  }
+  fpRefreshArchiveList();
+}
+window.fpSetArchiveFilter = fpSetArchiveFilter;
+
 function renderFootprintMapAndList() {
   try {
     if (!footprintCityRepairDone && typeof repairUnknownFootprintCities === 'function') {
@@ -1758,76 +1890,18 @@ function renderFootprintMapAndList() {
 
   const themeSolid = getComputedStyle(document.documentElement).getPropertyValue('--footprint-theme-solid').trim() || '#C8102E';
   const memoirCount = Object.values(fpReadShowStories()).filter(s => s && String(s.body || '').trim()).length;
+  fpArchiveAllList = list;
+  const filteredList = fpFilterFootprints(list);
 
   box.innerHTML = `
     ${renderChinaProvinceMap(list)}
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.archive ? '' : ' fp-card-collapsed'}${list.length ? '' : ' fp-archive-card--empty'}">
       ${fpCollapseHead(fpSectionOpen.archive, `🎫 足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button><button type="button" class="fp-story-neu-btn is-memoir" title="查看全部写过的现场回忆" onclick="event.stopPropagation(); openFootprintMemoir()">📖 回忆录 (${memoirCount})</button>`)}
       <div class="fp-collapse-body"${fpSectionOpen.archive ? '' : ' hidden'}>
-      <p class="footprint-archive-note">仅保存在本机</p>
-      <div class="fp-archive-list space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
-        ${list.map((f, idx) => {
-          const mColor = ARTIST_COLORS[f.artist]?.hex || themeSolid;
-          const scoreEntries = Object.entries(f.venueScores || {});
-          const secRec = getSecurityExperience(f.showKey) || (f.securityLevel || f.securityDetail ? {
-            level: f.securityLevel || '',
-            detail: f.securityDetail || '',
-            updatedAt: f.securityUpdatedAt || ''
-          } : null);
-          return `
-            <div class="fp-record-card px-3 py-2 rounded-lg bg-white border border-slate-200 hover:footprint-active-border transition-colors space-y-1.5${fpRecordOpen.has(fpRecordKeyOf(f)) ? '' : ' is-collapsed'}" data-fp-card="${escapeTicketHtml(fpRecordKeyOf(f))}">
-              <div class="fp-record-row flex items-center justify-between gap-2 text-xs" data-fp-card-toggle="${escapeTicketHtml(fpRecordKeyOf(f))}" role="button" tabindex="0" aria-label="展开或收起这场演出">
-                <div class="fp-record-main flex items-center gap-2 min-w-0">
-                  <span class="fp-record-caret" aria-hidden="true">▸</span>
-                  <span class="fp-record-dot w-2 h-2 rounded-full shrink-0" style="background:${mColor}"></span>
-                  <span class="fp-record-text text-slate-400" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${[fpStripStrayGlyphs(f.date).slice(0, 10), fpStripStrayGlyphs(typeof window.cleanVenueText === 'function' ? window.cleanVenueText(f.venue) : f.venue)].filter(Boolean).join(' · ')}</span>
-                </div>
-                <div class="fp-record-actions flex items-center gap-1 shrink-0">
-                  ${typeof window.setlistPillHtml === 'function' ? window.setlistPillHtml({ date: f.date, title: f.title, city: f.city, venue: f.venue }) : ''}
-                  <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="在「我的票夹」中查看 / 录入这场演出的票根">🎟️ 票根</button>
-                  <button type="button" onclick="removeFootprint('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')" class="tour-action-btn tour-action-btn--mini">移除</button>
-                </div>
-              </div>
-              <div class="fp-record-body space-y-1.5">
-              <div class="fp-buddy-row">
-                <span class="shrink-0">🤝 同行搭子</span>
-                ${f.buddyName ? `<span class="fp-buddy-tag">${escapeTicketHtml(f.buddyName)}</span>` : ''}
-                <input type="text" maxlength="20" value="${escapeTicketHtml(f.buddyName || '')}"
-                  placeholder="选填，仅存本机" onchange="saveFootprintBuddy('${escapeTicketHtml(String(f.id == null ? '' : f.id))}', this.value)" />
-                ${getBuddyNicknameSuggestions().filter(n => n !== f.buddyName).slice(0, 3).map(n =>
-                  `<button type="button" class="fp-buddy-chip" onclick="saveFootprintBuddy('${escapeTicketHtml(String(f.id == null ? '' : f.id))}', '${escapeTicketHtml(n).replace(/'/g, "&#39;")}')">${escapeTicketHtml(n)}</button>`
-                ).join('')}
-                ${f.buddyName ? `<button type="button" class="tour-action-btn tour-action-btn--mini shrink-0" title="写入自定义纪念日（同名同日自动覆盖）" onclick="createBuddyAnniversary('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')">🎂 生成搭子纪念日</button>` : ''}
-              </div>
-              <div class="fp-album-wall hidden" data-album-show="${escapeTicketHtml(f.showKey || `${f.date || ''}|${f.title || ''}`)}" data-album-date="${escapeTicketHtml(String(f.date || '').slice(0, 10))}" data-album-title="${escapeTicketHtml(f.title || '')}"></div>
-              ${(f.seatArea || scoreEntries.length || f.experienceNote) ? `
-                <details class="text-[11px] text-slate-600">
-                  <summary class="cursor-pointer text-slate-500 select-none">🏟️ 场馆体验归档（${f.seatArea ? f.seatArea + ' · ' : ''}${scoreEntries.length} 项维度${f.experienceNote ? ' · 含体验记录' : ''}）</summary>
-                  <div class="mt-1.5 space-y-1.5">
-                    ${f.seatArea ? `<div>💺 座位大区：<strong class="text-slate-800">${f.seatArea}</strong></div>` : ''}
-                    ${scoreEntries.length ? `<div class="flex flex-wrap gap-1">
-                        ${scoreEntries.map(([k, v]) => `<span class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">${k}：${v}</span>`).join('')}
-                      </div>` : ''}
-                    ${f.experienceNote ? `<p class="whitespace-pre-line text-slate-700">📝 ${f.experienceNote}</p>` : ''}
-                    ${f.ratedAt ? `<div class="text-[10px] text-slate-400">归档时间：${f.ratedAt}</div>` : ''}
-                    ${f.noteUpdatedAt ? `<div class="text-[10px] text-slate-400">评语更新：${f.noteUpdatedAt}</div>` : ''}
-                  </div>
-                </details>
-              ` : ''}
-              ${secRec ? `
-                <details class="text-[11px] text-slate-600">
-                  <summary class="cursor-pointer text-slate-500 select-none">🛡️ 演出期间安检体验归档（${secRec.level || '已记录细节'}）</summary>
-                  <div class="mt-1.5 space-y-1">
-                    <div>🔍 严格程度：<strong class="text-slate-800">${secRec.level || '未选择'}</strong></div>
-                    ${secRec.detail ? `<p class="whitespace-pre-line text-slate-700">📝 ${secRec.detail}</p>` : ''}
-                    ${secRec.updatedAt ? `<div class="text-[10px] text-slate-400">记录时间：${secRec.updatedAt}</div>` : ''}
-                  </div>
-                </details>
-              ` : ''}
-              </div>
-            </div>
-          `;
-        }).join('')}
+      <p class="footprint-archive-note">仅保存在本机<span id="fp-archive-filter-count">${filteredList.length === list.length ? '' : ` · 筛选后 ${filteredList.length} / ${list.length} 场`}</span></p>
+      ${fpArchiveFilterBarHtml()}
+      <div class="fp-archive-list space-y-1.5 max-h-72 overflow-y-auto no-scrollbar" data-fp-archive-list="1">
+        ${filteredList.length ? fpArchiveRecordsHtml(filteredList, themeSolid) : `<div class="fp-filter-empty">没有符合筛选条件的场次<button type="button" class="fp-filter-reset-btn" onclick="fpSetArchiveFilter('reset','')">清空筛选</button></div>`}
       </div>
       </div>
     </div>
@@ -1848,6 +1922,74 @@ function renderFootprintMapAndList() {
   try { layoutFootprintMapPins(); } catch (e) { /* ignore */ }
   requestAnimationFrame(() => { try { layoutFootprintMapPins(); } catch (e) { /* ignore */ } });
 }
+
+
+// 单条足迹卡片 HTML（供筛选后局部刷新复用）
+function fpArchiveRecordsHtml(list, themeSolid) {
+  return list.map((f, idx) => {
+    const mColor = ARTIST_COLORS[f.artist]?.hex || themeSolid;
+    const scoreEntries = Object.entries(f.venueScores || {});
+    const secRec = getSecurityExperience(f.showKey) || (f.securityLevel || f.securityDetail ? {
+      level: f.securityLevel || '',
+      detail: f.securityDetail || '',
+      updatedAt: f.securityUpdatedAt || ''
+    } : null);
+    return `
+      <div class="fp-record-card px-3 py-2 rounded-lg bg-white border border-slate-200 hover:footprint-active-border transition-colors space-y-1.5${fpRecordOpen.has(fpRecordKeyOf(f)) ? '' : ' is-collapsed'}" data-fp-card="${escapeTicketHtml(fpRecordKeyOf(f))}">
+        <div class="fp-record-row flex items-center justify-between gap-2 text-xs" data-fp-card-toggle="${escapeTicketHtml(fpRecordKeyOf(f))}" role="button" tabindex="0" aria-label="展开或收起这场演出">
+          <div class="fp-record-main flex items-center gap-2 min-w-0">
+            <span class="fp-record-caret" aria-hidden="true">▸</span>
+            <span class="fp-record-dot w-2 h-2 rounded-full shrink-0" style="background:${mColor}"></span>
+            <span class="fp-record-text text-slate-400" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${[fpStripStrayGlyphs(f.date).slice(0, 10), fpStripStrayGlyphs(typeof window.cleanVenueText === 'function' ? window.cleanVenueText(f.venue) : f.venue)].filter(Boolean).join(' · ')}</span>
+          </div>
+          <div class="fp-record-actions flex items-center gap-1 shrink-0">
+            ${typeof window.setlistPillHtml === 'function' ? window.setlistPillHtml({ date: f.date, title: f.title, city: f.city, venue: f.venue }) : ''}
+            <button type="button" onclick="openTicketWallet()" class="tour-action-btn tour-action-btn--mini" title="在「我的票夹」中查看 / 录入这场演出的票根">🎟️ 票根</button>
+            <button type="button" onclick="removeFootprint('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')" class="tour-action-btn tour-action-btn--mini">移除</button>
+          </div>
+        </div>
+        <div class="fp-record-body space-y-1.5">
+        <div class="fp-buddy-row">
+          <span class="shrink-0">🤝 同行搭子</span>
+          ${f.buddyName ? `<span class="fp-buddy-tag">${escapeTicketHtml(f.buddyName)}</span>` : ''}
+          <input type="text" maxlength="20" value="${escapeTicketHtml(f.buddyName || '')}"
+            placeholder="选填，仅存本机" onchange="saveFootprintBuddy('${escapeTicketHtml(String(f.id == null ? '' : f.id))}', this.value)" />
+          ${getBuddyNicknameSuggestions().filter(n => n !== f.buddyName).slice(0, 3).map(n =>
+            `<button type="button" class="fp-buddy-chip" onclick="saveFootprintBuddy('${escapeTicketHtml(String(f.id == null ? '' : f.id))}', '${escapeTicketHtml(n).replace(/'/g, "&#39;")}')">${escapeTicketHtml(n)}</button>`
+          ).join('')}
+          ${f.buddyName ? `<button type="button" class="tour-action-btn tour-action-btn--mini shrink-0" title="写入自定义纪念日（同名同日自动覆盖）" onclick="createBuddyAnniversary('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')">🎂 生成搭子纪念日</button>` : ''}
+        </div>
+        <div class="fp-album-wall hidden" data-album-show="${escapeTicketHtml(f.showKey || `${f.date || ''}|${f.title || ''}`)}" data-album-date="${escapeTicketHtml(String(f.date || '').slice(0, 10))}" data-album-title="${escapeTicketHtml(f.title || '')}"></div>
+        ${(f.seatArea || scoreEntries.length || f.experienceNote) ? `
+          <details class="text-[11px] text-slate-600">
+            <summary class="cursor-pointer text-slate-500 select-none">🏟️ 场馆体验归档（${f.seatArea ? f.seatArea + ' · ' : ''}${scoreEntries.length} 项维度${f.experienceNote ? ' · 含体验记录' : ''}）</summary>
+            <div class="mt-1.5 space-y-1.5">
+              ${f.seatArea ? `<div>💺 座位大区：<strong class="text-slate-800">${f.seatArea}</strong></div>` : ''}
+              ${scoreEntries.length ? `<div class="flex flex-wrap gap-1">
+                  ${scoreEntries.map(([k, v]) => `<span class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">${k}：${v}</span>`).join('')}
+                </div>` : ''}
+              ${f.experienceNote ? `<p class="whitespace-pre-line text-slate-700">📝 ${f.experienceNote}</p>` : ''}
+              ${f.ratedAt ? `<div class="text-[10px] text-slate-400">归档时间：${f.ratedAt}</div>` : ''}
+              ${f.noteUpdatedAt ? `<div class="text-[10px] text-slate-400">评语更新：${f.noteUpdatedAt}</div>` : ''}
+            </div>
+          </details>
+        ` : ''}
+        ${secRec ? `
+          <details class="text-[11px] text-slate-600">
+            <summary class="cursor-pointer text-slate-500 select-none">🛡️ 演出期间安检体验归档（${secRec.level || '已记录细节'}）</summary>
+            <div class="mt-1.5 space-y-1">
+              <div>🔍 严格程度：<strong class="text-slate-800">${secRec.level || '未选择'}</strong></div>
+              ${secRec.detail ? `<p class="whitespace-pre-line text-slate-700">📝 ${secRec.detail}</p>` : ''}
+              ${secRec.updatedAt ? `<div class="text-[10px] text-slate-400">记录时间：${secRec.updatedAt}</div>` : ''}
+            </div>
+          </details>
+        ` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+window.fpArchiveRecordsHtml = fpArchiveRecordsHtml;
 
 // 3. 纯前端 Canvas 纪念票根生成器（统一复古液态银白灰拟物质感，不取海报/属性色）
 let ticketShowRecords = [];
