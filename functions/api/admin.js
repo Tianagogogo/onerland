@@ -298,13 +298,54 @@ async function authorizeRequest(env, request) {
   return { ok: false, status: user ? 403 : 401 };
 }
 
-async function handleVerifyPassword(env, password) {
+// 管理员密码登录爆破防护（单 isolate 内存窗口；跨实例全局限制建议另配 Cloudflare WAF 速率规则）
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_MAX_FAILS = 8;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+const loginFails = new Map();
+
+function loginRateGate(ip) {
+  const now = Date.now();
+  const rec = loginFails.get(ip);
+  if (rec && rec.lockedUntil > now) {
+    return { ok: false, retryAfter: Math.ceil((rec.lockedUntil - now) / 1000) };
+  }
+  if (rec && now - rec.firstAt > LOGIN_WINDOW_MS) loginFails.delete(ip);
+  return { ok: true };
+}
+
+function loginRecordFail(ip) {
+  const now = Date.now();
+  let rec = loginFails.get(ip);
+  if (!rec || now - rec.firstAt > LOGIN_WINDOW_MS) {
+    rec = { fails: 0, firstAt: now, lockedUntil: 0 };
+    loginFails.set(ip, rec);
+  }
+  rec.fails += 1;
+  if (rec.fails >= LOGIN_MAX_FAILS) rec.lockedUntil = now + LOGIN_LOCK_MS;
+  if (loginFails.size > 5000) {
+    const oldest = [...loginFails.entries()].sort((a, b) => a[1].firstAt - b[1].firstAt)[0];
+    if (oldest) loginFails.delete(oldest[0]);
+  }
+}
+
+function loginClear(ip) {
+  loginFails.delete(ip);
+}
+
+async function handleVerifyPassword(env, password, ip) {
+  const gate = loginRateGate(ip);
+  if (!gate.ok) {
+    return json({ error: 'too many attempts, try later', retry_after: gate.retryAfter }, 429);
+  }
   if (!env.ADMIN_PASSWORD) {
     return json({ error: 'admin password not configured' }, 503);
   }
   if (!timingSafeEqual(password, env.ADMIN_PASSWORD)) {
+    loginRecordFail(ip);
     return json({ error: 'invalid admin password' }, 403);
   }
+  loginClear(ip);
   const issued = await issueAdminToken(env);
   return json({ ok: true, token: issued.token, expires_at: issued.expiresAt });
 }
@@ -927,7 +968,7 @@ export async function onRequest(context) {
     }
     // 密码验证本身不需要任何既有登录态。
     if (body && body.action === 'verifyPassword') {
-      return handleVerifyPassword(env, String(body.password || ''));
+      return handleVerifyPassword(env, String(body.password || ''), request.headers.get('CF-Connecting-IP') || 'unknown');
     }
   }
 
