@@ -344,7 +344,7 @@ function renderAnniversaryCard() {
           <p class="anniv-meet-line text-xs text-slate-600">${meetText}</p>
         </div>
         <div class="anniv-shortcuts flex items-center gap-1.5 shrink-0 flex-wrap">
-          <button type="button" onclick="switchMainTab('footprint')" class="tour-action-btn tour-action-btn--mini">🎫 生成纪念票根</button>
+          <button type="button" onclick="switchMainTab('footprint')" class="tour-action-btn tour-action-btn--mini">🎫 纪念票根</button>
           ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="tour-action-btn tour-action-btn--mini">🔮 今日黄历与签运</button>` : ''}
           <button type="button" onclick="openChantDictModal()" class="tour-action-btn tour-action-btn--mini">📣 应援宝典</button>
           <button type="button" onclick="openBrandModal()" class="tour-action-btn tour-action-btn--mini brand-entry-btn">💼 商务档案</button>
