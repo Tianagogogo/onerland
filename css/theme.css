@@ -22,6 +22,19 @@
   --r-lg: 12px;
   --r-xl: 16px;
   --r-pill: 999px;
+  /* 字号阶（v1587）：功能角标 9–11，正文 12–13，强调/标题 15+ */
+  --fs-micro: 9px;
+  --fs-xs: 10px;
+  --fs-sm: 11px;
+  --fs-md: 12px;
+  --fs-base: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 17px;
+  --fs-2xl: 20px;
+  --fs-3xl: 24px;
+  --lh-tight: 1.3;
+  --lh-snug: 1.5;
+  --lh-body: 1.65;
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -22161,3 +22174,26 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   transition: opacity 0.28s ease;
 }
 #scroll-progress.is-on { opacity: 1; }
+
+/* 📖 可读正文提阶（v1587）：只动段落/说明/长文，功能角标与按钮保持原密度 */
+.ma-detail-desc,
+.daily-note-card-body,
+.tl-detail-body p,
+.assistant-welcome,
+.fp-story-summary p,
+.exit-guide-item p,
+.collection-head p,
+.site-notice-text,
+.chant-detail-tip,
+.cq-desc,
+.travel-link-desc,
+.perks-rules {
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+}
+.fp-memoir-body,
+.help-guide-points li,
+.feedback-inbox-body {
+  font-size: var(--fs-lg);
+  line-height: 1.7;
+}
