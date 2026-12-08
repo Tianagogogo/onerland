@@ -22038,7 +22038,7 @@ body.tool-mode .home-quick-nav { display: none; }
   transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), width 0.3s cubic-bezier(0.25, 1, 0.5, 1), height 0.24s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.2s ease;
   will-change: transform, width;
 }
-.seg-slide-host > button { position: relative; z-index: 1; touch-action: pan-y; }
+.seg-slide-host > button { position: relative; z-index: 1; }
 /* 滑块接管底之后，选中态自身的底色/阴影要去掉，只保留文字变化 */
 .seg-slide-host > button.nav-pill-active,
 .seg-slide-host > button.is-active,

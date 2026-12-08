@@ -81,6 +81,8 @@
     let drag = null;
 
     host.addEventListener('pointerdown', event => {
+      // 仅桌面鼠标支持拖拽；触屏只保留点按滑动，避免和页面滚动、点击抢手势
+      if (event.pointerType !== 'mouse') return;
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       if (hostScrollable(host)) return;
       const btn = event.target.closest ? event.target.closest('button') : null;
