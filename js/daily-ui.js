@@ -1073,16 +1073,16 @@ function renderOnerDaily() {
   </div>`;
 
   host.innerHTML = `
-    <div class="daily-hero">
+    <div class="daily-hero daily-hero--compact">
       <div class="daily-hero-main">
+        <h2 class="sr-only">📺 ONER 物料</h2>
+        <p class="daily-hero-sub sr-only">按年份汇总全部物料 · 点击即看 · 观看进度只存本机</p>
         <div class="daily-hero-title-row">
-          <h2 class="text-lg font-bold text-slate-900">📺 ONER 物料</h2>
           <div class="daily-hero-btn-group">
             ${isAdmin ? `<button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-admin-only" onclick="loadOnerDaily(true)">🔄 刷新合集</button>` : ''}
             <button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-submit-entry" onclick="openMediaSubmissionModal()">➕ 投稿物料</button>
           </div>
         </div>
-        <p class="daily-hero-sub">按年份汇总全部物料 · 点击即看 · 观看进度只存本机</p>
       </div>
     </div>
     <div class="daily-order-block">

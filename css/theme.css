@@ -22381,3 +22381,35 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
     padding: 10px 12px !important;
   }
 }
+
+/* 🎬 物料合集：标题已由上方分段控件承担，头部收敛为右对齐操作条（v1598） */
+#view-daily-page .daily-hero.daily-hero--compact {
+  display: block;
+  padding: 0 !important;
+  margin: 0 0 8px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+#view-daily-page .daily-hero--compact .daily-hero-main {
+  width: 100%;
+}
+
+#view-daily-page .daily-hero--compact .daily-hero-title-row {
+  justify-content: flex-end;
+}
+
+#view-daily-page .daily-hero--compact h2,
+#view-daily-page .daily-hero--compact .daily-hero-sub {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
