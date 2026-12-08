@@ -21972,3 +21972,33 @@ body.tool-mode .home-quick-nav { display: none; }
   border-left: 1px solid rgba(203, 213, 225, 0.9);
 }
 .home-quick-nav.is-single { padding-bottom: 0; }
+
+/* 🎰 倒计时滚动数字（rolling-digits.js） */
+.rd-host { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+.rd-num {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1em;
+  vertical-align: -0.12em;
+  min-width: 0.56em;
+  text-align: center;
+}
+.rd-reel { display: block; will-change: transform; transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.25, 1); }
+.rd-reel > i { display: block; height: 1em; line-height: 1em; font-style: normal; }
+.rd-txt { white-space: pre; }
+/* 渐变文字容器（.countdown-value 用了 background-clip:text）里的数字改用实色，
+   否则 -webkit-text-fill-color: transparent 会继承到子元素、把数字刷成透明 */
+.countdown-value .rd-num,
+.countdown-value .rd-txt,
+.countdown-value .rd-reel > i,
+.countdown-value .rd-reel,
+.tl-sale-status--countdown .tl-sale-countdown .rd-num,
+.tl-sale-status--countdown .tl-sale-countdown .rd-txt,
+.tl-sale-status--countdown .tl-sale-countdown .rd-reel > i {
+  -webkit-text-fill-color: currentColor;
+  background: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd-reel { transition: none !important; }
+}

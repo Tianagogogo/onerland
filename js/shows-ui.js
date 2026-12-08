@@ -3656,6 +3656,7 @@ function updateCountdowns() {
     if (diff <= 0) {
       // 到点即清空，绝不显示 0 / 负数倒计时；随后按新状态重渲染（切换为已开票 / 已售罄）
       el.textContent = '';
+      el._rd = null;
       if (el.getAttribute('data-countdown-plain') === '1') needTimelineRefresh = true;
       else needRefresh = true;
       return;
@@ -3664,9 +3665,22 @@ function updateCountdowns() {
     const h = Math.floor((diff % 86400000) / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
     const s = Math.floor((diff % 60000) / 1000);
-    const hms = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    const hh = String(h).padStart(2, '0');
+    const mm = String(m).padStart(2, '0');
+    const ss = String(s).padStart(2, '0');
     // data-countdown-plain：首页微时间轴状态栏用「X天 HH:MM:SS」，不带「剩」字拼接
-    el.textContent = el.getAttribute('data-countdown-plain') === '1' ? `${d}天 ${hms}` : `剩 ${d}天${hms}`;
+    const plain = el.getAttribute('data-countdown-plain') === '1';
+    if (typeof window.renderRollingCountdown === 'function') {
+      const sep = { t: 'text', v: ':' };
+      const tokens = plain
+        ? [{ t: 'num', v: String(d) }, { t: 'text', v: '天 ' },
+           { t: 'num', v: hh }, sep, { t: 'num', v: mm }, sep, { t: 'num', v: ss }]
+        : [{ t: 'text', v: '剩 ' }, { t: 'num', v: String(d) }, { t: 'text', v: '天' },
+           { t: 'num', v: hh }, sep, { t: 'num', v: mm }, sep, { t: 'num', v: ss }];
+      window.renderRollingCountdown(el, tokens);
+    } else {
+      el.textContent = plain ? `${d}天 ${hh}:${mm}:${ss}` : `剩 ${d}天${hh}:${mm}:${ss}`;
+    }
   });
   if (needTimelineRefresh && typeof renderUpcomingMiniTimeline === 'function') renderUpcomingMiniTimeline();
   if (needRefresh) renderTourCards();
