@@ -480,8 +480,24 @@
   window.pickPhotoAlbumFiles = pickPhotoAlbumFiles;
 
   function handlePhotoAlbumInput(input) {
-    if (!input || !input.files) return;
-    openPhotoAlbumImport(input.files);
+    if (!input || !input.files || !input.files.length) return;
+    const files = input.files;
+    try {
+      const result = openPhotoAlbumImport(files);
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {
+          if (typeof showToast === 'function') {
+            showToast('读取照片失败，请减少单次数量，或改用 JPG/PNG 后重试');
+          }
+        });
+      }
+    } catch (e) {
+      if (typeof showToast === 'function') {
+        showToast('读取照片失败，请减少单次数量后重试');
+      }
+    } finally {
+      input.value = '';
+    }
   }
   window.handlePhotoAlbumInput = handlePhotoAlbumInput;
 
