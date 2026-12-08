@@ -22322,3 +22322,37 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
     min-height: 44px;
   }
 }
+
+/* 🪟 手机底栏轻透毛玻璃（v1596）：外层与轨道都降低不透明度，激活胶囊保留可读性 */
+@media (max-width: 639.98px) {
+  nav.fixed.bottom-0 {
+    background: rgba(248, 250, 252, 0.46) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+    backdrop-filter: blur(18px) saturate(160%) !important;
+    box-shadow: 0 -4px 18px rgba(148, 163, 184, 0.1) !important;
+  }
+
+  nav.fixed.bottom-0 .nav-segment--block {
+    background: linear-gradient(180deg, rgba(234, 238, 244, 0.58) 0%, rgba(242, 245, 249, 0.52) 100%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    backdrop-filter: blur(14px) saturate(150%);
+    border-color: rgba(255, 255, 255, 0.72) !important;
+  }
+
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill {
+    position: relative !important;
+    min-height: 34px !important;
+    height: 34px !important;
+  }
+
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -5px;
+    bottom: -5px;
+    border-radius: inherit;
+    pointer-events: auto;
+  }
+}
