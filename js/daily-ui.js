@@ -1031,6 +1031,14 @@ function renderOnerDaily() {
   });
   if (notesOnly && dailyState.page !== 1) dailyState.page = 1;
   const isAdmin = typeof canEditContent === 'function' && canEditContent();
+  const dailyHeaderActions = document.getElementById('daily-header-actions');
+  if (dailyHeaderActions) {
+    dailyHeaderActions.classList.remove('hidden');
+    dailyHeaderActions.innerHTML = `
+      ${isAdmin ? `<button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-admin-only" onclick="loadOnerDaily(true)" title="刷新合集">🔄 <span class="daily-header-btn-text">刷新合集</span></button>` : ''}
+      <button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-submit-entry" onclick="openMediaSubmissionModal()" title="投稿物料">➕ <span class="daily-header-btn-text daily-header-btn-text--full">投稿物料</span><span class="daily-header-btn-text daily-header-btn-text--short">投稿</span></button>
+    `;
+  }
   const rowIdSet = new Set(dailyState.rows.map(r => String(r.id)));
   dailyState.selected.forEach(id => { if (!rowIdSet.has(String(id))) dailyState.selected.delete(id); });
   const allChannels = getOnerDailyChannels();
@@ -1073,18 +1081,6 @@ function renderOnerDaily() {
   </div>`;
 
   host.innerHTML = `
-    <div class="daily-hero daily-hero--compact">
-      <div class="daily-hero-main">
-        <h2 class="sr-only">📺 ONER 物料</h2>
-        <p class="daily-hero-sub sr-only">按年份汇总全部物料 · 点击即看 · 观看进度只存本机</p>
-        <div class="daily-hero-title-row">
-          <div class="daily-hero-btn-group">
-            ${isAdmin ? `<button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-admin-only" onclick="loadOnerDaily(true)">🔄 刷新合集</button>` : ''}
-            <button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-submit-entry" onclick="openMediaSubmissionModal()">➕ 投稿物料</button>
-          </div>
-        </div>
-      </div>
-    </div>
     <div class="daily-order-block">
     ${dailyTagFilterHtml()}
     <div class="daily-tool-row">

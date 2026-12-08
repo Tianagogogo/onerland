@@ -576,8 +576,10 @@
     });
     const materials = document.getElementById('oner-daily-root');
     const archive = document.getElementById('media-archive-root');
+    const headerActions = document.getElementById('daily-header-actions');
     if (materials) materials.classList.toggle('hidden', next !== 'materials');
     if (archive) archive.classList.toggle('hidden', next !== 'archive');
+    if (headerActions) headerActions.classList.toggle('hidden', next === 'archive');
     if (next === 'archive') {
       if (!state.loaded) loadData();
       else render();

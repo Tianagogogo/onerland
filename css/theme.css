@@ -22382,34 +22382,72 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   }
 }
 
-/* 🎬 物料合集：标题已由上方分段控件承担，头部收敛为右对齐操作条（v1598） */
-#view-daily-page .daily-hero.daily-hero--compact {
-  display: block;
-  padding: 0 !important;
-  margin: 0 0 8px !important;
-  background: transparent !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-
-#view-daily-page .daily-hero--compact .daily-hero-main {
+/* 🎬 物料合集：投稿/刷新并入分段栏，避免单独占一行（v1599） */
+.daily-subtab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   width: 100%;
 }
 
-#view-daily-page .daily-hero--compact .daily-hero-title-row {
-  justify-content: flex-end;
+.daily-subtab-bar .daily-subtabs {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
 }
 
-#view-daily-page .daily-hero--compact h2,
-#view-daily-page .daily-hero--compact .daily-hero-sub {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+.daily-header-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.daily-header-actions .daily-hero-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  border-radius: var(--r-lg);
+}
+
+.daily-header-btn-text--short {
+  display: none;
+}
+
+@media (max-width: 639.98px) {
+  .daily-subtab-bar {
+    gap: 8px;
+  }
+
+  .daily-subtab-bar .daily-subtabs {
+    gap: 4px;
+    padding: 3px;
+  }
+
+  .daily-subtab-bar .daily-subtab {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .daily-header-actions {
+    gap: 6px;
+  }
+
+  .daily-header-actions .daily-hero-btn {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .daily-header-btn-text--full {
+    display: none;
+  }
+
+  .daily-header-btn-text--short {
+    display: inline;
+  }
 }
