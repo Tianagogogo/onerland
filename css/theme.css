@@ -14324,6 +14324,28 @@ footer.site-footer {
 .fp-record-card { max-width: 100%; min-width: 0; box-sizing: border-box; }
 .fp-record-row { min-width: 0; max-width: 100%; }
 .fp-record-main { min-width: 0; flex: 1 1 auto; }
+/* 单条足迹卡片：标题行常显，内容按需展开 */
+.fp-record-card [data-fp-card-toggle] {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fp-record-caret {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 10px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--c-slate-400);
+  transform-origin: 50% 50%;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+}
+.fp-record-card:not(.is-collapsed) .fp-record-caret {
+  transform: rotate(90deg);
+  color: var(--c-slate-600);
+}
+.fp-record-body { min-width: 0; }
+.fp-record-card.is-collapsed .fp-record-body { display: none; }
+.fp-record-card.is-collapsed [data-fp-card-toggle]:hover .fp-record-caret { color: var(--c-slate-600); }
 .fp-record-dot { width: 8px; height: 8px; flex: 0 0 8px; flex-shrink: 0; }
 .fp-record-text { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
 .fp-record-actions { flex: 0 0 auto; }

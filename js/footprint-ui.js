@@ -1,5 +1,45 @@
 // 足迹页折叠状态：所有功能卡片默认收起，仅保留单行标题栏
 const fpSectionOpen = { pref: false, map: false, archive: false };
+// 单条足迹卡片的展开状态（默认收起，只留日期 · 场馆与操作）
+const fpRecordOpen = new Set();
+function fpRecordKeyOf(f) {
+  if (!f) return '';
+  const id = String(f.id == null ? '' : f.id);
+  if (id) return `id:${id}`;
+  return `k:${String(f.showKey || '')}|${String(f.date || '').slice(0, 10)}|${String(f.title || '')}`;
+}
+function fpToggleRecordCard(toggle) {
+  if (!toggle) return;
+  const card = toggle.closest('.fp-record-card');
+  if (!card) return;
+  const key = toggle.getAttribute('data-fp-card-toggle') || card.getAttribute('data-fp-card') || '';
+  const collapsed = card.classList.toggle('is-collapsed');
+  if (key) {
+    if (collapsed) fpRecordOpen.delete(key); else fpRecordOpen.add(key);
+  }
+  if (!collapsed && typeof window.hydrateFootprintAlbumWalls === 'function') {
+    window.setTimeout(() => { try { window.hydrateFootprintAlbumWalls(); } catch (e) { /* ignore */ } }, 30);
+  }
+}
+window.fpToggleRecordCard = fpToggleRecordCard;
+document.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || !target.closest) return;
+  const toggle = target.closest('[data-fp-card-toggle]');
+  if (!toggle) return;
+  if (target.closest('.fp-record-actions') || target.closest('input, select, textarea, a, button, label')) return;
+  event.preventDefault();
+  fpToggleRecordCard(toggle);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+  const target = event.target;
+  if (!target || !target.closest) return;
+  const toggle = target.closest('[data-fp-card-toggle]');
+  if (!toggle) return;
+  event.preventDefault();
+  fpToggleRecordCard(toggle);
+});
 
 // 手机端默认展开「足迹地图」，电脑端保持收起
 try {
@@ -1735,9 +1775,10 @@ function renderFootprintMapAndList() {
             updatedAt: f.securityUpdatedAt || ''
           } : null);
           return `
-            <div class="fp-record-card px-3 py-2 rounded-lg bg-white border border-slate-200 hover:footprint-active-border transition-colors space-y-1.5">
-              <div class="fp-record-row flex items-center justify-between gap-2 text-xs">
+            <div class="fp-record-card px-3 py-2 rounded-lg bg-white border border-slate-200 hover:footprint-active-border transition-colors space-y-1.5${fpRecordOpen.has(fpRecordKeyOf(f)) ? '' : ' is-collapsed'}" data-fp-card="${escapeTicketHtml(fpRecordKeyOf(f))}">
+              <div class="fp-record-row flex items-center justify-between gap-2 text-xs" data-fp-card-toggle="${escapeTicketHtml(fpRecordKeyOf(f))}" role="button" tabindex="0" aria-label="展开或收起这场演出">
                 <div class="fp-record-main flex items-center gap-2 min-w-0">
+                  <span class="fp-record-caret" aria-hidden="true">▸</span>
                   <span class="fp-record-dot w-2 h-2 rounded-full shrink-0" style="background:${mColor}"></span>
                   <span class="fp-record-text text-slate-400" title="${escapeTicketHtml(fpStripStrayGlyphs(f.title))}">${[fpStripStrayGlyphs(f.date).slice(0, 10), fpStripStrayGlyphs(typeof window.cleanVenueText === 'function' ? window.cleanVenueText(f.venue) : f.venue)].filter(Boolean).join(' · ')}</span>
                 </div>
@@ -1747,6 +1788,7 @@ function renderFootprintMapAndList() {
                   <button type="button" onclick="removeFootprint('${escapeTicketHtml(String(f.id == null ? '' : f.id))}')" class="tour-action-btn tour-action-btn--mini">移除</button>
                 </div>
               </div>
+              <div class="fp-record-body space-y-1.5">
               <div class="fp-buddy-row">
                 <span class="shrink-0">🤝 同行搭子</span>
                 ${f.buddyName ? `<span class="fp-buddy-tag">${escapeTicketHtml(f.buddyName)}</span>` : ''}
@@ -1782,6 +1824,7 @@ function renderFootprintMapAndList() {
                   </div>
                 </details>
               ` : ''}
+              </div>
             </div>
           `;
         }).join('')}
