@@ -22022,3 +22022,26 @@ body.tool-mode .home-quick-nav { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .ma-grid .ma-card { transition: none !important; transform: none !important; }
 }
+
+/* 🍎 分段控件滑动指示块（segmented-thumb.js）：iOS 式选中块平移 */
+.seg-slide-host { position: relative; }
+.seg-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 0.34s cubic-bezier(0.22, 0.8, 0.25, 1), width 0.34s cubic-bezier(0.22, 0.8, 0.25, 1), height 0.2s ease, opacity 0.2s ease;
+  will-change: transform, width;
+}
+.seg-slide-host > button { position: relative; z-index: 1; }
+/* 滑块接管底之后，选中态自身的底色/阴影要去掉，只保留文字变化 */
+.seg-slide-host > button.nav-pill-active,
+.seg-slide-host > button.is-active,
+.seg-slide-host > button.nav-pill-active:hover { background: transparent !important; box-shadow: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .seg-thumb { transition: none !important; }
+}
