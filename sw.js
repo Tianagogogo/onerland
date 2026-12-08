@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v692';
+const CACHE_NAME = 'onerland-pwa-v693';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -185,6 +185,10 @@ self.addEventListener('fetch', event => {
 });
 
 function routeFetch(event) {
+  // /sb 是 Supabase 同源反代：缓存由边缘节点负责，Service Worker 不参与，避免大 JSON 被整份写入 Cache Storage
+  try {
+    if (new URL(event.request.url).pathname.indexOf('/sb/') === 0) return;
+  } catch (e) { /* ignore */ }
   if (isImageRequest(event.request)) {
     event.respondWith(handleImageRequest(event.request));
     return;

@@ -172,8 +172,8 @@ async function fetchShowMedia(showId) {
       if (!res.ok) return { scheduleImgs: [], viewImgs: [] };
       const data = await res.json();
       const out = {
-        scheduleImgs: Array.isArray(data && data.scheduleImgs) ? data.scheduleImgs.filter(Boolean) : [],
-        viewImgs: Array.isArray(data && data.viewImgs) ? data.viewImgs.filter(Boolean) : []
+        scheduleImgs: Array.isArray(data && data.scheduleImgs) ? data.scheduleImgs.filter(Boolean).map(onerProxyMediaUrl) : [],
+        viewImgs: Array.isArray(data && data.viewImgs) ? data.viewImgs.filter(Boolean).map(onerProxyMediaUrl) : []
       };
       return out;
     } catch (e) {
@@ -1334,7 +1334,7 @@ function extractSeatUrlFromPlatform(raw) {
   const jsonText = str.startsWith('ARCHIVE:') ? str.slice(8) : (str.startsWith('META:') ? str.slice(5) : str);
   let meta = {};
   try { meta = JSON.parse(jsonText); } catch (e) { return ''; }
-  return String(meta.seatUrl || meta.seatMapUrl || meta.seatMap || meta.seat_map || meta.seat_url || '').trim();
+  return onerProxyMediaUrl(String(meta.seatUrl || meta.seatMapUrl || meta.seatMap || meta.seat_map || meta.seat_url || '').trim());
 }
 
 // P0.1 & P0.2：仅在本地快照与 IndexedDB 均无缓存时才按 id 查询云端，并区分 402/403/404/离线状态
@@ -2194,13 +2194,29 @@ window.normalizeShowRowPlatformText = normalizeShowRowPlatformText;
 window.repairStoredTourTitleCache = repairStoredTourTitleCache;
 
 // 将 Supabase 行解析为站点状态：轻量首屏与完整数据共用同一套解析，避免字段漂移
+// 线上 /sb 反代：把 Supabase 公开存储的绝对地址改写成同源路径（本地预览与直连时原样返回）
+function onerProxyMediaUrl(url) {
+  const s = String(url == null ? '' : url);
+  if (!s) return s;
+  let proxied = false;
+  try {
+    proxied = typeof OnerSupabaseConfig !== 'undefined'
+      && typeof OnerSupabaseConfig.usesProxy === 'function'
+      && OnerSupabaseConfig.usesProxy();
+  } catch (e) { proxied = false; }
+  if (!proxied) return s;
+  return s.replace(/https?:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\//gi, '/sb/storage/v1/object/public/');
+}
+window.onerProxyMediaUrl = onerProxyMediaUrl;
+
 function buildTourStateFromRows(list) {
     const tickets = [];
     const archives = [];
 
     for (const row of list) {
       const rawTitle = row.title || '';
-      const rawPlat = row.platform || '';
+      // 线上走 /sb 反代时，把 META 里的 Supabase 存储绝对地址改写成同源路径，才能吃到边缘缓存
+      const rawPlat = onerProxyMediaUrl(row.platform || '');
 
       // 历史隐藏标记行（HIDDEN|...）绝不当成真实演出解析
       if (rawTitle.startsWith('HIDDEN|') || rawTitle.includes('HIDDEN|')) continue;
@@ -3699,6 +3715,37 @@ function applyTourRowsToState(rows) {
   AppState.lastTourSyncAt = Date.now();
 }
 
+// 快照优先渲染之后，用极小响应的版本号接口判断云端是否有更新；有更新才静默拉一次全量。
+let tourBackgroundRefreshStarted = false;
+function maybeRefreshTourInBackground() {
+  if (tourBackgroundRefreshStarted) return;
+  tourBackgroundRefreshStarted = true;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (typeof window.isSupabaseQuotaBlocked === 'function' && window.isSupabaseQuotaBlocked()) return;
+  } catch (e) { return; }
+  window.setTimeout(async () => {
+    try {
+      if (typeof window.isSupabaseQuotaBlocked === 'function' && window.isSupabaseQuotaBlocked()) return;
+      const version = await fetchContentVersion();
+      if (!version) return;
+      const cached = readShowsPayloadCache();
+      if (cached && String(cached.v) === String(version)) return;
+      const rows = await fetchTicketRowsFromCloud();
+      if (!Array.isArray(rows) || !rows.length) return;
+      const before = (AppState.cloudTickets || []).length + (AppState.cloudArchives || []).length;
+      applyTourRowsToState(rows);
+      const after = (AppState.cloudTickets || []).length + (AppState.cloudArchives || []).length;
+      // 数据量没变化就不重绘，避免打断用户正在看的内容
+      if (before && before === after) return;
+      setShowsFallbackMode(false);
+      renderLoadedTourData();
+      if (typeof writeOfflineTourSnapshot === 'function') writeOfflineTourSnapshot(rows);
+    } catch (e) { /* 静默失败：保持快照视图，下一次进入再试 */ }
+  }, 1500);
+}
+window.maybeRefreshTourInBackground = maybeRefreshTourInBackground;
+
 async function loadTourData(force) {
   force = Boolean(force);
   const loadSeq = ++tourLoadSeq;
@@ -3720,6 +3767,7 @@ async function loadTourData(force) {
       if (window.OnerShowsIDB && typeof window.OnerShowsIDB.saveShows === 'function') {
         window.OnerShowsIDB.saveShows(snapRows);
       }
+      maybeRefreshTourInBackground();
       return;
     }
     // 第 2 层：IndexedDB 本地缓存
@@ -3729,6 +3777,7 @@ async function loadTourData(force) {
         applyTourRowsToState(idbRows);
         setShowsFallbackMode(true);
         renderLoadedTourData();
+        maybeRefreshTourInBackground();
         return;
       }
     }

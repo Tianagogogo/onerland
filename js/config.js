@@ -8,8 +8,19 @@ const OnerSupabaseConfig = (() => {
   ].join('.');
   // 长期方案：外部图床上传接口（如 Cloudflare R2 Worker / 独立图床），配置后图片优先上传至外部图床以降低 Supabase 出网流量
   const _externalImageUploadUrl = '';
+  // 线上走 /sb 同源反代（functions/sb：只读接口与公开图片带边缘缓存，402 时回退旧缓存），本地预览仍直连
+  const _proxyHosts = ['onerland.com', 'www.onerland.com'];
+  const useProxy = () => {
+    try {
+      return typeof location !== 'undefined' && _proxyHosts.indexOf(location.hostname) >= 0;
+    } catch (e) {
+      return false;
+    }
+  };
   return Object.freeze({
-    getUrl: () => _url,
+    getUrl: () => (useProxy() ? '/sb' : _url),
+    getDirectUrl: () => _url,
+    usesProxy: useProxy,
     getKey: () => _anonKey,
     getHeaders: (extra) => Object.assign({
       'apikey': _anonKey,
