@@ -230,6 +230,15 @@ function renderAnniversaryCard() {
     ? (toolTargetSaved || (/^(ONER|岳岳|木子洋|灵超|全员)/i.test(rawTarget) ? 'xxx' : rawTarget))
     : rawTarget;
 
+  // 数字增长动画只在一次会话里播一次，避免每次重渲染都滚一遍
+  const annivTickerEnabled = (() => {
+    try {
+      if (sessionStorage.getItem('onerland_anniv_ticked') === '1') return false;
+      sessionStorage.setItem('onerland_anniv_ticked', '1');
+      return true;
+    } catch (e) { return false; }
+  })();
+
   const start = new Date(String(ann.firstMeetDate || '2018-08-30').replace(/-/g, '/'));
   const meetDays = isNaN(start) ? 0 : Math.max(1, Math.floor((Date.now() - start.getTime()) / 86400000));
 
@@ -332,7 +341,7 @@ function renderAnniversaryCard() {
               style="${gradientTextStyle || `color:${accent.solid}`}"
               title="点击管理入坑 / 纪念日期 · 正数或倒计时 · 生日与自定义纪念日"
               aria-label="打开时光提醒与纪念日管理"
-              onclick="openAnniversaryManager()">${meetDays}</button> 天
+              onclick="openAnniversaryManager()">${annivTickerEnabled ? `<span data-tick-value="${meetDays}">0</span>` : meetDays}</button> 天
             <span class="text-slate-400">·</span>
             已点亮线下 <button type="button" class="anniv-hot-number"
               style="${gradientTextStyle || `color:${accent.solid}`}"

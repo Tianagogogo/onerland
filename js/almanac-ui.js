@@ -598,7 +598,7 @@ function ensureLunarLibrary() {
   if (window.__lunarPromise) return window.__lunarPromise;
   window.__lunarPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = './js/vendor/lunar.min.js?v=20261208_1583';
+    script.src = './js/vendor/lunar.min.js?v=20261208_1584';
     script.async = true;
     script.onload = () => resolve(typeof window.Lunar !== 'undefined');
     script.onerror = () => resolve(false);
