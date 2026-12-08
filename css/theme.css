@@ -22267,3 +22267,58 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
     scroll-behavior: auto;
   }
 }
+
+/* 📱 触控热区第一批（v1595）：只在触屏设备扩大命中范围，不改变桌面视觉密度 */
+@media (pointer: coarse) {
+  nav.fixed.bottom-0 .nav-segment--block .nav-pill {
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+
+  [class*="-close"],
+  .ma-modal-close,
+  .site-notice-close {
+    position: relative;
+  }
+
+  [class*="-close"]::before,
+  .ma-modal-close::before,
+  .site-notice-close::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: inherit;
+    pointer-events: auto;
+  }
+
+  .daily-row-toggle,
+  .checkin-head-delete,
+  .checkin-head-proof,
+  .header-unified-btn {
+    position: relative;
+  }
+
+  .daily-row-toggle::before,
+  .checkin-head-delete::before,
+  .checkin-head-proof::before,
+  .header-unified-btn::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: inherit;
+    pointer-events: auto;
+  }
+
+  .daily-row,
+  .checkin-row,
+  .ledger-row,
+  .postcard-list-item,
+  .capsule-item-head,
+  .travel-group-head,
+  .feedback-inbox-item,
+  .fp-record-row,
+  .help-guide-item,
+  .exit-guide-item {
+    min-height: 44px;
+  }
+}
