@@ -1102,7 +1102,7 @@ function renderOnerDaily() {
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
         <button type="button" class="tour-action-btn daily-notes-only-btn${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">📝 有笔记(<span id="daily-notes-filter-count">${noteCount}</span>)</button>
         <button type="button" class="tour-action-btn daily-unwatched-only-btn${unwatchedOnly ? ' is-active' : ''}" aria-pressed="${unwatchedOnly}" onclick="toggleOnerDailyUnwatchedOnly()">⬜ 未看(${unwatchedCount})</button>
-        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 个人笔记 / 日期" oninput="handleOnerDailySearchInput(event, this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
+        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 笔记 / 日期，回车检索" enterkeyhint="search" oninput="handleOnerDailySearchInput(event, this)" onkeydown="handleOnerDailySearchKeydown(event, this)" onblur="handleOnerDailySearchBlur(this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
     </div>
     ${isAdmin ? `<div class="daily-batch-bar">
       <button type="button" id="daily-select-all" class="tour-action-btn tour-action-btn--mini" onclick="selectAllOnerDailyRows()">☑️ 全选当前列表</button>
@@ -1271,9 +1271,41 @@ function setOnerDailyMonth(month) {
   renderOnerDaily();
 }
 
+// 搜索：输入过程中绝不重绘（重绘会销毁输入框，手机端键盘会被收起、后续按键全部丢失）
+let __dailySearchTimer = 0;
+
+function applyOnerDailySearchValue(value) {
+  const val = String(value || '');
+  if (val === dailyState.query) return;
+  setOnerDailyQuery(val);
+}
+
 function handleOnerDailySearchInput(e, input) {
   if (dailyState.searchComposing || (e && e.isComposing)) return;
-  setOnerDailyQuery(input ? input.value : '');
+  const val = input ? input.value : '';
+  if (__dailySearchTimer) clearTimeout(__dailySearchTimer);
+  // 只有已经离开输入框（比如点了别处）才允许延迟生效，避免边打字边重绘
+  __dailySearchTimer = setTimeout(() => {
+    __dailySearchTimer = 0;
+    if (document.activeElement === input) return;
+    applyOnerDailySearchValue(val);
+  }, 400);
+}
+
+function handleOnerDailySearchKeydown(e, input) {
+  if (!e || (e.key !== 'Enter' && e.keyCode !== 13)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (__dailySearchTimer) { clearTimeout(__dailySearchTimer); __dailySearchTimer = 0; }
+  const val = input ? input.value : '';
+  // 先收起键盘再重绘，否则 iOS 上输入框被替换后键盘会直接消失
+  if (input && typeof input.blur === 'function') input.blur();
+  applyOnerDailySearchValue(val);
+}
+
+function handleOnerDailySearchBlur(input) {
+  if (__dailySearchTimer) { clearTimeout(__dailySearchTimer); __dailySearchTimer = 0; }
+  applyOnerDailySearchValue(input ? input.value : '');
 }
 
 function handleOnerDailySearchCompositionStart() {
@@ -1282,7 +1314,8 @@ function handleOnerDailySearchCompositionStart() {
 
 function handleOnerDailySearchCompositionEnd(e, input) {
   dailyState.searchComposing = false;
-  setOnerDailyQuery(input ? input.value : '');
+  // 中文输入法选词结束后不立刻重绘，等回车或失焦再检索
+  if (input && document.activeElement !== input) applyOnerDailySearchValue(input.value);
 }
 
 function setOnerDailyQuery(q) {
@@ -2624,6 +2657,8 @@ window.getMediaDedupKey = getMediaDedupKey;
 window.setOnerDailyYear = setOnerDailyYear;
 window.setOnerDailyMonth = setOnerDailyMonth;
 window.handleOnerDailySearchInput = handleOnerDailySearchInput;
+window.handleOnerDailySearchKeydown = handleOnerDailySearchKeydown;
+window.handleOnerDailySearchBlur = handleOnerDailySearchBlur;
 window.handleOnerDailySearchCompositionStart = handleOnerDailySearchCompositionStart;
 window.handleOnerDailySearchCompositionEnd = handleOnerDailySearchCompositionEnd;
 window.setOnerDailyQuery = setOnerDailyQuery;
