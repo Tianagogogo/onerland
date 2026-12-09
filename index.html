@@ -6,7 +6,7 @@
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
   <script src="./js/vendor/tailwind.js?v=20261209_1251"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261209_1251" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261210_1105" />
   <link rel="manifest" href="./manifest.json" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
@@ -1518,7 +1518,53 @@
           <h3 class="postcard-modal-title">✉️ ONERLAND 追星明信片</h3>
           <p class="postcard-modal-sub">每一段追星时光，都值得被好好寄出</p>
         </div>
-        <button type="button" class="postcard-close-btn" onclick="closePostcardModal()" aria-label="关闭">✕</button>
+        <div class="postcard-head-actions">
+          <!-- 🎄 圣诞树入口：手绘礼物盒，隔几秒轻轻晃一下（纯 CSS，不加载任何额外文件） -->
+          <a href="/tree/" id="treeGiftEntry" class="tree-gift-entry" style="display:none" title="礼物盒里是这一年的封面树" aria-label="打开粒子圣诞树">
+            <svg class="tree-gift-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="tgBox" x1="0" y1="0" x2="0.35" y2="1">
+                  <stop offset="0" stop-color="#d3363c"/><stop offset="0.45" stop-color="#c22a30"/><stop offset="1" stop-color="#981c23"/>
+                </linearGradient>
+                <linearGradient id="tgLid" x1="0" y1="0" x2="0.3" y2="1">
+                  <stop offset="0" stop-color="#dd4348"/><stop offset="1" stop-color="#a82027"/>
+                </linearGradient>
+                <linearGradient id="tgGold" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#ffeec0"/><stop offset="0.5" stop-color="#e8b74d"/><stop offset="1" stop-color="#c8933a"/>
+                </linearGradient>
+              </defs>
+              <ellipse class="tg-shadow" cx="24" cy="42.4" rx="12.5" ry="2.4"/>
+              <g class="tg-body">
+                <rect x="11.5" y="21" width="25" height="18" rx="2.6" fill="url(#tgBox)"/>
+                <rect x="9" y="14.6" width="30" height="8.4" rx="2.4" fill="url(#tgLid)"/>
+                <rect x="21.3" y="14.6" width="5.4" height="24.4" fill="url(#tgGold)" opacity="0.95"/>
+                <path d="M24 14.8C18.6 14.8 15.8 10.8 18.6 9.1c2.6-1.5 4.7 2.2 5.4 5.7Z" fill="url(#tgGold)"/>
+                <path d="M24 14.8c5.4 0 8.2-4 5.4-5.7-2.6-1.5-4.7 2.2-5.4 5.7Z" fill="url(#tgGold)"/>
+                <circle cx="24" cy="13.2" r="2.1" fill="#f6d071"/>
+              </g>
+            </svg>
+            <span class="tree-gift-label">圣诞树</span>
+          </a>
+          <button type="button" class="postcard-close-btn" onclick="closePostcardModal()" aria-label="关闭">✕</button>
+        </div>
+        <script>
+          /* 圣诞树入口：现阶段只给管理员看，确认后再改成全站可见 */
+          (function () {
+            var el = document.getElementById('treeGiftEntry');
+            if (!el) return;
+            var tries = 0;
+            function sync() {
+              var on = false;
+              try {
+                if (typeof window.canEditContent === 'function') on = !!window.canEditContent();
+                else if (typeof AppState !== 'undefined' && AppState) on = !!(AppState.isAdmin || AppState.isAdminPasswordVerified);
+              } catch (e) { on = false; }
+              el.style.display = on ? '' : 'none';
+              if (!on && ++tries < 40) setTimeout(sync, 500);   /* 等管理员状态校验完 */
+            }
+            sync();
+          })();
+        </script>
       </div>
       <div id="postcard-modal-body" class="postcard-modal-body"></div>
     </div>
