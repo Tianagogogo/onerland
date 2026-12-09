@@ -16307,17 +16307,18 @@ img.is-media-fallback {
 /* 圣诞树入口：手绘礼物盒，隔几秒自己轻轻晃两下（纯 CSS，不额外请求资源） */
 .postcard-head-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .tree-gift-entry {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 10px 4px 6px; border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.42);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(241, 245, 249, 0.88));
-  color: #475569; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
-  text-decoration: none; white-space: nowrap;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 12px;
+  text-decoration: none; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s ease, background 0.18s ease;
 }
-.tree-gift-entry:hover { transform: translateY(-1px); border-color: rgba(203, 148, 58, 0.55); box-shadow: 0 5px 14px rgba(15, 23, 42, 0.1); }
-.tree-gift-svg { width: 26px; height: 26px; overflow: visible; }
+.tree-gift-entry:hover, .tree-gift-entry:focus-visible {
+  transform: translateY(-1px) scale(1.06);
+  background: rgba(226, 232, 240, 0.6);
+  outline: none;
+}
+.tree-gift-entry:active { transform: scale(0.96); }
+.tree-gift-svg { width: 30px; height: 30px; overflow: visible; }
 .tree-gift-svg .tg-shadow { fill: rgba(15, 23, 42, 0.14); transform-origin: 24px 42.4px; animation: tgShadow 4s ease-in-out infinite; }
 .tree-gift-svg .tg-body {
   transform-origin: 24px 40px;
@@ -16337,7 +16338,6 @@ img.is-media-fallback {
   58% { opacity: 0.45; transform: scaleX(0.8); }
   68% { opacity: 0.9; transform: scaleX(1.05); }
 }
-@media (max-width: 520px) { .tree-gift-label { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .tree-gift-svg .tg-body, .tree-gift-svg .tg-shadow { animation: none; }
 }
