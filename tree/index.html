@@ -2131,6 +2131,17 @@
         }
         return out;
       }
+      /* 排序：足迹相册里的照片排最前（自己的照片先上树），其余按日期倒序、同日期按 id 倒序 */
+      function sortTreeItems() {
+        allItems.sort(function (a, b) {
+          var am = a.member === "album" ? 1 : 0;
+          var bm = b.member === "album" ? 1 : 0;
+          if (am !== bm) return bm - am;
+          var d = String(b.date || "").localeCompare(String(a.date || ""));
+          if (d) return d;
+          return String(b.id || "").localeCompare(String(a.id || ""));
+        });
+      }
       /* 把相册照片并进当前全量列表（实时刷新重建列表时会再调一次，靠缓存不用重读库） */
       function applyAlbumCache() {
         if (!albumItemsCache || !albumItemsCache.length) return 0;
@@ -2141,9 +2152,7 @@
           var it = albumItemsCache[j];
           if (!known[it.id]) { allItems.push(it); added++; }
         }
-        if (added) {
-          allItems.sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
-        }
+        if (added) sortTreeItems();
         return added;
       }
       function loadAlbumOnce() {
@@ -2287,7 +2296,7 @@
           allItems = allItems.filter(function (it) { return !window.ONER_OFFICIAL.isBlocked(it); });
           console.info("[来源过滤] " + beforeN + " → " + allItems.length + " 条");
         }
-        allItems.sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
+        sortTreeItems();
         applyAlbumCache();   /* 本地足迹相册的照片也一起挂上（有缓存就直接并） */
         return allItems.length;
       }
