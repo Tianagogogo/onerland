@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v697';
+const CACHE_NAME = 'onerland-pwa-v698';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -123,6 +123,17 @@ function isCodeAssetRequest(request) {
 // 页面导航：先用缓存秒开，再后台静默更新（下次启动即最新）
 // 移动端冷启动最贵的就是这一趟网络往返，缓存优先能把开屏时间压到最低。
 function handleNavigation(request) {
+  // 子页面（如 /tree/ 圣诞树）不能拿首页缓存顶替：普通网络优先，断网才回退该页自己的缓存
+  let path = '/';
+  try { path = new URL(request.url).pathname; } catch (e) { /* 解析失败按首页处理 */ }
+  if (path !== '/' && path !== '/index.html') {
+    return fetch(request, { cache: 'no-store' })
+      .then(resp => {
+        if (resp && resp.ok) caches.open(CACHE_NAME).then(c => c.put(request, resp.clone())).catch(() => {});
+        return resp;
+      })
+      .catch(() => caches.match(request).then(c => c || fetch(request)));
+  }
   // 站点根路径是 /（Cloudflare 会把 /index.html 308 到 /），两个键都认
   const KEYS = ['./', './index.html'];
   const put = (cache, resp) => { if (resp && resp.ok) KEYS.forEach(k => cache.put(k, resp.clone()).catch(() => {})); };
