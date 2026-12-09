@@ -2726,7 +2726,7 @@
         pendingTap = setTimeout(function () {
           pendingTap = null;
           var item = pickTileAt(cx, cy);
-          if (item) openCard(item);
+          if (item) { cardOpenedByGesture = false; openCard(item); }
         }, 230);
       }
 
@@ -2784,6 +2784,14 @@
         cardIsOpen = false;
         cardWrap.classList.remove("open");
         if (targetCaptionEl) targetCaptionEl.classList.remove("flash");
+        if (cardOpenedByGesture) {
+          cardOpenedByGesture = false;
+          /* 下一张按「一官方一相册」交替：把金框提前挪过去，捏合时高亮哪张就开哪张 */
+          setTimeout(function () {
+            if (cardIsOpen) return;
+            nudgeAlternateHighlight();
+          }, 260);
+        }
       }
       document.getElementById("cardClose").addEventListener("click", closeCard);
       document.getElementById("cardBack").addEventListener("click", closeCard);
@@ -3866,14 +3874,22 @@
         }
         return best;
       }
-      function pinchTileAlternating() {
+      /* 高亮哪张就开哪张：不在这里抢方向，只在开完之后把「下一次该高亮哪类」交给
+         nudgeAlternateHighlight() 去挪金框，做到官方 / 相册一比一交替。 */
+      var cardOpenedByGesture = false;
+      function alternationWanted() {
         var inAll = (typeof state !== "undefined" && state.member === "all");
-        var hasLocal = localItems().length > 0;
-        if (inAll && hasLocal && !lastGesturePickLocal) {
-          var lt = nearestTileByFilter(function (it) { return isLocalItem(it); });
-          if (lt) return lt;
-        }
-        return pinchTile();
+        return inAll && localItems().length > 0;
+      }
+      /* 手势开完一张、卡片关掉之后调用：下次该看哪类，就把金框挪到那类的最近一张。
+         已经是那类就完全不动，避免无故转树。 */
+      function nudgeAlternateHighlight() {
+        if (!alternationWanted()) return;
+        var wantLocal = !lastGesturePickLocal;   /* 上一张是官方 → 这次要相册 */
+        var cur = (typeof targetTile !== "undefined" && targetTile) ? targetTile.item : null;
+        if (cur && (!!isLocalItem(cur) === wantLocal)) return;   /* 金框已经在想要的类别上 */
+        var t = nearestTileByFilter(function (it) { return !!isLocalItem(it) === wantLocal; });
+        if (t) focusTile(t);
       }
       function pinchTile() {
         if (typeof targetTile !== "undefined" && targetTile && targetTile.screen && targetTile.screen.visible) {
@@ -3925,9 +3941,10 @@
           setGestureStatus("捏开 · 已回到树上");
           return;
         }
-        var tile = pinchTileAlternating();
+        var tile = pinchTile();
         if (tile && tile.item) {
           lastGesturePickLocal = !!isLocalItem(tile.item);
+          cardOpenedByGesture = true;
           openCard(tile.item);
           flyCardIn(tile);
           setGestureStatus("捏开 · 照片已推到正中（再捏开一次或握拳关闭）");
