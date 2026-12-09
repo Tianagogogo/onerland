@@ -666,6 +666,8 @@
         background: rgba(255, 214, 130, 0.06);
       }
       #previewGate .pg-btn:hover { background: rgba(255, 214, 130, 0.14); }
+      #previewGate .pg-alt { margin: 14px 0 0; font-size: 11px; color: rgba(200, 208, 222, 0.42); letter-spacing: 0.02em; }
+      #previewGate .pg-alt b { color: rgba(226, 231, 242, 0.62); font-weight: 600; }
 
       #entryGate {
         position: fixed; inset: 0; z-index: 90;
@@ -872,7 +874,8 @@
         <p class="pg-emoji" aria-hidden="true">🎄</p>
         <h2>圣诞树还在内部调试</h2>
         <p>这一版仅管理员可预览。在 ONERLAND 里用管理员密码解锁后，刷新本页即可体验。</p>
-        <a class="pg-btn" href="https://onerland.com/">回 ONERLAND 首页</a>
+        <a class="pg-btn" id="pgBackHome" href="https://onerland.com/" target="_top" rel="noopener">回 ONERLAND 首页</a>
+        <p class="pg-alt">点不动？直接输网址 <b>onerland.com</b>，或用浏览器返回键</p>
       </div>
     </div>
     <script>
@@ -889,6 +892,16 @@
           document.documentElement.classList.add("tree-locked");
           var g = document.getElementById("previewGate");
           if (g) g.hidden = false;
+          /* 内嵌 webview / iframe 里 <a> 的默认跳转偶尔被吞，这里显式再跳一次 */
+          var back = document.getElementById("pgBackHome");
+          if (back) {
+            back.addEventListener("click", function (ev) {
+              if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button === 1) return;
+              ev.preventDefault();
+              try { (window.top || window).location.href = "https://onerland.com/"; }
+              catch (e) { window.location.href = "https://onerland.com/"; }
+            });
+          }
         }
       })();
     </script>
