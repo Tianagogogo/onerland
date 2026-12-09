@@ -1163,6 +1163,43 @@
       function isLocalItem(item) {
         return !!item && (item.member === "album" || item.isLocal === true);
       }
+      /* ---------- 上树门槛：只挂成员本人 / ONER 官方的封面 ----------
+         放行条件（满足其一）：
+           1) 发布账号在官方名单里（灵超 / 岳岳 / 木子洋 本人账号 + ONER 官方）；
+           2) 文案里出现 ONER / 岳岳 / 木子洋 / 灵超，或本人账号句柄 PINKRAY / KWIN / DIDI；
+         拦住：明确是别的账号发的（文案形如「XXX 使用 XXX 的 原声 创作的」，XXX 不在名单）。
+         数据里既没账号、文案也看不出来的（抖音抓不到昵称的那批），照旧保留——
+         宁可留着，也不能把成员本人发的日常误删。 */
+      var TREE_OFFICIAL_ACCOUNTS = [
+        "灵超DIDI", "lingchaodidi", "didi_oner", "lingchao",
+        "岳岳pinkray", "pinkray", "pinkray_oner", "yueyue",
+        "木子洋Kwin", "kwin", "kwin_oner", "muziyang",
+        "ONER", "oner0830", "oner0830official", "oner_official"
+      ];
+      var TREE_OFFICIAL_SET = {};
+      TREE_OFFICIAL_ACCOUNTS.forEach(function (n) { TREE_OFFICIAL_SET[treeNorm(n)] = true; });
+      var TREE_MEMBER_TEXT = /oner|岳岳|木子洋|灵超|pinkray|kwin|didi/i;
+      var TREE_SOUND_RE = /^(.{1,24}?)使用\s*.{1,24}?的\s*原声/;
+      function treeNorm(s) {
+        return String(s || "").replace(/^@+/, "").replace(/[\s_\-·.\(\)（）]+/g, "").toLowerCase();
+      }
+      function treeAccountOf(item) {
+        if (!item) return "";
+        var src = String(item.source || "").trim();
+        if (src) return src.replace(/^@+/, "");
+        var m = String(item.url || "").match(/@([A-Za-z0-9_.\-]+)/);
+        return m ? m[1] : "";
+      }
+      function treeKeepItem(item) {
+        if (isLocalItem(item)) return true;      /* 本地足迹相册的照片永远挂 */
+        var acc = treeAccountOf(item);
+        if (acc) return !!TREE_OFFICIAL_SET[treeNorm(acc)];
+        var desc = String(item.desc || "");
+        if (TREE_MEMBER_TEXT.test(desc)) return true;
+        var m = desc.match(TREE_SOUND_RE);
+        if (m && !TREE_OFFICIAL_SET[treeNorm(m[1])]) return false;
+        return true;
+      }
       function matchesMember(item, key) {
         if (key === "all" || key === "local") return true;
         if (isLocalItem(item)) return false;   /* 本地照片不进任何成员视图 */
@@ -2345,12 +2382,12 @@
       }
       function applyData(data) {
         var list = Array.isArray(data) ? data : (data.items || data.data || []);
-        allItems = list.filter(function (it) { return it && it.cover; });
-        /* 展示层屏蔽：来源账号不是成员本人 / ONER 官方的一律不挂上树（原始数据不删） */
-        if (window.ONER_OFFICIAL) {
-          var beforeN = allItems.length;
-          allItems = allItems.filter(function (it) { return !window.ONER_OFFICIAL.isBlocked(it); });
-          console.info("[来源过滤] " + beforeN + " → " + allItems.length + " 条");
+        var rawList = list.filter(function (it) { return it && it.cover; });
+        /* 展示层屏蔽：不是成员本人 / ONER 官方发布的封面不挂上树（原始数据不删） */
+        var beforeN = rawList.length;
+        allItems = rawList.filter(treeKeepItem);
+        if (beforeN !== allItems.length) {
+          console.info("[上树门槛] " + beforeN + " → " + allItems.length + " 条");
         }
         sortTreeItems();
         applyAlbumCache();   /* 本地足迹相册的照片也一起挂上（有缓存就直接并） */
