@@ -992,6 +992,7 @@
       <button type="button" data-member="yue" aria-pressed="false">岳岳</button>
       <button type="button" data-member="yang" aria-pressed="false">木子洋</button>
       <button type="button" data-member="ling" aria-pressed="false">灵超</button>
+      <button type="button" data-member="local" aria-pressed="false" style="display:none">我的</button>
       <button type="button" id="batchBtn" style="display:none">换一批</button>
       <span id="batchInfo" style="display:none" role="status"></span>
     </nav>
@@ -1146,9 +1147,16 @@
         var names = parts.map(function (p) { return MEMBER_NAMES[p] || p; });
         return names.length ? names.join(" · ") : "ONER";
       }
+      function isLocalItem(item) {
+        return !!item && (item.member === "album" || item.isLocal === true);
+      }
       function matchesMember(item, key) {
-        if (key === "all") return true;
+        if (key === "all" || key === "local") return true;
+        if (isLocalItem(item)) return false;   /* 本地照片不进任何成员视图 */
         return String(item.member || "").split("_").indexOf(key) >= 0;
+      }
+      function localItems() {
+        return allItems.filter(isLocalItem);
       }
 
       var toastTimer = null;
@@ -2074,8 +2082,37 @@
 
       /* ---------- 数据 ---------- */
       var allItems = [];
+      /* 混合规则：官方封面打底，约每 5 张插 1 张本地照片（4–5 张掺 1 张）；
+         本地照片有富余就接在队尾，绝不丢；一份本地都没有就是纯官方树 */
+      var LOCAL_MIX_EVERY = 5;
+      function mixOfficialWithLocal(official, local) {
+        if (!local || !local.length) return official.slice();
+        if (!official || !official.length) return local.slice();
+        var out = [];
+        var li = 0;
+        for (var i = 0; i < official.length; i++) {
+          out.push(official[i]);
+          if ((i + 1) % LOCAL_MIX_EVERY === 0 && li < local.length) out.push(local[li++]);
+        }
+        while (li < local.length) out.push(local[li++]);
+        return out;
+      }
       function pickItems(memberKey) {
-        return allItems.filter(function (it) { return matchesMember(it, memberKey); });
+        var local = localItems();
+        if (memberKey === "local") return local;
+        var official = allItems.filter(function (it) { return !isLocalItem(it) && matchesMember(it, memberKey); });
+        if (memberKey === "all") return mixOfficialWithLocal(official, local);
+        return official;
+      }
+      /* 「我的」入口：只有本机真的读到本地照片时才出现 */
+      function updateLocalTab() {
+        var btn = document.querySelector('#memberTabs button[data-member="local"]');
+        if (!btn) return;
+        var n = localItems().length;
+        btn.style.display = n > 0 ? "" : "none";
+        btn.textContent = n > 0 ? ("我的 " + n) : "我的";
+        btn.setAttribute("aria-hidden", n > 0 ? "false" : "true");
+        if (!n && state.member === "local") setMember("all", true);
       }
 
       /* ================= 足迹相册联动 =================
@@ -2172,6 +2209,7 @@
           var bc = Math.max(1, Math.ceil(state.pool.length / BATCH_SIZE));
           state.batch = Math.min(batch, bc - 1);
           loadCurrentBatch(false);
+          updateLocalTab();
           toast("足迹相册里的 " + added + " 张照片也挂上树了", 3200);
         }).catch(function () { /* 相册读不到就安静跳过 */ });
       }
@@ -2409,6 +2447,7 @@
         DATA_LABEL = "打包快照" + (SNAPSHOT_FETCHED_AT ? " · 抓取于 " + fmtFetchedAt(SNAPSHOT_FETCHED_AT) : "");
         loadMsg.textContent = "打包快照已就位（" + n + " 条封面），正在挂上树…";
         setMember("all", true);
+        updateLocalTab();
         loadAlbumOnce();                 /* 足迹相册联动：本机相册照片一起挂上树 */
         prepareOpeningCover();          /* 进入页就位：先把要浮出的团封面取回来 */
         /* 进入页打开后，礼物自己轻轻晃两下再安静下来：只放这一次，不循环 */
