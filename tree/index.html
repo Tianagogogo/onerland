@@ -880,14 +880,8 @@
     </div>
     <script>
       (function () {
-        var unlocked = false;
-        try {
-          var raw = localStorage.getItem("onerland_admin_token_v1");
-          if (raw) {
-            var t = JSON.parse(raw);
-            unlocked = !!(t && t.value && (!t.expires_at || t.expires_at * 1000 > Date.now()));
-          }
-        } catch (e) { unlocked = false; }
+        /* 已对所有人开放：不再校验管理员令牌，预览门保持隐藏 */
+        var unlocked = true;
         if (!unlocked) {
           document.documentElement.classList.add("tree-locked");
           var g = document.getElementById("previewGate");
