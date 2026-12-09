@@ -1724,6 +1724,13 @@
          判定带迟滞：挑战者必须明显更居中、且当前目标至少已保持约 280ms 才换人，
          避免两张照片在中心附近来回跳；高亮缩放按帧插值平滑过渡，不闪烁。 */
       var targetTile = null;
+      /* 手势模式开着、卡片没开：不显示金框高亮，也不显示跟随字幕 */
+      var suppressTargetGlow = false;
+      function clearTargetGlow() {
+        for (var k = 0; k < tiles.length; k++) {
+          if (tiles[k] && tiles[k].el) tiles[k].el.classList.remove("is-target");
+        }
+      }
       var targetChangedAt = 0;
       var targetCaptionEl = document.getElementById("targetCaption");
       var lastCaptionKey = "";
@@ -1871,7 +1878,8 @@
           }
           var scale = (s2.h / 100) * (1 + 0.15 * t2.highlight) * (0.45 + 0.55 * grow) * (1 + 0.4 * ml) * depthComp;
           t2.el.style.transform = "translate(-50%,-50%) translate(" + flyX.toFixed(1) + "px," + flyY.toFixed(1) + "px) scale(" + (scale * flyS).toFixed(3) + ")";
-          if (t2.highlight > 0.55) t2.el.classList.add("is-target");
+          /* 手势模式下、卡片没开的时候不预先高亮任何一张（捏合是随机挑的，提前亮框会误导） */
+          if (!suppressTargetGlow && t2.highlight > 0.55) t2.el.classList.add("is-target");
           else t2.el.classList.remove("is-target");
         }
       }
@@ -2784,14 +2792,7 @@
         cardIsOpen = false;
         cardWrap.classList.remove("open");
         if (targetCaptionEl) targetCaptionEl.classList.remove("flash");
-        if (cardOpenedByGesture) {
-          cardOpenedByGesture = false;
-          /* 下一张按「一官方一相册」交替：把金框提前挪过去，捏合时高亮哪张就开哪张 */
-          setTimeout(function () {
-            if (cardIsOpen) return;
-            nudgeAlternateHighlight();
-          }, 260);
-        }
+        cardOpenedByGesture = false;
       }
       document.getElementById("cardClose").addEventListener("click", closeCard);
       document.getElementById("cardBack").addEventListener("click", closeCard);
@@ -3488,6 +3489,9 @@
         camVideo.srcObject = stream;
         try { await camVideo.play(); } catch (e) { /* 个别浏览器 play 需等元数据，送帧循环会兜底 */ }
         gesture.on = true;
+        suppressTargetGlow = true;      /* 手势模式：捏合前不预亮任何一张 */
+        nextGesturePickLocal = false;   /* 第一次捏合固定从官方封面开始 */
+        clearTargetGlow();
         gesture.busy = false;
         gestureBtn.disabled = false;
         gestureBtn.textContent = "关闭手势";
@@ -3514,6 +3518,7 @@
       }
       function stopGestures() {
         gesture.on = false;
+        suppressTargetGlow = false;
         renderPaused = false;
         disarmErrorForwarding();
         if (gesture.raf) cancelAnimationFrame(gesture.raf);
@@ -3874,22 +3879,31 @@
         }
         return best;
       }
-      /* 高亮哪张就开哪张：不在这里抢方向，只在开完之后把「下一次该高亮哪类」交给
-         nudgeAlternateHighlight() 去挪金框，做到官方 / 相册一比一交替。 */
+      /* 手势选图：随机挑 + 一官方一相册交替。
+         第一次捏合开官方封面，第二次开足迹相册，第三次又回官方……
+         同一类里随机，不预设金框，捏合前树上没有任何「已选中」的高亮。 */
       var cardOpenedByGesture = false;
       function alternationWanted() {
         var inAll = (typeof state !== "undefined" && state.member === "all");
         return inAll && localItems().length > 0;
       }
-      /* 手势开完一张、卡片关掉之后调用：下次该看哪类，就把金框挪到那类的最近一张。
-         已经是那类就完全不动，避免无故转树。 */
-      function nudgeAlternateHighlight() {
-        if (!alternationWanted()) return;
-        var wantLocal = !lastGesturePickLocal;   /* 上一张是官方 → 这次要相册 */
-        var cur = (typeof targetTile !== "undefined" && targetTile) ? targetTile.item : null;
-        if (cur && (!!isLocalItem(cur) === wantLocal)) return;   /* 金框已经在想要的类别上 */
-        var t = nearestTileByFilter(function (it) { return !!isLocalItem(it) === wantLocal; });
-        if (t) focusTile(t);
+      function randomTileOf(wantLocal) {
+        var pool = [];
+        for (var k = 0; k < tiles.length; k++) {
+          var tl = tiles[k];
+          if (!tl.item || !tl.screen || !tl.screen.visible) continue;
+          if (!!isLocalItem(tl.item) !== wantLocal) continue;
+          pool.push(tl);
+        }
+        if (!pool.length) return null;
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+      /* 下一次捏合该开哪类：false = 官方（第一次固定官方），之后每开一次取反 */
+      var nextGesturePickLocal = false;
+      function gesturePickTile() {
+        if (!alternationWanted()) return pinchTile();
+        var wantLocal = nextGesturePickLocal;
+        return randomTileOf(wantLocal) || randomTileOf(!wantLocal) || pinchTile();
       }
       function pinchTile() {
         if (typeof targetTile !== "undefined" && targetTile && targetTile.screen && targetTile.screen.visible) {
@@ -3941,9 +3955,9 @@
           setGestureStatus("捏开 · 已回到树上");
           return;
         }
-        var tile = pinchTile();
+        var tile = gesturePickTile();
         if (tile && tile.item) {
-          lastGesturePickLocal = !!isLocalItem(tile.item);
+          nextGesturePickLocal = !isLocalItem(tile.item);   /* 下一张开另一类 */
           cardOpenedByGesture = true;
           openCard(tile.item);
           flyCardIn(tile);
