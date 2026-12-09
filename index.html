@@ -1553,14 +1553,25 @@
             var el = document.getElementById('treeGiftEntry');
             if (!el) return;
             var tries = 0;
-            function sync() {
-              var on = false;
+            function adminUnlocked() {
+              /* 和圣诞树那道门同一把钥匙：本机存着没过期的管理员令牌就算解锁 */
               try {
-                if (typeof window.canEditContent === 'function') on = !!window.canEditContent();
-                else if (typeof AppState !== 'undefined' && AppState) on = !!(AppState.isAdmin || AppState.isAdminPasswordVerified);
-              } catch (e) { on = false; }
+                var raw = localStorage.getItem('onerland_admin_token_v1');
+                if (raw) {
+                  var t = JSON.parse(raw);
+                  if (t && t.value && (!t.expires_at || t.expires_at * 1000 > Date.now())) return true;
+                }
+              } catch (e) {}
+              try {
+                if (typeof window.canEditContent === 'function') return !!window.canEditContent();
+                if (typeof AppState !== 'undefined' && AppState) return !!(AppState.isAdmin || AppState.isAdminPasswordVerified);
+              } catch (e) {}
+              return false;
+            }
+            function sync() {
+              var on = adminUnlocked();
               el.style.display = on ? '' : 'none';
-              if (!on && ++tries < 40) setTimeout(sync, 500);   /* 等管理员状态校验完 */
+              if (!on && ++tries < 120) setTimeout(sync, 1000);   /* 管理员状态可能晚一点才校验完 */
             }
             sync();
           })();
