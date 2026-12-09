@@ -296,10 +296,10 @@
         <button type="button" class="view-admin-shortcut-btn fp-tool-btn" onclick="openSetlistLibrary()" title="2018-2026 全站演出歌单：每场唱了什么、你现场听过哪些歌">🎵 歌单库</button>
         <button type="button" class="view-admin-shortcut-btn fp-tool-btn" onclick="pickPhotoAlbumFiles()" title="导入现场照片，每批最多 20 张；照片较多请分批，iPhone 若卡在系统相册页也请减少数量">📷 批量导入演出相册</button>
         <button type="button" class="view-admin-shortcut-btn fp-tool-btn" onclick="openTicketWallet()" title="我的票夹：制票 / OCR 录票 / 票夹清单 / 4 套模版票根墙与长图导出">🎟️ 我的票夹</button>
-        <input id="photo-album-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="hidden" onchange="handlePhotoAlbumInput(this)" />
+        <input id="photo-album-file-input" type="file" accept="" multiple class="hidden" onchange="handlePhotoAlbumInput(this)" />
         <button type="button" class="view-admin-shortcut-btn postcard-entry-btn" onclick="openPostcardMailbox()" title="查看周报 / 月报 / 年报明信片">✉️ 追星明信片信箱<span id="postcard-unread-dot-footprint" class="postcard-unread-dot hidden" aria-label="有未拆的明信片"></span></button>
       </div>
-      <p class="fp-album-import-hint">📷 每批最多 20 张，照片较多请分批；若云端场次未加载，可在导入预览里手动指定。</p>
+      <p class="fp-album-import-hint">📷 支持 JPG / PNG / WebP / GIF / HEIC，每批最多 20 张；照片较多请分批。选图时若文件显示为灰色，把文件类型切成「所有文件」再选。</p>
       <div id="postcard-mailbox-slot"></div>
       <div id="fp-orphan-albums" class="hidden p-3 rounded-2xl chronicle-card"></div>
       <div id="local-fan-pref-box" class="hidden" aria-hidden="true"></div>
@@ -1556,7 +1556,7 @@
   <script defer src="./js/parser.js?v=20261209_1251"></script>
   <script defer src="./js/china-map-data.js?v=20261209_1251"></script>
   <script defer src="./js/footprint-ui.js?v=20261209_1251"></script>
-  <script defer src="./js/photo-album.js?v=20261209_1251"></script>
+  <script defer src="./js/photo-album.js?v=20261210_1030"></script>
   <script defer src="./js/setlist-ui.js?v=20261209_1251"></script>
   <script defer src="./js/ticket-wallet.js?v=20261209_1251"></script>
   <script defer src="./js/ticket-wallet-sync.js?v=20261209_1251"></script>

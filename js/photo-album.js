@@ -347,6 +347,42 @@
     return hit;
   }
 
+  // ================= HEIC / HEIF =================
+  /* 苹果相机默认拍 HEIC：桌面 Chrome / Edge 自带解码器不认识它，
+     所以这里只在「浏览器自己解不开」时，才懒加载一个 wasm 解码器转成 JPEG，
+     Safari / 安卓系统能直接解的不会触发这段，不白白下载。 */
+  const HEIC_CDN = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+  const HEIC_MIME = /^image\/(heic|heif)$/i;
+  const HEIC_EXT = /\.(heic|heif)$/i;
+  let heicLibPromise = null;
+  function isHeicLike(file) {
+    if (!file) return false;
+    const mime = String(file.type || '').toLowerCase();
+    if (HEIC_MIME.test(mime)) return true;
+    return HEIC_EXT.test(String(file.name || ''));
+  }
+  function loadHeicLib() {
+    if (window.heic2any) return Promise.resolve(window.heic2any);
+    if (heicLibPromise) return heicLibPromise;
+    heicLibPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = HEIC_CDN;
+      script.async = true;
+      script.onload = () => resolve(window.heic2any || null);
+      script.onerror = () => reject(new Error('HEIC 解码库加载失败'));
+      document.head.appendChild(script);
+    }).catch(err => { heicLibPromise = null; throw err; });
+    return heicLibPromise;
+  }
+  async function heicToJpegBlob(file) {
+    const heic2any = await loadHeicLib();
+    if (!heic2any || typeof heic2any !== 'function') throw new Error('HEIC 解码库不可用');
+    const out = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92, multiple: false });
+    const blob = Array.isArray(out) ? out[0] : out;
+    if (!blob) throw new Error('HEIC 转换失败');
+    return blob;
+  }
+
   // ================= 图片压缩 =================
   function loadImage(file) {
     return new Promise((resolve, reject) => {
@@ -383,7 +419,15 @@
   }
 
   async function compressImage(file, maxSize, quality) {
-    const img = await loadImage(file);
+    let img;
+    try {
+      img = await loadImage(file);
+    } catch (e) {
+      /* 浏览器解不开：大概率是 HEIC（Chrome / Edge / Firefox 无内置解码） */
+      if (!isHeicLike(file)) throw e;
+      const jpeg = await heicToJpegBlob(file);
+      img = await loadImage(new File([jpeg], 'converted.jpg', { type: 'image/jpeg' }));
+    }
     const scale = Math.min(1, maxSize / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
     const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
@@ -704,6 +748,18 @@
     let rejectedCount = 0;
     for (const f of rawFiles) {
       if (!f) continue;
+      if (isHeicLike(f)) {
+        /* HEIC 不走全局白名单（那里只认 JPG/PNG/WebP/GIF），这里单独把关大小 */
+        if (typeof f.size === 'number' && f.size > 15 * 1024 * 1024) {
+          rejectedCount += 1;
+          if (!rejectedReason) rejectedReason = '单张照片超过 15MB';
+        } else if (typeof f.size === 'number' && f.size === 0) {
+          rejectedCount += 1;
+        } else {
+          list.push(f);
+        }
+        continue;
+      }
       if (typeof window.validateImageFile === 'function') {
         const check = window.validateImageFile(f, { maxSizeMB: 15 });
         if (!check.ok) {
@@ -718,7 +774,7 @@
       list.push(f);
     }
     if (!list.length) {
-      if (typeof showToast === 'function') showToast(rejectedReason || '请选择 JPG / PNG / WebP 格式的照片（单张 ≤ 15MB）');
+      if (typeof showToast === 'function') showToast(rejectedReason || '请选择 JPG / PNG / WebP / HEIC 格式的照片（单张 ≤ 15MB）');
       return;
     }
     if (rejectedCount > 0 && typeof showToast === 'function') {
