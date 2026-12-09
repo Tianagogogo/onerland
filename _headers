@@ -27,3 +27,17 @@
 
 /functions/*
   X-Robots-Tag: noindex, nofollow
+
+# 圣诞树：识别运行时与模型文件名带版本目录、封面文件名唯一 → 内容不会原地变，长缓存
+/tree/assets/tasks-vision/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/tree/assets/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/tree/assets/covers/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 封面快照会随抓取更新，给 10 分钟缓存，够快也不至于看不到新图
+/tree/assets/media-archive.snapshot.json
+  Cache-Control: public, max-age=600
