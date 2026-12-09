@@ -3855,6 +3855,32 @@
       }
       /* 捏合取哪一张：有明确高亮目标就取它，没有就取离画面中心最近的一张。
          捏合不要求「已经瞄准」——转树留一点偏差也一定能打开一张。 */
+      /* 手势选图的「一张官方、一张相册」交替：
+         「全部」视图下，上一次捏开的是官方封面，这一次就优先挑离中心最近的足迹相册照片；
+         上一次已经是相册照片，就照常让它回官方。相册为空 / 不在全部视图时行为不变。 */
+      var lastGesturePickLocal = false;
+      function nearestTileByFilter(pred) {
+        var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+        var best = null, bestScore = Infinity;
+        for (var k = 0; k < tiles.length; k++) {
+          var tl = tiles[k];
+          var sc = tl.screen;
+          if (!sc || !sc.visible || !tl.item) continue;
+          if (pred && !pred(tl.item)) continue;
+          var score = Math.hypot(cx - sc.x, cy - sc.y) + sc.depth * 6;
+          if (score < bestScore) { bestScore = score; best = tl; }
+        }
+        return best;
+      }
+      function pinchTileAlternating() {
+        var inAll = (typeof state !== "undefined" && state.member === "all");
+        var hasLocal = localItems().length > 0;
+        if (inAll && hasLocal && !lastGesturePickLocal) {
+          var lt = nearestTileByFilter(function (it) { return isLocalItem(it); });
+          if (lt) return lt;
+        }
+        return pinchTile();
+      }
       function pinchTile() {
         if (typeof targetTile !== "undefined" && targetTile && targetTile.screen && targetTile.screen.visible) {
           return targetTile;
@@ -3905,8 +3931,9 @@
           setGestureStatus("捏开 · 已回到树上");
           return;
         }
-        var tile = pinchTile();
+        var tile = pinchTileAlternating();
         if (tile && tile.item) {
+          lastGesturePickLocal = !!isLocalItem(tile.item);
           openCard(tile.item);
           flyCardIn(tile);
           setGestureStatus("捏开 · 照片已推到正中（再捏开一次或握拳关闭）");
