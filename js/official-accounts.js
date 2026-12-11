@@ -28,11 +28,21 @@
     return m ? m[1] : '';
   }
 
+  /* source 里只写中文名的少量条目，映射回对应 handle（12-10 三人本人小红书） */
+  var CN_HANDLE = {
+    '岳岳': 'pinkray',
+    '灵超': 'lingchaodidi',
+    '木子洋': 'kwin'
+  };
+
   /* 条目归属账号：优先数据里的 source，其次抖音/TikTok 链接里的 @handle */
   function accountOf(item) {
     if (!item) return '';
     var src = String(item.source || '').trim();
-    if (src) return src.replace(/^@+/, '');
+    if (src) {
+      src = src.replace(/^@+/, '');
+      return CN_HANDLE[src] || src;
+    }
     return handleFromUrl(item.url);
   }
 
