@@ -1481,8 +1481,34 @@ function chantPartsBadgeHtml(text) {
   }).join('');
 }
 
+// 歌词行内嵌视频按钮：一行写成 `@video 按钮名|https://...` 即在原位置渲染按钮
+function chantInVideoHtml(line) {
+  const plain = chantLinePlain(line);
+  const match = plain.match(/^@video\s+([^|｜]+)[|｜]\s*(https?:\/\/\S+)\s*$/i);
+  if (!match) return '';
+  const label = match[1].trim();
+  const url = match[2].trim();
+  return `<div class="chant-inline-video"><button type="button" class="chant-inline-video-btn" data-video-url="${travelEsc(url)}" onclick="playChantInlineVideo(this)">🎬 ${travelEsc(label)}</button></div>`;
+}
+
+function playChantInlineVideo(btn) {
+  const url = btn && btn.getAttribute('data-video-url');
+  if (!url) return;
+  const info = chantBilibiliInfo(url);
+  if (info && info.bvid) {
+    showChantBilibiliEmbed(info);
+    const embed = document.getElementById('chant-practice-bili-embed');
+    if (embed && embed.scrollIntoView) embed.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  window.open(url, '_blank', 'noopener');
+}
+window.playChantInlineVideo = playChantInlineVideo;
+
 function chantLineHtml(line, opt) {
   if (!line) return '';
+  const inlineVideo = chantInVideoHtml(line);
+  if (inlineVideo) return inlineVideo;
   const o = opt || {};
   const segs = Array.isArray(line.segments) ? line.segments : [{ text: chantLinePlain(line), chant: !!line.chant, type: line.chant ? 'chant' : 'normal' }];
   if (!line.singer) {

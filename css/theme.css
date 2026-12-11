@@ -7688,6 +7688,28 @@ body.feature-modal-open { overflow: hidden; }
 .chant-video-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .chant-video-tools .chant-video-time { max-width: 260px; }
 
+/* 歌词行内嵌的单个教学视频按钮 */
+.chant-inline-video { margin: 4px 0 10px; }
+.chant-inline-video-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(200, 16, 46, .28);
+  background: rgba(200, 16, 46, .06);
+  color: #C8102E;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.chant-inline-video-btn:hover {
+  background: #C8102E;
+  border-color: #C8102E;
+  color: var(--c-white);
+}
+
 /* ================= 📺 ONER 小日常合集 ================= */
 .daily-hero {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;
