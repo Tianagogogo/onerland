@@ -342,7 +342,7 @@
           <div class="mp-post-meta">${esc(dayLabel(item.date))} · ${esc(platformName(item))}</div>
         </div>
       </div>
-      ${desc ? `<p class="mp-post-desc">${esc(desc)}</p>` : (item.tags && item.tags.length ? `<p class="mp-post-desc">${esc(item.tags.join(' · '))}</p>` : '')}
+      ${desc ? `<p class="mp-post-desc">${esc(desc)}</p>` : ''}
       <div class="mp-post-cover" onclick="MiniPhone.openPost('${esc(id)}')">${imgHtml(item)}</div>
       <div class="mp-post-foot">
         <button type="button" class="mp-like${liked ? ' is-on' : ''}" data-id="${esc(id)}" onclick="event.stopPropagation();MiniPhone.like('${esc(id)}',this)">
