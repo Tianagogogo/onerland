@@ -627,7 +627,8 @@
         position: fixed;
         left: 14px;
         top: calc(12px + env(safe-area-inset-top, 0px));
-        z-index: 30;
+        z-index: 120;
+        pointer-events: auto;
         font-size: 12.5px;
         letter-spacing: 0.04em;
         color: var(--ink-dim);
@@ -988,8 +989,21 @@
     <div id="tileLayer" aria-hidden="true"></div>
     <div id="centerReticle" aria-hidden="true"><span></span></div>
 
+    <a class="backHome" id="backHome" href="https://onerland.com/" target="_top" rel="noopener">← 回 ONERLAND</a>
     <header class="masthead">
-      <a class="backHome" href="/">← 回 ONERLAND</a>
+    <script>
+      /* 返回首页：遮罩/内嵌 webview 可能吞掉默认跳转，这里显式再跳一次 */
+      (function () {
+        var back = document.getElementById("backHome");
+        if (!back) return;
+        back.addEventListener("click", function (ev) {
+          if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button === 1) return;
+          ev.preventDefault();
+          try { (window.top || window).location.href = "https://onerland.com/"; }
+          catch (e) { window.location.href = "https://onerland.com/"; }
+        });
+      })();
+    </script>
       <h1>MERRY CHRISTMAS</h1>
       <p>这一年的我们</p>
     </header>
