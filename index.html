@@ -6,7 +6,7 @@
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
   <script src="./js/vendor/tailwind.js?v=20261209_1251"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261211_0030" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261211_0110" />
   <link rel="manifest" href="./manifest.json" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
@@ -221,7 +221,6 @@
           <div class="flex items-center gap-1.5 flex-wrap">
             <button type="button" class="almanac-entry-pill" onclick="openAlmanacModal('almanac')">🔮 今日黄历与签运</button>
             <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()" title="卡册 / 账本 / 票夹 / 清单">🎒 卡册·票夹</button>
-            <a href="/papaya/" class="almanac-entry-pill papaya-entry-pill" title="Papaya 西语应援跟读 · 十二句原声">🍈 Papaya 西语应援跟读</a>
             <select class="admin-toolbar-pill admin-batch-only select-clean admin-batch-category-select hidden" aria-label="目标分类" title="批量移动到的分类">
               <option value="tour">🎤 演唱会</option>
               <option value="festival">🎪 音乐节</option>
@@ -394,10 +393,13 @@
     <div id="chant-page-home">
     <section id="view-chant-page" class="hidden space-y-4">      <div id="chant-list-view" class="space-y-4">
         <div class="flex items-center justify-between gap-2 chant-page-head">
-          <h2 class="text-base font-bold text-slate-900 chant-page-title">📣 应援宝典</h2>
+          <div class="flex items-center gap-2 min-w-0">
+            <h2 class="text-base font-bold text-slate-900 chant-page-title">📣 应援宝典</h2>
+            <a href="/papaya/" class="almanac-entry-pill papaya-entry-pill" title="Papaya 西语应援跟读 · 十二句原声">🍈 Papaya 西语应援跟读</a>
+          </div>
           <div class="flex items-center gap-2 shrink-0">
             <button type="button" class="led-entry-btn" onclick="openLedBanner()" title="全屏横屏手持弹幕灯牌"><span class="led-entry-label-long">📱 手持弹幕</span><span class="led-entry-label-short">📱 弹幕</span></button>
-            <button type="button" class="tour-action-btn tour-action-btn--mini chant-offline-btn" onclick="saveChantsForOffline()"><span class="chant-offline-label-long">⚡ 离线保存全部应援词</span><span class="chant-offline-label-short">⚡ 离线保存全部</span></button>
+            <button type="button" class="tour-action-btn tour-action-btn--mini chant-offline-btn" onclick="saveChantsForOffline()"><span class="chant-offline-label-long">⚡ 离线保存</span><span class="chant-offline-label-short">⚡ 离线保存</span></button>
           </div>
         </div>
         <div class="chant-search-bar">
