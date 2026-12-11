@@ -245,6 +245,23 @@
 .mp-note:nth-child(2) { animation-delay: .06s; }
 .mp-note:nth-child(3) { animation-delay: .12s; }
 .mp-note:nth-child(4) { animation-delay: .18s; }
+
+/* 切入时的入场：先空着，再逐条滑入（0.3s 首条，之后每 0.4s 一条，轻微回弹） */
+.mp-lock-notes.is-intro .mp-note {
+  opacity: 0;
+  animation: mp-note-rise .38s cubic-bezier(.2, 1.28, .4, 1) both;
+  animation-delay: calc(.3s + var(--mp-intro-i, 0) * .4s);
+}
+@keyframes mp-note-rise {
+  from { opacity: 0; transform: translateY(22px) scale(calc(var(--mp-note-scale) * .95)); }
+  62% { opacity: var(--mp-note-op); }
+  to { opacity: var(--mp-note-op); transform: translateY(0) scale(var(--mp-note-scale)); }
+}
+.mp-lock-notes.is-intro-skip .mp-note {
+  animation: none !important;
+  opacity: var(--mp-note-op) !important;
+  transform: translateY(0) scale(var(--mp-note-scale)) !important;
+}
 .mp-note-icon {
   flex: 0 0 auto;
   width: 26px; height: 26px;

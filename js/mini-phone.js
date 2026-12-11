@@ -35,6 +35,8 @@
     favs: readJson(FAV_KEY, []),
     degraded: false,
     clockTimer: 0,
+    intro: false,
+    introTimer: 0,
     mountedAt: 0
   };
 
@@ -262,8 +264,9 @@
       ? `<img class="mp-lock-bg-fill" src="${esc(bg)}" alt="" draggable="false" onerror="this.style.display='none'">`
         + `<img class="mp-lock-bg-img" src="${esc(bg)}" alt="" draggable="false" data-alt="${rest}" onerror="MiniPhone.imgFail(this)">`
       : '';
-    const notes = latest.length ? latest.map(it => `
-      <button type="button" class="mp-note" data-id="${esc(it.id)}" onclick="MiniPhone.fromNote('${esc(it.id)}')">
+    const intro = !!state.intro && latest.length > 0;
+    const notes = latest.length ? latest.map((it, i) => `
+      <button type="button" class="mp-note" data-id="${esc(it.id)}"${intro ? ` style="--mp-intro-i:${i}"` : ''} onclick="MiniPhone.fromNote('${esc(it.id)}')">
         <span class="mp-note-icon">${ICON.bell}</span>
         <span class="mp-note-body">
           <span class="mp-note-kicker"><span>ONERLAND 动态</span><span>${esc(relTime(it.date))}</span></span>
@@ -278,7 +281,7 @@
       <div class="mp-lock-inner">
         <div class="mp-lock-time" id="mp-lock-time">${nowText()}</div>
         <div class="mp-lock-date" id="mp-lock-date">${dateText(d)}</div>
-        <div class="mp-lock-notes" id="mp-lock-notes">${notes}</div>
+        <div class="mp-lock-notes${intro ? ' is-intro' : ''}" id="mp-lock-notes">${notes}</div>
         <div class="mp-lock-foot">
           <button type="button" class="mp-lock-key" aria-label="手电筒（装饰）">${ICON.torch}</button>
           <span class="mp-lock-hint">上滑解锁</span>
@@ -435,6 +438,7 @@
       vp.innerHTML = lockHtml();
       startClock();
       bindLockGesture();
+      paintLockIntro();
       return;
     }
     stopClock();
@@ -507,6 +511,50 @@
       if (moved) { moved = false; return; }
       unlock();
     });
+  }
+
+  // 切入动画：通知逐条滑入；期间点任意处立即全部就位
+  function introTotal(box) {
+    const c = box ? box.querySelectorAll('.mp-note[data-id]').length : 0;
+    return c ? 300 + (c - 1) * 400 + 420 : 0;
+  }
+  function paintLockIntro() {
+    if (!state.intro) return;                       // 已经演过 / 没有待演动画
+    const lock = document.getElementById('mp-lock');
+    const box = document.getElementById('mp-lock-notes');
+    if (!lock || !box) return;
+    if (!box.querySelector('.mp-note[data-id]')) {
+      // 数据还没到位就等下一次 paint；确实一条都没有则直接显示锁屏
+      if (!sortedItems().length) finishIntro();
+      return;
+    }
+    if (!lock.dataset.introBound) {
+      lock.dataset.introBound = '1';
+      const skip = e => {
+        if (!state.intro) return;
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        finishIntro();
+      };
+      lock.addEventListener('pointerdown', skip, true);
+      lock.addEventListener('click', skip, true);
+    }
+    if (!state.introTimer) {
+      state.introTimer = window.setTimeout(finishIntro, introTotal(box));
+    }
+  }
+  function finishIntro() {
+    if (!state.intro && !state.introTimer) return;
+    state.intro = false;
+    if (state.introTimer) { window.clearTimeout(state.introTimer); state.introTimer = 0; }
+    const box = document.getElementById('mp-lock-notes');
+    if (box) {
+      box.classList.remove('is-intro');
+      box.classList.add('is-intro-skip');
+    }
+  }
+  function clearIntro() {
+    state.intro = false;
+    if (state.introTimer) { window.clearTimeout(state.introTimer); state.introTimer = 0; }
   }
 
   // ---------- 对外动作 ----------
@@ -604,7 +652,11 @@
   function mount(host) {
     if (!host) return;
     if (state.host === host && host.querySelector('.mp-shell')) { paint(); return; }
+    clearIntro();
     state.host = host;
+    state.route = 'lock';      // 每次从网格切进来都先呈现锁屏
+    state.flashId = '';
+    state.intro = true;
     host.innerHTML = shellHtml();
     paint();
     const api = mediaApi();
