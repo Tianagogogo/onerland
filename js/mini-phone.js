@@ -18,7 +18,7 @@
   const MEMBER_INITIAL = { oner: 'ON', yue: '岳', yang: '洋', ling: '超' };
   const PLATFORM_LABEL = { douyin: '抖音', tiktok: 'TikTok', xiaohongshu: '小红书', instagram: 'Instagram', youtube: 'YouTube', bilibili: 'B站' };
   const WALL_FILTERS = [['all', '全部'], ['yue', '岳岳'], ['ling', '灵超'], ['yang', '木子洋'], ['oner', '团']];
-  const WALLPAPER_ID = '7715690026511955867'; // 2026-12-05 练习室红麦团照
+  const WALLPAPER_ID = '7712142532545685094'; // 2026-11-26 练习室三人团照（合肥站预售那条）
   const ALLOWED = ['oner', 'yue', 'yang', 'ling', 'ling_yue', 'yang_yue', 'yang_ling'];
 
   const state = {
@@ -255,7 +255,13 @@
     const items = sortedItems();
     const latest = items.slice(0, 4);
     const wall = findItem(WALLPAPER_ID);
-    const bg = wall ? coverList(wall.cover)[0] : '';
+    const bgList = wall ? coverList(wall.cover) : [];
+    const bg = bgList[0] || '';
+    const rest = esc(JSON.stringify(bgList.slice(1)));
+    const bgImg = bg
+      ? `<img class="mp-lock-bg-fill" src="${esc(bg)}" alt="" draggable="false" onerror="this.style.display='none'">`
+        + `<img class="mp-lock-bg-img" src="${esc(bg)}" alt="" draggable="false" data-alt="${rest}" onerror="MiniPhone.imgFail(this)">`
+      : '';
     const notes = latest.length ? latest.map(it => `
       <button type="button" class="mp-note" data-id="${esc(it.id)}" onclick="MiniPhone.fromNote('${esc(it.id)}')">
         <span class="mp-note-icon">${ICON.bell}</span>
@@ -268,7 +274,7 @@
       </button>`).join('') : '<div class="mp-note"><span class="mp-note-body"><span class="mp-note-title">暂无动态</span></span></div>';
     const d = new Date();
     return `<div class="mp-lock" id="mp-lock">
-      <div class="mp-lock-bg" style="${bg ? `background-image:url('${esc(bg)}')` : 'background-image:linear-gradient(160deg,#334155,#0f172a)'}"></div>
+      <div class="mp-lock-bg">${bg ? bgImg : ''}</div>
       <div class="mp-lock-inner">
         <div class="mp-lock-time" id="mp-lock-time">${nowText()}</div>
         <div class="mp-lock-date" id="mp-lock-date">${dateText(d)}</div>
