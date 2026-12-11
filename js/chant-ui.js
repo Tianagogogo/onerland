@@ -46,7 +46,7 @@ const CHANT_LOCAL_KEY = 'onerland_fan_chants_v1';
 const CHANT_ALBUM_TAG_KEY = 'onerland_chant_album_tags_v1';
 const CHANT_ALBUM_UNIVERSE_GUIDE = '宇宙蹦迪指南';
 const CHANT_ALBUM_UNIVERSE_PARTY_LEGACY = '宇宙蹦迪派对';
-const CHANT_ALBUM_TAG_PRESETS = [CHANT_ALBUM_UNIVERSE_GUIDE, '过敏', '舞会', '恶浪', '镜象马戏团', 'ONER', '单曲 / 舞台'];
+const CHANT_ALBUM_TAG_PRESETS = [CHANT_ALBUM_UNIVERSE_GUIDE, '极尽声色', '过敏', '舞会', '恶浪', '镜象马戏团', 'ONER', '单曲 / 舞台'];
 
 function normalizeChantAlbumLabel(value) {
   const tag = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
