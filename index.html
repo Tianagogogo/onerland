@@ -6,7 +6,7 @@
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
   <script src="./js/vendor/tailwind.js?v=20261209_1251"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261210_1135" />
+  <link rel="stylesheet" href="./css/theme.css?v=20261211_0030" />
   <link rel="manifest" href="./manifest.json" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
@@ -208,6 +208,7 @@
       </section>
       <div id="home-quick-tools-mobile" class="home-quick-tools-mobile" aria-label="快捷工具">
         <button type="button" class="almanac-entry-pill assistant-home-entry" onclick="openAssistantPanel()">🤖 站内小助手</button>
+        <a href="/papaya/" class="almanac-entry-pill papaya-entry-pill" title="Papaya 西语应援跟读 · 十二句原声">🍈 Papaya 西语应援跟读</a>
       </div>
       <div class="space-y-2.5" id="home-timeline-block">
         <div class="micro-timeline-header flex items-center justify-between gap-2 flex-wrap">
@@ -221,6 +222,7 @@
           <div class="flex items-center gap-1.5 flex-wrap">
             <button type="button" class="almanac-entry-pill" onclick="openAlmanacModal('almanac')">🔮 今日黄历与签运</button>
             <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()" title="卡册 / 账本 / 票夹 / 清单">🎒 卡册·票夹</button>
+            <a href="/papaya/" class="almanac-entry-pill papaya-entry-pill" title="Papaya 西语应援跟读 · 十二句原声">🍈 Papaya 西语应援跟读</a>
             <select class="admin-toolbar-pill admin-batch-only select-clean admin-batch-category-select hidden" aria-label="目标分类" title="批量移动到的分类">
               <option value="tour">🎤 演唱会</option>
               <option value="festival">🎪 音乐节</option>

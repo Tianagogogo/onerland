@@ -10284,6 +10284,10 @@ body.feature-modal-open { overflow: hidden; }
   transform: translateY(-1px);
   box-shadow: 0 5px 14px rgba(15, 23, 42, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.98);
 }
+/* Papaya 西语应援跟读入口：a 复用 pill 外观 */
+a.papaya-entry-pill { text-decoration: none; cursor: pointer; }
+a.papaya-entry-pill:hover { text-decoration: none; }
+
 .almanac-modal {
   position: fixed;
   inset: 0;
