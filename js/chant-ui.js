@@ -2336,6 +2336,7 @@ function renderChantDetail(song) {
       <div class="chant-detail-tools">
         <div class="chant-detail-legend">红色加粗文字为需要应援部分</div>
         <button type="button" class="chant-only-call-btn" id="chant-only-call-toggle" aria-pressed="false" onclick="toggleChantOnlyCall()">只看要喊的</button>
+        <a href="/papaya/" class="almanac-entry-pill papaya-entry-pill" title="Papaya 西语应援跟读 · 十二句原声" aria-label="Papaya 西语应援跟读">🍈 Papaya</a>
       </div>
       <div class="chant-lyrics">${chantLinesHtml(song)}</div>
       <div class="chant-detail-actions">
