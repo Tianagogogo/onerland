@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v746';
+const CACHE_NAME = 'onerland-pwa-v749';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   './tour_data.json',
   './data/shows-fallback.json',
   './css/theme.css',
+  './css/mini-phone.css',
   './js/config.js',
   './js/net-guard.js',
   './js/kill-switch.js',
@@ -41,6 +42,9 @@ const STATIC_ASSETS = [
   './js/woodfish-ui.js',
   './js/collection-ui.js',
   './js/pull-refresh.js',
+  './js/mini-phone.js',
+  './js/official-accounts.js',
+  './js/media-archive.js',
   './manifest.json'
 ];
 

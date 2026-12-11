@@ -12,7 +12,7 @@
     if (/^(https?:)?\/\//i.test(c) || c.startsWith('/') || c.startsWith('./') || c.startsWith('../') || c.startsWith('assets/')) return c;
     return MEDIA_R2_BASE + c;
   }
-  const DATA_URL = 'data/media-archive.json?v=20261209_2410';
+  const DATA_URL = 'data/media-archive.json?v=20261211_1850';
   const BASKET_KEY = 'onerland_clip_basket';
   const TAG_TOP = 12;
 
@@ -43,6 +43,7 @@
     year: 'all',
     query: '',
     tags: new Set(),
+    view: readView(),
     tagsExpanded: false,
     monthsLimit: 4,
     expandedMonths: new Set(),
@@ -121,6 +122,37 @@
         render();
         return [];
       });
+  }
+
+  // 视图模式：网格（默认）/ 小手机；只切换展示层，不影响网格筛选与结果逻辑
+  function readView() {
+    try { return localStorage.getItem('ma_view_mode') === 'phone' ? 'phone' : 'grid'; }
+    catch (e) { return 'grid'; }
+  }
+  window.setMediaArchiveView = function (mode) {
+    const next = mode === 'phone' ? 'phone' : 'grid';
+    state.view = next;
+    try { localStorage.setItem('ma_view_mode', next); } catch (e) { /* 忽略 */ }
+    render();
+  };
+
+  // 封面候选地址：R2 自定义域 ↔ 仓库 assets/covers/，前端加载失败依次兜底
+  function coverCandidates(cover) {
+    const raw = String(cover || '').trim();
+    if (!raw) return [];
+    const base = raw.split('/').pop();
+    const out = [];
+    const push = url => { if (url && out.indexOf(url) < 0) out.push(url); };
+    if (/^https?:\/\//i.test(raw)) { push(raw); return out; }
+    if (/^\/\//.test(raw)) { push('https:' + raw); return out; }
+    if (raw.startsWith('assets/') || raw.startsWith('./') || raw.startsWith('../') || raw.startsWith('/')) {
+      push(raw);
+      push(MEDIA_R2_BASE + base);
+    } else {
+      push(MEDIA_R2_BASE + raw);
+      push('/assets/covers/' + base);
+    }
+    return out;
   }
 
   function monthKey(date) {
@@ -232,7 +264,8 @@
       return;
     }
     const tags = tagCounts(baseFiltered());
-    host.innerHTML = `<div class="ma-panel">
+    const phone = state.view === 'phone';
+    host.innerHTML = `<div class="ma-panel${phone ? ' is-phone' : ''}">
       <div class="ma-head">
         <div>
           <h3 class="ma-title">🖼️ 物料封面墙</h3>
@@ -242,6 +275,12 @@
           <button type="button" class="ma-basket-btn ma-refresh-btn" onclick="window.onerlandRefresh ? window.onerlandRefresh() : location.reload()">🔄 刷新</button>
           <button type="button" class="ma-basket-btn ma-music-btn" onclick="window.openMusicArchive()">🎵 音乐档案</button>
           <button type="button" class="ma-basket-btn" id="ma-basket-toggle" onclick="window.openMediaArchiveBasket()">🧺 备选篮 (${basketCount()})</button>
+        </div>
+      </div>
+      <div class="ma-view-row">
+        <div class="nav-segment mp-view-segment" data-seg-thumb>
+          <button type="button" class="nav-pill${phone ? '' : ' nav-pill-active'}" onclick="window.setMediaArchiveView('grid')">网格视图</button>
+          <button type="button" class="nav-pill${phone ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('phone')">小手机视图</button>
         </div>
       </div>
       <div class="ma-filter-row">
@@ -262,7 +301,12 @@
       </div>
       ${weiboPanelHtml()}
       <div id="ma-results">${resultsHtml(tags, filteredItems())}</div>
+      <div id="mp-host"></div>
     </div>`;
+    if (phone && window.MiniPhone) {
+      const mpHost = host.querySelector('#mp-host');
+      if (mpHost) window.MiniPhone.mount(mpHost);
+    }
   }
 
   /** 标签栏：默认单行 Top12 + 全部标签展开；已选标签自动置顶 */
@@ -571,6 +615,15 @@
   }
 
   // ================= 子切换：物料合集 / 物料封面墙 =================
+  // 小手机视图共用：同一份 json、同一套来源过滤
+  window.ONER_MEDIA_ARCHIVE = {
+    url: DATA_URL,
+    items: () => state.items,
+    load: () => loadData(),
+    coverCandidates,
+    escape: esc
+  };
+
   window.setDailySubTab = function (tab) {
     const next = tab === 'archive' ? 'archive' : 'materials';
     document.querySelectorAll('#daily-subtabs [data-daily-subtab]').forEach(btn => {
