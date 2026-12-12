@@ -12,7 +12,7 @@
     if (/^(https?:)?\/\//i.test(c) || c.startsWith('/') || c.startsWith('./') || c.startsWith('../') || c.startsWith('assets/')) return c;
     return MEDIA_R2_BASE + c;
   }
-  const DATA_URL = 'data/media-archive.json?v=20261212_0210';
+  const DATA_URL = 'data/media-archive.json?v=20261212_1003';
   const BASKET_KEY = 'onerland_clip_basket';
   const TAG_TOP = 12;
 

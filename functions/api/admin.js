@@ -101,10 +101,16 @@ async function handleVisitStats(env) {
   const now = new Date();
   const today = fmt(now);
   const weekAgo = fmt(new Date(now.getTime() - 6 * 86400000));
+  const monthAgo = fmt(new Date(now.getTime() - 29 * 86400000));
 
-  const query = `query($account:String!,$from:String!,$to:String!){
+  const query = `query($account:String!,$from:String!,$from30:String!,$to:String!){
     viewer { accounts(filter:{accountTag:$account}) {
       daily: rumPageloadEventsAdaptiveGroups(limit:100, filter:{date_geq:$from, date_leq:$to}, orderBy:[date_ASC]) {
+        count
+        sum { visits }
+        dimensions { date }
+      }
+      monthly: rumPageloadEventsAdaptiveGroups(limit:31, filter:{date_geq:$from30, date_leq:$to}, orderBy:[date_ASC]) {
         count
         sum { visits }
         dimensions { date }
@@ -128,7 +134,7 @@ async function handleVisitStats(env) {
         'Authorization': `Bearer ${env.CF_ANALYTICS_TOKEN}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ query, variables: { account: env.CF_ACCOUNT_ID, from: weekAgo, to: today } }),
+      body: JSON.stringify({ query, variables: { account: env.CF_ACCOUNT_ID, from: weekAgo, from30: monthAgo, to: today } }),
     });
   } catch (e) {
     return json({ ok: true, data: { configured: true, error: 'network' } });
@@ -164,6 +170,15 @@ async function handleVisitStats(env) {
     daily.push({ date: g && g.dimensions ? g.dimensions.date : '', pv: p, uv: v });
   });
 
+  const monthGroups = acct.monthly;
+  const monthly = Array.isArray(monthGroups) ? monthGroups.map((g) => ({
+    date: g && g.dimensions ? g.dimensions.date : '',
+    pv: Number(g && g.count) || 0,
+    uv: Number(g && g.sum && g.sum.visits) || 0,
+  })) : [];
+  const monthPv = monthly.reduce((sum, d) => sum + d.pv, 0);
+  const monthUv = monthly.reduce((sum, d) => sum + d.uv, 0);
+
   const referrers = (Array.isArray(acct.refs) ? acct.refs : []).map((g) => ({
     host: (g && g.dimensions && g.dimensions.refererHost) || '',
     pv: Number(g && g.count) || 0,
@@ -174,7 +189,7 @@ async function handleVisitStats(env) {
     pv: Number(g && g.count) || 0,
   })).filter((r) => r.pv > 0);
 
-  return json({ ok: true, data: { configured: true, today, todayPv, todayUv, weekPv: pv, weekUv: uv, daily, referrers, countries } });
+  return json({ ok: true, data: { configured: true, today, todayPv, todayUv, weekPv: pv, weekUv: uv, monthPv, monthUv, daily, monthly, referrers, countries } });
 }
 
 function timingSafeEqual(a, b) {
