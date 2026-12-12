@@ -385,33 +385,45 @@ const SHOW_STATUS = {
   ENDED: 'ENDED'
 };
 
-// 安全解析日期字符串为时间戳。兼容 "2026-11-27 13:14" / "2026-11-27T13:14" / "2026-12-05"
-// 以及无横杠紧凑日期 "20261205 19:30" / "20261205-20261206 19:30"（范围取首日）。
+// 安全解析日期字符串为时间戳。
+// 约定：站点所有裸时间（"2026-12-14 13:14" / "2026-12-14T13:14" / "20261205 19:30"）
+// 一律按北京时间（UTC+8）解读，不跟随访客设备时区；带显式偏移（+08:00 / Z）则按其自身偏移。
+// 这样倒计时、开票状态切换与 .ics 日历提醒在任何时区都指向同一绝对时刻。
+const SITE_TZ_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+function beijingTimeToTs(y, mo, d, h, mi) {
+  return Date.UTC(y, mo - 1, d, h, mi, 0, 0) - SITE_TZ_OFFSET_MS;
+}
+
 function parseLocalTime(raw) {
   if (!raw) return NaN;
-  const s = String(raw).trim().replace('T', ' ');
-  // 统一走 store.js 的紧凑日期规范化，避免 new Date("20261205-20261206") 直接 Invalid Date。
+  const s = String(raw).trim();
+  // ① 已带时区偏移：2026-12-14T13:14:00+08:00 / ...Z / ...+0800
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+    let iso = s.replace(' ', 'T');
+    if (/[+-]\d{4}$/.test(iso)) iso = iso.replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+    const ts = new Date(iso).getTime();
+    if (!isNaN(ts)) return ts;
+  }
+  const body = s.replace('T', ' ');
+  // ② 统一走 store.js 的紧凑日期规范化，避免 new Date("20261205-20261206") 直接 Invalid Date。
   if (typeof normalizeShowDate === 'function') {
-    const compact = normalizeShowDate(s);
+    const compact = normalizeShowDate(body);
     if (compact.standardized && compact.date) {
       const ymd = compact.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       const hm = String(compact.time || '').match(/^(\d{1,2}):(\d{2})$/);
       if (ymd) {
-        return new Date(
-          Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]),
-          Number(hm ? hm[1] : 0), Number(hm ? hm[2] : 0), 0, 0
-        ).getTime();
+        return beijingTimeToTs(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]),
+          Number(hm ? hm[1] : 0), Number(hm ? hm[2] : 0));
       }
     }
   }
-  // 范围日期取首日，兼容 "2026-12-05 ~ 12-06 (连演2天)" 等后台录入格式。
-  const datePart = s.split(/\s*(?:~|～|至|到|—|–)\s*/)[0];
+  // ③ 范围日期取首日，兼容 "2026-12-05 ~ 12-06 (连演2天)" 等后台录入格式。
+  const datePart = body.split(/\s*(?:~|～|至|到|—|–)\s*/)[0];
   const m = datePart.match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})[日号]?(?:[ ](\d{1,2}):(\d{2}))?/);
   if (!m) return NaN;
-  return new Date(
-    Number(m[1]), Number(m[2]) - 1, Number(m[3]),
-    Number(m[4] || 0), Number(m[5] || 0), 0, 0
-  ).getTime();
+  return beijingTimeToTs(Number(m[1]), Number(m[2]), Number(m[3]),
+    Number(m[4] || 0), Number(m[5] || 0));
 }
 
 const SALE_ROUND_NAMES = ['一开', '二开', '三开'];
@@ -1094,7 +1106,7 @@ function buildSaleRoundICS(item, round) {
   const summary = `🎫 ONERLAND开票提醒：${item.city || ''} - ${roundName}`;
   const description = [
     `轮次：${roundName}`,
-    `开票时间：${round.sale_time || ''}`,
+    `开票时间：${formatSaleRoundTimeParts(round.sale_time).full}（北京时间）`,
     `购票平台：${platform}`,
     `地点：${item.venue || item.city || ''}`,
     '',
@@ -1150,7 +1162,7 @@ function exportSaleRoundICS(cloudId, saleTime) {
     const summary = `🎫 ONERLAND开票提醒：${item.city || ''} - ${round.displayName || round.round_name || '开票'}`;
     const description = [
       `轮次：${round.displayName || round.round_name || '开票'}`,
-      `开票时间：${round.sale_time || ''}`,
+      `开票时间：${formatSaleRoundTimeParts(round.sale_time).full}（北京时间）`,
       `购票平台：${round.platform || '大麦'}`,
       `地点：${item.venue || item.city || ''}`,
       '',
@@ -3663,7 +3675,10 @@ function updateCountdowns() {
   let needTimelineRefresh = false;
   document.querySelectorAll('.countdown-badge').forEach(el => {
     const raw = el.getAttribute('data-time') || '';
-    const target = new Date(raw.replace(/-/g, '/')).getTime();
+    // 与卡片状态同源：裸时间按北京时间绝对化，带偏移按偏移解析
+    const target = typeof parseLocalTime === 'function'
+      ? parseLocalTime(raw)
+      : new Date(raw.replace(/-/g, '/')).getTime();
     if (isNaN(target)) { el.textContent = ''; return; }
     const diff = target - now;
     if (diff <= 0) {
