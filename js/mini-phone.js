@@ -37,6 +37,9 @@
     clockTimer: 0,
     intro: false,
     introTimer: 0,
+    call: null,          // 当前通话 { key, phase, startedAt, timeText, fileIdx }
+    lastCall: '',        // 上一次拨打的成员，用于「再打一次」
+    lastAudio: {},       // 各成员上一段音频下标，保证连续拨打不重复
     mountedAt: 0
   };
 
@@ -229,12 +232,230 @@
     bell: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 3.2.8 4.6 1.6 5.4H4.9c.8-.8 1.6-2.2 1.6-5.4z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>',
     torch: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3.4l-1.4 1.8v11.2a1.6 1.6 0 0 1-3.2 0V8.2L9 6.4z"/></svg>',
     camera: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="7" width="17.2" height="12" rx="3"/><circle cx="12" cy="13" r="3.3"/><path d="M8.6 7l1.2-2h4.4l1.2 2"/></svg>',
+    phone: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 3.8h3.1l1.5 3.5-2.1 1.4a11.4 11.4 0 0 0 5.6 5.6l1.4-2.1 3.5 1.5v3.1c0 1-.8 1.8-1.8 1.8A16.2 16.2 0 0 1 4.4 5.6c0-1 .8-1.8 1.8-1.8z"/></svg>',
+    call: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 3.8h3.1l1.5 3.5-2.1 1.4a11.4 11.4 0 0 0 5.6 5.6l1.4-2.1 3.5 1.5v3.1c0 1-.8 1.8-1.8 1.8A16.2 16.2 0 0 1 4.4 5.6c0-1 .8-1.8 1.8-1.8z"/></svg>',
+    hang: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(135deg)"><path d="M6.2 3.8h3.1l1.5 3.5-2.1 1.4a11.4 11.4 0 0 0 5.6 5.6l1.4-2.1 3.5 1.5v3.1c0 1-.8 1.8-1.8 1.8A16.2 16.2 0 0 1 4.4 5.6c0-1 .8-1.8 1.8-1.8z"/></svg>',
     chevL: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
     chevR: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>',
     signal: '<svg width="15" height="11" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.4" y="5" width="3" height="7" rx="1"/><rect x="8.8" y="2.6" width="3" height="9.4" rx="1"/><rect x="13.2" y="0" width="3" height="12" rx="1" opacity=".38"/></svg>',
     wifi: '<svg width="15" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.4 4.2a10 10 0 0 1 13.2 0"/><path d="M3.8 6.9a6.4 6.4 0 0 1 8.4 0"/><path d="M6.2 9.4a2.8 2.8 0 0 1 3.6 0"/></svg>',
     batt: '<svg width="22" height="11" viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="0.6" y="0.9" width="19" height="10.2" rx="3"/><rect x="2.4" y="2.7" width="13.4" height="6.6" rx="1.8" fill="currentColor" stroke="none"/><path d="M21.4 4.2v3.6" stroke-width="1.8" stroke-linecap="round"/></svg>'
   };
+
+  // ---------- 电话 ----------
+  // 每位成员可挂多段音频；有第二段起自动随机且不打上一段
+  const PHONE_PEOPLE = [
+    { key: 'yue',  name: '岳岳',   handle: '@PINKRAY', files: ['assets/audio/phone/yue.m4a'] },
+    { key: 'yang', name: '木子洋', handle: '@KWIN',    files: ['assets/audio/phone/kwin.m4a'] },
+    { key: 'ling', name: '灵超',   handle: '@DIDI',    files: ['assets/audio/phone/ling.m4a'] }
+  ];
+  const phoneAudios = {};   // key -> [Audio]
+  let ringTimer = 0;
+  let callTimer = 0;
+  let ringCtx = null;
+
+  function phonePerson(key) {
+    return PHONE_PEOPLE.find(p => p.key === key) || null;
+  }
+  function phoneAudioPool(p) {
+    if (!phoneAudios[p.key]) {
+      phoneAudios[p.key] = p.files.map(url => {
+        const a = new Audio(url);
+        a.preload = 'auto';
+        try { a.load(); } catch (e) { /* 忽略 */ }
+        return a;
+      });
+    }
+    return phoneAudios[p.key];
+  }
+  function phonePreload() {
+    PHONE_PEOPLE.forEach(p => phoneAudioPool(p));
+  }
+  function phoneAvatar(key, cls) {
+    const it = sortedItems().find(x => String(x.member) === key);
+    if (!it || !it.cover) return `<span class="${cls ? cls + ' ' : ''}mp-ava-fallback">${esc(MEMBER_INITIAL[key] || '')}</span>`;
+    return imgHtml(it, cls || '');
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function phoneListHtml() {
+    const p = state.lastCall ? phonePerson(state.lastCall) : null;
+    const again = p ? `<button type="button" class="mp-call-again" onclick="MiniPhone.dial('${p.key}')">
+        <span class="mp-call-again-ico">${ICON.call}</span>再打一次 · ${esc(p.name)}
+      </button>` : '';
+    const rows = PHONE_PEOPLE.map(item => `
+      <button type="button" class="mp-person" onclick="MiniPhone.dial('${item.key}')">
+        <span class="mp-person-ava">${phoneAvatar(item.key)}</span>
+        <span class="mp-person-txt">
+          <span class="mp-person-name">${esc(item.name)}</span>
+          <span class="mp-person-sub">${esc(item.handle)}</span>
+        </span>
+        <span class="mp-person-act">${ICON.call}</span>
+      </button>`).join('');
+    return `<div class="mp-app-view mp-phone-view">
+      <div class="mp-appbar">
+        <button type="button" class="mp-back" aria-label="返回桌面" onclick="MiniPhone.home()">${ICON.back}</button>
+        <span class="mp-appbar-title">电话</span>
+        <span class="mp-appbar-sub">${PHONE_PEOPLE.length} 位联系人</span>
+      </div>
+      <div class="mp-app-body mp-phone-body">
+        ${again}
+        <div class="mp-person-list">${rows}</div>
+        <div class="mp-phone-note">点一下拨号，接通后有语音彩蛋</div>
+      </div>
+    </div>`;
+  }
+
+  function callHtml() {
+    const c = state.call;
+    const p = c ? phonePerson(c.key) : null;
+    if (!p) return phoneListHtml();
+    const status = c.phase === 'ringing' ? '正在呼叫…' : (c.phase === 'ended' ? '通话结束' : c.timeText);
+    return `<div class="mp-call${c.phase === 'in' ? ' is-in' : ''}${c.phase === 'ended' ? ' is-ended' : ''}" id="mp-call">
+      <div class="mp-call-top">${esc(p.name)}</div>
+      <div class="mp-call-ava">${phoneAvatar(c.key, 'mp-call-img')}</div>
+      <div class="mp-call-status" id="mp-call-status">${esc(status)}</div>
+      <div class="mp-call-waves"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <button type="button" class="mp-call-hang" onclick="MiniPhone.hangup()" aria-label="挂断">${ICON.hang}</button>
+    </div>`;
+  }
+
+  function dial(key) {
+    const p = phonePerson(key);
+    if (!p) return;
+    phoneStop();
+    state.call = { key, phase: 'ringing', startedAt: 0, timeText: '通话中 00:00', fileIdx: -1 };
+    state.lastCall = '';
+    state.route = 'call';
+    paint();
+    playRingtone();
+    ringTimer = window.setTimeout(connectCall, 2400);
+  }
+
+  // 响铃：WebAudio 合成的两声铃声（用户点按触发链路内启动，不受自动播放限制）
+  function playRingtone() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ringCtx = ringCtx || new AC();
+      if (ringCtx.state === 'suspended') ringCtx.resume();
+      const t0 = ringCtx.currentTime;
+      for (let i = 0; i < 2; i += 1) {
+        const s = t0 + i * 0.9;
+        const g = ringCtx.createGain();
+        g.gain.setValueAtTime(0, s);
+        g.gain.linearRampToValueAtTime(0.16, s + 0.04);
+        g.gain.setValueAtTime(0.16, s + 0.34);
+        g.gain.linearRampToValueAtTime(0, s + 0.44);
+        g.connect(ringCtx.destination);
+        [440, 480].forEach(f => {
+          const o = ringCtx.createOscillator();
+          o.type = 'sine';
+          o.frequency.value = f;
+          o.connect(g);
+          o.start(s);
+          o.stop(s + 0.5);
+        });
+      }
+      if (navigator.vibrate) { try { navigator.vibrate([160, 100, 160]); } catch (e) { /* 忽略 */ } }
+    } catch (e) { /* 无声也不影响流程 */ }
+  }
+
+  function connectCall() {
+    const c = state.call;
+    if (!c || c.phase !== 'ringing') return;
+    if (ringTimer) { window.clearTimeout(ringTimer); ringTimer = 0; }
+    const p = phonePerson(c.key);
+    c.phase = 'in';
+    c.startedAt = Date.now();
+    c.timeText = '通话中 00:00';
+    paint();
+    startCallTimer();
+
+    const pool = phoneAudioPool(p);
+    let idx = 0;
+    if (pool.length > 1) {
+      const last = state.lastAudio[c.key];
+      do { idx = Math.floor(Math.random() * pool.length); } while (idx === last);
+    }
+    state.lastAudio[c.key] = idx;
+    c.fileIdx = idx;
+    const audio = pool[idx];
+    if (audio) {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.onended = autoEndCall;
+        c.audio = audio;
+        const tryPlay = attempt => {
+          const pr = audio.play();
+          if (pr && pr.catch) {
+            pr.catch(() => {
+              if (attempt === 0) window.setTimeout(() => tryPlay(1), 220);
+              else window.setTimeout(autoEndCall, 1600); // 声音起不来也别把用户卡在通话页
+            });
+          }
+        };
+        tryPlay(0);
+      } catch (e) { window.setTimeout(autoEndCall, 1600); }
+    } else {
+      ringTimer = window.setTimeout(autoEndCall, 6000);
+    }
+  }
+
+  function startCallTimer() {
+    stopCallTimer();
+    callTimer = window.setInterval(() => {
+      const c = state.call;
+      if (!c || c.phase !== 'in') return;
+      const sec = Math.max(0, Math.floor((Date.now() - c.startedAt) / 1000));
+      c.timeText = `通话中 ${pad2(Math.floor(sec / 60))}:${pad2(sec % 60)}`;
+      const el = document.getElementById('mp-call-status');
+      if (el) el.textContent = c.timeText;
+    }, 500);
+  }
+  function stopCallTimer() {
+    if (callTimer) { window.clearInterval(callTimer); callTimer = 0; }
+  }
+
+  function autoEndCall() {
+    const c = state.call;
+    if (!c || c.phase !== 'in') return;
+    c.phase = 'ended';
+    stopCallTimer();
+    const el = document.getElementById('mp-call-status');
+    if (el) el.textContent = '通话结束';
+    const call = document.getElementById('mp-call');
+    if (call) call.classList.add('is-ended');
+    window.setTimeout(() => {
+      if (state.route === 'call' && state.call === c) backToPhone();
+    }, 1000);
+  }
+
+  function hangup() {
+    const c = state.call;
+    if (!c) { state.route = 'phone'; paint(); return; }
+    backToPhone();
+  }
+
+  function backToPhone() {
+    const key = state.call ? state.call.key : '';
+    state.lastCall = key;
+    phoneStop();
+    state.call = null;
+    state.route = 'phone';
+    paint();
+  }
+
+  function phoneStop() {
+    if (ringTimer) { window.clearTimeout(ringTimer); ringTimer = 0; }
+    stopCallTimer();
+    Object.keys(phoneAudios).forEach(k => {
+      phoneAudios[k].forEach(a => {
+        try { a.onended = null; a.pause(); a.currentTime = 0; } catch (e) { /* 忽略 */ }
+      });
+    });
+  }
 
   // ---------- 结构 ----------
   function shellHtml() {
@@ -295,7 +516,7 @@
     const bar = document.getElementById('mp-statusbar');
     const screen = document.getElementById('mp-screen');
     if (!bar) return;
-    const light = route === 'lock';
+    const light = route === 'lock' || route === 'call';
     bar.classList.toggle('is-light', light);
     if (screen) screen.classList.toggle('is-dark', light);
   }
@@ -316,6 +537,10 @@
           </button>`).join('')}
       </div>
       <div class="mp-home-grid mp-home-grid-second">
+        <button type="button" class="mp-app" onclick="MiniPhone.open('phone')">
+          <span class="mp-app-icon">${ICON.phone}</span>
+          <span class="mp-app-label">电话</span>
+        </button>
         <button type="button" class="mp-app" onclick="MiniPhone.open('fav')">
           <span class="mp-app-icon">${ICON.fav}</span>
           <span class="mp-app-label">我的收藏</span>
@@ -446,6 +671,14 @@
       vp.innerHTML = homeHtml();
       return;
     }
+    if (state.route === 'phone') {
+      vp.innerHTML = phoneListHtml();
+      return;
+    }
+    if (state.route === 'call') {
+      vp.innerHTML = callHtml();
+      return;
+    }
     const view = VIEWS[state.route] || VIEWS.feed;
     const count = state.route === 'fav' ? state.favs.length : sortedItems().length;
     vp.innerHTML = `<div class="mp-app-view">${appbarHtml(view.title, `${count} 条`)}<div class="mp-app-body" id="mp-app-body">${view.render()}</div></div>`;
@@ -564,11 +797,20 @@
     state.route = 'home';
     window.setTimeout(() => paint(), 210);
   }
-  function home() { state.route = 'home'; paint(); }
+  function home() { phoneStop(); state.call = null; state.route = 'home'; paint(); }
 
-  function lock() { state.route = 'lock'; state.flashId = ''; paint(); }
+  function lock() { phoneStop(); state.call = null; state.route = 'lock'; state.flashId = ''; paint(); }
   function open(key) {
+    if (key === 'phone') {
+      phoneStop();
+      state.call = null;
+      state.route = 'phone';
+      paint();
+      return;
+    }
     if (!VIEWS[key]) return;
+    phoneStop();
+    state.call = null;
     state.route = key;
     if (key === 'feed') state.feedLimit = Math.max(state.feedLimit, 24);
     if (key === 'album') state.albumLimit = Math.max(state.albumLimit, 45);
@@ -657,8 +899,11 @@
     state.route = 'lock';      // 每次从网格切进来都先呈现锁屏
     state.flashId = '';
     state.intro = true;
+    state.call = null;
+    state.lastCall = '';
     host.innerHTML = shellHtml();
     paint();
+    phonePreload();   // 进入小手机就把语音预载，避免接通后卡顿
     const api = mediaApi();
     if (api && typeof api.load === 'function') {
       Promise.resolve(api.load()).then(() => {
@@ -672,6 +917,7 @@
     mount, paint, home, lock, unlock, open, fromNote, like, openPost,
     moreFeed, moreAlbum, moreWall, wallMember,
     viewer, viewerStep, closeViewer,
+    dial, hangup,
     imgFail
   };
 })();
