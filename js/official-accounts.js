@@ -8,9 +8,12 @@
     '灵超DIDI', 'lingchaodidi', 'didi_oner', 'lingchao',
     '岳岳pinkray', 'pinkray', 'pinkray_oner', 'yueyue',
     '木子洋Kwin', 'kwin', 'kwin_oner', 'muziyang',
-    'ONER', 'oner0830', 'oner0830official', 'oner_official',
-    'X80 Studio', 'x80studio'
+    'ONER', 'oner0830', 'oner0830official', 'oner_official'
   ];
+  /* 单条放行：只放行指定作品 id，不整号放行（如 X80 Studio 的合作现场） */
+  var ID_ALLOW = {
+    '7718386890948250920': 'X80 Studio'
+  };
   var WL = {};
   WHITELIST.forEach(function (n) { WL[norm(n)] = true; });
 
@@ -53,6 +56,7 @@
   }
 
   function isBlocked(item) {
+    if (item && ID_ALLOW[String(item.id || '')]) return false;
     var acc = accountOf(item);
     if (acc) return !WL[norm(acc)];
     /* 没有账号字段：只拦已知粉丝号文案 */
