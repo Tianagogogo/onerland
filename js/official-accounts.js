@@ -8,7 +8,8 @@
     '灵超DIDI', 'lingchaodidi', 'didi_oner', 'lingchao',
     '岳岳pinkray', 'pinkray', 'pinkray_oner', 'yueyue',
     '木子洋Kwin', 'kwin', 'kwin_oner', 'muziyang',
-    'ONER', 'oner0830', 'oner0830official', 'oner_official'
+    'ONER', 'oner0830', 'oner0830official', 'oner_official',
+    'X80 Studio', 'x80studio'
   ];
   var WL = {};
   WHITELIST.forEach(function (n) { WL[norm(n)] = true; });
