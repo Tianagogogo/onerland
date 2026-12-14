@@ -12,7 +12,15 @@
   ];
   /* 单条放行：只放行指定作品 id，不整号放行（如 X80 Studio 的合作现场） */
   var ID_ALLOW = {
-    '7718386890948250920': 'X80 Studio'
+    '7718386890948250920': 'X80 Studio',
+    /* BC221（坤音三代）号里 ONER 成员出镜/出镜名的作品，逐条放行 */
+    '7712074846422977813': 'BC221 - Come with @PINKRAY',
+    '7711699761308405013': 'BC221 - Come with @KWIN',
+    '7711323643120225557': 'BC221 - Come with @DIDI',
+    '7644474345573633298': 'BC221 - DND with DIDI',
+    '7644154102028520722': 'BC221 - DND with Kwin',
+    '7643884338936843527': 'BC221 - DND with Pinkray',
+    '7692995950389824789': 'BC221三代视角 - 太湖湾音乐节'
   };
   var WL = {};
   WHITELIST.forEach(function (n) { WL[norm(n)] = true; });
