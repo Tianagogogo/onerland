@@ -14579,7 +14579,9 @@ img.is-media-fallback {
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
   footer.site-footer {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px) !important;
+    /* 底部避让统一由 #footer-feedback-bar 的 padding-bottom:4.5rem+env 承担；
+       这里不再叠加 env+20，避免 PWA standalone 下 env 双算，底栏与页脚之间空出一段 */
+    padding-bottom: 0 !important;
   }
   main.max-w-5xl {
     padding-bottom: 0 !important;
@@ -23349,13 +23351,28 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 }
 .global-toast__action:active { opacity: 0.6; }
 
-/* 2b：移动端飘雪开关避让底部导航与木鱼 FAB（内联 right/bottom 需 !important 覆盖）。
-   木鱼在 right:16 / bottom:env+104、宽48；雪花与其水平并排、底边对齐，避免重叠或压住「足迹」。 */
+/* 飘雪开关：默认贴右、位于木鱼 FAB 正上方（不与木鱼/底栏重叠）；
+   拖拽后由 JS 用 left/top 定位并加 .is-dragged，覆盖移动端默认 right/bottom。 */
 @media (max-width: 639.98px) {
-  #snow-toggle-btn {
-    right: 72px !important;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 104px) !important;
+  #snow-toggle-btn:not(.is-dragged) {
+    right: 14px !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 160px) !important;
   }
+}
+#snow-toggle-btn.is-dragged {
+  right: auto !important;
+  bottom: auto !important;
+  touch-action: none;
+  cursor: grab;
+}
+#snow-toggle-btn.is-dragging {
+  transition: none !important;
+  opacity: .95 !important;
+  transform: scale(1.12);
+  cursor: grabbing;
+}
+@media (hover: hover) {
+  #snow-toggle-btn:not(.is-dragging):hover { transform: scale(1.08); }
 }
 
 /* ================= 统一确认弹窗 confirmModal（2b） ================= */

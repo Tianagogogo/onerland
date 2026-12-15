@@ -47,7 +47,9 @@
     // 开关按钮层级（比雪层高一格）
     buttonZIndex: 9999,
     // 记住开关状态用的 localStorage 键名，一般不用改
-    storageKey: 'onerland-snow-enabled'
+    storageKey: 'onerland-snow-enabled',
+    // 记住拖拽位置用的 localStorage 键名
+    positionKey: 'onerland-snow-pos-v1'
   };
 
   /* --------------------------------------------------------
@@ -241,8 +243,8 @@
     button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
     button.setAttribute('aria-label', enabled ? '关闭飘雪' : '打开飘雪');
     button.title = enabled ? '关闭飘雪' : '打开飘雪';
-    // 开着时稍微亮一点，关着时更淡，一眼能看出状态
-    button.style.opacity = enabled ? '0.92' : '0.55';
+    // 贴边半透明，降低对内容按钮的遮挡；拖拽中由 CSS !important 提亮
+    button.style.opacity = enabled ? '0.62' : '0.42';
     button.style.filter = enabled ? 'none' : 'grayscale(1)';
   }
 
@@ -250,8 +252,9 @@
     button = document.createElement('button');
     button.id = 'snow-toggle-btn';
     button.type = 'button';
+    button.setAttribute('aria-label', '打开或关闭飘雪');
     button.style.cssText =
-      'position:fixed;right:16px;bottom:16px;' +
+      'position:fixed;right:28px;bottom:88px;' +
       'width:38px;height:38px;border-radius:999px;' +
       'border:1px solid rgba(255,255,255,0.35);' +
       'background:rgba(20,24,36,0.38);' +
@@ -262,13 +265,9 @@
       'z-index:' + CONFIG.buttonZIndex + ';' +
       'box-shadow:0 4px 16px rgba(0,0,0,0.18);' +
       'padding:0;margin:0;transition:opacity .2s ease, transform .15s ease;';
-    button.addEventListener('mouseenter', function () {
-      button.style.transform = 'scale(1.08)';
-    });
-    button.addEventListener('mouseleave', function () {
-      button.style.transform = 'scale(1)';
-    });
     button.addEventListener('click', function () {
+      // 拖拽松手后的合成 click 不切换雪
+      if (Date.now() < drag.suppressUntil) return;
       enabled = !enabled;
       saveState(enabled);
       refreshButton();
@@ -277,6 +276,117 @@
     });
     document.body.appendChild(button);
     refreshButton();
+    bindSnowDrag();
+    restoreSnowPos();
+  }
+
+  /* --------------------------------------------------------
+   * 拖拽贴边 + 位置记忆（交互参考木鱼 FAB）
+   * -------------------------------------------------------- */
+  var drag = { active: false, moved: false, sx: 0, sy: 0, ox: 0, oy: 0, suppressUntil: 0 };
+
+  function readPos() {
+    try { return JSON.parse(window.localStorage.getItem(CONFIG.positionKey) || 'null'); }
+    catch (e) { return null; }
+  }
+  function writePos(p) {
+    try { window.localStorage.setItem(CONFIG.positionKey, JSON.stringify(p)); } catch (e) { /* 存储不可用 */ }
+  }
+  function snowSize() {
+    return { w: button.offsetWidth || 38, h: button.offsetHeight || 38 };
+  }
+  function clampSnow(x, y) {
+    var s = snowSize();
+    // 移动端底部预留固定导航高度，避免拖进底栏；桌面留常规边距
+    var reserveBottom = isSmallScreen() ? 80 : 16;
+    var maxX = Math.max(0, window.innerWidth - s.w - 6);
+    var maxY = Math.max(0, window.innerHeight - s.h - reserveBottom);
+    return {
+      x: Math.min(maxX, Math.max(6, x)),
+      y: Math.min(maxY, Math.max(6, y))
+    };
+  }
+  // 松手时若与木鱼 FAB 重叠，优先挪到木鱼上方（空间不足则放下方）
+  function avoidWoodfish(x, y) {
+    var wf = document.querySelector('.woodfish-fab-wrap');
+    if (!wf) return { x: x, y: y };
+    var wr = wf.getBoundingClientRect();
+    if (!wr.width || !wr.height) return { x: x, y: y };
+    var s = snowSize();
+    var overlap = !(x + s.w < wr.left || x > wr.right || y + s.h < wr.top || y > wr.bottom);
+    if (!overlap) return { x: x, y: y };
+    var ny = wr.top - s.h - 8;
+    if (ny >= 6) return { x: x, y: ny };
+    return { x: x, y: wr.bottom + 8 };
+  }
+  function applySnowPos(x, y, edge) {
+    if (!button) return null;
+    var p = clampSnow(x, y);
+    button.classList.add('is-dragged');
+    button.style.right = 'auto';
+    button.style.bottom = 'auto';
+    button.style.left = p.x + 'px';
+    button.style.top = p.y + 'px';
+    button.classList.toggle('is-edge-left', edge === 'left');
+    button.classList.toggle('is-edge-right', edge === 'right');
+    return p;
+  }
+  function restoreSnowPos() {
+    var saved = readPos();
+    if (!saved || typeof saved.x !== 'number' || typeof saved.y !== 'number') return;
+    var p = applySnowPos(saved.x, saved.y, saved.edge);
+    if (p) writePos({ x: Math.round(p.x), y: Math.round(p.y), edge: saved.edge });
+  }
+  function bindSnowDrag() {
+    if (!button) return;
+    button.addEventListener('pointerdown', function (e) {
+      if (e.button != null && e.button !== 0) return;
+      drag.active = true;
+      drag.moved = false;
+      drag.sx = e.clientX;
+      drag.sy = e.clientY;
+      var r = button.getBoundingClientRect();
+      drag.ox = e.clientX - r.left;
+      drag.oy = e.clientY - r.top;
+      try { button.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
+    });
+    button.addEventListener('pointermove', function (e) {
+      if (!drag.active) return;
+      var dx = e.clientX - drag.sx;
+      var dy = e.clientY - drag.sy;
+      if (!drag.moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      drag.moved = true;
+      button.classList.add('is-dragging');
+      var p = clampSnow(e.clientX - drag.ox, e.clientY - drag.oy);
+      button.style.left = p.x + 'px';
+      button.style.top = p.y + 'px';
+      if (e.cancelable) e.preventDefault();
+    });
+    function endDrag() {
+      if (!drag.active) return;
+      drag.active = false;
+      button.classList.remove('is-dragging');
+      if (!drag.moved) return; // 未发生拖动：交给 click 切换下雪
+      drag.suppressUntil = Date.now() + 350;
+      var r = button.getBoundingClientRect();
+      var s = snowSize();
+      var edge = (r.left + s.w / 2) < window.innerWidth / 2 ? 'left' : 'right';
+      var p = clampSnow(r.left, r.top);
+      p = avoidWoodfish(p.x, p.y);
+      p = clampSnow(p.x, p.y);
+      p = applySnowPos(p.x, p.y, edge);
+      if (p) writePos({ x: Math.round(p.x), y: Math.round(p.y), edge: edge });
+    }
+    button.addEventListener('pointerup', endDrag);
+    button.addEventListener('pointercancel', endDrag);
+    window.addEventListener('resize', function () {
+      if (!button.classList.contains('is-dragged')) return;
+      var r = button.getBoundingClientRect();
+      var edge = button.classList.contains('is-edge-left') ? 'left' : 'right';
+      var p = clampSnow(r.left, r.top);
+      applySnowPos(p.x, p.y, edge);
+      writePos({ x: Math.round(p.x), y: Math.round(p.y), edge: edge });
+    });
   }
 
   /* --------------------------------------------------------
