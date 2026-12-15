@@ -12,7 +12,7 @@
     if (/^(https?:)?\/\//i.test(c) || c.startsWith('/') || c.startsWith('./') || c.startsWith('../') || c.startsWith('assets/')) return c;
     return MEDIA_R2_BASE + c;
   }
-  const DATA_URL = 'data/media-archive.json?v=20261214_2327';
+  const DATA_URL = 'data/media-archive.json?v=20261215_1740';
   const BASKET_KEY = 'onerland_clip_basket';
   const TAG_TOP = 12;
 
@@ -37,6 +37,7 @@
     loaded: false,
     loading: false,
     error: '',
+    errorCode: '',
     items: [],
     member: 'all',
     platform: 'all',
@@ -98,6 +99,7 @@
     if (state.loading) return Promise.resolve(state.items);
     state.loading = true;
     state.error = '';
+    state.errorCode = '';
     render();
     const bust = `${DATA_URL.includes('?') ? '&' : '?'}t=${Date.now()}`;
     return fetch(force ? DATA_URL + bust : DATA_URL, { cache: 'no-store' })
@@ -118,7 +120,12 @@
       })
       .catch(err => {
         state.loading = false;
-        state.error = String((err && err.message) || err || '加载失败');
+        const msg = String((err && err.message) || err || '加载失败');
+        const isNetwork = (err && err.code === 'OFFLINE')
+          || (typeof navigator !== 'undefined' && navigator.onLine === false)
+          || /failed to fetch|networkerror|network request failed|load failed|请求超时|timeout/i.test(msg);
+        state.errorCode = isNetwork ? 'OFFLINE' : ((err && err.code) ? String(err.code) : 'HTTP');
+        state.error = msg;
         render();
         return [];
       });
@@ -260,7 +267,11 @@
       return;
     }
     if (state.error && !state.loaded) {
-      host.innerHTML = `<div class="ma-panel ma-empty">⚠️ 索引加载失败（${esc(state.error)}）。<button type="button" class="ma-chip" onclick="window.reloadMediaArchive()">重试</button></div>`;
+      if (state.errorCode === 'OFFLINE') {
+        host.innerHTML = `<div class="ma-panel ma-empty">📡 没连上网络，检查连接后重新连接。<br><button type="button" class="ma-chip" onclick="window.reloadMediaArchive()">重新连接</button></div>`;
+      } else {
+        host.innerHTML = `<div class="ma-panel ma-empty">⚠️ 索引加载失败（${esc(state.error)}）。<button type="button" class="ma-chip" onclick="window.reloadMediaArchive()">重试</button></div>`;
+      }
       return;
     }
     const tags = tagCounts(baseFiltered());
@@ -325,6 +336,13 @@
   }
 
   function resultsHtml(allTags, rows) {
+    const hasFilter = state.member !== 'all' || state.platform !== 'all' || state.year !== 'all'
+      || (state.query && state.query.trim()) || state.tags.size > 0;
+    const emptyHtml = hasFilter
+      ? '<div class="ma-empty">没有匹配的物料，换个标签或关键词试试。<br><button type="button" class="ma-chip" onclick="window.clearMediaArchiveFilter()">清除全部筛选</button></div>'
+      : (state.items.length === 0
+        ? '<div class="ma-empty">还没有物料，稍后刷新或重新连接试试。<br><button type="button" class="ma-chip" onclick="window.reloadMediaArchive()">刷新</button></div>'
+        : '<div class="ma-empty">没有匹配的物料，换个标签或关键词试试。</div>');
     const groups = [];
     const groupMap = new Map();
     rows.forEach(item => {
@@ -354,7 +372,7 @@
         ${collapsed ? '' : `<div class="ma-grid">${list.map(cardHtml).join('')}</div>`}
         ${(!collapsed && (rest > 0 || expanded)) ? `<div class="ma-month-more"><button type="button" class="ma-chip" onclick="window.toggleMediaArchiveMonthMore('${esc(group.key)}')">${expanded ? '收起本月' : `展开本月剩余 ${rest} 条`}</button></div>` : ''}
       </div>`;
-    }).join('') : '<div class="ma-empty">没有匹配的物料，换个标签或关键词试试。</div>';
+    }).join('') : emptyHtml;
     return `${tagBarHtml(allTags)}
       <p class="ma-note">* 画面标签均在本地离线环境识别提取，原图不上传第三方平台，亦不用于任何 AI 训练，偶有偏差敬请谅解</p>
       <div class="ma-count">筛选结果 ${rows.length} 条 · 已显示 ${shown.length}/${groups.length} 个月${selected}</div>

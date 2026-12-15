@@ -1401,7 +1401,7 @@ async function deleteBrand(itemId) {
     return;
   }
   const item = getBrand(id);
-  if (!confirm(`确认彻底删除「${item ? item.brand : '这条'}」的商务记录？删除后无法恢复。`)) return;
+  if (!await confirmModal(`确认彻底删除「${item ? item.brand : '这条'}」的商务记录？删除后无法恢复。`, { okText: "删除", danger: true })) return;
   try {
     await brandAdminRpc('admin_delete_brand_endorsement', { p_id: id });
     publicDataCacheClear('brand:list');

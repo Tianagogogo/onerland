@@ -940,10 +940,10 @@
     toast(category === 'resale' ? '回血收入已记账' : '这笔开销已记账');
   }
 
-  function deleteLedgerEntry(id) {
+  async function deleteLedgerEntry(id) {
     const entry = ledgerState.data.entries.find(item => item.id === id);
     if (!entry) return;
-    if (!window.confirm('确认删除这笔手动流水？此操作不可撤销。')) return;
+    if (!await confirmModal('确认删除这笔手动流水？此操作不可撤销。', { okText: "删除", danger: true })) return;
     ledgerState.data.entries = ledgerState.data.entries.filter(item => item.id !== id);
     saveLedgerData();
     syncLedgerFilters();
@@ -1177,11 +1177,11 @@
     toast(wasEditing ? '条目已更新' : '已加入盘点箱');
   }
 
-  function deleteCollectionItem() {
+  async function deleteCollectionItem() {
     if (!state.editingId) return;
     const item = state.data.items.find(entry => entry.id === state.editingId);
     if (!item) return;
-    if (!window.confirm(`确认删除「${item.name}」？此操作不可撤销。`)) return;
+    if (!await confirmModal(`确认删除「${item.name}」？此操作不可撤销。`, { okText: "删除", danger: true })) return;
     state.data.items = state.data.items.filter(entry => entry.id !== state.editingId);
     saveData();
     closeCollectionEditor();
@@ -1281,7 +1281,7 @@
       const checklistItems = checklistPayload ? checklistPayload.items.map(normalizeChecklistItem).filter(Boolean) : null;
       const ledgerNote = entries ? `账本 ${entries.length} 笔流水` : '账本保持现状';
       const checklistNote = checklistItems ? `备忘清单 ${checklistItems.length} 项` : '备忘清单保持现状';
-      if (!window.confirm(`导入将覆盖当前卡册（${items.length} 条）、${ledgerNote}，以及${checklistNote}。确认继续？`)) return;
+      if (!await confirmModal(`导入将覆盖当前卡册（${items.length} 条）、${ledgerNote}，以及${checklistNote}。确认继续？`, { okText: "覆盖导入", danger: true })) return;
       state.data.items = items;
       state.data.meta = {
         exportTitle: String(collectionPayload.meta && collectionPayload.meta.exportTitle || '').slice(0, 80),

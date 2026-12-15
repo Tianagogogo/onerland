@@ -526,16 +526,33 @@ function setOnerDailyNoteSort(by) {
 window.setOnerDailyNoteSort = setOnerDailyNoteSort;
 
 function dailyDeleteNoteItem(key, standalone) {
-  if (!confirm(standalone ? '确定删除这条独立观看笔记？' : '确定删除这条本地观看笔记？')) return;
+  const id = String(key);
+  let removed = null;
   if (standalone) {
-    const rest = dailyReadStandaloneNotes().filter(item => String(item.id) !== String(key));
-    dailyWriteStandaloneNotes(rest);
+    const all = dailyReadStandaloneNotes();
+    removed = all.find(item => String(item.id) === id) || null;
+    dailyWriteStandaloneNotes(all.filter(item => String(item.id) !== id));
   } else {
     const notes = dailyReadNotes();
-    delete notes[String(key)];
+    removed = notes[id] || null;
+    delete notes[id];
     dailyWriteNotes(notes);
   }
   renderOnerDaily();
+  if (!removed || typeof showToast !== 'function') return;
+  showToast('已删除观看笔记', 'success', 6000, {
+    label: '撤销',
+    onClick: () => {
+      if (standalone) {
+        const cur = dailyReadStandaloneNotes();
+        if (!cur.some(item => String(item.id) === id)) { cur.push(removed); dailyWriteStandaloneNotes(cur); }
+      } else {
+        const notes = dailyReadNotes();
+        if (!notes[id]) { notes[id] = removed; dailyWriteNotes(notes); }
+      }
+      renderOnerDaily();
+    }
+  });
 }
 window.dailyDeleteNoteItem = dailyDeleteNoteItem;
 
@@ -893,11 +910,22 @@ function dailyToggleNoteEditor(id) {
 }
 
 function dailyClearNote(id) {
-  if (!confirm('确定清空这条本地观看笔记？')) return;
+  const key = String(id);
   const notes = dailyReadNotes();
-  delete notes[String(id)];
+  const removed = notes[key] || null;
+  if (!removed) return;
+  delete notes[key];
   dailyWriteNotes(notes);
   renderOnerDaily();
+  if (typeof showToast !== 'function') return;
+  showToast('已清空笔记内容', 'success', 6000, {
+    label: '撤销',
+    onClick: () => {
+      const cur = dailyReadNotes();
+      if (!cur[key]) { cur[key] = removed; dailyWriteNotes(cur); }
+      renderOnerDaily();
+    }
+  });
 }
 
 function dailyNoteEditorHtml(row, scope) {
@@ -1387,7 +1415,7 @@ async function moveSelectedOnerDailyCategory() {
   if (!category || !getOnerMediaCategoryOptions().some(item => item.value === category)) return alert('请选择有效的目标分类');
   dailyState.batchCategory = category;
   const categoryLabel = mediaCategoryLabel(category);
-  if (!confirm(`确认把选中的 ${ids.length} 条物料移动到「${categoryLabel}」？`)) return;
+  if (!await confirmModal(`确认把选中的 ${ids.length} 条物料移动到「${categoryLabel}」？`, { okText: "移动", danger: false })) return;
   dailySetImportStatus(`正在移动 ${ids.length} 条到「${categoryLabel}」…`);
   try {
     await adminApi('updateOnerDailyCategory', { ids, category });
@@ -1409,7 +1437,7 @@ async function deleteSelectedOnerDailyRows() {
   if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
   const ids = Array.from(dailyState.selected);
   if (!ids.length) return alert('请先勾选要删除的物料');
-  if (!confirm(`确认删除选中的 ${ids.length} 条物料？删除后不可恢复。`)) return;
+  if (!await confirmModal(`确认删除选中的 ${ids.length} 条物料？删除后不可恢复。`, { okText: "删除", danger: true })) return;
   dailySetImportStatus(`正在删除 ${ids.length} 条…`);
   try {
     await adminApi('deleteOnerDailyBatch', { ids });
@@ -2171,7 +2199,7 @@ async function cleanOnerDailyIssues() {
   if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
   const ids = dailyCleanupPlan.ids.slice();
   if (!ids.length) return;
-  if (!confirm(`确认清理 ${ids.length} 条重复/脏数据？删除后不可恢复。`)) return;
+  if (!await confirmModal(`确认清理 ${ids.length} 条重复/脏数据？删除后不可恢复。`, { okText: "清空", danger: true })) return;
   dailySetImportStatus(`正在清理 ${ids.length} 条…`);
   let ok = 0;
   let failed = 0;

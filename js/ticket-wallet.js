@@ -434,7 +434,7 @@
 
   async function deleteTicketWalletRecord(id) {
     const record = cache.find(r => String(r.id) === String(id));
-    if (typeof confirm === 'function' && !confirm('从票夹删除这条记录？仅本机删除，无法恢复。')) return;
+    if (!await confirmModal('从票夹删除这条记录？仅本机删除，无法恢复。', { okText: "删除", danger: true })) return;
     await deleteRecord(id);
     // 由这条票夹记录生成的账本流水一并回滚，避免账本留下孤儿支出
     removeRecordFromLedger(record);

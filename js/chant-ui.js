@@ -708,7 +708,7 @@ async function syncLocalChantsToCloud() {
     if (typeof toastError === 'function') toastError('未填写管理员密码，已取消同步');
     return;
   }
-  if (!confirm(`确认把本机 ${total} 条应援词草稿上传到 Supabase 云端？失败项会保留在本机并显示原因。`)) return;
+  if (!await confirmModal(`确认把本机 ${total} 条应援词草稿上传到 Supabase 云端？失败项会保留在本机并显示原因。`, { okText: "上传", danger: false })) return;
 
   const syncBtn = document.querySelector('.chant-sync-btn');
   const syncLabel = syncBtn ? syncBtn.textContent : '';
@@ -1170,7 +1170,7 @@ async function batchDeleteSelectedChants(scope) {
     if (typeof toastError === 'function') toastError('请先勾选要删除的应援词');
     return;
   }
-  if (!confirm(`确认批量删除选中的 ${ids.length} 首应援词？删除后无法恢复。`)) return;
+  if (!await confirmModal(`确认批量删除选中的 ${ids.length} 首应援词？删除后无法恢复。`, { okText: "删除", danger: true })) return;
   let okCount = 0;
   const failures = [];
   for (const id of ids) {
@@ -3574,7 +3574,7 @@ async function deleteChantSong(songId, options) {
   }
   const song = getChantSong(id);
   const name = song ? song.title : '';
-  if (!silent && !confirm(`确认彻底删除「${name || '这首'}」的应援词？删除后无法恢复。`)) {
+  if (!silent && !await confirmModal(`确认彻底删除「${name || '这首'}」的应援词？删除后无法恢复。`, { okText: "删除", danger: true })) {
     return { ok: false, cancelled: true };
   }
 

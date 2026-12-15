@@ -248,6 +248,7 @@
 
   function createButton() {
     button = document.createElement('button');
+    button.id = 'snow-toggle-btn';
     button.type = 'button';
     button.style.cssText =
       'position:fixed;right:16px;bottom:16px;' +

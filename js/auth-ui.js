@@ -384,12 +384,12 @@ async function verifyAdminPassword() {
   }
 }
 
-function lockAdminPassword(skipConfirm) {
+async function lockAdminPassword(skipConfirm) {
   if (!getStoredAdminToken()) {
-    alert('当前没有已解锁的管理员密码状态。');
+    showToast('当前没有已解锁的管理员密码状态。', "error", 3600);
     return;
   }
-  if (!skipConfirm && !confirm('确认锁定管理员密码解锁态？授权邮箱登录态不会受影响。')) return;
+  if (!skipConfirm && !await confirmModal('确认锁定管理员密码解锁态？授权邮箱登录态不会受影响。', { okText: "锁定", danger: false })) return;
   clearAdminToken();
   try { if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey(''); } catch (e) { /* ignore */ }
   document.getElementById('hidden-admin-modal')?.classList.add('hidden');
@@ -433,10 +433,10 @@ function readAuthCredentials() {
   const passwordInput = document.getElementById('auth-password-input');
   const email = (emailInput ? emailInput.value : '').trim().toLowerCase();
   const password = passwordInput ? passwordInput.value : '';
-  if (!email) { alert('请先输入邮箱地址'); return null; }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { alert('邮箱格式不正确，请重新输入'); return null; }
-  if (!password) { alert('请输入密码'); return null; }
-  if (password.length < 6) { alert('密码至少需要 6 位字符'); return null; }
+  if (!email) { showToast('请先输入邮箱地址', "error", 3600); return null; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('邮箱格式不正确，请重新输入', "error", 3600); return null; }
+  if (!password) { showToast('请输入密码', "error", 3600); return null; }
+  if (password.length < 6) { showToast('密码至少需要 6 位字符', "error", 3600); return null; }
   return { email, password, passwordInput };
 }
 
@@ -487,7 +487,7 @@ async function signInWithPassword() {
     const data = await res.json();
     handleAuthSuccess(data, cred.email, isAdminEmail(cred.email) ? '管理员登录成功' : '登录成功');
   } catch (e) {
-    alert(`登录失败：${e.message}`);
+    showToast(`登录失败：${e.message}`, "error", 3600);
   } finally {
     setAuthBusy(btn, false, '', '登录');
   }
@@ -571,17 +571,17 @@ async function signUpWithPassword() {
       return;
     }
     if (result.stage === 'signup') {
-      alert(`注册失败：${result.message}`);
+      showToast(`注册失败：${result.message}`, "error", 3600);
       return;
     }
     if (result.stage === 'verify') {
       setAccountHint(result.message);
-      alert(result.message);
+      showToast(result.message, "info", 3600);
       return;
     }
-    alert(result.message);
+    showToast(result.message, "info", 3600);
   } catch (e) {
-    alert(`注册失败：${e.message || '网络异常，请稍后重试'}`);
+    showToast(`注册失败：${e.message || '网络异常，请稍后重试'}`, "error", 3600);
   } finally {
     setAuthBusy(btn, false, '', '注册并登录');
   }
@@ -589,7 +589,7 @@ async function signUpWithPassword() {
 
 // 兼容旧入口（避免历史按钮/脚本调用报错）
 async function sendEmailOTP() {
-  alert('登录方式已升级为「邮箱 + 密码」，请直接输入密码后点「登录」，首次使用请点「注册并登录」。');
+  showToast('登录方式已升级为「邮箱 + 密码」，请直接输入密码后点「登录」，首次使用请点「注册并登录」。', "info", 3600);
 }
 async function verifyEmailOTP() {
   return signInWithPassword();
@@ -936,7 +936,7 @@ async function submitNewPassword() {
     closePasswordResetModal();
     syncAuthState();
     if (typeof showToast === 'function') showToast('密码已更新，已自动登录');
-    else alert('密码已更新，已自动登录');
+    else showToast('密码已更新，已自动登录', "success", 3600);
   } catch (e) {
     say(e.message || '保存失败，请重试', 'error');
   }

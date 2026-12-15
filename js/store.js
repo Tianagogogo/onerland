@@ -18,25 +18,191 @@ function ensureToastHost() {
 }
 
 // type: success | error | info
-function showToast(message, type = 'success', duration = 2400) {
-  const text = String(message == null ? '' : message).replace(/^[✅✔☑️✓\s]+/, '').replace(/\s*\n+\s*/g, ' · ').trim();
+// action: 可选 { label, onClick }，用于撤销等操作；也兼容第三参传 action 对象
+function showToast(message, type = 'success', duration = 2400, action = null) {
+  const text = String(message == null ? '' : message).replace(/^[✅✔☑️✓⚠️❌ℹ️\s]+/, '').replace(/\s*\n+\s*/g, ' · ').trim();
   if (!text) return;
+  if (duration && typeof duration === 'object') { action = duration; duration = 2400; }
   const host = ensureToastHost();
   host.innerHTML = '';
   const icon = type === 'error' ? '⚠️' : type === 'info' ? 'ℹ️' : '✅';
   const el = document.createElement('div');
   el.className = `global-toast global-toast--${type}`;
-  el.textContent = `${icon} ${text}`;
+  const msg = document.createElement('span');
+  msg.className = 'global-toast__msg';
+  msg.textContent = `${icon} ${text}`;
+  el.appendChild(msg);
+  let timer = null;
+  const close = () => {
+    if (timer) clearTimeout(timer);
+    el.classList.remove('is-visible');
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+  };
+  if (action && typeof action === 'object' && action.label && typeof action.onClick === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'global-toast__action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => {
+      try { action.onClick(); } catch (e) { /* 撤销失败不阻塞关闭 */ }
+      close();
+    });
+    el.appendChild(btn);
+    duration = Math.max(Number(duration) || 2400, 5000);
+  }
   host.appendChild(el);
   requestAnimationFrame(() => el.classList.add('is-visible'));
   clearTimeout(__globalToastTimer);
-  __globalToastTimer = setTimeout(() => {
-    el.classList.remove('is-visible');
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
-  }, duration);
+  timer = setTimeout(close, duration);
+  __globalToastTimer = timer;
 }
 
 function toastError(message, duration = 3200) { return showToast(message, 'error', duration); }
+
+// ================= 统一确认弹窗（替代原生 confirm） =================
+// confirmModal(message, { title, okText, cancelText, danger }) -> Promise<boolean>
+// 危险操作：红色主按钮 + 具体动作（删除/清空/覆盖…），默认聚焦「取消」防误触；
+// 非危险写操作：中性深色主按钮。ESC / 点遮罩 / 取消均返回 false。
+let __onerConfirmResolver = null;
+function __inferConfirmAction(message, danger) {
+  const m = String(message || '');
+  if (/清空|清除|清理|清掉|脏数据/.test(m)) return '清空';
+  if (/覆盖|导入将|恢复.*覆盖/.test(m)) return '覆盖导入';
+  if (/删除|删掉|彻底删|不可恢复|无法恢复|撤销/.test(m)) return '删除';
+  if (/移动|挪到|移到/.test(m)) return '移动';
+  if (/上传/.test(m)) return '上传';
+  if (/压缩/.test(m)) return '压缩';
+  if (/迁移|搬到|搬运|云存储/.test(m)) return '开始迁移';
+  if (/生成/.test(m)) return '生成';
+  if (/恢复|合并/.test(m)) return '恢复';
+  if (/撤回/.test(m)) return '撤回';
+  if (/锁定/.test(m)) return '锁定';
+  if (/继续|是否|确认/.test(m)) return danger ? '确认操作' : '继续';
+  return '确认';
+}
+function confirmModal(message, options = {}) {
+  return new Promise((resolve) => {
+    const danger = options.danger !== false && /删除|清空|清除|清理|覆盖|不可恢复|无法恢复|撤销|脏数据/.test(String(message || ''));
+    const okText = options.okText || __inferConfirmAction(message, danger);
+    const cancelText = options.cancelText || '取消';
+    const title = options.title || (danger ? '请确认操作' : '请确认');
+
+    // 已有弹窗时先收尾，避免叠加
+    if (__onerConfirmResolver) { try { __onerConfirmResolver(false); } catch (e) {} }
+    const old = document.getElementById('oner-confirm-overlay');
+    if (old) old.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'oner-confirm-overlay';
+    overlay.className = 'oner-confirm-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'oner-confirm-title');
+
+    const dialog = document.createElement('div');
+    dialog.className = 'oner-confirm-dialog' + (danger ? ' is-danger' : '');
+
+    const titleEl = document.createElement('h3');
+    titleEl.id = 'oner-confirm-title';
+    titleEl.className = 'oner-confirm-title';
+    titleEl.textContent = title;
+
+    const msgEl = document.createElement('p');
+    msgEl.className = 'oner-confirm-message';
+    msgEl.textContent = String(message == null ? '' : message);
+
+    const actions = document.createElement('div');
+    actions.className = 'oner-confirm-actions';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'oner-confirm-btn oner-confirm-btn--ghost';
+    cancelBtn.textContent = cancelText;
+
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'oner-confirm-btn oner-confirm-btn--primary' + (danger ? ' is-danger' : '');
+    okBtn.textContent = okText;
+
+    actions.appendChild(cancelBtn);
+    actions.appendChild(okBtn);
+    dialog.appendChild(titleEl);
+    dialog.appendChild(msgEl);
+    dialog.appendChild(actions);
+    overlay.appendChild(dialog);
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('is-open'));
+
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      __onerConfirmResolver = null;
+      overlay.classList.remove('is-open');
+      const onEnd = () => { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); };
+      overlay.addEventListener('transitionend', onEnd, { once: true });
+      setTimeout(onEnd, 220);
+      resolve(val);
+    };
+    okBtn.addEventListener('click', () => finish(true));
+    cancelBtn.addEventListener('click', () => finish(false));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(false); });
+    const onKey = (e) => { if (e.key === 'Escape') { document.removeEventListener('keydown', onKey); finish(false); } };
+    document.addEventListener('keydown', onKey);
+    __onerConfirmResolver = finish;
+    // 危险操作默认聚焦取消，避免回车误删；普通操作聚焦主按钮
+    setTimeout(() => (danger ? cancelBtn : okBtn).focus(), 30);
+  });
+}
+window.confirmModal = confirmModal;
+
+// ================= 全局断网提示条（仅 navigator.onLine=false 真离线；接口错误走各页文案） =================
+function ensureNetBanner() {
+  let bar = document.getElementById('oner-net-banner');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'oner-net-banner';
+  bar.setAttribute('role', 'status');
+  bar.setAttribute('aria-live', 'polite');
+  bar.innerHTML =
+    '<svg class="oner-net-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a16 16 0 0 1 5.2-3.6"/><path d="M22 8.5a16 16 0 0 0-7.6-4.1"/><path d="M5 12a11 11 0 0 1 4.2-2.6"/><path d="M19 12a11 11 0 0 0-4.2-2.6"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><line x1="3" y1="3" x2="21" y2="21"/></svg>'
+    + '<span class="oner-net-msg">没连上网络，检查连接后点「重新连接」</span>'
+    + '<button type="button" class="oner-net-retry">重新连接</button>';
+  document.body.appendChild(bar);
+  bar.querySelector('.oner-net-retry').addEventListener('click', function () {
+    const btn = this;
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = '连接中…';
+    fetch(location.href, { cache: 'no-store', mode: 'same-origin' })
+      .then(() => { location.reload(); })
+      .catch(() => {
+        btn.disabled = false;
+        btn.textContent = old;
+        if (typeof showToast === 'function') showToast('仍未连上，请检查网络后重试', 'error', 3200);
+      });
+  });
+  return bar;
+}
+function setNetOffline(offline) {
+  const bar = ensureNetBanner();
+  bar.classList.toggle('is-offline', !!offline);
+}
+window.__onerSetNetOffline = setNetOffline;
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => setNetOffline(true));
+  window.addEventListener('online', () => {
+    // 恢复在线先探测，能收到响应才收起提示；不强制刷新，用户可点各页重试
+    fetch(location.href, { cache: 'no-store', mode: 'same-origin' })
+      .then(() => setNetOffline(false))
+      .catch(() => setNetOffline(true));
+  });
+  if (navigator.onLine === false) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setNetOffline(true));
+    else setNetOffline(true);
+  }
+}
+
 
 // ================= 云端图片（海报 / 座位图 / 时间表）加载失败兜底 =================
 // Supabase 出网超限时存储会返回 402，<img> 只会显示裂图；这里统一换成冷银灰占位图，点一下可重试。
@@ -6334,10 +6500,10 @@ function triggerLocalBackupImport() {
   input.click();
 }
 
-function importLocalBackupFromFile(file) {
+async function importLocalBackupFromFile(file) {
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     let payload = null;
     try { payload = JSON.parse(String(reader.result || '')); } catch (e) { payload = null; }
     if (!payload || payload.app !== 'onerland' || !payload.data || typeof payload.data !== 'object') {
@@ -6349,7 +6515,7 @@ function importLocalBackupFromFile(file) {
       alert('❌ 备份文件里没有可恢复的数据');
       return;
     }
-    if (!confirm(`将合并恢复 ${entries.length} 项本机数据（同名键以备份为准，其它本机设置保留）。继续吗？`)) return;
+    if (!await confirmModal(`将合并恢复 ${entries.length} 项本机数据（同名键以备份为准，其它本机设置保留）。继续吗？`, { okText: "恢复", danger: false })) return;
     try {
       entries.forEach(([k, v]) => localStorage.setItem(k, v));
     } catch (e) {

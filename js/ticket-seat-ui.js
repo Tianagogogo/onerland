@@ -588,7 +588,7 @@
     if (event && event.stopPropagation) event.stopPropagation();
     const key = String(showId);
     if (!getLocalOwn(key)) return;
-    if (!confirm('确定撤回本机登记的这条抢票记录吗？')) return;
+    if (!await confirmModal('确定撤回本机登记的这条抢票记录吗？', { okText: "撤回", danger: false })) return;
     removeLocalOwn(key);
     try { await seatRpc('delete_own_ticket_seat', { p_show_id: key, p_device_id: deviceId() }); } catch (e) {}
     const st = stateFor(key);
@@ -601,7 +601,7 @@
   async function adminDeleteSeatRow(showId, rowId, event) {
     if (event && event.stopPropagation) event.stopPropagation();
     if (!(typeof AppState !== 'undefined' && AppState.isAdminPasswordVerified)) return;
-    if (!confirm('确认删除这条抢票记录？')) return;
+    if (!await confirmModal('确认删除这条抢票记录？', { okText: "删除", danger: true })) return;
     const key = String(showId);
     try {
       await seatRpc('admin_delete_ticket_seat', { p_id: rowId, p_admin_key: adminKey() });

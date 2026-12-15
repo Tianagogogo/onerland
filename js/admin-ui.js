@@ -84,7 +84,7 @@ function openChantAdminFromConsole(mode) {
 }
 
 async function clearOnerlandAdminCaches() {
-  if (!confirm('确定清理本站缓存并刷新页面？不会删除云端内容与本地观看笔记。')) return;
+  if (!await confirmModal('确定清理本站缓存并刷新页面？不会删除云端内容与本地观看笔记。', { okText: "清理并刷新", danger: false })) return;
   const status = document.getElementById('admin-cache-clear-status');
   if (status) status.textContent = '⏳ 正在清理缓存…';
   try {
@@ -1525,7 +1525,7 @@ function renderAdminTodoQueue() {
 
 async function adminDeleteItem(table, id) {
   if (!canEditContent()) return alert('请先通过授权邮箱登录或管理员密码解锁。');
-  if (!confirm('确认删除该条记录？')) return;
+  if (!await confirmModal('确认删除该条记录？', { okText: "删除", danger: true })) return;
   const targetId = String(id == null ? '' : id).trim();
   const localItem = [...(AppState.cloudTickets || []), ...(AppState.cloudArchives || []), ...(Array.isArray(AppState.shows) ? AppState.shows : [])]
     .find(x => x && [x.cloudId, x.id].some(v => String(v == null ? '' : v) === targetId));
@@ -2306,7 +2306,7 @@ async function batchMoveAdminShowCategory() {
     ? normalizeShowCategory(selectEl ? selectEl.value : 'tour')
     : (selectEl ? selectEl.value : 'tour');
   const meta = typeof getShowCategoryMeta === 'function' ? getShowCategoryMeta(targetCategory) : { label: targetCategory };
-  if (!confirm(`确认把选中的 ${selected.length} 场演出移动到「${meta.label || targetCategory}」？`)) return;
+  if (!await confirmModal(`确认把选中的 ${selected.length} 场演出移动到「${meta.label || targetCategory}」？`, { okText: "移动", danger: false })) return;
 
   AppState.adminBatchSaving = true;
   updateAdminBatchBar();
@@ -2605,7 +2605,7 @@ async function confirmAdminBatchDelete() {
   if (AppState.adminBatchSaving) return;
   const selected = Array.from(adminBatchSelection().values());
   if (!selected.length) return alert('请先勾选要删除的演出。');
-  if (!confirm(`⚠️ 确认删除选中的 ${selected.length} 场演出？删除后无法恢复。`)) return;
+  if (!await confirmModal(`⚠️ 确认删除选中的 ${selected.length} 场演出？删除后无法恢复。`, { okText: "删除", danger: true })) return;
 
   AppState.adminBatchSaving = true;
   updateAdminBatchBar();
@@ -3128,7 +3128,7 @@ async function compressLegacyCloudPosters() {
     }
 
     const totalKb = Math.round(targets.reduce((sum, item) => sum + estimateDataUrlBytes(item.src), 0) / 1024);
-    if (!confirm(`检测到 ${targets.length} 张历史海报超过约 65KB（合计约 ${totalKb}KB）。\n将逐张压缩到 640px / JPEG 0.72 / 约 40–60KB 后写回云端，是否继续？`)) return;
+    if (!await confirmModal(`检测到 ${targets.length} 张历史海报超过约 65KB（合计约 ${totalKb}KB）。\n将逐张压缩到 640px / JPEG 0.72 / 约 40–60KB 后写回云端，是否继续？`, { okText: "压缩", danger: false })) return;
 
     let updated = 0;
     let skipped = 0;
@@ -3179,13 +3179,13 @@ async function migrateScheduleMediaToStorage() {
     alert('请先通过管理员密码解锁后再使用该工具。');
     return;
   }
-  if (!confirm(
+  if (!await confirmModal(
     '把每场演出里内嵌的时间表图 / 现场图搬到云存储。\n\n'
     + '· 图片本身不压缩，画质不变，只换成链接\n'
     + '· 点「出场时间」从 1.6MB 变成几十 KB，基本秒开\n'
     + '· 分批执行，中途可以关页面，下次从断点继续\n\n'
     + '是否开始？'
-  )) return;
+  , { okText: "开始迁移", danger: false })) return;
 
   const btn = document.getElementById('adm-sched-migrate-btn');
   const statusEl = document.getElementById('adm-sched-migrate-status');
@@ -3235,13 +3235,13 @@ async function migrateCloudTicketMediaToStorage() {
     alert('请先通过管理员密码解锁后再使用该工具。');
     return;
   }
-  if (!confirm(
+  if (!await confirmModal(
     '把历史场次里内嵌的 Base64 海报 / 座位图搬到 Supabase 云存储。\n\n'
     + '· 图片本身不做压缩，画质不变，只是换成链接\n'
     + '· 列表接口体积会从约 6MB 降到几百 KB，显著降低每月流量\n'
     + '· 分批执行，中途可关闭页面下次继续；已搬过的不会重复处理\n\n'
     + '是否开始？'
-  )) return;
+  , { okText: "开始迁移", danger: false })) return;
 
   const btn = document.getElementById('adm-media-migrate-btn');
   const statusEl = document.getElementById('adm-media-migrate-status');
@@ -3293,13 +3293,13 @@ async function generateCloudPosterThumbs() {
     alert('请先通过管理员密码解锁后再使用该工具。');
     return;
   }
-  if (!confirm(
+  if (!await confirmModal(
     '为历史场次生成 480px 的列表小图（WebP）。\n\n'
     + '· 列表里加载小图，点开看海报仍是原图，细节不受影响\n'
     + '· 首屏图片流量大约降到原来的 1/3\n'
     + '· 会下载并重新上传一遍现有海报，可能需要 1–3 分钟\n\n'
     + '是否开始？'
-  )) return;
+  , { okText: "生成小图", danger: false })) return;
 
   const btn = document.getElementById('adm-thumb-gen-btn');
   const statusEl = document.getElementById('adm-thumb-gen-status');
@@ -3420,7 +3420,7 @@ async function deleteEditingShow() {
   const label = kind === 'archive'
     ? `${item?.title || ''} ${item?.showDate || ''}`.trim()
     : `${item?.city || ''} ${item?.show_date || ''}`.trim();
-  if (!confirm(`确认删除该场次${label ? `：${label}` : ''}？\n删除后不可恢复。`)) return;
+  if (!await confirmModal(`确认删除该场次${label ? `：${label}` : ''}？\n删除后不可恢复。`, { okText: "删除", danger: true })) return;
 
   // 非 UUID / 本地内置 / OCR 临时 ID：直接从内存、缓存和刷新合并黑名单剔除，绝不发云端 RPC 空转
   if (!isCloudTicketId(id)) {

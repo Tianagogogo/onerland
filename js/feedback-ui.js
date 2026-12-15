@@ -1264,7 +1264,7 @@ async function markFeedbackRead(id) {
 }
 
 async function deleteFeedbackAsAdmin(id) {
-  if (!window.confirm('确定要删除这条反馈吗？此操作不可恢复。')) return;
+  if (!await confirmModal('确定要删除这条反馈吗？此操作不可恢复。', { okText: "删除", danger: true })) return;
   try {
     await feedbackAdminRpc('admin_delete_feedback', { p_id: String(id) });
     showToast('已删除该条反馈');

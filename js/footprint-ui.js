@@ -1280,10 +1280,10 @@ function saveFootprintStoryFromEditor() {
 }
 window.saveFootprintStoryFromEditor = saveFootprintStoryFromEditor;
 
-function deleteFootprintStoryFromEditor() {
+async function deleteFootprintStoryFromEditor() {
   const st = window.__fpStoryEditorState;
   if (!st) return;
-  if (typeof confirm === 'function' && !confirm('删除这场回忆？仅本机删除，无法恢复。')) return;
+  if (!await confirmModal('删除这场回忆？仅本机删除，无法恢复。', { okText: "删除", danger: true })) return;
   deleteFootprintStoryByKey(st.key);
   closeFootprintStoryEditor();
   if (typeof showToast === 'function') showToast('回忆已删除');
@@ -1491,7 +1491,7 @@ function renderChinaProvinceMap(list) {
           : (mapMode === 'pin'
             ? `🖼️ 每个已点亮城市立一张现场照片气泡，点开即看该场相册（共 ${pinCount} 张气泡）`
             : `🗺️ 只高亮去过的省份，共 ${litProvinces.length} 省`)}${unknownCount ? ` · ⚠️ ${unknownCount} 场城市未识别（不在地图落点）` : ''}</span>
-        <button type="button" class="text-[10px] text-slate-500 underline" onclick="toggleFootprintCityLabels()">${showCityLabels ? '🙈 隐藏城市名' : '👁️ 显示城市名'}</button>
+        <button type="button" class="fp-city-label-toggle text-[10px] text-slate-500 underline" onclick="toggleFootprintCityLabels()">${showCityLabels ? '🙈 隐藏城市名' : '👁️ 显示城市名'}</button>
       </div>
       ${footprintPosterStripHtml(list)}
       <div class="flex items-center gap-1.5 flex-wrap">

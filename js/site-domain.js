@@ -138,7 +138,7 @@
         alert('❌ 搬家包里没有可恢复的数据');
         return;
       }
-      if (!confirm(`将恢复 ${localEntries.length} 项本机记录、${photos.length} 张照片（同名记录以搬家包为准）。继续吗？`)) return;
+      if (!await confirmModal(`将恢复 ${localEntries.length} 项本机记录、${photos.length} 张照片（同名记录以搬家包为准）。继续吗？`, { okText: "恢复", danger: false })) return;
       localEntries.forEach(([k, v]) => {
         try { localStorage.setItem(k, v); } catch (e) { /* 超限时跳过单条 */ }
       });

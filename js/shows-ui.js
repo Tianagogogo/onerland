@@ -1650,7 +1650,7 @@ async function clearSecurityVotesAsAdmin(showKey, tag, event) {
   const tip = tag
     ? `确定要清零${label}的投票数据吗？此操作不可恢复。`
     : '确定要清空该场次的全部安检投票数据吗？此操作不可恢复。';
-  if (!window.confirm(tip)) return;
+  if (!await confirmModal(tip, { okText: "清空投票", danger: true })) return;
   const res = await adminClearSecurityVotes(showKey, tag || null);
   if (!res.ok) {
     if (!res.cancel) toastError(`清空失败：${res.error}`);
@@ -2645,7 +2645,7 @@ async function adminDeleteBuddyCard(buddyId, eventId, event) {
   if (typeof AppState === 'undefined' || !AppState.isAdminPasswordVerified) {
     return alert('需要先使用管理员密码解锁');
   }
-  if (!confirm('确认删除这条搭子信息？该操作对所有访客生效。')) return;
+  if (!await confirmModal('确认删除这条搭子信息？该操作对所有访客生效。', { okText: "删除", danger: true })) return;
   const res = await adminDeleteBuddyIntent(buddyId);
   if (!res.ok) {
     if (res.reason === 'forbidden') return alert('需要先使用管理员密码解锁');

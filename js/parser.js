@@ -887,7 +887,7 @@ async function autoCompleteIncompleteTourTitles() {
   }
   let goAhead = true;
   try {
-    goAhead = window.confirm(`发现 ${targets.length} 条标题缺少巡演主题的场次，将按同年份 / 同系列自动补全（必要时用海报 OCR 识别）。是否继续？`);
+    goAhead = await confirmModal(`发现 ${targets.length} 条标题缺少巡演主题的场次，将按同年份 / 同系列自动补全（必要时用海报 OCR 识别）。是否继续？`, { okText: "继续", danger: false });
   } catch (e) { goAhead = true; }
   if (!goAhead) {
     setStatus(`已取消，未修改任何场次（共发现 ${targets.length} 条待补全）`);

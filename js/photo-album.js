@@ -1434,7 +1434,7 @@
   window.stepShowMemoryWall = stepShowMemoryWall;
 
   async function deleteShowMemoryPhoto(id) {
-    if (typeof confirm === 'function' && !confirm('删除这张照片？仅从本机删除，无法恢复。')) return;
+    if (!await confirmModal('删除这张照片？仅从本机删除，无法恢复。', { okText: "删除", danger: true })) return;
     await deletePhoto(id);
     const state = window.__fpMemoryWall;
     if (!state || (!state.showKey && !state.date)) return;
@@ -1467,7 +1467,7 @@
   window.openFootprintPhoto = openFootprintPhoto;
 
   async function deleteFootprintPhoto(id) {
-    if (typeof confirm === 'function' && !confirm('删除这张照片？仅从本机删除，无法恢复。')) return;
+    if (!await confirmModal('删除这张照片？仅从本机删除，无法恢复。', { okText: "删除", danger: true })) return;
     await deletePhoto(id);
     await refreshPhotoTotal();
     await hydrateFootprintAlbumWalls();
@@ -1568,7 +1568,7 @@
   async function deleteSelectedAlbumPhotos() {
     const ids = Array.from(albumSel.ids);
     if (!ids.length) return;
-    if (typeof confirm === 'function' && !confirm(`删除已选的 ${ids.length} 张照片？仅从本机删除，无法恢复。`)) return;
+    if (!await confirmModal(`删除已选的 ${ids.length} 张照片？仅从本机删除，无法恢复。`, { okText: "删除", danger: true })) return;
     let done = 0;
     for (const id of ids) {
       try { await deletePhoto(id); done += 1; } catch (e) { /* 单张失败不影响其余 */ }

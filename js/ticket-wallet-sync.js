@@ -265,7 +265,7 @@ function exportTicketWalletBackup() {
     const mb = (blob.size / 1048576).toFixed(1);
     if (typeof showToast === 'function') showToast(`已导出 ${records.length} 张票 · ${mb}MB，文件在下载目录`);
   } catch (e) {
-    alert('导出失败：' + (e && e.message ? e.message : '未知错误'));
+    showToast('导出失败：' + (e && e.message ? e.message : '未知错误'), "error", 3600);
   }
 }
 window.exportTicketWalletBackup = exportTicketWalletBackup;
@@ -283,11 +283,11 @@ async function importTicketWalletBackupFile(file) {
   try {
     payload = JSON.parse(await file.text());
   } catch (e) {
-    alert('❌ 文件解析失败，请选择由票夹「备份票夹」导出的 .json 文件');
+    showToast('❌ 文件解析失败，请选择由票夹「备份票夹」导出的 .json 文件', "error", 3600);
     return;
   }
   if (!payload || payload.kind !== 'ticket-wallet' || !Array.isArray(payload.records) || !payload.records.length) {
-    alert('❌ 这不是票夹备份文件');
+    showToast('❌ 这不是票夹备份文件', "error", 3600);
     return;
   }
   const local = (typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : []) || [];
@@ -296,7 +296,7 @@ async function importTicketWalletBackupFile(file) {
   let updated = 0;
   let skipped = 0;
   const stamp = v => Number((v && (v.updatedAt || v.createdAt)) || 0);
-  if (!confirm(`将导入 ${payload.records.length} 张票（含票根图）。\n同名记录以时间较新的为准，本地多出来的记录不会被删。继续吗？`)) return;
+  if (!await confirmModal(`将导入 ${payload.records.length} 张票（含票根图）。\n同名记录以时间较新的为准，本地多出来的记录不会被删。继续吗？`, { okText: "导入", danger: false })) return;
   for (const rec of payload.records) {
     if (!rec || !rec.id) { skipped += 1; continue; }
     const mine = localMap.get(String(rec.id));
