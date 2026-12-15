@@ -12,7 +12,7 @@
     if (/^(https?:)?\/\//i.test(c) || c.startsWith('/') || c.startsWith('./') || c.startsWith('../') || c.startsWith('assets/')) return c;
     return MEDIA_R2_BASE + c;
   }
-  const DATA_URL = 'data/media-archive.json?v=20261215_1752';
+  const DATA_URL = 'data/media-archive.json?v=20261215_1837';
   const BASKET_KEY = 'onerland_clip_basket';
   const TAG_TOP = 12;
 
@@ -336,10 +336,12 @@
   }
 
   function resultsHtml(allTags, rows) {
-    const hasFilter = state.member !== 'all' || state.platform !== 'all' || state.year !== 'all'
-      || (state.query && state.query.trim()) || state.tags.size > 0;
+    const hasQuery = Boolean((state.query || '').trim());
+    const hasOtherFilter = state.member !== 'all' || state.platform !== 'all' || state.year !== 'all' || state.tags.size > 0;
+    const hasFilter = hasQuery || hasOtherFilter;
+    const clearLabel = hasQuery ? '清除搜索和筛选' : '清除全部筛选';
     const emptyHtml = hasFilter
-      ? '<div class="ma-empty">没有匹配的物料，换个标签或关键词试试。<br><button type="button" class="ma-chip" onclick="window.clearMediaArchiveFilter()">清除全部筛选</button></div>'
+      ? `<div class="ma-empty">没有匹配的物料，换个标签或关键词试试。<br><button type="button" class="ma-chip" onclick="window.clearMediaArchiveFilter()">${clearLabel}</button></div>`
       : (state.items.length === 0
         ? '<div class="ma-empty">还没有物料，稍后刷新或重新连接试试。<br><button type="button" class="ma-chip" onclick="window.reloadMediaArchive()">刷新</button></div>'
         : '<div class="ma-empty">没有匹配的物料，换个标签或关键词试试。</div>');

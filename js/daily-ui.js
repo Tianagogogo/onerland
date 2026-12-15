@@ -316,6 +316,26 @@ function dailyFilteredRows() {
   return rows;
 }
 
+function dailyListEmptyHtml() {
+  const hasQuery = Boolean(dailyState.query.trim());
+  const hasFilter = hasQuery
+    || dailyState.channel !== 'all'
+    || dailyState.year !== 'all'
+    || dailyState.month !== 'all'
+    || Boolean(dailyState.tagFilter)
+    || dailyState.unwatchedOnly;
+  if (hasQuery) {
+    return `<div class="daily-empty">没有找到匹配的物料，换个关键词，或清除搜索和筛选后查看全部。<br>
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetOnerDailyFilters()">清除搜索和筛选</button></div>`;
+  }
+  if (hasFilter) {
+    return `<div class="daily-empty">当前筛选下没有物料，试试清除全部筛选。<br>
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetOnerDailyFilters()">清除全部筛选</button></div>`;
+  }
+  return `<div class="daily-empty">还没有物料，去投稿或刷新合集吧。<br>
+    <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openMediaSubmissionModal()">投稿物料</button></div>`;
+}
+
 function dailyMonthKey(date) {
   const match = String(date || '').match(/^(\d{4})-(\d{2})/);
   return match ? `${match[1]}-${match[2]}` : '';
@@ -1163,7 +1183,7 @@ function renderOnerDaily() {
            </div>`)) : ''}
       ${notesOnly ? '' : `<div class="daily-list-main">
       ${dailyState.loading && !dailyState.rows.length ? '<div class="text-xs text-slate-400 py-6 text-center">⏳ 正在加载小日常…</div>' : ''}
-      ${!dailyState.loading && !rows.length ? '<div class="text-xs text-slate-400 py-6 text-center">这个筛选下还没有视频，换个年份或关键词试试～</div>' : ''}
+      ${!dailyState.loading && !rows.length ? dailyListEmptyHtml() : ''}
       ${rows.map(row => {
         const watched = Boolean(watch[String(row.id)]);
         const noteContent = String((notes[String(row.id)] || {}).content || '').trim();
@@ -1296,6 +1316,19 @@ function setOnerDailyMonth(month) {
   if (dailyState.year === 'all') return;
   dailyState.page = 1;
   dailyState.month = String(month || 'all');
+  renderOnerDaily();
+}
+
+// 一键清空搜索词与全部筛选（频道/年份/月份/标签/未看/有笔记），恢复完整列表
+function resetOnerDailyFilters() {
+  dailyState.page = 1;
+  dailyState.query = '';
+  dailyState.channel = 'all';
+  dailyState.year = 'all';
+  dailyState.month = 'all';
+  dailyState.tagFilter = '';
+  dailyState.notesOnly = false;
+  dailyState.unwatchedOnly = false;
   renderOnerDaily();
 }
 
@@ -2690,6 +2723,7 @@ window.handleOnerDailySearchBlur = handleOnerDailySearchBlur;
 window.handleOnerDailySearchCompositionStart = handleOnerDailySearchCompositionStart;
 window.handleOnerDailySearchCompositionEnd = handleOnerDailySearchCompositionEnd;
 window.setOnerDailyQuery = setOnerDailyQuery;
+window.resetOnerDailyFilters = resetOnerDailyFilters;
 window.toggleOnerDailySort = toggleOnerDailySort;
 window.openOnerDailyApp = openOnerDailyApp;
 window.toggleMediaTagPanel = toggleMediaTagPanel;

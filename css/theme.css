@@ -7757,10 +7757,11 @@ body.feature-modal-open { overflow: hidden; }
 }
 .daily-month-chip:hover { border-color: var(--c-slate-400); color: var(--c-slate-900); }
 .daily-month-chip.is-active {
-  border-color: var(--c-rose-800); color: var(--c-white);
-  background: linear-gradient(180deg, var(--c-brand-deep), #881337);
-  box-shadow: 0 2px 8px rgba(159, 18, 57, .2);
+  border-color: var(--c-brand); color: var(--c-white);
+  background: var(--c-brand);
 }
+.daily-empty { padding: 30px 18px; text-align: center; color: var(--c-slate-400); font-size: 12px; line-height: 1.8; }
+.daily-empty .tour-action-btn { margin-top: 12px; }
 .daily-tool-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .daily-note-tools { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .daily-note-tools-body { display: inline-flex; align-items: center; column-gap: 8px; row-gap: 8px; flex-wrap: wrap; height: auto !important; line-height: normal; }
@@ -8058,10 +8059,15 @@ body.feature-modal-open { overflow: hidden; }
 }
 .daily-channel-chip:hover { color: var(--c-slate-900); border-color: var(--c-slate-400); }
 .daily-channel-chip.is-active {
-  background: var(--c-slate-900);
-  border-color: var(--c-slate-900);
+  background: var(--c-brand);
+  border-color: var(--c-brand);
   color: var(--c-white);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, .22);
+}
+.daily-year-chip.is-active:active,
+.daily-month-chip.is-active:active,
+.daily-channel-chip.is-active:active {
+  background: var(--c-brand-deep);
+  border-color: var(--c-brand-deep);
 }
 
 /* 🛠️ 各主视图上下文直达管理台 */
