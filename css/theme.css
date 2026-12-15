@@ -8395,10 +8395,14 @@ body.feature-modal-open { overflow: hidden; }
 }
 .daily-tag-filter:hover { border-color: var(--c-slate-400); color: var(--c-slate-900); }
 .daily-tag-filter.is-active {
-  border-color: var(--c-rose-800);
-  background: linear-gradient(180deg, var(--c-brand-deep), #881337);
+  border-color: var(--c-brand);
+  background: var(--c-brand);
   color: var(--c-white);
-  box-shadow: 0 2px 8px rgba(159, 18, 57, 0.2);
+  box-shadow: 0 2px 8px rgba(221, 5, 20, 0.2);
+}
+.daily-tag-filter.is-active:active {
+  background: var(--c-brand-deep);
+  border-color: var(--c-brand-deep);
 }
 .daily-tag-filter.is-active span { background: rgba(255, 255, 255, 0.22); color: var(--c-white); }
 .daily-tag-filter-clear {
@@ -22956,6 +22960,21 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   }
 }
 
+/* 📱 PWA standalone 底栏贴合（真机读数：env(bottom)=34、nav 距底 0、inner 390×797）
+   旧样式：nav padding-bottom 已含 env(34)，胶囊 margin-bottom 又算一次 calc(6px + env)，
+   安全区被双算，胶囊下方空出约 74px（≈一个底栏高度）。
+   现在：安全区只由 nav padding-bottom 承担；胶囊贴住安全区上沿；底色改不透明，避免安全区透出页面内容像是"空了"。 */
+@media (max-width: 639.98px) {
+  nav.fixed.bottom-0 {
+    background: #f1f4f8 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  nav.fixed.bottom-0 .nav-segment--block {
+    margin-bottom: 0 !important;
+  }
+}
+
 /* 🗺️ 足迹页：地图与档案拉开层级；空档案弱化为引导条（v1597） */
 #footprint-map-box > * + * {
   margin-top: 16px;
@@ -23328,11 +23347,30 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 @media (max-width: 639.98px) {
   .chant-filter-chip,
   .fp-map-mode-btn,
-  #arc-type-filter .seg-btn {
+  #arc-type-filter .seg-btn,
+  .ma-empty .ma-chip {
     min-height: 44px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+  /* 空态主 CTA 需 ≥44 触控区；覆盖上方 #view-daily-page .tour-action-btn 的 26px 紧凑规则。
+     仅作用于空态，工具栏/批量栏/行内按钮仍保持 26px。字号、圆角、横向 padding 沿用原紧凑样式。 */
+  #view-daily-page .daily-empty .tour-action-btn {
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: none !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* 往期分类单行横滑：未滚到尽头时右端渐隐，提示还能滑动；展开「更多」或已到尽头时移除 */
+@media (max-width: 639.98px) {
+  #arc-type-filter:not(.is-open):not(.is-at-end) {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
 }
 

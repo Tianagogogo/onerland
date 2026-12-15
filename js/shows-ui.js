@@ -4011,8 +4011,16 @@ function renderArchiveTypeFilterChips() {
 
 function syncArcTypeMoreBtn() {
   const box = document.getElementById('arc-type-filter');
+  if (!box) return;
+  // 横滑到尽头时移除右端渐隐；滚动监听只绑一次，rAF 节流
+  const atEnd = box.scrollLeft + box.clientWidth >= box.scrollWidth - 2;
+  box.classList.toggle('is-at-end', atEnd);
+  if (!box.dataset.arcScrollBound) {
+    box.dataset.arcScrollBound = '1';
+    box.addEventListener('scroll', () => requestAnimationFrame(syncArcTypeMoreBtn), { passive: true });
+  }
   const btn = document.getElementById('arc-type-more');
-  if (!box || !btn) return;
+  if (!btn) return;
   const open = box.classList.contains('is-open');
   const overflow = box.scrollWidth > box.clientWidth + 2;
   btn.classList.toggle('hidden', !overflow && !open);
