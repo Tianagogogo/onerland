@@ -117,7 +117,7 @@
       }
     } catch (e) {
       if (popup && !popup.closed) { try { popup.close(); } catch (err) { /* ignore */ } }
-      alert(`搬家包导出失败：${e && e.message ? e.message : '未知错误'}`);
+      toastError(`搬家包导出失败：${e && e.message ? e.message : '未知错误'}`, 5000);
     }
   }
   window.exportDomainMigration = exportDomainMigration;
@@ -129,13 +129,13 @@
       let payload = null;
       try { payload = JSON.parse(text); } catch (e) { payload = null; }
       if (!payload || payload.app !== 'onerland-domain-migration' || !payload.local || typeof payload.local !== 'object') {
-        alert('❌ 这不是有效的 ONERLAND 搬家包，请选择旧站导出的 onerland-migration-*.json');
+        toastError('❌ 这不是有效的 ONERLAND 搬家包，请选择旧站导出的 onerland-migration-*.json', 5000);
         return;
       }
       const localEntries = Object.entries(payload.local).filter(([k, v]) => k.indexOf('onerland_') === 0 && typeof v === 'string');
       const photos = Array.isArray(payload.photos) ? payload.photos : [];
       if (!localEntries.length && !photos.length) {
-        alert('❌ 搬家包里没有可恢复的数据');
+        toastError('❌ 搬家包里没有可恢复的数据');
         return;
       }
       if (!await confirmModal(`将恢复 ${localEntries.length} 项本机记录、${photos.length} 张照片（同名记录以搬家包为准）。继续吗？`, { okText: "恢复", danger: false })) return;
@@ -144,10 +144,10 @@
       });
       await writeAllPhotos(photos);
       try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
-      alert('✅ 搬家完成，页面将刷新。之后请直接使用 onerland.com 访问。');
-      setTimeout(() => location.reload(), 400);
+      showToast('搬家完成，正在刷新…之后请直接访问 onerland.com', 'success', 1500);
+      setTimeout(() => location.reload(), 1600);
     } catch (e) {
-      alert(`导入失败：${e && e.message ? e.message : '文件读取异常'}`);
+      toastError(`导入失败：${e && e.message ? e.message : '文件读取异常'}`, 5000);
     }
   }
   window.importDomainMigrationFile = importDomainMigrationFile;

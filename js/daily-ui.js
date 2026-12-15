@@ -822,7 +822,7 @@ async function toggleMediaTagVote(videoId, tagKey) {
     else delete dailyState.tagStats[id];
     mediaTagSetVoted(id, key, wasVoted);
     renderOnerDaily();
-    if (typeof toastError === 'function') toastError(`标签同步失败：${e && e.message ? e.message : '未知错误'}`, 5200);
+    toastError(`标签同步失败：${e && e.message ? e.message : '未知错误'}`, 5200);
   }
 }
 
@@ -1440,12 +1440,12 @@ function mediaCategoryLabel(value) {
 }
 
 async function moveSelectedOnerDailyCategory() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
   const ids = Array.from(dailyState.selected);
-  if (!ids.length) return alert('请先勾选要移动的物料');
+  if (!ids.length) return toastError('请先勾选要移动的物料');
   const select = document.getElementById('daily-batch-category');
   const category = String(select ? select.value : dailyState.batchCategory).trim();
-  if (!category || !getOnerMediaCategoryOptions().some(item => item.value === category)) return alert('请选择有效的目标分类');
+  if (!category || !getOnerMediaCategoryOptions().some(item => item.value === category)) return toastError('请选择有效的目标分类');
   dailyState.batchCategory = category;
   const categoryLabel = mediaCategoryLabel(category);
   if (!await confirmModal(`确认把选中的 ${ids.length} 条物料移动到「${categoryLabel}」？`, { okText: "移动", danger: false })) return;
@@ -1456,20 +1456,18 @@ async function moveSelectedOnerDailyCategory() {
     await loadOnerDaily(true);
     const msg = `已将 ${ids.length} 条物料移动到「${categoryLabel}」`;
     dailySetImportStatus(msg, 'ok');
-    if (typeof toast === 'function') toast(msg);
-    else alert(msg);
+    showToast(msg);
   } catch (e) {
     const errMsg = `批量移动失败：${e && e.message ? e.message : '未知错误'}`;
     dailySetImportStatus(errMsg, 'error');
-    if (typeof toastError === 'function') toastError(errMsg);
-    else alert(errMsg);
+    toastError(errMsg);
   }
 }
 
 async function deleteSelectedOnerDailyRows() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
   const ids = Array.from(dailyState.selected);
-  if (!ids.length) return alert('请先勾选要删除的物料');
+  if (!ids.length) return toastError('请先勾选要删除的物料');
   if (!await confirmModal(`确认删除选中的 ${ids.length} 条物料？删除后不可恢复。`, { okText: "删除", danger: true })) return;
   dailySetImportStatus(`正在删除 ${ids.length} 条…`);
   try {
@@ -1478,13 +1476,11 @@ async function deleteSelectedOnerDailyRows() {
     await loadOnerDaily(true);
     const msg = `已删除 ${ids.length} 条物料`;
     dailySetImportStatus(msg, 'ok');
-    if (typeof toast === 'function') toast(msg);
-    else alert(msg);
+    showToast(msg);
   } catch (e) {
     const errMsg = `批量删除失败：${e && e.message ? e.message : '未知错误'}`;
     dailySetImportStatus(errMsg, 'error');
-    if (typeof toastError === 'function') toastError(errMsg);
-    else alert(errMsg);
+    toastError(errMsg);
   }
 }
 window.toggleOnerDailySelection = toggleOnerDailySelection;
@@ -1493,7 +1489,7 @@ window.clearOnerDailySelection = clearOnerDailySelection;
 window.setOnerDailyBatchCategory = setOnerDailyBatchCategory;
 
 function addCustomOnerDailyChannel() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
   const raw = prompt('请输入新的物料分类标签名称（如：团综 / 花絮 / 舞台Vlog）：');
   if (raw === null) return;
   const name = String(raw || '').trim().slice(0, 24);
@@ -1509,7 +1505,7 @@ function addCustomOnerDailyChannel() {
   writeCustomDailyChannels(list);
   dailyState.batchCategory = name;
   renderOnerDaily();
-  if (typeof toast === 'function') toast(`✅ 已添加分类「${name}」，勾选物料后可批量移入`);
+  showToast(`✅ 已添加分类「${name}」，勾选物料后可批量移入`);
 }
 
 function removeCustomOnerDailyChannel(name) {
@@ -1825,15 +1821,15 @@ function dailyQuickAddInput() {
 }
 
 async function dailyQuickAddSave() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
   if (dailyQuickAddBusy) return;
   const fields = document.getElementById('daily-quick-fields');
   const titleEl = document.getElementById('daily-quick-title');
   const dateEl = document.getElementById('daily-quick-date');
   const bvid = fields ? String(fields.dataset.bvid || '') : '';
   const title = dailyCleanTitle(titleEl ? titleEl.value : '').slice(0, 200);
-  if (!bvid) return alert('还没识别到 BV 号');
-  if (!title) return alert('请填写视频标题');
+  if (!bvid) return toastError('还没识别到 BV 号');
+  if (!title) return toastError('请填写视频标题');
   const categoryEl = document.getElementById('daily-import-category');
   const category = String(categoryEl ? categoryEl.value : 'ONER小日常').trim() || 'ONER小日常';
   dailyQuickAddBusy = true;
@@ -1866,14 +1862,14 @@ async function dailyQuickAddSave() {
 }
 
 async function importOnerDailyText() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
   const ta = document.getElementById('daily-import-text');
   const parsedRows = dailyParsePastedText(ta ? ta.value : '');
-  if (!parsedRows.length) return alert('没有识别到有效的「标题 | B站链接」');
+  if (!parsedRows.length) return toastError('没有识别到有效的「标题 | B站链接」');
   const pending = parsedRows.some(row => !row.bvid);
   const resolved = pending ? await dailyResolvePendingRows(parsedRows) : { rows: parsedRows, failed: [] };
   if (!resolved.rows.length) {
-    return alert(`短链没能解析出 BV 号${resolved.failed.length ? `：${resolved.failed[0]}` : ''}`);
+    return toastError(`短链没能解析出 BV 号${resolved.failed.length ? `：${resolved.failed[0]}` : ''}`, 5000);
   }
   if (resolved.failed.length) {
     dailySetImportStatus(`有 ${resolved.failed.length} 条短链解析失败，已跳过：${resolved.failed[0]}`, 'error');
@@ -2147,7 +2143,7 @@ function dailyRenderImportPreview(rows) {
 }
 
 async function confirmOnerDailyImport() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
   if (!dailyPendingImportRows.length) return;
   const rows = dailyPendingImportRows.slice();
   await dailyInsertRows(rows);
@@ -2155,7 +2151,7 @@ async function confirmOnerDailyImport() {
 }
 
 async function importOnerDailyCollection() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
   const input = document.getElementById('daily-collection-url');
   const textarea = document.getElementById('daily-import-text');
   const linkText = `${input ? input.value : ''}\n${textarea ? textarea.value : ''}`;
@@ -2229,7 +2225,7 @@ function dailyRenderCleanupPanel() {
 }
 
 async function cleanOnerDailyIssues() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
   const ids = dailyCleanupPlan.ids.slice();
   if (!ids.length) return;
   if (!await confirmModal(`确认清理 ${ids.length} 条重复/脏数据？删除后不可恢复。`, { okText: "清空", danger: true })) return;
@@ -2251,8 +2247,8 @@ async function cleanOnerDailyIssues() {
 window.cleanOnerDailyIssues = cleanOnerDailyIssues;
 
 async function scanOnerDailyIssues() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('请先解锁管理员口令。');
-  if (!dailyState.rows.length) return alert('当前没有可检查的视频');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
+  if (!dailyState.rows.length) return showToast('当前没有可检查的视频', 'info');
   dailyCleanupPlan = { ids: [], duplicateIds: [], dirtyIds: [] };
 
   const groups = new Map();
@@ -2476,18 +2472,17 @@ async function submitMediaSubmission() {
   const btn = document.getElementById('media-submit-submit');
 
   const category = String(categoryEl ? categoryEl.value : '').trim();
-  if (!category || !getOnerMediaCategoryOptions().some(item => item.value === category)) return alert('请选择目标分类');
+  if (!category || !getOnerMediaCategoryOptions().some(item => item.value === category)) return toastError('请选择目标分类');
   const bvid = mediaSubmissionExtractBvid(linkEl ? linkEl.value : '');
-  if (!bvid) return alert('请粘贴含 BV 号的 B 站链接或 BV 号');
+  if (!bvid) return toastError('请粘贴含 BV 号的 B 站链接或 BV 号');
   const title = String(titleEl ? titleEl.value : '').trim();
-  if (!title) return alert('请填写视频标题');
+  if (!title) return toastError('请填写视频标题');
   const submitNote = String(noteEl ? noteEl.value : '').trim().slice(0, 40);
   const submitter = typeof validateSubmitterNickname === 'function'
     ? validateSubmitterNickname(nickEl ? nickEl.value : '')
     : { ok: true, nickname: '' };
   if (!submitter.ok) {
     if (typeof toastError === 'function') toastError(submitter.message);
-    else alert(submitter.message);
     if (nickEl) nickEl.focus();
     return;
   }
@@ -2520,11 +2515,10 @@ async function submitMediaSubmission() {
     }
     closeMediaSubmissionModal();
     mediaSubmissionResetForm();
-    if (typeof showToast === 'function') showToast('投稿成功！已进入管理员审核队列，审核通过后自动展示～');
+    showToast('投稿成功！已进入管理员审核队列，审核通过后自动展示～');
     if (typeof AppState !== 'undefined' && AppState.isAdminPasswordVerified && typeof loadMediaSubmissions === 'function') loadMediaSubmissions(true);
   } catch (e) {
     if (typeof toastError === 'function') toastError(`投稿失败：${e && e.message ? e.message : '网络错误'}`);
-    else alert(`投稿失败：${e && e.message ? e.message : '网络错误'}`);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '提交审核'; }
   }
@@ -2664,12 +2658,12 @@ function parseMediaReviewResult(data, action) {
 
 async function reviewMediaSubmission(id, action) {
   const passcode = mediaSubmissionAdminKey();
-  if (!passcode) return alert('请先用管理员口令解锁');
+  if (!passcode) return toastError('请先用管理员口令解锁');
   if (!['approve', 'reject'].includes(action)) return;
   const item = mediaSubmissionAdminState.pending.find(entry => String(entry.id || '') === String(id || ''));
   if (action === 'approve') {
     const validation = validateMediaSubmission(item);
-    if (!validation.ok) return toastError ? toastError(validation.message) : alert(validation.message);
+    if (!validation.ok) return toastError(validation.message);
   }
   if (mediaSubmissionAdminState.reviewing) return;
   mediaSubmissionAdminState.reviewing = String(id || '');
@@ -2688,7 +2682,7 @@ async function reviewMediaSubmission(id, action) {
     const result = parseMediaReviewResult(data, action);
     if (action === 'approve') {
       if (result === 'duplicate') {
-        if (typeof showToast === 'function') showToast('该视频已在物料库中，投稿已标记处理');
+        showToast('该视频已在物料库中，投稿已标记处理');
       } else {
         if (typeof showToast === 'function') showToast('✅ 已通过并写入物料列表');
       }
@@ -2699,7 +2693,6 @@ async function reviewMediaSubmission(id, action) {
     await loadMediaSubmissions(true);
   } catch (e) {
     if (typeof toastError === 'function') toastError(`审核失败：${e && e.message ? e.message : '网络错误'}`);
-    else alert(`审核失败：${e && e.message ? e.message : '网络错误'}`);
   } finally {
     mediaSubmissionAdminState.reviewing = '';
     renderMediaSubmissions();

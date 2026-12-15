@@ -2567,13 +2567,13 @@ function openBuddyRequestModal(buddyId, eventId, event) {
     openBuddyRequestDialog(buddyId, eventId);
     return;
   }
-  alert('申请弹窗暂不可用，请刷新页面重试');
+  toastError('申请弹窗暂不可用，请刷新页面重试');
 }
 
 function openBuddyRequestDialog(buddyId, eventId) {
   window.buddyRequestTarget = { buddyId: String(buddyId), eventId: String(eventId) };
   const modal = document.getElementById('buddy-request-modal');
-  if (!modal) { alert('申请弹窗缺失，请刷新页面'); return; }
+  if (!modal) { toastError('申请弹窗缺失，请刷新页面'); return; }
   modal.classList.remove('hidden');
   const note = document.getElementById('buddy-req-note');
   if (note) { note.value = ''; setTimeout(() => note.focus(), 30); }
@@ -2602,35 +2602,35 @@ async function submitBuddyRequestFromModal() {
   const note = (noteEl ? noteEl.value : '').trim();
 
   const entry = getMergedBuddyEntries(target.eventId).find(x => String(x.id) === String(target.buddyId));
-  if (!entry) return alert('该搭子信息已失效，请刷新后重试');
+  if (!entry) return toastError('该搭子信息已失效，请刷新后重试');
 
   // 同一设备对同一条搭子只能申请一次（先判重，再校验表单内容）
   const state = buddyStateFor(entry.id);
   if (state.myRequest && (state.myRequest.status === 'pending' || state.myRequest.status === 'accepted')) {
-    return alert('你已申请过该搭子，请等待对方处理，无需重复提交');
+    return toastError('你已申请过该搭子，请等待对方处理，无需重复提交');
   }
   const fresh = await fetchMyBuddyRequest(entry.id);
   if (fresh && (fresh.status === 'pending' || fresh.status === 'accepted')) {
-    return alert('你已申请过该搭子，请等待对方处理，无需重复提交');
+    return toastError('你已申请过该搭子，请等待对方处理，无需重复提交');
   }
 
   const cooldownKey = `request:${entry.id}`;
   const waitLeft = getBuddyCooldownLeft(cooldownKey);
-  if (waitLeft > 0) return alert(`申请太频繁，请 ${waitLeft} 秒后再试`);
+  if (waitLeft > 0) return toastError(`申请太频繁，请 ${waitLeft} 秒后再试`);
 
   const platformEl = document.getElementById('buddy-req-platform');
   const platform = platformEl ? platformEl.value : '微信号';
   const accountId = (contactEl ? contactEl.value : '').trim().slice(0, 30);
   const check = validateBuddyContactInfo(accountId);
-  if (!check.ok) return alert(check.reason);
+  if (!check.ok) return toastError(check.reason);
   const contact = `${platform}：${accountId}`;
 
   const res = await sendBuddyRequest(entry, note, contact, { eventId: target.eventId });
   if (!res.ok) {
-    if (res.reason === 'self') return alert('这是你自己发布的搭子信息');
+    if (res.reason === 'self') return toastError('这是你自己发布的搭子信息');
     const detailLine = res.detail ? `\n具体原因：${res.detail}` : '';
     console.warn('[buddy_requests] 提交失败', res.detail || res.reason, res.sent);
-    return alert(`申请提交失败（${res.reason}）${detailLine}\n请检查 supabase 表字段后重试`);
+    return toastError(`申请提交失败（${res.reason}）${detailLine}\n请检查 supabase 表字段后重试`, 5000);
   }
   markBuddyCooldown(cooldownKey);
   document.getElementById('buddy-request-modal')?.classList.add('hidden');
@@ -2643,13 +2643,13 @@ async function submitBuddyRequestFromModal() {
 async function adminDeleteBuddyCard(buddyId, eventId, event) {
   if (event && event.stopPropagation) event.stopPropagation();
   if (typeof AppState === 'undefined' || !AppState.isAdminPasswordVerified) {
-    return alert('需要先使用管理员密码解锁');
+    return toastError('需要先使用管理员密码解锁');
   }
   if (!await confirmModal('确认删除这条搭子信息？该操作对所有访客生效。', { okText: "删除", danger: true })) return;
   const res = await adminDeleteBuddyIntent(buddyId);
   if (!res.ok) {
-    if (res.reason === 'forbidden') return alert('需要先使用管理员密码解锁');
-    return alert(`删除失败（${res.reason}），可能受行级权限限制`);
+    if (res.reason === 'forbidden') return toastError('需要先使用管理员密码解锁');
+    return toastError(`删除失败（${res.reason}），可能受行级权限限制`);
   }
   window.buddyCloudCache[eventId] = (window.buddyCloudCache[eventId] || []).filter(x => String(x.id) !== String(buddyId));
   renderBuddyPanel(eventId);
@@ -2681,7 +2681,7 @@ function copyBuddyContact(value, event) {
   tmp.value = text;
   document.body.appendChild(tmp);
   tmp.select();
-  try { document.execCommand('copy'); done(); } catch (e) { alert('复制失败，请手动复制'); }
+  try { document.execCommand('copy'); done(); } catch (e) { toastError('复制失败，请手动复制'); }
   tmp.remove();
 }
 
@@ -2715,7 +2715,7 @@ async function saveLocalBuddyIntent(cloudId, showTitle, event) {
   // 同设备 60 秒冷却（先于其它校验，防止连点刷屏）
   const cooldownKey = `publish:${cloudId}`;
   const waitLeft = getBuddyCooldownLeft(cooldownKey);
-  if (waitLeft > 0) return alert(`发布太频繁，请 ${waitLeft} 秒后再试`);
+  if (waitLeft > 0) return toastError(`发布太频繁，请 ${waitLeft} 秒后再试`);
 
   const tags = window.selectedBuddyTags[cloudId] || [];
   if (tags.length === 0) return toastError('请至少选中 1 个预设标签以发布搭子意向');
@@ -2728,7 +2728,7 @@ async function saveLocalBuddyIntent(cloudId, showTitle, event) {
   let contact = '';
   if (accountId) {
     const check = validateBuddyContactInfo(accountId);
-    if (!check.ok) return alert(check.reason);
+    if (!check.ok) return toastError(check.reason);
     contact = `${platform}：${accountId}`;
   }
 
@@ -2739,13 +2739,13 @@ async function saveLocalBuddyIntent(cloudId, showTitle, event) {
     const material = (matEl ? matEl.value : '').trim().replace(/\s+/g, ' ').slice(0, 24);
     if (!material) return toastError('勾选了「🎁 互换物料」，请填写要互换的物料名称');
     const matLeak = findBuddyPublicNoteLeak(material);
-    if (matLeak) return alert('物料名称里不要填写联系方式或链接哦～');
+    if (matLeak) return toastError('物料名称里不要填写联系方式或链接哦～');
     publicNote = `🎁 互换物料：${material}${publicNote ? ` · ${publicNote}` : ''}`.slice(0, 90);
   }
   if (publicNote) {
     const leak = findBuddyPublicNoteLeak(publicNote);
     if (leak) {
-      alert('检测到备注中可能包含联系方式，为保护隐私，请将微信号填在下方专属加密栏中（仅双方同意后解锁），切勿写在公开备注里。');
+      toastError('检测到备注中可能包含联系方式，为保护隐私，请将微信号填在下方专属加密栏中（仅双方同意后解锁），切勿写在公开备注里。', 5000);
       return;
     }
   }
@@ -2798,12 +2798,12 @@ async function withdrawBuddyIntent(cloudId, entryId, event) {
   const entry = getMergedBuddyEntries(cloudId).find(x => String(x.id) === String(entryId));
   if (!entry) return;
   if (!isBuddyOwner(entry)) {
-    return alert('只能撤销本机设备发布的搭子信息，无法删除他人记录');
+    return toastError('只能撤销本机设备发布的搭子信息，无法删除他人记录');
   }
   const isCloud = !String(entryId).startsWith('tmp-') && !/^\d{13}$/.test(String(entryId));
   if (isCloud) {
     const res = await deleteBuddyIntent(cloudId, entryId, entry.deviceId || entry.ownerId);
-    if (!res.ok && res.reason !== 'local-only') return alert('撤销失败，请稍后重试');
+    if (!res.ok && res.reason !== 'local-only') return toastError('撤销失败，请稍后重试');
     window.buddyCloudCache[cloudId] = (window.buddyCloudCache[cloudId] || []).filter(x => String(x.id) !== String(entryId));
   } else {
     deleteBuddyEntryForShow(cloudId, entryId);
@@ -2816,12 +2816,12 @@ async function markBuddyFound(cloudId, entryId, event) {
   const entry = getMergedBuddyEntries(cloudId).find(x => String(x.id) === String(entryId));
   if (!entry) return;
   if (!isBuddyOwner(entry)) {
-    return alert('只能标记本机设备发布的搭子信息为已找到');
+    return toastError('只能标记本机设备发布的搭子信息为已找到');
   }
   const isCloud = !String(entryId).startsWith('tmp-') && !/^\d{13}$/.test(String(entryId));
   if (isCloud) {
     const res = await markBuddyIntentFound(cloudId, entryId, entry.deviceId || entry.ownerId, 'found');
-    if (!res.ok && res.reason !== 'local-only') return alert('操作失败，请稍后重试');
+    if (!res.ok && res.reason !== 'local-only') return toastError('操作失败，请稍后重试');
     window.buddyCloudCache[cloudId] = (window.buddyCloudCache[cloudId] || []).filter(x => String(x.id) !== String(entryId));
   } else {
     deleteBuddyEntryForShow(cloudId, entryId);
@@ -2837,7 +2837,7 @@ async function claimBuddyOwnership(cloudId, entryId, event) {
   try {
     ok = (await buddyRpc('claim_buddy_owner', { p_buddy_id: entryId, p_device_id: getDeviceId() })) === true;
   } catch (e) { ok = false; }
-  if (!ok) return alert('认领失败：该帖子已被认领，或已超过 7 天认领期');
+  if (!ok) return toastError('认领失败：该帖子已被认领，或已超过 7 天认领期');
   const hit = (window.buddyCloudCache[cloudId] || []).find(x => String(x.id) === String(entryId));
   if (hit) hit.isClaimed = true;
   renderBuddyPanel(cloudId);
@@ -2861,7 +2861,7 @@ async function claimBuddyOwnership(cloudId, entryId, event) {
   try {
     ok = (await buddyRpc('claim_buddy_owner', { p_buddy_id: entryId, p_device_id: getDeviceId() })) === true;
   } catch (e) { ok = false; }
-  if (!ok) return alert('认领失败：该帖子已被认领，或已超过 7 天认领期');
+  if (!ok) return toastError('认领失败：该帖子已被认领，或已超过 7 天认领期');
   const hit = (window.buddyCloudCache[cloudId] || []).find(x => String(x.id) === String(entryId));
   if (hit) hit.isClaimed = true;
   renderBuddyPanel(cloudId);

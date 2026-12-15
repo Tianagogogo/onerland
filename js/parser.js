@@ -186,7 +186,7 @@ async function runPosterOCRRecognition() {
   const inputPoster = (document.getElementById('adm-poster')?.value || '').trim();
   // 优先用手机端预压缩后的 1200px 版本识别；入库仍用 640px 小图
   const posterUrl = (typeof getAdminPosterOcrSource === 'function' ? getAdminPosterOcrSource() : '') || inputPoster;
-  if (!posterUrl) return alert('请先上传或填写海报图片！');
+  if (!posterUrl) return toastError('请先上传或填写海报图片！');
   if (typeof beginAdminPanelLock === 'function') beginAdminPanelLock('ocr');
 
   const statusEl = document.getElementById('adm-ocr-status');
@@ -641,13 +641,13 @@ async function batchCreateTourViaRpc(payload, passcode, allowRetry = true) {
 
 async function importOCRBatchShows() {
   const chosen = ocrBatchDrafts.filter(x => x.checked && !x.fatal);
-  if (!chosen.length) return alert('请先勾选要保存的演出');
+  if (!chosen.length) return toastError('请先勾选要保存的演出');
   const missing = chosen.find(item => !String(item.title || '').trim());
-  if (missing) return alert(`「${missing.sourceName}」的演出名称不能为空`);
+  if (missing) return toastError(`「${missing.sourceName}」的演出名称不能为空`, 5000);
   const missingDate = chosen.find(item => !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date || '').trim()));
-  if (missingDate) return alert(`「${missingDate.sourceName}」缺少有效演出日期，请先补全日期后再保存`);
+  if (missingDate) return toastError(`「${missingDate.sourceName}」缺少有效演出日期，请先补全日期后再保存`, 5000);
   const placeholder = chosen.find(item => isOCRPlaceholderDraft(item));
-  if (placeholder) return alert(`「${placeholder.sourceName}」仍是识别占位「识别场次」，请先在预览列表补全演出名称`);
+  if (placeholder) return toastError(`「${placeholder.sourceName}」仍是识别占位「识别场次」，请先在预览列表补全演出名称`, 5000);
 
   const type = document.getElementById('adm-type').value === 'archive' ? 'archive' : 'ticket';
   const btn = document.getElementById('adm-ocr-batch-save');
@@ -708,8 +708,7 @@ async function importOCRBatchShows() {
           : `⚠️ 已保存 ${okCount} 场，${failed.length} 场失败，可修改后重试。`;
       }
       const firstError = failed.length ? failed[0] : '存在识别失败条目，请检查后重试';
-      if (typeof toastError === 'function') toastError(`批量保存失败：${firstError}`, 8000);
-      else alert(`批量保存失败：${firstError}`);
+      toastError(`批量保存失败：${firstError}`, 8000);
       return;
     }
 
@@ -722,8 +721,7 @@ async function importOCRBatchShows() {
       statusEl.classList.remove('hidden');
       statusEl.textContent = `❌ 批量保存失败：${e.message || '网络异常'}`;
     }
-    if (typeof toastError === 'function') toastError(`批量保存失败：${e.message || '网络异常'}`, 8000);
-    else alert(`批量保存失败：${e.message || '网络异常'}`);
+    toastError(`批量保存失败：${e.message || '网络异常'}`, 8000);
   } finally {
     if (typeof updateOCRBatchSaveButton === 'function') updateOCRBatchSaveButton();
     if (btn) {
@@ -864,7 +862,7 @@ async function patchTourShowTheme(record, theme, cityStation) {
 async function autoCompleteIncompleteTourTitles() {
   if (typeof canEditContent === 'function' && !canEditContent()) {
     const tip = '请先通过授权邮箱登录或管理员密码解锁';
-    if (typeof toastError === 'function') toastError(tip); else alert(tip);
+    toastError(tip);
     return;
   }
   const btn = document.getElementById('admin-autocomplete-btn');
@@ -949,7 +947,6 @@ async function autoCompleteIncompleteTourTitles() {
       + (failed.length ? `，${failed.length} 条未修复` : '');
     setStatus(summary);
     if (typeof showToast === 'function') showToast(summary);
-    else alert(summary);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🔧 自动补全残缺巡演名'; }
   }

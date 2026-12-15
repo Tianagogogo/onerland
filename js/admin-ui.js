@@ -152,7 +152,7 @@ function addAdminBoothUrl() {
   if (inp && val !== raw) inp.value = val;
   if (!val) return;
   if (adminBoothImgs.length >= 4) {
-    if (typeof showToast === 'function') showToast('小卖部图片最多 4 张');
+    showToast('小卖部图片最多 4 张');
     return;
   }
   if (adminBoothImgs.includes(val)) return;
@@ -241,7 +241,7 @@ function addAdminGuideUrl(kind) {
   if (!val) return;
   const list = adminGuideImgsByKind(kind).slice();
   if (list.length >= 4) {
-    if (typeof showToast === 'function') showToast(`${conf.label}最多 4 张`);
+    showToast(`${conf.label}最多 4 张`);
     return;
   }
   if (list.includes(val)) return;
@@ -742,12 +742,12 @@ function adminShowClockText(raw) {
 function startEditShow(kind, cloudId, fallback) {
   if (!canEditContent()) {
     if (typeof openAdminUnlockModal === 'function') openAdminUnlockModal();
-    else alert('请先通过授权邮箱登录或管理员密码解锁。');
+    else toastError('请先通过授权邮箱登录或管理员密码解锁。');
     return;
   }
   const resolved = findShowForEdit(kind, cloudId, fallback);
   if (!resolved) {
-    alert('未找到该场次数据，请点击页脚「刷新同步」后重试。');
+    toastError('未找到该场次数据，请点击页脚「刷新同步」后重试。');
     return;
   }
   const item = resolved.item;
@@ -1141,7 +1141,7 @@ function resetAdminForm() {
 }
 
 async function submitAdminQuickPostInner() {
-  if (!canEditContent()) return alert('请先通过授权邮箱登录或管理员密码解锁。');
+  if (!canEditContent()) return toastError('请先通过授权邮箱登录或管理员密码解锁。');
   // editingId 必须在函数级作用域内声明：之前写在 ticket 分支里，archive（音乐节时间表）保存时会抛
   // ReferenceError: Can't find variable: editingId
   const adminModal = document.getElementById('hidden-admin-modal');
@@ -1487,16 +1487,14 @@ async function submitAdminQuickPost() {
     const missing = adminFormMissingField();
     if (missing) {
       setAdminFormTab(missing.tab);
-      if (typeof showToast === 'function') showToast('⚠️ ' + missing.msg);
-      else alert(missing.msg);
+      toastError(missing.msg);
       return;
     }
     await submitAdminQuickPostInner();
   } catch (err) {
     const msg = err && err.message ? err.message : '未知错误';
     console.error('[管理演出保存失败]', err);
-    if (typeof showToast === 'function') showToast('⚠️ 保存失败：' + msg);
-    else alert('保存失败：' + msg);
+    toastError('保存失败：' + msg);
   }
 }
 window.submitAdminQuickPost = submitAdminQuickPost;
@@ -1524,7 +1522,7 @@ function renderAdminTodoQueue() {
 }
 
 async function adminDeleteItem(table, id) {
-  if (!canEditContent()) return alert('请先通过授权邮箱登录或管理员密码解锁。');
+  if (!canEditContent()) return toastError('请先通过授权邮箱登录或管理员密码解锁。');
   if (!await confirmModal('确认删除该条记录？', { okText: "删除", danger: true })) return;
   const targetId = String(id == null ? '' : id).trim();
   const localItem = [...(AppState.cloudTickets || []), ...(AppState.cloudArchives || []), ...(Array.isArray(AppState.shows) ? AppState.shows : [])]
@@ -1560,7 +1558,7 @@ async function adminDeleteItem(table, id) {
       renderAdminTodoQueue();
       return;
     }
-    alert(`删除失败：${message}`);
+    toastError(`删除失败：${message}`);
     return;
   }
   if (typeof rememberDeletedTourId === 'function') rememberDeletedTourId(targetId);
@@ -1640,7 +1638,7 @@ async function reviewTicketProof(id, status) {
   try {
     await adminApi('reviewProof', { review_status: status, reviewer_note: note }, id);
   } catch (e) {
-    alert(`复核失败：${e.message}`);
+    toastError(`复核失败：${e.message}`);
     return;
   }
   const label = { approved: '已通过', rejected: '已驳回', pending: '已重置为待复核' }[status] || status;
@@ -1758,7 +1756,7 @@ function rerenderAdminBatchLists() {
 
 function toggleAdminBatchMode() {
   if (typeof canEditContent === 'function' && !canEditContent()) {
-    alert('请先通过授权邮箱登录或管理员密码解锁。');
+    toastError('请先通过授权邮箱登录或管理员密码解锁。');
     return;
   }
   AppState.adminBatchMode = !isAdminBatchMode();
@@ -2297,10 +2295,10 @@ function adminBatchCategorySelect() {
 
 async function batchMoveAdminShowCategory() {
   if (!isAdminBatchMode()) return;
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('管理员权限已失效，请重新解锁。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('管理员权限已失效，请重新解锁。');
   if (AppState.adminBatchSaving) return;
   const selected = Array.from(adminBatchSelection().values());
-  if (!selected.length) return alert('请先勾选要移动分类的演出。');
+  if (!selected.length) return toastError('请先勾选要移动分类的演出。');
   const selectEl = adminBatchCategorySelect();
   const targetCategory = typeof normalizeShowCategory === 'function'
     ? normalizeShowCategory(selectEl ? selectEl.value : 'tour')
@@ -2339,7 +2337,7 @@ async function batchMoveAdminShowCategory() {
     // 分类统计即时刷新（专题胶囊 + 档案类型胶囊）
     if (typeof renderThemeQuickBar === 'function') renderThemeQuickBar();
     if (typeof renderArchiveTypeFilterChips === 'function') renderArchiveTypeFilterChips();
-    if (failed.length) alert(`批量移动完成：成功 ${moved} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`);
+    if (failed.length) toastError(`批量移动完成：成功 ${moved} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`, 5000);
     else if (typeof showToast === 'function') showToast(`✅ 已把 ${moved} 场演出移动到「${meta.label || targetCategory}」`);
   } finally {
     AppState.adminBatchSaving = false;
@@ -2516,9 +2514,9 @@ function handleAdminBatchEditorInput(el) {
 }
 
 async function openAdminBatchEditor() {
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('管理员权限已失效，请重新解锁。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('管理员权限已失效，请重新解锁。');
   const selected = Array.from(adminBatchSelection().values());
-  if (!selected.length) return alert('请先勾选要修改的演出。');
+  if (!selected.length) return toastError('请先勾选要修改的演出。');
   const modal = document.getElementById('admin-batch-editor');
   const body = document.getElementById('admin-batch-editor-body');
   const progress = document.getElementById('admin-batch-editor-progress');
@@ -2556,16 +2554,16 @@ function closeAdminBatchEditor() {
 
 async function saveAdminBatchEditor() {
   if (AppState.adminBatchSaving) return;
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('管理员权限已失效，请重新解锁。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('管理员权限已失效，请重新解锁。');
   const rows = adminBatchEditorRows();
-  if (!rows.length) return alert('没有可保存的场次。');
+  if (!rows.length) return toastError('没有可保存的场次。');
   const dirty = [];
   for (const m of rows) {
     const built = adminBatchEditorBuildPatch(m);
-    if (built.error) return alert(`「${m.fields.name || m.id}」：${built.error}`);
+    if (built.error) return toastError(`「${m.fields.name || m.id}」：${built.error}`, 5000);
     if (built.patch && Object.keys(built.patch).length) dirty.push({ m, patch: built.patch });
   }
-  if (!dirty.length) return alert('没有任何改动，无需保存。');
+  if (!dirty.length) return showToast('没有任何改动，无需保存。', 'info');
 
   AppState.adminBatchSaving = true;
   const btn = document.getElementById('admin-batch-editor-save');
@@ -2590,7 +2588,7 @@ async function saveAdminBatchEditor() {
     syncAdminBatchDom();
     closeAdminBatchEditor();
     if (typeof renderShowViewsPreservingScroll === 'function') renderShowViewsPreservingScroll();
-    if (failed.length) alert(`批量保存完成：成功 ${saved} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`);
+    if (failed.length) toastError(`批量保存完成：成功 ${saved} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`, 5000);
     else if (typeof showToast === 'function') showToast(`✅ 已保存 ${saved} 场`);
   } finally {
     AppState.adminBatchSaving = false;
@@ -2601,10 +2599,10 @@ async function saveAdminBatchEditor() {
 
 async function confirmAdminBatchDelete() {
   if (!isAdminBatchMode()) return;
-  if (typeof canEditContent === 'function' && !canEditContent()) return alert('管理员权限已失效，请重新解锁。');
+  if (typeof canEditContent === 'function' && !canEditContent()) return toastError('管理员权限已失效，请重新解锁。');
   if (AppState.adminBatchSaving) return;
   const selected = Array.from(adminBatchSelection().values());
-  if (!selected.length) return alert('请先勾选要删除的演出。');
+  if (!selected.length) return toastError('请先勾选要删除的演出。');
   if (!await confirmModal(`⚠️ 确认删除选中的 ${selected.length} 场演出？删除后无法恢复。`, { okText: "删除", danger: true })) return;
 
   AppState.adminBatchSaving = true;
@@ -2648,7 +2646,7 @@ async function confirmAdminBatchDelete() {
     adminBatchSelection().clear();
     syncAdminBatchDom();
     await refreshAfterAdminBatch();
-    if (failed.length) alert(`批量删除完成：删除 ${deleted} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`);
+    if (failed.length) toastError(`批量删除完成：删除 ${deleted} 场，失败 ${failed.length} 场。\n\n${failed.slice(0, 6).join('\n')}`, 5000);
     else if (typeof showToast === 'function') showToast(`✅ 已删除 ${deleted} 场演出`);
   } finally {
     AppState.adminBatchSaving = false;
@@ -3097,7 +3095,7 @@ async function compressPosterDataUrlToJpeg(src, maxWidth = 640, quality = 0.72, 
 
 async function compressLegacyCloudPosters() {
   if (!canEditContent()) {
-    alert('请先通过管理员密码解锁后再使用该工具。');
+    toastError('请先通过管理员密码解锁后再使用该工具。');
     return;
   }
   const btn = document.getElementById('adm-poster-shrink-btn');
@@ -3123,7 +3121,7 @@ async function compressLegacyCloudPosters() {
 
     if (!targets.length) {
       setStatus('✅ 云端所有海报均已轻量化，无需压缩');
-      alert('✅ 云端所有海报均已轻量化，无需压缩');
+      showToast('✅ 云端所有海报均已轻量化，无需压缩');
       return;
     }
 
@@ -3163,10 +3161,10 @@ async function compressLegacyCloudPosters() {
     if (updated > 0 && typeof loadTourData === 'function') await loadTourData(true);
     const summary = `✅ 已完成 ${updated} 张历史海报瘦身，大幅降低出站流量`;
     setStatus(`${summary}${skipped ? ` · 跳过 ${skipped} 张` : ''}${failed ? ` · 失败 ${failed} 张` : ''}`);
-    alert(`${summary}${skipped ? `\n跳过 ${skipped} 张` : ''}${failed ? `\n失败 ${failed} 张` : ''}`);
+    toastError(`${summary}${skipped ? `\n跳过 ${skipped} 张` : ''}${failed ? `\n失败 ${failed} 张` : ''}`);
   } catch (e) {
     setStatus(`❌ 压缩失败：${e.message || '网络异常'}`);
-    alert(`压缩失败：${e.message || '网络异常'}`);
+    toastError(`压缩失败：${e.message || '网络异常'}`);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🗜️ 压缩云端历史大图'; }
   }
@@ -3176,7 +3174,7 @@ async function compressLegacyCloudPosters() {
 // ================= 🚚 把历史海报搬出数据库，省掉每月出站流量 =================
 async function migrateScheduleMediaToStorage() {
   if (!canEditContent()) {
-    alert('请先通过管理员密码解锁后再使用该工具。');
+    toastError('请先通过管理员密码解锁后再使用该工具。');
     return;
   }
   if (!await confirmModal(
@@ -3220,10 +3218,10 @@ async function migrateScheduleMediaToStorage() {
 
     const summary = `✅ 已搬走 ${moved} 张时间表/现场图（约 ${Math.round(kb / 1024 * 10) / 10}MB），共扫描 ${scanned} 场`;
     setStatus(summary);
-    alert(`${summary}\n\n现在点「出场时间」应该很快就出来了。`);
+    toastError(`${summary}\n\n现在点「出场时间」应该很快就出来了。`, 5000);
   } catch (e) {
     setStatus(`❌ 搬运中断：${e.message || '网络异常'}`);
-    alert(`搬运中断：${e.message || '网络异常'}\n下次再点一次会从断点继续。`);
+    toastError(`搬运中断：${e.message || '网络异常'}\n下次再点一次会从断点继续。`, 5000);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🖼 时间表搬到云存储'; }
   }
@@ -3232,7 +3230,7 @@ window.migrateScheduleMediaToStorage = migrateScheduleMediaToStorage;
 
 async function migrateCloudTicketMediaToStorage() {
   if (!canEditContent()) {
-    alert('请先通过管理员密码解锁后再使用该工具。');
+    toastError('请先通过管理员密码解锁后再使用该工具。');
     return;
   }
   if (!await confirmModal(
@@ -3277,10 +3275,10 @@ async function migrateCloudTicketMediaToStorage() {
 
     const summary = `✅ 已搬走 ${moved} 张图片（约 ${Math.round(kb / 1024 * 10) / 10}MB），共扫描 ${scanned} 条场次`;
     setStatus(summary);
-    alert(`${summary}\n\n刷新页面后，列表接口应该只剩几百 KB。`);
+    toastError(`${summary}\n\n刷新页面后，列表接口应该只剩几百 KB。`, 5000);
   } catch (e) {
     setStatus(`❌ 搬运中断：${e.message || '网络异常'}`);
-    alert(`搬运中断：${e.message || '网络异常'}\n下次再点一次按钮会从断点继续。`);
+    toastError(`搬运中断：${e.message || '网络异常'}\n下次再点一次按钮会从断点继续。`, 5000);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🚚 海报搬到云存储（省流量）'; }
   }
@@ -3290,7 +3288,7 @@ async function migrateCloudTicketMediaToStorage() {
 // ================= 🖼 为历史海报批量生成列表小图（480px WebP） =================
 async function generateCloudPosterThumbs() {
   if (!canEditContent()) {
-    alert('请先通过管理员密码解锁后再使用该工具。');
+    toastError('请先通过管理员密码解锁后再使用该工具。');
     return;
   }
   if (!await confirmModal(
@@ -3340,7 +3338,7 @@ async function generateCloudPosterThumbs() {
 
     if (!targets.length) {
       setStatus('✅ 所有海报都已有列表小图，无需处理');
-      alert('✅ 所有海报都已有列表小图，无需处理');
+      showToast('✅ 所有海报都已有列表小图，无需处理');
       return;
     }
 
@@ -3387,10 +3385,10 @@ async function generateCloudPosterThumbs() {
     const summary = `✅ 已生成 ${done} 张列表小图${skipped ? `，跳过 ${skipped} 张` : ''}${failed ? `，失败 ${failed} 张` : ''}`;
     setStatus(summary);
     const detail = posterThumbErrors.length ? `\n\n失败原因样本：\n· ${posterThumbErrors.join('\n· ')}` : '';
-    alert(`${summary}${detail}\n\n刷新页面后，列表会加载小图，点开仍是原图。`);
+    toastError(`${summary}${detail}\n\n刷新页面后，列表会加载小图，点开仍是原图。`, 5000);
   } catch (e) {
     setStatus(`❌ 生成中断：${e.message || '网络异常'}`);
-    alert(`生成中断：${e.message || '网络异常'}\n再点一次会跳过已完成的场次。`);
+    toastError(`生成中断：${e.message || '网络异常'}\n再点一次会跳过已完成的场次。`, 5000);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🖼 生成列表小图（省流量）'; }
   }
@@ -3405,11 +3403,11 @@ async function deleteEditingShow() {
     || ''
   ).trim();
   if (!id) {
-    alert('未获取到当前场次 ID，请关闭弹窗后重新点击「✏️ 编辑」再试。');
+    toastError('未获取到当前场次 ID，请关闭弹窗后重新点击「✏️ 编辑」再试。', 5000);
     return;
   }
   if (!canEditContent()) {
-    alert('请先通过管理员密码解锁后再删除场次。');
+    toastError('请先通过管理员密码解锁后再删除场次。');
     return;
   }
   const kind = AppState.editingKind === 'archive' ? 'archive' : 'ticket';
@@ -3434,7 +3432,6 @@ async function deleteEditingShow() {
       if (typeof renderLoadedTourData === 'function') renderLoadedTourData();
     } catch (e) {
       if (typeof toastError === 'function') toastError(`删除失败：${e.message || '本地缓存清理失败'}`, 6000);
-      else alert(`删除失败：${e.message || '本地缓存清理失败'}`);
     }
     return;
   }
@@ -3472,8 +3469,7 @@ async function deleteEditingShow() {
     if (/23503|foreign key|violates foreign key/i.test(message)) {
       message += '（该场次存在关联票根、找搭子或场馆评价记录，请先清理关联数据）';
     }
-    if (typeof toastError === 'function') toastError(`删除失败：${message}`, 7000);
-    else alert(`删除失败：${message}`);
+    toastError(`删除失败：${message}`, 7000);
   } finally {
     if (delBtn) { delBtn.disabled = false; delBtn.textContent = '🗑️ 删除该场次'; }
   }
@@ -3518,11 +3514,11 @@ async function manualRecognizeTimetableSlot() {
   const statusEl = document.getElementById('adm-schedule-ocr-status');
   const source = (Array.isArray(adminScheduleImgs) && adminScheduleImgs[0]) || '';
   if (!source) {
-    alert('请先上传或填入一张音乐节时间表图片');
+    toastError('请先上传或填入一张音乐节时间表图片');
     return;
   }
   if (typeof recognizeTimetableSlot !== 'function') {
-    alert('OCR 模块未加载，请刷新页面后重试');
+    toastError('OCR 模块未加载，请刷新页面后重试');
     return;
   }
   const btn = document.querySelector('button[onclick="manualRecognizeTimetableSlot()"]');
@@ -3536,7 +3532,7 @@ async function manualRecognizeTimetableSlot() {
       if (statusEl) statusEl.textContent = `✅ 已识别：${slot}（可手动微调后保存）`;
     } else {
       if (statusEl) statusEl.textContent = '⚠️ 未识别到明确时段，请直接在输入框手动填写';
-      alert('未识别到 ONER / 岳岳 / 木子洋 / 灵超 附近的演出时段，请手动填写输入框。');
+      toastError('未识别到 ONER / 岳岳 / 木子洋 / 灵超 附近的演出时段，请手动填写输入框。', 5000);
     }
   } catch (e) {
     if (statusEl) statusEl.textContent = `⚠️ 识别失败：${e.message || '网络异常'}，请手动填写`;
@@ -4069,7 +4065,7 @@ function applySaleAnnouncement(showIndex) {
     plan = saleAnnounceBuildFills(input.value);
   } catch (err) {
     if (hint) hint.textContent = '解析出错，请手动填写开票时间';
-    if (typeof showToast === 'function') showToast('⚠️ 解析出错，请手动填写开票时间');
+    if (typeof showToast === 'function') toastError('解析出错，请手动填写开票时间');
     return;
   }
   // 指定场次 → 只回填该场；未指定 → 连开两场一起回填（同轮次保留同一轮次名）

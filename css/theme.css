@@ -23392,8 +23392,21 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
+  /* 宿主 .global-toast-host 是 pointer-events:none 且会继承下来，这里必须显式恢复，否则「撤销」点不动 */
+  pointer-events: auto;
 }
 .global-toast__action:active { opacity: 0.6; }
+/* 视觉保持紧凑，命中区补到 44：用 ::before 纵向扩展，不改字号与胶囊高度 */
+.global-toast__action { position: relative; }
+.global-toast__action::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
 
 /* 飘雪开关：默认贴右、位于木鱼 FAB 正上方（不与木鱼/底栏重叠）；
    拖拽后由 JS 用 left/top 定位并加 .is-dragged，覆盖移动端默认 right/bottom。 */

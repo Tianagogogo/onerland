@@ -196,7 +196,7 @@ async function handleBrandGalleryFiles(input) {
     }
     renderBrandGalleryEditor();
   } catch (e) {
-    alert(`图片处理失败：${e && e.message ? e.message : '请换一张图片重试'}`);
+    toastError(`图片处理失败：${e && e.message ? e.message : '请换一张图片重试'}`, 5000);
   } finally {
     input.value = '';
   }
@@ -205,7 +205,7 @@ async function handleBrandGalleryFiles(input) {
 function addBrandGalleryUrl() {
   const input = document.getElementById('brand-form-gallery-url');
   const src = brandPosterSource(input && input.value);
-  if (!src) { if (typeof toastError === 'function') toastError('请填写有效的图片链接'); return; }
+  if (!src) { toastError('请填写有效的图片链接'); return; }
   brandFormGallery.push(src);
   if (input) input.value = '';
   renderBrandGalleryEditor();
@@ -287,7 +287,7 @@ function updateBrandPosterPreview(prefix) {
 async function handleBrandPosterFile(input, prefix) {
   const file = input && input.files && input.files[0];
   if (!file) return;
-  if (!/^image\//i.test(file.type)) { input.value = ''; return alert('请选择图片文件'); }
+  if (!/^image\//i.test(file.type)) { input.value = ''; return toastError('请选择图片文件'); }
   try {
     if (typeof compressImageToDataURL !== 'function') throw new Error('当前浏览器不支持图片压缩');
     const dataUrl = await compressImageToDataURL(file, 900, 0.82, Infinity);
@@ -296,7 +296,7 @@ async function handleBrandPosterFile(input, prefix) {
     if (urlInput) urlInput.value = dataUrl;
     updateBrandPosterPreview(prefix);
   } catch (e) {
-    alert(`图片处理失败：${e && e.message ? e.message : '请换一张图片重试'}`);
+    toastError(`图片处理失败：${e && e.message ? e.message : '请换一张图片重试'}`, 5000);
   } finally {
     input.value = '';
   }
@@ -490,7 +490,6 @@ function brandReportError(action, err) {
   const message = `${action}失败：${brandFriendlyError(err)}`;
   brandState.error = message;
   try { if (typeof toastError === 'function') toastError(message); } catch (e) { /* ignore */ }
-  try { window.alert(message); } catch (e) { /* ignore */ }
   if (brandState.editorId === null) renderBrandPage();
   return message;
 }
@@ -1303,7 +1302,6 @@ async function submitBrandEditor() {
     }
   } catch (e) {
     if (typeof toastError === 'function') toastError(e.message);
-    else alert(e.message);
     return;
   }
   const posterUrl = gallery[0] || '';
@@ -1348,7 +1346,7 @@ async function submitBrandEditor() {
       } catch (galleryErr) {
         console.warn('商务图集写入失败：', galleryErr);
         if (typeof showToast === 'function') {
-          showToast('⚠️ 主记录已保存，但图集/年份未写入：请先执行 supabase/20261202_brand_gallery_year.sql');
+          toastError('主记录已保存，但图集/年份未写入：请先执行 supabase/20261202_brand_gallery_year.sql', 6000);
         }
       }
     }
@@ -1370,7 +1368,7 @@ async function toggleBrandStatus(itemId) {
   const id = String(itemId || '');
   if (!id) return;
   if (!brandIsAdmin()) {
-    if (typeof toastError === 'function') toastError('请先解锁管理员口令后再修改商务状态');
+    toastError('请先解锁管理员口令后再修改商务状态');
     return;
   }
   const item = getBrand(id);
@@ -1652,27 +1650,26 @@ async function submitEndorsementSubmission() {
   const btn = document.getElementById('endorsement-submit-submit');
 
   const artist = String(artistEl ? artistEl.value : '').trim();
-  if (!BRAND_CATEGORIES.includes(artist)) return alert('请选择涉及艺人');
+  if (!BRAND_CATEGORIES.includes(artist)) return toastError('请选择涉及艺人');
   const brand = String(brandEl ? brandEl.value : '').trim();
-  if (!brand) return alert('请填写品牌名称');
+  if (!brand) return toastError('请填写品牌名称');
   const titleRole = String(roleEl ? roleEl.value : '').trim();
-  if (!ENDORSEMENT_TITLE_ROLES.includes(titleRole)) return alert('请选择合作头衔');
+  if (!ENDORSEMENT_TITLE_ROLES.includes(titleRole)) return toastError('请选择合作头衔');
   const announceDate = String(dateEl ? dateEl.value : '').trim();
-  if (!announceDate) return alert('请选择官宣日期');
+  if (!announceDate) return toastError('请选择官宣日期');
   const refUrl = endorsementCleanTrackingUrl(typeof normalizeMediaUrl === 'function'
     ? normalizeMediaUrl(urlEl ? urlEl.value : '')
     : String(urlEl ? urlEl.value : '').trim());
   if (urlEl && refUrl && urlEl.value !== refUrl) urlEl.value = refUrl;
-  if (refUrl && !/^https?:\/\//i.test(refUrl)) return alert('请填写有效的官宣链接（http/https）');
+  if (refUrl && !/^https?:\/\//i.test(refUrl)) return toastError('请填写有效的官宣链接（http/https）');
   let posterUrl = '';
-  try { posterUrl = brandPosterInputValue('endorsement-submit'); } catch (e) { return alert(e.message); }
+  try { posterUrl = brandPosterInputValue('endorsement-submit'); } catch (e) { return toastError(e.message); }
   const submitNote = String(noteEl ? noteEl.value : '').trim().slice(0, 40);
   const submitter = typeof validateSubmitterNickname === 'function'
     ? validateSubmitterNickname(nickEl ? nickEl.value : '')
     : { ok: true, nickname: '' };
   if (!submitter.ok) {
     if (typeof toastError === 'function') toastError(submitter.message);
-    else alert(submitter.message);
     if (nickEl) nickEl.focus();
     return;
   }
@@ -1712,11 +1709,10 @@ async function submitEndorsementSubmission() {
     if (!res || !res.ok) throw new Error(lastMessage || `HTTP ${res ? res.status : 0}`);
     closeEndorsementSubmissionModal();
     endorsementSubmissionResetForm();
-    if (typeof showToast === 'function') showToast('投稿成功！已进入管理员审核队列，审核通过后自动展示～');
+    showToast('投稿成功！已进入管理员审核队列，审核通过后自动展示～');
     if (brandIsAdmin()) loadEndorsementSubmissions(true);
   } catch (e) {
     if (typeof toastError === 'function') toastError(`投稿失败：${e && e.message ? e.message : '网络错误'}`);
-    else alert(`投稿失败：${e && e.message ? e.message : '网络错误'}`);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '提交审核'; }
   }
@@ -1816,7 +1812,7 @@ async function loadEndorsementSubmissions(force) {
 
 async function reviewEndorsementSubmission(id, action) {
   const passcode = endorsementAdminPasscode();
-  if (!passcode) return alert('请先用管理员口令解锁');
+  if (!passcode) return toastError('请先用管理员口令解锁');
   if (!['approve', 'reject'].includes(action)) return;
   if (endorsementSubmissionState.reviewing) return;
   endorsementSubmissionState.reviewing = String(id || '');
@@ -1828,7 +1824,7 @@ async function reviewEndorsementSubmission(id, action) {
       p_action: action
     });
     if (action === 'approve') {
-      if (typeof showToast === 'function') showToast('✅ 已通过并写入商务档案');
+      showToast('✅ 已通过并写入商务档案');
       await loadBrands(true);
     } else if (typeof showToast === 'function') {
       showToast('🗑️ 已驳回该商务投稿');
@@ -1837,7 +1833,6 @@ async function reviewEndorsementSubmission(id, action) {
     renderBrandPage();
   } catch (e) {
     if (typeof toastError === 'function') toastError(`审核失败：${e && e.message ? e.message : '网络错误'}`);
-    else alert(`审核失败：${e && e.message ? e.message : '网络错误'}`);
   } finally {
     endorsementSubmissionState.reviewing = '';
     renderEndorsementSubmissions();

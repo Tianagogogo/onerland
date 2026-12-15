@@ -6489,7 +6489,7 @@ function exportLocalBackup() {
     if (typeof showToast === 'function') showToast(`已导出 ${count} 项本机数据`);
     setLocalBackupHint(`✅ 已导出 ${count} 项 · ${fileName}`);
   } catch (e) {
-    alert('导出失败：' + (e && e.message ? e.message : '未知错误'));
+    toastError('导出失败：' + (e && e.message ? e.message : '未知错误'));
   }
 }
 
@@ -6507,26 +6507,26 @@ async function importLocalBackupFromFile(file) {
     let payload = null;
     try { payload = JSON.parse(String(reader.result || '')); } catch (e) { payload = null; }
     if (!payload || payload.app !== 'onerland' || !payload.data || typeof payload.data !== 'object') {
-      alert('❌ 备份文件格式不正确，请选择由 ONERLAND 导出的 .json 备份');
+      toastError('❌ 备份文件格式不正确，请选择由 ONERLAND 导出的 .json 备份', 5000);
       return;
     }
     const entries = Object.entries(payload.data).filter(([k, v]) => k.indexOf('onerland_') === 0 && typeof v === 'string');
     if (!entries.length) {
-      alert('❌ 备份文件里没有可恢复的数据');
+      toastError('❌ 备份文件里没有可恢复的数据');
       return;
     }
     if (!await confirmModal(`将合并恢复 ${entries.length} 项本机数据（同名键以备份为准，其它本机设置保留）。继续吗？`, { okText: "恢复", danger: false })) return;
     try {
       entries.forEach(([k, v]) => localStorage.setItem(k, v));
     } catch (e) {
-      alert('❌ 写入本机存储失败：' + (e && e.message ? e.message : '未知错误'));
+      toastError('❌ 写入本机存储失败：' + (e && e.message ? e.message : '未知错误'));
       return;
     }
     setLocalBackupHint(`✅ 已恢复 ${entries.length} 项数据，即将刷新…`);
-    alert('✅ 数据已成功恢复');
-    setTimeout(() => location.reload(), 500);
+    showToast('数据已恢复，正在刷新…', 'success', 1500);
+    setTimeout(() => location.reload(), 1600);
   };
-  reader.onerror = () => alert('❌ 读取备份文件失败，请重试');
+  reader.onerror = () => toastError('❌ 读取备份文件失败，请重试');
   reader.readAsText(file);
 }
 
