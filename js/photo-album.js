@@ -88,11 +88,6 @@
     return list;
   }
 
-  async function photosOfShow(showId) {
-    const list = await allPhotos();
-    return list.filter(p => String(p.showId) === String(showId))
-      .sort((a, b) => String(a.takenAt || '').localeCompare(String(b.takenAt || '')));
-  }
 
   async function addPhoto(record) {
     await withStore('readwrite', store => store.put(record));

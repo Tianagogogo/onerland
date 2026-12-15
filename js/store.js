@@ -618,9 +618,6 @@ function togglePlannedShow(id) {
   return list.includes(key);
 }
 
-function clearPlannedShows() {
-  try { localStorage.removeItem(PLANNED_SHOWS_KEY); } catch (e) { /* ignore */ }
-}
 
 // 统一按北京时间（UTC+8）取当天 YYYY-MM-DD 与当天分钟数，避免海外时区偏差
 function getBeijingNow(now = new Date()) {
@@ -2655,17 +2652,6 @@ async function fetchTicketRowsLite() {
   return Array.isArray(rows) ? rows : [];
 }
 
-// 轻量列表不含 platform；按 id 补取时也只拿短字段，绝不把内联 Base64 重新拉回来。
-async function fetchTicketRowsByIds(ids) {
-  if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) throw new Error('exceed_egress_quota');
-  const wanted = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id == null ? '' : id).trim()).filter(id => /^\d+$/.test(id)))].slice(0, 30);
-  if (!wanted.length) return [];
-  const url = `${SUPABASE_URL}/rest/v1/tickets?select=id,title,ticket_time,url,status&id=in.(${wanted.join(',')})&limit=30`;
-  const res = await __onerFetch(url, { headers: SB_HEADERS, cache: 'no-store', idempotent: true });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const rows = await res.json();
-  return Array.isArray(rows) ? rows : [];
-}
 
 // 轻量行的标题、日期、状态保持最新，只从可信快照继承 platform 中的海报与票务详情。
 // 旧版本曾把 ARCHIVE 记录的元数据压成空的 META:{}，若无条件继承会让海报 / 场馆整条丢失，
@@ -2694,12 +2680,6 @@ function mergeTourSnapshotPlatforms(rows, snapshotRows) {
   });
 }
 
-function mergeTourRowsById(rows, richRows) {
-  const richById = new Map((Array.isArray(richRows) ? richRows : [])
-    .filter(row => row && row.id != null)
-    .map(row => [String(row.id), row]));
-  return (Array.isArray(rows) ? rows : []).map(row => richById.get(String(row && row.id)) || row);
-}
 
 // 📦 列表本地缓存：先用「内容版本号」探一下（约 200 字节），版本没变就不再拉 100KB 的整表
 const SHOWS_CACHE_KEY = 'onerland_shows_payload_v1';
@@ -2829,12 +2809,6 @@ async function fetchTicketRowsFromCloud(onFirstPage) {
     try { onFirstPage(rows.slice()); } catch (e) { /* 首屏局部渲染失败不影响返回 */ }
   }
   return rows;
-}
-// 本地默认场次已彻底移除：所有演出数据 100% 来自 Supabase 云端表
-async function loadLocalTourData() {
-  AppState.cloudTickets = [];
-  AppState.cloudArchives = [];
-  AppState.showLoadError = '';
 }
 
 function normalizeShowDateKey(value) {
@@ -3575,14 +3549,6 @@ function isPhantomPlaceholderShow(item) {
   return !hasPoster && !hasSeat;
 }
 
-// 无 id 的幽灵记录（内置占位 / 本地残留）不该出现在任何列表里
-function isPhantomTourRecord(item) {
-  if (!item) return true;
-  const cloudId = String(item.cloudId == null ? '' : item.cloudId).trim();
-  const localId = String(item.id == null ? '' : item.id).trim();
-  if (cloudId || localId) return false;
-  return isPhantomPlaceholderShow(item) || !(item.show_date || item.date || item.showDate);
-}
 
 function purgePhantomPlaceholderShows() {
   let removed = 0;
@@ -4182,20 +4148,7 @@ function saveFanPrefState(patch = {}) {
 window.saveFanPrefState = saveFanPrefState;
 window.getFanPrefState = getFanPrefState;
 
-function addFanCustomTag(tagText) {
-  const clean = (tagText || '').trim();
-  if (!clean) return;
-  const cur = getFanPrefState();
-  const nextTags = [...new Set([...(cur.customTags || []), clean])];
-  saveFanPrefState({ customTags: nextTags });
-}
 
-function removeFanCustomTag(idx) {
-  const cur = getFanPrefState();
-  const nextTags = [...(cur.customTags || [])];
-  nextTags.splice(idx, 1);
-  saveFanPrefState({ customTags: nextTags });
-}
 
 // ================= 访客身份：匿名会话优先，缺失时落本地 device_id =================
 const DEVICE_ID_KEY = 'onerland_device_id_v1';
@@ -4451,42 +4404,6 @@ function validateSubmitterNickname(rawName) {
   return { ok: true, nickname: name };
 }
 
-// 静默匿名会话：等价 supabase.auth.signInAnonymously()（GoTrue 匿名注册），失败自动降级 device_id
-async function ensureGuestIdentity() {
-  if (AppState.guestOwnerId) return AppState.guestOwnerId;
-
-  // 已用邮箱登录 → 直接用该账号身份
-  const session = typeof getStoredSession === 'function' ? getStoredSession() : null;
-  if (session && session.user && (session.user.id || session.user.email)) {
-    AppState.guestOwnerId = `user:${session.user.id || session.user.email}`;
-    return AppState.guestOwnerId;
-  }
-  if (AppState.anonymousOwnerId) {
-    AppState.guestOwnerId = AppState.anonymousOwnerId;
-    return AppState.guestOwnerId;
-  }
-
-  try {
-    const res = await __onerFetch(`${SUPABASE_URL}/auth/v1/signup`, {
-      method: 'POST',
-      idempotent: false,
-      headers: { 'apikey': __onerSbKey(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data: { anonymous: true }, gotrue_meta_security: {} })
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.access_token && data.user && data.user.id) {
-        AppState.anonymousOwnerId = `user:${data.user.id}`;
-        AppState.guestOwnerId = AppState.anonymousOwnerId;
-        AppState.anonymousAccessToken = data.access_token;
-        return AppState.guestOwnerId;
-      }
-    }
-  } catch (e) { /* 匿名登录未开启 → 走本地设备标识 */ }
-
-  AppState.guestOwnerId = `device:${getDeviceId()}`;
-  return AppState.guestOwnerId;
-}
 
 function getGuestOwnerIdSync() {
   return AppState.guestOwnerId || AppState.anonymousOwnerId || `device:${getDeviceId()}`;
@@ -5634,28 +5551,6 @@ function setMySecurityTags(showId, tags) {
   } catch (e) { /* 忽略隐私模式写入失败 */ }
 }
 
-function aggregateSecurityTags(rows, myTags, venueRows) {
-  const counts = {};
-  const venueCounts = {};
-  SECURITY_VOTE_TAGS.forEach(t => { counts[t] = 0; venueCounts[t] = 0; });
-  (Array.isArray(rows) ? rows : []).forEach(r => {
-    const tag = String(r && r.tag || '');
-    if (counts[tag] != null) counts[tag] += 1;
-  });
-  (Array.isArray(venueRows) ? venueRows : []).forEach(r => {
-    const tag = String(r && r.tag || '');
-    if (venueCounts[tag] != null) venueCounts[tag] += 1;
-  });
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  return {
-    counts,
-    venueCounts,
-    venueTotal: Object.values(venueCounts).reduce((a, b) => a + b, 0),
-    total,
-    myTags: Array.isArray(myTags) ? myTags : getMySecurityTags(''),
-    degraded: false
-  };
-}
 
 // ---------- Supabase RPC：数据库层按 出口IP + 硬件指纹 去重 ----------
 async function securityRpc(fnName, params) {
@@ -6106,10 +6001,6 @@ function isShowTicketVerified(showKey) {
   return Boolean(record && record.cloudStatus === 'approved');
 }
 
-function isShowProofPending(showKey) {
-  const status = getVerifiedTicketMap()[showKey]?.cloudStatus;
-  return status === 'pending' || status === 'uploading';
-}
 
 // 提交脱敏票根：只记录「等待审核」状态，不再本地直接解锁
 function markTicketProofSubmitted(showKey, extra = {}) {
@@ -6284,20 +6175,6 @@ async function uploadTicketProofToCloud({ showKey, artist, city, showDate, seatA
   return { proofId: rows?.[0]?.id || null, imagePath: storedImageRef };
 }
 
-// 查询某场次已通过复核的人数（用于展示可信度）
-async function fetchApprovedProofCount(showKey) {
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/ticket_proofs?show_key=eq.${encodeURIComponent(showKey)}&review_status=eq.approved&select=id`,
-      { headers: SB_HEADERS }
-    );
-    if (!res.ok) return 0;
-    const rows = await res.json();
-    return Array.isArray(rows) ? rows.length : 0;
-  } catch (e) {
-    return 0;
-  }
-}
 
 // 把自己本机提交过的核验记录与云端状态对齐
 // 说明：RLS 只允许 anon 读取 approved 记录，因此这里只能"升级"为 approved，
@@ -6374,14 +6251,6 @@ function addVerifiedVenueObjectiveScore(venueName, showKey, objectiveScores) {
   return record;
 }
 
-function deleteVenueExperience(venueName, recordId) {
-  const key = normalizeVenueKey(venueName);
-  if (!key) return;
-  const all = JSON.parse(localStorage.getItem(VENUE_EXP_STORAGE_KEY) || '{}');
-  const list = Array.isArray(all[key]) ? all[key] : [];
-  all[key] = list.filter(x => String(x.id) !== String(recordId));
-  localStorage.setItem(VENUE_EXP_STORAGE_KEY, JSON.stringify(all));
-}
 
 function buildDistArray(countsMap, total, orderedKeys = null) {
   const keys = orderedKeys

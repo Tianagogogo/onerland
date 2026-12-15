@@ -587,13 +587,6 @@ async function signUpWithPassword() {
   }
 }
 
-// 兼容旧入口（避免历史按钮/脚本调用报错）
-async function sendEmailOTP() {
-  showToast('登录方式已升级为「邮箱 + 密码」，请直接输入密码后点「登录」，首次使用请点「注册并登录」。', "info", 3600);
-}
-async function verifyEmailOTP() {
-  return signInWithPassword();
-}
 
 // 读取登录态用的请求头（写操作请走服务端校验，见 functions/rpc）
 function getAuthHeaders() {

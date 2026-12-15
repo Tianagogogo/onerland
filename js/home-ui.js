@@ -158,19 +158,6 @@ function cancelAnniversaryEdit() {
   renderAnniversaryCard();
 }
 
-// 关联对象：单选或多选（ONER / 岳岳 / 木子洋 / 灵超）
-function toggleAnniversaryTarget(member) {
-  const cur = Array.isArray(AppState.anniversary.targets) ? [...AppState.anniversary.targets] : [];
-  const idx = cur.indexOf(member);
-  let next;
-  if (idx >= 0) {
-    if (cur.length <= 1) return; // 至少保留一个对象
-    next = cur.filter(m => m !== member);
-  } else {
-    next = ANNIVERSARY_TARGET_OPTIONS.filter(m => cur.includes(m) || m === member);
-  }
-  saveAnniversaryState({ targets: next });
-}
 
 // 与所选对象的下一场见面倒计时
 // 优先级：① 已标记「计划前往」的未来场次 → ② 最近一场公开待开演场次 → ③ 无
@@ -1167,27 +1154,6 @@ function closeHomeTimelinePanels(exceptCard) {
   });
 }
 
-function toggleHomeTimelinePanel(card, action, html) {
-  const existing = card.querySelector('.tl-quick-panel');
-  const sameAction = existing && existing.dataset.tlPanel === action;
-  closeHomeTimelinePanels(card);
-  const btn = card.querySelector(`[data-tl-action="${action}"]`);
-  if (existing) existing.remove();
-  if (sameAction) {
-    if (btn) { btn.classList.remove('is-active'); btn.setAttribute('aria-expanded', 'false'); }
-    return;
-  }
-  const holder = document.createElement('div');
-  holder.className = 'tl-quick-panel';
-  holder.dataset.tlPanel = action;
-  holder.innerHTML = html;
-  card.appendChild(holder);
-  if (btn) { btn.classList.add('is-active'); btn.setAttribute('aria-expanded', 'true'); }
-  if (action === 'security' && typeof hydrateSecurityVoteBlocks === 'function') {
-    try { hydrateSecurityVoteBlocks(); } catch (e) { /* ignore */ }
-  }
-  if (action === 'map' && typeof bindShowMapMenuDismiss === 'function') bindShowMapMenuDismiss();
-}
 
 // 🎫 计划前往：首页微时间轴卡片右上角，与档案页共用同一份本机标记
 function handleHomeTimelinePlan(idx, btn) {
@@ -1236,9 +1202,6 @@ function handleHomeTimelineSaleReminder(idx) {
   return exportSaleRoundICS(rec.cloudId, round.sale_time);
 }
 
-function handleHomeTimelineDateClick(idx) {
-  return handleHomeTimelineCalendarClick(idx);
-}
 
 function handleHomeTimelineAction(action, idx, btn) {
   const rec = homeTimelineRecords[idx];

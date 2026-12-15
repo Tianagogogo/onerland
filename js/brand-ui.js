@@ -660,11 +660,6 @@ function brandCategoryCount(category) {
     && brandYearMatches(item, brandState.year)).length;
 }
 
-function brandYearCount(year) {
-  return getBrands().filter(item => brandStatusMatches(item, brandState.status)
-    && brandCategoryMatches(item, brandState.category)
-    && brandYearMatches(item, year)).length;
-}
 
 function renderBrandFilters() {
   const box = document.getElementById('brand-filter-bar');

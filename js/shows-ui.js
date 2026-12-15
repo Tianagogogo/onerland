@@ -88,11 +88,6 @@ function tourRescheduleOriginHtml(item) {
   return `<div class="tour-reschedule-origin"><span class="tour-reschedule-origin-pill" title="${safe}">🕒 ${safe}</span></div>`;
 }
 
-// 🔄 已改期 状态微胶囊（已落幕时补 · 已落幕）
-function tourRescheduledChipHtml(item, ended) {
-  if (typeof isShowRescheduled !== 'function' || !isShowRescheduled(item)) return '';
-  return `<span class="show-status-chip show-status-chip--rescheduled">🔄 已改期${ended ? ' · 已落幕' : ''}</span>`;
-}
 
 function tourPosterHistoryButtonHtml(item, title, extraClass) {
   const versions = (Array.isArray(item && item.posterVersions) ? item.posterVersions : [])
@@ -768,13 +763,6 @@ function boothImgsHtml(imgs, variant) {
   return imgsStripHtml(imgs, variant, '官方小卖部');
 }
 
-function encodeShowMapValue(value) {
-  try {
-    return encodeURIComponent(String(value || ''));
-  } catch (_) {
-    return '';
-  }
-}
 
 function decodeShowMapValue(value) {
   try {
@@ -814,66 +802,9 @@ function bindShowMapMenuDismiss() {
   window.addEventListener('scroll', () => closeShowMapMenus(), true);
 }
 
-function toggleShowMapMenu(event, trigger) {
-  event.preventDefault();
-  event.stopPropagation();
-  const menu = trigger?.parentElement?.querySelector('[data-show-map-menu]');
-  if (!menu) return;
-  const willOpen = menu.classList.contains('hidden');
-  closeShowMapMenus(menu);
-  if (willOpen) {
-    bindShowMapMenuDismiss();
-    menu.classList.remove('hidden');
-  }
-  trigger.classList.toggle('is-active', willOpen);
-  trigger.setAttribute('aria-expanded', String(willOpen));
-}
 
-function clearShowMapFallback() {
-  if (showMapFallbackState.timer !== null) {
-    clearTimeout(showMapFallbackState.timer);
-    showMapFallbackState.timer = null;
-  }
-  if (showMapFallbackState.cleanup) {
-    showMapFallbackState.cleanup();
-    showMapFallbackState.cleanup = null;
-  }
-}
 
-function triggerShowMapScheme(url) {
-  const a = document.createElement('a');
-  a.href = url;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  window.setTimeout(() => a.remove(), 1500);
-}
 
-// 📍 地图跳转：统一使用 https 官方通用链接（禁止私有 URL Scheme），
-// 手机浏览器 / 微信「在默认浏览器打开」后由 Universal Link 自动拉起对应 App
-function launchShowMapApp(provider, trigger) {
-  const menu = trigger?.closest('[data-show-map-menu]');
-  const keyword = decodeShowMapValue(menu?.dataset.mapVenue || '') ||
-    decodeShowMapValue(menu?.dataset.mapCity || '');
-  const city = decodeShowMapValue(menu?.dataset.mapCity || '');
-  closeShowMapMenus();
-  if (!keyword) return;
-
-  const enc = encodeURIComponent;
-  const url = provider === 'baidu'
-    ? `https://api.map.baidu.com/direction?destination=${enc(keyword)}&mode=transit&region=${enc(city)}&output=html&src=onerland`
-    : provider === 'web'
-      ? `https://uri.amap.com/search?keyword=${enc(keyword)}${city ? `&city=${enc(city)}` : ''}`
-      : `https://uri.amap.com/navigation?to=,,${enc(keyword)}&mode=bus&src=onerland&callnative=1`;
-
-  const a = document.createElement('a');
-  a.href = url;
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  document.body.appendChild(a);
-  a.click();
-  window.setTimeout(() => a.remove(), 0);
-}
 
 // 🎫 计划前往：未来未开演场次的本机标记，不计入「已点亮线下 X 面」
 function planShowKeyOf(cloudId, venue, title, date) {
@@ -1098,54 +1029,6 @@ function buildShowICS(item, state, label, start, end) {
   return lines.join('\r\n') + '\r\n';
 }
 
-function buildSaleRoundICS(item, round) {
-  const start = new Date(round.ts);
-  const end = new Date(start.getTime() + 15 * 60000);
-  const roundName = round.displayName || round.round_name || '开票';
-  const platform = round.platform || '大麦';
-  const summary = `🎫 ONERLAND开票提醒：${item.city || ''} - ${roundName}`;
-  const description = [
-    `轮次：${roundName}`,
-    `开票时间：${formatSaleRoundTimeParts(round.sale_time).full}（北京时间）`,
-    `购票平台：${platform}`,
-    `地点：${item.venue || item.city || ''}`,
-    '',
-    '已设置开票前 15 分钟、开票前 3 分钟两次系统提醒。',
-    '记得提前登录、核对实名信息并准备支付方式。'
-  ].join('\n');
-  const uidBase = String(`${item.cloudId || item.city || 'onerland'}-${roundName}-${round.sale_time || ''}`)
-    .replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'onerland-sale-round';
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//ONERLAND//Sale Round//CN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    'BEGIN:VEVENT',
-    `UID:${uidBase}@onerland.pages.dev`,
-    `DTSTAMP:${calIcsStamp(new Date())}`,
-    `DTSTART:${calIcsStamp(start)}`,
-    `DTEND:${calIcsStamp(end)}`,
-    `SUMMARY:${calIcsEsc(summary)}`,
-    `LOCATION:${calIcsEsc(item.venue || item.city || '')}`,
-    `DESCRIPTION:${calIcsEsc(description)}`,
-    'STATUS:CONFIRMED',
-    'SEQUENCE:0',
-    'BEGIN:VALARM',
-    'TRIGGER:-PT15M',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${calIcsEsc(`${roundName}还有 15 分钟开票，准备刷新`)}`,
-    'END:VALARM',
-    'BEGIN:VALARM',
-    'TRIGGER:-PT3M',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${calIcsEsc(`${roundName}还有 3 分钟开票，马上开抢`)}`,
-    'END:VALARM',
-    'END:VEVENT',
-    'END:VCALENDAR'
-  ];
-  return lines.join('\r\n') + '\r\n';
-}
 
 function exportSaleRoundICS(cloudId, saleTime) {
   try {

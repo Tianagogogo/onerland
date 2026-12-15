@@ -1080,9 +1080,6 @@ function chantToolbarHtml() {
   </div>`;
 }
 
-function chantSelectedCount(scope) {
-  return scope === 'admin' ? chantState.adminSelected.size : chantState.selected.size;
-}
 
 function chantBatchBarHtml(scope, count) {
   const isAdminScope = scope === 'admin';
@@ -1610,9 +1607,6 @@ function parseTimestampToSeconds(raw) {
 }
 window.parseTimestampToSeconds = parseTimestampToSeconds;
 
-function chantParseStartSeconds(raw) {
-  return parseTimestampToSeconds(raw) ?? 0;
-}
 
 function chantBilibiliInfo(raw) {
   let source = String(raw || '').trim();
@@ -2950,12 +2944,6 @@ async function chantParsePdfPages(file) {
   return pages;
 }
 
-async function chantParsePdf(file) {
-  const pages = await chantParsePdfPages(file);
-  if (!pages.length) return '';
-  if (pages.length === 1) return `${pages[0].title}\n${pages[0].content}`;
-  return pages.map(p => `${p.title}\n${p.content}`).join('\n\n');
-}
 
 function chantMemberNameCount(text) {
   return CHANT_MEMBER_ALIASES.filter(item => new RegExp(item.alias, 'i').test(text)).length;
@@ -3449,22 +3437,7 @@ function closeChantEditor() {
   renderChantPage();
 }
 
-function chantAdminApiHeaders(jsonBody) {
-  let headers = {};
-  try {
-    if (typeof getAdminRequestHeaders === 'function') headers = { ...getAdminRequestHeaders() };
-  } catch (e) { headers = {}; }
-  if (!jsonBody) delete headers['Content-Type'];
-  return headers;
-}
 
-function chantSetAudioToolStatus(text, tone) {
-  const el = document.getElementById('chant-audio-tool-status');
-  if (!el) return;
-  el.textContent = String(text || '');
-  el.classList.toggle('is-error', tone === 'error');
-  el.classList.toggle('is-ok', tone === 'ok');
-}
 
 async function submitChantEditor() {
   if (!chantIsAdmin()) {

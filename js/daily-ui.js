@@ -394,15 +394,6 @@ function dailyReadWatch() {
   try { return JSON.parse(localStorage.getItem(ONER_DAILY_WATCH_KEY) || '{}') || {}; } catch (e) { return {}; }
 }
 
-function dailyMarkWatched(id) {
-  const store = dailyReadWatch();
-  store[String(id)] = Date.now();
-  try { localStorage.setItem(ONER_DAILY_WATCH_KEY, JSON.stringify(store)); } catch (e) { /* ignore */ }
-  const row = dailyState.rows.find(r => String(r.id) === String(id));
-  if (row) {
-    try { localStorage.setItem(ONER_DAILY_LAST_KEY, JSON.stringify({ id: row.id, title: row.title, date: row.episodeDate, at: Date.now() })); } catch (e) { /* ignore */ }
-  }
-}
 
 function dailyToggleWatched(id) {
   const key = String(id);

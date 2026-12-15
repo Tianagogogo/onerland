@@ -177,31 +177,7 @@ const VENUE_METRO_AREAS = [
   { match: ['合肥', '少荃湖'], station: '少荃湖站（4 号线）', areas: ['少荃湖地铁站周边', '新海公园地铁站周边', '职教城商圈'] }
 ];
 
-function getVenueMetroAreas(show) {
-  const venue = String((show && (show.venue || show.city)) || '').trim();
-  const city = String((show && show.city) || venue || '').replace(/[省市]$/g, '');
-  const hit = VENUE_METRO_AREAS.find(item => item.match.some(k => venue.includes(k)));
-  if (hit) {
-    return { station: hit.station, areas: hit.areas.map(a => ({ label: a, keyword: `${city} ${a}` })) };
-  }
-  const kw = venue.replace(/[（(].*?[)）]/g, '').slice(0, 12) || city;
-  return {
-    station: `${kw} 附近地铁站`,
-    areas: [
-      { label: `${kw} 地铁站周边`, keyword: `${city} ${kw} 地铁站 酒店` },
-      { label: `${city} 市中心地铁沿线`, keyword: `${city} 市中心 地铁 酒店` },
-      { label: `${city} 高铁站商圈`, keyword: `${city} 高铁站 酒店` }
-    ]
-  };
-}
 
-function hotelSearchLinks(city, keyword) {
-  const enc = encodeURIComponent;
-  return [
-    { platform: '携程', url: `https://hotels.ctrip.com/hotels/list?cityName=${enc(city)}&keyword=${enc(keyword)}&order=price` },
-    { platform: '美团', url: `https://i.meituan.com/hotel/?cityName=${enc(city)}&keyword=${enc(keyword)}&sort=price_asc` }
-  ];
-}
 
 // ===== 🍜 演出地美食 & 同款打卡（成员分流检索 + 访客投稿 + 静默审核） =====
 const CHECKIN_MEMBERS = ['ONER全员', '岳岳', '木子洋', '灵超'];

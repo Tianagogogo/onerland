@@ -321,9 +321,6 @@ function almanacCopyText(data) {
     ...(data.pengzu ? [`彭祖百忌：${data.pengzu}`] : [])
   ].join('\n');
 }
-function almanacTabButton(tab, label) {
-  return `<button type="button" class="almanac-tab ${almanacState.tab === tab ? 'is-active' : ''}" onclick="switchAlmanacTab('${tab}')">${label}</button>`;
-}
 function almanacVibrate(pattern) {
   try { if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(pattern); } catch (e) { /* 忽略不支持 */ }
 }

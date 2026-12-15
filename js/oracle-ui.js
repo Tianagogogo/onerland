@@ -83,9 +83,6 @@ function oraclePickLot() {
   oracleState.lot = ORACLE_LOTS[index];
   renderOracleBody();
 }
-function oracleTabButton(mode, label) {
-  return `<button type="button" class="almanac-tab ${oracleState.mode === mode ? 'is-active' : ''}" data-oracle-mode="${mode}" onclick="switchOracleMode('${mode}')">${label}</button>`;
-}
 function renderOracleAnswer() {
   if (!oracleState.answer) {
     return `<div class="almanac-draw-card oracle-draw-card">
