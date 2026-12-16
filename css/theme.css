@@ -22927,3 +22927,14 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
     min-width: 0;
   }
 }
+
+/* 641px 以上日期与天气强制不收缩；窄桌面/平板正文列不足时，让日期省略，
+   天气保持完整且不被挤出卡片。宽屏空间足够时日期不会触发省略。 */
+@media (min-width: 641px) {
+  #home-upcoming-timeline .timeline-meta-head .timeline-meta-date {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+}
