@@ -244,9 +244,34 @@
         "platform": "大麦 / 猫眼 / 坤音商城小程序 / 携程"
       }
     ],
-    "source_url": "https://weibo.com/6524267181/RvADC5n2h",
+    "source_url": "https://weibo.com/6524267181/RvSF8q6Q7",
     "related_urls": [
-      "https://weibo.com/6524267181/RvADC5n2h"
+      "https://weibo.com/6524267181/RvADC5n2h",
+      "https://weibo.com/6524267181/RvSF8q6Q7"
+    ],
+    "_priority": 1
+  },
+  {
+    "artist": "ONER",
+    "city": "西安站",
+    "venue": "待公布",
+    "show_date": "2025-12-12",
+    "rounds": [],
+    "source_url": "https://weibo.com/6524267181/Rw54642yN",
+    "related_urls": [
+      "https://weibo.com/6524267181/Rw54642yN"
+    ],
+    "_priority": 1
+  },
+  {
+    "artist": "ONER",
+    "city": "青岛站",
+    "venue": "青岛市民健身中心体育馆",
+    "show_date": "2021-01-01",
+    "rounds": [],
+    "source_url": "https://weibo.com/6524267181/RvTLQsc0D",
+    "related_urls": [
+      "https://weibo.com/6524267181/RvTLQsc0D"
     ],
     "_priority": 1
   }
