@@ -22911,3 +22911,19 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   box-shadow: 0 4px 12px rgba(221, 5, 20, 0.28);
 }
 #oner-net-banner .oner-net-retry:active { transform: scale(0.97); }
+
+/* 桌面端首页微时间轴：纵向 flex 中 flex-basis:100% 是高度基准，卡片等高时会把快捷栏换到右侧列；
+   仅修正 ≥769px 的桌面布局，≤768px 继续使用既有移动端规则。 */
+@media (min-width: 769px) {
+  #home-upcoming-timeline > .timeline-card {
+    flex-wrap: nowrap;
+  }
+  #home-upcoming-timeline .tl-quick-bar {
+    flex: 0 0 auto;
+    height: auto;
+    max-height: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
