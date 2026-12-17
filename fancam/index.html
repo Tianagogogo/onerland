@@ -1746,9 +1746,423 @@
   }
   .toast.show{ opacity:1 !important; transform:translateX(-50%) translateY(0) !important; }
 
+  /* ===== Focus v9：四屏流程（1 选视频 → 2 点人 → 3 处理中 → 4 成片） ===== */
+  body.flow-mode{
+    overflow-x:hidden !important; overflow-y:auto !important;
+    height:auto !important; min-height:100vh; min-height:100dvh;
+    padding-bottom:0 !important;
+  }
+  body.flow-mode main{
+    display:block !important; width:100% !important;
+    max-width:920px !important; height:auto !important; min-height:100dvh !important;
+    margin:0 auto !important; padding:0 16px !important;
+    overflow:visible !important; position:relative !important;
+  }
+  body.flow-mode main > *:not(#focusFlow):not(#flowLostModal):not(#flowLostModalScrim){ display:none !important; }
+  body.flow-mode #screenBar,
+  body.flow-mode #appNav,
+  body.flow-mode #appNav#appNav,
+  body.flow-mode .action-bar,
+  body.flow-mode #stepConfirm,
+  body.flow-mode #stepConfirmScrim,
+  body.flow-mode #exportSheet,
+  body.flow-mode #exportSheetScrim,
+  body.flow-mode #homePickDockBtn{ display:none !important; }
+  body.flow-mode .toast{
+    top:calc(env(safe-area-inset-top,0px) + 64px) !important;
+    z-index:260 !important; pointer-events:none !important;
+  }
+  #focusFlow{ width:100%; }
+  .flow-screen{
+    display:none; width:100%; min-height:100vh; min-height:100dvh;
+    flex-direction:column;
+    padding:calc(env(safe-area-inset-top,0px) + 12px) 0 max(20px,env(safe-area-inset-bottom,0px));
+  }
+  .flow-screen.is-active{ display:flex; }
+  .flow-screen[data-flow-step="4"]{
+    padding-bottom:calc(92px + env(safe-area-inset-bottom,0px));
+  }
+  .flow-top{
+    flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    gap:12px; min-height:48px; margin:0 0 12px;
+  }
+  .flow-title{
+    margin:0; display:flex; align-items:center; gap:10px;
+    font-size:21px; line-height:1.25; font-weight:750; letter-spacing:-.01em;
+    color:var(--ink); min-width:0;
+  }
+  .flow-title .flow-stepno{
+    flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+    min-width:30px; height:30px; padding:0 8px; border-radius:10px;
+    background:var(--brand-grad); color:#fff; font-size:14px; font-weight:800;
+    box-shadow:0 8px 16px -10px rgba(221,5,20,.65);
+  }
+  .flow-home{
+    flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+    min-height:40px; padding:0 14px; border-radius:999px;
+    border:1px solid rgba(203,213,225,.9); background:rgba(255,255,255,.86);
+    color:var(--body); text-decoration:none; font-size:14px; font-weight:650;
+    white-space:nowrap;
+  }
+  .flow-home:active{ background:#eef2f7; }
+  .flow-body{
+    flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:14px;
+    width:100%; max-width:720px; margin:0 auto;
+  }
+  .flow-big{
+    flex:0 0 auto; width:100%; min-height:56px; padding:0 18px;
+    border-radius:18px; border:1px solid transparent;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    font-size:17px; font-weight:700; line-height:1.25;
+    white-space:nowrap; letter-spacing:.01em; cursor:pointer;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+  }
+  .flow-primary{
+    background:var(--brand-grad) !important; color:#fff !important;
+    border-color:rgba(141,13,14,.25) !important;
+    box-shadow:0 16px 30px -18px rgba(221,5,20,.7),inset 0 1px 0 rgba(255,255,255,.28);
+  }
+  .flow-primary:disabled{ opacity:.42; filter:grayscale(.25); box-shadow:none; }
+  .flow-primary:active:not(:disabled){ transform:translateY(1px); }
+  .flow-secondary{
+    background:rgba(255,255,255,.9) !important; color:var(--body) !important;
+    border-color:rgba(203,213,225,.95) !important;
+    box-shadow:0 12px 26px -22px rgba(15,23,42,.4);
+  }
+  .flow-secondary:active{ background:#eef2f7 !important; }
+  .flow-chev{ display:inline-block; margin-left:4px; transition:transform .18s ease; }
+  .flow-secondary[aria-expanded="true"] .flow-chev{ transform:rotate(180deg); }
+
+  /* 第 1 屏：大虚线框 + 下一步 */
+  .flow-drop-host{
+    flex:1 1 auto; display:flex; flex-direction:column; justify-content:center;
+    gap:12px; min-height:0; padding:4px 0 2px; width:100%;
+  }
+  #focusFlow #dropWrap{ display:block !important; width:100% !important; margin:0 !important; padding:0 !important; }
+  #focusFlow #dropWrap label.drop{
+    width:100% !important; min-height:min(47dvh,420px) !important;
+    margin:0 !important; padding:24px !important;
+    display:flex !important; flex-direction:column !important;
+    align-items:center !important; justify-content:center !important; gap:10px !important;
+    border:2.5px dashed #c3ccd8 !important; border-radius:26px !important;
+    background:rgba(255,255,255,.58) !important;
+    color:var(--ink) !important; cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 18px 36px -30px rgba(15,23,42,.32);
+  }
+  #focusFlow #dropWrap label.drop:active{ background:rgba(221,5,20,.045) !important; border-color:rgba(221,5,20,.5) !important; }
+  #focusFlow #dropWrap label.drop .plus{
+    font-size:58px !important; line-height:.85 !important; font-weight:300 !important;
+    color:var(--brand) !important; margin:0 !important;
+  }
+  #focusFlow #dropWrap label.drop .big{
+    font-size:20px !important; font-weight:750 !important; color:var(--ink) !important;
+  }
+  #focusFlow #dropWrap label.drop .small{ display:none !important; }
+  #focusFlow #dropWrap .file-input-native{
+    position:absolute !important; width:1px !important; height:1px !important;
+    opacity:0 !important; overflow:hidden !important; pointer-events:none !important;
+    clip:rect(0 0 0 0) !important; border:0 !important; padding:0 !important;
+  }
+  #focusFlow #fileMeta{
+    display:none; margin:0 !important; padding:10px 12px;
+    border:1px solid var(--line); border-radius:14px;
+    background:rgba(255,255,255,.9); color:var(--muted);
+    font-size:13px; line-height:1.5; text-align:left; word-break:break-all;
+  }
+  #focusFlow #fileMeta[style*="block"]{ display:block !important; }
+  .flow-file-error{
+    display:none; padding:11px 14px; border-radius:14px;
+    background:rgba(221,5,20,.07); border:1px solid rgba(221,5,20,.22);
+    color:#8d0d0e; font-size:14px; line-height:1.5; font-weight:600;
+  }
+  .flow-file-error.show{ display:block; }
+  #flowStep1 .flow-body > #flowNextBtn{ margin-top:auto; }
+
+  /* 第 2 屏：点人（画面铺满居中，点谁选谁） */
+  #flowStep2 .flow-body{ max-width:820px; }
+  .flow-pick-hint{
+    flex:0 0 auto; text-align:center; color:var(--muted);
+    font-size:13.5px; line-height:1.4; min-height:20px;
+  }
+  .flow-stage-wrap{
+    flex:1 1 auto; min-height:0; width:100%;
+    display:flex; align-items:center; justify-content:center;
+    padding:2px 0;
+  }
+  #focusFlow #stageDock{
+    position:relative !important; inset:auto !important; z-index:auto !important;
+    width:100% !important; max-width:none !important; height:auto !important;
+    margin:0 !important; padding:0 !important; border:none !important;
+    background:transparent !important; box-shadow:none !important;
+    display:flex !important; align-items:center !important; justify-content:center !important;
+    overflow:visible !important;
+  }
+  #focusFlow #stageDock > *:not(.stage){ display:none !important; }
+  #focusFlow #stage{
+    position:relative !important; flex:0 0 auto !important;
+    width:120px; height:213px; max-width:100% !important;
+    margin:0 auto !important; overflow:hidden !important;
+    border-radius:18px !important; background:#0b1016 !important; line-height:0;
+    box-shadow:0 20px 44px -26px rgba(15,23,42,.55);
+  }
+  #focusFlow #stage video{
+    position:absolute !important; inset:0 !important;
+    width:100% !important; height:100% !important;
+    max-width:none !important; max-height:none !important;
+    object-fit:contain !important; display:block !important; background:#000;
+  }
+  #focusFlow #stage canvas.overlay{
+    position:absolute !important; inset:0 !important;
+    width:100% !important; height:100% !important;
+    touch-action:none; cursor:crosshair;
+  }
+  #flowStartBtn{ margin-top:2px; }
+
+  /* 第 3 屏：处理中（转圈 + 进度 + 取消，中间不打扰） */
+  #flowStep3 .flow-body{
+    align-items:center; justify-content:flex-start; max-width:560px;
+    padding-top:8px;
+  }
+  .flow-spinner{
+    width:78px; height:78px; margin:clamp(18px,7dvh,64px) auto 6px;
+    border-radius:50%; border:8px solid #d8dee6;
+    border-top-color:var(--brand); border-right-color:rgba(221,5,20,.42);
+    animation:flowSpin .9s linear infinite;
+  }
+  @keyframes flowSpin{ to{ transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce){ .flow-spinner{ animation-duration:2s; } }
+  .flow-proc-title{ margin:4px 0 0; font-size:22px; font-weight:750; color:var(--ink); text-align:center; }
+  .flow-proc-sub{ margin:0 0 6px; color:var(--muted); font-size:14px; text-align:center; }
+  #flowProgressHost{ width:100%; }
+  #flowProgressHost #sec-progress{
+    display:block !important; margin:0 !important; padding:16px 16px 14px !important;
+    border:1px solid var(--line) !important; border-radius:20px !important;
+    background:var(--card) !important; box-shadow:var(--card-shadow) !important;
+    width:100% !important; max-width:none !important; overflow:visible !important;
+  }
+  #flowProgressHost #sec-progress.hidden{ display:none !important; }
+  #flowProgressHost #sec-progress .step-head,
+  #flowProgressHost #sec-progress #pausePanel,
+  #flowProgressHost #sec-progress #progNote,
+  #flowProgressHost #sec-progress #progMarks{ display:none !important; }
+  #flowProgressHost #sec-progress .progress-wrap{ display:block !important; margin:0 0 12px !important; }
+  #flowProgressHost #sec-progress .progress{ height:12px !important; border-radius:999px !important; background:#e5eaf0 !important; overflow:hidden; }
+  #flowProgressHost #sec-progress #progBar{ height:100%; border-radius:999px; background:var(--brand-grad); transition:width .18s ease; }
+  #flowProgressHost #sec-progress #progStatus{
+    margin:0 0 14px !important; text-align:center; font-size:15px !important;
+    line-height:1.55 !important; color:var(--body) !important;
+  }
+  #flowProgressHost #sec-progress #progStatus b{ color:var(--brand-d); font-size:18px; }
+  #flowProgressHost #sec-progress .btn-row{ margin:0 !important; display:block !important; }
+  #flowProgressHost #sec-progress #cancelBtn{
+    width:100% !important; min-height:54px !important; border-radius:16px !important;
+    border:1px solid rgba(203,213,225,.95) !important;
+    background:rgba(255,255,255,.92) !important; color:var(--body) !important;
+    font-size:16px !important; font-weight:650 !important; box-shadow:none !important;
+  }
+  #flowCancelBtn{ display:none; }
+
+  /* 第 4 屏：成片预览 + 保存 + 次级入口 */
+  #flowStep4 .flow-body{ max-width:760px; gap:12px; }
+  .flow-preview-host{ width:100%; display:flex; justify-content:center; }
+  #focusFlow #previewDock{
+    position:relative !important; inset:auto !important; z-index:auto !important;
+    width:100% !important; max-width:100% !important; margin:0 auto !important;
+    padding:8px 10px 10px !important; border-radius:20px !important;
+    display:flex !important; flex-direction:column !important; align-items:center !important;
+    overflow:visible !important; background:var(--card) !important;
+    border:1px solid var(--line) !important; box-shadow:var(--card-shadow) !important;
+  }
+  #focusFlow #previewDock.hidden{ display:none !important; }
+  #focusFlow #previewDock .step-head,
+  #focusFlow #previewDock .trio-tabs,
+  #focusFlow #previewDock #compareField,
+  #focusFlow #previewDock #trackBoxField,
+  #focusFlow #previewDock #previewNextBtn,
+  #focusFlow #previewDock #previewExportBtn,
+  #focusFlow #previewDock #soundBtn{ display:none !important; }
+  #focusFlow #previewDock .preview-wrap{
+    width:100% !important; min-height:0 !important; margin:0 !important; padding:0 !important;
+    display:flex !important; align-items:center !important; justify-content:center !important;
+    overflow:hidden !important; border-radius:16px !important; background:#0b1016 !important;
+  }
+  #focusFlow #previewDock canvas#preview{
+    width:auto !important; height:auto !important;
+    max-width:min(100%,360px) !important;
+    max-height:min(46dvh,440px) !important;
+    object-fit:contain !important; display:block !important; background:#0b1016 !important;
+  }
+  #focusFlow #previewDock .scrub-row{
+    width:100% !important; margin:8px 0 0 !important; padding:0 4px !important;
+  }
+  #focusFlow #previewDock .btn-row{
+    margin:8px 0 0 !important; display:flex !important; justify-content:center !important; gap:8px !important;
+  }
+  #focusFlow #previewDock #prevPlayBtn{
+    min-height:42px !important; padding:0 18px !important; border-radius:999px !important;
+    font-size:14px !important;
+  }
+  #focusFlow #previewDock #exportDockProgress{
+    width:100% !important; margin-top:8px !important; padding:8px 10px !important;
+    border:1px solid var(--line) !important; border-radius:12px !important;
+  }
+  #focusFlow #previewDock #exportDockProgress.hidden{ display:none !important; }
+  .flow-lost-reopen{
+    align-self:center; min-height:40px; padding:0 14px; border-radius:999px;
+    border:1px solid rgba(168,90,6,.28); background:rgba(255,247,232,.92);
+    color:#8a4a05; font-size:13.5px; font-weight:650;
+  }
+  .flow-lost-reopen.hidden{ display:none !important; }
+  #flowStep4 #flowSaveBtn{ margin-top:2px; }
+  .flow-secondary-panel{
+    width:100%; padding:12px 12px 14px; border-radius:20px;
+    border:1px solid var(--line); background:var(--card);
+    box-shadow:var(--card-shadow);
+  }
+  .flow-secondary-panel.hidden{ display:none !important; }
+  .flow-secondary-head{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    margin:0 2px 10px; font-size:14px; color:var(--ink);
+  }
+  .flow-secondary-head button{
+    min-height:38px; padding:0 12px; border-radius:999px;
+    border:1px solid var(--line); background:rgba(255,255,255,.9);
+    color:var(--muted); font-size:13px; font-weight:600;
+  }
+  .flow-subtabs{
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;
+    padding:4px; border-radius:14px; background:#e9edf2; margin-bottom:12px;
+  }
+  .flow-subtabs button{
+    min-height:44px; padding:0 6px; border:none; border-radius:11px;
+    background:transparent; color:var(--muted); font-size:14px; font-weight:650;
+    white-space:nowrap;
+  }
+  .flow-subtabs button[aria-selected="true"]{
+    background:#fff; color:var(--brand-d);
+    box-shadow:0 6px 14px -10px rgba(15,23,42,.35);
+  }
+  .flow-subpanel{ display:none; }
+  .flow-subpanel.is-active{ display:block; }
+  .flow-subpanel .step-next-row{ display:none !important; }
+  #flowPanelCompose > #compositionSettings,
+  #flowPanelMosaic > #mosaicSettings,
+  #flowPanelKeyframe > #keyframeField{
+    margin:0 !important; padding:0 !important; display:block !important;
+  }
+  #flowPanelKeyframe .kf-head #kfCollapseBtn{ display:none !important; }
+  #flowPanelKeyframe #keyframeField.kf-collapsed > *:not(.kf-head){ display:block !important; }
+  .flow-subpanel .group-head{ margin-top:0 !important; }
+  .flow-subpanel .field{ margin-left:0 !important; margin-right:0 !important; }
+  #flowExportHost{ width:100%; display:flex; flex-direction:column; gap:8px; }
+  #flowExportHost:empty{ display:none; }
+  #flowExportHost #exportQueue:empty,
+  #flowExportHost #exportResults:empty{ display:none !important; }
+  #flowExportHost #exportStatus{
+    margin:0 !important; padding:10px 12px; border-radius:14px;
+    background:rgba(255,255,255,.82); border:1px solid var(--line);
+    color:var(--body); font-size:13.5px; line-height:1.55; text-align:center;
+  }
+  #flowExportHost #exportStatus:empty{ display:none !important; }
+  #flowExportHost .export-results{ display:flex; flex-direction:column; gap:10px; }
+  #flowExportHost .export-results > *{ max-width:100% !important; width:100% !important; }
+  #flowExportHost .result-video{
+    width:100% !important; max-width:min(100%,300px) !important; height:auto !important;
+    margin:0 auto; border-radius:14px; background:#000;
+  }
+  #flowExportHost a.download{
+    display:flex !important; align-items:center; justify-content:center;
+    min-height:48px; padding:8px 12px; border-radius:14px;
+    background:rgba(221,5,20,.08); color:var(--brand-d);
+    font-size:14px; font-weight:650; text-align:center; text-decoration:none;
+  }
+  #flowExportHost #saveHint{ display:none !important; }
+  #flowExportHost .export-job{ padding:8px 10px; border-radius:12px; border:1px solid var(--line); background:rgba(255,255,255,.85); }
+
+  /* 成片页底部导航：只在第 4 屏出现，固定在安全区上方 */
+  .flow-bottom-nav{
+    position:fixed; left:50%; right:auto;
+    bottom:max(10px,env(safe-area-inset-bottom,0px)); transform:translateX(-50%);
+    width:min(760px,calc(100% - 24px)); z-index:90;
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
+    padding:6px; border-radius:20px;
+    background:rgba(248,249,251,.94);
+    -webkit-backdrop-filter:blur(18px) saturate(1.4); backdrop-filter:blur(18px) saturate(1.4);
+    border:1px solid rgba(203,213,225,.82);
+    box-shadow:0 18px 40px -24px rgba(15,23,42,.55);
+  }
+  .flow-bottom-nav button{
+    min-height:50px; padding:0 4px; border:none; border-radius:14px;
+    background:transparent; color:var(--muted);
+    font-size:13px; font-weight:650; line-height:1.2; white-space:nowrap;
+  }
+  .flow-bottom-nav button[aria-pressed="true"]{
+    color:var(--brand-d); background:rgba(221,5,20,.08);
+  }
+
+  /* 未认准段弹窗：处理完最后弹一次，可一次点完补 */
+  #flowLostModalScrim{
+    position:fixed; inset:0; z-index:200;
+    background:rgba(15,23,42,.46);
+    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+  }
+  #flowLostModalScrim.hidden{ display:none !important; }
+  #flowLostModal{
+    position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+    z-index:201; width:min(520px,calc(100% - 24px));
+    max-height:min(82dvh,660px); overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:16px 14px 16px; border-radius:22px;
+    background:linear-gradient(150deg,rgba(255,255,255,.99),rgba(242,245,249,.98));
+    border:1px solid rgba(203,213,225,.9);
+    box-shadow:0 26px 70px -24px rgba(15,23,42,.6);
+  }
+  #flowLostModal.hidden{ display:none !important; }
+  .flow-lost-head{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    margin-bottom:6px;
+  }
+  .flow-lost-head h2{ margin:0; font-size:18px; font-weight:750; color:var(--ink); }
+  #flowLostCloseBtn{
+    min-width:40px; min-height:40px; border-radius:999px;
+    border:1px solid var(--line); background:#fff; color:var(--muted); font-size:16px;
+  }
+  #flowLostIntro{ margin:0 0 10px; color:var(--muted); font-size:13.5px; }
+  #flowLostModal #lostWrap{ margin:0 !important; }
+  #flowLostModal #lostWrap .lost-actions{
+    display:flex !important; flex-direction:column !important; gap:10px !important;
+    margin:10px 0 12px !important;
+  }
+  #flowLostModal #lostWrap .lost-actions #lostAutoBtn{ display:none !important; }
+  #flowLostModal #lostWrap .lost-actions button{
+    width:100% !important; min-height:50px !important; border-radius:15px !important;
+    padding:8px 12px !important; white-space:normal !important;
+    font-size:14.5px !important; line-height:1.35 !important;
+  }
+  #flowLostModal #lostWrap .lost-actions button small{ display:block; font-size:11.5px; opacity:.78; margin-top:2px; }
+  #flowLostModal #lostWrap #lostBatchBtn{ background:var(--brand-grad) !important; color:#fff !important; border-color:transparent !important; }
+  #flowLostModal #lostWrap #lostSkipBtn{ background:#fff !important; color:var(--body) !important; border:1px solid var(--line) !important; }
+  #flowLostModal #lostWrap #lostList{ display:flex; flex-direction:column; gap:8px; }
+  #flowLostModal #lostWrap .lost-item{
+    display:flex; flex-direction:column; align-items:stretch; gap:6px;
+    padding:10px 12px; border-radius:13px;
+    background:rgba(255,255,255,.86); border:1px solid var(--line);
+    font-size:13px; line-height:1.5;
+  }
+  #flowLostModal #lostWrap .lost-item button{ min-height:42px; border-radius:12px; }
+  @media (min-width:900px){
+    #focusFlow #previewDock canvas#preview{
+      max-width:min(100%,460px) !important; max-height:min(48dvh,480px) !important;
+    }
+    .flow-screen{ padding-top:calc(env(safe-area-inset-top,0px) + 22px); }
+  }
+  @media (max-height:680px){
+    .flow-spinner{ margin-top:12px; width:64px; height:64px; border-width:7px; }
+    #focusFlow #dropWrap label.drop{ min-height:38dvh !important; }
+  }
+
 </style>
 </head>
-<body>
+<body class="flow-mode">
 <main>
 <header id="screenBar" class="hidden">
   <div class="screen-bar-inner">
@@ -1836,7 +2250,7 @@
       <label class="drop" for="fileInput">
         <span class="plus">+</span>
         <span class="big">从相册选视频</span>
-        <span class="small">点这个大框，或点下面红色按钮，都能打开相册 · 舞台横屏、竖屏直拍都可以 · 不上传 · 电脑上也可以把视频拖进来</span>
+        <span class="small">点这个大框从相册选一段视频 · 舞台横屏、竖屏直拍都可以 · 不上传</span>
       </label>
       <input type="file" id="fileInput" class="file-input-native" accept="video/*" aria-label="从相册选视频" />
     </div>
@@ -2383,6 +2797,90 @@
     <button type="button" class="primary" id="exportBtn">保存单人直拍</button>
     <button type="button" class="danger hidden" id="exportCancelBtn">取消保存</button>
   </div>
+</section>
+
+<!-- Focus v9 四屏流程：一步一屏，原有业务节点运行时会搬进这里 -->
+<div id="focusFlow">
+  <section class="flow-screen is-active" id="flowStep1" data-flow-step="1" aria-labelledby="flowTitle1">
+    <header class="flow-top">
+      <h1 class="flow-title" id="flowTitle1"><span class="flow-stepno">1</span>选视频</h1>
+      <a class="flow-home" href="/" aria-label="返回 ONERLAND 主页">主页</a>
+    </header>
+    <div class="flow-body">
+      <div class="flow-drop-host" id="flowDropHost"></div>
+      <p class="flow-file-error" id="flowFileError" role="alert"></p>
+      <button type="button" class="flow-primary flow-big" id="flowNextBtn">下一步</button>
+    </div>
+  </section>
+
+  <section class="flow-screen" id="flowStep2" data-flow-step="2" aria-labelledby="flowTitle2">
+    <header class="flow-top">
+      <h1 class="flow-title" id="flowTitle2"><span class="flow-stepno">2</span>点人</h1>
+      <a class="flow-home" href="/" aria-label="返回 ONERLAND 主页">主页</a>
+    </header>
+    <div class="flow-body">
+      <p class="flow-pick-hint" id="flowPickHint">正在框出画面里的人…</p>
+      <div class="flow-stage-wrap" id="flowStageHost"></div>
+      <button type="button" class="flow-primary flow-big" id="flowStartBtn">开始处理</button>
+    </div>
+  </section>
+
+  <section class="flow-screen" id="flowStep3" data-flow-step="3" aria-labelledby="flowTitle3">
+    <header class="flow-top">
+      <h1 class="flow-title" id="flowTitle3"><span class="flow-stepno">3</span>处理中</h1>
+      <a class="flow-home" href="/" aria-label="返回 ONERLAND 主页">主页</a>
+    </header>
+    <div class="flow-body">
+      <div class="flow-spinner" aria-hidden="true"></div>
+      <h2 class="flow-proc-title">转圈处理中…</h2>
+      <p class="flow-proc-sub">不用你管，处理完自动进成片</p>
+      <div id="flowProgressHost"></div>
+    </div>
+  </section>
+
+  <section class="flow-screen" id="flowStep4" data-flow-step="4" aria-labelledby="flowTitle4">
+    <header class="flow-top">
+      <h1 class="flow-title" id="flowTitle4"><span class="flow-stepno">4</span>成片</h1>
+      <a class="flow-home" href="/" aria-label="返回 ONERLAND 主页">主页</a>
+    </header>
+    <div class="flow-body">
+      <div class="flow-preview-host" id="flowPreviewHost"></div>
+      <button type="button" class="flow-lost-reopen hidden" id="flowLostReopenBtn">还有没认准的段，点这里补</button>
+      <button type="button" class="flow-primary flow-big" id="flowSaveBtn">保存</button>
+      <button type="button" class="flow-secondary flow-big" id="flowSecondaryBtn" aria-expanded="false" aria-controls="flowSecondary">画面 / 糊旁人 / 改一小段<span class="flow-chev">▾</span></button>
+      <div class="flow-secondary-panel hidden" id="flowSecondary">
+        <div class="flow-secondary-head">
+          <b>进阶调整</b>
+          <button type="button" id="flowSecondaryCollapse">收起 ▴</button>
+        </div>
+        <div class="flow-subtabs" role="tablist" aria-label="进阶调整">
+          <button type="button" role="tab" data-flow-tab="compose" aria-selected="true">画面</button>
+          <button type="button" role="tab" data-flow-tab="mosaic" aria-selected="false">糊旁人</button>
+          <button type="button" role="tab" data-flow-tab="keyframe" aria-selected="false">改一小段</button>
+        </div>
+        <div class="flow-subpanel is-active" id="flowPanelCompose" data-flow-panel="compose" role="tabpanel"></div>
+        <div class="flow-subpanel" id="flowPanelMosaic" data-flow-panel="mosaic" role="tabpanel"></div>
+        <div class="flow-subpanel" id="flowPanelKeyframe" data-flow-panel="keyframe" role="tabpanel"></div>
+      </div>
+      <div id="flowExportHost"></div>
+    </div>
+    <nav class="flow-bottom-nav" id="flowBottomNav" aria-label="成片功能">
+      <button type="button" data-flow-nav="result" aria-pressed="true">成片</button>
+      <button type="button" data-flow-nav="compose" aria-pressed="false">画面</button>
+      <button type="button" data-flow-nav="mosaic" aria-pressed="false">糊旁人</button>
+      <button type="button" data-flow-nav="keyframe" aria-pressed="false">改一小段</button>
+    </nav>
+  </section>
+</div>
+
+<div id="flowLostModalScrim" class="hidden"></div>
+<section id="flowLostModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="flowLostTitle">
+  <div class="flow-lost-head">
+    <h2 id="flowLostTitle">有几段没认准</h2>
+    <button type="button" id="flowLostCloseBtn" aria-label="先看成片">✕</button>
+  </div>
+  <p id="flowLostIntro">处理完了。没认准的段可以最后一次点完补好，也可以先看成片。</p>
+  <div id="flowLostHost"></div>
 </section>
 </main>
 <div id="stepConfirmScrim" class="hidden"></div>
@@ -14734,7 +15232,7 @@ function finishProcessing(fallbackReason){
   buildCamera();
   updatePreviewSize(); updateResLabels(); updateExportLabels(); refreshKeyframeUI();
   if(S.beatStrength!=="off" && S.mode!=="original") ensureBeatAnalysis(false);
-  $("sec-progress").classList.add("hidden");
+  if(!(flowMode() && S.batchQueue)) $("sec-progress").classList.add("hidden");
   setResultVisible(true);
   if(S.startedFromPickModal){
     S.startedFromPickModal=false;
@@ -14849,8 +15347,16 @@ function finishProcessing(fallbackReason){
       S.keepers=S.batchSnapshot.keepers;
       S.batchSnapshot=null;
     }
+    if(document.body.classList.contains("flow-mode")){
+      if(typeof focusFlowAfterTrack==="function") focusFlowAfterTrack();
+      return;
+    }
     window.scrollTo({top:0,behavior:"smooth"});
     toast("没认准的段全部处理完了，共 "+S.batchDoneCount+" 段，先播放看看");
+    return;
+  }
+  if(document.body.classList.contains("flow-mode")){
+    if(typeof focusFlowAfterTrack==="function") focusFlowAfterTrack();
     return;
   }
   window.scrollTo({top:0,behavior:"smooth"});
@@ -15292,7 +15798,9 @@ $("exportBtn").addEventListener("click",function(){
     setExportDock(null);
     $("exportStatus").innerHTML="<b>"+(jobs.length>1?jobs.length+" 条都做好了。":"做好了。")+"</b>"+
       (anyAudio?"带原声。":"没有声音，可在剪映里贴回原声。");
-    if(exportSheetOpen && lastLink)
+    if(document.body.classList.contains("flow-mode") && typeof focusFlowExportDone==="function"){
+      focusFlowExportDone(lastLink);
+    } else if(exportSheetOpen && lastLink)
       lastLink.scrollIntoView({behavior:"smooth",block:"center"});
     else if(!exportSheetOpen)
       toast("做好了，点「保存」存到手机");
@@ -15555,9 +16063,445 @@ function syncStageStickyH(){
 if(window.ResizeObserver){ try{ new ResizeObserver(syncStageStickyH).observe($("stageDock")); }catch(e){} }
 window.addEventListener("resize",syncStageStickyH);
 
+
+/* ===== Focus v9 四屏流程控制器 =====
+   一步一屏：1 选视频 → 2 点人 → 3 处理中 → 4 成片。
+   保留原有处理/追踪/导出逻辑，这里只负责屏幕切换、节点搬移、流程守卫。 */
+var FLOW_STEPS={1:$("flowStep1"),2:$("flowStep2"),3:$("flowStep3"),4:$("flowStep4")};
+var flowState={
+  step:1, fileError:false, detectFile:null, detectStarted:false,
+  watchTimer:null, pollTimer:null, secondaryOpen:false, secondaryTab:"compose",
+  exportReady:false, dirty:false, lostAutoShown:false
+};
+function flowMode(){ return document.body.classList.contains("flow-mode"); }
+function flowSetStep(n){
+  n=parseInt(n,10)||1;
+  flowState.step=n;
+  Object.keys(FLOW_STEPS).forEach(function(k){
+    FLOW_STEPS[k].classList.toggle("is-active", String(k)===String(n));
+  });
+  try{ window.scrollTo(0,0); }catch(e){}
+  var m=document.querySelector("main"); if(m) m.scrollTop=0;
+  if(n===1){ flowSyncStep1(); }
+  if(n===2){
+    flowSyncPick();
+    flowLayoutStage();
+    setTimeout(flowLayoutStage,60);
+    setTimeout(flowLayoutStage,260);
+    flowTryAutoDetect();
+  }
+  if(n===3){ flowStartWatch(); }
+  if(n===4){ flowStopWatch(); flowSyncSave(); flowSyncBottomNav(); setTimeout(function(){ flowLayoutStage(); },40); }
+  if(n!==3) flowStopWatch();
+}
+function flowMount(){
+  var drop=$("dropWrap"), dropHost=$("flowDropHost");
+  if(drop && dropHost){
+    if(drop.parentNode!==dropHost) dropHost.appendChild(drop);
+  }
+  var fm=$("fileMeta"), st1body=FLOW_STEPS[1].querySelector(".flow-body");
+  if(fm && st1body){
+    var err=$("flowFileError");
+    if(fm.parentNode!==st1body || fm.nextSibling!==err) st1body.insertBefore(fm,err);
+  }
+  var prog=$("sec-progress"), progHost=$("flowProgressHost");
+  if(prog && progHost && prog.parentNode!==progHost) progHost.appendChild(prog);
+  var stage=$("stageDock"), stageHost=$("flowStageHost");
+  if(stage && stageHost && stage.parentNode!==stageHost) stageHost.appendChild(stage);
+  var pd=$("previewDock"), ph=$("flowPreviewHost");
+  if(pd && ph && pd.parentNode!==ph) ph.appendChild(pd);
+  var comp=$("compositionSettings"), pc=$("flowPanelCompose");
+  if(comp && pc && comp.parentNode!==pc) pc.appendChild(comp);
+  var mos=$("mosaicSettings"), pm=$("flowPanelMosaic");
+  if(mos && pm && mos.parentNode!==pm) pm.appendChild(mos);
+  var kf=$("keyframeField"), pk=$("flowPanelKeyframe");
+  if(kf && pk){
+    kf.classList.remove("kf-collapsed");
+    if(kf.parentNode!==pk) pk.appendChild(kf);
+  }
+  var lost=$("lostWrap"), lh=$("flowLostHost");
+  if(lost && lh && lost.parentNode!==lh) lh.appendChild(lost);
+  var eh=$("flowExportHost");
+  if(eh){
+    ["exportQueue","exportStatus","exportResults","saveHint"].forEach(function(id){
+      var el=$(id); if(el && el.parentNode!==eh) eh.appendChild(el);
+    });
+  }
+  if($("flowLostModalScrim")) $("flowLostModalScrim").classList.add("hidden");
+  if($("flowLostModal")) $("flowLostModal").classList.add("hidden");
+  if($("flowLostReopenBtn")) $("flowLostReopenBtn").classList.add("hidden");
+}
+function flowLayoutStage(){
+  var stage=$("stage"), host=$("flowStageHost");
+  if(!stage || !host) return;
+  if(flowState.step!==2 && !FLOW_STEPS[2].classList.contains("is-active")) return;
+  var vw=vid.videoWidth||S.vw||0, vh=vid.videoHeight||S.vh||0;
+  if(!vw || !vh){ vw=9; vh=16; }
+  var ar=vw/vh;
+  var rect=host.getBoundingClientRect();
+  var hostW=rect.width||host.clientWidth||Math.max(240,Math.min(680,window.innerWidth-32));
+  var maxW=Math.max(200, Math.min(hostW-4, window.innerWidth>=900?680:520));
+  var maxH=Math.max(170, Math.min(window.innerHeight*(window.innerWidth>=900?0.66:0.60), window.innerWidth>=900?700:640));
+  if(window.innerHeight<700) maxH=Math.max(160, window.innerHeight*0.52);
+  var w=Math.min(maxW, maxH*ar), h=w/ar;
+  stage.style.width=Math.round(w)+"px";
+  stage.style.height=Math.round(h)+"px";
+  if(typeof window.__focusSizeOverlay==="function"){ try{ window.__focusSizeOverlay(); }catch(e){} }
+}
+function flowShowFileError(msg){
+  flowState.fileError=true;
+  var el=$("flowFileError");
+  if(el){ el.textContent=msg; el.classList.add("show"); }
+  var btn=$("flowNextBtn"); if(btn) btn.disabled=true;
+}
+function flowSyncStep1(){
+  var btn=$("flowNextBtn"); if(!btn) return;
+  var ok=!flowState.fileError && !!S.file && !!S.vw && !!S.vh &&
+    S.duration>0 && isFinite(S.duration) && vid.readyState>=1;
+  btn.disabled=!ok;
+  if(ok){
+    var err=$("flowFileError"); if(err) err.classList.remove("show");
+  }
+}
+function flowSyncPick(){
+  var hint=$("flowPickHint"); if(!hint) return;
+  var selected=!!(S.selected && S.selected.w>0);
+  if(S.detectBusy){
+    hint.textContent="正在框出画面里的人… 也可以直接点画面上的人";
+  } else if(selected){
+    hint.textContent="已经选好了，点下面「开始处理」";
+  } else if(S.detections && S.detections.length){
+    hint.textContent="画面里框出 "+S.detections.length+" 个人，点谁选谁";
+  } else if(flowState.detectStarted){
+    var ps=$("pickStatus"); var txt=ps?(ps.textContent||"").trim():"";
+    if(txt && /没|失败|自己框|手动/.test(txt)) hint.textContent="可以直接点画面上要跟的人";
+    else hint.textContent="点画面上要跟的人，点谁选谁";
+  } else {
+    hint.textContent="点画面上要跟的人，点谁选谁";
+  }
+}
+function flowTryAutoDetect(){
+  if(!S.file || !S.duration || S.processing || S.detectBusy) return;
+  if(flowState.detectFile===S.file && flowState.detectStarted) return;
+  flowState.detectFile=S.file;
+  flowState.detectStarted=true;
+  setTimeout(function(){
+    if(flowState.step!==2 || S.processing || S.detectBusy) return;
+    if(!S.detections.length){
+      try{ $("detectBtn").click(); }catch(e){}
+    }
+    flowSyncPick();
+  },120);
+}
+function flowStartWatch(){
+  if(flowState.watchTimer) clearInterval(flowState.watchTimer);
+  flowState.watchTimer=setInterval(function(){
+    if(flowState.step!==3) return;
+    if(S.pauseGate){ try{ resolvePauseGate({skip:true}); }catch(e){} }
+    if(!S.processing){
+      if(flowState.step===3){
+        var hasResult=!!(S.cam && S.cam.length) && !$("previewDock").classList.contains("hidden");
+        if(hasResult){ focusFlowAfterTrack(); }
+        else { flowSetStep(2); }
+      }
+    }
+  },260);
+}
+function flowStopWatch(){
+  if(flowState.watchTimer){ clearInterval(flowState.watchTimer); flowState.watchTimer=null; }
+}
+function focusFlowAfterTrack(){
+  if(!flowMode()) return;
+  if(flowState.step===3) flowSetStep(4);
+  flowSyncSave();
+  var n=(typeof pendingLostSegs==="function") ? pendingLostSegs().length : 0;
+  if(n>0){ flowOpenLost(); }
+  else { flowCloseLost(); }
+  setTimeout(function(){ flowLayoutStage(); flowSyncSave(); },60);
+}
+function flowOpenLost(){
+  var lost=$("lostWrap"); if(lost) lost.classList.remove("hidden");
+  var scrim=$("flowLostModalScrim"), modal=$("flowLostModal");
+  if(scrim) scrim.classList.remove("hidden");
+  if(modal) modal.classList.remove("hidden");
+  var reopen=$("flowLostReopenBtn"); if(reopen) reopen.classList.add("hidden");
+}
+function flowCloseLost(){
+  var scrim=$("flowLostModalScrim"), modal=$("flowLostModal");
+  if(scrim) scrim.classList.add("hidden");
+  if(modal) modal.classList.add("hidden");
+  var n=(typeof pendingLostSegs==="function") ? pendingLostSegs().length : 0;
+  var reopen=$("flowLostReopenBtn");
+  if(reopen){
+    reopen.classList.toggle("hidden", !(flowState.step===4 && n>0));
+    if(n>0) reopen.textContent="还有 "+n+" 段没认准，点这里补";
+  }
+}
+function flowLatestDownload(){
+  var wrap=$("exportResults"); if(!wrap) return null;
+  var links=wrap.querySelectorAll("a.download");
+  return links.length ? links[links.length-1] : null;
+}
+function flowSyncSave(){
+  var btn=$("flowSaveBtn"); if(!btn) return;
+  if(S.exporting){
+    btn.disabled=true; btn.textContent="正在保存…"; return;
+  }
+  btn.disabled=false;
+  var dl=flowLatestDownload();
+  if(flowState.exportReady && dl && !flowState.dirty){
+    btn.textContent="保存到手机";
+  } else {
+    btn.textContent="保存";
+  }
+}
+function focusFlowExportDone(link){
+  if(!flowMode()) return;
+  flowState.exportReady=!!link;
+  flowState.dirty=false;
+  flowSyncSave();
+  if(link){
+    setTimeout(function(){
+      try{ link.click(); }catch(e){}
+    },180);
+    toast("成片保存好了，已开始存到手机");
+  }
+}
+function flowSetSecondary(open, tab, scrollIntoPanel){
+  flowState.secondaryOpen=!!open;
+  var panel=$("flowSecondary"), btn=$("flowSecondaryBtn");
+  if(panel) panel.classList.toggle("hidden",!flowState.secondaryOpen);
+  if(btn) btn.setAttribute("aria-expanded",flowState.secondaryOpen?"true":"false");
+  if(tab) flowSelectTab(tab);
+  flowSyncBottomNav();
+  if(flowState.secondaryOpen && scrollIntoPanel && panel){
+    setTimeout(function(){ panel.scrollIntoView({behavior:"smooth",block:"nearest"}); },40);
+  }
+}
+function flowSelectTab(tab){
+  if(["compose","mosaic","keyframe"].indexOf(tab)<0) tab="compose";
+  flowState.secondaryTab=tab;
+  var host=$("flowSecondary"); if(!host) return;
+  Array.prototype.forEach.call(host.querySelectorAll("[data-flow-tab]"),function(b){
+    b.setAttribute("aria-selected", b.getAttribute("data-flow-tab")===tab?"true":"false");
+  });
+  ["compose","mosaic","keyframe"].forEach(function(t){
+    var p=$("flowPanel"+t.charAt(0).toUpperCase()+t.slice(1));
+    if(p) p.classList.toggle("is-active",t===tab);
+  });
+  if(tab==="keyframe"){
+    var kf=$("keyframeField");
+    if(kf){ kf.classList.remove("kf-collapsed"); }
+    if(typeof refreshKeyframeUI==="function"){ try{ refreshKeyframeUI(); }catch(e){} }
+  }
+  flowSyncBottomNav();
+}
+function flowSyncBottomNav(){
+  var nav=$("flowBottomNav"); if(!nav) return;
+  var key=flowState.secondaryOpen ? flowState.secondaryTab : "result";
+  Array.prototype.forEach.call(nav.querySelectorAll("button[data-flow-nav]"),function(b){
+    b.setAttribute("aria-pressed", b.getAttribute("data-flow-nav")===key?"true":"false");
+  });
+}
+function flowBind(){
+  var next=$("flowNextBtn");
+  if(next) next.addEventListener("click",function(){
+    if(flowState.fileError || !S.file || !S.vw || !S.vh || !(S.duration>0)){
+      toast("先选一段能正常播放的视频；解不了就换 MP4");
+      flowSyncStep1();
+      return;
+    }
+    flowState.detectStarted=false; flowState.detectFile=null;
+    flowSetStep(2);
+  });
+  var fi=$("fileInput");
+  if(fi){
+    fi.addEventListener("change",function(){
+      flowState.fileError=false;
+      flowState.detectStarted=false; flowState.detectFile=null;
+      var err=$("flowFileError"); if(err) err.classList.remove("show");
+      if(next) next.disabled=true;
+      setTimeout(function(){ flowSyncStep1(); if(flowState.step===1) flowLayoutStage(); },350);
+      setTimeout(flowSyncStep1,900);
+    });
+  }
+  vid.addEventListener("error",function(){
+    if(flowState.step!==1) return;
+    flowShowFileError("这个视频解不了（常见于 MOV 或特殊编码），换一段 MP4 再试。");
+  });
+  vid.addEventListener("loadedmetadata",function(){
+    if(flowState.step===1){
+      flowState.fileError=false;
+      var err=$("flowFileError"); if(err) err.classList.remove("show");
+    }
+    setTimeout(flowSyncStep1,0);
+    if(flowState.step===2){ flowLayoutStage(); setTimeout(flowLayoutStage,120); }
+  });
+  var start=$("flowStartBtn");
+  if(start) start.addEventListener("click",function(){
+    if(S.processing || S.exporting) return;
+    if(!S.selected || !(S.selected.w>0)){
+      toast("先在画面上点一下要跟的人");
+      flowSyncPick();
+      return;
+    }
+    S.lostMode="finish";
+    S.pauseOnLost=false;
+    if(typeof syncLostModeSeg==="function") syncLostModeSeg();
+    S._exportConfirmed=false;
+    flowState.exportReady=false; flowState.dirty=false;
+    var res=$("exportResults"); if(res) res.innerHTML="";
+    var st=$("exportStatus"); if(st) st.innerHTML="";
+    var q=$("exportQueue"); if(q) q.innerHTML="";
+    flowSetStep(3);
+    setTimeout(function(){
+      try{ $("startBtn").click(); }catch(e){}
+      setTimeout(function(){
+        if(flowState.step===3 && !S.processing){
+          flowSetStep(2);
+        }
+      },80);
+    },20);
+  });
+  var overlay=$("overlay");
+  if(overlay){
+    ["pointerup","click","touchend"].forEach(function(ev){
+      overlay.addEventListener(ev,function(){ setTimeout(function(){ flowSyncPick(); },30); },{passive:true});
+    });
+  }
+  var saveBtn=$("flowSaveBtn");
+  if(saveBtn) saveBtn.addEventListener("click",function(){
+    if(S.exporting){ toast("正在保存，等这一条存完"); return; }
+    if(S.processing){ toast("正在处理中，处理完再保存"); return; }
+    if(!S.cam.length){ toast("还没有成片，先处理一段视频"); return; }
+    var dl=flowLatestDownload();
+    if(flowState.exportReady && dl && !flowState.dirty){
+      try{ dl.click(); }catch(e){}
+      toast("开始保存到手机");
+      return;
+    }
+    S._exportConfirmed=true;
+    flowState.exportReady=false;
+    flowSyncSave();
+    try{ $("exportBtn").click(); }catch(e){ toast("保存失败，请再点一次"); }
+    setTimeout(flowSyncSave,60);
+    setTimeout(flowSyncSave,300);
+  });
+  var secBtn=$("flowSecondaryBtn");
+  if(secBtn) secBtn.addEventListener("click",function(){
+    flowSetSecondary(!flowState.secondaryOpen, flowState.secondaryTab||"compose", true);
+  });
+  var collapse=$("flowSecondaryCollapse");
+  if(collapse) collapse.addEventListener("click",function(){ flowSetSecondary(false); });
+  var secondary=$("flowSecondary");
+  if(secondary){
+    Array.prototype.forEach.call(secondary.querySelectorAll("[data-flow-tab]"),function(b){
+      b.addEventListener("click",function(){ flowSelectTab(b.getAttribute("data-flow-tab")); });
+    });
+    function markDirty(e){
+      if(e && e.target && e.target.closest &&
+         e.target.closest("#flowSecondaryCollapse,[data-flow-tab]")) return;
+      if(flowState.step===4){ flowState.dirty=true; flowSyncSave(); }
+    }
+    secondary.addEventListener("change",markDirty);
+    secondary.addEventListener("input",markDirty);
+    secondary.addEventListener("click",function(e){ setTimeout(function(){ markDirty(e); },30); });
+  }
+  var nav=$("flowBottomNav");
+  if(nav) nav.addEventListener("click",function(e){
+    var b=e.target.closest ? e.target.closest("button[data-flow-nav]") : null;
+    if(!b) return;
+    var act=b.getAttribute("data-flow-nav");
+    if(act==="result"){ flowSetSecondary(false); try{ window.scrollTo(0,0); }catch(err){} }
+    else { flowSetSecondary(true, act, true); }
+  });
+  var reopen=$("flowLostReopenBtn");
+  if(reopen) reopen.addEventListener("click",flowOpenLost);
+  var lostClose=$("flowLostCloseBtn");
+  if(lostClose) lostClose.addEventListener("click",flowCloseLost);
+  var skip=$("lostSkipBtn");
+  if(skip) skip.addEventListener("click",function(){
+    setTimeout(function(){
+      var n=(typeof pendingLostSegs==="function") ? pendingLostSegs().length : 0;
+      if(n===0){ flowCloseLost(); flowSyncSave(); }
+      else { flowOpenLost(); }
+    },380);
+  });
+  document.addEventListener("click",function(e){
+    var b=e.target.closest ? e.target.closest("#batchSubmitBtn") : null;
+    if(!b) return;
+    setTimeout(function(){
+      if(S.processing || S.batchQueue){
+        flowCloseLost();
+        flowSetStep(3);
+      }
+    },90);
+  },true);
+  window.addEventListener("resize",function(){ requestAnimationFrame(flowLayoutStage); });
+  window.addEventListener("orientationchange",function(){ setTimeout(flowLayoutStage,180); });
+  if(window.visualViewport) window.visualViewport.addEventListener("resize",function(){ requestAnimationFrame(flowLayoutStage); });
+}
+
+/* flow 模式接管旧面板开关与中间确认弹窗，原逻辑保持不动 */
+if(flowMode()){
+  var _flowOrigApplyPanel=applyPanel;
+  applyPanel=function(name){
+    if(flowMode()){
+      if(!VIEW_NAMES[name]) name="home";
+      S.panel=name; document.body.dataset.panel=name;
+      return;
+    }
+    return _flowOrigApplyPanel(name);
+  };
+  var _flowOrigShowPanel=showPanel;
+  showPanel=function(name,scroll){
+    if(flowMode()){
+      if(name==="compose"||name==="mosaic"||name==="keyframe"){
+        if(flowState.step!==4) flowSetStep(4);
+        flowSetSecondary(true,name,false);
+      } else if(name==="export"){
+        if(flowState.step!==4) flowSetStep(4);
+      } else if(name==="home"){
+        flowSetStep(1);
+      }
+      return;
+    }
+    return _flowOrigShowPanel(name,scroll);
+  };
+  var _flowOrigSetStepOpen=setStepOpen;
+  setStepOpen=function(id,scroll){ if(flowMode()) return; return _flowOrigSetStepOpen(id,scroll); };
+  var _flowOrigConfirmPick=confirmPickBeforeStart;
+  confirmPickBeforeStart=function(){
+    if(flowMode()) return !!S.selected;
+    return _flowOrigConfirmPick();
+  };
+  var _flowOrigMaybePick=maybeOpenPickModal;
+  maybeOpenPickModal=function(){ if(flowMode()) return; return _flowOrigMaybePick(); };
+  var _flowOrigAfterTrack=showAfterTrackModal;
+  showAfterTrackModal=function(){ if(flowMode()) return; return _flowOrigAfterTrack(); };
+  var _flowOrigFinishConfirm=showFinishConfirm;
+  showFinishConfirm=function(){ if(flowMode()) return; return _flowOrigFinishConfirm(); };
+  var _flowOrigOpenExportSheet=openExportSheet;
+  openExportSheet=function(opener){ if(flowMode()) return false; return _flowOrigOpenExportSheet(opener); };
+}
+function focusFlowInit(){
+  if(!flowMode()) return;
+  flowMount();
+  flowBind();
+  flowSetStep(1);
+  if(flowState.pollTimer) clearInterval(flowState.pollTimer);
+  flowState.pollTimer=setInterval(function(){
+    if(flowState.step===1) flowSyncStep1();
+    else if(flowState.step===2) flowSyncPick();
+    else if(flowState.step===4) flowSyncSave();
+  },400);
+  flowSyncBottomNav();
+}
+
 wireStepHeads();
 updatePreviewSize(); updateResLabels(); updateExportLabels();
 updateFrameReadout(); updateTrimLabel();
+focusFlowInit();
 applyPanel("home");
 setTimeout(syncStageStickyH,0);
 refreshMultiPlayUI();
@@ -15596,6 +16540,7 @@ drawOverlay();
   },true);
   /* 舞台区只固定画面；逐格条、取帧、打码框切换全部放进下方滚动区，预览更大且单层滚动 */
   (function moveBoxMode(){
+    if(document.body.classList.contains('flow-mode')) return;
     var ps=document.getElementById('pickScroll');
     if(!ps) return;
     ['.scrub-row','.frame-bar','.box-mode-bar','#sec-progress'].forEach(function(sel){
@@ -15607,6 +16552,7 @@ drawOverlay();
   })();
 
   function layoutStage(){
+    if(document.body.classList.contains('flow-mode')) return;
     var stage=document.getElementById('stage');
     var video=document.getElementById('vid');
     var dock=document.getElementById('stageDock');
