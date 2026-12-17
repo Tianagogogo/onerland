@@ -41,3 +41,13 @@
 # 封面快照会随抓取更新，给 10 分钟缓存，够快也不至于看不到新图
 /tree/assets/media-archive.snapshot.json
   Cache-Control: public, max-age=600
+
+# 单人直拍追踪（/fancam/）：单页短缓存，方便发版即生效；模型分块带 ?v= 版本号、内容不原地变 → 长缓存
+/fancam/
+  Cache-Control: public, max-age=300
+
+/fancam/index.html
+  Cache-Control: public, max-age=300
+
+/fancam/assets/chunks/*
+  Cache-Control: public, max-age=31536000, immutable
