@@ -876,23 +876,296 @@
     .action-inner button.primary{ min-height:56px; }
     .toast{ bottom:calc(186px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
     main{ padding-bottom:calc(246px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+  }/* ===== 2026-12-17 全屏分页 App 式界面 =====
+     主界面只放入口；点入口进全屏单页，顶部返回。当前屏占满视口，
+     预览/舞台固定在操作区上方，操作区自己滚动，不叠层、不露下一层。 */
+  :root{ --bar-h:calc(58px + env(safe-area-inset-top,0px)); }
+  #screenBar{ display:none; }
+  body:not([data-panel="home"]) #screenBar{
+    display:block; position:fixed; left:0; right:0; top:0; z-index:70;
+    padding-top:env(safe-area-inset-top,0px);
+    background:rgba(248,249,251,.96);
+    -webkit-backdrop-filter:blur(18px) saturate(1.4); backdrop-filter:blur(18px) saturate(1.4);
+    border-bottom:1px solid rgba(203,213,225,.75);
   }
+  .screen-bar-inner{ max-width:680px; margin:0 auto; min-height:58px; padding:0 12px;
+    display:flex; align-items:center; gap:10px; }
+  #screenBackBtn{ flex:0 0 auto; min-height:44px; padding:8px 14px; font-size:15px; font-weight:650;
+    border-radius:12px; background:#fff; border:1px solid var(--line); color:var(--ink); }
+  #screenTitle{ margin:0; font-size:17px; font-weight:700; letter-spacing:.01em; white-space:nowrap; }
+  #screenBarHint{ margin-left:auto; font-size:12px; color:var(--faint); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+  .home-tip{ margin:0 0 16px; color:var(--muted); font-size:13.5px; line-height:1.6; }
+
+  /* 主界面：只有标题/隐私说明和功能入口卡片，不做固定底栏 */
+  body[data-panel="home"]{ overflow-y:auto; padding-bottom:40px; }
+  body[data-panel="home"] main{ display:block; max-width:680px; margin:0 auto;
+    padding:30px 20px 48px; }
+  @media (max-width:560px){ body[data-panel="home"] main{ padding:22px 14px 44px; } }
+  body[data-panel="home"] #appNav{
+    position:static; left:auto; right:auto; bottom:auto; z-index:auto;
+    display:flex; flex-direction:column; gap:12px; align-items:stretch; justify-content:flex-start;
+    background:none; -webkit-backdrop-filter:none; backdrop-filter:none; border:none; box-shadow:none;
+    padding:0; margin:0;
+  }
+  body[data-panel="home"] #appNav button{
+    flex:none; max-width:none; width:100%; min-height:76px; padding:16px 52px 16px 18px;
+    display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px;
+    background:var(--card); border:1px solid var(--line); border-radius:18px;
+    box-shadow:var(--card-shadow); color:var(--ink); font-size:17px; font-weight:700; text-align:left;
+    position:relative;
+  }
+  body[data-panel="home"] #appNav button small{ font-size:12.5px; font-weight:400; color:var(--muted); }
+  body[data-panel="home"] #appNav button::after{
+    content:"›"; position:absolute; right:18px; top:50%; transform:translateY(-50%);
+    font-size:26px; line-height:1; color:var(--faint); font-weight:400;
+  }
+  body[data-panel="home"] #appNav button:active{ background:rgba(221,5,20,.05); }
+  body[data-panel="home"] #appNav button[aria-pressed="true"]{ color:var(--brand-d); background:rgba(221,5,20,.07); }
+  body[data-panel="home"] #appNav .nav-badge{ top:10px; right:34px; }
+
+  /* 全屏页：主容器固定占满视口，顶栏下方开始内容 */
+  body:not([data-panel="home"]){ overflow:hidden; padding-bottom:0 !important; }
+  body:not([data-panel="home"]) main{
+    position:fixed; inset:0; z-index:10; width:100%; max-width:none; margin:0;
+    padding:calc(var(--bar-h) + 8px) 0 0;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  body:not([data-panel="home"]) main > h1,
+  body:not([data-panel="home"]) main > .lede,
+  body:not([data-panel="home"]) main > .privacy,
+  body:not([data-panel="home"]) main > .home-tip,
+  body:not([data-panel="home"]) main > #appNav{ display:none !important; }
+  body:not([data-panel="home"]) main > section.card{ margin-top:0; }
+
+  /* 「跟人」页：当前一步占满余下高度，其它步只是标题条 */
+  body[data-panel="track"] main{
+    display:flex; flex-direction:column; overflow:hidden;
+    padding:calc(var(--bar-h) + 8px) 12px 0;
+  }
+  body[data-panel="track"] main > section.card{ width:100%; max-width:680px; margin:0 auto 10px; flex:0 0 auto; }
+  body[data-panel="track"] main > section.step-collapsible:not(.step-collapsed){
+    flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch; padding-bottom:calc(128px + env(safe-area-inset-bottom,0px));
+  }
+  body[data-panel="track"] main > #sec-pick:not(.step-collapsed){
+    display:flex; flex-direction:column; overflow:hidden; padding-bottom:0;
+  }
+  body[data-panel="track"] main > #sec-pick > .step-head{ flex:0 0 auto; }
+  /* 舞台固定在操作区上方，不浮在按钮上；下面单独滚动 */
+  body[data-panel="track"] #stageDock{
+    position:relative; top:auto; z-index:auto; flex:0 0 auto;
+    margin:0 0 10px; max-height:none; overflow:visible;
+  }
+  #pickScroll{
+    flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    padding:8px 2px calc(140px + env(safe-area-inset-bottom,0px));
+    scroll-padding-top:10px;
+  }
+  #pickScroll .clip-box{ margin-top:0; }
+  /* 当前步收起时只剩标题条，不露内容 */
+  body[data-panel="track"] section.card.step-collapsible.step-collapsed{ padding-bottom:16px; }
+  body[data-panel="track"] section.card.step-collapsible.step-collapsed > *:not(.step-head){ display:none !important; }
+  /* 没认准的段 / 双人走出画面：跟人页里直接看结果列表 */
+  body[data-panel="track"].track-result main{ display:block; overflow-y:auto;
+    padding:calc(var(--bar-h) + 8px) 12px calc(60px + env(safe-area-inset-bottom,0px));
+  }
+  body[data-panel="track"].track-result main > #sec-file,
+  body[data-panel="track"].track-result main > #sec-mode,
+  body[data-panel="track"].track-result main > #sec-pick{ display:none !important; }
+  body[data-panel="track"].track-result main > #sec-result{ display:block !important; }
+
+  /* 画面 / 糊旁人 / 改一小段 / 保存：预览固定上方，操作区下方自己滚 */
+  body[data-panel="compose"] main,
+  body[data-panel="mosaic"] main,
+  body[data-panel="keyframe"] main,
+  body[data-panel="export"] main{ padding-left:12px; padding-right:12px; padding-bottom:0; }
+  body[data-panel="compose"] #previewDock:not(.hidden),
+  body[data-panel="mosaic"] #previewDock:not(.hidden),
+  body[data-panel="keyframe"] #previewDock:not(.hidden),
+  body[data-panel="export"] #previewDock:not(.hidden){
+    display:flex; flex-direction:column; flex:0 0 auto;
+    position:relative; top:auto; z-index:auto;
+    width:100%; max-width:680px; margin:0 auto 10px; padding:10px 14px 12px;
+    border-radius:18px; border:1px solid var(--line);
+    background:linear-gradient(180deg,#fcfdfe,#eff3f8);
+    box-shadow:0 14px 30px -24px rgba(15,23,42,.4);
+  }
+  body[data-panel="compose"] #previewDock .step-head,
+  body[data-panel="mosaic"] #previewDock .step-head,
+  body[data-panel="keyframe"] #previewDock .step-head,
+  body[data-panel="export"] #previewDock .step-head{ display:none; }
+  body[data-panel="compose"] canvas#preview,
+  body[data-panel="mosaic"] canvas#preview{
+    width:min(80vw,560px,calc(25dvh * var(--preview-ar,.5625))) !important;
+  }
+  body[data-panel="keyframe"] canvas#preview{
+    width:min(78vw,560px,calc(21dvh * var(--preview-ar,.5625))) !important;
+  }
+  body[data-panel="export"] canvas#preview{
+    width:min(74vw,560px,calc(18dvh * var(--preview-ar,.5625))) !important;
+  }
+  body[data-panel="export"] #previewDock #trackBoxField{ display:none !important; }
+  body[data-panel="compose"] #sec-mode,
+  body[data-panel="mosaic"] #sec-mode,
+  body[data-panel="keyframe"] #sec-result{
+    flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    width:100%; max-width:680px; margin:0 auto; align-self:center;
+    padding:16px 16px calc(40px + env(safe-area-inset-bottom,0px)) !important;
+    border-radius:18px 18px 0 0; border-bottom:none;
+  }
+  body[data-panel="compose"] #sec-mode > .step-head,
+  body[data-panel="mosaic"] #sec-mode > .step-head,
+  body[data-panel="keyframe"] #sec-result > .step-head{ display:none; }
+  body[data-panel="keyframe"] #keyframeField{ max-height:none; overflow:visible; padding-right:0; }
+  body[data-panel="keyframe"] #kfCollapseBtn{ display:none; }
+  body[data-panel="keyframe"] #sec-result > *:not(#keyframeField){ display:none !important; }
+
+  /* 保存页：不再从底部盖一层抽屉，而是单独一屏；上预览、下设置，保存按钮固定在本屏底部 */
+  #exportSheet{ display:none !important; }
+  body[data-panel="export"] #exportSheet:not(.hidden){
+    display:flex !important; flex-direction:column;
+    position:relative; left:auto; right:auto; top:auto; bottom:auto;
+    width:100%; max-width:680px; height:auto; max-height:none;
+    flex:1 1 auto; min-height:0; align-self:center; margin:0 auto;
+    transform:none !important; transition:none !important;
+    border-radius:18px 18px 0 0; border-bottom:none;
+    background:linear-gradient(180deg,#fcfdfe,#eff3f8);
+    box-shadow:none;
+  }
+  body[data-panel="export"] #exportSheet .sheet-handle{ display:none; }
+  body[data-panel="export"] #exportSheetCloseBtn{ display:none; }
+  body[data-panel="export"] #exportSheet .sheet-head{ padding:12px 16px 10px; cursor:default; touch-action:auto; }
+  body[data-panel="export"] #exportSheet .sheet-body{ flex:1 1 auto; min-height:0; padding:4px 16px 18px; }
+  body[data-panel="export"] #exportSheet .sheet-foot{
+    border-radius:0; padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
+  }
+  #panelEmpty{ width:100%; max-width:680px; margin:12px auto; align-self:center; }
+
+  /* 底部大按钮只在「跟人」选人这一步出现，不和标签栏叠在一起 */
+  .action-bar{ display:none !important; }
+  body.show-actionbar .action-bar{
+    display:block !important; left:0; right:0; bottom:0; z-index:65;
+    padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));
+    border-radius:18px 18px 0 0;
+    background:rgba(248,249,251,.96);
+    border-top:1px solid rgba(203,213,225,.75);
+    -webkit-backdrop-filter:blur(18px) saturate(1.4); backdrop-filter:blur(18px) saturate(1.4);
+    box-shadow:0 -10px 24px -18px rgba(15,23,42,.35);
+  }
+  body.show-actionbar:has(#sec-progress:not(.hidden)) .action-bar{ display:none !important; }
+  body:not([data-panel="track"]) .action-bar{ display:none !important; }
+  body.picking .action-bar,body.reidentifying .action-bar{ display:block !important; }
+  body:not([data-panel="home"]) .toast{
+    bottom:calc(96px + env(safe-area-inset-bottom,0px));
+  }
+  body[data-panel="home"] .toast{ bottom:calc(28px + env(safe-area-inset-bottom,0px)); }
+
+  /* 顶部安全区：弹窗、悬浮层、标题都留出距离，不被刘海/顶栏压住 */
+  #stepConfirm{
+    top:calc(50% + env(safe-area-inset-top,0px) / 2);
+    max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px) - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  body[data-panel="track"] #sec-pick,
+  body[data-panel="track"] #sec-file,
+  body[data-panel="track"] #sec-mode{ scroll-margin-top:calc(var(--bar-h) + 10px); }
+  @media (max-width:560px){
+    body[data-panel="home"] #appNav button{ min-height:72px; }
+    body[data-panel="compose"] #sec-mode,
+    body[data-panel="mosaic"] #sec-mode,
+    body[data-panel="keyframe"] #sec-result{ padding:14px 14px calc(34px + env(safe-area-inset-bottom,0px)) !important; }
+    body[data-panel="export"] #previewDock:not(.hidden){ padding:8px 12px 10px; }
+  }
+
+  /* ===== 主界面：上方预览 + 底部一排大功能入口（对标剪辑 App） ===== */
+  body[data-panel="home"]{ overflow:hidden; height:100dvh; padding-bottom:0 !important; }
+  body[data-panel="home"] main{
+    position:relative; display:flex; flex-direction:column; height:100dvh;
+    max-width:680px; margin:0 auto; overflow:hidden;
+    padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(92px + env(safe-area-inset-bottom,0px));
+  }
+  body[data-panel="home"] main > .lede,
+  body[data-panel="home"] main > .privacy,
+  body[data-panel="home"] main > .home-tip{ display:none !important; }
+  body[data-panel="home"] main > h1{
+    flex:0 0 auto; font-size:17px; line-height:1.35; margin:0 0 12px; padding-right:84px;
+  }
+  body[data-panel="home"] .home-tips-btn{
+    position:absolute; top:calc(env(safe-area-inset-top,0px) + 8px); right:14px;
+    min-height:40px; padding:6px 14px; border-radius:999px; border:1px solid var(--line);
+    background:#fff; color:var(--muted); font-size:13px; font-weight:600;
+  }
+  body[data-panel="home"] #previewDock:not(.hidden){
+    position:static; top:auto; z-index:auto; flex:1 1 auto; min-height:0; margin:0 0 12px;
+    display:flex; flex-direction:column; padding:12px; border-radius:20px; overflow:hidden;
+  }
+  body[data-panel="home"] #previewDock .step-head,
+  body[data-panel="home"] #previewDock .scrub-row,
+  body[data-panel="home"] #previewDock .btn-row,
+  body[data-panel="home"] #previewDock .field,
+  body[data-panel="home"] #previewDock #exportDockProgress,
+  body[data-panel="home"] #previewDock #safeZoneWarn,
+  body[data-panel="home"] #previewDock #trioTabs{ display:none !important; }
+  body[data-panel="home"] #previewDock .preview-wrap{
+    flex:1 1 auto; min-height:0; margin:0; display:flex; align-items:center; justify-content:center;
+  }
+  body[data-panel="home"] #previewDock .preview-wrap canvas{
+    max-width:100%; max-height:100%; width:auto; height:100%; object-fit:contain;
+  }
+  body[data-panel="home"] #homeEmpty{
+    flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:8px; text-align:center; padding:24px 18px; margin:0 0 12px; color:var(--muted);
+  }
+  body[data-panel="home"] #homeEmpty b{ font-size:17px; color:var(--ink); }
+  body[data-panel="home"] #homeEmpty p{ margin:0; font-size:13.5px; line-height:1.6; }
+  body[data-panel="home"] #appNav{
+    position:fixed; left:0; right:0; bottom:0; z-index:60;
+    display:flex; flex-direction:row; align-items:stretch; justify-content:space-between; gap:6px;
+    padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));
+    background:rgba(248,249,251,.96);
+    -webkit-backdrop-filter:blur(18px) saturate(1.4); backdrop-filter:blur(18px) saturate(1.4);
+    border-top:1px solid rgba(203,213,225,.8);
+    box-shadow:0 -10px 24px -18px rgba(15,23,42,.35);
+    max-width:none; margin:0;
+  }
+  body[data-panel="home"] #appNav button{
+    flex:1 1 0; min-width:0; min-height:68px; padding:8px 2px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    background:transparent; border:none; box-shadow:none; border-radius:14px;
+    color:var(--ink); font-size:13.5px; font-weight:700; text-align:center;
+  }
+  body[data-panel="home"] #appNav button::after{ display:none; }
+  body[data-panel="home"] #appNav button small{ display:none; }
+  body[data-panel="home"] #appNav button[data-panel="tips"]{ display:none !important; }
+  body[data-panel="home"] #appNav button:active{ background:rgba(221,5,20,.07); }
+  body[data-panel="home"] #appNav .nav-badge{ top:4px; right:calc(50% - 26px); }
+  body[data-panel="home"] .toast{ bottom:calc(96px + env(safe-area-inset-bottom,0px)); }
 </style>
 </head>
 <body>
 <main>
+<header id="screenBar" class="hidden">
+  <div class="screen-bar-inner">
+    <button type="button" id="screenBackBtn" aria-label="返回主界面">‹ 返回</button>
+    <h2 id="screenTitle">跟人</h2>
+    <span id="screenBarHint"></span>
+  </div>
+</header>
   <h1>选一个人，<span class="g">镜头只跟着他</span>，做成单人直拍</h1>
   <p class="lede">舞台上好几个人时，点一下你要拍的那个人，镜头就会全程跟着他走，做成只拍他一个人的视频（这就叫单人直拍）。已经是单人视频的，也可以让他一直待在画面正中间。</p>
   <div class="privacy"><span class="dot"></span><div><b>视频只在你的手机里处理，不上传。</b>适合十几秒到一分钟的短视频。
     <details class="more"><summary>用的工具和隐私说明（平时不用看）</summary><p>简单说：认人、认脸、看身形、把人和背景分开，这几样工具都和这个页面放在一起，只在你的手机里运行，不把视频发到任何地方。下面是它们的名字和许可，平时不用看：认人工具 YOLO11n（Ultralytics，AGPL-3.0），约 30 MB，等你点「找出这一画面里的人」或开始跟着他拍时才下载，选视频、加照片时不下载，不耽误打开相册；下载失败会写明哪一块出了问题，并换成你自己框住他的方式，点「再试一次下载」只补没下完的部分。认脸工具 face-api（MIT），约 10 MB，只在你存他的脸时才下载，照片不保存、不上传，只把脸的数据存在这台设备里。看身形的工具 YOLO11n-pose（AGPL-3.0），约 16 MB，开始跟着他拍时在后台下载，不耽误跟拍；没下下来会写明，并退回只看位置和脸来认人。背景变模糊的工具 MediaPipe Selfie Segmentation（Apache-2.0），默认不下载，你打开背景变模糊时才下载（约 0.5 MB），关掉就释放；失败会写明并退回不模糊，照样能看效果、能保存。处理时手机会发热、耗电，建议先把视频剪短再处理。</p></details></div></div>
 
-  <nav id="appNav" role="tablist" aria-label="功能">
-    <button type="button" role="tab" data-panel="track" aria-pressed="true">跟人<small>选人·没认准时点他</small><span class="nav-badge" id="navBadgeTrack"></span></button>
-    <button type="button" role="tab" data-panel="compose" aria-pressed="false">画面<small>人多大·画面形状</small></button>
-    <button type="button" role="tab" data-panel="mosaic" aria-pressed="false">糊旁人<small>背景变模糊</small></button>
-    <button type="button" role="tab" data-panel="keyframe" aria-pressed="false">改一小段<small>哪段不对改哪段</small></button>
-    <button type="button" role="tab" data-panel="export" aria-pressed="false">保存<small>保存成视频</small></button>
-    <button type="button" role="tab" data-panel="tips" aria-pressed="false">小窍门<small>少返工</small></button>
+  <p class="home-tip">点一个功能进入全屏页，每页只做一件事；左上角「返回」随时回主界面。</p>
+  <button type="button" id="homeTipsBtn" class="home-tips-btn">小窍门</button>
+  <nav id="appNav" aria-label="功能入口">
+    <button type="button" data-panel="track" aria-pressed="false">跟人<small>选视频 · 选人 · 开始跟着他拍</small><span class="nav-badge" id="navBadgeTrack"></span></button>
+    <button type="button" data-panel="compose" aria-pressed="false">画面<small>人多大 · 画面形状</small></button>
+    <button type="button" data-panel="mosaic" aria-pressed="false">糊旁人<small>旁人打码 · 背景变模糊</small></button>
+    <button type="button" data-panel="keyframe" aria-pressed="false">改一小段<small>哪段不对改哪段</small></button>
+    <button type="button" data-panel="export" aria-pressed="false">保存<small>保存成视频</small></button>
+    <button type="button" data-panel="tips" aria-pressed="false">小窍门<small>少返工</small></button>
   </nav>
 
   <!-- 看效果（固定在上方，调哪个功能都能看见画面） -->
@@ -933,6 +1206,7 @@
       </div>
     </div>
   </section>
+  <section class="card hidden home-empty" id="homeEmpty"><b>还没有视频</b><p>点下面「跟人」，选一段视频、点一下你要拍的人，镜头就会跟着他走。</p></section>
   <section class="card hidden" id="panelEmpty">处理完视频后，这里会出现对应的功能。先在「跟人」里选人、开始跟着他拍。</section>
 
   <!-- 1 选视频 -->
@@ -1418,14 +1692,6 @@
       <li><b>保存前看一遍</b><p>先播放看看：头顶有没有被切、脸有没有被抖音界面挡住。也可以打开左右分屏，左边原视频、右边做好的，并排看对不对。没问题再保存；保存要等的时间和这一段视频一样长。</p></li>
     </ul>
   </section>
-</main>
-<div id="stepConfirmScrim" class="hidden"></div>
-<section id="stepConfirm" class="hidden" role="dialog" aria-modal="true" aria-labelledby="stepConfirmTitle">
-  <h2 id="stepConfirmTitle">确认一下</h2>
-  <div id="stepConfirmBody"></div>
-  <div id="stepConfirmActions"></div>
-</section>
-<div id="exportSheetScrim" class="hidden"></div>
 <section id="exportSheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="exportSheetTitle">
   <div class="sheet-head" id="exportSheetHead">
     <div class="sheet-handle" aria-hidden="true"></div>
@@ -1498,6 +1764,14 @@
     <button type="button" class="danger hidden" id="exportCancelBtn">取消保存</button>
   </div>
 </section>
+</main>
+<div id="stepConfirmScrim" class="hidden"></div>
+<section id="stepConfirm" class="hidden" role="dialog" aria-modal="true" aria-labelledby="stepConfirmTitle">
+  <h2 id="stepConfirmTitle">确认一下</h2>
+  <div id="stepConfirmBody"></div>
+  <div id="stepConfirmActions"></div>
+</section>
+<div id="exportSheetScrim" class="hidden"></div>
 <div class="action-bar">
   <div class="action-inner">
     <p class="note" id="startHint"></p>
@@ -1516,6 +1790,19 @@
 var $ = function(id){ return document.getElementById(id); };
 var vid = $("vid"), overlay = $("overlay"), octx = overlay.getContext("2d");
 var preview = $("preview"), pctx = preview.getContext("2d");
+/* 全屏分页：把保存页搬进主容器随页面切换；把选人页舞台下方的
+   控件收进单独的滚动层，舞台固定在上、操作区在下方滚动。 */
+(function prepareScreenLayout(){
+  var main=document.querySelector("main"), es=$("exportSheet");
+  if(main && es && es.parentNode!==main) main.appendChild(es);
+  var sp=$("sec-pick"), sd=$("stageDock");
+  if(sp && sd && !$("pickScroll")){
+    var wrap=document.createElement("div"); wrap.id="pickScroll";
+    var n=sd.nextSibling;
+    while(n){ var nx=n.nextSibling; wrap.appendChild(n); n=nx; }
+    sp.appendChild(wrap);
+  }
+})();
 
 var S = {
   file:null, url:null, duration:0, vw:0, vh:0,
@@ -1525,7 +1812,7 @@ var S = {
   stageRun:true, follow:"standard", strength:"gentle", zoom:1.30, fillMode:"zoomfill",
   liveBox:null, liveState:null, detectBusy:false, fileGen:0,
   headroom:"standard", headFillUsed:false, dynamicCompose:true, dynStats:null, boxStats:null,
-  fps:12, res:720, resTouched:false, panel:"track",
+  fps:12, res:720, resTouched:false, panel:"home",
   trimStart:0, trimEnd:0,
   pickTime:0, detections:[], selected:null, selectedT:null, // box + the exact frame time it was drawn on
   model:null, modelLoading:null, engineLoading:null, modelState:"idle",
@@ -1584,24 +1871,49 @@ function setPickDirty(v){
    visibility uses its own class so the logic-owned .hidden state of
    each control (mode-dependent fields etc.) is never disturbed. */
 var PANEL_BLOCKS={
-  track:["sec-file","modeSeg","multiSettings","faceSettings","singleSettings",
-         "originalSettings","trimSettings","sec-pick","duoWrap","lostWrap"],
-  compose:["compositionSettings","safeZoneField"],
-  mosaic:["mosaicSettings"],
-  keyframe:["keyframeField"],
-  export:[],
-  tips:["sec-tips"]
+  get track(){ return ["sec-file","modeSeg","multiSettings","faceSettings","singleSettings",
+         "originalSettings","trimSettings","modeNextRow","sec-pick","duoWrap","lostWrap",
+         "resultSummary","cacheStatus","safeZoneField","keyframeField"]; },
+  get compose(){ return ["compositionSettings","safeZoneField"]; },
+  get mosaic(){ return ["mosaicSettings"]; },
+  get keyframe(){ return ["keyframeField"]; },
+  get export(){ return []; },
+  get tips(){ return ["sec-tips"]; },
+  get home(){ return []; }
 };
-var PANEL_TITLES={track:"没认准他时怎么办",compose:"画面大小和形状",
-  mosaic:"糊旁人和背景变模糊",keyframe:"手动改一小段",export:"保存成视频",tips:"小窍门"};
+var VIEW_NAMES={home:1,track:1,compose:1,mosaic:1,keyframe:1,export:1,tips:1};
+var PANEL_TITLES={home:"",track:"跟人",compose:"画面",mosaic:"糊旁人",
+  keyframe:"改一小段",export:"保存",tips:"小窍门"};
+var PANEL_HINTS={home:"",track:"选视频 · 选人 · 开始跟拍",compose:"人多大 · 画面形状",
+  mosaic:"旁人打码 · 背景虚化",keyframe:"哪段不对改哪段",export:"保存成视频",tips:"少返工"};
+function hideExportSheetUI(){
+  var sheet=$("exportSheet"), scrim=$("exportSheetScrim");
+  if(sheet){ sheet.classList.remove("open"); sheet.classList.add("hidden"); sheet.style.transform=""; }
+  if(scrim){ scrim.classList.remove("open"); scrim.classList.add("hidden"); }
+  if(typeof exportSheetOpen!=="undefined") exportSheetOpen=false;
+  clearTimeout(typeof exportSheetCloseTimer!=="undefined"?exportSheetCloseTimer:0);
+  document.documentElement.classList.remove("sheet-open");
+  document.body.classList.remove("sheet-open");
+}
 function setResultVisible(v){
   if(!v && typeof closeExportSheet==="function") closeExportSheet(false);
   $("sec-result").classList.toggle("hidden",!v);
   $("previewDock").classList.toggle("hidden",!v);
   applyPanel(S.panel);
 }
+function goHome(){
+  hideExportSheetUI();
+  applyPanel("home");
+  var m=document.querySelector("main"); if(m) m.scrollTop=0;
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+function syncActionBar(){
+  var on = S.panel==="track" && typeof stepOpenId!=="undefined" && stepOpenId==="sec-pick";
+  document.body.classList.toggle("show-actionbar", !!on);
+}
 function applyPanel(name){
-  if(!PANEL_BLOCKS[name]) name="track";
+  if(!VIEW_NAMES[name]) name="home";
+  if(name!=="export" && typeof exportSheetOpen!=="undefined" && exportSheetOpen) hideExportSheetUI();
   S.panel=name;
   document.body.dataset.panel=name;
   Array.prototype.forEach.call($("appNav").querySelectorAll("button[data-panel]"),
@@ -1614,20 +1926,39 @@ function applyPanel(name){
       var el=$(id); if(el) el.classList.toggle("panel-off",key!==name);
     });
   });
-  // container cards step aside when the panel has nothing in them
-  $("sec-mode").classList.toggle("panel-off",
-    !(name==="track"||name==="compose"||name==="mosaic"));
-  $("sec-result").classList.toggle("panel-off",name==="mosaic"||name==="tips");
-  $("sec-tips").classList.toggle("hidden",name!=="tips");
-  var title=$("resultPanelTitle");
-  if(title) title.textContent=PANEL_TITLES[name]||"保存";
   var hasResult=!$("previewDock").classList.contains("hidden");
+  var resHidden=$("sec-result").classList.contains("hidden");
+  var lostShown = name==="track" && (!$("duoWrap").classList.contains("hidden") || !$("lostWrap").classList.contains("hidden"));
+  var resWanted = !resHidden && (name==="compose" || name==="keyframe" || lostShown);
+  $("sec-mode").classList.toggle("panel-off", !(name==="track"||name==="compose"||name==="mosaic"));
+  $("sec-result").classList.toggle("panel-off", !resWanted);
+  $("sec-tips").classList.toggle("panel-off", name!=="tips");
+  $("sec-tips").classList.toggle("hidden", name!=="tips");
+  $("sec-file").classList.toggle("panel-off", name!=="track");
+  $("sec-pick").classList.toggle("panel-off", name!=="track");
   $("panelEmpty").classList.toggle("hidden",
     !((name==="keyframe"||name==="export") && !hasResult));
+  document.body.classList.toggle("track-result", name==="track" && lostShown && !resHidden);
+  if($("homeEmpty")) $("homeEmpty").classList.toggle("hidden", !(name==="home" && !hasResult));
+  var title=$("resultPanelTitle");
+  if(title) title.textContent=PANEL_TITLES[name]||"保存";
+  var bar=$("screenBar"), st=$("screenTitle"), sh=$("screenBarHint");
+  if(st) st.textContent=PANEL_TITLES[name]||"";
+  if(sh) sh.textContent=PANEL_HINTS[name]||"";
+  if(bar) bar.classList.toggle("hidden", name==="home");
+  if(name==="keyframe"){
+    var kf=$("keyframeField");
+    if(kf && kf.classList.contains("kf-collapsed")){
+      kf.classList.remove("kf-collapsed");
+      if($("kfCollapseBtn")){ $("kfCollapseBtn").textContent="收起这一页"; $("kfCollapseBtn").setAttribute("aria-expanded","true"); }
+    }
+    if(typeof refreshKeyframeUI==="function") refreshKeyframeUI();
+  }
   refreshNavBadge();
   if(name==="track" && typeof setStepOpen==="function" && stepOpenId) setStepOpen(stepOpenId,false);
-}
-/* ---------- 一步一步走：步骤 1/2/3 折叠 ----------
+  syncActionBar();
+  if(typeof syncStageStickyH==="function") setTimeout(syncStageStickyH,0);
+}/* ---------- 一步一步走：步骤 1/2/3 折叠 ----------
    「跟人」页签里只展开当前一步（选视频 → 想做成什么样 → 选人），
    其他两步收成一个标题条，点标题条也能直接切换。折叠样式只在
    data-panel="track" 下生效，其它页签里的构图/打码设置照常全展开。 */
@@ -1653,9 +1984,13 @@ function setStepOpen(id,scroll){
       head.setAttribute("aria-expanded",sid===id?"true":"false");
     }
   });
-  if(scroll===false) return;
+  if(typeof syncActionBar==="function") syncActionBar();
   var t=$(id);
-  if(t && t.scrollIntoView) t.scrollIntoView({behavior:"smooth",block:"start"});
+  if(t && t.scrollTop) t.scrollTop=0;
+  if(id==="sec-pick" && $("pickScroll")) $("pickScroll").scrollTop=0;
+  if(scroll===false) return;
+  var ps=$("pickScroll");
+  if(id==="sec-pick" && ps) ps.scrollTop=0;
 }
 function wireStepHeads(){
   STEP_IDS.forEach(function(id){
@@ -1674,26 +2009,27 @@ function wireStepHeads(){
   setStepOpen(stepOpenId,false);
 }
 function showPanel(name,scroll){
-  if(name==="export" && scroll!==false &&
-     !$("previewDock").classList.contains("hidden")){
-    openExportSheet(null);
+  if(name==="export"){
+    if(!$("previewDock").classList.contains("hidden")){
+      openExportSheet(null);
+      if(scroll!==false){
+        var me=document.querySelector("main"); if(me) me.scrollTop=0;
+      }
+      return;
+    }
+    applyPanel("export");
+    if(scroll!==false){ var me2=document.querySelector("main"); if(me2) me2.scrollTop=0; }
     return;
   }
+  if(!VIEW_NAMES[name]) name="track";
   applyPanel(name);
   if(scroll!==false){
-    /* Land on the preview dock, not the page top: at the top the
-       header + dock fill a phone screen and the panel she just
-       opened sits entirely below the fold, reading as overlap.
-       Dock-top puts preview and the panel's first controls in
-       one screen; without a result, the track panel top. */
-    var dock=$("previewDock");
-    var target=(dock && !dock.classList.contains("hidden"))
-      ? dock : $("sec-file");
-    if(target && target.scrollIntoView)
-      target.scrollIntoView({behavior:"smooth",block:"start"});
+    var m=document.querySelector("main"); if(m) m.scrollTop=0;
+    if(name==="track"){
+      var ps=$("pickScroll"); if(ps) ps.scrollTop=0;
+    }
   }
-}
-function refreshNavBadge(){
+}function refreshNavBadge(){
   var badge=$("navBadgeTrack"); if(!badge) return;
   var n=(typeof pendingLostSegs==="function") ? pendingLostSegs().length : 0;
   badge.textContent=n?String(n):"";
@@ -1712,6 +2048,11 @@ $("appNav").addEventListener("click",function(e){
   }
   showPanel(btn.getAttribute("data-panel"),true);
 });
+$("screenBackBtn").addEventListener("click",function(){
+  if(document.body.dataset.panel==="export" && exportSheetOpen){ closeExportSheet(true); return; }
+  goHome();
+});
+if($("homeTipsBtn")) $("homeTipsBtn").addEventListener("click",function(){ showPanel("tips",true); });
 $("kfCollapseBtn").addEventListener("click",function(){
   var field=$("keyframeField");
   var collapsed=field.classList.toggle("kf-collapsed");
@@ -1788,7 +2129,7 @@ function updateExportSheetSummary(){
 function openExportSheet(opener){
   var hasResult=!$("previewDock").classList.contains("hidden");
   if(!hasResult && !S.exporting){
-    showPanel("export",true);
+    applyPanel("export");
     toast("处理完视频后才能保存，先选人、开始跟着他拍");
     return false;
   }
@@ -1797,44 +2138,30 @@ function openExportSheet(opener){
   updateExportSheetSummary();
   var sheet=$("exportSheet"), scrim=$("exportSheetScrim");
   clearTimeout(exportSheetCloseTimer);
-  sheet.classList.remove("hidden"); scrim.classList.remove("hidden");
+  sheet.classList.remove("hidden");
+  if(scrim) scrim.classList.add("hidden");
+  sheet.classList.add("open");
   sheet.style.transform="";
-  void sheet.offsetHeight; /* reflow so the slide-up transition runs */
-  sheet.classList.add("open"); scrim.classList.add("open");
   exportSheetOpen=true;
-  document.documentElement.classList.add("sheet-open");
-  document.body.classList.add("sheet-open");
-  Array.prototype.forEach.call($("appNav").querySelectorAll("button[data-panel]"),
-    function(b){
-      b.setAttribute("aria-pressed",
-        b.getAttribute("data-panel")==="export" ? "true" : "false");
-    });
-  var closeBtn=$("exportSheetCloseBtn");
-  if(closeBtn) closeBtn.focus({preventScroll:true});
-  diag("打开保存抽屉");
+  document.documentElement.classList.remove("sheet-open");
+  document.body.classList.remove("sheet-open");
+  applyPanel("export");
+  var sb=$("screenBackBtn");
+  if(sb) sb.focus({preventScroll:true});
+  var m=document.querySelector("main"); if(m) m.scrollTop=0;
+  diag("打开保存页");
   return true;
 }
 function closeExportSheet(restoreFocus){
-  if(!exportSheetOpen) return;
-  var sheet=$("exportSheet"), scrim=$("exportSheetScrim");
-  sheet.classList.remove("open"); scrim.classList.remove("open");
-  exportSheetOpen=false;
-  document.documentElement.classList.remove("sheet-open");
-  document.body.classList.remove("sheet-open");
-  applyPanel(S.panel); /* restore the tab highlight underneath */
-  var reduced=window.matchMedia &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  clearTimeout(exportSheetCloseTimer);
-  exportSheetCloseTimer=setTimeout(function(){
-    sheet.classList.add("hidden"); scrim.classList.add("hidden");
-    sheet.style.transform="";
-  },reduced?0:320);
-  if(restoreFocus!==false && exportSheetOpener &&
-     exportSheetOpener.focus)
-    exportSheetOpener.focus({preventScroll:true});
-  diag("关闭保存抽屉");
-}
-$("exportSheetCloseBtn").addEventListener("click",function(){
+  var wasOpen=exportSheetOpen;
+  hideExportSheetUI();
+  if(restoreFocus===true || (restoreFocus!==false && wasOpen && document.body.dataset.panel==="export")){
+    applyPanel("home");
+    var m=document.querySelector("main"); if(m) m.scrollTop=0;
+  } else if(document.body.dataset.panel==="export"){
+    applyPanel("home");
+  }
+}$("exportSheetCloseBtn").addEventListener("click",function(){
   closeExportSheet(true);
 });
 $("exportSheetScrim").addEventListener("click",function(){
@@ -1854,6 +2181,7 @@ document.addEventListener("keydown",function(e){
   var head=$("exportSheetHead"), sheet=$("exportSheet");
   var dragY=null;
   head.addEventListener("pointerdown",function(e){
+    if(document.body.dataset.panel==="export") return;
     if(e.target.closest && e.target.closest("button")) return;
     dragY=e.clientY;
     sheet.style.transition="none";
@@ -2010,6 +2338,7 @@ function confirmPickBeforeStart(){
       }},
       {label:"回去改选人框",fn:function(){
         showPanel("track",false);
+        if(typeof setStepOpen==="function") setStepOpen("pick",false);
         $("sec-pick").scrollIntoView({behavior:"smooth",block:"start"});
       }},
       {label:"回去改截取",ghost:true,fn:function(){
@@ -2044,6 +2373,7 @@ function backToPickStep(){
   setBoxMode("track",false);
   setPickDirty(true);
   showPanel("track",false);
+  if(typeof setStepOpen==="function") setStepOpen("pick",false);
   $("sec-pick").scrollIntoView({behavior:"smooth",block:"start"});
   toast("回去改框：改好再点开始，会重新确认一次");
 }
@@ -4072,7 +4402,7 @@ function loadFile(file){
     }
     if(S.duration>75) toast("这段有点长，先在画面下方剪到一分钟以内再跟拍");
     showPanel("track",false);
-    if(typeof setStepOpen==="function") setStepOpen("mode",true);
+    if(typeof setStepOpen==="function") setStepOpen("pick",true);
   };
   vid.onerror=function(){
     diag("视频打不开："+(vid.error?(vid.error.code+":"+(vid.error.message||"")):"未知错误")+" · "+fileDesc());
@@ -5018,8 +5348,8 @@ function showAfterTrackModal(){
       {label:"要，去糊旁人", primary:true, sub:"自动把旁边的人糊掉，紧挨着他的也会糊",
        fn:enterMosaicStep},
       {label:"不用糊，直接看效果", fn:function(){
-        var dock=$("previewDock");
-        if(dock) dock.scrollIntoView({behavior:"smooth",block:"start"});
+        showPanel("export",false);
+        var m=document.querySelector("main"); if(m) m.scrollTop=0;
       }}
     ]});
 }
@@ -12237,6 +12567,7 @@ $("addMosaicBtn").addEventListener("click",function(){
     ? "<b>打码框模式：只响应紫框。</b>按住已有紫框拖动就能挪位置；在空处拖框是新建一个要糊的人（最多 2 个）。追踪框变淡只做参照，不会被动。"
     : "<b>打码框模式：只响应紫框。</b>在画面上拖一个紫框框住要打码的人，或点他一下。紧挨他本人也可以框，露出的脸和身体会糊。追踪框不会被动。";
   showPanel("track",false);
+  if(typeof setStepOpen==="function") setStepOpen("pick",false);
   $("sec-pick").scrollIntoView({behavior:"smooth",block:"start"});
 });
 function addManualMosaicBox(box){
@@ -13922,6 +14253,7 @@ function startReidentify(seg,btn){
   // hide the result while re-pointing: brings the bottom confirm bar
   // back and lets the stage show detection boxes; cancel restores it
   setResultVisible(false); showPanel("track",false);
+  if(typeof setStepOpen==="function") setStepOpen("pick",false);
   setPickMethod((S.trackMethod==="manual" || S.modelBlind) ? "manual" : "auto");
   $("sec-pick").classList.remove("disabled");
   // Land where he can be pointed at: an opening loss lands inside
@@ -14353,6 +14685,7 @@ function resetAll(announce){
   S.lostLedgers={}; S.lostLedgerFrozen={}; S.reidentifyOutcome=null;
   S.batchQueue=null; S.batchPicks=null; S.batchSnapshot=null; S.lostBusy=false;
   setResultVisible(false); showPanel("track",false);
+  if(typeof setStepOpen==="function") setStepOpen(S.vw?"pick":"file",false);
   $("sec-progress").classList.add("hidden");
   $("duoWrap").classList.add("hidden");
   $("lostWrap").classList.add("hidden");
@@ -14533,18 +14866,29 @@ function markScrolling(ms){
   },(ms||240)+20);
 }
 window.addEventListener("touchmove",function(){ markScrolling(260); },{passive:true});
-window.addEventListener("scroll",function(){ markScrolling(240); },{passive:true});
+window.addEventListener("scroll",function(){ markScrolling(240); },{passive:true,capture:true});
 window.addEventListener("click",function(e){
   if(Date.now()-lastScrollMoveAt<260 && e.target && e.target.closest &&
-     e.target.closest("#appNav button,.action-bar button,#previewDock button,section.card button")){
+     e.target.closest("#appNav button,.action-bar button,#previewDock button,#exportSheet button,section.card button, #appNav button")){
     e.stopPropagation(); e.preventDefault();
   }
 },true);
 
+/* stage 高度写进 --stage-h，选人页滚动定位时给「先剪掉首尾」留出舞台高度 */
+function syncStageStickyH(){
+  var el=$("stageDock");
+  if(!el) return;
+  var h=el.offsetHeight||0;
+  if(h>0) document.documentElement.style.setProperty("--stage-h", h+"px");
+}
+if(window.ResizeObserver){ try{ new ResizeObserver(syncStageStickyH).observe($("stageDock")); }catch(e){} }
+window.addEventListener("resize",syncStageStickyH);
+
 wireStepHeads();
 updatePreviewSize(); updateResLabels(); updateExportLabels();
 updateFrameReadout(); updateTrimLabel();
-applyPanel("track");
+applyPanel("home");
+setTimeout(syncStageStickyH,0);
 refreshMultiPlayUI();
 drawOverlay();
 })();
