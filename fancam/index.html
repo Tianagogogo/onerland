@@ -852,6 +852,31 @@
   @media (prefers-reduced-motion: reduce){
     #stepConfirm,#stepConfirmScrim{ transition:none; }
   }
+  /* ---- 2026-12-17 手机端体验：一步一步走 / 防误触 / 底部栏间距 ---- */
+  #previewDock{ margin-bottom:22px; }
+  section.card.step-collapsible > .step-head{ cursor:pointer; user-select:none; -webkit-user-select:none;
+    min-height:46px; }
+  section.card.step-collapsible > .step-head::after{ content:"展开 ▾"; margin-left:6px;
+    color:var(--faint); font-size:12px; font-weight:500; white-space:nowrap; flex:0 0 auto; }
+  section.card.step-collapsible:not(.step-collapsed) > .step-head::after{ content:"收起 ▴"; }
+  section.card.step-collapsible > .step-head .hint{ margin-left:auto; }
+  body[data-panel="track"] section.card.step-collapsible.step-collapsed{ padding-bottom:16px; }
+  body[data-panel="track"] section.card.step-collapsible.step-collapsed > *:not(.step-head){ display:none !important; }
+  body:not([data-panel="track"]) #modeNextRow{ display:none !important; }
+  body.is-scrolling #appNav button, body.is-scrolling .action-bar button,
+  body.is-scrolling #previewDock button{ pointer-events:none; }
+  @media (max-width:899px){
+    #previewDock{ margin-bottom:20px; }
+    main:has(#previewDock:not(.hidden)) > section.card{ margin-top:10px;
+      scroll-margin-top:calc(32dvh + 212px); }
+    #appNav{ padding-top:8px; }
+    .action-bar{ bottom:calc(82px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      padding:14px 16px 12px; border-radius:18px 18px 0 0;
+      box-shadow:0 -10px 24px -18px rgba(15,23,42,.35); }
+    .action-inner button.primary{ min-height:56px; }
+    .toast{ bottom:calc(186px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    main{ padding-bottom:calc(246px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+  }
 </style>
 </head>
 <body>
@@ -932,7 +957,7 @@
   </section>
 
   <!-- 2 想做成什么样 -->
-  <section class="card" id="sec-mode">
+  <section class="card step-collapsible step-collapsed" id="sec-mode">
     <div class="step-head"><span class="step-num">2</span><h2>想做成什么样</h2></div>
     <div class="seg four" id="modeSeg" role="group" aria-label="做法">
       <button type="button" data-mode="multi" aria-pressed="true">多个人里只拍他<small>其他人不要</small></button>
@@ -1200,10 +1225,13 @@
     </div>
     </details>
     </div>
+    <div class="btn-row step-next-row" id="modeNextRow">
+      <button type="button" class="primary" id="modeNextBtn">这样就行，下一步去选人</button>
+    </div>
   </section>
 
   <!-- 3 选人 -->
-  <section class="card disabled" id="sec-pick">
+  <section class="card step-collapsible step-collapsed disabled" id="sec-pick">
     <div class="step-head"><span class="step-num">3</span><h2 id="pickTitle">先剪掉首尾，再点选要跟的人</h2><span class="hint">用按钮一格一格挪，找准那一格画面</span></div>
     <div id="stageDock">
     <div class="stage" id="stage">
@@ -1597,6 +1625,53 @@ function applyPanel(name){
   $("panelEmpty").classList.toggle("hidden",
     !((name==="keyframe"||name==="export") && !hasResult));
   refreshNavBadge();
+  if(name==="track" && typeof setStepOpen==="function" && stepOpenId) setStepOpen(stepOpenId,false);
+}
+/* ---------- 一步一步走：步骤 1/2/3 折叠 ----------
+   「跟人」页签里只展开当前一步（选视频 → 想做成什么样 → 选人），
+   其他两步收成一个标题条，点标题条也能直接切换。折叠样式只在
+   data-panel="track" 下生效，其它页签里的构图/打码设置照常全展开。 */
+var STEP_IDS=["sec-file","sec-mode","sec-pick"];
+var stepOpenId="sec-file";
+function stepHeadOf(el){
+  for(var i=0;i<el.children.length;i++)
+    if(el.children[i].classList.contains("step-head")) return el.children[i];
+  return null;
+}
+function setStepOpen(id,scroll){
+  if(id && STEP_IDS.indexOf(id)<0 && STEP_IDS.indexOf("sec-"+id)>=0) id="sec-"+id;
+  if(STEP_IDS.indexOf(id)<0) return;
+  stepOpenId=id;
+  STEP_IDS.forEach(function(sid){
+    var el=$(sid); if(!el) return;
+    el.classList.add("step-collapsible");
+    el.classList.toggle("step-collapsed",sid!==id);
+    var head=stepHeadOf(el);
+    if(head){
+      head.setAttribute("role","button");
+      head.setAttribute("tabindex","0");
+      head.setAttribute("aria-expanded",sid===id?"true":"false");
+    }
+  });
+  if(scroll===false) return;
+  var t=$(id);
+  if(t && t.scrollIntoView) t.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function wireStepHeads(){
+  STEP_IDS.forEach(function(id){
+    var el=$(id); if(!el) return;
+    var head=stepHeadOf(el); if(!head || head._wired) return;
+    head._wired=true;
+    function open(){
+      if(document.body.dataset.panel!=="track"){ showPanel("track",false); setStepOpen(id,true); return; }
+      setStepOpen(id,true);
+    }
+    head.addEventListener("click",open);
+    head.addEventListener("keydown",function(e){
+      if(e.key==="Enter" || e.key===" "){ e.preventDefault(); open(); }
+    });
+  });
+  setStepOpen(stepOpenId,false);
 }
 function showPanel(name,scroll){
   if(name==="export" && scroll!==false &&
@@ -1813,7 +1888,7 @@ document.addEventListener("keydown",function(e){
    要糊旁人进打码界面 / 不用直接跳导出 -> 糊完确认 ->
    构图确认后问虚化 -> 导出前确认画幅和清晰度。
    弹窗只是确认门，底部各页签仍可自由切换，不锁死流程。 */
-var stepConfirmOpen=false, stepConfirmOpener=null, stepConfirmCloseTimer=null;
+var stepConfirmOpenedAt=0, stepConfirmOpen=false, stepConfirmOpener=null, stepConfirmCloseTimer=null;
 function closeStepConfirm(restoreFocus){
   if(!stepConfirmOpen) return;
   var dlg=$("stepConfirm"), scrim=$("stepConfirmScrim");
@@ -1853,11 +1928,15 @@ function showStepConfirm(opts){
   void dlg.offsetHeight;
   dlg.classList.add("open"); scrim.classList.add("open");
   stepConfirmOpen=true;
+  stepConfirmOpenedAt=Date.now();
   var first=wrap.querySelector("button.primary")||wrap.querySelector("button");
   if(first) first.focus({preventScroll:true});
   diag("步骤确认弹窗: "+(opts.title||""));
 }
 $("stepConfirmScrim").addEventListener("click",function(){
+  /* 选人是在 pointerup 里弹窗的，同一次触摸紧跟的 click 会落到刚出现的遮罩上，
+     350ms 内不认遮罩点击，避免弹窗一闪即关 */
+  if(Date.now()-(stepConfirmOpenedAt||0)<350) return;
   closeStepConfirm(true);
 });
 document.addEventListener("keydown",function(e){
@@ -2116,6 +2195,9 @@ $("mosaicNextBtn").addEventListener("click",function(){
 });
 $("composeNextBtn").addEventListener("click",function(){
   confirmComposeStep(this);
+});
+$("modeNextBtn").addEventListener("click",function(){
+  setStepOpen("pick",true);
 });
 
 /* ---------- 两种框单独触发 ----------
@@ -3795,14 +3877,133 @@ function loadFile(file){
   if(S.beatStrength!=="off") setBeatNote("选完视频后会在后台听音乐找重拍，重拍处镜头轻轻推近。");
   setBoxMode("track",false); refreshManualMosaicList();
   diag("选视频 "+file.name+" "+(file.type||"未知类型")+" "+(file.size/1048576).toFixed(1)+"MB");
-  vid.src=S.url; vid.muted=true; S.sound=false; $("soundBtn").textContent="声音：关";
+  S.sound=false; $("soundBtn").textContent="声音：关";
+  /* 2026-12-17 导入后黑屏：
+     1) playsinline / muted / preload 与 onloadedmetadata / onerror
+        等回调全部在给 vid.src 之前挂好，赋值后显式 vid.load()；
+     2) 等 loadeddata / canplay（readyState>=2）再 seek 到选人帧；
+     3) seek 超时写进问题记录（不静默），seek 完 muted+playsinline
+        短暂 play 再 pause，并用 requestVideoFrameCallback 确认帧真的出来；
+     4) 编码解不了、首帧一直不出来 → 明确提示换 MP4，并记录文件类型、
+        尺寸、readyState，不再只留一块黑屏。 */
+  try{ vid.pause(); }catch(e){}
+  vid.playsInline=true;
+  vid.setAttribute("playsinline",""); vid.setAttribute("webkit-playsinline","");
+  vid.muted=true; vid.defaultMuted=true; vid.preload="auto";
+  var loadGen=S.fileGen, metaDoneGen=-1, stageReady=false, primeWatchTimer=null;
+  function fileDesc(){
+    return "类型="+(file.type||"未知")+" 字节="+(file.size||0)+
+      " 尺寸="+(S.vw||vid.videoWidth||0)+"x"+(S.vh||vid.videoHeight||0)+
+      " readyState="+vid.readyState+
+      " error="+(vid.error?(vid.error.code+":"+(vid.error.message||"")):"无");
+  }
+  function notePrimeFail(reason){
+    if(loadGen!==S.fileGen) return;
+    diag("首帧未能显示："+reason+" · "+fileDesc());
+    toast("这台手机解不了这个视频编码，换 MP4 试试");
+  }
+  function stagePrime(){
+    if(loadGen!==S.fileGen || stageReady) return;
+    clearTimeout(primeWatchTimer);
+    var t=clamp(S.pickTime,0,Math.max(0,(S.duration||0)-0.03));
+    var waited=0;
+    (function waitData(){
+      if(loadGen!==S.fileGen || stageReady) return;
+      if(vid.readyState>=2 || waited>=2000){ seekAndShow(); return; }
+      waited+=60;
+      setTimeout(waitData,60);
+    })();
+    function seekAndShow(){
+      if(loadGen!==S.fileGen || stageReady) return;
+      if(vid.readyState<2){
+        notePrimeFail("等数据 2 秒仍不到 readyState>=2");
+        return;
+      }
+      var done=false;
+      var onSeeked=function(){
+        if(done) return; done=true; clearTimeout(timer);
+        vid.removeEventListener("seeked",onSeeked);
+        diag("选人帧 seek 完成 "+fmtPrecise(t)+" 当前="+fmtPrecise(vid.currentTime)+" readyState="+vid.readyState);
+        kickFirstFrame();
+      };
+      var timer=setTimeout(function(){
+        if(done) return; done=true;
+        vid.removeEventListener("seeked",onSeeked);
+        diag("选人帧 seek 超时(3000ms) 目标="+fmtPrecise(t)+" 当前="+fmtPrecise(vid.currentTime)+" · "+fileDesc());
+        kickFirstFrame();
+      },3000);
+      vid.addEventListener("seeked",onSeeked);
+      try{ vid.currentTime=t; }catch(e){
+        if(!done){ done=true; clearTimeout(timer); vid.removeEventListener("seeked",onSeeked);
+          diag("设 currentTime 失败: "+(e&&e.message)); kickFirstFrame(); }
+      }
+    }
+    function kickFirstFrame(){
+      if(loadGen!==S.fileGen || stageReady) return;
+      drawOverlay(); sizeOverlay();
+      try{ vid.muted=true; vid.playsInline=true; }catch(e){}
+      var settled=false, watch=null;
+      function ok(tag){
+        if(settled) return; settled=true; clearTimeout(watch);
+        stageReady=true; clearTimeout(primeWatchTimer);
+        diag("首帧已显示（"+tag+"）readyState="+vid.readyState+" 尺寸="+vid.videoWidth+"x"+vid.videoHeight);
+      }
+      function bad(tag){
+        if(settled) return; settled=true; clearTimeout(watch);
+        try{ vid.pause(); }catch(e){}
+        notePrimeFail(tag);
+      }
+      /* 静音 + playsinline 轻播一下，逼手机内核把暂停画面真正画出来 */
+      try{
+        var pr=vid.play();
+        if(pr && pr.then) pr.then(function(){
+          if(settled) return;
+          if(typeof vid.requestVideoFrameCallback!=="function"){
+            /* 没有帧回调的浏览器：播起来了且已有当前帧数据就算显示成功 */
+            if(settled) return; ok("playing");
+          }
+          try{ vid.pause(); }catch(e){}
+        }).catch(function(e){
+          diag("静音轻播被拒: "+(e&&(e.name||e.message)||e));
+        });
+      }catch(e){}
+      if(typeof vid.requestVideoFrameCallback==="function"){
+        try{
+          vid.requestVideoFrameCallback(function(now,meta){
+            ok("帧回调 mediaTime="+(meta&&meta.mediaTime)+" presentedFrames="+(meta&&meta.presentedFrames));
+          });
+        }catch(e){ diag("requestVideoFrameCallback 失败: "+(e&&e.message)); }
+      }
+      watch=setTimeout(function(){
+        if(settled) return;
+        if(vid.readyState>=2 && vid.videoWidth>0 && !vid.error) ok("等待后已有画面数据");
+        else bad("等待首帧超时 readyState="+vid.readyState+" videoWidth="+vid.videoWidth);
+      },1500);
+    }
+    primeWatchTimer=setTimeout(function(){
+      if(loadGen!==S.fileGen || stageReady || S.processing) return;
+      if(!stageReady) notePrimeFail("6 秒仍没有首帧");
+    },6000);
+  }
+  vid.onloadeddata=function(){
+    if(loadGen!==S.fileGen) return;
+    diag("视频 loadeddata readyState="+vid.readyState+" · "+fileDesc());
+    try{ vid.pause(); }catch(e){}
+    stagePrime();
+  };
+  vid.oncanplay=function(){
+    if(loadGen!==S.fileGen || vid.readyState<2) return;
+    if(!stageReady) stagePrime();
+  };
   scheduleModelPrep();
   S.lostLedgers={}; S.lostLedgerFrozen={}; S.reidentifyOutcome=null;
+  S.startedFromPickModal=false;
   S.correctionMarks=[]; S.pauseGate=null; S._hadDetections=false;
   S.batchQueue=null; S.batchPicks=null; S.batchSnapshot=null; S.lostBusy=false;
   setResultVisible(false); showPanel("track",false);
   $("sec-progress").classList.add("hidden");
   vid.onloadedmetadata=function(){
+    if(loadGen!==S.fileGen || metaDoneGen===loadGen) return;
     if(!isFinite(vid.duration)){
       // Some containers (MediaRecorder WebM, a few phone exports)
       // report duration=Infinity until forced to seek to the end.
@@ -3825,6 +4026,7 @@ function loadFile(file){
       }, 6000);
       return;
     }
+    metaDoneGen=loadGen;
     S.duration=vid.duration||0; S.vw=vid.videoWidth; S.vh=vid.videoHeight;
     /* stage box hugs the clip's aspect (see .stage) */
     if(S.vw&&S.vh) $("stageDock").style.setProperty("--stage-ar",String(S.vw/S.vh));
@@ -3837,7 +4039,7 @@ function loadFile(file){
     updateTrimLabel();
     S.pickTime=Math.min(1, S.duration/2);
     $("pickScrub").value=S.pickTime;
-    seekTo(S.pickTime).then(drawOverlay);
+    stagePrime();
     $("durTime").textContent=fmt(S.duration);
     $("pickTime").textContent=fmt(S.pickTime);
     var mb=(file.size/1048576).toFixed(1);
@@ -3870,9 +4072,18 @@ function loadFile(file){
     }
     if(S.duration>75) toast("这段有点长，先在画面下方剪到一分钟以内再跟拍");
     showPanel("track",false);
-    $("sec-pick").scrollIntoView({behavior:"smooth", block:"start"});
+    if(typeof setStepOpen==="function") setStepOpen("mode",true);
   };
-  vid.onerror=function(){ toast("这个视频打不开，换一段试试（MP4/MOV 最稳）"); };
+  vid.onerror=function(){
+    diag("视频打不开："+(vid.error?(vid.error.code+":"+(vid.error.message||"")):"未知错误")+" · "+fileDesc());
+    toast(vid.error && vid.error.code===4 ? "这台手机解不了这个视频编码，换 MP4 试试" : "这个视频打不开，换一段试试（MP4/MOV 最稳）");
+  };
+  vid.src=S.url;
+  try{ vid.load(); }catch(e){}
+  if(vid.readyState>=1){
+    try{ vid.onloadedmetadata(); }
+    catch(e){ diag("元数据处理出错: "+(e&&e.message||e)); toast("视频读取出错，换一段 MP4 试试"); }
+  }
 }
 function updateTrimLabel(){
   var len=S.trimEnd-S.trimStart;
@@ -4352,6 +4563,7 @@ overlay.addEventListener("pointerup",function(e){
     toast("好，从这里接着追他，这一格也学下来了");
     return;
   }
+  var tapSelect=!(dragMoved && dragBox && dragBox.h>S.vh*0.08);
   if(dragMoved && dragBox && dragBox.h>S.vh*0.08){
     selectBox(clampBox(dragBox), "自己框住他");
   } else {
@@ -4371,6 +4583,7 @@ overlay.addEventListener("pointerup",function(e){
   }
   dragStart=null; dragBox=null; dragMoved=false;
   drawOverlay();
+  if(tapSelect && typeof maybeOpenPickModal==="function") maybeOpenPickModal();
 });
 /* The system can steal the gesture mid-drag (scroll takeover,
    notification shade, edge swipe): pointercancel fires instead
@@ -4760,6 +4973,55 @@ function syncKeepers(){
   refreshActionButtons();
   if(isSegments()) refreshSegmentRows();
   updateStartHint();
+}
+/* ---------- 选人弹窗 / 跟完问糊旁人 (2026-12-17) ----------
+   点选人 → 弹选人窗确认 → 关窗直接跑自动跟拍；
+   跑完 → 弹窗问要不要糊旁人，不和功能区混在一起。 */
+var pickModalOpen=false;
+function shouldAutoPickFlow(){
+  return S.mode==="multi" && !isMultiSubject() && S.pickMethod==="auto" &&
+    !S.processing && !S.exporting && S.reidentifyFrom===null &&
+    !!S.selected && !(S.manualBoxes && S.manualBoxes.length>=2);
+}
+function maybeOpenPickModal(){
+  if(!shouldAutoPickFlow()) return;
+  pickModalOpen=true;
+  showStepConfirm({
+    opener:null,
+    title:"就选这个人吗？",
+    body:"已经在画面上框住这个人了。<br>确认后开始自动认人，一格一格跟着他拍；如果点错了人或框偏了，点「重新选一个」再点一次。",
+    actions:[
+      {label:"确认，开始自动跟拍", primary:true, sub:"关掉弹窗马上开始，不用再去点底部按钮",
+       fn:function(){
+         pickModalOpen=false;
+         S.startConfirmedKey=startConfirmKey();
+         S.startedFromPickModal=true;
+         diag("选人弹窗确认，开始自动跟拍 "+fmtPrecise(S.selectedT));
+         $("startBtn").click();
+       }},
+      {label:"重新选一个", ghost:true, fn:function(){
+         pickModalOpen=false;
+         S.selected=null; S.selectedT=null; S.keepers=[];
+         if(typeof clearManualBoxes==="function") clearManualBoxes();
+         refreshActionButtons(); updateStartHint(); drawOverlay();
+         $("pickStatus").innerHTML="<b>重新选：</b>在画面上点一下要跟的人，或者拖一个框住他。";
+       }}
+    ]});
+}
+function showAfterTrackModal(){
+  if(!S.cam.length || $("stepConfirm").classList.contains("open")) return;
+  showStepConfirm({
+    opener:$("previewDock"),
+    title:"跟拍完成，要不要糊旁人？",
+    body:"已经跟着他拍完了，可以先在上面播放看看效果。<br>要把旁边的人糊掉现在就去选糊法；不用就直接看效果。",
+    actions:[
+      {label:"要，去糊旁人", primary:true, sub:"自动把旁边的人糊掉，紧挨着他的也会糊",
+       fn:enterMosaicStep},
+      {label:"不用糊，直接看效果", fn:function(){
+        var dock=$("previewDock");
+        if(dock) dock.scrollIntoView({behavior:"smooth",block:"start"});
+      }}
+    ]});
 }
 function selectBox(b, how){
   // 选人框先收紧到贴合人体：手拖的松框/认人的膨胀框（宽高比
@@ -9422,6 +9684,7 @@ $("startBtn").addEventListener("click",function(){
   vid.pause(); $("playBtn").textContent="播放原视频";
   var runGen=++S.runGen;
   S.processing=true; S.cancelFlag=false; S.liveBox=null; S.liveState=null;
+  if(typeof setStepOpen==="function") setStepOpen("pick",false);
   S.lastProgressAt=Date.now();
   refreshActionButtons(); setDetectBusy(false);
   if(!reidentify){ S.lostLedgers={}; S.lostLedgerFrozen={}; S.correctionMarks=[]; renderCorrectionMarks(); } // fresh run, fresh frozen list
@@ -9792,6 +10055,7 @@ $("startBtn").addEventListener("click",function(){
   }).catch(function(e){
     if(runGen!==S.runGen) return;
     if(e && e.cancelled){
+      S.startedFromPickModal=false;
       $("progStatus").innerHTML="<b>已取消。</b>调整好再重新开始就行。";
       toast("已取消处理");
     } else {
@@ -13470,6 +13734,10 @@ function finishProcessing(fallbackReason){
   if(S.beatStrength!=="off" && S.mode!=="original") ensureBeatAnalysis(false);
   $("sec-progress").classList.add("hidden");
   setResultVisible(true);
+  if(S.startedFromPickModal){
+    S.startedFromPickModal=false;
+    setTimeout(showAfterTrackModal,120);
+  }
   var locked=S.points.filter(function(p){return p.state==="locked";}).length;
   var pct=S.points.length?Math.round(locked/S.points.length*100):0;
   var msg="处理完成：<b>"+pct+"% 的时间稳稳跟着他</b>";
@@ -14254,6 +14522,26 @@ window.FancamTest={S:S, associate:associate, trackStep:trackStep, overlapFrac:ov
   pickerReadyAt:performance.now(),
   engineLoadedAtStart:(typeof tf!=="undefined")};
 
+/* ---------- 滑动防误触：页面在滚动时不触发悬浮栏、底栏和卡片里的按钮 ---------- */
+var lastScrollMoveAt=0, scrollGuardT=null;
+function markScrolling(ms){
+  lastScrollMoveAt=Date.now();
+  document.body.classList.add("is-scrolling");
+  clearTimeout(scrollGuardT);
+  scrollGuardT=setTimeout(function(){
+    if(Date.now()-lastScrollMoveAt>=(ms||240)) document.body.classList.remove("is-scrolling");
+  },(ms||240)+20);
+}
+window.addEventListener("touchmove",function(){ markScrolling(260); },{passive:true});
+window.addEventListener("scroll",function(){ markScrolling(240); },{passive:true});
+window.addEventListener("click",function(e){
+  if(Date.now()-lastScrollMoveAt<260 && e.target && e.target.closest &&
+     e.target.closest("#appNav button,.action-bar button,#previewDock button,section.card button")){
+    e.stopPropagation(); e.preventDefault();
+  }
+},true);
+
+wireStepHeads();
 updatePreviewSize(); updateResLabels(); updateExportLabels();
 updateFrameReadout(); updateTrimLabel();
 applyPanel("track");
