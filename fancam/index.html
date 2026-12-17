@@ -1491,14 +1491,6 @@
   }
   body.show-actionbar .action-inner{ max-width:none; }
   body.show-actionbar .action-inner .note:empty{ display:none; }
-  body.show-actionbar:not([data-panel="home"]) main{
-    padding-bottom:calc(
-      var(--focus-nav-footprint,104px) +
-      var(--focus-action-h,104px) +
-      var(--focus-dock-gap,12px) +
-      28px
-    ) !important;
-  }
 
   @media (min-width:900px){
     body.show-actionbar .action-bar{
@@ -1521,6 +1513,238 @@
     body.show-actionbar .action-inner{ display:flex; flex-direction:column; gap:10px; }
     body.show-actionbar .action-inner button.primary{ width:100%; }
   }
+
+  /* ===== Focus v8：真机截图修复（选人坐标准确/大屏居中/操作栏不叠/预览固定单层/toast不挡画面） ===== */
+  :root{ --focus-w:920px; --focus-nav-footprint:92px; --focus-action-h:84px; --focus-dock-gap:12px; }
+
+  @media (min-width:900px){
+    body[data-panel] main{
+      width:min(var(--focus-w),calc(100% - 40px)) !important;
+      max-width:var(--focus-w) !important;
+      margin-left:auto !important; margin-right:auto !important;
+    }
+    .screen-bar-inner{
+      max-width:var(--focus-w) !important;
+      margin-left:auto !important; margin-right:auto !important;
+      padding-left:0 !important; padding-right:0 !important;
+    }
+  }
+
+  @media (min-width:900px){
+    body[data-panel="track"] #sec-pick > .step-head{ display:none !important; }
+    body[data-panel="track"] main > #sec-file.step-collapsed,
+    body[data-panel="track"] main > #sec-mode.step-collapsed{ padding:2px 12px !important; margin-bottom:3px !important; }
+    body[data-panel="track"] main > #sec-file.step-collapsed .step-head,
+    body[data-panel="track"] main > #sec-mode.step-collapsed .step-head{ min-height:24px !important; height:24px !important; }
+    body[data-panel="track"] #pickScroll{ min-height:56px !important; }
+  }
+  /* 子页：页面本身不滚；预览/舞台固定在上，下面只有一块滚动区，互不叠加 */
+  body:not([data-panel="home"]){
+    overflow:hidden !important;
+    height:100vh !important; height:100dvh !important;
+  }
+  body:not([data-panel="home"]) main{
+    position:relative !important; inset:auto !important;
+    height:100vh !important; height:100dvh !important; min-height:0 !important;
+    display:flex !important; flex-direction:column !important;
+    overflow:hidden !important;
+    padding-top:calc(var(--focus-bar-h,58px) + 8px) !important;
+    padding-bottom:calc(var(--focus-nav-footprint,92px) + 8px) !important;
+  }
+  body:not([data-panel="home"]) main > .lede{ display:none !important; }
+  body[data-panel="track"].track-result main{
+    display:block !important; overflow-y:auto !important;
+    padding-left:max(12px,env(safe-area-inset-left)) !important;
+    padding-right:max(12px,env(safe-area-inset-right)) !important;
+  }
+
+  /* 跟人页：预览舞台固定，下面的选人控件单独一块滚动，底部操作栏占自己的空 */
+  body[data-panel="track"] main > #sec-file.step-collapsed,
+  body[data-panel="track"] main > #sec-mode.step-collapsed{
+    flex:0 0 auto !important; width:100% !important; max-width:100% !important;
+    margin:0 auto 4px !important; padding:5px 12px !important; border-radius:14px !important;
+    overflow:visible !important;
+  }
+  body[data-panel="track"] main > #sec-file.step-collapsed .step-head,
+  body[data-panel="track"] main > #sec-mode.step-collapsed .step-head{
+    min-height:30px !important; margin:0 !important;
+  }
+  body[data-panel="track"] #sec-pick:not(.step-collapsed){
+    flex:1 1 auto !important; min-height:0 !important;
+    width:100% !important; max-width:100% !important;
+    margin:0 auto !important; padding:8px 4px 0 !important;
+    display:flex !important; flex-direction:column !important; overflow:hidden !important;
+  }
+  body[data-panel="track"] #sec-pick > .step-head{
+    flex:0 0 auto !important; margin:0 4px 6px !important; min-height:36px;
+  }
+  body[data-panel="track"] #stageDock{
+    position:relative !important; top:auto !important; z-index:auto !important;
+    flex:0 0 auto !important; width:100% !important; max-width:100% !important;
+    max-height:none !important; overflow:visible !important;
+    margin:0 auto 6px !important; padding:8px 10px 6px !important;
+    display:flex !important; flex-direction:column !important; align-items:center !important;
+    background:linear-gradient(180deg,#fcfdfe,#eff3f8) !important;
+    border:1px solid var(--line) !important; border-radius:16px !important;
+    box-shadow:0 14px 30px -24px rgba(15,23,42,.4) !important;
+  }
+  body[data-panel="track"] #stageDock > *:not(.stage){ width:100% !important; }
+  body[data-panel="track"] #stageDock .stage{
+    position:relative !important; flex:0 0 auto !important;
+    width:120px; height:213px; max-width:100% !important;
+    margin:0 auto !important; overflow:hidden !important;
+    border-radius:14px !important; background:#111820 !important; line-height:0;
+  }
+  body[data-panel="track"] #stageDock .stage video{
+    position:absolute !important; inset:0 !important;
+    width:100% !important; height:100% !important;
+    max-width:none !important; max-height:none !important;
+    object-fit:contain !important; display:block !important;
+  }
+  body[data-panel="track"] #stageDock .stage canvas.overlay{
+    position:absolute !important; inset:0 !important;
+    width:100% !important; height:100% !important;
+  }
+  body[data-panel="track"] #stageDock .scrub-row,
+  body[data-panel="track"] #stageDock .frame-bar{ margin-top:6px !important; width:100% !important; }
+  body[data-panel="track"] #pickScroll{
+    flex:1 1 auto !important; min-height:70px !important; height:auto !important; max-height:none !important;
+    overflow-y:auto !important; overflow-x:hidden !important;
+    -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+    padding:8px 4px 24px !important;
+  }
+  body[data-panel="track"] #pickScroll > .box-mode-bar{
+    margin:0 0 8px !important; padding:4px 6px !important; border-radius:14px !important;
+  }
+  body[data-panel="track"] #pickScroll .box-mode-bar .seg button{
+    min-height:52px !important; padding:5px 8px !important; line-height:1.22 !important;
+  }
+  body[data-panel="track"] #pickScroll .box-mode-bar .seg button small{
+    display:block !important; margin-top:2px !important; font-size:10.5px !important;
+    line-height:1.2 !important; white-space:nowrap !important; overflow:hidden !important;
+    text-overflow:ellipsis !important; max-width:100%;
+  }
+  body[data-panel="track"] #pickScroll .box-mode-note{ display:none !important; }
+
+  body.show-actionbar[data-panel="track"] #sec-pick{
+    padding-bottom:calc(var(--focus-action-h,84px) + var(--focus-dock-gap,12px) + 4px) !important;
+  }
+  body.show-actionbar[data-panel="track"]:has(#sec-progress:not(.hidden)) #sec-pick{ padding-bottom:0 !important; }
+  @media (max-width:899px){
+    body[data-panel="track"] #sec-pick > .step-head .hint{ display:none !important; }
+  }
+
+  /* 画面/糊旁人/改一小段/保存：预览固定上方，设置区单层滚动 */
+  body[data-panel="compose"] #previewDock:not(.hidden),
+  body[data-panel="mosaic"] #previewDock:not(.hidden),
+  body[data-panel="keyframe"] #previewDock:not(.hidden),
+  body[data-panel="export"] #previewDock:not(.hidden){
+    position:relative !important; top:auto !important; z-index:auto !important;
+    flex:0 0 auto !important; width:100% !important; max-width:100% !important;
+    margin:0 auto 10px !important; overflow:hidden !important;
+    display:flex !important; flex-direction:column !important; align-items:center !important;
+    padding:10px 12px !important; border-radius:18px !important;
+  }
+  body[data-panel="compose"] #previewDock .preview-wrap,
+  body[data-panel="mosaic"] #previewDock .preview-wrap,
+  body[data-panel="keyframe"] #previewDock .preview-wrap,
+  body[data-panel="export"] #previewDock .preview-wrap{
+    width:100%; min-height:0; display:flex; justify-content:center; align-items:center;
+    overflow:hidden; margin:0;
+  }
+  body[data-panel="compose"] #previewDock canvas#preview,
+  body[data-panel="mosaic"] #previewDock canvas#preview,
+  body[data-panel="export"] #previewDock canvas#preview{
+    width:auto !important; height:auto !important;
+    max-width:min(100%,360px) !important; max-height:min(36dvh,340px) !important;
+    object-fit:contain !important;
+  }
+  body[data-panel="keyframe"] #previewDock canvas#preview{
+    width:auto !important; height:auto !important;
+    max-width:min(100%,340px) !important; max-height:min(32dvh,310px) !important;
+    object-fit:contain !important;
+  }
+  @media (min-width:900px){
+    body[data-panel="compose"] #previewDock canvas#preview,
+    body[data-panel="mosaic"] #previewDock canvas#preview,
+    body[data-panel="export"] #previewDock canvas#preview{
+      max-width:min(100%,460px) !important; max-height:min(42dvh,420px) !important;
+    }
+    body[data-panel="keyframe"] #previewDock canvas#preview{
+      max-width:min(100%,440px) !important; max-height:min(38dvh,380px) !important;
+    }
+  }
+  body[data-panel="compose"] #sec-mode,
+  body[data-panel="mosaic"] #sec-mode,
+  body[data-panel="keyframe"] #sec-result,
+  body[data-panel="tips"] #sec-tips{
+    flex:1 1 auto !important; min-height:0 !important;
+    width:100% !important; max-width:100% !important;
+    margin:0 auto !important; align-self:stretch !important;
+    overflow-y:auto !important; overflow-x:hidden !important;
+    -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+    padding:14px 16px 28px !important;
+    border-radius:18px !important;
+  }
+  body[data-panel="export"] #exportSheet:not(.hidden){
+    display:flex !important; flex-direction:column !important;
+    flex:1 1 auto !important; min-height:0 !important;
+    width:100% !important; max-width:100% !important;
+    margin:0 auto !important; overflow:hidden !important;
+  }
+  body[data-panel="export"] #exportSheet .sheet-body{
+    flex:1 1 auto !important; min-height:0 !important;
+    overflow-y:auto !important; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  }
+
+  /* 底部导航和开始操作栏：各自固定的位置，操作栏永远在导航上方留 12px */
+  body[data-panel] #appNav,
+  body #appNav#appNav{
+    left:50% !important; right:auto !important;
+    bottom:max(12px,env(safe-area-inset-bottom,0px)) !important;
+    transform:translateX(-50%) !important;
+    width:min(var(--focus-w),calc(100% - 24px)) !important;
+    z-index:90 !important;
+  }
+  @media (max-width:899px){
+    body[data-panel] #appNav,
+    body #appNav#appNav{
+      left:0 !important; right:0 !important; bottom:0 !important;
+      transform:none !important; width:auto !important;
+      padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px)) !important;
+    }
+  }
+  @media (max-width:600px){
+    #appNav button{ min-height:54px !important; padding:4px 2px !important; font-size:13px !important; line-height:1.2 !important; }
+    #appNav button small{ display:none !important; }
+  }
+  body.show-actionbar .action-bar{
+    left:50% !important; right:auto !important;
+    width:min(var(--focus-w),calc(100% - 24px)) !important;
+    bottom:calc(var(--focus-nav-footprint,92px) + var(--focus-dock-gap,12px)) !important;
+    transform:translateX(-50%) !important;
+    z-index:96 !important;
+    border:1px solid rgba(203,213,225,.82) !important;
+    border-radius:20px !important;
+    padding:10px 14px !important;
+    background:rgba(248,249,251,.98) !important;
+    box-shadow:0 18px 40px -24px rgba(15,23,42,.55) !important;
+  }
+  @media (max-width:899px){
+    body.show-actionbar .action-inner{ display:flex !important; flex-direction:column !important; gap:6px !important; align-items:stretch !important; }
+    body.show-actionbar .action-inner .note{ display:none !important; }
+    body.show-actionbar .action-inner button.primary{ width:100% !important; min-height:56px !important; font-size:16.5px !important; }
+  }
+
+  /* toast 只在顶栏安全区里出现，不盖预览画面；JS 2 秒自动收起 */
+  .toast{
+    top:calc(env(safe-area-inset-top,0px) + 78px) !important; bottom:auto !important;
+    z-index:140 !important; pointer-events:none !important;
+    max-width:min(86vw,420px) !important; padding:8px 14px !important;
+    border-radius:999px !important; font-size:13.5px !important; line-height:1.45 !important;
+    opacity:0; transform:translateX(-50%) translateY(-8px) !important;
+  }
+  .toast.show{ opacity:1 !important; transform:translateX(-50%) translateY(0) !important; }
 
 </style>
 </head>
@@ -2184,7 +2408,7 @@
 (function(){
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
-var vid = $("vid"), overlay = $("overlay"), octx = overlay.getContext("2d");
+var vid = $("vid"), overlay = $("overlay"), octx = overlay.getContext("2d"), stageEl = $("stage");
 var preview = $("preview"), pctx = preview.getContext("2d");
 /* 全屏分页：把保存页搬进主容器随页面切换；把选人页舞台下方的
    控件收进单独的滚动层，舞台固定在上、操作区在下方滚动。 */
@@ -5042,23 +5266,31 @@ vid.addEventListener("timeupdate",function(){
 });
 
 /* ---------- overlay drawing / picking ---------- */
+/* overlay 永远以舞台本身为坐标盒：舞台宽高严格等于视频画面比例，
+   video 填满舞台，不再让 overlay 的像素尺寸跟 video 的显示盒错位。 */
 function sizeOverlay(){
-  var r=vid.getBoundingClientRect();
-  overlay.width=Math.max(2,Math.round(r.width* (window.devicePixelRatio||1)));
-  overlay.height=Math.max(2,Math.round(r.height*(window.devicePixelRatio||1)));
+  var r=stageEl.getBoundingClientRect();
+  var dpr=window.devicePixelRatio||1;
+  overlay.width=Math.max(2,Math.round(r.width*dpr));
+  overlay.height=Math.max(2,Math.round(r.height*dpr));
   drawOverlay();
 }
 window.addEventListener("resize",sizeOverlay);
-// video element letterboxes with object-fit:contain; compute displayed rect
+window.__focusSizeOverlay=sizeOverlay;
+if(window.ResizeObserver){
+  try{ new ResizeObserver(function(){ sizeOverlay(); }).observe(stageEl); }catch(e){}
+}
+// video/overlay both fill stage; compute the picture rect inside the stage.
 function displayRect(){
-  var r=vid.getBoundingClientRect();
+  var r=stageEl.getBoundingClientRect();
+  if(!S.vw||!S.vh) return {x:0,y:0,w:r.width,h:r.height,scale:1,rect:r};
   var scale=Math.min(r.width/S.vw, r.height/S.vh);
   var w=S.vw*scale, h=S.vh*scale;
   return {x:(r.width-w)/2, y:(r.height-h)/2, w:w, h:h, scale:scale, rect:r};
 }
 function drawOverlay(){
   var dpr=window.devicePixelRatio||1;
-  var r=vid.getBoundingClientRect();
+  var r=stageEl.getBoundingClientRect();
   if(Math.abs(overlay.width-r.width*dpr)>2 || Math.abs(overlay.height-r.height*dpr)>2){
     overlay.width=Math.max(2,Math.round(r.width*dpr));
     overlay.height=Math.max(2,Math.round(r.height*dpr));
@@ -5067,8 +5299,12 @@ function drawOverlay(){
   if(!S.vw) return;
   var d=displayRect();
   function box(b,color,width,label,labelText){
-    var bx=(d.x+b.x*d.scale)*dpr, by=(d.y+b.y*d.scale)*dpr;
-    var bw=b.w*d.scale*dpr, bh=b.h*d.scale*dpr;
+    if(!b || !(b.w>0) || !(b.h>0)) return;
+    /* 框坐标先夹回视频画面内：框完整可见，绝不在黑边里画框 */
+    var x0=clamp(b.x,0,S.vw), y0=clamp(b.y,0,S.vh);
+    var x1=clamp(b.x+b.w,0,S.vw), y1=clamp(b.y+b.h,0,S.vh);
+    var bx=(d.x+x0*d.scale)*dpr, by=(d.y+y0*d.scale)*dpr;
+    var bw=Math.max(1,(x1-x0)*d.scale*dpr), bh=Math.max(1,(y1-y0)*d.scale*dpr);
     octx.strokeStyle=color; octx.lineWidth=width*dpr;
     octx.strokeRect(bx,by,bw,bh);
     if(label){
@@ -5792,10 +6028,13 @@ function showAfterTrackModal(){
     ]});
 }
 function selectBox(b, how){
-  // 选人框先收紧到贴合人体：手拖的松框/认人的膨胀框（宽高比
-  // 超过 0.88 多半框进了旁人）收回，免得一开始锚就定歪
-  if(b && b.w>0 && b.h>0 && b.w/b.h>0.88)
-    b=calibrateBox(b,{ratio:0.45});
+  // 选人框只落在视频画面里，且先收紧到贴合人体：手拖的松框/认人的膨胀框
+  // （宽高比超过 0.88 多半框进了旁人）收回，免得一开始锚就定歪
+  if(b && b.w>0 && b.h>0){
+    b=clampBox({x:b.x,y:b.y,w:b.w,h:b.h});
+    if(b.w/b.h>0.88) b=calibrateBox(b,{ratio:0.45});
+    b=clampBox({x:b.x,y:b.y,w:b.w,h:b.h});
+  }
   S.pickTime=vid.currentTime;
   S.selectedT=vid.currentTime;
   pickSeekTarget=null; // 画框后不许排队的 seek 再把画面跳走，框会对不上格
@@ -7253,15 +7492,9 @@ $("detectBtn").addEventListener("click",function(){
       updateFrameReadout();
     }
     if(S.mode==="single"){
-      var pool=boxes.filter(function(b){ return (b.score||0)>=0.20; });
-      if(!pool.length) pool=boxes;
-      var best=pool.slice().sort(function(a,b){
-        var sa=a.h - Math.abs(a.x+a.w/2-S.vw/2)*0.25;
-        var sb=b.h - Math.abs(b.x+b.w/2-S.vw/2)*0.25;
-        return sb-sa;
-      })[0];
-      selectBox({x:best.x,y:best.y,w:best.w,h:best.h},"已自动选中画面里最主要的人");
-      $("pickStatus").innerHTML="<b>认出 "+boxes.length+" 人，已自动选中最主要的那位</b>（"+found.how+"，"+fmt(found.t)+"）。不对就点别的框——把握小的框也列出来了，他可能在里面；还不对就切「手动框住他」。换一格画面可以再点一次。";
+      /* 只框出所有人，不自动替用户选“最主要的人”：她点谁才框谁。
+         旧逻辑会按高度/居中猜一个，常把右边伴舞当成主角自动框走。 */
+      $("pickStatus").innerHTML="<b>认出 "+boxes.length+" 人（"+found.how+"，"+fmt(found.t)+"）。</b>在画面上点你要跟的那一位（点他的框或直接点他），框会落在你点的人身上；点错就再点别人。还不对就切「手动框住他」自己点。换一格画面可以再点一次。";
     } else if(S.mode==="duo"){
       $("pickStatus").innerHTML="<b>认出 "+boxes.length+" 人</b>（"+found.how+"，"+fmt(found.t)+"）。先点第一人（红框），再点第二人（蓝框）；换一格画面可以再点一次。";
     } else if(S.mode==="original"){
@@ -15361,34 +15594,87 @@ drawOverlay();
   var nav=e.target.closest && e.target.closest('#appNav [data-panel],#screenBackBtn,#homeTipsBtn,#emptyGoTrackBtn');
     if(nav){ setTimeout(resetScroll,0); setTimeout(resetScroll,120); }
   },true);
-  function fitVisiblePreview(){
-    var video=document.querySelector('#stageDock #vid');
-    if(video) video.style.removeProperty('max-height');
-    if(document.body.dataset.panel!=='track' || !video) return;
-    var bar=document.querySelector('.action-bar');
-    var useBar=bar && document.body.classList.contains('show-actionbar') && getComputedStyle(bar).display!=='none';
-    if(!useBar) return;
-    var top=video.getBoundingClientRect().top;
-    var boundary=bar.getBoundingClientRect().top;
-    var available=Math.floor(boundary-top-14);
-    if(available>=150) video.style.setProperty('max-height',available+'px','important');
+  /* 舞台区只固定画面；逐格条、取帧、打码框切换全部放进下方滚动区，预览更大且单层滚动 */
+  (function moveBoxMode(){
+    var ps=document.getElementById('pickScroll');
+    if(!ps) return;
+    ['.scrub-row','.frame-bar','.box-mode-bar','#sec-progress'].forEach(function(sel){
+      var el=document.querySelector('#stageDock > '+sel)||document.querySelector('#pickScroll > '+sel);
+      if(el && el.parentNode!==ps) ps.appendChild(el);
+    });
+    var bm=ps.querySelector('.box-mode-bar');
+    if(bm) ps.insertBefore(bm,ps.firstChild);
+  })();
+
+  function layoutStage(){
+    var stage=document.getElementById('stage');
+    var video=document.getElementById('vid');
+    var dock=document.getElementById('stageDock');
+    var sec=document.getElementById('sec-pick');
+    var pick=document.getElementById('pickScroll');
+    if(!stage||!video||!dock||!sec||!pick) return;
+    if(document.body.dataset.panel!=='track' || sec.classList.contains('step-collapsed') || !dock.offsetParent) return;
+    var vw=video.videoWidth||0, vh=video.videoHeight||0;
+    if(!vw||!vh) return;
+    var ar=vw/vh;
+    var sd=window.getComputedStyle(dock);
+    var padX=(parseFloat(sd.paddingLeft)||0)+(parseFloat(sd.paddingRight)||0);
+    var innerW=Math.max(120,dock.clientWidth-padX);
+    function vis(el){
+      var cs=window.getComputedStyle(el);
+      if(cs.display==='none'||cs.visibility==='hidden') return false;
+      var r=el.getBoundingClientRect();
+      return r.width>0 || r.height>0;
+    }
+    var chrome=(parseFloat(sd.paddingTop)||0)+(parseFloat(sd.paddingBottom)||0)
+      +(parseFloat(sd.borderTopWidth)||0)+(parseFloat(sd.borderBottomWidth)||0);
+    Array.prototype.forEach.call(dock.children,function(el){
+      if(el===stage||!vis(el)) return;
+      var cs=window.getComputedStyle(el);
+      chrome+=(el.getBoundingClientRect().height||0)+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);
+    });
+    var ss=window.getComputedStyle(sec);
+    var secInner=sec.clientHeight-(parseFloat(ss.paddingTop)||0)-(parseFloat(ss.paddingBottom)||0);
+    var head=null;
+    Array.prototype.forEach.call(sec.children,function(el){ if(el.classList && el.classList.contains('step-head')) head=el; });
+    var headH=0;
+    if(head && vis(head)){
+      var hs=window.getComputedStyle(head);
+      headH=head.getBoundingClientRect().height+(parseFloat(hs.marginTop)||0)+(parseFloat(hs.marginBottom)||0);
+    }
+    var ps=window.getComputedStyle(pick);
+    var pickMin=(parseFloat(ps.minHeight)||0)+(parseFloat(ps.marginTop)||0)+(parseFloat(ps.marginBottom)||0);
+    var availH=secInner-headH-chrome-pickMin-6;
+    var capH=window.innerWidth>=900
+      ? Math.min(560,Math.round(window.innerHeight*0.58))
+      : Math.min(430,Math.round(window.innerHeight*0.44));
+    var maxH=Math.max(150,Math.min(availH,capH));
+    var w=Math.min(innerW,maxH*ar);
+    var h=w/ar;
+    stage.style.width=Math.round(w)+'px';
+    stage.style.height=Math.round(h)+'px';
+    if(typeof window.__focusSizeOverlay==='function'){ try{ window.__focusSizeOverlay(); }catch(e){} }
   }
   function syncDockMetrics(){
     var root=document.documentElement;
     var nav=document.getElementById('appNav');
+    var vh=window.innerHeight;
+    if(window.visualViewport && window.visualViewport.height) vh=Math.min(vh,window.visualViewport.height);
     var footprint=0;
     if(nav && getComputedStyle(nav).display!=='none'){
-      footprint=window.innerHeight-nav.getBoundingClientRect().top;
+      footprint=vh-nav.getBoundingClientRect().top;
     }
     if(footprint>0) root.style.setProperty('--focus-nav-footprint',Math.ceil(footprint)+'px');
     var bar=document.querySelector('.action-bar');
     if(bar && getComputedStyle(bar).display!=='none' && bar.offsetHeight){
       root.style.setProperty('--focus-action-h',bar.offsetHeight+'px');
     }
-    requestAnimationFrame(fitVisiblePreview);
+    layoutStage();
   }
   window.addEventListener('resize',function(){ requestAnimationFrame(syncDockMetrics); });
-  window.addEventListener('load',syncDockMetrics);
+  window.addEventListener('orientationchange',function(){ setTimeout(syncDockMetrics,180); });
+  if(window.visualViewport) window.visualViewport.addEventListener('resize',function(){ requestAnimationFrame(syncDockMetrics); });
+  window.addEventListener('load',function(){ syncDockMetrics(); setTimeout(syncDockMetrics,260); });
   document.addEventListener('click',function(){
     setTimeout(syncDockMetrics,80);
     setTimeout(syncDockMetrics,240);
@@ -15396,15 +15682,15 @@ drawOverlay();
   },true);
   document.addEventListener('loadedmetadata',function(e){
     if(e.target && e.target.id==='vid'){
-      setTimeout(syncDockMetrics,80);
-      setTimeout(syncDockMetrics,320);
+      setTimeout(syncDockMetrics,60);
+      setTimeout(syncDockMetrics,260);
+      setTimeout(syncDockMetrics,520);
     }
   },true);
   if(window.ResizeObserver){
-    var ro=new ResizeObserver(function(){ syncDockMetrics(); });
-    var navEl=document.getElementById('appNav');
+    var ro=new ResizeObserver(function(){ requestAnimationFrame(syncDockMetrics); });
+    ['appNav','sec-pick','stageDock'].forEach(function(id){ var el=document.getElementById(id); if(el) ro.observe(el); });
     var actionEl=document.querySelector('.action-bar');
-    if(navEl) ro.observe(navEl);
     if(actionEl) ro.observe(actionEl);
   }
   if(window.MutationObserver){
@@ -15413,6 +15699,9 @@ drawOverlay();
       setTimeout(syncDockMetrics,220);
     })
       .observe(document.body,{attributes:true,attributeFilter:['class','data-panel']});
+    var secPick=document.getElementById('sec-pick');
+    if(secPick) new MutationObserver(function(){ requestAnimationFrame(syncDockMetrics); })
+      .observe(secPick,{attributes:true,attributeFilter:['class']});
   }
   syncDockMetrics();
   if('serviceWorker' in navigator){
