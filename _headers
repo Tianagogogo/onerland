@@ -51,3 +51,18 @@
 
 /fancam/assets/chunks/*
   Cache-Control: public, max-age=31536000, immutable
+
+/fancam/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/fancam/manifest.webmanifest
+  Cache-Control: public, max-age=3600
+
+/fancam/assets/icon-*.png
+  Cache-Control: public, max-age=86400
+
+/fancam/assets/apple-touch-icon.png
+  Cache-Control: public, max-age=86400
+
+/fancam/assets/favicon.svg
+  Cache-Control: public, max-age=86400

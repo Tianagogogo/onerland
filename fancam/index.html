@@ -4,8 +4,16 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
-<link rel="icon" href="data:," />
-<title>直拍追踪</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png" />
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#eef2f7" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Focus" />
+<title>Focus 直拍追踪</title>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body,button,input,.file-input{ touch-action:manipulation; }
@@ -1141,6 +1149,149 @@
   body[data-panel="home"] #appNav button:active{ background:rgba(221,5,20,.07); }
   body[data-panel="home"] #appNav .nav-badge{ top:4px; right:calc(50% - 26px); }
   body[data-panel="home"] .toast{ bottom:calc(96px + env(safe-area-inset-bottom,0px)); }
+
+  /* ===== Focus v5：真机裁切/安全区/宽度/导航/保存页/横屏桌面统一修复 ===== */
+  :root{ --focus-w:min(100% - 24px, 720px); --focus-bar-h:calc(60px + env(safe-area-inset-top,0px)); }
+  html,body{ max-width:100%; overflow-x:hidden; }
+  body{ -webkit-text-size-adjust:100%; }
+  button,a,input,select,textarea,label,.seg button,#stageDock{ touch-action:manipulation; }
+  .stage,#overlay,canvas{ -webkit-touch-callout:none; }
+  button{ writing-mode:horizontal-tb; }
+
+  /* 顶栏：返回、标题、右侧状态永不重叠，标题超长省略而不是压首字 */
+  body:not([data-panel="home"]) #screenBar{ padding-left:max(0px,env(safe-area-inset-left)); padding-right:max(0px,env(safe-area-inset-right)); }
+  .screen-bar-inner{ max-width:var(--focus-w); min-height:56px; gap:12px; padding:0 4px 0 0; }
+  #screenBackBtn{ flex:0 0 auto; white-space:nowrap; margin-left:0; }
+  #screenTitle{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #screenBarHint{ flex:0 1 auto; max-width:34vw; }
+  @media (max-width:560px){ #screenBarHint{ display:none; } }
+
+  /* 所有子页同宽、左右安全区一致 */
+  body[data-panel="track"] main,
+  body[data-panel="compose"] main,
+  body[data-panel="mosaic"] main,
+  body[data-panel="keyframe"] main,
+  body[data-panel="export"] main,
+  body[data-panel="tips"] main{
+    padding-left:max(12px,env(safe-area-inset-left)) !important;
+    padding-right:max(12px,env(safe-area-inset-right)) !important;
+  }
+  body:not([data-panel="home"]) main > section.card,
+  body:not([data-panel="home"]) #exportSheet{ width:100%; max-width:var(--focus-w); }
+
+  /* 预览/舞台完整等比，不被容器裁切；overlay 与 video 同盒，选人框完整 */
+  .preview-wrap{ min-height:0; display:flex; align-items:center; justify-content:center; overflow:visible !important; }
+  #previewDock canvas#preview,
+  body[data-panel="compose"] #previewDock canvas#preview,
+  body[data-panel="mosaic"] #previewDock canvas#preview,
+  body[data-panel="keyframe"] #previewDock canvas#preview,
+  body[data-panel="export"] #previewDock canvas#preview{
+    width:auto !important; height:auto !important; max-width:100%; object-fit:contain;
+  }
+  body[data-panel="compose"] #previewDock:not(.hidden) canvas#preview,
+  body[data-panel="mosaic"] #previewDock:not(.hidden) canvas#preview{ max-height:30dvh; }
+  body[data-panel="keyframe"] #previewDock:not(.hidden) canvas#preview{ max-height:26dvh; }
+  body[data-panel="export"] #previewDock:not(.hidden) canvas#preview{ max-height:34dvh; }
+  .stage{ width:max-content; max-width:100%; overflow:hidden; }
+  .stage video{ width:auto; height:auto; max-width:100%; max-height:var(--stage-maxh,42dvh); object-fit:contain; }
+  .stage canvas.overlay{ width:100% !important; height:100% !important; }
+
+  /* 主页：标题、预览占位、选视频主按钮、底部五入口都明确可见 */
+  body[data-panel="home"] main{
+    width:100%; max-width:var(--focus-w);
+    padding:calc(env(safe-area-inset-top,0px) + 58px) 12px calc(92px + env(safe-area-inset-bottom,0px));
+  }
+  body[data-panel="home"] main > h1{
+    position:absolute; left:12px; right:96px; top:calc(env(safe-area-inset-top,0px) + 12px);
+    margin:0; font-size:19px; line-height:1.35;
+  }
+  body[data-panel="home"] .home-tips-btn{ top:calc(env(safe-area-inset-top,0px) + 8px); right:max(12px,env(safe-area-inset-right)); }
+  body[data-panel="home"] #homeEmpty{
+    flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:10px; margin:0 0 12px; padding:28px 22px; text-align:center;
+  }
+  .home-empty-mark{ width:72px; height:72px; border-radius:24px; display:grid; place-items:center;
+    font-size:38px; color:var(--brand); background:rgba(221,5,20,.07); margin-bottom:4px; }
+  body[data-panel="home"] #homeEmpty b{ font-size:19px; color:var(--ink); }
+  body[data-panel="home"] #homeEmpty p{ margin:0 0 8px; color:var(--muted); font-size:14px; line-height:1.7; }
+  .home-pick-btn{ width:100%; max-width:340px; min-height:56px; font-size:17px; font-weight:750; white-space:nowrap; }
+  body[data-panel="home"] #previewDock:not(.hidden){ flex:1 1 auto; min-height:0; }
+  body[data-panel="home"] #previewDock canvas#preview{ max-height:48dvh; }
+  body[data-panel="home"] #appNav{
+    left:max(0px,env(safe-area-inset-left)); right:max(0px,env(safe-area-inset-right));
+    gap:4px; padding-left:max(8px,env(safe-area-inset-left)); padding-right:max(8px,env(safe-area-inset-right));
+  }
+  body[data-panel="home"] #appNav button{
+    min-width:0; min-height:64px; padding:8px 2px; font-size:clamp(12px,3.7vw,15px);
+    line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:clip;
+  }
+
+  /* 子页只保留顶部返回，不显示第二套底部标签；滚动容器复位由 JS 处理 */
+  body:not([data-panel="home"]) #appNav{ display:none !important; }
+  #pickScroll,#sec-mode,#sec-result,#exportSheet .sheet-body{ overscroll-behavior:contain; scroll-padding-top:12px; }
+
+  /* 保存页：预览放大，隐藏重复的预览内保存按钮；底部只留一个主保存动作 */
+  body[data-panel="export"] #previewDock .btn-row,
+  body[data-panel="export"] #previewDock #compareField,
+  body[data-panel="export"] #previewDock #trackBoxField,
+  body[data-panel="export"] #previewDock .scrub-row{ display:none !important; }
+  body[data-panel="export"] #previewDock:not(.hidden){ flex:0 0 auto; padding:12px; }
+  body[data-panel="export"] #exportSheet{ border-radius:18px; margin-bottom:calc(12px + env(safe-area-inset-bottom,0px)); }
+  body[data-panel="export"] #exportSheet .sheet-foot{ position:sticky; bottom:0; z-index:5;
+    background:linear-gradient(180deg,rgba(252,253,254,.92),#f4f7fb); }
+  #exportBtn{ width:100%; min-height:56px; font-size:17px; white-space:nowrap; }
+  #downloadLink{ min-height:52px; display:flex; align-items:center; justify-content:center; white-space:nowrap; }
+
+  /* 分段按钮文字横排、够宽，不允许挤成竖排单字 */
+  .seg button,.btn-row button,.action-bar button{ white-space:nowrap; word-break:normal; overflow-wrap:normal; }
+  .seg.four{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  @media (min-width:700px){ .seg.four{ grid-template-columns:repeat(4,minmax(0,1fr)); } }
+
+  /* 选人页：已完成步骤只留紧凑标题，舞台和操作区在当前屏内分配高度 */
+  body[data-panel="track"] section.step-collapsible.step-collapsed{
+    padding:10px 14px !important; margin-bottom:8px !important;
+  }
+  body[data-panel="track"] section.step-collapsible.step-collapsed .step-head{
+    min-height:34px; margin-bottom:0 !important;
+  }
+  body[data-panel="track"] #sec-pick:not(.step-collapsed){ padding:12px 12px 0; }
+  body[data-panel="track"] #stageDock{
+    max-height:56dvh; overflow-y:auto; overscroll-behavior:contain;
+    padding-bottom:4px; scrollbar-width:thin;
+  }
+  body[data-panel="track"] #stageDock .stage{ margin:0 auto; }
+  body[data-panel="track"] #stageDock .stage video{ max-height:30dvh; }
+  body[data-panel="track"] #stageDock .box-mode-bar,
+  body[data-panel="track"] #stageDock .frame-bar{ margin-top:8px; }
+
+  /* 横屏手机：压缩预览高度，操作区可滚动；桌面：居中大画布与浮动底栏 */
+  @media (orientation:landscape) and (max-height:560px){
+    body[data-panel="home"] main{ padding-top:calc(env(safe-area-inset-top,0px) + 50px); padding-bottom:calc(78px + env(safe-area-inset-bottom,0px)); }
+    body[data-panel="home"] #homeEmpty{ padding:14px 18px; }
+    .home-empty-mark{ width:52px; height:52px; font-size:28px; }
+    body[data-panel="home"] #previewDock canvas#preview{ max-height:52dvh; }
+    body[data-panel="compose"] #previewDock canvas#preview,
+    body[data-panel="mosaic"] #previewDock canvas#preview,
+    body[data-panel="keyframe"] #previewDock canvas#preview,
+    body[data-panel="export"] #previewDock canvas#preview{ max-height:42dvh; }
+    body[data-panel="track"] #sec-file.step-collapsed,
+    body[data-panel="track"] #sec-mode.step-collapsed{ display:none !important; }
+    body[data-panel="track"] #sec-pick:not(.step-collapsed){ padding-top:8px; padding-bottom:calc(82px + env(safe-area-inset-bottom,0px)); }
+    body[data-panel="track"] #pickScroll{ padding-bottom:16px; }
+    body[data-panel="track"] #stageDock{ max-height:46dvh; }
+    body[data-panel="track"] #stageDock .stage video{ max-height:28dvh; }
+  }
+  @media (min-width:900px) and (pointer:fine){
+    :root{ --focus-w:820px; }
+    body[data-panel="home"] #appNav{
+      left:50%; right:auto; transform:translateX(-50%); width:min(820px,calc(100% - 40px));
+      bottom:18px; border:1px solid var(--line); border-radius:22px;
+      box-shadow:0 22px 50px -28px rgba(15,23,42,.45);
+    }
+    body[data-panel="home"] main{ padding-bottom:112px; }
+    body[data-panel="home"] #previewDock canvas#preview{ max-height:58dvh; }
+    body[data-panel="export"] #previewDock canvas#preview{ max-height:42dvh; }
+  }
 </style>
 </head>
 <body>
@@ -1152,7 +1303,7 @@
     <span id="screenBarHint"></span>
   </div>
 </header>
-  <h1>选一个人，<span class="g">镜头只跟着他</span>，做成单人直拍</h1>
+  <h1>Focus <span class="g">直拍追踪</span></h1>
   <p class="lede">舞台上好几个人时，点一下你要拍的那个人，镜头就会全程跟着他走，做成只拍他一个人的视频（这就叫单人直拍）。已经是单人视频的，也可以让他一直待在画面正中间。</p>
   <div class="privacy"><span class="dot"></span><div><b>视频只在你的手机里处理，不上传。</b>适合十几秒到一分钟的短视频。
     <details class="more"><summary>用的工具和隐私说明（平时不用看）</summary><p>简单说：认人、认脸、看身形、把人和背景分开，这几样工具都和这个页面放在一起，只在你的手机里运行，不把视频发到任何地方。下面是它们的名字和许可，平时不用看：认人工具 YOLO11n（Ultralytics，AGPL-3.0），约 30 MB，等你点「找出这一画面里的人」或开始跟着他拍时才下载，选视频、加照片时不下载，不耽误打开相册；下载失败会写明哪一块出了问题，并换成你自己框住他的方式，点「再试一次下载」只补没下完的部分。认脸工具 face-api（MIT），约 10 MB，只在你存他的脸时才下载，照片不保存、不上传，只把脸的数据存在这台设备里。看身形的工具 YOLO11n-pose（AGPL-3.0），约 16 MB，开始跟着他拍时在后台下载，不耽误跟拍；没下下来会写明，并退回只看位置和脸来认人。背景变模糊的工具 MediaPipe Selfie Segmentation（Apache-2.0），默认不下载，你打开背景变模糊时才下载（约 0.5 MB），关掉就释放；失败会写明并退回不模糊，照样能看效果、能保存。处理时手机会发热、耗电，建议先把视频剪短再处理。</p></details></div></div>
@@ -1206,7 +1357,12 @@
       </div>
     </div>
   </section>
-  <section class="card hidden home-empty" id="homeEmpty"><b>还没有视频</b><p>点下面「跟人」，选一段视频、点一下你要拍的人，镜头就会跟着他走。</p></section>
+  <section class="card hidden home-empty" id="homeEmpty">
+    <div class="home-empty-mark" aria-hidden="true">◎</div>
+    <b>还没有视频</b>
+    <p>选一段视频，点一下要拍的人，镜头就会全程跟着他。</p>
+    <button type="button" class="primary home-pick-btn" id="homePickBtn">＋ 从相册选视频</button>
+  </section>
   <section class="card hidden" id="panelEmpty">处理完视频后，这里会出现对应的功能。先在「跟人」里选人、开始跟着他拍。</section>
 
   <!-- 1 选视频 -->
@@ -14893,5 +15049,35 @@ refreshMultiPlayUI();
 drawOverlay();
 })();
 </script>
+
+<script>
+/* Focus v5：主页选视频入口 + 切页所有滚动容器回顶。不改动原有业务状态。 */
+(function(){
+  function resetScroll(){
+    window.scrollTo(0,0);
+    var m=document.querySelector('main'); if(m) m.scrollTop=0;
+    ['pickScroll','sec-mode','sec-result'].forEach(function(id){
+      var el=document.getElementById(id); if(el) el.scrollTop=0;
+    });
+    var sb=document.querySelector('#exportSheet .sheet-body'); if(sb) sb.scrollTop=0;
+  }
+  document.addEventListener('click',function(e){
+    var pick=e.target.closest && e.target.closest('#homePickBtn');
+    if(pick){
+      var fi=document.getElementById('fileInput');
+      if(fi){ try{ fi.click(); }catch(err){} }
+      return;
+    }
+    var nav=e.target.closest && e.target.closest('#appNav [data-panel],#screenBackBtn,#homeTipsBtn');
+    if(nav){ setTimeout(resetScroll,0); setTimeout(resetScroll,120); }
+  },true);
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){});
+    });
+  }
+})();
+</script>
+
 </body>
 </html>
