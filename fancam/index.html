@@ -1452,6 +1452,15 @@
     .focus-empty-phone{ width:180px; }
   }
 
+  /* 处理/成片时视频仍在第 2 屏的 stage 里；别让 display:none 掐掉
+     解码，iOS WebKit 对隐藏 video 的 drawImage 会画空白。 */
+  body.flow-mode.flow-step-3 #flowStep2,
+  body.flow-mode.flow-step-4 #flowStep2{
+    display:flex !important; position:fixed !important; left:-10000px !important; top:0 !important;
+    width:360px !important; height:640px !important; min-height:0 !important; padding:0 !important;
+    overflow:hidden !important; opacity:0 !important; pointer-events:none !important; z-index:-1 !important;
+  }
+
   /* ===== Focus v7：大屏居中放大预览；开始按钮悬浮在底部导航上方并留间距 ===== */
   :root{ --focus-nav-footprint:104px; --focus-action-h:104px; --focus-dock-gap:12px; }
   body[data-panel] #previewDock{
@@ -2930,8 +2939,8 @@
     </header>
     <div class="flow-body">
       <div class="flow-spinner" aria-hidden="true"></div>
-      <h2 class="flow-proc-title">转圈处理中…</h2>
-      <p class="flow-proc-sub">边跟边认人…认不准会停帧让你点一下确认</p>
+      <h2 class="flow-proc-title">处理中…</h2>
+      <p class="flow-proc-sub" id="flowProcSub">识别人物中 · 0%</p>
       <div id="flowProgressHost"></div>
       <div class="flow-pause-box hidden" id="flowPauseBox">
         <div class="flow-pause-stage-host" id="flowPauseStageHost"></div>
@@ -4412,7 +4421,13 @@ function openBatch(){
     renderBatch();
     refreshLostUI();
     var el=$("lostBatch");
-    if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
+    if(el){
+      if(flowMode() && $("flowLostModal")){
+        var modal=$("flowLostModal");
+        modal.scrollTop=Math.max(0, el.getBoundingClientRect().top -
+          modal.getBoundingClientRect().top + modal.scrollTop - 10);
+      } else el.scrollIntoView({behavior:"smooth",block:"start"});
+    }
   }).catch(function(e){
     S.lostBusy=false; refreshLostUI();
     toast("没认准段落的图没截出来，原来的效果还在");
@@ -6558,9 +6573,16 @@ function manualBoxAt(t,boxes){
   return {x:coord(function(b){return b.x;}),y:coord(function(b){return b.y;}),
           w:coord(function(b){return b.w;}),h:coord(function(b){return b.h;})};
 }
+function effectiveTrackFps(){
+  var base=Math.min(Math.max(S.fps||12,1),8);
+  var span=Math.max(0,(S.trimEnd||S.duration||0)-(S.trimStart||0));
+  if(span>=15) return Math.min(base,5);
+  if(span>=8) return Math.min(base,6);
+  return base;
+}
 function manualKeyframePoints(){
   var boxes=S.manualBoxes.slice().sort(function(a,b){return a.t-b.t;});
-  var step=1/Math.max(S.fps||12,1);
+  var step=1/effectiveTrackFps();
   var times=buildTimes(S.trimStart,S.trimEnd,step);
   boxes.forEach(function(m){
     if(m.t>=S.trimStart-0.001 && m.t<=S.trimEnd+0.001) times.push(m.t);
@@ -7319,18 +7341,19 @@ function modelHandler(data){
    the COCO fallback takes over instead of half-loading. */
 var yoloCanvas=document.createElement("canvas");
 var yoloCtx=yoloCanvas.getContext("2d",{willReadFrequently:true});
-function yoloInputDims(cw,ch){
-  // Rectangular input, long side 960 (square crop/pad views stay
-  // 640: the person is already large there and 960^2 would only
-  // burn phone CPU). Short side rounded to the stride multiple.
-  var longSide=(Math.abs(cw-ch)<2)?640:960;
+function yoloInputDims(cw,ch,maxSide){
+  // Rectangular input, long side 960 for pick-frame accuracy;
+  // tracking passes a smaller long side (512/448) to cut the wasm
+  // CPU cost on phones. Square crop/pad views stay <=640.
+  var longSide=Math.max(320,maxSide||960);
+  if(Math.abs(cw-ch)<2) longSide=Math.min(longSide,640);
   var s=longSide/Math.max(cw,ch);
   function r32(v){ return Math.max(320,Math.round(v/32)*32); }
   return {W:r32(cw*s), H:r32(ch*s)};
 }
-function yoloDetect(session,canvas,maxNum,threshold){
+function yoloDetect(session,canvas,maxNum,threshold,maxSide){
   var cw=canvas.width, ch=canvas.height;
-  var dims=yoloInputDims(cw,ch), W=dims.W, H=dims.H;
+  var dims=yoloInputDims(cw,ch,maxSide), W=dims.W, H=dims.H;
   var scale=Math.min(W/cw,H/ch);
   var nw=Math.round(cw*scale), nh=Math.round(ch*scale);
   var ox=Math.floor((W-nw)/2), oy=Math.floor((H-nh)/2);
@@ -7507,10 +7530,10 @@ function loadYoloModel(){
       var queue=Promise.resolve();
       var detector={
         kind:size==="s"?"yolo11s":"yolo11n",
-        detect:function(canvas,maxNum,threshold){
+        detect:function(canvas,maxNum,threshold,maxSide){
           // Serialize: one wasm session, tracking calls are already
           // sequential, but keeper/mosaic passes must never overlap.
-          var run=function(){ return yoloDetect(session,canvas,maxNum,threshold); };
+          var run=function(){ return yoloDetect(session,canvas,maxNum,threshold,maxSide); };
           var p=queue.then(run,run);
           queue=p.then(function(){},function(){});
           return p;
@@ -7520,7 +7543,7 @@ function loadYoloModel(){
       var warm=document.createElement("canvas"); warm.width=640; warm.height=360;
       var wctx=warm.getContext("2d");
       wctx.fillStyle="#888"; wctx.fillRect(0,0,640,360);
-      return withTimeout(detector.detect(warm,1,0.9),180000,label+" 预热认人计算")
+      return withTimeout(detector.detect(warm,1,0.9,512),180000,label+" 预热认人计算")
         .then(function(){
           S.modelKind=detector.kind; S.modelFallbackReason=null;
           S.modelLoadPath=label+" 分成小块"; S.backend="wasm";
@@ -7705,10 +7728,10 @@ function captureFrame(maxW){
     new Error("截到的格是全黑的（t="+vid.currentTime.toFixed(1)+"s），多半是这个格式解码不了"));
   return scale;
 }
-function detectOnCanvas(canvas, threshold){
+function detectOnCanvas(canvas, threshold, maxSide){
   S.detectCalls++; // counted so cache reuse is provable in the UI/diag
   return loadModel().then(function(model){
-    return withTimeout(model.detect(canvas, 12, threshold), 20000, "认人计算");
+    return withTimeout(model.detect(canvas, 12, threshold, maxSide), 20000, "认人计算");
   }).catch(function(e){
     if(e && e.category) throw e;
     throw catError("inference", e);
@@ -7750,7 +7773,7 @@ function detectAttempt(opts){
     padCtx.fillStyle="#7f7f7f"; padCtx.fillRect(0,0,640,640);
     try{ padCtx.imageSmoothingQuality="high"; }catch(e){}
     padCtx.drawImage(detectCanvas, ox, oy, dw, dh);
-    return detectOnCanvas(padCanvas, threshold).then(function(preds){
+    return detectOnCanvas(padCanvas, threshold, opts.longSide).then(function(preds){
       return personBoxes(preds, function(bb){
         return {x:(bb[0]-ox)/s, y:(bb[1]-oy)/s, w:bb[2]/s, h:bb[3]/s};
       });
@@ -7778,14 +7801,14 @@ function detectAttempt(opts){
       }
       padCtx.putImageData(img,0,0);
     }catch(e){ /* gamma lift is best-effort; border alone still runs */ }
-    return detectOnCanvas(padCanvas, threshold).then(function(preds){
+    return detectOnCanvas(padCanvas, threshold, opts.longSide).then(function(preds){
       return personBoxes(preds, function(bb){
         return {x:((bb[0]-box2)/bs)/scale, y:((bb[1]-boy2)/bs)/scale,
                 w:(bb[2]/bs)/scale, h:(bb[3]/bs)/scale};
       });
     });
   }
-  return detectOnCanvas(detectCanvas, threshold).then(function(preds){
+  return detectOnCanvas(detectCanvas, threshold, opts.longSide).then(function(preds){
     return personBoxes(preds, function(bb){
       return {x:bb[0]/scale, y:bb[1]/scale, w:bb[2]/scale, h:bb[3]/scale};
     });
@@ -7859,7 +7882,7 @@ function detectCropAttempt(predBox){
     padCtx.imageSmoothingQuality="high";
     padCtx.drawImage(vid,sx,sy,side,side,0,0,640,640);
   }catch(e){ return Promise.resolve([]); }
-  return detectOnCanvas(padCanvas,0.06).then(function(preds){
+  return detectOnCanvas(padCanvas,0.06,448).then(function(preds){
     return personBoxes(preds,function(bb){
       return {x:sx+bb[0]/640*side, y:sy+bb[1]/640*side,
               w:bb[2]/640*side, h:bb[3]/640*side};
@@ -7867,67 +7890,57 @@ function detectCropAttempt(predBox){
   }).catch(function(){ return []; });
 }
 function detectFrameForTrack(predBoxes, forceLadder){
-  // 4K/large sources: feed the model a larger frame (960 wide)
-  // instead of crushing the stage down to 640 first
-  var maxW=S.vw>1280 ? 960 : 640;
-  return detectAttempt({threshold:0.20, maxW:maxW}).then(function(boxes){
+  var tick=(S._trackDetectTick=(S._trackDetectTick||0))+1;
+  S._trackDetectTick=tick;
+  /* 跟踪阶段是性能大头：wasm CPU 上每次推理都很贵。主检测固定
+     缩小到 512 长边；回退阶梯按帧节流，最坏情况一帧最多 2~3 次、
+     平时 1 次，不再每帧把所有变体全跑一遍。 */
+  return detectAttempt({threshold:0.20, maxW:512, longSide:512}).then(function(boxes){
     var preds=(predBoxes&&predBoxes.length)?predBoxes:[];
     var missing=preds.filter(function(pb){ return !boxesNearPred(boxes,pb); });
-    /* While lost, ALWAYS run the full ladder even if somebody is
-       standing near the predicted spot: that somebody may be a
-       dancer, and the hero — edge-cut, dark, back turned — is
-       exactly who the native view misses. Finding him elsewhere
-       in frame is what lets the identity gates refuse the dancer
-       instead of quietly adopting him. The extra inferences only
-       run during lost stretches. A weak sole box (turned back,
-       blown out, motion-blurred — score under 0.34) also counts
-       as a weak frame: the ladder may find him stronger, and in
-       a solo video there is nobody else to confuse him with. */
-    var bestScore=boxes.reduce(function(m,b){
-      return Math.max(m,b.score||0); },0);
-    var weak=bestScore<0.34;
-    if(boxes.length && !missing.length && !forceLadder && !weak)
-      return boxes;
+    var bestScore=boxes.reduce(function(m,b){ return Math.max(m,b.score||0); },0);
+    var weak=bestScore<0.32;
+    if(boxes.length && !missing.length && !forceLadder && !weak) return boxes;
     function stillMissing(cur){
       return preds.some(function(pb){ return !boxesNearPred(cur,pb); });
     }
-    // weak frame: full retry ladder, not just on the pick frame —
-    // padded letterbox at low threshold, crop-zoom around each
-    // predicted spot still missing a candidate, then (only while
-    // still missing) lowest-threshold native and tone rungs for
-    // dark / blown-out frames. Each rung stops as soon as a
-    // candidate stands near every predicted spot.
-    return detectAttempt({threshold:0.06, padded:true})
+    return detectAttempt({threshold:0.08, padded:true, maxW:512, longSide:448})
       .then(function(padded){ return mergeBoxes(boxes,padded); })
       .catch(function(){ return boxes; })
       .then(function(merged){
-        var still=preds.filter(function(pb){
-          return !boxesNearPred(merged,pb);
-        }).slice(0,3);
         var chain=Promise.resolve(merged);
-        still.forEach(function(pb){
+        var still=preds.filter(function(pb){ return !boxesNearPred(merged,pb); }).slice(0,2);
+        if(still.length && tick%2===0){
           chain=chain.then(function(cur){
-            if(boxesNearPred(cur,pb)) return cur;
-            return detectCropAttempt(pb).then(function(cropBoxes){
-              return mergeBoxes(cur,cropBoxes);
-            });
-          });
-        });
-        [{threshold:0.05,maxW:maxW},
-         {threshold:0.05,maxW:maxW,tone:"lift"},
-         {threshold:0.05,maxW:maxW,tone:"dim"},
-         {threshold:0.05,padded:true}].forEach(function(opts){
-          chain=chain.then(function(cur){
-            if(cur.length && !stillMissing(cur)) return cur;
-            return detectAttempt(opts).then(function(more){
-              return mergeBoxes(cur,more);
+            if(boxesNearPred(cur,still[0])) return cur;
+            return detectCropAttempt(still[0]).then(function(cb){
+              return mergeBoxes(cur,cb);
             }).catch(function(){ return cur; });
           });
+        }
+        chain=chain.then(function(cur){
+          if(cur.length && !stillMissing(cur)) return cur;
+          if(tick%3!==0) return cur;
+          return detectAttempt({threshold:0.05,maxW:512,longSide:448}).then(function(more){
+            return mergeBoxes(cur,more);
+          }).catch(function(){ return cur; });
+        });
+        chain=chain.then(function(cur){
+          if(cur.length && !stillMissing(cur)) return cur;
+          if(tick%6!==0) return cur;
+          var tone=null, st=S.lastFrameStats;
+          if(st && st.mean<55) tone="lift";
+          else if(st && st.mean>205) tone="dim";
+          if(!tone) return cur;
+          return detectAttempt({threshold:0.05,maxW:512,longSide:448,tone:tone})
+            .then(function(more){ return mergeBoxes(cur,more); })
+            .catch(function(){ return cur; });
         });
         return chain;
       });
   });
 }
+
 function reverseSeedVelocity(fwdPts){
   // velocity at the pick frame from the forward run, negated: the
   // reverse (head) run extrapolates backwards along his real motion
@@ -8595,10 +8608,10 @@ function extractFaceForBox(box){
    face takes >180ms on this phone, verify cadence stretches. */
 function faceVerifyEvery(){
   var avg=faceAvgMs();
-  if(avg===null) return 6;
-  if(avg>350) return 24;
-  if(avg>180) return 12;
-  return 6;
+  if(avg===null) return 18;
+  if(avg>350) return 36;
+  if(avg>180) return 24;
+  return 18;
 }
 function enrichCandidatesFace(cands,states,frameIdx){
   if(S.faceState!=="ready" || S.faceSlow) return Promise.resolve(cands);
@@ -8609,11 +8622,10 @@ function enrichCandidatesFace(cands,states,frameIdx){
   var urgent=needy.some(function(st){
     return st.lostDur>0 || st.pending || st.occluded ||
       st.switchPending; });
-  if(!urgent && frameIdx%faceVerifyEvery()!==0)
-    return Promise.resolve(cands);
   var avg=faceAvgMs();
-  if(urgent && avg!==null && avg>350 && frameIdx%2===1)
-    return Promise.resolve(cands); // very slow phone: every other lost frame
+  var faceEvery=urgent ? (avg!==null && avg>250 ? 8 : 4) : faceVerifyEvery();
+  if(frameIdx>1 && frameIdx%faceEvery!==0)
+    return Promise.resolve(cands);
   /* Rank by predicted distance AND appearance: while lost he
      may be at the far edge (the screenshot case), and ranking
      by distance alone would spend every face check on dancers
@@ -8631,7 +8643,7 @@ function enrichCandidatesFace(cands,states,frameIdx){
       return m;
     }
     return d(a)-d(b);
-  }).slice(0,urgent?6:(states.length>1?5:4));
+  }).slice(0,urgent?3:(states.length>1?3:2));
   var chain=Promise.resolve();
   ranked.forEach(function(c){
     chain=chain.then(function(){
@@ -9321,11 +9333,11 @@ function ensurePoseModel(){
   return S.poseLoading;
 }
 /* Pose inference on a canvas; returns people in canvas coords:
-   {x,y,w,h,score,kpts:[{x,y,c}×17]}. Fixed 640×640 letterbox. */
+   {x,y,w,h,score,kpts:[{x,y,c}×17]}. Fixed 448×448 letterbox. */
 var poseCanvas=document.createElement("canvas");
 var poseCtx=poseCanvas.getContext("2d",{willReadFrequently:true});
 function poseDetectCanvas(canvas){
-  var cw=canvas.width, ch=canvas.height, W=640, H=640;
+  var cw=canvas.width, ch=canvas.height, W=448, H=448;
   var scale=Math.min(W/cw,H/ch);
   var nw=Math.round(cw*scale), nh=Math.round(ch*scale);
   var ox=Math.floor((W-nw)/2), oy=Math.floor((H-nh)/2);
@@ -9455,16 +9467,13 @@ function enrichCandidatesPose(cands,states,frameIdx){
       });
     });
   }
-  if(!needy && frameIdx%12!==0) return Promise.resolve(cands);
-  /* Slow-device guard: pose inference is the heaviest per-frame
-     cost here. If it averages over 450ms, run it every third
-     needy frame instead of every frame — skeleton checks still
-     land several times a second, tracking does not crawl. */
-  if(S.poseStats.runs>=3 &&
-     S.poseStats.msTotal/S.poseStats.runs>450 && frameIdx%3!==0)
-    return Promise.resolve(cands);
+  /* 骨骼是整条链路最重的 wasm 推理：即使跟丢也绝不每帧跑，
+     慢机上再拉长间隔。 */
+  var poseAvg=S.poseStats.runs?S.poseStats.msTotal/S.poseStats.runs:0;
+  var poseEvery=needy ? (poseAvg>300?12:6) : (poseAvg>300?48:24);
+  if(frameIdx>1 && frameIdx%poseEvery!==0) return Promise.resolve(cands);
   var scale;
-  try{ scale=captureFrame(S.vw>1280?960:640); }
+  try{ scale=captureFrame(448); }
   catch(e){ return Promise.resolve(cands); }
   return poseDetectCanvas(detectCanvas).then(function(people){
     people.forEach(function(p){
@@ -11293,6 +11302,7 @@ $("startBtn").addEventListener("click",function(){
   vid.pause(); $("playBtn").textContent="播放原视频";
   var runGen=++S.runGen;
   S.processing=true; S.cancelFlag=false; S.liveBox=null; S.liveState=null;
+  if(typeof flowProcSet==="function" && flowMode()) flowProcSet("识别人物中",0);
   if(typeof setStepOpen==="function") setStepOpen("pick",false);
   S.lastProgressAt=Date.now();
   refreshActionButtons(); setDetectBusy(false);
@@ -11306,7 +11316,7 @@ $("startBtn").addEventListener("click",function(){
   $("sec-pick").scrollIntoView({behavior:"smooth",block:"start"});
   keepAwake(true);
 
-  var step=1/S.fps;
+  var step=1/effectiveTrackFps();
   var fwd=buildTimes(seedT, S.trimEnd, step);
   // Reidentify recomputes BOTH ways from the pointed frame: forward
   // until it rejoins the old tail, and backward to the start of the
@@ -11323,9 +11333,11 @@ $("startBtn").addEventListener("click",function(){
     S.lastProgressAt=Date.now();
     done++; if(state==="lost") lostCount++;
     if(box){ S.liveBox={x:box.x,y:box.y,w:box.w,h:box.h}; S.liveState=state; drawOverlay(); }
-    var pct=total?Math.round(done/total*100):100;
+    var pct=total?Math.min(100,Math.round(done/total*100)):100;
+    var shownDone=Math.min(done,total);
+    if(typeof flowProcSet==="function" && flowMode()) flowProcSet("跟踪中",pct);
     $("progBar").style.width=pct+"%";
-    $("progStatus").innerHTML="已处理 <b>"+pct+"%</b>（"+done+"/"+total+" 格）"+
+    $("progStatus").innerHTML="已处理 <b>"+pct+"%</b>（"+shownDone+"/"+total+" 格）"+
       (lostCount? "，其中 "+lostCount+" 格跟丢、镜头在原地等" : "，一直锁得很稳")+
       (state==="lost" && lostDur>1.2 ? "。这一段跟丢有点久，处理完可在下面点「重新点他确认」重新框一次" : "");
     badge.textContent = state==="lost" ? "没认准，停住等他…" : "跟踪中";
@@ -11547,6 +11559,8 @@ $("startBtn").addEventListener("click",function(){
   decide.then(function(path){
     if(runGen!==S.runGen) throw {cancelled:true,stale:true};
     if(S.cancelFlag) throw {cancelled:true};
+    if(typeof flowProcSet==="function" && flowMode())
+      flowProcSet(path==="manual-keyframes"?"生成成片中":"跟踪中",0);
     if(path==="manual-keyframes"){
       S.trackModeUsed="manual-keyframes";
       $("progTitle").textContent="按你逐帧框的位置走";
@@ -11652,6 +11666,8 @@ $("startBtn").addEventListener("click",function(){
     }
     if(isMultiSubject() && S.subjectTracks.length) refreshSubjectPoints();
     else buildOtherTracks();
+    if(typeof flowProcSet==="function" && flowMode() && S.processing)
+      flowProcSet("生成成片中",99);
     var afterKeepers=(reidentify?Promise.resolve():computeKeeperTracks());
     return afterKeepers.then(function(){
       if(S.manualMosaic.length){
@@ -13739,7 +13755,7 @@ function computeKeeperTracks(){
   if((S.mode!=="original" && S.mode!=="duo") || S.keepers.length<=1){
     S.keeperTracks=[]; return Promise.resolve();
   }
-  var step=1/S.fps, tracks=[], chain=Promise.resolve();
+  var step=1/effectiveTrackFps(), tracks=[], chain=Promise.resolve();
   S.keepers.slice(1).forEach(function(keeper,idx){
     chain=chain.then(function(){
       if(S.cancelFlag) throw {cancelled:true};
@@ -13860,7 +13876,7 @@ function addManualMosaicBox(box){
 function computeManualMosaic(){
   if(S.mosaicBusy || !S.manualMosaic.length) return Promise.resolve();
   S.mosaicBusy=true; refreshManualMosaicList();
-  var step=1/S.fps, tracks=[];
+  var step=1/effectiveTrackFps(), tracks=[];
   var chain=Promise.resolve();
   S.manualMosaic.forEach(function(m,idx){
     chain=chain.then(function(){
@@ -15234,6 +15250,7 @@ function refreshLostUI(){
       var btn=e.target.closest ? e.target.closest("button[data-reidentify-idx]") : null;
       if(!btn) return;
       var seg=S.lostSegs[parseInt(btn.getAttribute("data-reidentify-idx"),10)];
+      if(flowMode()){ openBatch(); return; }
       startReidentify(seg,btn);
     });
     $("lostAutoBtn").addEventListener("click",autoFillLost);
@@ -15312,9 +15329,9 @@ function refreshLostUI(){
       row.appendChild(tag);
     } else {
       var btn=document.createElement("button"); btn.type="button";
-      btn.textContent="重新点他确认";
+      btn.textContent=flowMode()?"补这一段":"重新点他确认";
       btn.setAttribute("data-reidentify-idx",String(idx));
-      btn.setAttribute("aria-label","重新点他确认（跟丢 "+rowNo+"，"+
+      btn.setAttribute("aria-label",(flowMode()?"补这一段":"重新点他确认")+"（跟丢 "+rowNo+"，"+
         fmt(seg.start)+" 到 "+fmt(seg.end)+"）");
       row.appendChild(btn);
     }
@@ -15335,6 +15352,7 @@ function refreshLostUI(){
   refreshNavBadge();
 }
 function finishProcessing(fallbackReason){
+  if(typeof flowProcSet==="function" && flowMode()) flowProcSet("生成成片中",100);
   setPickDirty(false);
   document.body.classList.remove("reidentifying");
   $("cancelReidentifyBtn").classList.add("hidden");
@@ -15511,6 +15529,7 @@ $("followRemainingBtn").addEventListener("click",function(){
   diag("双人一人走出画面，切换只跟剩下的人");
 });
 function startReidentify(seg,btn){
+  if(flowMode()){ openBatch(); return; }
   // Every path gives visible feedback: this button used to look dead
   // because the result section stayed visible, which (a) hid the
   // bottom confirm bar via CSS and (b) made drawOverlay draw the old
@@ -16181,9 +16200,31 @@ var FLOW_STEPS={1:$("flowStep1"),2:$("flowStep2"),3:$("flowStep3"),4:$("flowStep
 var flowState={
   step:1, fileError:false, detectFile:null, detectStarted:false,
   watchTimer:null, pollTimer:null, secondaryOpen:false, secondaryTab:"compose",
-  exportReady:false, dirty:false, lostAutoShown:false, paused:false
+  exportReady:false, dirty:false, lostAutoShown:false, paused:false,
+  procPhase:"", procPct:0
 };
 function flowMode(){ return document.body.classList.contains("flow-mode"); }
+function flowProcSet(phase,pct){
+  flowState.procPhase=phase||"";
+  flowState.procPct=Math.max(0,Math.min(100,Math.round(pct||0)));
+  var sub=$("flowProcSub");
+  if(sub) sub.textContent=(phase?phase+" · ":"")+flowState.procPct+"%";
+  var bar=$("progBar");
+  if(bar) bar.style.width=flowState.procPct+"%";
+}
+function flowRedrawPreview(){
+  if(!flowMode() || flowState.step!==4) return;
+  var pd=$("previewDock");
+  if(!pd || pd.classList.contains("hidden")) return;
+  if(typeof updatePreviewSize==="function"){ try{ updatePreviewSize(); }catch(e){} }
+  if(typeof drawPreviewFrame==="function"){ try{ drawPreviewFrame(); }catch(e){} }
+}
+function flowSchedulePreviewRedraw(){
+  if(!flowMode() || flowState.step!==4) return;
+  try{ requestAnimationFrame(function(){ flowRedrawPreview(); }); }catch(e){}
+  setTimeout(flowRedrawPreview,60);
+  setTimeout(flowRedrawPreview,240);
+}
 function flowSetStep(n){
   n=parseInt(n,10)||1;
   flowState.step=n;
@@ -16203,7 +16244,11 @@ function flowSetStep(n){
     flowTryAutoDetect();
   }
   if(n===3){ flowStartWatch(); }
-  if(n===4){ flowStopWatch(); flowSyncSave(); flowSyncBottomNav(); setTimeout(function(){ flowLayoutStage(); },40); }
+  if(n===4){
+    flowStopWatch(); flowSyncSave(); flowSyncBottomNav();
+    flowSchedulePreviewRedraw();
+    setTimeout(function(){ flowLayoutStage(); flowRedrawPreview(); },40);
+  }
   if(n!==3) flowStopWatch();
 }
 function flowMount(){
@@ -16388,14 +16433,18 @@ function focusFlowAfterTrack(){
   var n=(typeof pendingLostSegs==="function") ? pendingLostSegs().length : 0;
   if(n>0){ flowOpenLost(); }
   else { flowCloseLost(); }
-  setTimeout(function(){ flowLayoutStage(); flowSyncSave(); },60);
+  flowSchedulePreviewRedraw();
+  setTimeout(function(){ flowLayoutStage(); flowSyncSave(); flowRedrawPreview(); },60);
+  setTimeout(flowRedrawPreview,240);
 }
 function flowOpenLost(){
+  if(typeof refreshLostUI==="function") refreshLostUI();
   var lost=$("lostWrap"); if(lost) lost.classList.remove("hidden");
   var scrim=$("flowLostModalScrim"), modal=$("flowLostModal");
   if(scrim) scrim.classList.remove("hidden");
-  if(modal) modal.classList.remove("hidden");
+  if(modal){ modal.classList.remove("hidden"); modal.scrollTop=0; }
   var reopen=$("flowLostReopenBtn"); if(reopen) reopen.classList.add("hidden");
+  flowSchedulePreviewRedraw();
 }
 function flowCloseLost(){
   var scrim=$("flowLostModalScrim"), modal=$("flowLostModal");
@@ -16407,6 +16456,7 @@ function flowCloseLost(){
     reopen.classList.toggle("hidden", !(flowState.step===4 && n>0));
     if(n>0) reopen.textContent="还有 "+n+" 段没认准，点这里补";
   }
+  setTimeout(function(){ flowSchedulePreviewRedraw(); },30);
 }
 function flowLatestDownload(){
   var wrap=$("exportResults"); if(!wrap) return null;
@@ -16525,6 +16575,7 @@ function flowBind(){
     var res=$("exportResults"); if(res) res.innerHTML="";
     var st=$("exportStatus"); if(st) st.innerHTML="";
     var q=$("exportQueue"); if(q) q.innerHTML="";
+    if(typeof flowProcSet==="function") flowProcSet("识别人物中",0);
     flowSetStep(3);
     setTimeout(function(){
       try{ $("startBtn").click(); }catch(e){}
