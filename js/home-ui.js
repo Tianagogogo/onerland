@@ -876,7 +876,9 @@ function homeTimelineSaleStatusHtml(item, options) {
     const statusKey = latest && typeof normalizeSaleRoundStatus === 'function'
       ? normalizeSaleRoundStatus(latest.status)
       : '';
-    const resultText = statusKey === 'soldout' ? '已售罄' : (statusKey === 'pending' ? '待官宣' : '已开票');
+    const resultText = statusKey === 'soldout' ? '已售罄'
+      : (statusKey === 'pending' ? '待官宣'
+        : (statusKey === 'upcoming' ? '未开票' : '已开票'));
     const roundName = latest ? homeSaleRoundPlainName(latest) : '开票';
     return `<div class="tl-sale-status tl-sale-status--done" title="${escapeContributorText(`${roundName}${resultText}`)}">
       <span class="tl-sale-status-text">🎫 ${escapeContributorText(roundName)}${resultText}</span>

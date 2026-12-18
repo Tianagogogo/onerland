@@ -462,9 +462,12 @@ function getSaleRoundView(round, nextRound, now) {
   const hasTs = !isNaN(round && round.ts);
   if (hasTs && round.ts <= now) return { label: '已开票', tone: 'past', active: false };
   if (hasTs && nextRound && nextRound.index === round.index) return { label: '倒计时中', tone: 'active', active: true };
-  if (!hasTs) return status === 'waiting'
-    ? { label: '待开票', tone: 'upcoming', active: false }
-    : { label: '待官宣', tone: 'pending', active: false };
+  if (!hasTs) {
+    if (status === 'upcoming') return { label: '未开票', tone: 'upcoming', active: false };
+    return status === 'waiting'
+      ? { label: '待开票', tone: 'upcoming', active: false }
+      : { label: '待官宣', tone: 'pending', active: false };
+  }
   return { label: status === 'waiting' ? '待开票' : '未开票', tone: 'upcoming', active: false };
 }
 
