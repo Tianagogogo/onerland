@@ -13,6 +13,8 @@ window.POSTER_LOCAL_MAP = {
   "133": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-12-06/1796056630671-ugmz6i.jpg",
   // 「极尽声色」青岛站（记录 269，2027-01-01）：官宣海报已本地化
   "269": "assets/posters/269.jpg",
+  // 「极尽声色」青岛站加场（记录 270，2027-01-02）：同系列海报
+  "270": "assets/posters/269.jpg",
   "32": "assets/posters/32.jpg",
   "33": "assets/posters/33.jpg",
   "35": "assets/posters/35.jpg",
