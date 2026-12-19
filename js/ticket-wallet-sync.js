@@ -99,7 +99,7 @@
     if (disabled) return { ok: false, reason: 'disabled' };
     if (!signedIn()) return { ok: false, reason: 'anonymous' };
     if (syncing) return { ok: false, reason: 'busy' };
-    if (!force && Date.now() - lastSyncAt < 15000) return { ok: false, reason: 'throttled' };
+    if (!force && Date.now() - lastSyncAt < 60000) return { ok: false, reason: 'throttled' };
     syncing = true;
     try {
       const cloudRows = await fetchCloud();

@@ -12,7 +12,7 @@
     'ratedAt', 'noteUpdatedAt', 'securityLevel', 'securityDetail',
     'securityUpdatedAt', 'buddyName', 'buddyUpdatedAt'
   ];
-  const MIN_INTERVAL = 30000;
+  const MIN_INTERVAL = 60000;
   let syncing = false;
   let lastSyncAt = 0;
   let disabledUntil = 0;

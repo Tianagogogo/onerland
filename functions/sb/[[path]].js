@@ -14,18 +14,18 @@ const ALLOWED_ORIGINS = new Set([
   'https://www.onerland.com',
 ]);
 
-// 只读 RPC 白名单：这些接口结果可安全缓存（公开数据，不含用户私有内容）
-const READ_ONLY_RPC = new Set([
-  'oner_public_shows',
-  'oner_public_show_detail',
-  'oner_public_show_images',
-  'oner_content_version',
-  'get_public_thanks_list',
-  'get_approved_contributor_credits',
-]);
+// 只读 RPC 白名单：按数据变化频率分级缓存（公开数据，不含用户私有内容）
+const RPC_TTL_MS = Object.freeze({
+  oner_content_version: 60 * 1000,              // 版本探测 1 分钟，尽快感知后台更新
+  oner_public_shows: 180 * 1000,                // 演出列表 3 分钟
+  oner_public_show_detail: 180 * 1000,          // 演出详情 3 分钟
+  oner_public_show_images: 180 * 1000,          // 场次图集 3 分钟
+  get_public_thanks_list: 300 * 1000,           // 公开致谢墙 5 分钟
+  get_approved_contributor_credits: 300 * 1000  // 鸣谢名单 5 分钟
+});
 
 const IMAGE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 公开图片 7 天
-const READ_TTL_MS = 5 * 60 * 1000;             // 只读接口 5 分钟
+const READ_TTL_MS = 5 * 60 * 1000;             // 其余带 select 的只读 REST GET 5 分钟
 const CACHE_HEADER_AT = 'x-onerland-cached-at';
 const CACHE_HEADER_TTL = 'x-onerland-cache-ttl';
 
@@ -64,7 +64,9 @@ function cachePolicy(targetPath, method, bodyText) {
   }
   if (method === 'POST' && targetPath.startsWith('/rest/v1/rpc/')) {
     const name = targetPath.slice('/rest/v1/rpc/'.length).split('?')[0];
-    if (READ_ONLY_RPC.has(name)) return { ttl: READ_TTL_MS, kind: 'rpc' };
+    if (Object.prototype.hasOwnProperty.call(RPC_TTL_MS, name)) {
+      return { ttl: RPC_TTL_MS[name], kind: 'rpc' };
+    }
     return null;
   }
   if (method === 'GET' && targetPath.startsWith('/rest/v1/') && !targetPath.includes('rpc/')) {

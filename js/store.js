@@ -5741,7 +5741,7 @@ if (!window.__securityTagsStorageBound) {
     if (document.visibilityState !== 'visible') return;
     if (window.isSupabaseQuotaBlocked && window.isSupabaseQuotaBlocked()) return;
     const now = Date.now();
-    if (now - __lastSecurityFocusSyncAt < 30000) return;
+    if (now - __lastSecurityFocusSyncAt < 3 * 60 * 1000) return;
     __lastSecurityFocusSyncAt = now;
     syncSecurityTagsAcrossTabs();
   });

@@ -203,5 +203,5 @@
     if (document.visibilityState === 'visible' && unlocked()) refresh({});
   });
   // 解锁 / 锁定后刷新
-  setInterval(() => { if (unlocked()) refresh({}); }, 3 * 60 * 1000);
+  setInterval(() => { if (unlocked()) refresh({}); }, 10 * 60 * 1000);
 })();
