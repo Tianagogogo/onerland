@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1797684003008,
+  "updatedAt": 1797687537204,
   "failedSources": [
     "ONER-微博",
     "ONER-小红书",
@@ -19,6 +19,7 @@
     "木子洋-微博",
     "木子洋-小红书",
     "木子洋-抖音",
+    "木子洋-TikTok",
     "木子洋-Instagram",
     "灵超-微博",
     "灵超-小红书",
@@ -83,17 +84,6 @@
       "timestamp": 1795233608000
     },
     {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "Exit the car, let’s meet up.#kwin #inmyfeelings #slowmo",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7710339370720496927",
-      "timestamp": 1795203278000
-    },
-    {
       "artistId": "qins",
       "artistName": "坤音娱乐",
       "accountId": "qins_yt",
@@ -116,17 +106,6 @@
       "timestamp": 1795152880000
     },
     {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "Be your angel.#kwin #trend #outfitchange",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7709937343523753230",
-      "timestamp": 1795109674000
-    },
-    {
       "artistId": "qins",
       "artistName": "坤音娱乐",
       "accountId": "qins_yt",
@@ -136,94 +115,6 @@
       "imgs": [],
       "link": "https://www.youtube.com/watch?v=bTOWDkZHCfc",
       "timestamp": 1795060808000
-    },
-    {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "Dazzle you.#kwin #fashion #ootd",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7709527819168124191",
-      "timestamp": 1795014324000
-    },
-    {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "An apple.#kwin #trending #idol",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7701728833149422878",
-      "timestamp": 1793198481000
-    },
-    {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "🕶️🕶️🕶️ #kwin #dancevibes #dance",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7699908522108062989",
-      "timestamp": 1792774657000
-    },
-    {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "My new music box.#kwin #fyp",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7699518683567099149",
-      "timestamp": 1792683890000
-    },
-    {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "Get it done in one go.#kwin #handsome",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7698684459276684574",
-      "timestamp": 1792489657000
-    },
-    {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "Wait, let me wipe the camera.#kwin #idol",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7697954507581345054",
-      "timestamp": 1792319702000
-    },
-    {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "Bring something different. #musictok #kwin #style",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7697335447072148767",
-      "timestamp": 1792175566000
-    },
-    {
-      "artistId": "kwin",
-      "artistName": "木子洋",
-      "accountId": "mzy_tt",
-      "platformName": "TikTok",
-      "platformColor": "#F90092",
-      "text": "sparkle ✨#kwin #idol",
-      "imgs": [],
-      "link": "https://www.tiktok.com/@kwin_oner/video/7696573399388146975",
-      "timestamp": 1791998138000
     },
     {
       "artistId": "qins",
