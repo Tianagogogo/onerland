@@ -1,0 +1,639 @@
+/* ================= 🧰 Wave-1 纯前端工具合集 =================
+ * 本地优先：不请求 Supabase；除汇率公开接口与二维码懒加载库外，记录均存 localStorage。
+ */
+(function () {
+  const LS = {
+    light: 'pt_light_v1',
+    aa: 'pt_aa_v1',
+    fx: 'pt_fx_v1',
+    reaction: 'pt_reaction_best_v1',
+    chain: 'pt_chain_v1'
+  };
+
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+
+  function readLS(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+  }
+  function writeLS(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ }
+  }
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.from((root || document).querySelectorAll(sel)); }
+  function toast(msg) { if (typeof showToast === 'function') showToast(msg); else window.alert(msg); }
+
+  const TOOLS = [
+    { key: 'light', icon: '💡', title: '补光灯', desc: '全屏纯色 / 渐变应援色屏，防息屏', group: '演出现场' },
+    { key: 'clock', icon: '⏱️', title: '抢票时钟 / 练手速', desc: '校时倒计时、卡点反应、毫秒秒表', group: '演出现场' },
+    { key: 'aa', icon: '🧮', title: '多人 AA 结算器', desc: '账本分摊、最少转账方案与长图', group: '实用效率' },
+    { key: 'fx', icon: '💱', title: '实时汇率换算', desc: '常用币种一输多看，可手动微调', group: '实用效率' },
+    { key: 'qr', icon: '🔲', title: '二维码工具', desc: '本地生成美化二维码 / 截图识别', group: '实用效率' },
+    { key: 'chain', icon: '🧾', title: '接龙清理 & 抽人', desc: '去重名单、信息提取、随机抽奖', group: '实用效率' },
+    { key: 'copy', icon: '📝', title: '文案整理 / 体检', desc: '繁简、空行、字数与限流词检查', group: '实用效率' }
+  ];
+
+  let modal = null;
+  let lightOverlay = null;
+  let lightWakeLock = null;
+  let clockTimer = 0;
+  let reaction = { active: false, target: 0, started: false };
+  let stopwatch = { start: 0, elapsed: 0, running: false, laps: [] };
+
+  // ---------- 通用弹窗 ----------
+  function ensureModal() {
+    if (modal && document.body.contains(modal)) return modal;
+    modal = document.createElement('div');
+    modal.id = 'pure-tool-modal';
+    modal.className = 'pt-modal hidden';
+    modal.innerHTML = `
+      <div class="pt-shell chronicle-card">
+        <div class="pt-head">
+          <span id="pt-title" class="pt-title"></span>
+          <button type="button" class="pt-close" onclick="PureTools.close()">✕</button>
+        </div>
+        <div id="pt-body" class="pt-body"></div>
+      </div>`;
+    modal.addEventListener('click', ev => { if (ev.target === modal) PureTools.close(); });
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  function openModal(key) {
+    const conf = TOOLS.find(x => x.key === key) || TOOLS[0];
+    const box = ensureModal();
+    $('#pt-title', box).textContent = `${conf.icon} ${conf.title}`;
+    const body = $('#pt-body', box);
+    body.innerHTML = renderTool(key);
+    box.classList.remove('hidden');
+    document.body.classList.add('pt-modal-open');
+    bindTool(key, body);
+  }
+
+  function closeModal() {
+    if (!modal) return;
+    modal.classList.add('hidden');
+    document.body.classList.remove('pt-modal-open');
+  }
+
+  // ---------- 本地演出快捷时间（不请求 Supabase） ----------
+  function localSaleRows() {
+    const rows = [];
+    try {
+      const records = typeof getMergedShowRecords === 'function' ? getMergedShowRecords() : [];
+      records.forEach(entry => {
+        const item = entry && entry.item;
+        if (!item || entry.isArchive) return;
+        let rounds = []; let meta = {};
+        try {
+          if (item.platform && String(item.platform).startsWith('META:')) {
+            meta = JSON.parse(item.platform.slice(6));
+            rounds = meta.rounds || [];
+          }
+        } catch (e) { rounds = []; }
+        const title = item.title || meta.city || meta.theme || '演出';
+        rounds.forEach(r => {
+          if (r && r.sale_time) rows.push({ title: `${title} · ${r.round_name || '开票'}`, time: String(r.sale_time) });
+        });
+      });
+    } catch (e) { /* ignore */ }
+    return rows.slice(0, 12);
+  }
+
+  // ---------- 工具渲染 ----------
+  function renderTool(key) {
+    const renderers = { light: renderLight, clock: renderClock, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy };
+    return (renderers[key] || renderCopy)();
+  }
+
+  function renderLight() {
+    const s = Object.assign({ color: '#FFFFFF', gradient: false, brightness: 100 }, readLS(LS.light, {}));
+    const presets = [['#FFFFFF', '冷白'], ['#FFF7E6', '暖白'], ['#FFE4EC', '柔粉'], ['#FFE9A8', '琥珀黄'], ['#DDEBFF', '冰蓝']];
+    return `
+      <div class="pt-light-hint">💡 可将手机系统屏幕亮度拉至最高；轻点屏幕切换控制条。</div>
+      <div class="pt-row"><span class="pt-label">预设色</span><div class="pt-chip-row">
+        ${presets.map(p => `<button type="button" class="pt-swatch" data-color="${p[0]}" style="--sw:${p[0]}" title="${p[1]}">${p[1]}</button>`).join('')}
+      </div></div>
+      <div class="pt-row"><span class="pt-label">自定义</span>
+        <input type="color" id="pt-light-color" value="${s.color}" />
+        <label class="pt-check"><input type="checkbox" id="pt-light-gradient" ${s.gradient ? 'checked' : ''}/> 柔和渐变</label>
+      </div>
+      <div class="pt-row"><span class="pt-label">亮度</span>
+        <input type="range" id="pt-light-bright" min="20" max="100" value="${s.brightness}" />
+        <span id="pt-light-bright-text">${s.brightness}%</span>
+      </div>
+      <button type="button" class="pt-primary" id="pt-light-open">🚀 打开全屏补光</button>`;
+  }
+
+  function renderClock() {
+    const chips = localSaleRows();
+    return `
+      <div class="pt-tabs" id="pt-clock-tabs">
+        <button type="button" class="pt-tab is-on" data-tab="countdown">校时倒计时</button>
+        <button type="button" class="pt-tab" data-tab="reaction">练手速</button>
+        <button type="button" class="pt-tab" data-tab="stopwatch">毫秒秒表</button>
+      </div>
+      <section data-clock="countdown">
+        <div class="pt-chip-row">
+          ${chips.map(c => `<button type="button" class="pt-chip" data-time="${esc(c.time)}">${esc(c.title)}</button>`).join('') || '<span class="pt-muted">本机暂无待开票场次，可手动选时间</span>'}
+        </div>
+        <div class="pt-row"><span class="pt-label">开票时间</span><input type="datetime-local" id="pt-clock-date" step="1" /></div>
+        <div class="pt-countdown-big" id="pt-clock-big">--</div>
+        <div class="pt-muted" id="pt-clock-offset">本机时间为准</div>
+      </section>
+      <section data-clock="reaction" class="hidden">
+        <div class="pt-row"><span class="pt-label">倒计时秒数</span><input type="number" id="pt-reaction-seconds" min="1" max="30" value="3" /></div>
+        <div class="pt-reaction-stage" id="pt-reaction-stage">点击开始，归零瞬间点「立即购票」</div>
+        <div class="pt-row"><button type="button" class="pt-primary" id="pt-reaction-start">开始卡点</button><button type="button" class="pt-secondary" id="pt-reaction-buy" disabled>立即购票</button></div>
+        <div class="pt-muted" id="pt-reaction-result">最佳成绩：${readLS(LS.reaction, null) == null ? '暂无' : `${readLS(LS.reaction)} ms`}</div>
+      </section>
+      <section data-clock="stopwatch" class="hidden">
+        <div class="pt-countdown-big" id="pt-stopwatch-time">0.000s</div>
+        <div class="pt-btn-row">
+          <button type="button" class="pt-primary" id="pt-stop-start">开始 / 暂停</button>
+          <button type="button" class="pt-secondary" id="pt-stop-lap">计次</button>
+          <button type="button" class="pt-secondary" id="pt-stop-reset">归零</button>
+        </div>
+        <ol id="pt-stop-laps" class="pt-laps"></ol>
+      </section>`;
+  }
+
+  function defaultAA() {
+    return { ledgers: { '某站巡演': { members: ['A', 'B', 'C'], expenses: [] } }, current: '某站巡演' };
+  }
+  function renderAA() {
+    const data = Object.assign(defaultAA(), readLS(LS.aa, {}));
+    const ledger = data.ledgers[data.current] || data.ledgers[Object.keys(data.ledgers)[0]];
+    const members = ledger.members;
+    return `
+      <div class="pt-row">
+        <select id="pt-aa-ledger">${Object.keys(data.ledgers).map(n => `<option ${n === data.current ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+        <button type="button" class="pt-secondary" id="pt-aa-new">新建账本</button>
+        <button type="button" class="pt-secondary" id="pt-aa-del">删除</button>
+      </div>
+      <div class="pt-row"><span class="pt-label">成员</span><div class="pt-chip-row" id="pt-aa-members">
+        ${members.map(m => `<span class="pt-member">${esc(m)}<button type="button" data-member="${esc(m)}">×</button></span>`).join('')}
+      </div><input type="text" id="pt-aa-member-input" placeholder="加成员" /></div>
+      <div class="pt-card-grid">
+        <label>垫付人<select id="pt-aa-payer">${members.map(m => `<option>${esc(m)}</option>`).join('')}</select></label>
+        <label>金额（元）<input type="number" id="pt-aa-amount" step="0.01" min="0" /></label>
+        <label>事项备注<input type="text" id="pt-aa-note" placeholder="如：车票 / 住宿" /></label>
+      </div>
+      <div class="pt-row"><span class="pt-label">分摊人</span><div class="pt-check-row" id="pt-aa-parts">
+        ${members.map(m => `<label class="pt-check"><input type="checkbox" value="${esc(m)}" checked/> ${esc(m)}</label>`).join('')}
+      </div></div>
+      <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-aa-add">记一笔</button></div>
+      <div id="pt-aa-expenses" class="pt-list"></div>
+      <div id="pt-aa-settle" class="pt-settle"></div>
+      <div class="pt-btn-row"><button type="button" class="pt-secondary" id="pt-aa-copy">复制明细</button><button type="button" class="pt-secondary" id="pt-aa-image">生成长图</button></div>`;
+  }
+
+  function renderFX() {
+    const cached = readLS(LS.fx, {});
+    const codes = ['CNY', 'JPY', 'KRW', 'HKD', 'TWD', 'USD', 'THB', 'SGD'];
+    return `
+      <div class="pt-row"><span class="pt-label">金额</span><input type="number" id="pt-fx-amount" value="100" step="0.01" /></div>
+      <div class="pt-row"><span class="pt-label">基准币</span><select id="pt-fx-base">${codes.map(c => `<option ${c === 'CNY' ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+      <label class="pt-check"><input type="checkbox" id="pt-fx-manual"/> 手动微调汇率</label>
+      <button type="button" class="pt-secondary" id="pt-fx-reset">重置为实时汇率</button>
+      <div id="pt-fx-rows" class="pt-fx-rows"></div>
+      <div class="pt-muted" id="pt-fx-time">${cached.updated ? `更新时间：${cached.updated}` : '正在拉取公开汇率…'}</div>`;
+  }
+
+  function renderQR() {
+    return `
+      <div class="pt-tabs" id="pt-qr-tabs">
+        <button type="button" class="pt-tab is-on" data-tab="gen">生成</button>
+        <button type="button" class="pt-tab" data-tab="decode">识别</button>
+      </div>
+      <section data-qr="gen">
+        <textarea id="pt-qr-text" rows="3" placeholder="输入网址或文本"></textarea>
+        <div class="pt-row"><span class="pt-label">码点色</span><input type="color" id="pt-qr-fg" value="#111827" /><span class="pt-label">背景色</span><input type="color" id="pt-qr-bg" value="#FFFFFF" /></div>
+        <div class="pt-row"><span class="pt-label">Logo</span><input type="file" id="pt-qr-logo" accept="image/*" /></div>
+        <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-qr-gen">生成二维码</button><button type="button" class="pt-secondary" id="pt-qr-download">导出 PNG</button></div>
+        <canvas id="pt-qr-canvas" class="pt-qr-canvas"></canvas>
+      </section>
+      <section data-qr="decode" class="hidden">
+        <div class="pt-muted">上传截图或直接 Ctrl/Cmd+V 粘贴，图片只在本机解析。</div>
+        <div class="pt-row"><input type="file" id="pt-qr-file" accept="image/*" /></div>
+        <canvas id="pt-qr-decode-canvas" class="pt-qr-canvas"></canvas>
+        <div id="pt-qr-result" class="pt-result"></div>
+      </section>`;
+  }
+
+  function renderChain() {
+    return `
+      <textarea id="pt-chain-input" rows="8" placeholder="粘贴群接龙文本，如：&#10;1. 张三&#10;② 李四&#10;1. 张三"></textarea>
+      <div class="pt-btn-row">
+        <button type="button" class="pt-primary" id="pt-chain-clean">清理并去重</button>
+        <button type="button" class="pt-secondary" id="pt-chain-copy">复制名单</button>
+        <button type="button" class="pt-secondary" id="pt-chain-extract">提取信息</button>
+      </div>
+      <div id="pt-chain-stats" class="pt-muted"></div>
+      <div id="pt-chain-list" class="pt-list"></div>
+      <div class="pt-row"><span class="pt-label">抽 N 人</span><input type="number" id="pt-chain-n" min="1" max="50" value="1" /><button type="button" class="pt-secondary" id="pt-chain-draw">随机抽人</button></div>
+      <div id="pt-chain-result" class="pt-result"></div>
+      <div id="pt-chain-extract-out" class="pt-result"></div>`;
+  }
+
+  function renderCopy() {
+    const words = ['最', '第一', '国家级', '独家', '首发', '限时', '秒杀', '必买', '神器', '万能', '永久', '绝对', '全网最低', '抽奖', '微信', '加群', '私信'];
+    return `
+      <textarea id="pt-copy-input" rows="8" placeholder="粘贴需要整理的文案"></textarea>
+      <div class="pt-muted" id="pt-copy-stats"></div>
+      <div class="pt-btn-row">
+        <button type="button" class="pt-secondary" id="pt-copy-s2t">简 → 繁</button>
+        <button type="button" class="pt-secondary" id="pt-copy-t2s">繁 → 简</button>
+        <button type="button" class="pt-secondary" id="pt-copy-blank">清理空行</button>
+        <label class="pt-check"><input type="checkbox" id="pt-copy-keepblank"/> 防吞空行</label>
+      </div>
+      <div class="pt-card-grid"><label>敏感 / 限流词预览<div id="pt-copy-words" class="pt-words">${words.map(w => `<span>${esc(w)}</span>`).join('')}</div></label></div>
+      <div id="pt-copy-preview" class="pt-preview"></div>
+      <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-copy-apply">应用到输入框</button><button type="button" class="pt-secondary" id="pt-copy-copy">复制结果</button></div>
+      <div class="pt-muted">词表仅供参考，以各平台实际审核为准。</div>`;
+  }
+
+  // ---------- 绑定 ----------
+  function bindTool(key, body) {
+    const bind = { light: bindLight, clock: bindClock, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy };
+    if (bind[key]) bind[key](body);
+  }
+
+  function bindLight(body) {
+    const state = Object.assign({ color: '#FFFFFF', gradient: false, brightness: 100 }, readLS(LS.light, {}));
+    const color = $('#pt-light-color', body), bright = $('#pt-light-bright', body), grad = $('#pt-light-gradient', body);
+    function apply() {
+      state.color = color.value; state.brightness = Number(bright.value); state.gradient = grad.checked;
+      $('#pt-light-bright-text', body).textContent = `${state.brightness}%`;
+      writeLS(LS.light, state);
+    }
+    $all('.pt-swatch', body).forEach(btn => btn.addEventListener('click', () => { color.value = btn.dataset.color; apply(); }));
+    [color, bright, grad].forEach(el => el.addEventListener('input', apply));
+    $('#pt-light-open', body).addEventListener('click', openLightOverlay);
+    apply();
+  }
+
+  function openLightOverlay() {
+    const state = readLS(LS.light, { color: '#FFFFFF', gradient: false, brightness: 100 });
+    if (!lightOverlay) {
+      lightOverlay = document.createElement('div');
+      lightOverlay.id = 'pt-light-overlay';
+      lightOverlay.innerHTML = `
+        <button type="button" class="pt-light-exit" onclick="PureTools.closeLight()">✕ 退出</button>
+        <div class="pt-light-controls">
+          <div class="pt-light-row">补光灯已开启 · 轻点屏幕隐藏控制条</div>
+        </div>`;
+      document.body.appendChild(lightOverlay);
+      lightOverlay.addEventListener('click', ev => {
+        if (ev.target.closest('.pt-light-exit')) return;
+        $('.pt-light-controls', lightOverlay).classList.toggle('is-hidden');
+      });
+      lightOverlay.addEventListener('dblclick', () => $('.pt-light-controls', lightOverlay).classList.toggle('is-hidden'));
+    }
+    document.body.classList.add('pt-light-open');
+    applyLightState(state);
+    requestWakeLock();
+  }
+  function applyLightState(state) {
+    if (!lightOverlay) return;
+    const bg = state.gradient ? `linear-gradient(135deg, ${state.color}, ${shade(state.color, 28)})` : state.color;
+    lightOverlay.style.background = bg;
+    lightOverlay.style.filter = `brightness(${state.brightness / 100})`;
+  }
+  function shade(hex, delta) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    const ch = v => Math.max(0, Math.min(255, v + delta));
+    return `#${[ch((n >> 16) & 255), ch((n >> 8) & 255), ch(n & 255)].map(x => x.toString(16).padStart(2, '0')).join('')}`;
+  }
+  async function requestWakeLock() {
+    if (!navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') return;
+    try { lightWakeLock = await navigator.wakeLock.request('screen'); } catch (e) { lightWakeLock = null; }
+  }
+  function releaseWakeLock() { if (lightWakeLock) { try { lightWakeLock.release(); } catch (e) {} lightWakeLock = null; } }
+
+  function bindClock(body) {
+    let serverOffset = 0;
+    const dateInput = $('#pt-clock-date', body);
+    const big = $('#pt-clock-big', body);
+    // 同域静态资源 HEAD 校准本机偏移；失败静默回退本机时间
+    fetch('./index.html', { method: 'HEAD', cache: 'no-store' }).then(r => {
+      const d = r.headers.get('Date');
+      if (d) serverOffset = new Date(d).getTime() - Date.now();
+      $('#pt-clock-offset', body).textContent = serverOffset ? `已对齐本机静态资源时间（偏移 ${Math.round(serverOffset)}ms）` : '本机时间为准';
+    }).catch(() => {});
+
+    function fmt(ms) {
+      if (ms < 0) ms = 0;
+      const d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000) % 24, m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, x = Math.floor(ms % 1000);
+      return `${d}天 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(x).padStart(3, '0')}`;
+    }
+    function tick() {
+      const target = dateInput.value ? new Date(dateInput.value).getTime() : NaN;
+      if (!Number.isNaN(target)) big.textContent = fmt(target - (Date.now() + serverOffset));
+      clockTimer = requestAnimationFrame(tick);
+    }
+    tick();
+    $all('.pt-chip', body).forEach(btn => btn.addEventListener('click', () => { dateInput.value = btn.dataset.time.slice(0, 16); }));
+    $all('#pt-clock-tabs .pt-tab', body).forEach(tab => tab.addEventListener('click', () => {
+      $all('#pt-clock-tabs .pt-tab', body).forEach(t => t.classList.remove('is-on'));
+      tab.classList.add('is-on');
+      $all('[data-clock]', body).forEach(sec => sec.classList.toggle('hidden', sec.dataset.clock !== tab.dataset.tab));
+    }));
+
+    const secInput = $('#pt-reaction-seconds', body), stage = $('#pt-reaction-stage', body), buy = $('#pt-reaction-buy', body), result = $('#pt-reaction-result', body);
+    $('#pt-reaction-start', body).addEventListener('click', () => {
+      reaction.active = true; reaction.started = false; reaction.target = performance.now() + Number(secInput.value || 3) * 1000;
+      buy.disabled = true; stage.textContent = '等待归零…';
+      const wait = () => {
+        if (!reaction.active) return;
+        if (performance.now() >= reaction.target) { reaction.started = true; buy.disabled = false; stage.textContent = '⚠️ 现在点「立即购票」'; return; }
+        requestAnimationFrame(wait);
+      };
+      wait();
+    });
+    buy.addEventListener('click', () => {
+      if (!reaction.started) return;
+      const delta = Math.round(performance.now() - reaction.target);
+      const best = readLS(LS.reaction, null);
+      const bestAbs = best == null ? null : Math.abs(best);
+      if (bestAbs == null || Math.abs(delta) < bestAbs) writeLS(LS.reaction, delta);
+      result.textContent = `本次 ${delta >= 0 ? '+' : ''}${delta} ms；最佳 ${readLS(LS.reaction)} ms`;
+      reaction.started = false; reaction.active = false; buy.disabled = true;
+    });
+
+    const swTime = $('#pt-stopwatch-time', body), laps = $('#pt-stop-laps', body);
+    function swRender() {
+      const now = stopwatch.running ? stopwatch.elapsed + (performance.now() - stopwatch.start) : stopwatch.elapsed;
+      swTime.textContent = `${(now / 1000).toFixed(3)}s`;
+      laps.innerHTML = stopwatch.laps.map((l, i) => `<li>#${i + 1} · ${(l / 1000).toFixed(3)}s</li>`).join('');
+    }
+    $('#pt-stop-start', body).addEventListener('click', () => {
+      if (stopwatch.running) { stopwatch.elapsed += performance.now() - stopwatch.start; stopwatch.running = false; }
+      else { stopwatch.start = performance.now(); stopwatch.running = true; }
+      swRender();
+    });
+    $('#pt-stop-lap', body).addEventListener('click', () => { if (stopwatch.running) { stopwatch.laps.unshift(stopwatch.elapsed + performance.now() - stopwatch.start); stopwatch.laps = stopwatch.laps.slice(0, 10); swRender(); } });
+    $('#pt-stop-reset', body).addEventListener('click', () => { stopwatch = { start: 0, elapsed: 0, running: false, laps: [] }; swRender(); });
+    swRender();
+  }
+
+  function aaState() { return Object.assign(defaultAA(), readLS(LS.aa, {})); }
+  function saveAA(data) { writeLS(LS.aa, data); }
+  function bindAA(body) {
+    let data = aaState();
+    function current() { return data.ledgers[data.current]; }
+    function render() {
+      const led = current();
+      $('#pt-aa-members', body).innerHTML = led.members.map(m => `<span class="pt-member">${esc(m)}<button type="button" data-member="${esc(m)}">×</button></span>`).join('');
+      $('#pt-aa-payer', body).innerHTML = led.members.map(m => `<option>${esc(m)}</option>`).join('');
+      $('#pt-aa-parts', body).innerHTML = led.members.map(m => `<label class="pt-check"><input type="checkbox" value="${esc(m)}" checked/> ${esc(m)}</label>`).join('');
+      $('#pt-aa-ledger', body).innerHTML = Object.keys(data.ledgers).map(n => `<option ${n === data.current ? 'selected' : ''}>${esc(n)}</option>`).join('');
+      $('#pt-aa-expenses', body).innerHTML = led.expenses.map((e, i) => `<div class="pt-list-row">${esc(e.payer)} 付 ¥${(e.amount / 100).toFixed(2)} · ${esc(e.note || '未备注')} · ${e.parts.join('、')}<button type="button" data-del="${i}">删</button></div>`).join('') || '<div class="pt-muted">暂无账目</div>';
+      settleAA(led);
+    }
+    function settleAA(led) {
+      const bal = {}; led.members.forEach(m => bal[m] = 0);
+      led.expenses.forEach(e => {
+        const parts = e.parts.length ? e.parts : led.members;
+        const share = Math.floor(e.amount / parts.length), rem = e.amount - share * parts.length;
+        bal[e.payer] += e.amount;
+        parts.forEach((p, i) => bal[p] -= share + (i < rem ? 1 : 0));
+      });
+      const debtors = Object.entries(bal).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]);
+      const creditors = Object.entries(bal).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+      const moves = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(-debtors[i][1], creditors[j][1]);
+        moves.push(`${debtors[i][0]} → ${creditors[j][0]} ¥${(pay / 100).toFixed(2)}`);
+        debtors[i][1] += pay; creditors[j][1] -= pay;
+        if (debtors[i][1] === 0) i++; if (creditors[j][1] === 0) j++;
+      }
+      $('#pt-aa-settle', body).innerHTML = moves.length ? `<div class="pt-settle-title">最少转账方案</div>${moves.map(m => `<div class="pt-settle-row">${esc(m)}</div>`).join('')}` : '<div class="pt-muted">已结清，无需转账</div>';
+      return { bal, moves };
+    }
+    body.addEventListener('click', ev => {
+      const m = ev.target.closest('[data-member]'); if (m) { const led = current(); led.members = led.members.filter(x => x !== m.dataset.member); saveAA(data); render(); return; }
+      const d = ev.target.closest('[data-del]'); if (d) { current().expenses.splice(Number(d.dataset.del), 1); saveAA(data); render(); }
+    });
+    $('#pt-aa-member-input', body).addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter') return;
+      const v = ev.target.value.trim(); if (v && !current().members.includes(v)) current().members.push(v);
+      ev.target.value = ''; saveAA(data); render();
+    });
+    $('#pt-aa-ledger', body).addEventListener('change', ev => { data.current = ev.target.value; saveAA(data); render(); });
+    $('#pt-aa-new', body).addEventListener('click', () => { const n = prompt('新账本名称：'); if (!n) return; data.ledgers[n] = { members: ['A', 'B'], expenses: [] }; data.current = n; saveAA(data); render(); });
+    $('#pt-aa-del', body).addEventListener('click', () => { if (Object.keys(data.ledgers).length <= 1) return toast('至少保留一个账本'); delete data.ledgers[data.current]; data.current = Object.keys(data.ledgers)[0]; saveAA(data); render(); });
+    $('#pt-aa-add', body).addEventListener('click', () => {
+      const led = current(); const payer = $('#pt-aa-payer', body).value;
+      const amount = Math.round(Number($('#pt-aa-amount', body).value || 0) * 100);
+      const note = $('#pt-aa-note', body).value.trim();
+      const parts = $all('#pt-aa-parts input:checked', body).map(i => i.value);
+      if (!amount) return toast('请输入金额');
+      led.expenses.push({ payer, amount, note, parts: parts.length ? parts : led.members.slice() });
+      saveAA(data); render();
+    });
+    $('#pt-aa-copy', body).addEventListener('click', () => {
+      const led = current(); const { moves } = settleAA(led);
+      const lines = [`【${data.current} AA 明细】`, ...led.expenses.map((e, i) => `${i + 1}. ${e.payer} 付 ¥${(e.amount / 100).toFixed(2)}｜${e.note || '未备注'}｜分摊：${e.parts.join('、')}`), '', '转账方案：', ...moves];
+      copyText(lines.join('\n'));
+    });
+    $('#pt-aa-image', body).addEventListener('click', () => aaLongImage(data));
+    render();
+  }
+
+  function aaLongImage(data) {
+    const led = data.ledgers[data.current];
+    const canvas = document.createElement('canvas'); canvas.width = 720; canvas.height = 360 + led.expenses.length * 34 + 80;
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#F4F7FA'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#1E293B'; ctx.font = 'bold 28px sans-serif'; ctx.fillText(`${data.current} AA 结算`, 36, 52);
+    ctx.font = '18px sans-serif'; let y = 92;
+    led.expenses.forEach((e, i) => { ctx.fillText(`${i + 1}. ${e.payer} ¥${(e.amount / 100).toFixed(2)} ${e.note || ''}`, 36, y); y += 34; });
+    const { moves } = settleAA(led); y += 12; moves.forEach(m => { ctx.fillText(m, 36, y); y += 30; });
+    const a = document.createElement('a'); a.download = 'aa-settle.png'; a.href = canvas.toDataURL('image/png'); a.click();
+  }
+
+  function fxRates() { return readLS(LS.fx, { rates: {}, updated: '', manual: {} }); }
+  function bindFX(body) {
+    const codes = ['CNY', 'JPY', 'KRW', 'HKD', 'TWD', 'USD', 'THB', 'SGD'];
+    let cache = fxRates();
+    function eff(code) { return ($('#pt-fx-manual', body).checked && cache.manual[code]) || cache.rates[code] || 1; }
+    async function refresh() {
+      try {
+        const r = await fetch('https://open.er-api.com/v6/latest/CNY', { cache: 'no-store' });
+        const j = await r.json();
+        if (j && j.rates) { cache.rates = j.rates; cache.updated = new Date().toLocaleString('zh-CN'); cache.manual = cache.manual || {}; writeLS(LS.fx, cache); }
+      } catch (e) { /* 保留缓存 */ }
+      renderRows();
+    }
+    function renderRows() {
+      const amount = Number($('#pt-fx-amount', body).value || 0);
+      const base = $('#pt-fx-base', body).value;
+      const manual = $('#pt-fx-manual', body).checked;
+      const baseRate = eff(base) || 1;
+      $('#pt-fx-rows', body).innerHTML = codes.map(c => {
+        const out = amount * eff(c) / baseRate;
+        const shown = manual ? Number((cache.manual[c] || cache.rates[c] || 1).toFixed(4)) : Number(out.toFixed(4));
+        return `<label class="pt-fx-row"><span>${c}</span><input type="number" step="0.0001" value="${shown}" data-code="${c}" ${manual ? '' : 'disabled'}/></label>`;
+      }).join('');
+      $('#pt-fx-time', body).textContent = cache.updated ? `更新时间：${cache.updated}` : '暂无可用汇率缓存';
+    }
+    body.addEventListener('input', ev => {
+      if (ev.target.matches('#pt-fx-amount,#pt-fx-base,#pt-fx-manual')) renderRows();
+      if (ev.target.matches('#pt-fx-rows input')) { cache.manual[ev.target.dataset.code] = Number(ev.target.value); writeLS(LS.fx, cache); }
+    });
+    $('#pt-fx-reset', body).addEventListener('click', () => { cache.manual = {}; writeLS(LS.fx, cache); renderRows(); });
+    refresh();
+  }
+
+  function loadScript(src, key) {
+    const cache = loadScript.cache || (loadScript.cache = {});
+    if (cache[key]) return cache[key];
+    cache[key] = new Promise((resolve, reject) => {
+      const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
+    });
+    return cache[key];
+  }
+
+  function bindQR(body) {
+    $all('#pt-qr-tabs .pt-tab', body).forEach(tab => tab.addEventListener('click', () => {
+      $all('#pt-qr-tabs .pt-tab', body).forEach(t => t.classList.remove('is-on')); tab.classList.add('is-on');
+      $all('[data-qr]', body).forEach(sec => sec.classList.toggle('hidden', sec.dataset.qr !== tab.dataset.tab));
+    }));
+    let logoImg = null;
+    $('#pt-qr-logo', body).addEventListener('change', ev => { const f = ev.target.files[0]; if (!f) return; const img = new Image(); img.onload = () => { logoImg = img; }; img.src = URL.createObjectURL(f); });
+    $('#pt-qr-gen', body).addEventListener('click', async () => {
+      const text = $('#pt-qr-text', body).value.trim(); if (!text) return toast('请输入内容');
+      try {
+        await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js', 'qrcode-generator');
+        const qr = qrcode(0, logoImg ? 'H' : 'M');
+        qr.addData(text); qr.make();
+        const count = qr.getModuleCount();
+        const canvas = $('#pt-qr-canvas', body); const size = 360; const pad = 22; const cell = (size - pad * 2) / count;
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = $('#pt-qr-bg', body).value; ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = $('#pt-qr-fg', body).value;
+        for (let r = 0; r < count; r++) for (let c = 0; c < count; c++) if (qr.isDark(r, c)) ctx.fillRect(Math.round(pad + c * cell), Math.round(pad + r * cell), Math.ceil(cell), Math.ceil(cell));
+        if (logoImg) { const s = size * 0.18; ctx.fillStyle = '#fff'; ctx.fillRect(size / 2 - s / 2, size / 2 - s / 2, s, s); ctx.drawImage(logoImg, size / 2 - s / 2, size / 2 - s / 2, s, s); }
+      } catch (e) { toast('二维码库加载失败，请检查网络'); }
+    });
+    $('#pt-qr-download', body).addEventListener('click', () => { const c = $('#pt-qr-canvas', body); if (!c.width) return; const a = document.createElement('a'); a.download = 'qrcode.png'; a.href = c.toDataURL('image/png'); a.click(); });
+    async function decodeFile(file) {
+      if (!file) return;
+      try { await loadScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', 'jsqr'); } catch (e) { return toast('识别库加载失败'); }
+      const img = new Image();
+      img.onload = () => {
+        const c = $('#pt-qr-decode-canvas', body); c.width = img.width; c.height = img.height;
+        const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+        const d = ctx.getImageData(0, 0, c.width, c.height); const qr = jsQR(d.data, d.width, d.height);
+        $('#pt-qr-result', body).innerHTML = qr ? `<div>识别结果：${esc(qr.data)}</div><button type="button" class="pt-secondary" data-copy="${esc(qr.data)}">复制</button>${/^https?:\/\//.test(qr.data) ? `<a class="pt-secondary" href="${esc(qr.data)}" target="_blank" rel="noopener">打开</a>` : '<div class="pt-muted">非 https 链接，请注意安全</div>'}` : '<div class="pt-muted">未识别到二维码</div>';
+      };
+      img.src = URL.createObjectURL(file);
+    }
+    $('#pt-qr-file', body).addEventListener('change', ev => decodeFile(ev.target.files[0]));
+    body.tabIndex = 0;
+    body.addEventListener('paste', ev => { const f = ev.clipboardData && ev.clipboardData.files && ev.clipboardData.files[0]; if (f) decodeFile(f); });
+    body.addEventListener('click', ev => { const c = ev.target.closest('[data-copy]'); if (c) copyText(c.dataset.copy); });
+  }
+
+  function cleanChainLines(text) {
+    return String(text || '').split(/\r?\n/).map(line => line.trim())
+      .map(line => line.replace(/^\s*(?:#?\s*接龙\s*)?(?:\d+\s*[.\、．]|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫]|[一二三四五六七八九十]+\s*[、.．])\s*/, ''))
+      .filter(Boolean);
+  }
+  function bindChain(body) {
+    let clean = [];
+    function refresh(showAll) {
+      const raw = cleanChainLines($('#pt-chain-input', body).value);
+      const seen = new Set(); clean = []; const dup = [];
+      raw.forEach(line => { if (seen.has(line)) dup.push(line); else { seen.add(line); clean.push(line); } });
+      $('#pt-chain-stats', body).textContent = `去重前 ${raw.length} 条 → 去重后 ${clean.length} 条${dup.length ? `；重复：${[...new Set(dup)].join('、')}` : ''}`;
+      $('#pt-chain-list', body).innerHTML = clean.map((x, i) => `<div class="pt-list-row">${i + 1}. ${esc(x)}</div>`).join('') || '<div class="pt-muted">暂无名单</div>';
+    }
+    $('#pt-chain-clean', body).addEventListener('click', refresh);
+    $('#pt-chain-copy', body).addEventListener('click', () => { refresh(); copyText(clean.join('\n')); });
+    $('#pt-chain-extract', body).addEventListener('click', () => {
+      const text = $('#pt-chain-input', body).value;
+      const links = [...new Set((text.match(/https?:\/\/[^\s，。、）)]+/g) || []))];
+      const phones = [...new Set((text.match(/1[3-9]\d{9}/g) || []))];
+      const emails = [...new Set((text.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []))];
+      const mentions = [...new Set((text.match(/@[\w一-龥_-]+/g) || []))];
+      const orders = [...new Set((text.match(/\b\d{6,}\b/g) || []))];
+      $('#pt-chain-extract-out', body).innerHTML = ['链接', links, '手机号', phones, '邮箱', emails, '@昵称', mentions, '订单号', orders].map((x, i) => i % 2 === 0 ? `<div class="pt-settle-title">${x}</div>` : `<div>${x.length ? x.map(esc).join('、') : '无'}</div>`).join('');
+    });
+    $('#pt-chain-draw', body).addEventListener('click', () => {
+      refresh(); const n = Math.min(Number($('#pt-chain-n', body).value || 1), clean.length); const pool = clean.slice(); const out = [];
+      while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      $('#pt-chain-result', body).innerHTML = `<div>中奖名单：${out.map(esc).join('、')}</div><button type="button" class="pt-secondary" data-copy="${esc(out.join('、'))}">复制</button>`;
+    });
+    body.addEventListener('click', ev => { const c = ev.target.closest('[data-copy]'); if (c) copyText(c.dataset.copy); });
+  }
+
+  const TRAD2SIM = { '後': '后', '們': '们', '東': '东', '長': '长', '風': '风', '雲': '云', '愛': '爱', '夢': '梦', '見': '见', '說': '说', '話': '话', '這': '这', '個': '个', '時': '时', '間': '间', '過': '过', '還': '还', '對': '对', '從': '从', '為': '为', '於': '于', '來': '来', '場': '场', '車': '车', '馬': '马', '門': '门', '關': '关', '開': '开', '沒': '没', '實': '实', '際': '际', '點': '点', '號': '号', '頭': '头', '條': '条', '現': '现', '員': '员', '務': '务', '幫': '帮' };
+  function bindCopy(body) {
+    const words = ['最', '第一', '国家级', '独家', '首发', '限时', '秒杀', '必买', '神器', '万能', '永久', '绝对', '全网最低', '抽奖', '微信', '加群', '私信'];
+    function stats(text) {
+      const lines = text.split(/\r?\n/).filter(Boolean).length;
+      $('#pt-copy-stats', body).textContent = `字数 ${text.length} · 字符 ${[...text].length} · 非空行 ${lines}`;
+    }
+    function convert(dir) {
+      const text = $('#pt-copy-input', body).value;
+      const map = dir === 's2t' ? Object.fromEntries(Object.entries(TRAD2SIM).map(([a, b]) => [b, a])) : TRAD2SIM;
+      return [...text].map(ch => map[ch] || ch).join('');
+    }
+    function preview() {
+      const text = $('#pt-copy-input', body).value; stats(text);
+      let html = esc(text);
+      words.forEach(w => { if (text.includes(w)) html = html.split(esc(w)).join(`<mark>${esc(w)}</mark>`); });
+      $('#pt-copy-preview', body).innerHTML = html || '<div class="pt-muted">预览为空</div>';
+    }
+    $('#pt-copy-input', body).addEventListener('input', preview);
+    $('#pt-copy-s2t', body).addEventListener('click', () => { $('#pt-copy-input', body).value = convert('s2t'); preview(); });
+    $('#pt-copy-t2s', body).addEventListener('click', () => { $('#pt-copy-input', body).value = convert('t2s'); preview(); });
+    $('#pt-copy-blank', body).addEventListener('click', () => {
+      const keep = $('#pt-copy-keepblank', body).checked;
+      let text = $('#pt-copy-input', body).value.replace(/\n{3,}/g, '\n\n');
+      if (keep) text = text.split(/\r?\n/).map(l => l || '\u200b').join('\n');
+      $('#pt-copy-input', body).value = text; preview();
+    });
+    $('#pt-copy-apply', body).addEventListener('click', () => { /* 结果已直接写回输入框 */ preview(); });
+    $('#pt-copy-copy', body).addEventListener('click', () => copyText($('#pt-copy-input', body).value));
+    preview();
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast('已复制')).catch(() => fallbackCopy(text));
+    else fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('已复制'); } catch (e) { toast('复制失败'); }
+    ta.remove();
+  }
+
+  function injectCards() {
+    const list = $('.tool-accordion-list');
+    if (!list || $('#pt-wave1-grid')) return;
+    const grid = document.createElement('div');
+    grid.id = 'pt-wave1-grid';
+    grid.className = 'pt-grid';
+    const groups = ['演出现场', '实用效率'];
+    grid.innerHTML = groups.map(g => `<div class="pt-group"><div class="pt-group-title">${g}</div><div class="pt-card-row">${TOOLS.filter(t => t.group === g).map(t => `<button type="button" class="pt-card chronicle-card" data-tool="${t.key}"><span class="pt-card-icon">${t.icon}</span><span class="pt-card-main"><span class="pt-card-title">${t.title}</span><span class="pt-card-desc">${t.desc}</span></span></button>`).join('')}</div></div>`).join('');
+    list.after(grid);
+    grid.addEventListener('click', ev => { const btn = ev.target.closest('[data-tool]'); if (btn) openModal(btn.dataset.tool); });
+  }
+
+  window.PureTools = {
+    open: openModal,
+    close: closeModal,
+    closeLight: () => { releaseWakeLock(); document.body.classList.remove('pt-light-open'); if (lightOverlay) lightOverlay.remove(); lightOverlay = null; }
+  };
+  window.openPureTool = openModal;
+
+  function boot() { injectCards(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  window.addEventListener('load', injectCards);
+})();
