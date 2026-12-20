@@ -571,12 +571,13 @@ function getEventStatus(item, now = Date.now()) {
   const slotInfo = typeof getShowSlotState === 'function' ? getShowSlotState(item, new Date(now)) : null;
 
   // 只有进入演出结束日的后一天 00:00（北京时间）才算 ENDED；演出当天全天保持未落幕。
-  const endDay = typeof getShowEndDay === 'function'
+  const endDayIso = typeof getShowEndDay === 'function'
     ? getShowEndDay(showDateRaw)
-    : (isNaN(showTs) ? null : new Date(new Date(showTs).setHours(0, 0, 0, 0)));
-  const showEndTs = endDay
-    ? new Date(endDay.getFullYear(), endDay.getMonth(), endDay.getDate() + 1).getTime()
+    : '';
+  const endDayTs = typeof endDayIso === 'string' && endDayIso
+    ? parseLocalTime(endDayIso)
     : NaN;
+  const showEndTs = !isNaN(endDayTs) ? endDayTs + 86400000 : NaN;
 
   let status;
   if (slotInfo && slotInfo.state === 'ENDED') {
@@ -3232,10 +3233,11 @@ function renderTourCards() {
       : '');
     const ticketTopTagsHtml = `<div class="tour-top-tags${ticketEditTopHtml ? ' has-admin-edit' : ''}">${lifecycleChip}${ticketPlanPillHtml}${ticketFootprintPillHtml}${ticketSetlistPillHtml}${ticketEditTopHtml}</div>`;
 
-    // 距离演出的天数（向上取整，仅精确到天）
-    const daysToShow = isNaN(st.showTs)
-      ? null
-      : Math.max(0, Math.ceil((st.showTs - now) / 86400000));
+    // 距离演出的天数按北京日历日计算，不按访客本地零点或毫秒向上取整
+    const rawShowDate = item.show_date || item.ticket_time || item.date || item.showDate || '';
+    const daysToShow = typeof showCalendarDiffDays === 'function'
+      ? showCalendarDiffDays(rawShowDate, now)
+      : (isNaN(st.showTs) ? null : Math.max(0, Math.ceil((st.showTs - now) / 86400000)));
 
     // 顶部状态徽章：当天时段优先于抢票/下一场，正在开演带脉冲高亮
     const statusBadge = isCanceled

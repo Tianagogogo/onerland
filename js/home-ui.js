@@ -188,7 +188,10 @@ function getNextMeetCountdown(targets) {
   if (!list.length) return null;
   const plannedList = list.filter(x => x.planned);
   const first = plannedList.length ? plannedList[0] : list[0];
-  const days = Math.max(0, Math.ceil((first.ts - Date.now()) / 86400000));
+  const rawShowDate = first.item.show_date || first.item.date || first.item.showDate || '';
+  const days = typeof showCalendarDiffDays === 'function'
+    ? showCalendarDiffDays(rawShowDate, Date.now())
+    : Math.max(0, Math.ceil((first.ts - Date.now()) / 86400000));
   return {
     days,
     planned: plannedList.length > 0,
@@ -835,12 +838,11 @@ function homeSaleRoundPlainName(round) {
 }
 
 function homeDaysToShowText(item, now) {
-  const parsed = typeof parseLocalTime === 'function' ? parseLocalTime(String(item && (item.date || item.show_date) || '').slice(0, 10)) : NaN;
-  if (isNaN(parsed)) return '';
-  const dayStart = new Date(now);
-  dayStart.setHours(0, 0, 0, 0);
-  const days = Math.ceil((parsed - dayStart.getTime()) / 86400000);
-  if (!isFinite(days) || days < 0) return '';
+  const rawDate = String(item && (item.date || item.show_date || item.showDate) || '').slice(0, 10);
+  const days = typeof showCalendarDiffDays === 'function'
+    ? showCalendarDiffDays(rawDate, now)
+    : null;
+  if (days == null) return '';
   return days === 0 ? '今日开演' : `距开演还有 ${days} 天`;
 }
 
@@ -947,7 +949,9 @@ function renderUpcomingMiniTimeline() {
       ? window.extractCleanCity({ city: item.city, title: item.title, venue: item.venue })
       : item.city || '').replace(/['"<>]/g, '');
     const batchKind = item.isArchive ? 'archive' : 'ticket';
-    const weekday = isNaN(item.ts) ? '' : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(item.ts).getDay()];
+    const weekday = typeof showWeekdayLabel === 'function'
+      ? showWeekdayLabel(item.date || item.show_date || item.showDate || '')
+      : '';
     const itemDayTs = tsOf(item);
     const isEnded = !isNaN(itemDayTs) && itemDayTs < todayTs;
     const isToday = String(item.date || '').slice(0, 10) === todayCN;

@@ -632,6 +632,35 @@ function getBeijingNow(now = new Date()) {
   return { ymd: `${y}-${mo}-${day}`, minutes: hour * 60 + minute, hour, minute };
 }
 
+// 演出日历日统一按 Asia/Shanghai（UTC+8）解析：星期与天数只认北京日历，不跟随访客设备时区。
+const SHOW_WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+function beijingShowDate(raw) {
+  const range = typeof getShowDateRange === 'function' ? getShowDateRange(raw) : null;
+  const ymd = (range && range.startDate) || String(raw || '').slice(0, 10);
+  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? ymd : '';
+}
+
+function showWeekdayLabel(raw) {
+  const ymd = beijingShowDate(raw);
+  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  return SHOW_WEEKDAY_LABELS[new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()];
+}
+
+function showCalendarDiffDays(raw, now = new Date()) {
+  const target = beijingShowDate(raw);
+  const t = target.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!t) return null;
+  const today = getBeijingNow(now).ymd;
+  const n = today.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!n) return null;
+  const targetTs = Date.UTC(Number(t[1]), Number(t[2]) - 1, Number(t[3]));
+  const todayTs = Date.UTC(Number(n[1]), Number(n[2]) - 1, Number(n[3]));
+  return Math.max(0, Math.round((targetTs - todayTs) / 86400000));
+}
+
 // 解析演出时段：18:20-19:00 / 19：30 / 19:30～21:00 / 19:30 开演
 function parseShowSlotMinutes(rawSlot) {
   const text = String(rawSlot == null ? '' : rawSlot)
@@ -5103,13 +5132,12 @@ function getShowEndDay(rawDate) {
     }
   }
   if (!full.length) return null;
-  const stamps = full.map(o => {
-    const dt = new Date(o.y, o.mo - 1, o.d);
-    dt.setHours(0, 0, 0, 0);
-    return isNaN(dt.getTime()) ? null : dt.getTime();
-  }).filter(v => v != null);
-  if (!stamps.length) return null;
-  return new Date(Math.max.apply(null, stamps));
+  const end = full.reduce((a, b) => {
+    const aKey = `${a.y}-${a.mo}-${a.d}`;
+    const bKey = `${b.y}-${b.mo}-${b.d}`;
+    return bKey > aKey ? b : a;
+  });
+  return `${end.y}-${String(end.mo).padStart(2, '0')}-${String(end.d).padStart(2, '0')}`;
 }
 
 // 全站唯一的「是否已落幕」判定：只有进入演出结束日的后一天 00:00 才算落幕。
@@ -5334,6 +5362,8 @@ function saveSecurityExperience(showKey, patch = {}) {
 
 window.getShowDateRange = getShowDateRange;
 window.getBeijingNow = getBeijingNow;
+window.showWeekdayLabel = showWeekdayLabel;
+window.showCalendarDiffDays = showCalendarDiffDays;
 window.parseShowSlotMinutes = parseShowSlotMinutes;
 window.getShowSlotState = getShowSlotState;
 window.getLocalTodayIso = getLocalTodayIso;
