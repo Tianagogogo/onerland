@@ -3080,6 +3080,7 @@ var S = {
   pickDirty:false, runGen:0, detectGen:0, exportGen:0,
   lostLedgers:{}, lostLedgerFrozen:{}, reidentifyOutcome:null,
   batchQueue:null, batchPicks:null, batchSnapshot:null, batchDoneCount:0,
+  batchSinglePass:false, batchSuppressAutoLost:false, batchSmoothCount:0,
   lostBusy:false,
   faceProfiles:[], faceAssign:[null,null,null], faceState:"idle",
   learn:{samples:[],queue:[],busy:false,loaded:false,saveTimer:null,kfTimer:null},
@@ -4441,7 +4442,7 @@ function renderBatch(){
   wrap.classList.remove("hidden");
   var intro=document.createElement("p");
   intro.className="note";
-  intro.textContent="每段一张图：点他本人的框（红框是按发色/位置预选的，点错了点另一个框改；框不到他就直接点他身上）。选完点最下面一次提交，不用逐段进出。";
+  intro.textContent="每段一张图：点他本人的框（红框是按发色/位置预选的，点错了点另一个框改；框不到他就直接点他身上）。选完点最下面一次提交，剩下的会自动平滑过渡直接看成片；不用逐段进出。";
   wrap.appendChild(intro);
   S.batchPicks.forEach(function(pick,pi){
     var seg=pick.seg;
@@ -4548,7 +4549,7 @@ function syncBatchUI(){
   var btn=$("batchSubmitBtn");
   if(!btn || !S.batchPicks) return;
   var chosen=S.batchPicks.filter(function(p){ return !!p.box; }).length;
-  btn.textContent="一次交完所有段（已选 "+chosen+"/"+S.batchPicks.length+" 段）";
+  btn.textContent="一次补完并看成片（"+chosen+"/"+S.batchPicks.length+" 段）";
   btn.disabled=!chosen;
 }
 function submitBatch(){
@@ -4567,10 +4568,13 @@ function submitBatch(){
     return {seg:p.seg,t:p.t,box:p.box,manual:p.manual};
   });
   S.batchDoneCount=0;
+  S.batchSinglePass=true;
+  S.batchSuppressAutoLost=false;
+  S.batchSmoothCount=0;
   S.batchPicks=null;
   var wrap=$("lostBatch");
   if(wrap){ wrap.classList.add("hidden"); wrap.innerHTML=""; }
-  toast("已交上 "+S.batchQueue.length+" 段，依次重算这一小段，不用再点");
+  toast("已交上 "+S.batchQueue.length+" 段，依次重算这一小段，补完直接看成片");
   runBatchNext();
 }
 function runBatchNext(){
@@ -5613,6 +5617,7 @@ function loadFile(file){
   S.startedFromPickModal=false;
   S.correctionMarks=[]; S.pauseGate=null; S._hadDetections=false;
   S.batchQueue=null; S.batchPicks=null; S.batchSnapshot=null; S.lostBusy=false;
+  S.batchSinglePass=false; S.batchSuppressAutoLost=false; S.batchSmoothCount=0;
   setResultVisible(false); showPanel("track",false);
   $("sec-progress").classList.add("hidden");
   vid.onloadedmetadata=function(){
@@ -15482,12 +15487,34 @@ function finishProcessing(fallbackReason){
       S.keepers=S.batchSnapshot.keepers;
       S.batchSnapshot=null;
     }
+    if(S.batchSinglePass){
+      /* 单轮直出：一轮补跟后仍未认准的残余小段，按前后已确认锚点
+         自动平滑插值过渡；保留为 pending，只有用户主动点提示条
+         才重新打开跟丢列表做第二轮手动微调。 */
+      var residual=pendingLostSegs();
+      residual.forEach(function(seg){
+        var tr=segTrack(seg);
+        tr.apply(anchorFillPoints(tr.points,seg.start,seg.end,null));
+      });
+      S.batchSmoothCount=residual.length;
+      S.batchSinglePass=false;
+      S.batchSuppressAutoLost=true;
+      if(residual.length){
+        afterSegFills();
+        buildCamera();
+        updatePreviewSize(); updateResLabels(); updateExportLabels(); refreshKeyframeUI();
+        storeTrackCache("批量补跟平滑过渡");
+        refreshLostUI();
+      }
+    }
     if(document.body.classList.contains("flow-mode")){
       if(typeof focusFlowAfterTrack==="function") focusFlowAfterTrack();
       return;
     }
     window.scrollTo({top:0,behavior:"smooth"});
-    toast("没认准的段全部处理完了，共 "+S.batchDoneCount+" 段，先播放看看");
+    toast(S.batchSmoothCount>0
+      ? ("已补完 "+S.batchDoneCount+" 段，剩下 "+S.batchSmoothCount+" 小段已平滑过渡，可直接预览保存")
+      : ("没认准的段全部处理完了，共 "+S.batchDoneCount+" 段，先播放看看"));
     return;
   }
   if(document.body.classList.contains("flow-mode")){
@@ -15999,6 +16026,7 @@ function resetAll(announce){
   invalidateTrackCache("重置");
   S.lostLedgers={}; S.lostLedgerFrozen={}; S.reidentifyOutcome=null;
   S.batchQueue=null; S.batchPicks=null; S.batchSnapshot=null; S.lostBusy=false;
+  S.batchSinglePass=false; S.batchSuppressAutoLost=false; S.batchSmoothCount=0;
   setResultVisible(false); showPanel("track",false);
   if(typeof setStepOpen==="function") setStepOpen(S.vw?"pick":"file",false);
   $("sec-progress").classList.add("hidden");
@@ -16435,16 +16463,19 @@ function flowStopWatch(){
 }
 function focusFlowAfterTrack(){
   if(!flowMode()) return;
+  if(S.batchQueue || S.batchSinglePass) return;
   if(flowState.step===3) flowSetStep(4);
   flowSyncSave();
   var n=(typeof pendingLostSegs==="function") ? pendingLostSegs().length : 0;
-  if(n>0){ flowOpenLost(); }
+  if(n>0 && !S.batchSuppressAutoLost){ flowOpenLost(); }
   else { flowCloseLost(); }
   flowSchedulePreviewRedraw();
   setTimeout(function(){ flowLayoutStage(); flowSyncSave(); flowRedrawPreview(); },60);
   setTimeout(flowRedrawPreview,240);
 }
 function flowOpenLost(){
+  S.batchSuppressAutoLost=false;
+  S.batchSmoothCount=0;
   if(typeof refreshLostUI==="function") refreshLostUI();
   var lost=$("lostWrap"); if(lost) lost.classList.remove("hidden");
   var scrim=$("flowLostModalScrim"), modal=$("flowLostModal");
@@ -16458,10 +16489,13 @@ function flowCloseLost(){
   if(scrim) scrim.classList.add("hidden");
   if(modal) modal.classList.add("hidden");
   var n=(typeof pendingLostSegs==="function") ? pendingLostSegs().length : 0;
+  var smooth=(typeof S!=="undefined" && S.batchSmoothCount>0) ? S.batchSmoothCount : 0;
   var reopen=$("flowLostReopenBtn");
   if(reopen){
-    reopen.classList.toggle("hidden", !(flowState.step===4 && n>0));
-    if(n>0) reopen.textContent="还有 "+n+" 段没认准，点这里补";
+    reopen.classList.toggle("hidden", !(flowState.step===4 && (n>0 || smooth>0)));
+    if(n>0) reopen.textContent=smooth>0
+      ? ("还有 "+n+" 小段已平滑过渡，点此可微调")
+      : ("还有 "+n+" 段没认准，点这里补");
   }
   setTimeout(function(){ flowSchedulePreviewRedraw(); },30);
 }
