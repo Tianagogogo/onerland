@@ -217,21 +217,23 @@ function switchMainTab(tabId) {
       if (id === tabId) btn.classList.remove('text-slate-600');
     });
   });
-  const toolsTabBtn = document.getElementById('bottom-tab-tools');
-  if (toolsTabBtn) {
+  ['top', 'bottom'].forEach(prefix => {
+    const toolsTabBtn = document.getElementById(`${prefix}-tab-tools`);
+    if (!toolsTabBtn) return;
+    toolsTabBtn.classList.add('nav-pill');
     toolsTabBtn.classList.toggle('nav-pill-active', focusToolsTab);
     toolsTabBtn.classList.toggle('text-slate-600', !focusToolsTab);
     if (focusToolsTab) {
-      const homeBottomBtn = document.getElementById('bottom-tab-home');
-      if (homeBottomBtn) {
-        homeBottomBtn.classList.remove('nav-pill-active');
-        homeBottomBtn.classList.add('text-slate-600');
+      const homeBtn = document.getElementById(`${prefix}-tab-home`);
+      if (homeBtn) {
+        homeBtn.classList.remove('nav-pill-active');
+        homeBtn.classList.add('text-slate-600');
       }
     }
-  }
+  });
   // 手机端底部导航为横向滑动轨道：切换时让激活按钮顺滑滚入可视区域
   if (window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches) {
-    const activeNavBtn = document.getElementById(`bottom-tab-${tabId}`);
+    const activeNavBtn = document.getElementById(`bottom-tab-${focusToolsTab ? 'tools' : tabId}`);
     if (activeNavBtn && typeof activeNavBtn.scrollIntoView === 'function') {
       try {
         activeNavBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
@@ -265,9 +267,8 @@ function switchMainTab(tabId) {
   if (focusToolsTab) {
     setTimeout(() => {
       const toolbox = document.getElementById('tool-mode-home') || document.getElementById('pt-wave1-grid');
-      if (toolbox) {
-        const top = Math.max(0, toolbox.getBoundingClientRect().top + window.scrollY - 12);
-        window.scrollTo({ top, behavior: 'smooth' });
+      if (toolbox && toolbox.scrollIntoView) {
+        toolbox.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }, 80);
   } else {

@@ -196,8 +196,9 @@
     if (nameEl) nameEl.value = '';
     if (cityEl) cityEl.value = '';
     renderToolVenueList('');
-    const panel = document.getElementById('tool-venue-panel');
-    if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const venueModal = document.getElementById('tool-venue-panel');
+    const venueBody = venueModal ? venueModal.querySelector('.pt-body') : null;
+    if (venueBody) venueBody.scrollTo({ top: venueBody.scrollHeight, behavior: 'smooth' });
     if (typeof showToast === 'function') showToast('✅ 已加入场馆清单');
     // 加入后立刻查天气，省得再点一次
     const idx = toolVenueRows.findIndex(x => x.city === newCity && x.venue === venue);
@@ -215,11 +216,11 @@
     if (!panel) return;
     const willOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
     panel.classList.toggle('hidden', !willOpen);
+    document.body.classList.toggle('pt-modal-open', willOpen);
     if (willOpen) {
       renderToolVenueList('');
-      if (panel.scrollIntoView) {
-        setTimeout(() => { try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ } }, 80);
-      }
+      const body = panel.querySelector('.pt-body');
+      if (body) body.scrollTop = 0;
     }
   }
   function toolModeScrollToVenues() {
@@ -246,11 +247,13 @@
     try { localStorage.setItem(MODE_KEY, next ? '1' : '0'); } catch (e) { /* ignore */ }
     syncModeChrome();
     if (next) {
-      const toolsTabBtn = document.getElementById('bottom-tab-tools');
-      if (toolsTabBtn) {
-        toolsTabBtn.classList.remove('nav-pill-active');
-        toolsTabBtn.classList.add('text-slate-600');
-      }
+      ['top', 'bottom'].forEach(prefix => {
+        const toolsTabBtn = document.getElementById(`${prefix}-tab-tools`);
+        if (toolsTabBtn) {
+          toolsTabBtn.classList.remove('nav-pill-active');
+          toolsTabBtn.classList.add('text-slate-600');
+        }
+      });
       if (typeof switchMainTab === 'function' && !options.silent) {
         const currentShows = document.getElementById('view-shows-page');
         const currentChant = document.getElementById('view-chant-page');

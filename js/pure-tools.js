@@ -627,31 +627,24 @@
     ta.remove();
   }
 
-  function injectCards() {
-    const list = $('.tool-accordion-list');
-    if (!list || $('#pt-wave1-grid')) return;
-    const grid = document.createElement('div');
-    grid.id = 'pt-wave1-grid';
-    grid.className = 'pt-grid';
-    const groups = ['演出现场', '实用效率'];
-    grid.innerHTML = `
-      <div class="pt-search-bar">
-        <input id="pt-search-input" class="pt-search-input" type="search" placeholder="搜索工具…" aria-label="搜索工具" autocomplete="off" />
-        <button type="button" id="pt-search-clear" class="pt-search-clear hidden" aria-label="清空搜索">×</button>
-      </div>
-      <div id="pt-search-empty" class="pt-empty hidden">未找到相关工具</div>
-      ${groups.map(g => `<div class="pt-group" data-group="${g}"><div class="pt-group-title">${g}</div><div class="pt-card-row">${TOOLS.filter(t => t.group === g).map(t => `<button type="button" class="pt-card chronicle-card" data-tool="${t.key}" data-search="${esc([t.title, t.desc, t.aliases].join(' ').toLowerCase())}"><span class="pt-card-icon">${iconSvg(t.icon)}</span><span class="pt-card-main"><span class="pt-card-title">${esc(t.title)}</span><span class="pt-card-desc">${esc(t.desc)}</span></span></button>`).join('')}</div></div>`).join('')}`;
-    list.after(grid);
-    grid.addEventListener('click', ev => {
-      const btn = ev.target.closest('[data-tool]');
-      if (btn) openModal(btn.dataset.tool);
-    });
-    const input = $('#pt-search-input', grid);
-    const clearBtn = $('#pt-search-clear', grid);
-    const empty = $('#pt-search-empty', grid);
+  function bindToolbox() {
+    const grid = document.getElementById('pt-wave1-grid');
+    if (!grid) return;
+    if (!grid.dataset.bound) {
+      grid.dataset.bound = '1';
+      grid.addEventListener('click', ev => {
+        const btn = ev.target.closest('[data-tool]');
+        if (btn) openModal(btn.dataset.tool);
+      });
+    }
+    const input = document.getElementById('pt-search-input');
+    const clearBtn = document.getElementById('pt-search-clear');
+    const empty = document.getElementById('pt-search-empty');
+    if (!input || input.dataset.bound) return;
+    input.dataset.bound = '1';
     function applyFilter() {
       const q = String(input.value || '').trim().toLowerCase();
-      clearBtn.classList.toggle('hidden', !q);
+      if (clearBtn) clearBtn.classList.toggle('hidden', !q);
       let total = 0;
       $all('.pt-card', grid).forEach(card => {
         const hit = !q || (card.dataset.search || '').includes(q);
@@ -662,10 +655,10 @@
         const visible = $all('.pt-card:not(.hidden)', group).length;
         group.classList.toggle('hidden', visible === 0);
       });
-      empty.classList.toggle('hidden', total > 0);
+      if (empty) empty.classList.toggle('hidden', total > 0);
     }
     input.addEventListener('input', applyFilter);
-    clearBtn.addEventListener('click', () => { input.value = ''; applyFilter(); input.focus(); });
+    if (clearBtn) clearBtn.addEventListener('click', () => { input.value = ''; applyFilter(); input.focus(); });
   }
 
   window.PureTools = {
@@ -675,7 +668,7 @@
   };
   window.openPureTool = openModal;
 
-  function boot() { injectCards(); }
+  function boot() { bindToolbox(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-  window.addEventListener('load', injectCards);
+  window.addEventListener('load', bindToolbox);
 })();
