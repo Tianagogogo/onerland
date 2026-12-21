@@ -270,8 +270,15 @@
       </div>
       <div class="pt-card-grid"><label>敏感 / 限流词预览<div id="pt-copy-words" class="pt-words">${words.map(w => `<span>${esc(w)}</span>`).join('')}</div></label></div>
       <div id="pt-copy-preview" class="pt-preview"></div>
+      <div class="pt-rule-box">
+        <div class="pt-rule-head">
+          <span>规则校对：的 / 地 / 得 · 常见错标点</span>
+          <span class="pt-muted">规则校对覆盖高频常见错用，仅供参考</span>
+        </div>
+        <div id="pt-copy-issues" class="pt-rule-list"></div>
+      </div>
       <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-copy-apply">应用到输入框</button><button type="button" class="pt-secondary" id="pt-copy-copy">复制结果</button></div>
-      <div class="pt-muted">词表仅供参考，以各平台实际审核为准。</div>`;
+      <div class="pt-muted">词表与规则校对仅供参考，以各平台实际审核为准。</div>`;
   }
 
   // ---------- 绑定 ----------
@@ -520,23 +527,24 @@
     render();
   }
 
-  function showAAImagePreview(dataUrl) {
-    const old = document.getElementById('pt-aa-image-preview');
+  function openLocalImagePreview(dataUrl, opts) {
+    const o = opts || {};
+    const old = document.getElementById('pt-image-preview');
     if (old) old.remove();
     const wrap = document.createElement('div');
-    wrap.id = 'pt-aa-image-preview';
+    wrap.id = 'pt-image-preview';
     wrap.className = 'pt-image-preview';
     wrap.innerHTML = `
       <div class="pt-image-preview-card chronicle-card">
         <div class="pt-image-preview-head">
-          <strong>AA 账单长图</strong>
-          <button type="button" class="pt-close" data-aa-preview-close aria-label="关闭大图预览">✕</button>
+          <strong>${esc(o.title || '图片预览')}</strong>
+          <button type="button" class="pt-close" data-preview-close aria-label="关闭大图预览">✕</button>
         </div>
-        <div class="pt-image-preview-body"><img src="${dataUrl}" alt="AA 结算长图预览" /></div>
-        <div class="pt-image-preview-hint">长按保存图片发群</div>
+        <div class="pt-image-preview-body"><img src="${dataUrl}" alt="${esc(o.alt || o.title || '图片预览')}" /></div>
+        <div class="pt-image-preview-hint">${esc(o.hint || '长按保存图片')}</div>
         <div class="pt-image-preview-actions">
-          <button type="button" class="pt-primary" data-aa-preview-download>下载图片</button>
-          <button type="button" class="pt-secondary" data-aa-preview-close>关闭</button>
+          <button type="button" class="pt-primary" data-preview-download>下载图片</button>
+          <button type="button" class="pt-secondary" data-preview-close>关闭</button>
         </div>
       </div>`;
     document.body.appendChild(wrap);
@@ -549,14 +557,23 @@
     const onKey = ev => { if (ev.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
     wrap.addEventListener('click', ev => {
-      if (ev.target === wrap || ev.target.closest('[data-aa-preview-close]')) { close(); return; }
-      if (ev.target.closest('[data-aa-preview-download]')) {
+      if (ev.target === wrap || ev.target.closest('[data-preview-close]')) { close(); return; }
+      if (ev.target.closest('[data-preview-download]')) {
         const a = document.createElement('a');
-        a.download = `aa-settle-${Date.now()}.png`;
+        a.download = o.fileName || `image-${Date.now()}.png`;
         a.href = dataUrl;
         a.click();
-        toast('已开始下载长图');
+        toast('已开始下载图片');
       }
+    });
+  }
+
+  function showAAImagePreview(dataUrl) {
+    openLocalImagePreview(dataUrl, {
+      title: 'AA 账单长图',
+      hint: '长按保存图片发群',
+      fileName: `aa-settle-${Date.now()}.png`,
+      alt: 'AA 结算长图预览'
     });
   }
 
@@ -871,13 +888,71 @@
       const map = dir === 's2t' ? Object.fromEntries(Object.entries(TRAD2SIM).map(([a, b]) => [b, a])) : TRAD2SIM;
       return [...text].map(ch => map[ch] || ch).join('');
     }
+    function detectIssues(text) {
+      const issues = [];
+      const add = (start, end, suggestion, reason) => {
+        if (end <= start) return;
+        issues.push({ start, end, text: text.slice(start, end), suggestion, reason });
+      };
+      let m;
+      const advRe = /(慢慢|悄悄|认真|飞快|静静|默默|紧紧|轻轻|狠狠|偷偷|渐渐|缓缓|不停|努力|仔细|安静|大声|小声|匆匆|连忙|赶快|兴奋|开心)的(?=[走跑看说笑想听写读做干飞跳唱哭喊叫来去学习工作])/g;
+      while ((m = advRe.exec(text)) !== null) {
+        add(m.index + m[1].length, m.index + m[1].length + 1, '地', '状语修饰动词，建议用「地」');
+      }
+      const compRe = /([跑笑吃睡走说唱跳做干看听说写读哭喊叫闹忙累长高飞学的])(?=的(?:很|非常|太|不|特别|真|挺|够|要命|不得了|开心|快|慢|好|香|高|远|久|清楚|明白|干净|彻底|漂亮))/g;
+      while ((m = compRe.exec(text)) !== null) {
+        const pos = m.index + m[1].length;
+        if (text[pos] === '的') add(pos, pos + 1, '得', '动词后的程度补语，建议用「得」');
+      }
+      const dupRe = /([，。、；：！？])\1+/g;
+      while ((m = dupRe.exec(text)) !== null) {
+        add(m.index, m.index + m[0].length, m[1], '标点重复，保留一个即可');
+      }
+      const halfCommaRe = /([\u4e00-\u9fff]),/g;
+      while ((m = halfCommaRe.exec(text)) !== null) {
+        const pos = m.index + m[1].length;
+        add(pos, pos + 1, '，', '中文语境建议使用全角逗号');
+      }
+      const halfDotRe = /([\u4e00-\u9fff])\.(?![.0-9a-zA-Z])/g;
+      while ((m = halfDotRe.exec(text)) !== null) {
+        const pos = m.index + m[1].length;
+        add(pos, pos + 1, '。', '中文语境建议使用全角句号');
+      }
+      issues.sort((a, b) => a.start - b.start || b.end - a.end);
+      const result = [];
+      let lastEnd = -1;
+      issues.forEach(it => { if (it.start >= lastEnd) { result.push(it); lastEnd = it.end; } });
+      return result.slice(0, 80);
+    }
+    function renderIssues(text) {
+      const box = $('#pt-copy-issues', body);
+      if (!box) return;
+      const issues = detectIssues(text);
+      if (!issues.length) {
+        box.innerHTML = '<div class="pt-muted">未发现高频的 / 地 / 得 或错标点问题</div>';
+        return;
+      }
+      box.innerHTML = issues.map(it => `<button type="button" class="pt-rule-item" data-fix-start="${it.start}" data-fix-end="${it.end}" data-fix-suggest="${esc(it.suggestion)}" title="点击应用建议"><span class="pt-rule-bad">${esc(it.text)}</span> → <span class="pt-rule-good">${esc(it.suggestion)}</span><span class="pt-rule-reason">${esc(it.reason)}</span></button>`).join('');
+    }
     function preview() {
       const text = $('#pt-copy-input', body).value; stats(text);
       let html = esc(text);
       words.forEach(w => { if (text.includes(w)) html = html.split(esc(w)).join(`<mark>${esc(w)}</mark>`); });
       $('#pt-copy-preview', body).innerHTML = html || '<div class="pt-muted">预览为空</div>';
+      renderIssues(text);
     }
     $('#pt-copy-input', body).addEventListener('input', preview);
+    $('#pt-copy-issues', body).addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-fix-start]');
+      if (!btn) return;
+      const input = $('#pt-copy-input', body);
+      const start = Number(btn.dataset.fixStart), end = Number(btn.dataset.fixEnd);
+      const suggestion = btn.dataset.fixSuggest || '';
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return;
+      input.value = input.value.slice(0, start) + suggestion + input.value.slice(end);
+      preview();
+      toast('已替换建议词');
+    });
     $('#pt-copy-s2t', body).addEventListener('click', () => { $('#pt-copy-input', body).value = convert('s2t'); preview(); });
     $('#pt-copy-t2s', body).addEventListener('click', () => { $('#pt-copy-input', body).value = convert('t2s'); preview(); });
     $('#pt-copy-blank', body).addEventListener('click', () => {
@@ -941,6 +1016,7 @@
     closeLight: () => { releaseWakeLock(); document.body.classList.remove('pt-light-open'); if (lightOverlay) lightOverlay.remove(); lightOverlay = null; }
   };
   window.openPureTool = openModal;
+  window.openLocalImagePreview = openLocalImagePreview;
 
   function boot() { bindToolbox(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
