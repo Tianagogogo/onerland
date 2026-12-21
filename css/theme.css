@@ -23056,15 +23056,16 @@ body.pt-modal-open, body.it-modal-open { position: fixed; inset: 0; width: 100%;
 .wf-stage-tip { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 4px 8px; border-radius: 8px; background: rgba(15,23,42,.55); color: #fff; font-size: 10.5px; text-align: center; pointer-events: none; }
 .wf-phone-wrap { display: grid; gap: 6px; }
 .wf-phone { width: 100%; overflow: hidden; border-radius: 12px; background: rgba(226,232,240,.35); }
-.wf-track { display: flex; gap: 10px; width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding: 6px; box-sizing: border-box; scrollbar-width: none; }
+.wf-track { display: flex; gap: 0; width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding: 0; box-sizing: border-box; scrollbar-width: none; }
 .wf-track::-webkit-scrollbar { display: none; }
-.wf-track > .wf-card { flex: 0 0 100%; scroll-snap-align: center; display: grid; justify-items: center; padding: 6px; box-sizing: border-box; border-radius: 12px; background: rgba(255,255,255,.75); border: 1px solid rgba(148,163,184,.3); }
+.wf-track > .wf-card { flex: 0 0 100%; margin: 0; padding: 0; scroll-snap-align: center; display: grid; justify-items: center; box-sizing: border-box; border-radius: 0; background: transparent; border: none; }
 .wf-card canvas { width: 100%; max-width: 240px; height: auto; border-radius: 8px; display: block; }
 #wf-edit-canvas { display: block; max-width: 100%; height: auto; border-radius: 10px; background: #fff; touch-action: none; cursor: grab; }
 #wf-edit-canvas:active { cursor: grabbing; }
 .wf-phone { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding: 4px 2px 8px; border-radius: 12px; background: rgba(226,232,240,.35); }
 .wf-phone > .wf-card { flex: 0 0 min(72vw, 240px); scroll-snap-align: center; display: grid; gap: 4px; justify-items: center; padding: 6px; border-radius: 12px; background: rgba(255,255,255,.75); border: 1px solid rgba(148,163,184,.3); }
 .wf-card canvas { max-width: 100%; height: auto; border-radius: 8px; display: block; }
+.wf-track > .wf-card canvas { margin: 0; padding: 0; border-radius: 0; max-width: 100%; }
 .wf-dots { display: flex; justify-content: center; gap: 6px; }
 .wf-dot { width: 7px; height: 7px; padding: 0; border-radius: 50%; border: 0; background: rgba(100,116,139,.32); }
 .wf-dot.is-on { background: #475569; transform: scale(1.25); }
