@@ -1296,8 +1296,8 @@
       $('#mt-live-file-label', body).textContent = mode === 'gif' ? '选择视频 / 连拍图片' : '选择视频';
       fileInput.accept = mode === 'gif' ? 'video/*,image/*' : 'video/*';
       fileInput.multiple = mode === 'gif';
-      if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">将截取封面帧并拼接短视频与 XMP MotionPhoto 元数据输出单个 <strong>.jpg</strong>；附提示：部分安卓品牌相册兼容性略有差异。</span>';
-      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline"><strong>受 iOS 网页权限限制，Safari 下载后需配合「快捷指令」合并写入相册才能长按播放。</strong>将生成带<strong>同组 UUID</strong> 的配对封面 .jpg 与 .mov，可分别下载或打包 ZIP。</span>';
+      if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">将截取封面帧并拼接短视频与 XMP MotionPhoto 元数据输出单个&nbsp;<span class="mt-nowrap">.jpg</span>；附提示：部分安卓品牌相册兼容性略有差异。</span>';
+      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline"><strong>受 iOS 网页权限限制，Safari 下载后需配合「快捷指令」合并写入相册才能长按播放。</strong>将生成带<strong>同组 UUID</strong> 的配对封面&nbsp;<span class="mt-nowrap">.jpg</span>&nbsp;与&nbsp;<span class="mt-nowrap">.mov</span>，可分别下载或打包 ZIP。</span>';
       else tipEl.innerHTML = '支持视频或连拍图片（可多选）；可截取时长、帧率与底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB），导出后长按保存或下载。';
       cleanupResult();
       setProgress(0, files.length ? `已选择 ${files.length} 个文件` : '等待选择文件');
@@ -1385,7 +1385,7 @@
           setProgress(100, `安卓动态照片已生成 · ${fmtBytes(blob.size)}`);
           preview(url, {
             title: '安卓动态照片（单文件 JPG）',
-            hint: '长按保存或点击下方下载单个 .jpg；部分安卓品牌相册兼容性略有差异',
+            hint: '长按保存或点击下方下载单个\u00a0.jpg；部分安卓品牌相册兼容性略有差异',
             fileName: `motion-photo-${Date.now()}.jpg`,
             alt: '安卓动态照片封面'
           });

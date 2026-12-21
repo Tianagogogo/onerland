@@ -379,7 +379,11 @@ async function verifyAdminPassword() {
     pendingAdminConsoleOptions = {};
     openAdminConsole(target, options);
   } catch (e) {
-    // 校验失败：弹窗保持打开，已输入的密码不丢失
+    // 校验失败：立即回滚可能已提前置位的管理员状态标志，保持弹窗打开与输入不丢失
+    try { clearAdminToken(); } catch (_) { /* ignore */ }
+    try { if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey(''); } catch (_) { /* ignore */ }
+    try { if (typeof AppState !== 'undefined') AppState.isAdminPasswordVerified = false; } catch (_) { /* ignore */ }
+    try { if (typeof syncAuthState === 'function') syncAuthState(); } catch (_) { /* ignore */ }
     toastError(`管理员密码验证失败：${e.message}`);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = oldText || '验证解锁'; }

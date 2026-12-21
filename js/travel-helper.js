@@ -281,10 +281,18 @@ function syncCheckinAdminKey(key) {
   const k = String(key || '').trim();
   if (!k) return '';
   try { if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey(k); } catch (e) { /* ignore */ }
-  try {
-    if (typeof AppState !== 'undefined') AppState.isAdminPasswordVerified = true;
-  } catch (e) { /* ignore */ }
+  // 不在此提前置位管理员标志；仅在实际 RPC 校验通过后才置为已验证
   return k;
+}
+
+function rollbackCheckinAdminAuth() {
+  try { if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey(''); } catch (e) { /* ignore */ }
+  try { if (typeof AppState !== 'undefined') AppState.isAdminPasswordVerified = false; } catch (e) { /* ignore */ }
+  try { if (typeof syncAuthState === 'function') syncAuthState(); } catch (e) { /* ignore */ }
+}
+
+function markCheckinAdminValidated() {
+  try { if (typeof AppState !== 'undefined') AppState.isAdminPasswordVerified = true; } catch (e) { /* ignore */ }
 }
 
 // 统一读取：优先全站内存口令，其次历史存储 / 全局变量
@@ -328,16 +336,21 @@ async function checkinAdminRpc(fnName, params) {
   }
   const build = k => Object.assign({}, params || {}, { p_admin_key: k });
   try {
-    return await checkinRpc(fnName, build(key));
+    const out = await checkinRpc(fnName, build(key));
+    markCheckinAdminValidated();
+    return out;
   } catch (e) {
     if (!isCheckinAuthError(e)) throw e;
+    rollbackCheckinAdminAuth();
     const next = promptCheckinAdminKey('管理员密码校验未通过（可能已过期），请重新输入全站管理员密码：');
     if (!next) {
       const err = new Error('admin-key-cancelled');
       err.authFailed = true;
       throw err;
     }
-    return checkinRpc(fnName, build(next));
+    const out = await checkinRpc(fnName, build(next));
+    markCheckinAdminValidated();
+    return out;
   }
 }
 
@@ -550,6 +563,7 @@ async function loadCheckinPending() {
   checkinState.pendingLoading = true;
   try {
     const data = await checkinRpc('admin_get_pending_checkin_spots', { p_admin_key: key });
+    markCheckinAdminValidated();
     checkinState.pending = Array.isArray(data) ? data : [];
     checkinState.adminKeyStale = false;
     checkinState.pendingError = '';
@@ -558,6 +572,7 @@ async function loadCheckinPending() {
   } catch (e) {
     checkinState.pending = [];
     checkinState.adminKeyStale = isCheckinAuthError(e);
+    if (checkinState.adminKeyStale) rollbackCheckinAdminAuth();
     checkinState.pendingError = checkinState.adminKeyStale ? 'auth' : 'failed';
     try {
       console.warn('[checkin] admin_get_pending_checkin_spots 失败', {

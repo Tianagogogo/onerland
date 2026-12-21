@@ -21,9 +21,10 @@
   const SONG_VOTE_CLOUD_ENABLED = false;
   const ZERO_COMMENT_ADMIN_ONLY = true;
 
-  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+  const escapeHtml = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[ch]));
+  const esc = escapeHtml;
 
   function readLS(key, fallback) {
     try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
@@ -72,8 +73,23 @@
   let lightOverlay = null;
   let lightWakeLock = null;
   let clockTimer = 0;
+  let reactionRaf = 0;
+  let modalListenerAbort = null;
   let reaction = { active: false, target: 0, started: false };
   let stopwatch = { start: 0, elapsed: 0, running: false, laps: [] };
+
+  function resetModalListeners() {
+    if (modalListenerAbort) {
+      try { modalListenerAbort.abort(); } catch (e) { /* ignore */ }
+      modalListenerAbort = null;
+    }
+  }
+  function stopClockLoop() {
+    if (clockTimer) { cancelAnimationFrame(clockTimer); clockTimer = 0; }
+    if (reactionRaf) { cancelAnimationFrame(reactionRaf); reactionRaf = 0; }
+    reaction.active = false;
+    reaction.started = false;
+  }
 
   // ---------- 通用弹窗 ----------
   function ensureModal() {
@@ -96,6 +112,9 @@
 
   function openModal(key) {
     if ((ZERO_COMMENT_ADMIN_ONLY && ADMIN_ONLY_TOOL_KEYS.includes(key)) && !zeroCommentAdminAllowed()) return;
+    stopClockLoop();
+    resetModalListeners();
+    modalListenerAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const conf = TOOLS.find(x => x.key === key) || TOOLS[0];
     const box = ensureModal();
     currentModalKey = conf.key;
@@ -109,6 +128,8 @@
 
   function closeModal() {
     if (!modal) return;
+    stopClockLoop();
+    resetModalListeners();
     currentModalKey = '';
     modal.classList.add('hidden');
     document.body.classList.remove('pt-modal-open');
@@ -343,12 +364,22 @@
     for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
     return out;
   }
-  function randomPin() { return String(Math.floor(1000 + Math.random() * 9000)); }
+  async function sha256Hex(text) {
+    if (!(window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === 'function')) {
+      throw new Error('当前浏览器不支持安全哈希');
+    }
+    const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function hashSquadPin(roomCode, pin) {
+    return sha256Hex(`${String(roomCode || '').trim().toUpperCase()}:${String(pin || '').trim()}`);
+  }
+  function isPinHash(v) { return /^[a-f0-9]{64}$/.test(String(v || '')); }
   function defaultSquadState() {
     return {
       roomCode: randomRoomCode(),
       pinEnabled: false,
-      pin: '',
+      pinHash: '',
       nodes: DEFAULT_SQUAD_NODES.map(n => Object.assign({}, n)),
       checklist: {},
       updatedAt: Date.now()
@@ -366,7 +397,7 @@
     return {
       roomCode: String(raw.roomCode || def.roomCode).slice(0, 12) || def.roomCode,
       pinEnabled: !!raw.pinEnabled,
-      pin: String(raw.pin || '').replace(/\D/g, '').slice(0, 4),
+      pinHash: isPinHash(raw.pinHash) ? raw.pinHash : '',
       nodes,
       checklist: raw.checklist && typeof raw.checklist === 'object' ? raw.checklist : {},
       updatedAt: raw.updatedAt || Date.now()
@@ -379,21 +410,28 @@
       writeLS(LS.squad, def);
       return def;
     }
-    return normalizeSquadState(raw);
+    const norm = normalizeSquadState(raw);
+    // 迁移旧版：清除历史明文 pin 字段，只保留 pinHash
+    if (Object.prototype.hasOwnProperty.call(raw, 'pin')) writeLS(LS.squad, norm);
+    return norm;
   }
   function squadCanEdit(state) {
-    return !!(state && state.pinEnabled && /^\d{4}$/.test(state.pin) && squadEditUnlocked);
+    return !!(state && state.pinEnabled && isPinHash(state.pinHash) && squadEditUnlocked);
+  }
+  function squadCanManagePin(state) {
+    return !!(state && state.pinEnabled && (!state.pinHash || squadCanEdit(state)));
   }
 
   function renderSquad() {
     const state = loadSquadState();
     const canEdit = squadCanEdit(state);
     const ro = canEdit ? '' : 'disabled';
+    const pinEditable = squadCanManagePin(state);
     const pinInput = state.pinEnabled
-      ? `<input type="text" id="pt-squad-pin-value" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="4 位数字" value="${esc(state.pin)}" aria-label="4 位编辑口令" />`
+      ? `<input type="password" id="pt-squad-pin-value" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="${state.pinHash ? '输入新口令可更换' : '设置 4 位数字口令'}" autocomplete="new-password" ${pinEditable ? '' : 'disabled'} aria-label="4 位编辑口令" />`
       : '';
-    const unlockRow = state.pinEnabled && !canEdit
-      ? `<div class="zero-pin-unlock"><input type="text" id="pt-squad-unlock" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="输入 4 位编辑口令" aria-label="输入编辑口令" /><button type="button" class="pt-secondary" id="pt-squad-unlock-btn">验证口令</button></div>`
+    const unlockRow = state.pinEnabled && state.pinHash && !canEdit
+      ? `<div class="zero-pin-unlock"><input type="password" id="pt-squad-unlock" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="输入 4 位编辑口令" autocomplete="current-password" aria-label="输入编辑口令" /><button type="button" class="pt-secondary" id="pt-squad-unlock-btn">验证口令</button></div>`
       : '';
     const nodesHtml = state.nodes.map((n, i) => `
       <div class="zero-trip-node" data-node-id="${esc(n.id)}">
@@ -407,17 +445,23 @@
           <input type="text" class="zero-trip-place" data-node-field="place" value="${esc(n.place)}" placeholder="建议仅填地铁口/商圈，勿填具体房号" ${ro} aria-label="节点地点" />
         </div>
       </div>`).join('');
+    const pinLocked = state.pinEnabled && !!state.pinHash && !canEdit;
+    const editHint = canEdit
+      ? '发起人 / 口令模式：可编辑节点'
+      : (state.pinEnabled
+        ? (state.pinHash ? '节点只读：输入 4 位口令后解锁编辑' : '节点只读：请先设置 4 位编辑口令')
+        : '节点只读：开启 4 位编辑口令后可编辑');
     return `
       <div class="zero-perm-bar">
         <div class="zero-room-code"><span class="pt-label">房间码</span><strong>${esc(state.roomCode)}</strong></div>
         <span class="zero-lock-badge">🔒 仅小队可见 · 无公开留言</span>
       </div>
       <div class="zero-pin-row">
-        <label class="pt-check"><input type="checkbox" id="pt-squad-pin-toggle" ${state.pinEnabled ? 'checked' : ''}/> 4 位编辑口令</label>
+        <label class="pt-check"><input type="checkbox" id="pt-squad-pin-toggle" ${state.pinEnabled ? 'checked' : ''} ${pinLocked ? 'disabled' : ''}/> 4 位编辑口令</label>
         ${pinInput}
       </div>
       ${unlockRow}
-      <div class="pt-muted">${canEdit ? '发起人 / 口令模式：可编辑节点' : (state.pinEnabled ? '节点只读：输入 4 位口令后解锁编辑' : '节点只读：开启 4 位编辑口令后可编辑')}</div>
+      <div class="pt-muted">${editHint}</div>
       <div class="zero-section-title">关键节点时间轴</div>
       <div class="zero-trip-timeline">${nodesHtml}</div>
       ${canEdit ? '<button type="button" class="pt-secondary zero-add-node" id="pt-squad-add-node">＋ 添加节点</button>' : ''}
@@ -447,42 +491,80 @@
 
   function bindSquad(body) {
     const state = loadSquadState();
-    const save = () => { state.updatedAt = Date.now(); writeLS(LS.squad, state); };
+    const save = () => {
+      if (!squadCanManagePin(state)) return false;
+      state.updatedAt = Date.now();
+      writeLS(LS.squad, state);
+      return true;
+    };
+    const saveEditable = () => {
+      if (!squadCanEdit(state)) return false;
+      state.updatedAt = Date.now();
+      writeLS(LS.squad, state);
+      return true;
+    };
     const refresh = () => { body.innerHTML = renderSquad(); bindSquad(body); };
     const pinToggle = $('#pt-squad-pin-toggle', body);
     if (pinToggle) pinToggle.addEventListener('change', () => {
+      if (state.pinHash && !squadCanEdit(state)) {
+        pinToggle.checked = !pinToggle.checked;
+        toast('请先验证 4 位编辑口令');
+        return;
+      }
       state.pinEnabled = pinToggle.checked;
       if (state.pinEnabled) {
-        if (!/^\d{4}$/.test(state.pin)) state.pin = randomPin();
+        state.pinHash = '';
         squadEditUnlocked = true;
-        toast('已开启编辑口令');
+        toast('已开启编辑口令，请设置 4 位数字口令');
       } else {
-        state.pin = '';
+        state.pinHash = '';
         squadEditUnlocked = false;
         toast('节点已设为只读');
       }
-      save();
+      state.updatedAt = Date.now();
+      writeLS(LS.squad, state);
       refresh();
     });
     const pinValue = $('#pt-squad-pin-value', body);
     if (pinValue) {
       pinValue.addEventListener('input', () => {
+        if (!squadCanManagePin(state)) { pinValue.value = ''; return; }
         pinValue.value = pinValue.value.replace(/\D/g, '').slice(0, 4);
-        state.pin = pinValue.value;
-        save();
+        const pin = pinValue.value;
+        if (pin.length < 4) {
+          state.pinHash = '';
+          state.updatedAt = Date.now();
+          writeLS(LS.squad, state);
+          return;
+        }
+        hashSquadPin(state.roomCode, pin).then(h => {
+          if (!pinValue.isConnected) return;
+          state.pinHash = h;
+          state.updatedAt = Date.now();
+          writeLS(LS.squad, state);
+          squadEditUnlocked = true;
+          toast('已设置编辑口令');
+          refresh();
+        }).catch(err => toast(err && err.message ? err.message : '口令哈希失败'));
       });
-      pinValue.addEventListener('change', () => { save(); refresh(); });
     }
     const unlockBtn = $('#pt-squad-unlock-btn', body);
     const unlockInput = $('#pt-squad-unlock', body);
-    function tryUnlock() {
+    async function tryUnlock() {
       const val = String((unlockInput && unlockInput.value) || '').replace(/\D/g, '').slice(0, 4);
-      if (/^\d{4}$/.test(state.pin) && val === state.pin) {
-        squadEditUnlocked = true;
-        toast('口令正确，可编辑节点');
-        refresh();
-      } else {
-        toast('口令不正确');
+      if (!isPinHash(state.pinHash)) { toast('请先设置 4 位编辑口令'); return; }
+      if (!/^\d{4}$/.test(val)) { toast('口令不正确'); return; }
+      try {
+        const h = await hashSquadPin(state.roomCode, val);
+        if (h === state.pinHash) {
+          squadEditUnlocked = true;
+          toast('口令正确，可编辑节点');
+          refresh();
+        } else {
+          toast('口令不正确');
+        }
+      } catch (err) {
+        toast(err && err.message ? err.message : '口令校验失败');
       }
     }
     if (unlockBtn) unlockBtn.addEventListener('click', tryUnlock);
@@ -494,15 +576,16 @@
       if (!node) return;
       $all('[data-node-field]', row).forEach(input => {
         input.addEventListener('input', () => {
+          if (!squadCanEdit(state)) return;
           const field = input.dataset.nodeField;
-          if (field === 'title' || field === 'time' || field === 'place') { node[field] = input.value; save(); }
+          if (field === 'title' || field === 'time' || field === 'place') { node[field] = input.value; saveEditable(); }
         });
       });
       const del = $('[data-node-del]', row);
       if (del) del.addEventListener('click', () => {
         if (!squadCanEdit(state)) return;
         state.nodes = state.nodes.filter(n => n.id !== id);
-        save();
+        saveEditable();
         refresh();
       });
     });
@@ -510,14 +593,15 @@
     if (addBtn) addBtn.addEventListener('click', () => {
       if (!squadCanEdit(state)) return;
       state.nodes.push({ id: 'n' + Date.now(), title: '新节点', time: '', place: '' });
-      save();
+      saveEditable();
       refresh();
     });
     $all('[data-checklist]', body).forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.checklist;
         state.checklist[id] = !state.checklist[id];
-        save();
+        state.updatedAt = Date.now();
+        writeLS(LS.squad, state);
         const on = !!state.checklist[id];
         btn.classList.toggle('is-on', on);
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -694,7 +778,8 @@
     fetch('./index.html', { method: 'HEAD', cache: 'no-store' }).then(r => {
       const d = r.headers.get('Date');
       if (d) serverOffset = new Date(d).getTime() - Date.now();
-      $('#pt-clock-offset', body).textContent = serverOffset ? `已对齐本机静态资源时间（偏移 ${Math.round(serverOffset)}ms）` : '本机时间为准';
+      const offsetEl = $('#pt-clock-offset', body);
+      if (offsetEl) offsetEl.textContent = serverOffset ? `已对齐本机静态资源时间（偏移 ${Math.round(serverOffset)}ms）` : '本机时间为准';
     }).catch(() => {});
 
     function fmt(ms) {
@@ -703,26 +788,42 @@
       return `${d}天 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(x).padStart(3, '0')}`;
     }
     function tick() {
+      if (currentModalKey !== 'clock' || !modal || modal.classList.contains('hidden') || !big.isConnected) {
+        clockTimer = 0;
+        return;
+      }
       const target = dateInput.value ? new Date(dateInput.value).getTime() : NaN;
       if (!Number.isNaN(target)) big.textContent = fmt(target - (Date.now() + serverOffset));
       clockTimer = requestAnimationFrame(tick);
     }
+    cancelAnimationFrame(clockTimer);
+    clockTimer = 0;
     tick();
     $all('.pt-chip', body).forEach(btn => btn.addEventListener('click', () => { dateInput.value = btn.dataset.time.slice(0, 16); }));
     $all('#pt-clock-tabs .pt-tab', body).forEach(tab => tab.addEventListener('click', () => {
       $all('#pt-clock-tabs .pt-tab', body).forEach(t => t.classList.remove('is-on'));
       tab.classList.add('is-on');
       $all('[data-clock]', body).forEach(sec => sec.classList.toggle('hidden', sec.dataset.clock !== tab.dataset.tab));
+      if (tab.dataset.tab === 'countdown') {
+        cancelAnimationFrame(clockTimer); clockTimer = 0; tick();
+      } else {
+        cancelAnimationFrame(clockTimer); clockTimer = 0;
+      }
+      if (tab.dataset.tab !== 'reaction') {
+        if (reactionRaf) { cancelAnimationFrame(reactionRaf); reactionRaf = 0; }
+        reaction.active = false; reaction.started = false;
+      }
     }));
 
     const secInput = $('#pt-reaction-seconds', body), stage = $('#pt-reaction-stage', body), buy = $('#pt-reaction-buy', body), result = $('#pt-reaction-result', body);
     $('#pt-reaction-start', body).addEventListener('click', () => {
       reaction.active = true; reaction.started = false; reaction.target = performance.now() + Number(secInput.value || 3) * 1000;
       buy.disabled = true; stage.textContent = '等待归零…';
+      if (reactionRaf) cancelAnimationFrame(reactionRaf);
       const wait = () => {
-        if (!reaction.active) return;
-        if (performance.now() >= reaction.target) { reaction.started = true; buy.disabled = false; stage.textContent = '⚠️ 现在点「立即购票」'; return; }
-        requestAnimationFrame(wait);
+        if (!reaction.active || currentModalKey !== 'clock' || !modal || modal.classList.contains('hidden')) { reactionRaf = 0; return; }
+        if (performance.now() >= reaction.target) { reaction.started = true; buy.disabled = false; stage.textContent = '⚠️ 现在点「立即购票」'; reactionRaf = 0; return; }
+        reactionRaf = requestAnimationFrame(wait);
       };
       wait();
     });
@@ -734,6 +835,7 @@
       if (bestAbs == null || Math.abs(delta) < bestAbs) writeLS(LS.reaction, delta);
       result.textContent = `本次 ${delta >= 0 ? '+' : ''}${delta} ms；最佳 ${readLS(LS.reaction)} ms`;
       reaction.started = false; reaction.active = false; buy.disabled = true;
+      if (reactionRaf) { cancelAnimationFrame(reactionRaf); reactionRaf = 0; }
     });
 
     const swTime = $('#pt-stopwatch-time', body), laps = $('#pt-stop-laps', body);
@@ -814,24 +916,25 @@
     function current() { return data.ledgers[data.current]; }
     function render() {
       const led = current();
-      $('#pt-aa-members', body).innerHTML = led.members.map(m => `<span class="pt-member">${esc(m)}<button type="button" data-member="${esc(m)}">×</button></span>`).join('');
-      $('#pt-aa-payer', body).innerHTML = led.members.map(m => `<option>${esc(m)}</option>`).join('');
-      $('#pt-aa-parts', body).innerHTML = led.members.map(m => `<label class="pt-check"><input type="checkbox" value="${esc(m)}" checked/> ${esc(m)}</label>`).join('');
-      $('#pt-aa-ledger', body).innerHTML = Object.keys(data.ledgers).map(n => `<option ${n === data.current ? 'selected' : ''}>${esc(n)}</option>`).join('');
-      $('#pt-aa-expenses', body).innerHTML = led.expenses.map((e, i) => `<div class="pt-list-row">${esc(e.payer)} 付 ¥${(e.amount / 100).toFixed(2)} · ${esc(e.note || '未备注')} · ${e.parts.join('、')}<button type="button" data-del="${i}">删</button></div>`).join('') || '<div class="pt-muted">暂无账目</div>';
+      $('#pt-aa-members', body).innerHTML = led.members.map(m => `<span class="pt-member">${escapeHtml(m)}<button type="button" data-member="${escapeHtml(m)}">×</button></span>`).join('');
+      $('#pt-aa-payer', body).innerHTML = led.members.map(m => `<option>${escapeHtml(m)}</option>`).join('');
+      $('#pt-aa-parts', body).innerHTML = led.members.map(m => `<label class="pt-check"><input type="checkbox" value="${escapeHtml(m)}" checked/> ${escapeHtml(m)}</label>`).join('');
+      $('#pt-aa-ledger', body).innerHTML = Object.keys(data.ledgers).map(n => `<option ${n === data.current ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+      $('#pt-aa-expenses', body).innerHTML = led.expenses.map((e, i) => `<div class="pt-list-row">${escapeHtml(e.payer)} 付 ¥${(e.amount / 100).toFixed(2)} · ${escapeHtml(e.note || '未备注')} · ${escapeHtml((Array.isArray(e.parts) ? e.parts : []).join('、'))}<button type="button" data-del="${i}">删</button></div>`).join('') || '<div class="pt-muted">暂无账目</div>';
       settleAA(led);
     }
     function settleAA(led) {
       const res = computeAASettlement(led);
       $('#pt-aa-settle', body).innerHTML = res.moves.length
-        ? `<div class="pt-settle-title">最少转账方案</div>${res.moves.map(m => `<div class="pt-settle-row">${esc(m.from)} → ${esc(m.to)} ¥${(m.amount / 100).toFixed(2)}</div>`).join('')}`
+        ? `<div class="pt-settle-title">最少转账方案</div>${res.moves.map(m => `<div class="pt-settle-row">${escapeHtml(m.from)} → ${escapeHtml(m.to)} ¥${(m.amount / 100).toFixed(2)}</div>`).join('')}`
         : '<div class="pt-muted">已结清，无需转账</div>';
       return res;
     }
+    const listenerOpts = modalListenerAbort ? { signal: modalListenerAbort.signal } : undefined;
     body.addEventListener('click', ev => {
       const m = ev.target.closest('[data-member]'); if (m) { const led = current(); led.members = led.members.filter(x => x !== m.dataset.member); saveAA(data); render(); return; }
       const d = ev.target.closest('[data-del]'); if (d) { current().expenses.splice(Number(d.dataset.del), 1); saveAA(data); render(); }
-    });
+    }, listenerOpts);
     $('#pt-aa-member-input', body).addEventListener('keydown', ev => {
       if (ev.key !== 'Enter') return;
       const v = ev.target.value.trim();
@@ -1130,10 +1233,11 @@
       }).join('');
       $('#pt-fx-time', body).textContent = cache.updated ? `更新时间：${cache.updated}` : '暂无可用汇率缓存';
     }
+    const fxListenerOpts = modalListenerAbort ? { signal: modalListenerAbort.signal } : undefined;
     body.addEventListener('input', ev => {
       if (ev.target.matches('#pt-fx-amount,#pt-fx-base,#pt-fx-manual')) renderRows();
       if (ev.target.matches('#pt-fx-rows input')) { cache.manual[ev.target.dataset.code] = Number(ev.target.value); writeLS(LS.fx, cache); }
-    });
+    }, fxListenerOpts);
     $('#pt-fx-reset', body).addEventListener('click', () => { cache.manual = {}; writeLS(LS.fx, cache); renderRows(); });
     refresh();
   }
@@ -1185,8 +1289,9 @@
     }
     $('#pt-qr-file', body).addEventListener('change', ev => decodeFile(ev.target.files[0]));
     body.tabIndex = 0;
-    body.addEventListener('paste', ev => { const f = ev.clipboardData && ev.clipboardData.files && ev.clipboardData.files[0]; if (f) decodeFile(f); });
-    body.addEventListener('click', ev => { const c = ev.target.closest('[data-copy]'); if (c) copyText(c.dataset.copy); });
+    const qrListenerOpts = modalListenerAbort ? { signal: modalListenerAbort.signal } : undefined;
+    body.addEventListener('paste', ev => { const f = ev.clipboardData && ev.clipboardData.files && ev.clipboardData.files[0]; if (f) decodeFile(f); }, qrListenerOpts);
+    body.addEventListener('click', ev => { const c = ev.target.closest('[data-copy]'); if (c) copyText(c.dataset.copy); }, qrListenerOpts);
   }
 
   function cleanChainLines(text) {
@@ -1219,7 +1324,7 @@
       while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
       $('#pt-chain-result', body).innerHTML = `<div>中奖名单：${out.map(esc).join('、')}</div><button type="button" class="pt-secondary" data-copy="${esc(out.join('、'))}">复制</button>`;
     });
-    body.addEventListener('click', ev => { const c = ev.target.closest('[data-copy]'); if (c) copyText(c.dataset.copy); });
+    body.addEventListener('click', ev => { const c = ev.target.closest('[data-copy]'); if (c) copyText(c.dataset.copy); }, modalListenerAbort ? { signal: modalListenerAbort.signal } : undefined);
   }
 
   const TRAD2SIM = { '後': '后', '們': '们', '東': '东', '長': '长', '風': '风', '雲': '云', '愛': '爱', '夢': '梦', '見': '见', '說': '说', '話': '话', '這': '这', '個': '个', '時': '时', '間': '间', '過': '过', '還': '还', '對': '对', '從': '从', '為': '为', '於': '于', '來': '来', '場': '场', '車': '车', '馬': '马', '門': '门', '關': '关', '開': '开', '沒': '没', '實': '实', '際': '际', '點': '点', '號': '号', '頭': '头', '條': '条', '現': '现', '員': '员', '務': '务', '幫': '帮' };

@@ -14862,11 +14862,36 @@ img.is-media-fallback {
   }
 }
 
-/* ===== 📱 悬浮电子木鱼：整体下移，保持与底栏安全间距 ===== */
+/* ===== 📱 悬浮电子木鱼：移动端靠左避让右缘操作区，弹窗打开时隐藏 ===== */
 @media (max-width: 639.98px) {
   .woodfish-fab-wrap {
-    right: 16px !important;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 104px) !important;
+    right: auto !important;
+    left: 10px;
+    left: max(10px, env(safe-area-inset-left, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 96px) !important;
+    width: 44px;
+    height: 44px;
+    z-index: 860;
+  }
+  .woodfish-fab {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .woodfish-fab svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  body.pt-modal-open .woodfish-fab-wrap,
+  body.it-modal-open .woodfish-fab-wrap,
+  body.travel-modal-open .woodfish-fab-wrap,
+  body.feature-modal-open .woodfish-fab-wrap,
+  body.woodfish-modal-open .woodfish-fab-wrap,
+  body.pt-modal-open .woodfish-restore,
+  body.it-modal-open .woodfish-restore,
+  body.travel-modal-open .woodfish-restore,
+  body.feature-modal-open .woodfish-restore {
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
 }
 
@@ -23389,6 +23414,7 @@ body.tool-mode #tool-mode-recent { display: block !important; }
 .tool-recent-all-btn:active { transform: translateY(1px); }
 .mt-live-tip-inline { display: inline; }
 .mt-live-tip-inline strong { display: inline; white-space: nowrap; }
+.mt-live-tip-inline .mt-nowrap { display: inline; white-space: nowrap; }
 
 /* ===== Zero-comment admin-gated preview tools ===== */
 body:not(.zero-admin-mode) [data-admin-only] { display: none !important; }
