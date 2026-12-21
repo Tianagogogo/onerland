@@ -168,6 +168,8 @@ function syncAuthState() {
 
   // 🍜 同款打卡：解锁 / 锁定后立即刷新待审核队列（弹窗开着也能即时出现）
   try { if (typeof refreshCheckinAdminState === 'function') refreshCheckinAdminState(); } catch (e) { /* ignore */ }
+  // 🧪 零公开留言功能入口：仅管理员模式可见，切换时即时刷新显隐
+  try { if (typeof window.refreshZeroCommentAdminEntries === 'function') window.refreshZeroCommentAdminEntries(); } catch (e) { /* ignore */ }
   // 📣 应援宝典：解锁 / 锁定后立即刷新管理按钮（浮窗开着也能即时出现或收起）
   try {
     const chantModal = document.getElementById('chant-dict-modal');

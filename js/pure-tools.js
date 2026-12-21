@@ -7,11 +7,19 @@
     aa: 'pt_aa_v1',
     fx: 'pt_fx_v1',
     reaction: 'pt_reaction_best_v1',
-    chain: 'pt_chain_v1'
+    chain: 'pt_chain_v1',
+    squad: 'pt_squad_trip_v1',
+    status: 'pt_status_lights_v1',
+    song: 'pt_song_vote_v1'
   };
   // 预留共享账本云端同步开关：额度恢复前保持 false，严禁发起任何 Supabase 请求
   const AA_CLOUD_SYNC_ENABLED = false;
   const AA_MAX_MEMBERS = 30;
+  // 预留零公开留言功能云端开关：额度恢复前保持 false，严禁发起 Supabase 请求
+  const SQUAD_CLOUD_SYNC_ENABLED = false;
+  const STATUS_CLOUD_SYNC_ENABLED = false;
+  const SONG_VOTE_CLOUD_ENABLED = false;
+  const ZERO_COMMENT_ADMIN_ONLY = true;
 
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -34,7 +42,10 @@
     fx: '<path d="M4 7h13"/><path d="m14 4 3 3-3 3"/><path d="M20 17H7"/><path d="m10 14-3 3 3 3"/>',
     qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-7"/>',
     chain: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/>',
-    copy: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/>'
+    copy: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/>',
+    squad: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5"/><path d="M16 6h5v5"/><path d="m21 6-3 3-2-2"/>',
+    song: '<path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>',
+    status: '<rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="7.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="16.5" r="1"/>'
   };
   function iconSvg(key) {
     return `<svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[key] || ICON_PATHS.copy}</svg>`;
@@ -47,10 +58,17 @@
     { key: 'fx', icon: 'fx', title: '实时汇率换算', desc: '常用币种一输多看，可微调', aliases: '汇率 换算 货币 外币 换汇 日元 美元 港币 fx', group: '实用效率' },
     { key: 'qr', icon: 'qr', title: '二维码工具', desc: '本地生成美化 / 截图识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
     { key: 'chain', icon: 'chain', title: '接龙清理 & 抽人', desc: '去重名单、信息提取、随机抽奖', aliases: '接龙 去重 抽奖 抽人 名单 提取 清理 接龙清理', group: '实用效率' },
-    { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简、空行、字数与限流词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' }
+    { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简、空行、字数与限流词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' },
+    { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '共享节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true },
+    { key: 'song', icon: 'song', title: '想听歌单投票', desc: '官方曲目 · 纯点选', aliases: '想听歌单投票 官方曲目 纯点选 歌单 投票 想听 song vote', group: '观演核心', adminOnly: true },
+    { key: 'status', icon: 'status', title: '现场状态灯', desc: '排队 · 储物柜 · 周边', aliases: '现场状态灯 排队 储物柜 周边 安检 散场 打车 状态灯 status', group: '演出现场', adminOnly: true }
   ];
+  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'song', 'status'];
 
   let modal = null;
+  let currentModalKey = '';
+  let searchFilterFn = null;
+  let squadEditUnlocked = false;
   let lightOverlay = null;
   let lightWakeLock = null;
   let clockTimer = 0;
@@ -77,20 +95,28 @@
   }
 
   function openModal(key) {
+    if ((ZERO_COMMENT_ADMIN_ONLY && ADMIN_ONLY_TOOL_KEYS.includes(key)) && !zeroCommentAdminAllowed()) return;
     const conf = TOOLS.find(x => x.key === key) || TOOLS[0];
     const box = ensureModal();
+    currentModalKey = conf.key;
     $('#pt-title', box).innerHTML = `${iconSvg(conf.key)}<span>${esc(conf.title)}</span>`;
     const body = $('#pt-body', box);
-    body.innerHTML = renderTool(key);
+    body.innerHTML = renderTool(conf.key);
     box.classList.remove('hidden');
     document.body.classList.add('pt-modal-open');
-    bindTool(key, body);
+    bindTool(conf.key, body);
   }
 
   function closeModal() {
     if (!modal) return;
+    currentModalKey = '';
     modal.classList.add('hidden');
     document.body.classList.remove('pt-modal-open');
+  }
+
+  function zeroCommentAdminAllowed() {
+    if (!ZERO_COMMENT_ADMIN_ONLY) return true;
+    return Boolean(window.AppState && (AppState.isAdminPasswordVerified || AppState.isAdmin));
   }
 
   // ---------- 本地演出快捷时间（不请求 Supabase） ----------
@@ -119,7 +145,7 @@
 
   // ---------- 工具渲染 ----------
   function renderTool(key) {
-    const renderers = { light: renderLight, clock: renderClock, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy };
+    const renderers = { light: renderLight, clock: renderClock, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad, status: renderStatus, song: renderSong };
     return (renderers[key] || renderCopy)();
   }
 
@@ -281,9 +307,329 @@
       <div class="pt-muted">词表与规则校对仅供参考，以各平台实际审核为准。</div>`;
   }
 
+  // ---------- 零公开留言功能：演出小队行程 / 现场状态灯 / 想听歌单投票 ----------
+  const PRESET_CHECKLIST = [
+    { id: 'idcard', label: '身份证' },
+    { id: 'powerbank', label: '充电宝' },
+    { id: 'lightstick', label: '应援棒·电池' },
+    { id: 'throat', label: '润喉糖·纸巾' }
+  ];
+  const DEFAULT_SQUAD_NODES = [
+    { id: 'n1', title: '集合碰头', time: '15:00', place: '地铁口' },
+    { id: 'n2', title: '检票入场', time: '18:30', place: '场馆检票口' },
+    { id: 'n3', title: '散场碰头', time: '21:30', place: '场馆东门' },
+    { id: 'n4', title: '住宿区域', time: '22:00', place: '场馆周边商圈' }
+  ];
+  const STATUS_GROUPS = [
+    { key: 'queue', label: '安检排队', opts: [['smooth', '顺畅'], ['medium', '15-30m'], ['crowded', '拥挤']] },
+    { key: 'locker', label: '储物柜', opts: [['available', '有空'], ['tight', '紧张'], ['full', '已满']] },
+    { key: 'merch', label: '周边区', opts: [['stock', '有货'], ['low', '余量少'], ['soldout', '售罄']] },
+    { key: 'taxi', label: '散场打车', opts: [['easy', '好打'], ['queue', '排队中'], ['crowded', '拥挤']] }
+  ];
+  const PRESET_SONGS = [
+    { key: 'wannengren', title: '万能人' },
+    { key: 'moshengren', title: '陌生人' },
+    { key: 'woduoxihuan', title: '我多喜欢你，你会知道' },
+    { key: 'ruguoniganshoushen', title: '如果你能感同身受' },
+    { key: 'yan', title: '艳' },
+    { key: 'angel', title: 'Angel' },
+    { key: 'imsorry', title: 'I\'m Sorry' },
+    { key: 'xihuan', title: '喜欢' }
+  ];
+
+  function randomRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+  function randomPin() { return String(Math.floor(1000 + Math.random() * 9000)); }
+  function defaultSquadState() {
+    return {
+      roomCode: randomRoomCode(),
+      pinEnabled: false,
+      pin: '',
+      nodes: DEFAULT_SQUAD_NODES.map(n => Object.assign({}, n)),
+      checklist: {},
+      updatedAt: Date.now()
+    };
+  }
+  function normalizeSquadState(raw) {
+    const def = defaultSquadState();
+    if (!raw || typeof raw !== 'object') return def;
+    const nodes = Array.isArray(raw.nodes) && raw.nodes.length ? raw.nodes.map((n, i) => ({
+      id: String((n && n.id) || ('n' + (i + 1))),
+      title: String((n && n.title) || '').slice(0, 30),
+      time: String((n && n.time) || '').slice(0, 12),
+      place: String((n && n.place) || '').slice(0, 40)
+    })) : def.nodes;
+    return {
+      roomCode: String(raw.roomCode || def.roomCode).slice(0, 12) || def.roomCode,
+      pinEnabled: !!raw.pinEnabled,
+      pin: String(raw.pin || '').replace(/\D/g, '').slice(0, 4),
+      nodes,
+      checklist: raw.checklist && typeof raw.checklist === 'object' ? raw.checklist : {},
+      updatedAt: raw.updatedAt || Date.now()
+    };
+  }
+  function loadSquadState() {
+    const raw = readLS(LS.squad, null);
+    if (!raw || typeof raw !== 'object') {
+      const def = defaultSquadState();
+      writeLS(LS.squad, def);
+      return def;
+    }
+    return normalizeSquadState(raw);
+  }
+  function squadCanEdit(state) {
+    return !!(state && state.pinEnabled && /^\d{4}$/.test(state.pin) && squadEditUnlocked);
+  }
+
+  function renderSquad() {
+    const state = loadSquadState();
+    const canEdit = squadCanEdit(state);
+    const ro = canEdit ? '' : 'disabled';
+    const pinInput = state.pinEnabled
+      ? `<input type="text" id="pt-squad-pin-value" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="4 位数字" value="${esc(state.pin)}" aria-label="4 位编辑口令" />`
+      : '';
+    const unlockRow = state.pinEnabled && !canEdit
+      ? `<div class="zero-pin-unlock"><input type="text" id="pt-squad-unlock" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="输入 4 位编辑口令" aria-label="输入编辑口令" /><button type="button" class="pt-secondary" id="pt-squad-unlock-btn">验证口令</button></div>`
+      : '';
+    const nodesHtml = state.nodes.map((n, i) => `
+      <div class="zero-trip-node" data-node-id="${esc(n.id)}">
+        <span class="zero-trip-dot">${i + 1}</span>
+        <div class="zero-trip-fields">
+          <div class="zero-trip-line">
+            <input type="text" class="zero-trip-time" data-node-field="time" value="${esc(n.time)}" placeholder="时间" ${ro} aria-label="节点时间" />
+            <input type="text" class="zero-trip-title" data-node-field="title" value="${esc(n.title)}" placeholder="节点名称" ${ro} aria-label="节点名称" />
+            ${canEdit ? `<button type="button" class="zero-mini-danger" data-node-del="${esc(n.id)}">删除</button>` : ''}
+          </div>
+          <input type="text" class="zero-trip-place" data-node-field="place" value="${esc(n.place)}" placeholder="建议仅填地铁口/商圈，勿填具体房号" ${ro} aria-label="节点地点" />
+        </div>
+      </div>`).join('');
+    return `
+      <div class="zero-perm-bar">
+        <div class="zero-room-code"><span class="pt-label">房间码</span><strong>${esc(state.roomCode)}</strong></div>
+        <span class="zero-lock-badge">🔒 仅小队可见 · 无公开留言</span>
+      </div>
+      <div class="zero-pin-row">
+        <label class="pt-check"><input type="checkbox" id="pt-squad-pin-toggle" ${state.pinEnabled ? 'checked' : ''}/> 4 位编辑口令</label>
+        ${pinInput}
+      </div>
+      ${unlockRow}
+      <div class="pt-muted">${canEdit ? '发起人 / 口令模式：可编辑节点' : (state.pinEnabled ? '节点只读：输入 4 位口令后解锁编辑' : '节点只读：开启 4 位编辑口令后可编辑')}</div>
+      <div class="zero-section-title">关键节点时间轴</div>
+      <div class="zero-trip-timeline">${nodesHtml}</div>
+      ${canEdit ? '<button type="button" class="pt-secondary zero-add-node" id="pt-squad-add-node">＋ 添加节点</button>' : ''}
+      <div class="zero-section-title">行前清单</div>
+      <div class="zero-checklist-grid">
+        ${PRESET_CHECKLIST.map(item => {
+          const on = !!state.checklist[item.id];
+          return `<button type="button" class="zero-check-pill ${on ? 'is-on' : ''}" data-checklist="${item.id}" aria-pressed="${on ? 'true' : 'false'}"><span class="zero-check-mark">${on ? '✓' : '○'}</span>${esc(item.label)}</button>`;
+        }).join('')}
+      </div>
+      <div class="zero-bottom-row">
+        <button type="button" class="pt-secondary" id="pt-squad-open-aa">打开 AA 账单</button>
+        <button type="button" class="pt-primary" id="pt-squad-copy">复制小队卡片</button>
+      </div>`;
+  }
+
+  function buildSquadCardText(state) {
+    const lines = [`【演出小队行程】房间码 ${state.roomCode}`, '🔒 仅小队可见 · 无公开留言'];
+    state.nodes.forEach(n => {
+      lines.push(`· ${n.time || '--:--'} ${n.title || '节点'}${n.place ? ' @ ' + n.place : ''}`);
+    });
+    const done = PRESET_CHECKLIST.filter(x => state.checklist[x.id]).map(x => x.label);
+    const todo = PRESET_CHECKLIST.filter(x => !state.checklist[x.id]).map(x => x.label);
+    lines.push(`行前清单：${done.length ? '已备 ' + done.join('、') : '待准备'}${todo.length ? '；待带 ' + todo.join('、') : ''}`);
+    return lines.join('\n');
+  }
+
+  function bindSquad(body) {
+    const state = loadSquadState();
+    const save = () => { state.updatedAt = Date.now(); writeLS(LS.squad, state); };
+    const refresh = () => { body.innerHTML = renderSquad(); bindSquad(body); };
+    const pinToggle = $('#pt-squad-pin-toggle', body);
+    if (pinToggle) pinToggle.addEventListener('change', () => {
+      state.pinEnabled = pinToggle.checked;
+      if (state.pinEnabled) {
+        if (!/^\d{4}$/.test(state.pin)) state.pin = randomPin();
+        squadEditUnlocked = true;
+        toast('已开启编辑口令');
+      } else {
+        state.pin = '';
+        squadEditUnlocked = false;
+        toast('节点已设为只读');
+      }
+      save();
+      refresh();
+    });
+    const pinValue = $('#pt-squad-pin-value', body);
+    if (pinValue) {
+      pinValue.addEventListener('input', () => {
+        pinValue.value = pinValue.value.replace(/\D/g, '').slice(0, 4);
+        state.pin = pinValue.value;
+        save();
+      });
+      pinValue.addEventListener('change', () => { save(); refresh(); });
+    }
+    const unlockBtn = $('#pt-squad-unlock-btn', body);
+    const unlockInput = $('#pt-squad-unlock', body);
+    function tryUnlock() {
+      const val = String((unlockInput && unlockInput.value) || '').replace(/\D/g, '').slice(0, 4);
+      if (/^\d{4}$/.test(state.pin) && val === state.pin) {
+        squadEditUnlocked = true;
+        toast('口令正确，可编辑节点');
+        refresh();
+      } else {
+        toast('口令不正确');
+      }
+    }
+    if (unlockBtn) unlockBtn.addEventListener('click', tryUnlock);
+    if (unlockInput) unlockInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); tryUnlock(); } });
+
+    $all('.zero-trip-node', body).forEach(row => {
+      const id = row.dataset.nodeId;
+      const node = state.nodes.find(n => n.id === id);
+      if (!node) return;
+      $all('[data-node-field]', row).forEach(input => {
+        input.addEventListener('input', () => {
+          const field = input.dataset.nodeField;
+          if (field === 'title' || field === 'time' || field === 'place') { node[field] = input.value; save(); }
+        });
+      });
+      const del = $('[data-node-del]', row);
+      if (del) del.addEventListener('click', () => {
+        if (!squadCanEdit(state)) return;
+        state.nodes = state.nodes.filter(n => n.id !== id);
+        save();
+        refresh();
+      });
+    });
+    const addBtn = $('#pt-squad-add-node', body);
+    if (addBtn) addBtn.addEventListener('click', () => {
+      if (!squadCanEdit(state)) return;
+      state.nodes.push({ id: 'n' + Date.now(), title: '新节点', time: '', place: '' });
+      save();
+      refresh();
+    });
+    $all('[data-checklist]', body).forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.checklist;
+        state.checklist[id] = !state.checklist[id];
+        save();
+        const on = !!state.checklist[id];
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const mark = $('.zero-check-mark', btn);
+        if (mark) mark.textContent = on ? '✓' : '○';
+      });
+    });
+    const aaBtn = $('#pt-squad-open-aa', body);
+    if (aaBtn) aaBtn.addEventListener('click', () => openModal('aa'));
+    const copyBtn = $('#pt-squad-copy', body);
+    if (copyBtn) copyBtn.addEventListener('click', () => copyText(buildSquadCardText(state)));
+  }
+
+  function renderStatus() {
+    const state = readLS(LS.status, {}) || {};
+    return `
+      <div class="pt-muted zero-subtitle">纯点选 · 无自由留言</div>
+      <div class="zero-status-list">
+        ${STATUS_GROUPS.map(group => `
+          <div class="zero-status-row">
+            <div class="pt-label">${esc(group.label)}</div>
+            <div class="zero-status-opts">
+              ${group.opts.map(opt => {
+                const on = state[group.key] === opt[0];
+                return `<button type="button" class="zero-status-btn ${on ? 'is-on' : ''}" data-status-key="${group.key}" data-status-val="${opt[0]}" aria-pressed="${on ? 'true' : 'false'}">${esc(opt[1])}</button>`;
+              }).join('')}
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="pt-muted">仅存本机 localStorage，用于本地演示；不开放自由留言。</div>`;
+  }
+  function bindStatus(body) {
+    const state = readLS(LS.status, {}) || {};
+    $all('[data-status-key]', body).forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.statusKey;
+        const val = btn.dataset.statusVal;
+        state[key] = val;
+        writeLS(LS.status, state);
+        $all(`[data-status-key="${key}"]`, body).forEach(b => {
+          const on = b.dataset.statusVal === val;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        toast('已记录（本地体验）');
+      });
+    });
+  }
+
+  function normalizeSongState(raw) {
+    const counts = {};
+    PRESET_SONGS.forEach(song => { counts[song.key] = Math.max(0, Number(raw && raw.counts && raw.counts[song.key]) || 0); });
+    const myVote = raw && PRESET_SONGS.some(s => s.key === raw.myVote) ? raw.myVote : '';
+    return { counts, myVote };
+  }
+  function renderSong() {
+    const state = normalizeSongState(readLS(LS.song, null));
+    const max = Math.max(1, ...PRESET_SONGS.map(s => state.counts[s.key] || 0));
+    return `
+      <div class="pt-muted zero-subtitle">仅限官方曲目点选 · 不开放自定义输入</div>
+      <div class="zero-song-list">
+        ${PRESET_SONGS.map(song => {
+          const count = state.counts[song.key] || 0;
+          const mine = state.myVote === song.key;
+          const pct = Math.round(count / max * 100);
+          return `<div class="zero-song-row ${mine ? 'is-mine' : ''}">
+            <button type="button" class="zero-song-btn ${mine ? 'is-on' : ''}" data-song-key="${song.key}" aria-pressed="${mine ? 'true' : 'false'}"><span>${esc(song.title)}</span><span class="zero-song-count">${count} 票</span></button>
+            <div class="zero-song-bar"><span style="width:${pct}%"></span></div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="pt-muted">点击曲目点选投票，再次点击可取消；结果仅保存在本机 localStorage。</div>`;
+  }
+  function bindSong(body) {
+    const state = normalizeSongState(readLS(LS.song, null));
+    $all('[data-song-key]', body).forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.songKey;
+        if (!PRESET_SONGS.some(s => s.key === key)) return;
+        if (state.myVote === key) {
+          state.counts[key] = Math.max(0, (state.counts[key] || 0) - 1);
+          state.myVote = '';
+        } else {
+          if (state.myVote && state.counts[state.myVote]) state.counts[state.myVote] = Math.max(0, state.counts[state.myVote] - 1);
+          state.counts[key] = (state.counts[key] || 0) + 1;
+          state.myVote = key;
+        }
+        writeLS(LS.song, state);
+        const max = Math.max(1, ...PRESET_SONGS.map(s => state.counts[s.key] || 0));
+        $all('[data-song-key]', body).forEach(b => {
+          const k = b.dataset.songKey;
+          const count = state.counts[k] || 0;
+          const mine = state.myVote === k;
+          b.classList.toggle('is-on', mine);
+          b.setAttribute('aria-pressed', mine ? 'true' : 'false');
+          const countEl = $('.zero-song-count', b);
+          if (countEl) countEl.textContent = `${count} 票`;
+          const row = b.closest('.zero-song-row');
+          if (row) {
+            row.classList.toggle('is-mine', mine);
+            const bar = $('.zero-song-bar span', row);
+            if (bar) bar.style.width = `${Math.round(count / max * 100)}%`;
+          }
+        });
+        toast('已记录（本地体验）');
+      });
+    });
+  }
+
   // ---------- 绑定 ----------
   function bindTool(key, body) {
-    const bind = { light: bindLight, clock: bindClock, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy };
+    const bind = { light: bindLight, clock: bindClock, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad, status: bindStatus, song: bindSong };
     if (bind[key]) bind[key](body);
   }
 
@@ -987,6 +1333,7 @@
     if (!grid) return;
     recentRegistry.clear();
     $all('.pt-card', grid).forEach(card => {
+      if (card.dataset.adminOnly === '1' && !zeroCommentAdminAllowed()) return;
       const titleEl = $('.pt-card-title', card);
       const descEl = $('.pt-card-desc', card);
       const iconEl = $('.pt-card-icon', card);
@@ -1050,6 +1397,7 @@
 
   function recordRecentTool(id) {
     if (!id || !recentRegistry.has(id)) return;
+    if (ADMIN_ONLY_TOOL_KEYS.includes(id) && !zeroCommentAdminAllowed()) return;
     const stored = readStoredRecent();
     const base = stored.length ? stored : defaultRecentIds();
     const next = [id, ...base.filter(x => x !== id)].slice(0, RECENT_MAX);
@@ -1071,6 +1419,7 @@
       grid.dataset.bound = '1';
       grid.addEventListener('click', ev => {
         const card = ev.target.closest('.pt-card');
+        if (card && card.dataset.adminOnly === '1' && !zeroCommentAdminAllowed()) return;
         if (card && card.dataset.toolId) recordRecentTool(card.dataset.toolId);
         const btn = ev.target.closest('[data-tool]');
         if (btn) openModal(btn.dataset.tool);
@@ -1104,7 +1453,8 @@
       if (clearBtn) clearBtn.classList.toggle('hidden', !q);
       let total = 0;
       $all('.pt-card', grid).forEach(card => {
-        const hit = !q || (card.dataset.search || '').includes(q);
+        const adminBlocked = card.dataset.adminOnly === '1' && !zeroCommentAdminAllowed();
+        const hit = !adminBlocked && (!q || (card.dataset.search || '').includes(q));
         card.classList.toggle('hidden', !hit);
         if (hit) total++;
       });
@@ -1114,8 +1464,28 @@
       });
       if (empty) empty.classList.toggle('hidden', total > 0);
     }
+    searchFilterFn = applyFilter;
     input.addEventListener('input', applyFilter);
     if (clearBtn) clearBtn.addEventListener('click', () => { input.value = ''; applyFilter(); input.focus(); });
+  }
+
+  function refreshZeroCommentAdminEntries() {
+    const allowed = zeroCommentAdminAllowed();
+    document.body.classList.toggle('zero-admin-mode', allowed);
+    const grid = document.getElementById('pt-wave1-grid');
+    if (grid) {
+      $all('[data-admin-only]', grid).forEach(el => {
+        el.classList.toggle('hidden', !allowed);
+        el.style.display = allowed ? '' : 'none';
+        el.setAttribute('aria-hidden', allowed ? 'false' : 'true');
+      });
+      const led = document.getElementById('pt-card-led');
+      if (led) led.classList.toggle('pt-card--wide', !allowed);
+    }
+    if (!allowed && currentModalKey && ADMIN_ONLY_TOOL_KEYS.includes(currentModalKey)) closeModal();
+    buildRecentRegistry();
+    renderRecentTools();
+    if (searchFilterFn) searchFilterFn();
   }
 
   window.PureTools = {
@@ -1126,8 +1496,9 @@
   window.openPureTool = openModal;
   window.openLocalImagePreview = openLocalImagePreview;
   window.renderRecentTools = renderRecentTools;
+  window.refreshZeroCommentAdminEntries = refreshZeroCommentAdminEntries;
 
-  function boot() { bindToolbox(); }
+  function boot() { bindToolbox(); refreshZeroCommentAdminEntries(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   window.addEventListener('load', bindToolbox);
 })();
