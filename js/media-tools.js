@@ -172,6 +172,19 @@
 
   // ---------- 统一工具弹窗 ----------
   let modalEl = null, bodyEl = null, titleEl = null, currentCleanup = null;
+  let modalScrollY = 0;
+  function lockModalScroll(){
+    if(document.body.classList.contains('it-modal-open')) return;
+    modalScrollY = window.scrollY || 0;
+    document.body.style.top = (-modalScrollY) + 'px'; document.body.style.width = '100%';
+    document.body.classList.add('it-modal-open');
+  }
+  function unlockModalScroll(){
+    if(!document.body.classList.contains('it-modal-open')) return;
+    document.body.classList.remove('it-modal-open');
+    document.body.style.top = ''; document.body.style.width = '';
+    window.scrollTo(0, modalScrollY || 0);
+  }
   function ensureModal() {
     if (modalEl) return;
     modalEl = document.createElement('div');
@@ -193,7 +206,7 @@
   function closeModal() {
     if (!modalEl) return;
     modalEl.classList.add('hidden');
-    document.body.classList.remove('it-modal-open');
+    unlockModalScroll();
     if (currentCleanup) { try { currentCleanup(); } catch (e) { /* ignore */ } currentCleanup = null; }
   }
 
@@ -243,7 +256,8 @@
       ${rangeRow('mt-cmp-quality', '压缩质量', 20, 100, 80, '%')}
       <div class="pt-row">
         <button type="button" class="pt-primary" id="mt-cmp-run">开始压缩</button>
-        <button type="button" class="pt-secondary" id="mt-cmp-zip" disabled>打包下载 ZIP</button>
+        <button type="button" class="pt-secondary" id="mt-cmp-save" disabled>一键保存全部 (0张)</button>
+        <button type="button" class="pt-secondary it-hidden" id="mt-cmp-zip" disabled>打包 ZIP</button>
         <span class="it-muted" id="mt-cmp-status">按质量滑块或目标体积档位压缩；HEIC 仅在选择 HEIC 文件时才加载解码组件。</span>
       </div>
       <div id="mt-cmp-list" class="mt-result-list"></div>
@@ -254,11 +268,18 @@
     const listEl = $('#mt-cmp-list', body);
     const statusEl = $('#mt-cmp-status', body);
     const zipBtn = $('#mt-cmp-zip', body);
+    const saveBtn = $('#mt-cmp-save', body);
     bindRange(body, 'mt-cmp-quality', '%');
-
+    function updateCmpButtons() {
+      const n = results.length;
+      saveBtn.disabled = !n;
+      saveBtn.textContent = `一键保存全部 (${n}张)`;
+      zipBtn.disabled = n < 2;
+      zipBtn.classList.toggle('it-hidden', n < 2);
+    }
     function revokeResults() {
       results.forEach(r => { if (r.url) URL.revokeObjectURL(r.url); });
-      results = []; listEl.innerHTML = ''; zipBtn.disabled = true;
+      results = []; listEl.innerHTML = ''; updateCmpButtons();
     }
     function renderResults() {
       listEl.innerHTML = results.map((r, i) => `<button type="button" class="mt-result-item" data-cmp-result="${i}">
@@ -330,7 +351,7 @@
           }
         }
         statusEl.textContent = results.length ? `已完成 ${results.length} / ${files.length} 张，点击结果可预览保存` : '未能生成结果，请检查图片格式';
-        zipBtn.disabled = !results.length;
+        updateCmpButtons();
       } catch (err) {
         statusEl.textContent = `工具加载失败，请检查网络后重试：${err && err.message ? err.message : '请重试'}`;
         toast('工具加载失败，请检查网络后重试');
@@ -345,8 +366,14 @@
       if (!r) return;
       preview(r.url, { title: '压缩结果预览', hint: '长按保存图片 / 也可点击下方下载', fileName: r.fileName, alt: '压缩结果' });
     });
-    zipBtn.addEventListener('click', async () => {
+    saveBtn.addEventListener('click', async () => {
       if (!results.length) return toast('请先点击「开始压缩」');
+      await window.onerlandSaveAllImages(results.map(r => ({ blob: r.blob, url: r.url, fileName: r.fileName })), {
+        title: '图片压缩结果', prefix: 'compressed'
+      });
+    });
+    zipBtn.addEventListener('click', async () => {
+      if (results.length < 2) return toast('单张结果已直接保存，无需打包 ZIP');
       const old = zipBtn.textContent; zipBtn.disabled = true;
       try {
         zipBtn.textContent = '加载打包组件…';
@@ -358,7 +385,7 @@
         downloadBlob(blob, `compressed-${Date.now()}.zip`);
         toast('已生成 ZIP 压缩包');
       } catch (err) { toast(err && err.message ? err.message : '打包失败'); }
-      finally { zipBtn.disabled = !results.length; zipBtn.textContent = old; }
+      finally { updateCmpButtons(); zipBtn.textContent = old; }
     });
     return () => revokeResults();
   }
@@ -512,9 +539,28 @@
         drawActivePreview();
       }
     }
+    function fitCensorCanvas() {
+      if (!canvas.width || !canvas.height) return;
+      const stage = $('#mt-cen-stage', body);
+      const wrap = canvas.parentElement;
+      const maxW = Math.max(120, (stage && stage.clientWidth ? stage.clientWidth : 320) - 20);
+      const maxH = Math.max(200, Math.min((window.innerHeight || 640) * 0.52, 620));
+      const ratio = canvas.width / canvas.height;
+      let dw = maxW, dh = dw / ratio;
+      if (dh > maxH) { dh = maxH; dw = dh * ratio; }
+      if (wrap) wrap.style.width = Math.round(dw) + 'px';
+      canvas.style.width = Math.round(dw) + 'px';
+      canvas.style.height = Math.round(dh) + 'px';
+      canvas.style.maxWidth = '100%';
+      canvas.style.maxHeight = Math.round(maxH) + 'px';
+      canvas.style.objectFit = 'contain';
+    }
     function getPt(ev) {
       const r = canvas.getBoundingClientRect();
-      return { x: (ev.clientX - r.left) * canvas.width / Math.max(1, r.width), y: (ev.clientY - r.top) * canvas.height / Math.max(1, r.height) };
+      return {
+        x: (ev.clientX - r.left) * canvas.width / Math.max(1, r.width),
+        y: (ev.clientY - r.top) * canvas.height / Math.max(1, r.height)
+      };
     }
     function sampleBorderColor(x, y, w, h) {
       if (!baseCtx) return '#f1f5f9';
@@ -624,6 +670,7 @@
         baseCtx = baseCanvas.getContext('2d');
         baseCtx.drawImage(img, 0, 0, w, h);
         canvas.width = w; canvas.height = h;
+        fitCensorCanvas();
         faceCandidates = []; portraitManual = []; shotMasks = []; active = null;
         emptyEl.classList.add('it-hidden');
         overlay.innerHTML = '';
@@ -705,7 +752,12 @@
       });
     });
     updateShotUI();
-    return () => { if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    const onCensorResize = () => fitCensorCanvas();
+    window.addEventListener('resize', onCensorResize);
+    return () => {
+      window.removeEventListener('resize', onCensorResize);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }
 
   // ================= Tool 8: A4 排版（PDF） =================
@@ -719,13 +771,14 @@
         <div class="it-control-grid">
           <label class="it-field"><span class="pt-label">傻瓜预设模板</span>
             <select id="mt-a4-preset">
-              <option value="card">小卡（5.4×8.5cm 自动铺满）</option>
-              <option value="idphoto">证件照（一寸 / 二寸）</option>
-              <option value="idcard">身份证正反面（1:1 上下居中）</option>
+              <option value="card">专辑小卡 / 票根（55×85mm，A4 排 8–9 张）</option>
+              <option value="idcard">身份证正反面（1:1 原尺寸上下同页）</option>
+              <option value="ticket">票据 / 截图拼图（A4 2×2 省纸打印）</option>
+              <option value="photo6">证件照（6 寸相纸 102×152mm）</option>
               <option value="custom">自定义尺寸（输入宽 / 高 cm）</option>
             </select>
           </label>
-          <label class="it-field it-hidden" id="mt-a4-idphoto-wrap"><span class="pt-label">证件照尺寸</span>
+          <label class="it-field it-hidden" id="mt-a4-idphoto-wrap"><span class="pt-label">6 寸相纸证件照尺寸</span>
             <select id="mt-a4-idphoto"><option value="2.5x3.5">一寸（2.5×3.5cm）</option><option value="3.5x5.3">二寸（3.5×5.3cm）</option></select>
           </label>
           <div class="it-field it-hidden" id="mt-a4-custom-wrap">
@@ -757,20 +810,30 @@
 
     function updatePresetUI() {
       const preset = $('#mt-a4-preset', body).value;
-      $('#mt-a4-idphoto-wrap', body).classList.toggle('it-hidden', preset !== 'idphoto');
+      $('#mt-a4-idphoto-wrap', body).classList.toggle('it-hidden', preset !== 'photo6');
       $('#mt-a4-custom-wrap', body).classList.toggle('it-hidden', preset !== 'custom');
       const hints = {
-        card: '小卡按 5.4×8.5cm 自动铺满 A4 并居中；多选图片会轮流排满整页，单选则自动重复铺满。',
-        idphoto: '证件照按所选尺寸自动铺满 A4 并居中；适合冲印后自行裁剪。',
-        idcard: '身份证按标准 8.56×5.4cm 实际尺寸 1:1 排版，上下居中；请选择正面 / 反面两张图。',
+        card: '专辑小卡 / 票根 55×85mm，A4 可排 8–9 张并带虚线裁切线；多选图片轮流排列，单选自动重复。',
+        idcard: '身份证按标准 85.6×54mm 实际尺寸 1:1，上下同页 A4 居中；请选择正面 / 反面两张图。',
+        ticket: '票据 / 截图按 A4 2×2 四宫格排版，完整等比放入不裁切，省纸打印。',
+        photo6: '6 寸相纸 102×152mm，按照所选一寸 / 二寸尺寸自动排版并居中，带裁切虚线。',
         custom: '输入单格宽 / 高（cm），按该尺寸自动铺满 A4 并居中；超出可打印区域会自动等比缩小。'
       };
       $('#mt-a4-info', body).dataset.hint = hints[preset] || '';
     }
+    function drawContain(ctx, img, x, y, w, h) {
+      const sc = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      const dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w, h);
+      ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    }
     function computeLayout() {
       const preset = $('#mt-a4-preset', body).value;
       const gap = Number($('#mt-a4-gap', body).value) || 0;
-      const usableW = 194, usableH = 281;
+      const pageW = preset === 'photo6' ? 102 : 210;
+      const pageH = preset === 'photo6' ? 152 : 297;
+      const margin = 8;
+      const usableW = pageW - margin * 2, usableH = pageH - margin * 2;
       const placements = [];
       let cols = 0, rows = 0;
       function grid(cw, ch) {
@@ -783,7 +846,7 @@
         rows = Math.max(1, Math.floor((usableH + gap) / (h + gap)));
         const totalW = cols * w + (cols - 1) * gap;
         const totalH = rows * h + (rows - 1) * gap;
-        const sx = (210 - totalW) / 2, sy = (297 - totalH) / 2;
+        const sx = (pageW - totalW) / 2, sy = (pageH - totalH) / 2;
         let idx = 0;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
@@ -791,8 +854,8 @@
           }
         }
       }
-      if (preset === 'card') grid(54, 85);
-      else if (preset === 'idphoto') {
+      if (preset === 'card') grid(55, 85);
+      else if (preset === 'photo6') {
         const val = $('#mt-a4-idphoto', body).value || '2.5x3.5';
         const [wcm, hcm] = val.split('x').map(Number);
         grid(wcm * 10, hcm * 10);
@@ -800,46 +863,58 @@
         const n = images.length ? Math.min(2, images.length) : 2;
         const w = 85.6, h = 54;
         const totalH = n * h + (n - 1) * gap;
-        const sy = (297 - totalH) / 2;
-        for (let i = 0; i < n; i++) placements.push({ x: (210 - w) / 2, y: sy + i * (h + gap), w, h, idx: i });
+        const sy = (pageH - totalH) / 2;
+        for (let i = 0; i < n; i++) placements.push({ x: (pageW - w) / 2, y: sy + i * (h + gap), w, h, idx: i });
         cols = 1; rows = n;
+      } else if (preset === 'ticket') {
+        const cw = (usableW - gap) / 2, ch = (usableH - gap) / 2;
+        const sx = margin, sy = margin;
+        let idx = 0;
+        for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) {
+          placements.push({ x: sx + c * (cw + gap), y: sy + r * (ch + gap), w: cw, h: ch, idx: idx++ });
+        }
+        cols = 2; rows = 2;
       } else {
-        const cw = Math.max(0.5, Number($('#mt-a4-cw', body).value) || 5.4) * 10;
+        const cw = Math.max(0.5, Number($('#mt-a4-cw', body).value) || 5.5) * 10;
         const ch = Math.max(0.5, Number($('#mt-a4-ch', body).value) || 8.5) * 10;
         grid(cw, ch);
       }
-      return { placements, cols, rows, preset, gap };
+      return { placements, cols, rows, preset, gap, pageW, pageH };
     }
     function renderPreview() {
       const lay = computeLayout();
-      const pw = 420, ph = Math.round(pw * 297 / 210);
+      const pw = 420, ph = Math.round(pw * lay.pageH / lay.pageW);
       previewCanvas.width = pw; previewCanvas.height = ph;
       const c = previewCanvas.getContext('2d');
       c.fillStyle = '#ffffff'; c.fillRect(0, 0, pw, ph);
-      const sc = pw / 210;
+      const sc = pw / lay.pageW;
       const showCut = $('#mt-a4-cut', body).checked;
+      const useContain = lay.preset === 'ticket';
       lay.placements.forEach(p => {
         const x = p.x * sc, y = p.y * sc, w = p.w * sc, h = p.h * sc;
-        if (images.length) drawCover(c, images[p.idx % images.length].img, x, y, w, h);
-        else { c.fillStyle = '#eef2f7'; c.fillRect(x, y, w, h); }
+        if (images.length) {
+          const im = images[p.idx % images.length].img;
+          if (useContain) drawContain(c, im, x, y, w, h); else drawCover(c, im, x, y, w, h);
+        } else { c.fillStyle = '#eef2f7'; c.fillRect(x, y, w, h); }
         if (showCut) {
           c.save(); c.setLineDash([4, 3]); c.strokeStyle = 'rgba(100,116,139,.8)'; c.lineWidth = 1;
           c.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1)); c.restore();
         }
       });
       const hint = $('#mt-a4-info', body).dataset.hint || '';
-      infoEl.textContent = `A4 210×297mm · ${lay.cols} 列 × ${lay.rows} 行 · 共 ${lay.placements.length} 个排版位。${images.length ? '' : '（示意图，尚未选择图片）'} ${hint}`;
+      const pageLabel = lay.preset === 'photo6' ? '6 寸相纸 102×152mm' : 'A4 210×297mm';
+      infoEl.textContent = `${pageLabel} · ${lay.cols} 列 × ${lay.rows} 行 · 共 ${lay.placements.length} 个排版位。${images.length ? '' : '（示意图，尚未选择图片）'} ${hint}`;
     }
     function drawExportCanvas(pxPerMm, includeCut) {
       const lay = computeLayout();
       const c = document.createElement('canvas');
-      c.width = Math.round(210 * pxPerMm); c.height = Math.round(297 * pxPerMm);
+      c.width = Math.round(lay.pageW * pxPerMm); c.height = Math.round(lay.pageH * pxPerMm);
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
       lay.placements.forEach(p => {
         const x = p.x * pxPerMm, y = p.y * pxPerMm, w = p.w * pxPerMm, h = p.h * pxPerMm;
         const img = images[p.idx % images.length].img;
-        drawCover(ctx, img, x, y, w, h);
+        if (lay.preset === 'ticket') drawContain(ctx, img, x, y, w, h); else drawCover(ctx, img, x, y, w, h);
         if (includeCut) {
           ctx.save(); ctx.setLineDash([8, 6]); ctx.strokeStyle = 'rgba(100,116,139,.85)'; ctx.lineWidth = Math.max(1, pxPerMm * 0.18);
           ctx.strokeRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2)); ctx.restore();
@@ -861,6 +936,7 @@
       }
       $('#mt-a4-count', body).textContent = images.length ? `已选择 ${images.length} 张` : '未选择图片';
       if ($('#mt-a4-preset', body).value === 'idcard' && images.length > 2) toast('身份证排版仅使用前 2 张图片（正面 / 反面）');
+      if ($('#mt-a4-preset', body).value === 'ticket' && images.length > 4) toast('票据拼图按 2×2 排列，仅使用前 4 张图片');
       renderPreview();
     });
     ['mt-a4-preset', 'mt-a4-idphoto', 'mt-a4-cut'].forEach(id => $('#' + id, body).addEventListener('change', () => { updatePresetUI(); renderPreview(); }));
@@ -876,15 +952,17 @@
         }
         const JPEG = await ensureJsPDF();
         btn.textContent = '生成 PDF 中…';
-        const pdf = new JPEG({ unit: 'mm', format: 'a4', orientation: 'portrait' });
         const lay = computeLayout();
+        const pdf = new JPEG({ unit: 'mm', format: [lay.pageW, lay.pageH], orientation: 'portrait' });
         const pxPerMm = 300 / 25.4;
         const showCut = $('#mt-a4-cut', body).checked;
         for (const p of lay.placements) {
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(p.w * pxPerMm));
           c.height = Math.max(1, Math.round(p.h * pxPerMm));
-          drawCover(c.getContext('2d'), images[p.idx % images.length].img, 0, 0, c.width, c.height);
+          const img = images[p.idx % images.length].img;
+          if (lay.preset === 'ticket') drawContain(c.getContext('2d'), img, 0, 0, c.width, c.height);
+          else drawCover(c.getContext('2d'), img, 0, 0, c.width, c.height);
           pdf.addImage(c.toDataURL('image/jpeg', 0.94), 'JPEG', p.x, p.y, p.w, p.h, undefined, 'FAST');
         }
         if (showCut) {
@@ -892,18 +970,19 @@
           lay.placements.forEach(p => pdf.rect(p.x, p.y, p.w, p.h));
         }
         const blob = pdf.output('blob');
-        downloadBlob(blob, `a4-layout-${Date.now()}.pdf`);
-        toast('已导出 A4 打印 PDF');
+        downloadBlob(blob, `${lay.preset === 'photo6' ? '6inch' : 'a4'}-layout-${Date.now()}.pdf`);
+        toast(lay.preset === 'photo6' ? '已导出 6 寸相纸打印 PDF' : '已导出 A4 打印 PDF');
       } catch (err) { toast(err && err.message ? err.message : 'PDF 导出失败，请重试'); }
       finally { btn.disabled = false; btn.textContent = old; }
     });
     $('#mt-a4-jpg', body).addEventListener('click', () => {
       if (!images.length) return toast('请先选择至少一张图片');
       try {
-        const { canvas } = drawExportCanvas(300 / 25.4, $('#mt-a4-cut', body).checked);
+        const { canvas, layout } = drawExportCanvas(300 / 25.4, $('#mt-a4-cut', body).checked);
+        const is6 = layout.preset === 'photo6';
         preview(canvas.toDataURL('image/jpeg', 0.93), {
-          title: 'A4 高清排版图（300DPI）', hint: '长按保存图片 / 也可点击下方下载',
-          fileName: `a4-layout-${Date.now()}.jpg`, alt: 'A4 高清排版图'
+          title: is6 ? '6 寸相纸高清排版图（300DPI）' : 'A4 高清排版图（300DPI）', hint: '长按保存图片 / 也可点击下方下载',
+          fileName: `${is6 ? '6inch' : 'a4'}-layout-${Date.now()}.jpg`, alt: '高清排版图'
         });
       } catch (err) { toast('JPG 导出失败，请重试'); }
     });
@@ -1507,7 +1586,7 @@
     bodyEl.innerHTML = '';
     bodyEl.scrollTop = 0;
     modalEl.classList.remove('hidden');
-    document.body.classList.add('it-modal-open');
+    lockModalScroll();
     try { currentCleanup = def.open(bodyEl) || null; }
     catch (err) { toast(`工具初始化失败：${err && err.message ? err.message : '请重试'}`); }
   }

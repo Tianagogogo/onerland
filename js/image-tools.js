@@ -51,6 +51,47 @@
     return new Blob([arr], { type: mime });
   }
 
+  async function saveAllImages(items, opts) {
+    items = (items || []).filter(x => x && x.blob);
+    if (!items.length) return toast('还没有可保存的结果');
+    opts = opts || {};
+    const safeItems = items.map((it, i) => ({
+      blob: it.blob,
+      fileName: it.fileName || `${opts.prefix || 'image'}-${String(i + 1).padStart(2, '0')}.jpg`,
+      url: it.url || ''
+    }));
+    if (safeItems.length === 1) {
+      const one = safeItems[0];
+      downloadBlob(one.blob, one.fileName);
+      const url = one.url || URL.createObjectURL(one.blob);
+      preview(url, {
+        title: opts.title || '保存图片',
+        hint: '已直接下载原图；也可长按图片保存到相册',
+        fileName: one.fileName,
+        alt: opts.title || '保存图片'
+      });
+      toast('已直接下载原图，也可长按上方图片保存');
+      return;
+    }
+    try {
+      const files = safeItems.map(it => new File([it.blob], it.fileName, { type: it.blob.type || 'image/jpeg' }));
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' &&
+          typeof navigator.canShare === 'function' && navigator.canShare({ files })) {
+        await navigator.share({ files, title: opts.title || '保存图片' });
+        toast(`已打开系统分享面板，可一次存入 ${files.length} 张图像`);
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+    for (let i = 0; i < safeItems.length; i++) {
+      downloadBlob(safeItems[i].blob, safeItems[i].fileName);
+      if (i < safeItems.length - 1) await new Promise(r => setTimeout(r, 200));
+    }
+    toast(`已逐张保存 ${safeItems.length} 张图片`);
+  }
+  window.onerlandSaveAllImages = saveAllImages;
+
   function downloadBlob(blob, name) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -118,6 +159,19 @@
 
   // ---------- 统一工具弹窗 ----------
   let modalEl = null;
+  let modalScrollY = 0;
+  function lockModalScroll(){
+    if(document.body.classList.contains('it-modal-open')) return;
+    modalScrollY = window.scrollY || 0;
+    document.body.style.top = (-modalScrollY) + 'px'; document.body.style.width = '100%';
+    document.body.classList.add('it-modal-open');
+  }
+  function unlockModalScroll(){
+    if(!document.body.classList.contains('it-modal-open')) return;
+    document.body.classList.remove('it-modal-open');
+    document.body.style.top = ''; document.body.style.width = '';
+    window.scrollTo(0, modalScrollY || 0);
+  }
   let bodyEl = null;
   let titleEl = null;
   let currentCleanup = null;
@@ -147,7 +201,7 @@
   function closeModal() {
     if (!modalEl) return;
     modalEl.classList.add('hidden');
-    document.body.classList.remove('it-modal-open');
+    unlockModalScroll();
     if (currentCleanup) {
       try { currentCleanup(); } catch (e) { /* ignore */ }
       currentCleanup = null;
@@ -307,36 +361,93 @@
     return () => items.forEach(it => URL.revokeObjectURL(it.url));
   }
 
-  // ================= Tool 2: 九宫格切图 =================
+  // ================= Tool 2: 九宫格切图 · 无缝分屏 =================
   function openGrid(body) {
     body.innerHTML = `${localNote()}
       <div class="it-file-row">
         <label class="it-file-btn"><input type="file" id="it-grid-file" accept="image/*" />选择图片</label>
         <span class="it-muted" id="it-grid-info">未选择图片</span>
       </div>
-      <div class="pt-row">
-        <label class="pt-label" for="it-grid-mode">切图模式</label>
-        <select id="it-grid-mode">
-          <option value="3x3">3×3 九宫格</option>
-          <option value="2x2">2×2 四宫格</option>
-          <option value="3x1">3×1 横向三联</option>
-        </select>
-        <button type="button" class="pt-primary" id="it-grid-zip">打包下载 ZIP</button>
+      <div class="wf-tabs" role="tablist">
+        <button type="button" class="wf-tab is-on" data-grid-tab="grid">九宫格切图</button>
+        <button type="button" class="wf-tab" data-grid-tab="seam">无缝分屏</button>
       </div>
-      <div class="it-grid-stage"><canvas id="it-grid-preview" class="it-grid-preview"></canvas></div>
-      <div class="it-muted" id="it-grid-hint">实时预览带顺序编号；点击下方任意切片可单独预览 / 保存，ZIP 仅在点击时按需加载 JSZip。</div>
-      <div id="it-grid-slices" class="it-slices"></div>`;
+      <div id="it-grid-panel">
+        <div class="pt-row">
+          <label class="pt-label" for="it-grid-mode">切图模式</label>
+          <select id="it-grid-mode">
+            <option value="3x3">3×3 九宫格</option>
+            <option value="2x2">2×2 四宫格</option>
+            <option value="3x1">3×1 横向三联</option>
+          </select>
+          <button type="button" class="pt-primary" id="it-grid-save">一键保存全部 (0张)</button>
+          <button type="button" class="pt-secondary it-hidden" id="it-grid-zip">打包 ZIP</button>
+        </div>
+        <div class="it-grid-stage"><canvas id="it-grid-preview" class="it-grid-preview"></canvas></div>
+        <div class="it-muted" id="it-grid-hint">实时预览带顺序编号；点击任意切片可单独预览 / 长按保存，ZIP 仅作为次要选项。</div>
+        <div id="it-grid-slices" class="it-slices"></div>
+      </div>
+      <div id="wf-panel" class="wf-panel it-hidden">
+        <div class="pt-row">
+          <label class="pt-label" for="wf-ratio">单张比例</label>
+          <select id="wf-ratio">
+            <option value="3:4">3:4（抖音竖屏）</option>
+            <option value="4:5">4:5</option>
+            <option value="1:1">1:1</option>
+            <option value="9:16">9:16</option>
+          </select>
+          <label class="pt-label" for="wf-n">张数</label>
+          <select id="wf-n">
+            <option value="2">2 张</option><option value="3">3 张</option>
+            <option value="4" selected>4 张</option><option value="5">5 张</option><option value="6">6 张</option>
+          </select>
+          <label class="pt-label" for="wf-export-w">导出宽度</label>
+          <select id="wf-export-w">
+            <option value="720">720px</option><option value="1080" selected>1080px</option><option value="1440">1440px</option>
+          </select>
+        </div>
+        <div class="wf-stage"><canvas id="wf-edit-canvas"></canvas><div class="wf-stage-tip">拖动平移 · 双指/滚轮缩放 · 主体避开切割线</div></div>
+        <div class="wf-controls">
+          <label class="pt-label" for="wf-zoom">缩放</label>
+          <input type="range" id="wf-zoom" min="1" max="3.5" step="0.01" value="1" />
+          <span class="it-muted" id="wf-zoom-out">1.00×</span>
+          <button type="button" class="pt-secondary" id="wf-reset">居中重置</button>
+          <button type="button" class="pt-secondary" id="wf-demo-btn">自动滑动演示</button>
+        </div>
+        <div class="wf-status it-muted" id="wf-status">请选择一张图片开始排版</div>
+        <div class="wf-phone-wrap">
+          <div class="wf-phone"><div class="wf-track" id="wf-track"></div></div>
+          <div class="wf-dots" id="wf-dots"></div>
+        </div>
+        <div class="wf-strip" id="wf-strip"></div>
+        <div class="pt-row">
+          <button type="button" class="pt-primary" id="wf-save" disabled>一键保存全部 (0张)</button>
+          <button type="button" class="pt-secondary it-hidden" id="wf-zip" disabled>打包 ZIP</button>
+          <span class="it-muted" id="wf-slice-info"></span>
+        </div>
+        <div class="it-muted">发抖音提示：按序号依次选图，不要加滤镜、边框或贴纸；切换时主体尽量避开切割线。</div>
+      </div>`;
 
     const previewCanvas = $('#it-grid-preview', body);
     const slicesEl = $('#it-grid-slices', body);
+    const gridSaveBtn = $('#it-grid-save', body);
+    const gridZipBtn = $('#it-grid-zip', body);
     let img = null;
     let objUrl = '';
     let slices = [];
     let mode = '3x3';
+    let activeTab = 'grid';
+    let rafDemo = 0;
     const modeMap = { '3x3': [3, 3], '2x2': [2, 2], '3x1': [3, 1] };
 
+    function updateGridButtons() {
+      gridSaveBtn.disabled = !slices.length;
+      gridSaveBtn.textContent = `一键保存全部 (${slices.length}张)`;
+      gridZipBtn.disabled = slices.length < 2;
+      gridZipBtn.classList.toggle('it-hidden', slices.length < 2);
+    }
     function renderGrid() {
-      if (!img) return;
+      if (!img) { slices = []; updateGridButtons(); return; }
       const [cols, rows] = modeMap[mode];
       const sw = img.naturalWidth, sh = img.naturalHeight;
       slices = [];
@@ -347,16 +458,13 @@
           const cw = Math.max(1, x1 - x0), chh = Math.max(1, y1 - y0);
           const cv = document.createElement('canvas');
           cv.width = cw; cv.height = chh;
-          const cx = cv.getContext('2d');
-          cx.drawImage(img, x0, y0, cw, chh, 0, 0, cw, chh);
+          cv.getContext('2d').drawImage(img, x0, y0, cw, chh, 0, 0, cw, chh);
           slices.push({ canvas: cv, dataUrl: cv.toDataURL('image/png'), w: cw, h: chh });
         }
       }
-      // 带顺序编号的网格预览
       const pw = 360;
       const ph = Math.max(1, Math.round(sh * pw / sw));
-      previewCanvas.width = pw;
-      previewCanvas.height = ph;
+      previewCanvas.width = pw; previewCanvas.height = ph;
       const pctx = previewCanvas.getContext('2d');
       pctx.clearRect(0, 0, pw, ph);
       pctx.drawImage(img, 0, 0, pw, ph);
@@ -369,30 +477,175 @@
           const y0 = Math.round(ph * r / rows), y1 = Math.round(ph * (r + 1) / rows);
           pctx.strokeStyle = 'rgba(255,255,255,.92)';
           pctx.strokeRect(x0 + 1, y0 + 1, Math.max(0, x1 - x0 - 2), Math.max(0, y1 - y0 - 2));
-          pctx.strokeStyle = 'rgba(15,23,42,.28)';
-          pctx.lineWidth = 1;
+          pctx.strokeStyle = 'rgba(15,23,42,.28)'; pctx.lineWidth = 1;
           pctx.strokeRect(x0 + 2, y0 + 2, Math.max(0, x1 - x0 - 4), Math.max(0, y1 - y0 - 4));
           pctx.lineWidth = 2;
           const bx = x0 + 14 + badgeR, by = y0 + 14 + badgeR;
-          pctx.beginPath();
-          pctx.arc(bx, by, badgeR, 0, Math.PI * 2);
-          pctx.fillStyle = 'rgba(255,255,255,.92)';
-          pctx.fill();
-          pctx.strokeStyle = 'rgba(15,23,42,.55)';
-          pctx.stroke();
+          pctx.beginPath(); pctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+          pctx.fillStyle = 'rgba(255,255,255,.92)'; pctx.fill();
+          pctx.strokeStyle = 'rgba(15,23,42,.55)'; pctx.stroke();
           pctx.fillStyle = '#0f172a';
           pctx.font = `700 ${Math.max(11, Math.round(badgeR * 1.15))}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
-          pctx.textAlign = 'center';
-          pctx.textBaseline = 'middle';
+          pctx.textAlign = 'center'; pctx.textBaseline = 'middle';
           pctx.fillText(String(n++), bx, by + 0.5);
         }
       }
       slicesEl.innerHTML = slices.map((s, i) => `<button type="button" class="it-slice-btn" data-slice="${i}">
-        <img src="${s.dataUrl}" alt="切片 ${i + 1}" />
-        <span class="it-slice-no">#${i + 1}</span>
+        <img src="${s.dataUrl}" alt="切片 ${i + 1}" /><span class="it-slice-no">#${i + 1}</span>
       </button>`).join('');
+      updateGridButtons();
     }
 
+    // ---------- 无缝分屏状态 ----------
+    const ratios = { '3:4': [3, 4], '4:5': [4, 5], '1:1': [1, 1], '9:16': [9, 16] };
+    let nCount = 4, ratioKey = '3:4', zoom = 1, ox = 0, oy = 0, exportW = 1080;
+    let rw = 3, rh = 4, totalW = 12, totalH = 4;
+    let seamSlices = [];
+    let toastLast = '';
+    let demoIndex = 0;
+    const editCanvas = $('#wf-edit-canvas', body);
+    const trackEl = $('#wf-track', body);
+    const dotsEl = $('#wf-dots', body);
+    const stripEl = $('#wf-strip', body);
+    const wfSaveBtn = $('#wf-save', body), wfZipBtn = $('#wf-zip', body);
+    const zoomInput = $('#wf-zoom', body);
+
+    function applyRatio() {
+      [rw, rh] = ratios[ratioKey] || [3, 4];
+      totalW = nCount * rw; totalH = rh;
+    }
+    function baseK() {
+      if (!img) return 1;
+      return Math.max(totalW / img.naturalWidth, totalH / img.naturalHeight);
+    }
+    function curK() { return baseK() * zoom; }
+    function clampOffset() {
+      if (!img) return;
+      const k = curK();
+      ox = Math.min(0, Math.max(totalW - img.naturalWidth * k, ox));
+      oy = Math.min(0, Math.max(totalH - img.naturalHeight * k, oy));
+    }
+    function centerOffset() {
+      if (!img) return;
+      const k = curK();
+      ox = (totalW - img.naturalWidth * k) / 2;
+      oy = (totalH - img.naturalHeight * k) / 2;
+      clampOffset();
+    }
+    function drawScene(ctx, ppu, sliceIndex) {
+      if (!img) return;
+      ctx.save();
+      if (sliceIndex !== undefined && sliceIndex !== null) ctx.translate(-sliceIndex * rw * ppu, 0);
+      const k = curK();
+      ctx.drawImage(img, ox * ppu, oy * ppu, img.naturalWidth * k * ppu, img.naturalHeight * k * ppu);
+      ctx.restore();
+    }
+    function renderEdit() {
+      if (!img) return;
+      const stage = $('.wf-stage', body);
+      if (!stage) return;
+      const cssW = Math.max(180, stage.clientWidth - 4);
+      const ppuCss = cssW / totalW;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const cw = Math.max(1, Math.round(cssW * dpr));
+      const ch = Math.max(1, Math.round(totalH * ppuCss * dpr));
+      editCanvas.width = cw; editCanvas.height = ch;
+      editCanvas.style.width = cssW + 'px'; editCanvas.style.height = Math.round(ch / dpr) + 'px';
+      const ctx = editCanvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+      const ppu = cw / totalW;
+      drawScene(ctx, ppu);
+      for (let i = 1; i < nCount; i++) {
+        const x = i * rw * ppu;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch);
+        ctx.lineWidth = Math.max(2, dpr * 1.5);
+        ctx.strokeStyle = 'rgba(15,23,42,.55)'; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch);
+        ctx.lineWidth = Math.max(1, dpr * 0.8);
+        ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.stroke();
+      }
+      const badgeR = Math.max(10, Math.min(ch / totalH * rh * 0.11, 18 * dpr));
+      for (let i = 0; i < nCount; i++) {
+        const bx = (i + 0.5) * rw * ppu, by = badgeR + 8 * dpr;
+        ctx.beginPath(); ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(15,23,42,.55)'; ctx.lineWidth = dpr; ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `700 ${Math.round(badgeR * 1.15)}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
+        ctx.fillText(String(i + 1), bx, by + 1);
+      }
+      const status = $('#wf-status', body);
+      if (status) status.textContent = `原图 ${img.naturalWidth}×${img.naturalHeight} · 整幅 ${totalW}:${totalH} · 每张 ${exportW}×${Math.round(exportW * rh / rw)}px`;
+    }
+    function sliceCanvas(i, width) {
+      const cv = document.createElement('canvas');
+      cv.width = width; cv.height = Math.max(1, Math.round(width * rh / rw));
+      const cx = cv.getContext('2d');
+      cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, cv.width, cv.height);
+      drawScene(cx, width / rw, i);
+      return cv;
+    }
+    function renderSeam() {
+      if (!img) return;
+      applyRatio(); clampOffset();
+      renderEdit();
+      const phoneW = Math.min(260, Math.max(140, (body.clientWidth || 320) * 0.56));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      trackEl.innerHTML = '';
+      dotsEl.innerHTML = '';
+      for (let i = 0; i < nCount; i++) {
+        const cv = sliceCanvas(i, Math.round(phoneW * dpr));
+        cv.style.width = '100%'; cv.style.height = 'auto'; cv.style.display = 'block';
+        const pane = document.createElement('div');
+        pane.className = 'wf-card'; pane.dataset.seamCard = String(i);
+        pane.appendChild(cv);
+        trackEl.appendChild(pane);
+        const dot = document.createElement('button');
+        dot.type = 'button'; dot.className = 'wf-dot' + (i === 0 ? ' is-on' : '');
+        dot.dataset.dot = String(i); dot.setAttribute('aria-label', `第 ${i + 1} 张`);
+        dotsEl.appendChild(dot);
+      }
+      const sw = 320;
+      seamSlices = [];
+      stripEl.innerHTML = '';
+      for (let i = 0; i < nCount; i++) {
+        const cv = sliceCanvas(i, sw);
+        cv.className = 'wf-strip-canvas';
+        const item = document.createElement('div');
+        item.className = 'wf-slice';
+        item.appendChild(cv);
+        const info = { canvas: cv, fileName: `wufeng-${String(i + 1).padStart(2, '0')}.jpg`, i };
+        seamSlices.push(info);
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'pt-secondary'; btn.textContent = `下载第 ${i + 1} 张`;
+        btn.addEventListener('click', () => {
+          const out = sliceCanvas(i, exportW);
+          out.toBlob(b => { if (b) downloadBlob(b, info.fileName); }, 'image/jpeg', 0.95);
+        });
+        item.appendChild(btn);
+        stripEl.appendChild(item);
+      }
+      const infoEl = $('#wf-slice-info', body);
+      if (infoEl) infoEl.textContent = `共 ${nCount} 张 · 每张 ${exportW}×${Math.round(exportW * rh / rw)}px`;
+      wfSaveBtn.disabled = false;
+      wfSaveBtn.textContent = `一键保存全部 (${nCount}张)`;
+      wfZipBtn.disabled = nCount < 2;
+      wfZipBtn.classList.toggle('it-hidden', nCount < 2);
+      zoomInput.value = String(zoom);
+      $('#wf-zoom-out', body).textContent = zoom.toFixed(2) + '×';
+      const pct = Math.round((zoom - 1) / 2.5 * 100);
+      zoomInput.style.setProperty('--pct', pct + '%');
+    }
+    function setTab(tab) {
+      activeTab = tab;
+      $all('[data-grid-tab]', body).forEach(b => b.classList.toggle('is-on', b.dataset.gridTab === tab));
+      $('#it-grid-panel', body).classList.toggle('it-hidden', tab !== 'grid');
+      $('#wf-panel', body).classList.toggle('it-hidden', tab !== 'seam');
+      if (tab === 'seam' && img) renderSeam();
+      if (tab === 'grid' && img) renderGrid();
+    }
+
+    // 文件选择
     $('#it-grid-file', body).addEventListener('change', async ev => {
       const f = ev.target.files && ev.target.files[0];
       if (!f) return;
@@ -401,57 +654,269 @@
         const loaded = await loadImageFile(f);
         img = loaded.img; objUrl = loaded.url;
         $('#it-grid-info', body).textContent = `${f.name} · ${img.naturalWidth}×${img.naturalHeight}`;
-        renderGrid();
+        zoom = 1; applyRatio(); centerOffset();
+        renderGrid(); renderSeam(); setTab(activeTab);
       } catch (err) {
-        toast('图片读取失败');
+        toast('图片读取失败，请换一张常见格式图片重试');
       }
       ev.target.value = '';
     });
 
-    $('#it-grid-mode', body).addEventListener('change', ev => {
-      mode = ev.target.value;
-      renderGrid();
-    });
+    $all('[data-grid-tab]', body).forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.gridTab)));
 
+    $('#it-grid-mode', body).addEventListener('change', ev => { mode = ev.target.value; renderGrid(); });
     slicesEl.addEventListener('click', ev => {
       const btn = ev.target.closest('[data-slice]');
       if (!btn) return;
-      const i = Number(btn.dataset.slice);
-      const s = slices[i];
-      if (!s) return;
-      preview(s.dataUrl, {
-        title: `切片 #${i + 1}`,
-        hint: '长按保存图片 / 也可点击下方下载',
-        fileName: `grid-${String(i + 1).padStart(2, '0')}.png`,
-        alt: `切片 ${i + 1}`
+      const i = Number(btn.dataset.slice), sl = slices[i];
+      if (!sl) return;
+      preview(sl.dataUrl, {
+        title: `切片 #${i + 1}`, hint: '长按保存图片 / 也可点击下方下载',
+        fileName: `grid-${String(i + 1).padStart(2, '0')}.png`, alt: `切片 ${i + 1}`
       });
     });
-
-    $('#it-grid-zip', body).addEventListener('click', async () => {
+    async function zipSlices(items) {
+      const JSZip = await loadJSZip();
+      const zip = new JSZip();
+      for (const it of items) zip.file(it.fileName, it.blob);
+      return zip.generateAsync({ type: 'blob' });
+    }
+    gridSaveBtn.addEventListener('click', async () => {
       if (!slices.length) return toast('请先选择一张图片');
-      const btn = $('#it-grid-zip', body);
-      const old = btn.textContent;
-      btn.disabled = true;
+      const items = slices.map((s, i) => ({
+        blob: dataUrlToBlob(s.dataUrl), url: s.dataUrl,
+        fileName: `grid-${String(i + 1).padStart(2, '0')}.png`
+      }));
+      await saveAllImages(items, { title: '九宫格切图结果', prefix: 'grid' });
+    });
+    gridZipBtn.addEventListener('click', async () => {
+      if (slices.length < 2) return toast('单张结果已直接保存，无需打包 ZIP');
+      const old = gridZipBtn.textContent; gridZipBtn.disabled = true;
       try {
-        btn.textContent = '加载打包组件…';
-        const JSZip = await loadJSZip();
-        btn.textContent = '打包中…';
-        const zip = new JSZip();
-        slices.forEach((s, i) => {
-          zip.file(`grid-${String(i + 1).padStart(2, '0')}.png`, dataUrlToBlob(s.dataUrl));
-        });
-        const blob = await zip.generateAsync({ type: 'blob' });
+        gridZipBtn.textContent = '加载打包组件…';
+        const items = slices.map((s, i) => ({ blob: dataUrlToBlob(s.dataUrl), fileName: `grid-${String(i + 1).padStart(2, '0')}.png` }));
+        gridZipBtn.textContent = '打包中…';
+        const blob = await zipSlices(items);
         downloadBlob(blob, `grid-${Date.now()}.zip`);
         toast('已生成 ZIP 压缩包');
-      } catch (err) {
-        toast(err && err.message ? err.message : '打包失败，请重试');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = old;
-      }
+      } catch (err) { toast(err && err.message ? err.message : '打包失败，请重试'); }
+      finally { gridZipBtn.disabled = false; gridZipBtn.textContent = old; }
     });
 
-    return () => { if (objUrl) URL.revokeObjectURL(objUrl); };
+    // ---------- 无缝分屏交互 ----------
+    function renderAllSeam() { renderSeam(); }
+    $('#wf-ratio', body).addEventListener('change', ev => {
+      ratioKey = ev.target.value; applyRatio(); zoom = 1; centerOffset(); renderAllSeam();
+    });
+    $('#wf-n', body).addEventListener('change', ev => {
+      if (!img) { nCount = Number(ev.target.value); applyRatio(); return; }
+      const oldK = curK();
+      const centerX = (totalW / 2 - ox) / oldK;
+      const centerY = (totalH / 2 - oy) / oldK;
+      nCount = Number(ev.target.value); applyRatio();
+      const newK = curK();
+      ox = totalW / 2 - centerX * newK;
+      oy = totalH / 2 - centerY * newK;
+      clampOffset(); renderAllSeam();
+    });
+    $('#wf-export-w', body).addEventListener('change', ev => {
+      exportW = Number(ev.target.value); renderAllSeam();
+    });
+    zoomInput.addEventListener('input', ev => {
+      zoom = Math.max(1, Math.min(3.5, Number(ev.target.value) || 1));
+      if (img) { centerOffset(); renderAllSeam(); }
+    });
+    $('#wf-reset', body).addEventListener('click', () => {
+      if (!img) return;
+      zoom = 1; centerOffset(); renderAllSeam(); toast('已居中重置');
+    });
+
+    function renderEditLive() {
+      renderEdit();
+      zoomInput.value = String(zoom);
+      $('#wf-zoom-out', body).textContent = zoom.toFixed(2) + '×';
+      zoomInput.style.setProperty('--pct', Math.round((zoom - 1) / 2.5 * 100) + '%');
+    }
+    // 编辑区拖动 / 双指捏合 / 滚轮缩放
+    const pointers = new Map();
+    let dragBase = null, pinchBase = null;
+    editCanvas.addEventListener('pointerdown', ev => {
+      if (!img) return;
+      editCanvas.setPointerCapture && editCanvas.setPointerCapture(ev.pointerId);
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pointers.size === 1) {
+        dragBase = { x: ev.clientX, y: ev.clientY, ox, oy };
+        pinchBase = null;
+      } else if (pointers.size === 2) {
+        const pts = [...pointers.values()];
+        const rect = editCanvas.getBoundingClientRect();
+        const midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
+        const wx = (midX - rect.left) / Math.max(1, rect.width) * totalW;
+        const wy = (midY - rect.top) / Math.max(1, rect.height) * totalH;
+        pinchBase = {
+          dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+          zoom, k: curK(), ox, oy, wx, wy
+        };
+        dragBase = null;
+      }
+    });
+    editCanvas.addEventListener('pointermove', ev => {
+      if (!img || !pointers.has(ev.pointerId)) return;
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const rect = editCanvas.getBoundingClientRect();
+      if (pointers.size === 2 && pinchBase) {
+        const pts = [...pointers.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const newZoom = Math.max(1, Math.min(3.5, pinchBase.zoom * dist / pinchBase.dist));
+        const newK = baseK() * newZoom;
+        ox = pinchBase.wx - (pinchBase.wx - pinchBase.ox) * newK / pinchBase.k;
+        oy = pinchBase.wy - (pinchBase.wy - pinchBase.oy) * newK / pinchBase.k;
+        zoom = newZoom; clampOffset(); renderEditLive();
+      } else if (dragBase) {
+        const dx = (ev.clientX - dragBase.x) / Math.max(1, rect.width) * totalW;
+        const dy = (ev.clientY - dragBase.y) / Math.max(1, rect.height) * totalH;
+        ox = dragBase.ox + dx; oy = dragBase.oy + dy;
+        clampOffset(); renderEditLive();
+      }
+    });
+    function endPointer(ev) {
+      pointers.delete(ev.pointerId);
+      if (pointers.size < 2) pinchBase = null;
+      if (pointers.size === 1) {
+        const p = [...pointers.values()][0];
+        dragBase = { x: p.x, y: p.y, ox, oy };
+      } else if (pointers.size === 0) dragBase = null;
+      if (pointers.size === 0 && img) renderSeam();
+    }
+    editCanvas.addEventListener('pointerup', endPointer);
+    editCanvas.addEventListener('pointercancel', endPointer);
+    editCanvas.addEventListener('wheel', ev => {
+      if (!img) return;
+      ev.preventDefault();
+      const rect = editCanvas.getBoundingClientRect();
+      const wx = (ev.clientX - rect.left) / Math.max(1, rect.width) * totalW;
+      const wy = (ev.clientY - rect.top) / Math.max(1, rect.height) * totalH;
+      const oldK = curK();
+      const factor = ev.deltaY < 0 ? 1.08 : 1 / 1.08;
+      zoom = Math.max(1, Math.min(3.5, zoom * factor));
+      const newK = baseK() * zoom;
+      ox = wx - (wx - ox) * newK / oldK;
+      oy = wy - (wy - oy) * newK / oldK;
+      clampOffset(); renderEditLive();
+    }, { passive: false });
+
+    // 拖放选图
+    const wfStage = $('.wf-stage', body);
+    if (wfStage) {
+      wfStage.addEventListener('dragover', ev => { ev.preventDefault(); });
+      wfStage.addEventListener('drop', async ev => {
+        ev.preventDefault();
+        const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (!f || !f.type.startsWith('image/')) return toast('请拖入一张图片文件');
+        try {
+          if (objUrl) URL.revokeObjectURL(objUrl);
+          const loaded = await loadImageFile(f);
+          img = loaded.img; objUrl = loaded.url;
+          $('#it-grid-info', body).textContent = `${f.name} · ${img.naturalWidth}×${img.naturalHeight}`;
+          zoom = 1; applyRatio(); centerOffset(); renderAllSeam();
+        } catch (err) { toast('图片读取失败，请换一张图片重试'); }
+      });
+    }
+
+    // 手机预览横滑 + 自动演示
+    function updateDots(idx) {
+      demoIndex = Math.max(0, Math.min(nCount - 1, idx));
+      $all('.wf-dot', body).forEach((d, i) => d.classList.toggle('is-on', i === demoIndex));
+    }
+    trackEl.addEventListener('scroll', () => {
+      const w = trackEl.clientWidth || 1;
+      updateDots(Math.round(trackEl.scrollLeft / w));
+    }, { passive: true });
+    dotsEl.addEventListener('click', ev => {
+      const d = ev.target.closest('[data-dot]');
+      if (!d) return;
+      stopDemo();
+      trackEl.scrollTo({ left: Number(d.dataset.dot) * trackEl.clientWidth, behavior: 'smooth' });
+    });
+    function stopDemo() {
+      if (rafDemo) cancelAnimationFrame(rafDemo);
+      rafDemo = 0;
+    }
+    function runDemo() {
+      if (!img || activeTab !== 'seam') return;
+      stopDemo();
+      const w = trackEl.clientWidth || 1;
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce) { trackEl.scrollTo({ left: 0 }); return; }
+      let idx = Math.round(trackEl.scrollLeft / w);
+      let start = 0;
+      const duration = 950, hold = 500;
+      let phase = 'hold', phaseStart = performance.now();
+      const easeInOutQuad = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      function step(now) {
+        if (!rafDemo) return;
+        if (!trackEl.isConnected) { rafDemo = 0; return; }
+        if (phase === 'hold') {
+          if (now - phaseStart >= hold) {
+            phase = 'slide'; start = now;
+            idx = idx >= nCount - 1 ? 0 : idx + 1;
+          }
+        } else {
+          const p = Math.min(1, (now - start) / duration);
+          const from = (idx === 0 ? nCount - 1 : idx - 1) * w;
+          const to = idx * w;
+          trackEl.scrollLeft = from + (to - from) * easeInOutQuad(p);
+          if (p >= 1) { trackEl.scrollLeft = to; updateDots(idx); phase = 'hold'; phaseStart = now; }
+        }
+        rafDemo = requestAnimationFrame(step);
+      }
+      rafDemo = requestAnimationFrame(step);
+    }
+    $('#wf-demo-btn', body).addEventListener('click', () => {
+      if (!img) return toast('请先选择一张图片');
+      if (rafDemo) { stopDemo(); toast('已停止自动演示'); return; }
+      rafDemo = requestAnimationFrame(() => { rafDemo = requestAnimationFrame(runDemo); });
+    });
+    ['pointerdown', 'wheel', 'touchstart'].forEach(evName => trackEl.addEventListener(evName, () => stopDemo(), { passive: true }));
+
+    wfSaveBtn.addEventListener('click', async () => {
+      if (!img) return toast('请先选择一张图片');
+      applyRatio(); clampOffset();
+      const items = [];
+      for (let i = 0; i < nCount; i++) {
+        const out = sliceCanvas(i, exportW);
+        const blob = await new Promise(res => out.toBlob(res, 'image/jpeg', 0.95));
+        if (blob) items.push({ blob, fileName: `wufeng-${String(i + 1).padStart(2, '0')}.jpg`, url: out.toDataURL('image/jpeg', 0.82) });
+      }
+      await saveAllImages(items, { title: '无缝分屏结果', prefix: 'wufeng' });
+    });
+    wfZipBtn.addEventListener('click', async () => {
+      if (!img || nCount < 2) return toast('请先选择图片');
+      const old = wfZipBtn.textContent; wfZipBtn.disabled = true;
+      try {
+        wfZipBtn.textContent = '加载打包组件…';
+        const items = [];
+        for (let i = 0; i < nCount; i++) {
+          const out = sliceCanvas(i, exportW);
+          const blob = await new Promise(res => out.toBlob(res, 'image/jpeg', 0.95));
+          if (blob) items.push({ blob, fileName: `wufeng-${String(i + 1).padStart(2, '0')}.jpg` });
+        }
+        wfZipBtn.textContent = '打包中…';
+        const blob = await zipSlices(items);
+        downloadBlob(blob, `wufeng-${Date.now()}.zip`);
+        toast('已生成 ZIP 压缩包');
+      } catch (err) { toast(err && err.message ? err.message : '打包失败，请重试'); }
+      finally { wfZipBtn.disabled = false; wfZipBtn.textContent = old; }
+    });
+
+    const onGridResize = () => { if (activeTab === 'seam' && img) renderSeam(); };
+    window.addEventListener('resize', onGridResize);
+
+    return () => {
+      stopDemo();
+      window.removeEventListener('resize', onGridResize);
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
   }
 
   // ================= Tool 3: 批量水印 & 修图 =================
@@ -488,6 +953,7 @@
         }
       }
     } else if (logoImg) {
+      ctx.globalCompositeOperation = s.blend || 'source-over';
       const lw = Math.max(24, Math.round(w * (s.size / 100) * 0.6));
       const lh = Math.max(12, Math.round(lw * logoImg.naturalHeight / Math.max(1, logoImg.naturalWidth)));
       if (s.mode === 'corner') {
@@ -519,11 +985,7 @@
       canvas.width = w; canvas.height = h;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('浏览器不支持 Canvas');
-      if ('filter' in ctx) {
-        ctx.filter = `brightness(${s.brightness}%) contrast(${s.contrast}%) saturate(${s.saturation}%)`;
-      }
       ctx.drawImage(img, 0, 0, w, h);
-      ctx.filter = 'none';
       drawWatermark(ctx, w, h, s, logoImg);
       const isPng = file.type === 'image/png';
       const blob = await canvasToBlob(canvas, isPng ? 'image/png' : 'image/jpeg', isPng ? undefined : 0.92);
@@ -562,17 +1024,21 @@
         ${rangeRow('it-wm-size', '字号 / 大小', 10, 100, 30, '')}
         ${rangeRow('it-wm-rotate', '旋转角度', -45, 45, -25, '°')}
         ${rangeRow('it-wm-gap', '平铺间距', 20, 200, 80, '')}
-      </div>
-      <div class="it-panel">
-        <div class="pt-label">轻量批量修图（统一应用）</div>
-        ${rangeRow('it-wm-brightness', '亮度', 0, 200, 100, '%')}
-        ${rangeRow('it-wm-contrast', '对比度', 0, 200, 100, '%')}
-        ${rangeRow('it-wm-saturation', '饱和度', 0, 200, 100, '%')}
-        <button type="button" class="pt-secondary" id="it-wm-reset">一键复位</button>
+        <div class="it-field">
+          <span class="pt-label">Logo 混合模式（仅图片水印生效）</span>
+          <div class="wf-blend-row" id="it-wm-blend-row">
+            <button type="button" class="wf-blend-chip is-on" data-blend="source-over">正常</button>
+            <button type="button" class="wf-blend-chip" data-blend="overlay">叠加</button>
+            <button type="button" class="wf-blend-chip" data-blend="soft-light">柔光</button>
+            <button type="button" class="wf-blend-chip" data-blend="screen">滤色</button>
+            <button type="button" class="wf-blend-chip" data-blend="multiply">正片叠底</button>
+          </div>
+        </div>
       </div>
       <div class="pt-row">
         <button type="button" class="pt-primary" id="it-wm-process">开始处理</button>
-        <button type="button" class="pt-secondary" id="it-wm-zip" disabled>打包下载 ZIP</button>
+        <button type="button" class="pt-secondary" id="it-wm-save" disabled>一键保存全部 (0张)</button>
+        <button type="button" class="pt-secondary it-hidden" id="it-wm-zip" disabled>打包 ZIP</button>
         <span class="it-muted" id="it-wm-progress">等待选择图片</span>
       </div>
       <div id="it-wm-results" class="it-slices"></div>
@@ -582,16 +1048,31 @@
     let logoImg = null;
     let logoUrl = '';
     let results = [];
+    let blendMode = 'source-over';
     const resultsEl = $('#it-wm-results', body);
     const progressEl = $('#it-wm-progress', body);
+    const saveBtn = $('#it-wm-save', body);
     const zipBtn = $('#it-wm-zip', body);
 
+    function updateWmSaveButtons() {
+      const n = results.length;
+      saveBtn.disabled = !n;
+      saveBtn.textContent = `一键保存全部 (${n}张)`;
+      zipBtn.disabled = n < 2;
+      zipBtn.classList.toggle('it-hidden', n < 2);
+    }
     function revokeResults() {
       results.forEach(r => { if (r.url && r.url.startsWith('blob:')) URL.revokeObjectURL(r.url); });
       results = [];
       resultsEl.innerHTML = '';
-      zipBtn.disabled = true;
+      updateWmSaveButtons();
     }
+    $('#it-wm-blend-row', body).addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-blend]');
+      if (!btn) return;
+      blendMode = btn.dataset.blend || 'source-over';
+      $all('[data-blend]', body).forEach(b => b.classList.toggle('is-on', b === btn));
+    });
 
     function renderResults() {
       resultsEl.innerHTML = results.map((r, i) => `<button type="button" class="it-slice-btn" data-wm-result="${i}">
@@ -634,24 +1115,12 @@
         size: Number($('#it-wm-size', body).value),
         rad: Number($('#it-wm-rotate', body).value) * Math.PI / 180,
         gap: Number($('#it-wm-gap', body).value),
-        brightness: Number($('#it-wm-brightness', body).value),
-        contrast: Number($('#it-wm-contrast', body).value),
-        saturation: Number($('#it-wm-saturation', body).value)
+        blend: blendMode
       };
     }
 
-    ['it-wm-opacity', 'it-wm-size', 'it-wm-rotate', 'it-wm-gap', 'it-wm-brightness', 'it-wm-contrast', 'it-wm-saturation'].forEach(id => {
-      bindRange(body, id, id === 'it-wm-opacity' || id === 'it-wm-brightness' || id === 'it-wm-contrast' || id === 'it-wm-saturation' ? '%' : (id === 'it-wm-rotate' ? '°' : ''));
-    });
-
-    $('#it-wm-reset', body).addEventListener('click', () => {
-      [['it-wm-brightness', 100], ['it-wm-contrast', 100], ['it-wm-saturation', 100]].forEach(([id, val]) => {
-        const input = $('#' + id, body);
-        const out = $('#' + id + '-out', body);
-        if (input) input.value = val;
-        if (out) out.textContent = val + '%';
-      });
-      toast('修图参数已复位');
+    ['it-wm-opacity', 'it-wm-size', 'it-wm-rotate', 'it-wm-gap'].forEach(id => {
+      bindRange(body, id, id === 'it-wm-opacity' ? '%' : (id === 'it-wm-rotate' ? '°' : ''));
     });
 
     $('#it-wm-process', body).addEventListener('click', async () => {
@@ -662,7 +1131,7 @@
       const btn = $('#it-wm-process', body);
       revokeResults();
       btn.disabled = true;
-      zipBtn.disabled = true;
+      updateWmSaveButtons();
       try {
         for (let i = 0; i < files.length; i++) {
           progressEl.textContent = `处理中 ${i + 1} / ${files.length}`;
@@ -676,7 +1145,7 @@
           }
         }
         progressEl.textContent = results.length ? `已完成 ${results.length} / ${files.length}` : '处理失败，请检查图片';
-        zipBtn.disabled = !results.length;
+        updateWmSaveButtons();
       } finally {
         btn.disabled = false;
       }
@@ -695,8 +1164,14 @@
       });
     });
 
-    zipBtn.addEventListener('click', async () => {
+    saveBtn.addEventListener('click', async () => {
       if (!results.length) return toast('请先点击「开始处理」');
+      await saveAllImages(results.map(r => ({ blob: r.blob, url: r.url, fileName: r.fileName })), {
+        title: '批量水印结果', prefix: 'watermark'
+      });
+    });
+    zipBtn.addEventListener('click', async () => {
+      if (results.length < 2) return toast('单张结果已直接保存，无需打包 ZIP');
       const old = zipBtn.textContent;
       zipBtn.disabled = true;
       try {
@@ -713,7 +1188,7 @@
       } catch (err) {
         toast(err && err.message ? err.message : '打包失败，请重试');
       } finally {
-        zipBtn.disabled = !results.length;
+        updateWmSaveButtons();
         zipBtn.textContent = old;
       }
     });
@@ -859,7 +1334,8 @@
       </div>
       <div class="pt-row">
         <button type="button" class="pt-primary" id="it-pv-clear" disabled>一键清除</button>
-        <button type="button" class="pt-secondary" id="it-pv-zip" disabled>打包下载 ZIP</button>
+        <button type="button" class="pt-secondary" id="it-pv-save" disabled>一键保存全部 (0张)</button>
+        <button type="button" class="pt-secondary it-hidden" id="it-pv-zip" disabled>打包 ZIP</button>
         <span class="it-muted" id="it-pv-status">选择图片后自动检测 JPEG 元数据隐私项</span>
       </div>
       <div id="it-pv-list" class="it-privacy-list"></div>
@@ -871,7 +1347,15 @@
     const resultsEl = $('#it-pv-results', body);
     const statusEl = $('#it-pv-status', body);
     const clearBtn = $('#it-pv-clear', body);
+    const saveBtn = $('#it-pv-save', body);
     const zipBtn = $('#it-pv-zip', body);
+    function updatePvSaveButtons() {
+      const done = items.filter(it => it.status === 'cleared' && it.blob);
+      saveBtn.disabled = !done.length;
+      saveBtn.textContent = `一键保存全部 (${done.length}张)`;
+      zipBtn.disabled = done.length < 2;
+      zipBtn.classList.toggle('it-hidden', done.length < 2);
+    }
 
     function renderList() {
       listEl.innerHTML = items.map(it => {
@@ -908,7 +1392,7 @@
       items = files.map((f, i) => ({ id: String(i), file: f, items: [], status: 'pending', supported: true, blob: null, url: '', fileName: '' }));
       resultsEl.innerHTML = '';
       clearBtn.disabled = true;
-      zipBtn.disabled = true;
+      updatePvSaveButtons();
       $('#it-pv-count', body).textContent = `已选择 ${files.length} 张`;
       statusEl.textContent = '正在读取并检测元数据…';
       renderList();
@@ -934,7 +1418,7 @@
     clearBtn.addEventListener('click', async () => {
       if (!items.length) return toast('请先选择至少一张原图');
       clearBtn.disabled = true;
-      zipBtn.disabled = true;
+      updatePvSaveButtons();
       const totalFound = items.reduce((sum, it) => sum + it.items.length, 0);
       let ok = 0;
       for (let i = 0; i < items.length; i++) {
@@ -971,7 +1455,7 @@
       }
       statusEl.textContent = `已清除 ${totalFound} 项隐私信息（${ok} 张图片已本地重绘，不含元数据）`;
       clearBtn.disabled = false;
-      zipBtn.disabled = ok === 0;
+      updatePvSaveButtons();
     });
 
     resultsEl.addEventListener('click', ev => {
@@ -987,9 +1471,17 @@
       });
     });
 
+    saveBtn.addEventListener('click', async () => {
+      const done = items.filter(it => it.status === 'cleared' && it.blob);
+      if (!done.length) return toast('请先点击「一键清除」');
+      await saveAllImages(done.map(it => ({ blob: it.blob, url: it.url, fileName: it.fileName })), {
+        title: '隐私洗图结果', prefix: 'clean'
+      });
+    });
     zipBtn.addEventListener('click', async () => {
       const done = items.filter(it => it.status === 'cleared' && it.blob);
       if (!done.length) return toast('请先点击「一键清除」');
+      if (done.length < 2) return toast('单张结果已直接保存，无需打包 ZIP');
       const old = zipBtn.textContent;
       zipBtn.disabled = true;
       try {
@@ -1006,7 +1498,7 @@
       } catch (err) {
         toast(err && err.message ? err.message : '打包失败，请重试');
       } finally {
-        zipBtn.disabled = !items.some(it => it.status === 'cleared');
+        updatePvSaveButtons();
         zipBtn.textContent = old;
       }
     });
@@ -1313,7 +1805,7 @@
     bodyEl.innerHTML = '';
     bodyEl.scrollTop = 0;
     modalEl.classList.remove('hidden');
-    document.body.classList.add('it-modal-open');
+    lockModalScroll();
     try {
       currentCleanup = def.open(bodyEl) || null;
     } catch (err) {

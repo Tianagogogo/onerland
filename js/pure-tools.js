@@ -67,6 +67,20 @@
   let clockTimer = 0;
   let reactionRaf = 0;
   let modalListenerAbort = null;
+  let modalScrollY = 0;
+  function lockPageScroll(){
+    if(document.body.classList.contains('pt-modal-open')) return;
+    modalScrollY = window.scrollY || 0;
+    document.body.style.top = (-modalScrollY) + 'px';
+    document.body.style.width = '100%';
+    document.body.classList.add('pt-modal-open');
+  }
+  function unlockPageScroll(){
+    if(!document.body.classList.contains('pt-modal-open')) return;
+    document.body.classList.remove('pt-modal-open');
+    document.body.style.top = ''; document.body.style.width = '';
+    window.scrollTo(0, modalScrollY || 0);
+  }
   let reaction = { active: false, target: 0, started: false };
   let stopwatch = { start: 0, elapsed: 0, running: false, laps: [] };
 
@@ -114,7 +128,7 @@
     const body = $('#pt-body', box);
     body.innerHTML = renderTool(conf.key);
     box.classList.remove('hidden');
-    document.body.classList.add('pt-modal-open');
+    lockPageScroll();
     bindTool(conf.key, body);
   }
 
@@ -124,7 +138,7 @@
     resetModalListeners();
     currentModalKey = '';
     modal.classList.add('hidden');
-    document.body.classList.remove('pt-modal-open');
+    unlockPageScroll();
   }
 
   function zeroCommentAdminAllowed() {
@@ -790,11 +804,11 @@
         </div>
       </div>`;
     document.body.appendChild(wrap);
-    document.body.classList.add('pt-modal-open');
+    lockPageScroll();
     const close = () => {
       wrap.remove();
       const stillOpen = document.getElementById('pure-tool-modal');
-      if (!stillOpen || stillOpen.classList.contains('hidden')) document.body.classList.remove('pt-modal-open');
+      if (!stillOpen || stillOpen.classList.contains('hidden')) unlockPageScroll();
       document.removeEventListener('keydown', onKey);
     };
     const onKey = ev => { if (ev.key === 'Escape') close(); };
