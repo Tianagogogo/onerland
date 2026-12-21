@@ -552,10 +552,9 @@
         </div>
         <div class="it-control-grid">
           <label class="it-field"><span class="pt-label">水印文字</span><input type="text" id="it-wm-text" value="ONERLAND" maxlength="40" /></label>
-          <label class="it-field"><span class="pt-label">Logo 图片（可选）</span><input type="file" id="it-wm-logo" accept="image/*" /></label>
+          <div class="it-field"><span class="pt-label">本地 Logo 图片（可选）</span><span class="it-file-row"><label class="it-file-btn"><input type="file" id="it-wm-logo" accept="image/*" />选择 Logo 图片</label><span class="it-muted" id="it-wm-logo-name">未选择</span></span></div>
         </div>
-        <div class="it-muted" id="it-wm-logo-name">未选择 Logo</div>
-        <div class="it-radio-row">
+                <div class="it-radio-row">
           <label><input type="radio" name="it-wm-mode" value="corner" checked /> 角落角标</label>
           <label><input type="radio" name="it-wm-mode" value="tile" /> 全图斜向平铺防盗</label>
         </div>
@@ -616,7 +615,7 @@
         if (logoUrl) URL.revokeObjectURL(logoUrl);
         const loaded = await loadImageFile(f);
         logoImg = loaded.img; logoUrl = loaded.url;
-        $('#it-wm-logo-name', body).textContent = `已选择 Logo：${f.name}`;
+        $('#it-wm-logo-name', body).textContent = f.name;
         const radio = $('input[name="it-wm-type"][value="logo"]', body);
         if (radio) radio.checked = true;
       } catch (err) {

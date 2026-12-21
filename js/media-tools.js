@@ -1,0 +1,1487 @@
+/* ================= Wave-2B 影像与音视频工具（纯本地 / 重库全部按需懒加载） =================
+ * 零 Supabase 请求；heic2any / jsPDF / ffmpeg.wasm / gif.js 仅在用户点击对应操作时加载。
+ * 图片导出统一走 window.openLocalImagePreview（长按保存 + 下载按钮）。
+ */
+(function () {
+  'use strict';
+
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $all = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  function toast(msg) { if (typeof showToast === 'function') showToast(msg); else window.alert(msg); }
+  function tick() { return new Promise(r => setTimeout(r, 0)); }
+  function localNote() { return '<div class="it-local-note">仅在本地处理，不上传服务器</div>'; }
+  function preview(url, opts) {
+    if (typeof window.openLocalImagePreview === 'function') window.openLocalImagePreview(url, opts || {});
+    else { window.open(url, '_blank'); toast('请长按/右键保存'); }
+  }
+  function fmtBytes(n) {
+    if (n >= 1048576) return (n / 1048576).toFixed(2) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return Math.max(1, Math.round(n)) + ' B';
+  }
+  function safeName(name) { return String(name || 'file').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_').slice(0, 48); }
+  function loadImageBlob(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => resolve({ img, url });
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
+      img.src = url;
+    });
+  }
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => { if (blob) resolve(blob); else reject(new Error('图片导出失败')); }, type, quality);
+    });
+  }
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath(); ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+  function drawCover(ctx, img, x, y, w, h) {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if (!iw || !ih || w <= 0 || h <= 0) return;
+    const ir = iw / ih, tr = w / h;
+    let sx = 0, sy = 0, sw = iw, sh = ih;
+    if (ir > tr) { sw = ih * tr; sx = (iw - sw) / 2; }
+    else { sh = iw / tr; sy = (ih - sh) / 2; }
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  }
+  function rangeRow(id, label, min, max, value, unit) {
+    return `<label class="it-range" for="${id}"><span class="it-range-label"><span>${esc(label)}</span><output id="${id}-out">${esc(value)}${esc(unit || '')}</output></span><input type="range" id="${id}" min="${min}" max="${max}" value="${value}" /></label>`;
+  }
+  function bindRange(body, id, unit) {
+    const input = $('#' + id, body), out = $('#' + id + '-out', body);
+    if (!input) return;
+    input.addEventListener('input', () => { if (out) out.textContent = input.value + (unit || ''); });
+  }
+  function loadScript(src, globalName) {
+    if (globalName && window[globalName]) return Promise.resolve(window[globalName]);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = () => resolve(globalName ? window[globalName] : true);
+      s.onerror = () => { s.remove(); reject(new Error('组件加载失败，请检查网络后重试')); };
+      document.head.appendChild(s);
+    });
+  }
+  let jszipPromise = null;
+  function loadJSZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    if (jszipPromise) return jszipPromise;
+    jszipPromise = loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'JSZip').catch(e => { jszipPromise = null; throw e; });
+    return jszipPromise;
+  }
+  let heicPromise = null;
+  function ensureHeic2Any() {
+    if (window.heic2any) return Promise.resolve(window.heic2any);
+    if (heicPromise) return heicPromise;
+    heicPromise = loadScript('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js', 'heic2any').catch(e => { heicPromise = null; throw e; });
+    return heicPromise;
+  }
+  let jspdfPromise = null;
+  function ensureJsPDF() {
+    if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+    if (jspdfPromise) return jspdfPromise;
+    jspdfPromise = loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js', 'jspdf')
+      .then(obj => { if (obj && obj.jsPDF) return obj.jsPDF; throw new Error('PDF 组件加载失败'); })
+      .catch(e => { jspdfPromise = null; throw e; });
+    return jspdfPromise;
+  }
+  let gifLib = null;
+  async function ensureGif() {
+    if (gifLib) return gifLib;
+    await loadScript('https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.js', 'GIF');
+    if (!window.GIF) throw new Error('GIF 组件加载失败');
+    const res = await fetch('https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.worker.js');
+    if (!res.ok) throw new Error('GIF Worker 加载失败');
+    const code = await res.text();
+    const workerUrl = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+    gifLib = { GIF: window.GIF, workerUrl };
+    return gifLib;
+  }
+
+  // ---------- ffmpeg.wasm 按需加载（全局复用，绝不首屏加载） ----------
+  const FFMPEG_ESM = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/';
+  const CORE_ESM = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
+  const ffmpegState = { instance: null, loaded: false, loading: null, onProgress: null, onLog: null };
+  async function fetchText(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`本地引擎资源加载失败（${res.status}）`);
+    return res.text();
+  }
+  async function toBlobURL(url, mime) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`本地引擎资源加载失败（${res.status}）`);
+    return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: mime }));
+  }
+  async function buildFFmpegBlobs() {
+    const [constSrc, errSrc, workerSrc] = await Promise.all([
+      fetchText(`${FFMPEG_ESM}const.js`),
+      fetchText(`${FFMPEG_ESM}errors.js`),
+      fetchText(`${FFMPEG_ESM}worker.js`)
+    ]);
+    const constURL = URL.createObjectURL(new Blob([constSrc], { type: 'text/javascript' }));
+    const errURL = URL.createObjectURL(new Blob([errSrc], { type: 'text/javascript' }));
+    const patched = workerSrc
+      .replace('"./const.js"', JSON.stringify(constURL))
+      .replace('"./errors.js"', JSON.stringify(errURL));
+    const [classWorkerURL, coreURL, wasmURL, mod] = await Promise.all([
+      Promise.resolve(URL.createObjectURL(new Blob([patched], { type: 'text/javascript' }))),
+      toBlobURL(`${CORE_ESM}ffmpeg-core.js`, 'text/javascript'),
+      toBlobURL(`${CORE_ESM}ffmpeg-core.wasm`, 'application/wasm'),
+      import(/* webpackIgnore: true */ `${FFMPEG_ESM}index.js`)
+    ]);
+    return { classWorkerURL, coreURL, wasmURL, mod };
+  }
+  async function getFFmpeg() {
+    if (ffmpegState.loaded && ffmpegState.instance) return ffmpegState.instance;
+    if (ffmpegState.loading) return ffmpegState.loading;
+    ffmpegState.loading = (async () => {
+      const { classWorkerURL, coreURL, wasmURL, mod } = await buildFFmpegBlobs();
+      if (!mod || !mod.FFmpeg) throw new Error('ffmpeg 组件加载失败');
+      const ff = new mod.FFmpeg();
+      ff.on('progress', e => { if (typeof ffmpegState.onProgress === 'function') ffmpegState.onProgress(e); });
+      ff.on('log', e => { if (typeof ffmpegState.onLog === 'function') ffmpegState.onLog(e); });
+      await ff.load({ coreURL, wasmURL, classWorkerURL });
+      ffmpegState.instance = ff; ffmpegState.loaded = true; ffmpegState.loading = null;
+      return ff;
+    })().catch(err => { ffmpegState.loading = null; throw err; });
+    return ffmpegState.loading;
+  }
+  function resetFFmpeg() {
+    try { if (ffmpegState.instance) ffmpegState.instance.terminate(); } catch (e) { /* ignore */ }
+    ffmpegState.instance = null; ffmpegState.loaded = false; ffmpegState.loading = null;
+    ffmpegState.onProgress = null; ffmpegState.onLog = null;
+  }
+
+  // ---------- 统一工具弹窗 ----------
+  let modalEl = null, bodyEl = null, titleEl = null, currentCleanup = null;
+  function ensureModal() {
+    if (modalEl) return;
+    modalEl = document.createElement('div');
+    modalEl.id = 'mt-modal';
+    modalEl.className = 'pt-modal hidden';
+    modalEl.innerHTML = `<div class="pt-shell chronicle-card mt-shell" role="dialog" aria-modal="true">
+      <div class="pt-head"><span class="pt-title" id="mt-modal-title"></span><button type="button" class="pt-close" id="mt-modal-close" aria-label="关闭">✕</button></div>
+      <div class="pt-body" id="mt-modal-body"></div>
+    </div>`;
+    document.body.appendChild(modalEl);
+    modalEl.addEventListener('click', ev => { if (ev.target === modalEl) closeModal(); });
+    $('#mt-modal-close', modalEl).addEventListener('click', closeModal);
+    document.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape' && modalEl && !modalEl.classList.contains('hidden')) {
+        if (!document.getElementById('pt-image-preview')) closeModal();
+      }
+    });
+  }
+  function closeModal() {
+    if (!modalEl) return;
+    modalEl.classList.add('hidden');
+    document.body.classList.remove('it-modal-open');
+    if (currentCleanup) { try { currentCleanup(); } catch (e) { /* ignore */ } currentCleanup = null; }
+  }
+
+  // ================= Tool 6: 图片压缩 & 转格式 =================
+  function encodeImageOnce(img, mime, quality, scale) {
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    if (mime === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvasToBlob(c, mime, mime === 'image/png' ? undefined : quality).then(blob => ({ blob, w, h }));
+  }
+  async function encodeToTarget(img, mime, target, startQuality) {
+    let scale = 1;
+    let q = Math.max(0.25, Math.min(0.95, startQuality || 0.85));
+    let res = null;
+    for (let i = 0; i < 9; i++) {
+      res = await encodeImageOnce(img, mime, q, scale);
+      if (res.blob.size <= target || scale < 0.18) break;
+      if (mime === 'image/png') { scale *= 0.82; }
+      else if (q > 0.38) { q = Math.max(0.32, q * 0.78); }
+      else { scale *= 0.84; q = 0.68; }
+    }
+    return res;
+  }
+  function openCompress(body) {
+    body.innerHTML = `${localNote()}
+      <div class="it-file-row">
+        <label class="it-file-btn"><input type="file" id="mt-cmp-files" accept="image/*,.heic,.heif" multiple />选择图片（支持 HEIC / 批量）</label>
+        <span class="it-muted" id="mt-cmp-count">未选择图片</span>
+      </div>
+      <div class="it-control-grid">
+        <label class="it-field"><span class="pt-label">输出格式</span>
+          <select id="mt-cmp-format"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></select>
+        </label>
+        <label class="it-field"><span class="pt-label">快捷目标体积档位</span>
+          <select id="mt-cmp-target">
+            <option value="">按质量滑块压缩</option>
+            <option value="204800">目标 ≤ 200KB</option>
+            <option value="512000">目标 ≤ 500KB</option>
+            <option value="1048576">目标 ≤ 1MB</option>
+            <option value="2097152">目标 ≤ 2MB</option>
+          </select>
+        </label>
+      </div>
+      ${rangeRow('mt-cmp-quality', '压缩质量', 20, 100, 80, '%')}
+      <div class="pt-row">
+        <button type="button" class="pt-primary" id="mt-cmp-run">开始压缩</button>
+        <button type="button" class="pt-secondary" id="mt-cmp-zip" disabled>打包下载 ZIP</button>
+        <span class="it-muted" id="mt-cmp-status">按质量滑块或目标体积档位压缩；HEIC 仅在选择 HEIC 文件时才加载解码组件。</span>
+      </div>
+      <div id="mt-cmp-list" class="mt-result-list"></div>
+      <div class="it-muted">全部在本地 Canvas 重绘导出，天然清除 EXIF；PNG 格式不支持有损质量，将自动用缩放控制体积。</div>`;
+
+    let files = [];
+    let results = [];
+    const listEl = $('#mt-cmp-list', body);
+    const statusEl = $('#mt-cmp-status', body);
+    const zipBtn = $('#mt-cmp-zip', body);
+    bindRange(body, 'mt-cmp-quality', '%');
+
+    function revokeResults() {
+      results.forEach(r => { if (r.url) URL.revokeObjectURL(r.url); });
+      results = []; listEl.innerHTML = ''; zipBtn.disabled = true;
+    }
+    function renderResults() {
+      listEl.innerHTML = results.map((r, i) => `<button type="button" class="mt-result-item" data-cmp-result="${i}">
+        <img src="${r.url}" alt="" />
+        <span class="mt-result-main">
+          <strong>${esc(r.fileName)}</strong>
+          <span class="it-muted">${fmtBytes(r.origSize)} → ${fmtBytes(r.newSize)}（${r.newSize <= r.origSize ? '省 ' + Math.round((1 - r.newSize / r.origSize) * 100) + '%' : '增大 ' + Math.round((r.newSize / r.origSize - 1) * 100) + '%'}）</span>
+        </span>
+        <span class="mt-result-badge">预览 / 保存</span>
+      </button>`).join('');
+    }
+    async function loadAnyImage(file) {
+      let blob = file;
+      const isHeic = /heic|heif/i.test(file.type || '') || /\.(heic|heif)$/i.test(file.name || '');
+      if (isHeic) {
+        statusEl.textContent = '正在按需加载 HEIC 解码组件…';
+        const heic2any = await ensureHeic2Any();
+        const out = await heic2any({ blob: file, toType: 'image/png', quality: 0.95 });
+        blob = Array.isArray(out) ? out[0] : out;
+      }
+      const loaded = await loadImageBlob(blob);
+      const img = loaded.img;
+      URL.revokeObjectURL(loaded.url);
+      return img;
+    }
+    $('#mt-cmp-files', body).addEventListener('change', ev => {
+      files = Array.from(ev.target.files || []);
+      revokeResults();
+      $('#mt-cmp-count', body).textContent = files.length ? `已选择 ${files.length} 张` : '未选择图片';
+      statusEl.textContent = files.length ? `待处理 ${files.length} 张` : '按质量滑块或目标体积档位压缩';
+      ev.target.value = '';
+    });
+    $('#mt-cmp-run', body).addEventListener('click', async () => {
+      if (!files.length) return toast('请先选择至少一张图片');
+      const btn = $('#mt-cmp-run', body);
+      if (btn.disabled) return;
+      btn.disabled = true;
+      revokeResults();
+      const mime = $('#mt-cmp-format', body).value;
+      const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+      const ext = extMap[mime] || 'jpg';
+      const quality = (Number($('#mt-cmp-quality', body).value) || 80) / 100;
+      const target = Number($('#mt-cmp-target', body).value) || 0;
+      try {
+        for (let i = 0; i < files.length; i++) {
+          statusEl.textContent = `处理中 ${i + 1} / ${files.length}：${files[i].name}`;
+          await tick();
+          try {
+            const img = await loadAnyImage(files[i]);
+            let res;
+            if (target > 0) res = await encodeToTarget(img, mime, target, quality);
+            else res = await encodeImageOnce(img, mime, quality, 1);
+            results.push({
+              blob: res.blob, url: URL.createObjectURL(res.blob),
+              origSize: files[i].size, newSize: res.blob.size,
+              fileName: `${safeName(files[i].name)}-${Date.now().toString(36).slice(-4)}.${ext}`
+            });
+            renderResults();
+          } catch (err) {
+            toast(`${files[i].name} 处理失败：${err && err.message ? err.message : '请重试'}`);
+          }
+        }
+        statusEl.textContent = results.length ? `已完成 ${results.length} / ${files.length} 张，点击结果可预览保存` : '未能生成结果，请检查图片格式';
+        zipBtn.disabled = !results.length;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    listEl.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-cmp-result]');
+      if (!btn) return;
+      const r = results[Number(btn.dataset.cmpResult)];
+      if (!r) return;
+      preview(r.url, { title: '压缩结果预览', hint: '长按保存图片 / 也可点击下方下载', fileName: r.fileName, alt: '压缩结果' });
+    });
+    zipBtn.addEventListener('click', async () => {
+      if (!results.length) return toast('请先点击「开始压缩」');
+      const old = zipBtn.textContent; zipBtn.disabled = true;
+      try {
+        zipBtn.textContent = '加载打包组件…';
+        const JSZip = await loadJSZip();
+        zipBtn.textContent = '打包中…';
+        const zip = new JSZip();
+        results.forEach((r, i) => zip.file(`${String(i + 1).padStart(2, '0')}-${r.fileName}`, r.blob));
+        const blob = await zip.generateAsync({ type: 'blob' });
+        downloadBlob(blob, `compressed-${Date.now()}.zip`);
+        toast('已生成 ZIP 压缩包');
+      } catch (err) { toast(err && err.message ? err.message : '打包失败'); }
+      finally { zipBtn.disabled = !results.length; zipBtn.textContent = old; }
+    });
+    return () => revokeResults();
+  }
+
+  // ================= Tool 7: 万能打码 =================
+  function openCensor(body) {
+    body.innerHTML = `${localNote()}
+      <div class="it-tabs" id="mt-cen-tabs">
+        <button type="button" class="it-tab is-on" data-cen-tab="portrait">人像打码</button>
+        <button type="button" class="it-tab" data-cen-tab="shot">截图打码（聊天记录 / 评论区）</button>
+      </div>
+      <div class="it-file-row">
+        <label class="it-file-btn"><input type="file" id="mt-cen-file" accept="image/*" />选择图片</label>
+        <span class="it-muted" id="mt-cen-info">未选择图片</span>
+      </div>
+      <div id="mt-cen-portrait-panel" class="it-panel">
+        <div class="pt-row">
+          <label class="pt-label" for="mt-cen-style">打码样式</label>
+          <select id="mt-cen-style"><option value="mosaic">马赛克</option><option value="blur">高斯模糊</option><option value="solid">纯色块</option></select>
+          <button type="button" class="pt-secondary" id="mt-cen-face">重新识别人脸</button>
+          <button type="button" class="pt-secondary" id="mt-cen-undo">撤销上一笔</button>
+          <button type="button" class="pt-secondary" id="mt-cen-reset">重置原图</button>
+        </div>
+        <div class="it-muted" id="mt-cen-hint">选择图片后优先尝试浏览器原生 FaceDetector 自动识别人脸；点框可切换「打码 / 保留」，不支持或漏检侧脸时可直接在图上拖拽框选补打。</div>
+      </div>
+      <div id="mt-cen-shot-panel" class="it-panel it-hidden">
+        <div class="it-tabs" id="mt-cen-shot-tools">
+          <button type="button" class="it-tab is-on" data-shot-tool="sample">吸色无痕盖字</button>
+          <button type="button" class="it-tab" data-shot-tool="avatar">头像快遮</button>
+          <button type="button" class="it-tab" data-shot-tool="brush">自由涂抹</button>
+        </div>
+        <div class="pt-row">
+          <label class="pt-label" for="mt-cen-shot-style">样式</label>
+          <select id="mt-cen-shot-style"><option value="mosaic">马赛克</option><option value="blur">高斯模糊</option><option value="solid">纯色块</option></select>
+          <label class="pt-label" id="mt-cen-shape-wrap" for="mt-cen-shape">形状</label>
+          <select id="mt-cen-shape"><option value="circle">圆形</option><option value="square">方形</option></select>
+          <button type="button" class="pt-secondary" id="mt-cen-shot-undo">撤销上一步</button>
+          <button type="button" class="pt-secondary" id="mt-cen-shot-reset">重置原图</button>
+        </div>
+        <div id="mt-cen-brush-wrap" class="it-hidden">${rangeRow('mt-cen-brush', '画笔粗细', 12, 96, 32, 'px')}</div>
+        <div class="it-muted" id="mt-cen-shot-hint">吸色无痕盖字：拖拽矩形框选文字区，自动采样边框四周平均背景色覆盖；头像快遮：轻点即盖；自由涂抹：按住拖动，可调画笔粗细。</div>
+      </div>
+      <div class="mt-cen-stage" id="mt-cen-stage">
+        <div class="mt-canvas-wrap">
+          <canvas id="mt-cen-canvas" class="mt-canvas"></canvas>
+          <div id="mt-cen-overlay" class="mt-face-overlay it-hidden"></div>
+          <div id="mt-cen-empty" class="it-pen-empty">选择一张图片开始打码</div>
+        </div>
+      </div>
+      <div class="pt-row"><button type="button" class="pt-primary" id="mt-cen-export">导出图片</button><span class="it-muted">导出 PNG，天然清除 EXIF</span></div>`;
+
+    const canvas = $('#mt-cen-canvas', body);
+    const ctx = canvas.getContext('2d');
+    const overlay = $('#mt-cen-overlay', body);
+    const emptyEl = $('#mt-cen-empty', body);
+    let baseCanvas = null, baseCtx = null, objectUrl = '';
+    let tab = 'portrait', shotTool = 'sample';
+    let faceCandidates = [];
+    let portraitManual = [];
+    let shotMasks = [];
+    let active = null, drawing = false, startPt = null;
+    bindRange(body, 'mt-cen-brush', 'px');
+
+    function renderFaceOverlay() {
+      const show = tab === 'portrait' && !!baseCanvas;
+      overlay.classList.toggle('it-hidden', !show);
+      if (!show) { overlay.innerHTML = ''; return; }
+      const w = baseCanvas.width, h = baseCanvas.height;
+      overlay.innerHTML = faceCandidates.map((f, i) => `<button type="button" class="mt-face-box ${f.keep ? 'is-keep' : ''}" data-face="${i}" style="left:${(f.x / w * 100).toFixed(3)}%;top:${(f.y / h * 100).toFixed(3)}%;width:${(f.w / w * 100).toFixed(3)}%;height:${(f.h / h * 100).toFixed(3)}%"><span>${f.keep ? '保留' : '打码'}</span></button>`).join('');
+    }
+    function applyEffect(mainCtx, drawMaskShape, styleVal) {
+      const w = baseCanvas.width, h = baseCanvas.height;
+      const m = document.createElement('canvas'); m.width = w; m.height = h;
+      const mc = m.getContext('2d'); mc.fillStyle = '#fff'; mc.strokeStyle = '#fff'; drawMaskShape(mc);
+      const e = document.createElement('canvas'); e.width = w; e.height = h;
+      const ec = e.getContext('2d');
+      if (styleVal === 'mosaic') {
+        const factor = Math.max(6, Math.round(Math.min(w, h) / 70));
+        const small = document.createElement('canvas');
+        small.width = Math.max(1, Math.round(w / factor)); small.height = Math.max(1, Math.round(h / factor));
+        small.getContext('2d').drawImage(baseCanvas, 0, 0, small.width, small.height);
+        ec.imageSmoothingEnabled = false;
+        ec.drawImage(small, 0, 0, w, h);
+      } else if (styleVal === 'blur') {
+        if ('filter' in ec) ec.filter = 'blur(10px)';
+        ec.drawImage(baseCanvas, 0, 0);
+        ec.filter = 'none';
+      } else {
+        ec.fillStyle = '#0f172a'; ec.fillRect(0, 0, w, h);
+      }
+      ec.globalCompositeOperation = 'destination-in';
+      ec.drawImage(m, 0, 0);
+      mainCtx.drawImage(e, 0, 0);
+    }
+    function drawActivePreview() {
+      if (!active) return;
+      ctx.save();
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      if (active.type === 'rect' || active.type === 'sample') {
+        const x = Math.min(active.x1, active.x2), y = Math.min(active.y1, active.y2);
+        const w = Math.abs(active.x2 - active.x1), h = Math.abs(active.y2 - active.y1);
+        ctx.strokeRect(x, y, w, h);
+      } else if (active.type === 'avatar') {
+        ctx.beginPath();
+        if ($('#mt-cen-shape', body).value === 'circle') ctx.arc(active.x, active.y, active.r, 0, Math.PI * 2);
+        else ctx.rect(active.x - active.r, active.y - active.r, active.r * 2, active.r * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!baseCanvas) return;
+      ctx.drawImage(baseCanvas, 0, 0);
+      if (tab === 'portrait') {
+        const styleVal = $('#mt-cen-style', body).value;
+        faceCandidates.forEach(f => { if (!f.keep) applyEffect(ctx, c => c.fillRect(f.x, f.y, f.w, f.h), styleVal); });
+        portraitManual.forEach(m => applyEffect(ctx, c => c.fillRect(m.x, m.y, m.w, m.h), m.style || styleVal));
+        drawActivePreview();
+      } else {
+        shotMasks.forEach(mask => {
+          if (mask.type === 'sample') {
+            ctx.fillStyle = mask.color; ctx.fillRect(mask.x, mask.y, mask.w, mask.h);
+          } else if (mask.type === 'avatar') {
+            applyEffect(ctx, c => {
+              if (mask.shape === 'circle') { c.beginPath(); c.arc(mask.x, mask.y, mask.r, 0, Math.PI * 2); c.fill(); }
+              else c.fillRect(mask.x - mask.r, mask.y - mask.r, mask.r * 2, mask.r * 2);
+            }, mask.style);
+          } else if (mask.type === 'brush') {
+            const drawStroke = c => {
+              c.lineWidth = mask.size; c.lineCap = 'round'; c.lineJoin = 'round';
+              if (mask.points.length === 1) {
+                c.beginPath(); c.arc(mask.points[0].x, mask.points[0].y, mask.size / 2, 0, Math.PI * 2); c.fill();
+              } else {
+                c.beginPath();
+                mask.points.forEach((p, i) => { if (i === 0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y); });
+                c.stroke();
+              }
+            };
+            applyEffect(ctx, drawStroke, mask.style);
+          }
+        });
+        if (active && active.type === 'brush') {
+          const temp = active;
+          applyEffect(ctx, c => {
+            c.lineWidth = temp.size; c.lineCap = 'round'; c.lineJoin = 'round';
+            if (temp.points.length === 1) { c.beginPath(); c.arc(temp.points[0].x, temp.points[0].y, temp.size / 2, 0, Math.PI * 2); c.fill(); }
+            else { c.beginPath(); temp.points.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke(); }
+          }, temp.style);
+        }
+        drawActivePreview();
+      }
+    }
+    function getPt(ev) {
+      const r = canvas.getBoundingClientRect();
+      return { x: (ev.clientX - r.left) * canvas.width / Math.max(1, r.width), y: (ev.clientY - r.top) * canvas.height / Math.max(1, r.height) };
+    }
+    function sampleBorderColor(x, y, w, h) {
+      if (!baseCtx) return '#f1f5f9';
+      const x0 = Math.max(0, Math.floor(x - 8)), y0 = Math.max(0, Math.floor(y - 8));
+      const x1 = Math.min(baseCanvas.width, Math.ceil(x + w + 8)), y1 = Math.min(baseCanvas.height, Math.ceil(y + h + 8));
+      if (x1 <= x0 || y1 <= y0) return '#f1f5f9';
+      try {
+        const data = baseCtx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+        const bw = x1 - x0;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let py = 0; py < y1 - y0; py += 2) {
+          for (let px = 0; px < bw; px += 2) {
+            const gx = x0 + px, gy = y0 + py;
+            if (gx >= x && gx < x + w && gy >= y && gy < y + h) continue;
+            const idx = (py * bw + px) * 4;
+            r += data[idx]; g += data[idx + 1]; b += data[idx + 2]; n++;
+          }
+        }
+        if (!n) return '#f1f5f9';
+        const toHex = v => Math.round(v / n).toString(16).padStart(2, '0');
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+      } catch (e) { return '#f1f5f9'; }
+    }
+    async function detectFaces() {
+      const hint = $('#mt-cen-hint', body);
+      faceCandidates = [];
+      renderFaceOverlay();
+      if (!baseCanvas) return;
+      if (!('FaceDetector' in window)) {
+        hint.textContent = '当前浏览器不支持自动人脸检测，请直接在图上拖拽框选补打（侧脸也支持）。';
+        render(); return;
+      }
+      try {
+        hint.textContent = '正在尝试自动识别人脸…';
+        const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 20 });
+        const faces = await detector.detect(baseCanvas);
+        if (!faces || !faces.length) {
+          hint.textContent = '未检测到正面人脸，请直接在图上拖拽框选补打（侧脸也支持）。';
+          render(); return;
+        }
+        faceCandidates = faces.map(f => ({
+          x: Math.max(0, f.boundingBox.x), y: Math.max(0, f.boundingBox.y),
+          w: Math.min(baseCanvas.width - f.boundingBox.x, f.boundingBox.width),
+          h: Math.min(baseCanvas.height - f.boundingBox.y, f.boundingBox.height),
+          keep: false
+        }));
+        hint.textContent = `已检测到 ${faceCandidates.length} 张人脸，点框可切换「打码 / 保留」；也可直接拖拽框选补打。`;
+        renderFaceOverlay(); render();
+      } catch (e) {
+        hint.textContent = '自动检测失败，请直接在图上拖拽框选补打（侧脸也支持）。';
+        render();
+      }
+    }
+    function updateShotUI() {
+      const shapeWrap = $('#mt-cen-shape-wrap', body), shapeSel = $('#mt-cen-shape', body);
+      const brushWrap = $('#mt-cen-brush-wrap', body);
+      if (shapeWrap) shapeWrap.classList.toggle('it-hidden', shotTool !== 'avatar');
+      if (shapeSel) shapeSel.classList.toggle('it-hidden', shotTool !== 'avatar');
+      if (brushWrap) brushWrap.classList.toggle('it-hidden', shotTool !== 'brush');
+      const hint = $('#mt-cen-shot-hint', body);
+      if (hint) {
+        if (shotTool === 'sample') hint.textContent = '吸色无痕盖字：拖拽矩形框选文字区，自动采样边框四周平均背景色覆盖。';
+        else if (shotTool === 'avatar') hint.textContent = '头像快遮：轻点图片即盖圆形或方形马赛克 / 模糊块。';
+        else hint.textContent = '自由涂抹：按住拖动给聊天记录或评论区打码，可调节画笔粗细、撤销上一步或重置原图。';
+      }
+    }
+
+    $('#mt-cen-tabs', body).addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-cen-tab]');
+      if (!btn) return;
+      tab = btn.dataset.cenTab;
+      $all('[data-cen-tab]', body).forEach(b => b.classList.toggle('is-on', b === btn));
+      $('#mt-cen-portrait-panel', body).classList.toggle('it-hidden', tab !== 'portrait');
+      $('#mt-cen-shot-panel', body).classList.toggle('it-hidden', tab !== 'shot');
+      active = null; drawing = false;
+      renderFaceOverlay();
+      if (tab === 'shot') updateShotUI();
+      render();
+    });
+    $('#mt-cen-shot-tools', body).addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-shot-tool]');
+      if (!btn) return;
+      shotTool = btn.dataset.shotTool;
+      $all('[data-shot-tool]', body).forEach(b => b.classList.toggle('is-on', b === btn));
+      updateShotUI();
+    });
+    overlay.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-face]');
+      if (!btn) return;
+      ev.stopPropagation();
+      const i = Number(btn.dataset.face);
+      if (faceCandidates[i]) { faceCandidates[i].keep = !faceCandidates[i].keep; renderFaceOverlay(); render(); }
+    });
+    $('#mt-cen-file', body).addEventListener('change', async ev => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      try {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        const loaded = await loadImageBlob(f);
+        objectUrl = loaded.url;
+        const img = loaded.img;
+        const maxDim = 1600;
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        baseCanvas = document.createElement('canvas'); baseCanvas.width = w; baseCanvas.height = h;
+        baseCtx = baseCanvas.getContext('2d');
+        baseCtx.drawImage(img, 0, 0, w, h);
+        canvas.width = w; canvas.height = h;
+        faceCandidates = []; portraitManual = []; shotMasks = []; active = null;
+        emptyEl.classList.add('it-hidden');
+        overlay.innerHTML = '';
+        $('#mt-cen-info', body).textContent = `${f.name} · ${img.naturalWidth}×${img.naturalHeight}`;
+        render();
+        if (tab === 'portrait') detectFaces();
+      } catch (err) { toast('图片读取失败'); }
+      ev.target.value = '';
+    });
+    $('#mt-cen-face', body).addEventListener('click', () => { if (!baseCanvas) return toast('请先选择一张图片'); detectFaces(); });
+    $('#mt-cen-undo', body).addEventListener('click', () => {
+      if (!portraitManual.length) return toast('暂无可撤销的手动打码');
+      portraitManual.pop(); render();
+    });
+    $('#mt-cen-reset', body).addEventListener('click', () => {
+      portraitManual = []; faceCandidates = []; active = null;
+      renderFaceOverlay(); render();
+      $('#mt-cen-hint', body).textContent = '已重置原图，可点「重新识别人脸」或直接在图上拖拽框选补打。';
+    });
+    $('#mt-cen-shot-undo', body).addEventListener('click', () => {
+      if (!shotMasks.length) return toast('暂无可撤销的打码');
+      shotMasks.pop(); active = null; render();
+    });
+    $('#mt-cen-shot-reset', body).addEventListener('click', () => { shotMasks = []; active = null; render(); toast('已重置原图'); });
+
+    canvas.addEventListener('pointerdown', ev => {
+      if (!baseCanvas) return;
+      ev.preventDefault();
+      try { if (canvas.setPointerCapture) canvas.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+      const p = getPt(ev); startPt = p; drawing = true;
+      if (tab === 'portrait') active = { type: 'rect', x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+      else if (shotTool === 'sample') active = { type: 'sample', x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+      else if (shotTool === 'avatar') active = { type: 'avatar', x: p.x, y: p.y, r: Math.max(26, Math.min(baseCanvas.width, baseCanvas.height) * 0.07) };
+      else active = { type: 'brush', points: [p], size: Number($('#mt-cen-brush', body).value) || 32, style: $('#mt-cen-shot-style', body).value };
+      render();
+    });
+    canvas.addEventListener('pointermove', ev => {
+      if (!drawing || !active) return;
+      ev.preventDefault();
+      const p = getPt(ev);
+      if (active.type === 'rect' || active.type === 'sample') { active.x2 = p.x; active.y2 = p.y; }
+      else if (active.type === 'avatar') { active.x = p.x; active.y = p.y; }
+      else if (active.type === 'brush') { active.points.push(p); }
+      render();
+    });
+    function finishPointer(ev) {
+      if (!drawing) return;
+      drawing = false;
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (!active) return;
+      if (active.type === 'rect') {
+        const x = Math.min(active.x1, active.x2), y = Math.min(active.y1, active.y2);
+        const w = Math.abs(active.x2 - active.x1), h = Math.abs(active.y2 - active.y1);
+        if (w >= 6 && h >= 6) portraitManual.push({ type: 'rect', x, y, w, h, style: $('#mt-cen-style', body).value });
+      } else if (active.type === 'sample') {
+        const x = Math.min(active.x1, active.x2), y = Math.min(active.y1, active.y2);
+        const w = Math.abs(active.x2 - active.x1), h = Math.abs(active.y2 - active.y1);
+        if (w >= 4 && h >= 4) {
+          const color = sampleBorderColor(x, y, w, h);
+          shotMasks.push({ type: 'sample', x, y, w, h, color });
+        } else toast('请拖拽框选要覆盖的文字区');
+      } else if (active.type === 'avatar') {
+        shotMasks.push({ type: 'avatar', x: active.x, y: active.y, r: active.r, shape: $('#mt-cen-shape', body).value, style: $('#mt-cen-shot-style', body).value });
+      } else if (active.type === 'brush') {
+        if (active.points.length) shotMasks.push({ type: 'brush', points: active.points, size: active.size, style: active.style });
+      }
+      active = null;
+      render();
+    }
+    canvas.addEventListener('pointerup', finishPointer);
+    canvas.addEventListener('pointercancel', () => { drawing = false; active = null; render(); });
+    canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+    $('#mt-cen-export', body).addEventListener('click', () => {
+      if (!baseCanvas) return toast('请先选择一张图片');
+      active = null; drawing = false; render();
+      preview(canvas.toDataURL('image/png'), {
+        title: '万能打码结果', hint: '长按保存图片 / 也可点击下方下载',
+        fileName: `censor-${Date.now()}.png`, alt: '打码结果'
+      });
+    });
+    updateShotUI();
+    return () => { if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }
+
+  // ================= Tool 8: A4 排版（PDF） =================
+  function openA4(body) {
+    body.innerHTML = `${localNote()}
+      <div class="it-file-row">
+        <label class="it-file-btn"><input type="file" id="mt-a4-files" accept="image/*" multiple />选择图片（可单选或多选）</label>
+        <span class="it-muted" id="mt-a4-count">未选择图片</span>
+      </div>
+      <div class="it-panel">
+        <div class="it-control-grid">
+          <label class="it-field"><span class="pt-label">傻瓜预设模板</span>
+            <select id="mt-a4-preset">
+              <option value="card">小卡（5.4×8.5cm 自动铺满）</option>
+              <option value="idphoto">证件照（一寸 / 二寸）</option>
+              <option value="idcard">身份证正反面（1:1 上下居中）</option>
+              <option value="custom">自定义尺寸（输入宽 / 高 cm）</option>
+            </select>
+          </label>
+          <label class="it-field it-hidden" id="mt-a4-idphoto-wrap"><span class="pt-label">证件照尺寸</span>
+            <select id="mt-a4-idphoto"><option value="2.5x3.5">一寸（2.5×3.5cm）</option><option value="3.5x5.3">二寸（3.5×5.3cm）</option></select>
+          </label>
+          <div class="it-field it-hidden" id="mt-a4-custom-wrap">
+            <span class="pt-label">自定义尺寸（cm）</span>
+            <span class="it-control-grid">
+              <label class="it-field"><input type="number" id="mt-a4-cw" min="1" max="20" step="0.1" value="5.4" inputmode="decimal" aria-label="宽度 cm" /></label>
+              <label class="it-field"><input type="number" id="mt-a4-ch" min="1" max="28" step="0.1" value="8.5" inputmode="decimal" aria-label="高度 cm" /></label>
+            </span>
+          </div>
+        </div>
+        ${rangeRow('mt-a4-gap', '间距', 0, 12, 4, 'mm')}
+        <div class="it-radio-row">
+          <label><input type="checkbox" id="mt-a4-cut" checked /> 显示裁切虚线</label>
+        </div>
+      </div>
+      <div class="it-grid-stage"><canvas id="mt-a4-preview" class="mt-a4-preview"></canvas></div>
+      <div class="it-muted" id="mt-a4-info">A4 210×297mm；选择图片后按预设自动排版</div>
+      <div class="pt-row">
+        <button type="button" class="pt-primary" id="mt-a4-pdf">导出打印 PDF</button>
+        <button type="button" class="pt-secondary" id="mt-a4-jpg">导出高清 JPG</button>
+      </div>
+      <div class="it-muted">PDF 仅在你点击导出时按需加载 jsPDF，按标准 A4 210×297mm、300DPI 内嵌图片生成，打印店打开尺寸不跑偏。</div>`;
+
+    let images = [];
+    let objectUrls = [];
+    const previewCanvas = $('#mt-a4-preview', body);
+    const infoEl = $('#mt-a4-info', body);
+    bindRange(body, 'mt-a4-gap', 'mm');
+
+    function updatePresetUI() {
+      const preset = $('#mt-a4-preset', body).value;
+      $('#mt-a4-idphoto-wrap', body).classList.toggle('it-hidden', preset !== 'idphoto');
+      $('#mt-a4-custom-wrap', body).classList.toggle('it-hidden', preset !== 'custom');
+      const hints = {
+        card: '小卡按 5.4×8.5cm 自动铺满 A4 并居中；多选图片会轮流排满整页，单选则自动重复铺满。',
+        idphoto: '证件照按所选尺寸自动铺满 A4 并居中；适合冲印后自行裁剪。',
+        idcard: '身份证按标准 8.56×5.4cm 实际尺寸 1:1 排版，上下居中；请选择正面 / 反面两张图。',
+        custom: '输入单格宽 / 高（cm），按该尺寸自动铺满 A4 并居中；超出可打印区域会自动等比缩小。'
+      };
+      $('#mt-a4-info', body).dataset.hint = hints[preset] || '';
+    }
+    function computeLayout() {
+      const preset = $('#mt-a4-preset', body).value;
+      const gap = Number($('#mt-a4-gap', body).value) || 0;
+      const usableW = 194, usableH = 281;
+      const placements = [];
+      let cols = 0, rows = 0;
+      function grid(cw, ch) {
+        let w = cw, h = ch;
+        if (w > usableW || h > usableH) {
+          const sc = Math.min(usableW / w, usableH / h);
+          w *= sc; h *= sc;
+        }
+        cols = Math.max(1, Math.floor((usableW + gap) / (w + gap)));
+        rows = Math.max(1, Math.floor((usableH + gap) / (h + gap)));
+        const totalW = cols * w + (cols - 1) * gap;
+        const totalH = rows * h + (rows - 1) * gap;
+        const sx = (210 - totalW) / 2, sy = (297 - totalH) / 2;
+        let idx = 0;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            placements.push({ x: sx + c * (w + gap), y: sy + r * (h + gap), w, h, idx: idx++ });
+          }
+        }
+      }
+      if (preset === 'card') grid(54, 85);
+      else if (preset === 'idphoto') {
+        const val = $('#mt-a4-idphoto', body).value || '2.5x3.5';
+        const [wcm, hcm] = val.split('x').map(Number);
+        grid(wcm * 10, hcm * 10);
+      } else if (preset === 'idcard') {
+        const n = images.length ? Math.min(2, images.length) : 2;
+        const w = 85.6, h = 54;
+        const totalH = n * h + (n - 1) * gap;
+        const sy = (297 - totalH) / 2;
+        for (let i = 0; i < n; i++) placements.push({ x: (210 - w) / 2, y: sy + i * (h + gap), w, h, idx: i });
+        cols = 1; rows = n;
+      } else {
+        const cw = Math.max(0.5, Number($('#mt-a4-cw', body).value) || 5.4) * 10;
+        const ch = Math.max(0.5, Number($('#mt-a4-ch', body).value) || 8.5) * 10;
+        grid(cw, ch);
+      }
+      return { placements, cols, rows, preset, gap };
+    }
+    function renderPreview() {
+      const lay = computeLayout();
+      const pw = 420, ph = Math.round(pw * 297 / 210);
+      previewCanvas.width = pw; previewCanvas.height = ph;
+      const c = previewCanvas.getContext('2d');
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, pw, ph);
+      const sc = pw / 210;
+      const showCut = $('#mt-a4-cut', body).checked;
+      lay.placements.forEach(p => {
+        const x = p.x * sc, y = p.y * sc, w = p.w * sc, h = p.h * sc;
+        if (images.length) drawCover(c, images[p.idx % images.length].img, x, y, w, h);
+        else { c.fillStyle = '#eef2f7'; c.fillRect(x, y, w, h); }
+        if (showCut) {
+          c.save(); c.setLineDash([4, 3]); c.strokeStyle = 'rgba(100,116,139,.8)'; c.lineWidth = 1;
+          c.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1)); c.restore();
+        }
+      });
+      const hint = $('#mt-a4-info', body).dataset.hint || '';
+      infoEl.textContent = `A4 210×297mm · ${lay.cols} 列 × ${lay.rows} 行 · 共 ${lay.placements.length} 个排版位。${images.length ? '' : '（示意图，尚未选择图片）'} ${hint}`;
+    }
+    function drawExportCanvas(pxPerMm, includeCut) {
+      const lay = computeLayout();
+      const c = document.createElement('canvas');
+      c.width = Math.round(210 * pxPerMm); c.height = Math.round(297 * pxPerMm);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+      lay.placements.forEach(p => {
+        const x = p.x * pxPerMm, y = p.y * pxPerMm, w = p.w * pxPerMm, h = p.h * pxPerMm;
+        const img = images[p.idx % images.length].img;
+        drawCover(ctx, img, x, y, w, h);
+        if (includeCut) {
+          ctx.save(); ctx.setLineDash([8, 6]); ctx.strokeStyle = 'rgba(100,116,139,.85)'; ctx.lineWidth = Math.max(1, pxPerMm * 0.18);
+          ctx.strokeRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2)); ctx.restore();
+        }
+      });
+      return { canvas: c, layout: lay };
+    }
+    $('#mt-a4-files', body).addEventListener('change', async ev => {
+      const files = Array.from(ev.target.files || []);
+      if (!files.length) return;
+      ev.target.value = '';
+      objectUrls.forEach(u => URL.revokeObjectURL(u)); objectUrls = []; images = [];
+      for (const f of files) {
+        try {
+          const loaded = await loadImageBlob(f);
+          objectUrls.push(loaded.url);
+          images.push({ img: loaded.img, name: f.name });
+        } catch (e) { toast(`无法读取 ${f.name}`); }
+      }
+      $('#mt-a4-count', body).textContent = images.length ? `已选择 ${images.length} 张` : '未选择图片';
+      if ($('#mt-a4-preset', body).value === 'idcard' && images.length > 2) toast('身份证排版仅使用前 2 张图片（正面 / 反面）');
+      renderPreview();
+    });
+    ['mt-a4-preset', 'mt-a4-idphoto', 'mt-a4-cut'].forEach(id => $('#' + id, body).addEventListener('change', () => { updatePresetUI(); renderPreview(); }));
+    ['mt-a4-gap', 'mt-a4-cw', 'mt-a4-ch'].forEach(id => $('#' + id, body).addEventListener('input', renderPreview));
+    $('#mt-a4-pdf', body).addEventListener('click', async () => {
+      if (!images.length) return toast('请先选择至少一张图片');
+      const btn = $('#mt-a4-pdf', body); const old = btn.textContent;
+      btn.disabled = true; btn.textContent = '加载 PDF 组件…';
+      try {
+        const JPEG = await ensureJsPDF();
+        btn.textContent = '生成 PDF 中…';
+        const pdf = new JPEG({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+        const lay = computeLayout();
+        const pxPerMm = 300 / 25.4;
+        const showCut = $('#mt-a4-cut', body).checked;
+        for (const p of lay.placements) {
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(p.w * pxPerMm));
+          c.height = Math.max(1, Math.round(p.h * pxPerMm));
+          drawCover(c.getContext('2d'), images[p.idx % images.length].img, 0, 0, c.width, c.height);
+          pdf.addImage(c.toDataURL('image/jpeg', 0.94), 'JPEG', p.x, p.y, p.w, p.h, undefined, 'FAST');
+        }
+        if (showCut) {
+          pdf.setDrawColor(120, 130, 145); pdf.setLineWidth(0.15); pdf.setLineDashPattern([1.5, 1.5], 0);
+          lay.placements.forEach(p => pdf.rect(p.x, p.y, p.w, p.h));
+        }
+        const blob = pdf.output('blob');
+        downloadBlob(blob, `a4-layout-${Date.now()}.pdf`);
+        toast('已导出 A4 打印 PDF');
+      } catch (err) { toast(err && err.message ? err.message : 'PDF 导出失败，请重试'); }
+      finally { btn.disabled = false; btn.textContent = old; }
+    });
+    $('#mt-a4-jpg', body).addEventListener('click', () => {
+      if (!images.length) return toast('请先选择至少一张图片');
+      try {
+        const { canvas } = drawExportCanvas(300 / 25.4, $('#mt-a4-cut', body).checked);
+        preview(canvas.toDataURL('image/jpeg', 0.93), {
+          title: 'A4 高清排版图（300DPI）', hint: '长按保存图片 / 也可点击下方下载',
+          fileName: `a4-layout-${Date.now()}.jpg`, alt: 'A4 高清排版图'
+        });
+      } catch (err) { toast('JPG 导出失败，请重试'); }
+    });
+    updatePresetUI();
+    renderPreview();
+    return () => { objectUrls.forEach(u => URL.revokeObjectURL(u)); };
+  }
+
+  // ================= Tool 9: 音视频压缩 / 转格式 / 提取音频 =================
+  function avFormatOptions(mode) {
+    if (mode === 'video') return '<option value="mp4">MP4</option>';
+    if (mode === 'audio') return '<option value="m4a">M4A</option><option value="flac">FLAC</option><option value="wav">WAV</option><option value="mp3">MP3</option>';
+    return '<option value="mp3">MP3</option><option value="wav">WAV</option>';
+  }
+  function avMime(fmt) {
+    return ({
+      mp3: 'audio/mpeg', wav: 'audio/wav', mp4: 'video/mp4',
+      m4a: 'audio/mp4', flac: 'audio/flac'
+    })[fmt] || 'application/octet-stream';
+  }
+  function avArgs(mode, fmt, quality, inName, outName) {
+    if (mode === 'video') {
+      const crf = { light: '23', medium: '28', high: '33' }[quality] || '28';
+      const args = ['-y', '-i', inName];
+      if (quality === 'high') args.push('-vf', 'scale=trunc(iw*0.66/2)*2:-2');
+      args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf, '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac', '-b:a', quality === 'high' ? '96k' : '128k', '-movflags', '+faststart', outName);
+      return args;
+    }
+    if (mode === 'extract' || fmt === 'mp3') {
+      return ['-y', '-i', inName, '-vn', '-acodec', 'libmp3lame', '-q:a', '4', outName];
+    }
+    if (fmt === 'wav') return ['-y', '-i', inName, '-vn', '-acodec', 'pcm_s16le', outName];
+    if (fmt === 'flac') return ['-y', '-i', inName, '-vn', '-c:a', 'flac', outName];
+    if (fmt === 'm4a') return ['-y', '-i', inName, '-vn', '-c:a', 'aac', '-b:a', '192k', outName];
+    return ['-y', '-i', inName, outName];
+  }
+  function openAv(body) {
+    body.innerHTML = `${localNote()}
+      <div class="it-panel mt-warn"><strong>本地处理引擎按需加载：</strong>首次使用需加载约 25MB 本地引擎，后续缓存离线可用；适合几十秒–几分钟短视频，超长视频建议电脑端处理。</div>
+      <div class="it-file-row">
+        <label class="it-file-btn"><input type="file" id="mt-av-file" accept="video/*,audio/*" />选择音频 / 视频文件</label>
+        <span class="it-muted" id="mt-av-file-name">未选择文件</span>
+      </div>
+      <div class="it-panel">
+        <div class="it-control-grid">
+          <label class="it-field"><span class="pt-label">处理模式</span>
+            <select id="mt-av-mode">
+              <option value="extract">提取音频</option>
+              <option value="video">视频压缩 / 转格式（MP4）</option>
+              <option value="audio">音频转格式</option>
+            </select>
+          </label>
+          <label class="it-field"><span class="pt-label">输出格式</span><select id="mt-av-format">${avFormatOptions('extract')}</select></label>
+          <label class="it-field" id="mt-av-quality-wrap"><span class="pt-label">视频压缩档位</span>
+            <select id="mt-av-quality">
+              <option value="light">轻度压缩（高画质）</option>
+              <option value="medium" selected>中等压缩</option>
+              <option value="high">高压缩（小体积）</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="pt-row">
+        <button type="button" class="pt-secondary" id="mt-av-load">加载本地处理引擎</button>
+        <button type="button" class="pt-primary" id="mt-av-run">开始处理</button>
+        <button type="button" class="pt-secondary it-hidden" id="mt-av-cancel">取消处理</button>
+      </div>
+      <div class="mt-progress-wrap">
+        <progress id="mt-av-progress" max="100" value="0"></progress>
+        <span class="it-muted" id="mt-av-status">等待选择文件；点击「加载本地处理引擎」或「开始处理」时才加载 ffmpeg.wasm</span>
+      </div>
+      <div id="mt-av-result" class="it-panel it-hidden"></div>
+      <div class="it-muted">仅在本地浏览器处理，不上传服务器；输出自动重新编码，不含原文件 EXIF / 元数据。</div>`;
+
+    const fileInput = $('#mt-av-file', body);
+    const nameEl = $('#mt-av-file-name', body);
+    const modeSel = $('#mt-av-mode', body);
+    const fmtSel = $('#mt-av-format', body);
+    const qualityWrap = $('#mt-av-quality-wrap', body);
+    const loadBtn = $('#mt-av-load', body);
+    const runBtn = $('#mt-av-run', body);
+    const cancelBtn = $('#mt-av-cancel', body);
+    const progressEl = $('#mt-av-progress', body);
+    const statusEl = $('#mt-av-status', body);
+    const resultEl = $('#mt-av-result', body);
+    let file = null, busy = false, cancelled = false, outUrl = '';
+
+    function updateModeUI() {
+      const mode = modeSel.value;
+      fmtSel.innerHTML = avFormatOptions(mode);
+      qualityWrap.classList.toggle('it-hidden', mode !== 'video');
+    }
+    function setProgress(pct, text) {
+      progressEl.value = Math.max(0, Math.min(100, Math.round(pct)));
+      if (text != null) statusEl.textContent = text;
+    }
+    function cleanupOut() {
+      if (outUrl) { URL.revokeObjectURL(outUrl); outUrl = ''; }
+      resultEl.classList.add('it-hidden'); resultEl.innerHTML = '';
+    }
+    async function loadEngine() {
+      if (ffmpegState.loaded) { loadBtn.textContent = '本地引擎已就绪'; loadBtn.disabled = true; return ffmpegState.instance; }
+      loadBtn.disabled = true; loadBtn.textContent = '正在加载本地引擎…';
+      setProgress(0, '正在加载约 25MB 本地处理引擎（首次较慢，后续缓存）…');
+      try {
+        const ff = await getFFmpeg();
+        loadBtn.textContent = '本地引擎已就绪'; loadBtn.disabled = true;
+        setProgress(100, '本地处理引擎已就绪');
+        return ff;
+      } catch (err) {
+        loadBtn.disabled = false; loadBtn.textContent = '加载本地处理引擎';
+        setProgress(0, `引擎加载失败：${err && err.message ? err.message : '请检查网络后重试'}`);
+        toast('本地引擎加载失败');
+        throw err;
+      }
+    }
+    modeSel.addEventListener('change', () => { updateModeUI(); cleanupOut(); });
+    fileInput.addEventListener('change', ev => {
+      file = (ev.target.files && ev.target.files[0]) || null;
+      nameEl.textContent = file ? `${file.name} · ${fmtBytes(file.size)}` : '未选择文件';
+      cleanupOut(); cancelled = false;
+      setProgress(0, file ? '文件已选择，点击「开始处理」' : '等待选择文件');
+      ev.target.value = '';
+    });
+    loadBtn.addEventListener('click', () => { loadEngine().catch(() => {}); });
+    cancelBtn.addEventListener('click', () => {
+      if (!busy) return;
+      cancelled = true;
+      resetFFmpeg();
+      loadBtn.disabled = false; loadBtn.textContent = '加载本地处理引擎';
+      runBtn.disabled = false; cancelBtn.classList.add('it-hidden');
+      busy = false;
+      setProgress(0, '已取消处理，可点击「开始处理」重试');
+    });
+    async function runAv() {
+      if (!file) return toast('请先选择音频或视频文件');
+      if (busy) return;
+      busy = true; cancelled = false;
+      runBtn.disabled = true; cancelBtn.classList.remove('it-hidden');
+      cleanupOut();
+      let ff;
+      try {
+        ff = await loadEngine();
+      } catch (err) { busy = false; runBtn.disabled = false; cancelBtn.classList.add('it-hidden'); return; }
+      const mode = modeSel.value;
+      const fmt = fmtSel.value;
+      const quality = $('#mt-av-quality', body).value;
+      const extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
+      const inExt = (extMatch && extMatch[1].toLowerCase()) || (file.type.startsWith('video/') ? 'mp4' : 'mp3');
+      const inName = `input.${inExt}`;
+      const outName = `output.${fmt}`;
+      ffmpegState.onProgress = e => {
+        if (cancelled) return;
+        const pct = Math.max(0, Math.min(100, Math.round((e && Number(e.progress) || 0) * 100)));
+        setProgress(pct, `本地处理中… ${pct}%（真实转码进度）`);
+      };
+      ffmpegState.onLog = e => {
+        if (!cancelled && e && typeof e.message === 'string') {
+          // 仅保留简短日志到状态末尾，避免界面刷屏
+          if (e.message.length < 120) ffmpegState._lastLog = e.message;
+        }
+      };
+      try {
+        setProgress(0, '正在写入本地文件…');
+        await ff.writeFile(inName, new Uint8Array(await file.arrayBuffer()));
+        if (cancelled) throw new Error('cancelled');
+        setProgress(0, '开始转码…');
+        const code = await ff.exec(avArgs(mode, fmt, quality, inName, outName));
+        if (cancelled) return;
+        if (code !== 0) throw new Error(`转码失败（退出码 ${code}）`);
+        const data = await ff.readFile(outName);
+        const blob = new Blob([data], { type: avMime(fmt) });
+        await ff.deleteFile(inName).catch(() => {});
+        await ff.deleteFile(outName).catch(() => {});
+        if (outUrl) URL.revokeObjectURL(outUrl);
+        outUrl = URL.createObjectURL(blob);
+        const downloadName = `${safeName(file.name)}-${mode === 'extract' ? 'audio' : mode === 'video' ? 'compressed' : 'converted'}.${fmt}`;
+        setProgress(100, `处理完成 · ${fmtBytes(blob.size)}（原文件 ${fmtBytes(file.size)}）`);
+        resultEl.classList.remove('it-hidden');
+        const isVideo = fmt === 'mp4';
+        resultEl.innerHTML = `<div class="pt-label">处理完成 · ${fmtBytes(blob.size)} · 输出 ${esc(fmt.toUpperCase())}</div>
+          ${isVideo
+            ? `<video class="mt-media-preview" controls playsinline src="${outUrl}"></video>`
+            : `<audio class="mt-media-preview" controls src="${outUrl}"></audio>`}
+          <div class="pt-row"><button type="button" class="pt-primary" id="mt-av-download">下载 ${esc(downloadName)}</button><button type="button" class="pt-secondary" id="mt-av-retry">重新处理</button></div>`;
+        $('#mt-av-download', body).addEventListener('click', () => downloadBlob(blob, downloadName));
+        $('#mt-av-retry', body).addEventListener('click', () => runAv());
+      } catch (err) {
+        if (cancelled || (err && err.message === 'cancelled')) return;
+        setProgress(0, `处理失败：${err && err.message ? err.message : '请重试'}`);
+        toast('处理失败，可点击「开始处理」重试');
+      } finally {
+        busy = false;
+        runBtn.disabled = false;
+        cancelBtn.classList.add('it-hidden');
+      }
+    }
+    runBtn.addEventListener('click', runAv);
+    updateModeUI();
+    return () => {
+      if (busy) { cancelled = true; resetFFmpeg(); }
+      if (outUrl) URL.revokeObjectURL(outUrl);
+    };
+  }
+
+  // ================= Tool 10: Live 图 / GIF 动图 =================
+  function buildMotionPhotoJpeg(coverBytes, mp4Bytes) {
+    const xmp = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>` +
+      `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">` +
+      `<rdf:Description rdf:about="" xmlns:GCamera="http://ns.google.com/photos/1.0/camera/">` +
+      `<GCamera:MicroVideo>1</GCamera:MicroVideo><GCamera:MicroVideoVersion>1</GCamera:MicroVideoVersion>` +
+      `<GCamera:MicroVideoOffset>${mp4Bytes.length}</GCamera:MicroVideoOffset>` +
+      `<GCamera:MicroVideoPresentationTimestampUs>0</GCamera:MicroVideoPresentationTimestampUs>` +
+      `</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+    const xmpBytes = new TextEncoder().encode(xmp);
+    const header = new TextEncoder().encode('http://ns.adobe.com/xap/1.0/\u0000');
+    const payloadLen = header.length + xmpBytes.length;
+    const app1 = new Uint8Array(4 + payloadLen);
+    app1[0] = 0xFF; app1[1] = 0xE1;
+    app1[2] = ((payloadLen + 2) >> 8) & 0xFF;
+    app1[3] = (payloadLen + 2) & 0xFF;
+    app1.set(header, 4); app1.set(xmpBytes, 4 + header.length);
+    const cover = coverBytes instanceof Uint8Array ? coverBytes : new Uint8Array(coverBytes);
+    const mp4 = mp4Bytes instanceof Uint8Array ? mp4Bytes : new Uint8Array(mp4Bytes);
+    const out = new Uint8Array(cover.length + app1.length + mp4.length);
+    out.set(cover.subarray(0, 2), 0);
+    out.set(app1, 2);
+    out.set(cover.subarray(2), 2 + app1.length);
+    out.set(mp4, 2 + app1.length + cover.length - 2);
+    return out;
+  }
+  function drawGifSubtitle(ctx, w, h, text) {
+    const t = String(text || '').trim();
+    if (!t) return;
+    ctx.save();
+    const fontPx = Math.max(16, Math.round(w * 0.075));
+    const barH = Math.round(fontPx * 1.75);
+    ctx.fillStyle = 'rgba(15,23,42,.72)';
+    ctx.fillRect(0, h - barH, w, barH);
+    ctx.font = `700 ${fontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    let s = t;
+    while (ctx.measureText(s).width > w * 0.92 && s.length > 1) s = s.slice(0, -1);
+    ctx.fillText(s, w / 2, h - barH / 2 + 1);
+    ctx.restore();
+  }
+  function loadVideoFile(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.onloadedmetadata = () => resolve({ video: v, url });
+      v.onerror = () => { URL.revokeObjectURL(url); reject(new Error('视频读取失败')); };
+      v.src = url;
+    });
+  }
+  function seekVideo(video, t) {
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (done) return; done = true; video.removeEventListener('seeked', finish); resolve(); };
+      video.addEventListener('seeked', finish);
+      try { video.currentTime = Math.max(0, Math.min(Math.max(0, video.duration - 0.03), t)); } catch (e) { finish(); }
+      setTimeout(finish, 1500);
+    });
+  }
+  async function captureGifFrames(files, opts, onProgress) {
+    const frames = [];
+    const sub = opts.subtitle || '';
+    const fps = opts.fps || 8;
+    if (files.length && (files[0].type || '').startsWith('video/')) {
+      const { video, url } = await loadVideoFile(files[0]);
+      try {
+        const durTotal = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 3;
+        const start = Math.max(0, Math.min(Number(opts.start) || 0, Math.max(0, durTotal - 0.2)));
+        const take = Math.max(0.2, Math.min(Number(opts.duration) || 3, Math.max(0.2, durTotal - start)));
+        const frameCount = Math.min(80, Math.max(1, Math.floor(take * fps)));
+        const w = Math.max(2, Math.min(480, video.videoWidth || 320));
+        const h = Math.max(2, Math.round((video.videoHeight || 240) * w / Math.max(1, video.videoWidth || 320)));
+        for (let i = 0; i < frameCount; i++) {
+          await seekVideo(video, start + i / fps);
+          const c = document.createElement('canvas'); c.width = w; c.height = h;
+          const cx = c.getContext('2d');
+          cx.fillStyle = '#0f172a'; cx.fillRect(0, 0, w, h);
+          cx.drawImage(video, 0, 0, w, h);
+          drawGifSubtitle(cx, w, h, sub);
+          frames.push(c);
+          if (onProgress) onProgress((i + 1) / frameCount);
+          await tick();
+        }
+      } finally { URL.revokeObjectURL(url); }
+    } else {
+      const imgs = [];
+      for (const f of files) {
+        if (!(f.type || '').startsWith('image/')) continue;
+        try {
+          const loaded = await loadImageBlob(f);
+          imgs.push({ img: loaded.img, url: loaded.url });
+        } catch (e) { toast(`无法读取 ${f.name}`); }
+      }
+      if (!imgs.length) throw new Error('请选择视频或至少一张连拍图片');
+      try {
+        const w = Math.max(2, Math.min(480, imgs[0].img.naturalWidth || 320));
+        const h = Math.max(2, Math.round((imgs[0].img.naturalHeight || 240) * w / Math.max(1, imgs[0].img.naturalWidth || 320)));
+        const maxFrames = Math.min(120, imgs.length);
+        for (let i = 0; i < maxFrames; i++) {
+          const c = document.createElement('canvas'); c.width = w; c.height = h;
+          const cx = c.getContext('2d');
+          cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h);
+          const im = imgs[i].img;
+          const ir = im.naturalWidth / im.naturalHeight, tr = w / h;
+          let dw = w, dh = h;
+          if (ir > tr) dh = w / ir; else dw = h * ir;
+          cx.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          drawGifSubtitle(cx, w, h, sub);
+          frames.push(c);
+          if (onProgress) onProgress((i + 1) / maxFrames);
+          await tick();
+        }
+      } finally { imgs.forEach(x => URL.revokeObjectURL(x.url)); }
+    }
+    return frames;
+  }
+  async function encodeGifFrames(frames, fps, maxBytes, onProgress) {
+    const lib = await ensureGif();
+    let scale = 1, quality = 10;
+    let lastBlob = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const w = Math.max(1, Math.round(frames[0].width * scale));
+      const h = Math.max(1, Math.round(frames[0].height * scale));
+      const blob = await new Promise((resolve, reject) => {
+        try {
+          const gif = new lib.GIF({ workers: 2, quality, width: w, height: h, workerScript: lib.workerUrl, repeat: 0 });
+          frames.forEach(f => {
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            c.getContext('2d').drawImage(f, 0, 0, w, h);
+            gif.addFrame(c, { delay: Math.max(20, Math.round(1000 / fps)), copy: true });
+          });
+          gif.on('progress', p => { if (onProgress) onProgress(p); });
+          gif.on('finished', blobOut => resolve(blobOut));
+          gif.on('abort', () => reject(new Error('GIF 编码已中止')));
+          gif.render();
+        } catch (e) { reject(e); }
+      });
+      lastBlob = blob;
+      if (!maxBytes || blob.size <= maxBytes || attempt === 3) return blob;
+      scale *= 0.78; quality = Math.min(30, quality + 8);
+    }
+    return lastBlob;
+  }
+  function openLive(body) {
+    body.innerHTML = `${localNote()}
+      <div class="it-tabs" id="mt-live-modes">
+        <button type="button" class="it-tab is-on" data-live-mode="mp4jpg">视频 → 安卓动态照片（JPG）</button>
+        <button type="button" class="it-tab" data-live-mode="ioslive">视频 → iPhone 实况素材</button>
+        <button type="button" class="it-tab" data-live-mode="gif">视频 / 连拍 → GIF 表情包</button>
+      </div>
+      <div class="it-file-row">
+        <label class="it-file-btn"><input type="file" id="mt-live-file" accept="video/*" /><span id="mt-live-file-label">选择视频</span></label>
+        <span class="it-muted" id="mt-live-file-name">未选择文件</span>
+      </div>
+      <div class="it-panel mt-warn" id="mt-live-tip"></div>
+      <div class="it-panel it-hidden" id="mt-live-gif-panel">
+        <div class="it-control-grid">
+          <label class="it-field"><span class="pt-label">开始时间（秒）</span><input type="number" id="mt-live-start" min="0" step="0.1" value="0" inputmode="decimal" /></label>
+          <label class="it-field"><span class="pt-label">截取时长（秒）</span><input type="number" id="mt-live-dur" min="0.3" step="0.5" value="3" inputmode="decimal" /></label>
+          <label class="it-field"><span class="pt-label">帧率 FPS</span><select id="mt-live-fps"><option value="6">6 fps</option><option value="8" selected>8 fps</option><option value="10">10 fps</option><option value="12">12 fps</option></select></label>
+          <label class="it-field"><span class="pt-label">压缩体积上限</span><select id="mt-live-max"><option value="1048576">≤ 1MB</option><option value="5242880" selected>≤ 5MB</option></select></label>
+        </div>
+        <label class="it-field"><span class="pt-label">底部字幕（可选，一句话）</span><input type="text" id="mt-live-subtitle" maxlength="40" placeholder="例如：笑死我了" /></label>
+        <div class="it-muted">视频模式可用「开始时间 / 截取时长 / 帧率」；连拍图片模式会按顺序合成，忽略开始时间与时长。</div>
+      </div>
+      <div class="pt-row">
+        <button type="button" class="pt-primary" id="mt-live-run">开始生成</button>
+        <span class="it-muted" id="mt-live-status">等待选择文件</span>
+      </div>
+      <progress id="mt-live-progress" max="100" value="0"></progress>
+      <div id="mt-live-result" class="it-panel it-hidden"></div>
+      <div class="it-muted">全部在本地浏览器处理，不上传服务器；生成文件默认不含原文件隐私元数据。</div>`;
+
+    let mode = 'mp4jpg';
+    let files = [];
+    let busy = false, cancelled = false;
+    let outUrls = [];
+    const fileInput = $('#mt-live-file', body);
+    const fileNameEl = $('#mt-live-file-name', body);
+    const statusEl = $('#mt-live-status', body);
+    const progressEl = $('#mt-live-progress', body);
+    const resultEl = $('#mt-live-result', body);
+    const gifPanel = $('#mt-live-gif-panel', body);
+    const tipEl = $('#mt-live-tip', body);
+    const runBtn = $('#mt-live-run', body);
+
+    function setProgress(pct, text) {
+      progressEl.value = Math.max(0, Math.min(100, Math.round(pct)));
+      if (text != null) statusEl.textContent = text;
+    }
+    function cleanupResult() {
+      outUrls.forEach(u => URL.revokeObjectURL(u)); outUrls = [];
+      resultEl.classList.add('it-hidden'); resultEl.innerHTML = '';
+    }
+    function updateModeUI() {
+      gifPanel.classList.toggle('it-hidden', mode !== 'gif');
+      $('#mt-live-file-label', body).textContent = mode === 'gif' ? '选择视频 / 连拍图片' : '选择视频';
+      fileInput.accept = mode === 'gif' ? 'video/*,image/*' : 'video/*';
+      fileInput.multiple = mode === 'gif';
+      if (mode === 'mp4jpg') tipEl.innerHTML = '将截取封面帧并拼接短视频与 XMP MotionPhoto 元数据输出单个 <strong>.jpg</strong>；附提示：部分安卓品牌相册兼容性略有差异。';
+      else if (mode === 'ioslive') tipEl.innerHTML = '<strong>受 iOS 网页权限限制，Safari 下载后需配合「快捷指令」合并写入相册才能长按播放。</strong>将生成带<strong>同组 UUID</strong> 的配对封面 .jpg 与 .mov，可分别下载或打包 ZIP。';
+      else tipEl.innerHTML = '支持视频或连拍图片（可多选）；可截取时长、帧率与底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB），导出后长按保存或下载。';
+      cleanupResult();
+      setProgress(0, files.length ? `已选择 ${files.length} 个文件` : '等待选择文件');
+    }
+    $('#mt-live-modes', body).addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-live-mode]');
+      if (!btn) return;
+      mode = btn.dataset.liveMode;
+      $all('[data-live-mode]', body).forEach(b => b.classList.toggle('is-on', b === btn));
+      files = []; fileInput.value = ''; fileNameEl.textContent = '未选择文件';
+      updateModeUI();
+    });
+    fileInput.addEventListener('change', ev => {
+      files = Array.from(ev.target.files || []);
+      if (mode !== 'gif') files = files.slice(0, 1);
+      fileNameEl.textContent = files.length ? (files.length === 1 ? `${files[0].name} · ${fmtBytes(files[0].size)}` : `已选择 ${files.length} 张连拍图片`) : '未选择文件';
+      ev.target.value = '';
+      cleanupResult();
+      setProgress(0, files.length ? '文件已选择，点击「开始生成」' : '等待选择文件');
+    });
+
+    async function generateLive() {
+      if (!files.length) return toast(mode === 'gif' ? '请选择视频或连拍图片' : '请先选择一个视频文件');
+      if (busy) return;
+      const isVideo = (files[0].type || '').startsWith('video/');
+      if ((mode === 'mp4jpg' || mode === 'ioslive') && !isVideo) return toast('该模式需要选择视频文件');
+      busy = true; cancelled = false; runBtn.disabled = true; cleanupResult();
+      try {
+        if (mode === 'gif') {
+          setProgress(0, '正在截取视频 / 连拍帧（本地 Canvas）…');
+          const fps = Number($('#mt-live-fps', body).value) || 8;
+          const frames = await captureGifFrames(files, {
+            start: Number($('#mt-live-start', body).value) || 0,
+            duration: Number($('#mt-live-dur', body).value) || 3,
+            fps,
+            subtitle: $('#mt-live-subtitle', body).value || ''
+          }, p => setProgress(p * 45, `正在截取帧… ${Math.round(p * 100)}%`));
+          setProgress(45, '正在按需加载 GIF 编码组件（仅首次）…');
+          await tick();
+          const maxBytes = Number($('#mt-live-max', body).value) || 5242880;
+          const blob = await encodeGifFrames(frames, fps, maxBytes, p => setProgress(45 + p * 50, `GIF 编码中… ${Math.round(p * 100)}%`));
+          if (cancelled) return;
+          const url = URL.createObjectURL(blob); outUrls.push(url);
+          const ok = blob.size <= maxBytes;
+          setProgress(100, `GIF 已生成 · ${fmtBytes(blob.size)}${ok ? '' : '（已达最小压缩仍略超上限）'}`);
+          preview(url, {
+            title: 'GIF 表情包', hint: '长按保存 GIF / 也可点击下方下载',
+            fileName: `sticker-${Date.now()}.gif`, alt: 'GIF 表情包'
+          });
+          return;
+        }
+        // Android Motion Photo / iPhone Live Photo 素材：按需加载 ffmpeg.wasm
+        setProgress(0, '正在按需加载本地处理引擎（首次约 25MB）…');
+        await tick();
+        const ff = await getFFmpeg();
+        if (cancelled) return;
+        ffmpegState.onProgress = e => {
+          if (cancelled) return;
+          const pct = Math.max(0, Math.min(100, Math.round((e && Number(e.progress) || 0) * 100)));
+          setProgress(8 + pct * 0.9, `本地转码中… ${pct}%`);
+        };
+        ffmpegState.onLog = e => { if (e && typeof e.message === 'string') ffmpegState._lastLog = e.message; };
+        const extMatch = files[0].name.match(/\.([a-zA-Z0-9]+)$/);
+        const inExt = (extMatch && extMatch[1].toLowerCase()) || 'mp4';
+        const inName = `input.${inExt}`;
+        await ff.writeFile(inName, new Uint8Array(await files[0].arrayBuffer()));
+        if (cancelled) return;
+        setProgress(8, '正在截取封面帧…');
+        let code = await ff.exec(['-y', '-i', inName, '-frames:v', '1', '-q:v', '2', 'cover.jpg']);
+        if (cancelled) return;
+        if (code !== 0) throw new Error('封面帧截取失败');
+        if (mode === 'mp4jpg') {
+          setProgress(15, '正在压缩并拼接安卓 MotionPhoto 数据…');
+          code = await ff.exec(['-y', '-i', inName, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'motion.mp4']);
+          if (cancelled) return;
+          if (code !== 0) throw new Error('视频转码失败');
+          const coverBytes = await ff.readFile('cover.jpg');
+          const mp4Bytes = await ff.readFile('motion.mp4');
+          const combined = buildMotionPhotoJpeg(coverBytes, mp4Bytes);
+          const blob = new Blob([combined], { type: 'image/jpeg' });
+          const url = URL.createObjectURL(blob); outUrls.push(url);
+          await ff.deleteFile(inName).catch(() => {});
+          await ff.deleteFile('cover.jpg').catch(() => {});
+          await ff.deleteFile('motion.mp4').catch(() => {});
+          setProgress(100, `安卓动态照片已生成 · ${fmtBytes(blob.size)}`);
+          preview(url, {
+            title: '安卓动态照片（单文件 JPG）',
+            hint: '长按保存或点击下方下载单个 .jpg；部分安卓品牌相册兼容性略有差异',
+            fileName: `motion-photo-${Date.now()}.jpg`,
+            alt: '安卓动态照片封面'
+          });
+        } else {
+          setProgress(15, '正在生成 iPhone 实况配对素材…');
+          code = await ff.exec(['-y', '-i', inName, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'live.mov']);
+          if (cancelled) return;
+          if (code !== 0) throw new Error('MOV 转码失败');
+          const coverBytes = await ff.readFile('cover.jpg');
+          const movBytes = await ff.readFile('live.mov');
+          await ff.deleteFile(inName).catch(() => {});
+          await ff.deleteFile('cover.jpg').catch(() => {});
+          await ff.deleteFile('live.mov').catch(() => {});
+          const uuid = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? window.crypto.randomUUID()
+            : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
+          const base = `LIVE_${uuid}`;
+          const coverBlob = new Blob([coverBytes], { type: 'image/jpeg' });
+          const movBlob = new Blob([movBytes], { type: 'video/quicktime' });
+          const coverUrl = URL.createObjectURL(coverBlob); const movUrl = URL.createObjectURL(movBlob);
+          outUrls.push(coverUrl, movUrl);
+          setProgress(100, `iPhone 实况素材已生成 · 同组 UUID：${uuid.slice(0, 8)}…`);
+          resultEl.classList.remove('it-hidden');
+          resultEl.innerHTML = `<div class="pt-label">同组 UUID：${esc(uuid)}</div>
+            <div class="mt-live-pair">
+              <img src="${coverUrl}" alt="实况封面" />
+              <video controls playsinline src="${movUrl}"></video>
+            </div>
+            <div class="mt-warn it-muted">受 iOS 网页权限限制，Safari 下载后需配合「快捷指令」合并写入相册才能长按播放。</div>
+            <div class="pt-row">
+              <button type="button" class="pt-primary" id="mt-live-dl-cover">下载封面 JPG</button>
+              <button type="button" class="pt-primary" id="mt-live-dl-mov">下载 MOV</button>
+              <button type="button" class="pt-secondary" id="mt-live-dl-zip">打包下载 ZIP</button>
+              <button type="button" class="pt-secondary" id="mt-live-preview-cover">预览封面</button>
+            </div>`;
+          $('#mt-live-dl-cover', body).addEventListener('click', () => downloadBlob(coverBlob, `${base}.jpg`));
+          $('#mt-live-dl-mov', body).addEventListener('click', () => downloadBlob(movBlob, `${base}.mov`));
+          $('#mt-live-dl-zip', body).addEventListener('click', async () => {
+            const zbtn = $('#mt-live-dl-zip', body); const old = zbtn.textContent;
+            zbtn.disabled = true; zbtn.textContent = '打包中…';
+            try {
+              const JSZip = await loadJSZip();
+              const zip = new JSZip();
+              zip.file(`${base}.jpg`, coverBlob);
+              zip.file(`${base}.mov`, movBlob);
+              const blob = await zip.generateAsync({ type: 'blob' });
+              downloadBlob(blob, `live-${uuid}.zip`);
+              toast('已生成实况素材 ZIP');
+            } catch (err) { toast(err && err.message ? err.message : '打包失败'); }
+            finally { zbtn.disabled = false; zbtn.textContent = old; }
+          });
+          $('#mt-live-preview-cover', body).addEventListener('click', () => preview(coverUrl, {
+            title: 'iPhone 实况封面', hint: '长按保存封面 / 请使用上方按钮下载配对 MOV',
+            fileName: `${base}.jpg`, alt: '实况封面'
+          }));
+        }
+      } catch (err) {
+        if (cancelled || (err && err.message === 'cancelled')) return;
+        setProgress(0, `生成失败：${err && err.message ? err.message : '请重试'}`);
+        toast('生成失败，可点击「开始生成」重试');
+        if (err && /ffmpeg|组件|Worker|加载/.test(err.message || '')) resetFFmpeg();
+      } finally {
+        busy = false; runBtn.disabled = false;
+      }
+    }
+    $('#mt-live-run', body).addEventListener('click', generateLive);
+    updateModeUI();
+    return () => {
+      if (busy) { cancelled = true; resetFFmpeg(); }
+      outUrls.forEach(u => URL.revokeObjectURL(u));
+    };
+  }
+
+  // ================= 调度 =================
+  const TOOLS = {
+    compress: { title: '图片压缩 & 转格式', open: openCompress },
+    censor: { title: '万能打码', open: openCensor },
+    a4: { title: 'A4 排版（PDF）', open: openA4 },
+    av: { title: '音视频压缩 / 转格式 / 提取音频', open: openAv },
+    live: { title: 'Live 图 / GIF 动图', open: openLive }
+  };
+  function openMediaTool(key) {
+    const def = TOOLS[key];
+    if (!def) return toast('工具加载中，请稍候重试');
+    ensureModal();
+    if (currentCleanup) { try { currentCleanup(); } catch (e) { /* ignore */ } currentCleanup = null; }
+    titleEl = titleEl || $('#mt-modal-title', modalEl);
+    bodyEl = bodyEl || $('#mt-modal-body', modalEl);
+    titleEl.textContent = def.title;
+    bodyEl.innerHTML = '';
+    bodyEl.scrollTop = 0;
+    modalEl.classList.remove('hidden');
+    document.body.classList.add('it-modal-open');
+    try { currentCleanup = def.open(bodyEl) || null; }
+    catch (err) { toast(`工具初始化失败：${err && err.message ? err.message : '请重试'}`); }
+  }
+  window.openMediaTool = openMediaTool;
+  window.MediaTools = { open: openMediaTool, close: closeModal };
+})();
