@@ -4154,7 +4154,7 @@ function candidateConfident(scored){
      so the auto-fill bar drops (votes across sampled frames in
      the stretch still have to agree before anything is filled). */
   if(!second) return best.score>=0.48 && best.hair>=0.42 &&
-    best.dist<=1.2;
+    best.sim>=0.52 && best.dist<=1.2;
   return best.score>=0.70 && margin>=0.16 && best.hair>=0.48 &&
     best.sim>=0.52 && best.dist<=1.1;
 }
@@ -10164,9 +10164,9 @@ function associate(cands, st, dt){
   /* 身份强对上的人走远了也认（跟丢后他在画面另一头出现，
      旧版距离封顶把他拒之门外、框停在伴舞那边等）。
      后面还有连续几格投票把关，不是看见就跳。 */
-  if(best.identityStrong)
+  if(best.identityStrong && !rivalLooksMore && best.headSim>=0.55)
     maxDist=Math.max(maxDist,lost?2.2:1.6);
-  if(soloSole) // lone man may legitimately be far from prediction
+  if(soloSole && (bestFaceMatch || best.poseVerdict==="match")) // lone man with face/pose proof may legitimately be far from prediction
     maxDist=Math.max(maxDist,Math.min(2.4+st.lostDur*0.3,3.2));
   // Calibrated 2026-12-17: stage lighting makes colour histograms
   // noisy, so the appearance/cost gates were rejecting the real him
@@ -10353,7 +10353,7 @@ function associate(cands, st, dt){
        要间隔；两个都强对上时照常要间隔。 */
     if(best.identityStrong && !second.identityStrong)
       need=(second.simAnchor>=0.50 && second.headSim>=0.44)
-        ? Math.min(need,0.03) : -1;
+        ? Math.min(need,0.03) : Math.max(need,0.05);
     if(bestFaceMatch && second.faceVerdict!=="match" &&
        !(second.simAnchor>=0.50 && second.headSim>=0.44))
       need=-1;
@@ -10398,6 +10398,7 @@ function newTrackState(box, hist, opts){
              ? opts.faceProfile : faceProfileForKeeper(learnIdx)),
            soloScene:!!opts.soloScene,
            soloFrames:opts.soloScene?8:0, multiFrames:0,
+           soloStreak:opts.soloScene?8:0,
            soleCandidate:false,
            poseFeat:learnedPose, poseAnchor:learnedPose,
            switchPending:null, resumeGrace:0,
@@ -10444,9 +10445,14 @@ function trackStep(st, cands, dt){
       distinct.push(c);
   });
   st.soleCandidate=distinct.length===1;
-  if(distinct.length<=1) st.soloFrames=(st.soloFrames||0)+1;
-  else st.multiFrames=(st.multiFrames||0)+1;
-  st.soloScene=st.soloFrames>=6 &&
+  if(distinct.length<=1) {
+    st.soloFrames=(st.soloFrames||0)+1;
+    st.soloStreak=(st.soloStreak||0)+1;
+  } else {
+    st.multiFrames=(st.multiFrames||0)+1;
+    st.soloStreak=0;
+  }
+  st.soloScene=st.soloStreak>=6 && st.soloFrames>=Math.max(8,st.multiFrames*2) &&
     st.multiFrames<=Math.max(2,st.soloFrames*0.25);
   var wasLost=st.lostDur>0;
   var hit=associate(cands, st, dt);
@@ -10600,7 +10606,8 @@ function trackStep(st, cands, dt){
      blown-out stretches so the template follows his current look
      instead of fighting it — nobody else's colours can sneak in. */
   var soloLearn=!!hit.soloSole && !hit.occluded &&
-    (typeof b.score!=="number" || b.score>=0.12);
+    (typeof b.score!=="number" || b.score>=0.12) &&
+    hit.cost<0.40 && hit.sim>0.35 && hit.dist<=0.6;
   if(learn || soloLearn){
     /* 补回头的框比旧锚高：旧锚是被切矮的，身高锚要较快长回
        全身，免得后面每格都拿半截身高当标准。 */
