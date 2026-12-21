@@ -211,7 +211,7 @@
 
   function toolModeToggleVenues(forceOpen) {
     if (!isToolMode()) return;
-    if (typeof switchMainTab === 'function') switchMainTab('home');
+    if (typeof switchMainTab === 'function') switchMainTab('tools');
     const panel = document.getElementById('tool-venue-panel');
     if (!panel) return;
     const willOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
@@ -265,6 +265,14 @@
         }
       }
       renderToolVenueList('');
+      if (typeof window.renderRecentTools === 'function') {
+        try { window.renderRecentTools(); } catch (e) { /* ignore */ }
+      }
+    } else {
+      const toolsView = document.getElementById('view-tools-page');
+      if (toolsView && !toolsView.classList.contains('hidden') && typeof switchMainTab === 'function' && !options.silent) {
+        switchMainTab('home');
+      }
     }
     if (typeof window.renderHomeDashboard === 'function' && !options.silent) {
       try { window.renderHomeDashboard(); } catch (e) { /* ignore */ }

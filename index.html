@@ -6,9 +6,9 @@
   <meta name="color-scheme" content="light" />
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261221_1134"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261221_1134" />
-  <link rel="stylesheet" href="./css/mini-phone.css?v=20261221_1134" />
+  <script src="./js/vendor/tailwind.js?v=20261221_1346"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261221_1346" />
+  <link rel="stylesheet" href="./css/mini-phone.css?v=20261221_1346" />
   <link rel="manifest" href="./manifest.json" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
@@ -36,9 +36,9 @@
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261221_1134" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261221_1346" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261221_1134" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261221_1346" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -111,6 +111,63 @@
     <section id="view-home-page" class="space-y-5">
       <div id="home-anniversary-box"></div>
 
+      <section id="tool-mode-recent" class="tool-recent-panel" aria-label="最近使用与常用快捷">
+        <div class="tool-recent-head">
+          <div>
+            <h2>最近使用 / 常用快捷</h2>
+            <p>自动记录你最近打开的工具，最多显示 6 个。</p>
+          </div>
+        </div>
+        <div id="tool-recent-grid" class="tool-recent-grid"></div>
+        <button type="button" class="tool-recent-all-btn" id="tool-recent-all-btn" onclick="switchMainTab('tools')">查看全部工具 →</button>
+      </section>
+
+      <div id="home-quick-tools-mobile" class="home-quick-tools-mobile" aria-label="快捷工具">
+        <button type="button" class="almanac-entry-pill assistant-home-entry" onclick="openAssistantPanel()">🤖 站内小助手</button>
+      </div>
+      <div class="space-y-2.5" id="home-timeline-block">
+        <div class="micro-timeline-header flex items-center justify-between gap-2 flex-wrap">
+          <div class="micro-timeline-head-row">
+            <div class="micro-timeline-head-main">
+              <h2 class="text-sm font-bold text-slate-900">🗓️ 近期演出微时间轴</h2>
+              <span class="micro-timeline-head-sub text-[11px] text-slate-400">按距今时间由近到远排列</span>
+            </div>
+            <button type="button" onclick="openPastArchiveTab()" class="almanac-entry-pill micro-timeline-all-btn">全部演出 ↗</button>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="almanac-entry-pill" onclick="openAlmanacModal('almanac')">🔮 今日黄历与签运</button>
+            <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()" title="卡册 / 账本 / 票夹 / 清单">🎒 卡册·票夹</button>
+            <select class="admin-toolbar-pill admin-batch-only select-clean admin-batch-category-select hidden" aria-label="目标分类" title="批量移动到的分类">
+              <option value="tour">🎤 演唱会</option>
+              <option value="festival">🎪 音乐节</option>
+              <option value="anniversary">🎂 周年派对</option>
+              <option value="fanmeeting">🤝 见面会</option>
+              <option value="other">✨ 晚会/歌会/其他</option>
+            </select>
+            <button type="button" class="admin-toolbar-pill admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
+            <button type="button" class="admin-toolbar-pill admin-batch-select-all admin-batch-only tour-action-btn tour-action-btn--mini hidden" aria-pressed="false" onclick="toggleSelectAllAdminBatch()">全选当前列表</button>
+            <button type="button" class="admin-toolbar-pill admin-batch-only admin-batch-move-group admin-batch-move-btn tour-action-btn tour-action-btn--mini font-semibold hidden" onclick="batchMoveAdminShowCategory()">🏷️ 批量移分类</button>
+          </div>
+        </div>
+        <div id="home-upcoming-timeline" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        <div id="home-upcoming-swipe-hint" class="home-swipe-hint hidden"></div>
+      </div>
+
+      <section id="home-contributor-credits" class="contributor-credits-card" aria-labelledby="home-contributor-title">
+        <div class="contributor-credits-head">
+          <div>
+            <h2 id="home-contributor-title">💖 特别鸣谢</h2>
+            <p>感谢以下小伙伴投喂巡演、应援词、物料、商务归档与宝贵建议</p>
+          </div>
+          <span id="home-contributor-count" class="contributor-credits-count">整理中</span>
+        </div>
+        <div id="home-contributor-badges" class="contributor-credits-badges" aria-live="polite">
+          <span class="contributor-credits-empty">正在整理鸣谢名单…</span>
+        </div>
+      </section>
+    </section>
+
+    <section id="view-tools-page" class="hidden space-y-5">
       <section id="tool-mode-home" class="tool-mode-home hidden" aria-label="通用观演工具箱">
         <div class="tool-home-head">
           <div>
@@ -195,49 +252,6 @@
             </div>
           </div>
         </section>
-      </section>
-      <div id="home-quick-tools-mobile" class="home-quick-tools-mobile" aria-label="快捷工具">
-        <button type="button" class="almanac-entry-pill assistant-home-entry" onclick="openAssistantPanel()">🤖 站内小助手</button>
-      </div>
-      <div class="space-y-2.5" id="home-timeline-block">
-        <div class="micro-timeline-header flex items-center justify-between gap-2 flex-wrap">
-          <div class="micro-timeline-head-row">
-            <div class="micro-timeline-head-main">
-              <h2 class="text-sm font-bold text-slate-900">🗓️ 近期演出微时间轴</h2>
-              <span class="micro-timeline-head-sub text-[11px] text-slate-400">按距今时间由近到远排列</span>
-            </div>
-            <button type="button" onclick="openPastArchiveTab()" class="almanac-entry-pill micro-timeline-all-btn">全部演出 ↗</button>
-          </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" class="almanac-entry-pill" onclick="openAlmanacModal('almanac')">🔮 今日黄历与签运</button>
-            <button type="button" class="almanac-entry-pill" onclick="openCollectionModal()" title="卡册 / 账本 / 票夹 / 清单">🎒 卡册·票夹</button>
-            <select class="admin-toolbar-pill admin-batch-only select-clean admin-batch-category-select hidden" aria-label="目标分类" title="批量移动到的分类">
-              <option value="tour">🎤 演唱会</option>
-              <option value="festival">🎪 音乐节</option>
-              <option value="anniversary">🎂 周年派对</option>
-              <option value="fanmeeting">🤝 见面会</option>
-              <option value="other">✨ 晚会/歌会/其他</option>
-            </select>
-            <button type="button" class="admin-toolbar-pill admin-batch-toggle tour-action-btn tour-action-btn--mini hidden" onclick="toggleAdminBatchMode()">☑️ 批量管理演出</button>
-            <button type="button" class="admin-toolbar-pill admin-batch-select-all admin-batch-only tour-action-btn tour-action-btn--mini hidden" aria-pressed="false" onclick="toggleSelectAllAdminBatch()">全选当前列表</button>
-            <button type="button" class="admin-toolbar-pill admin-batch-only admin-batch-move-group admin-batch-move-btn tour-action-btn tour-action-btn--mini font-semibold hidden" onclick="batchMoveAdminShowCategory()">🏷️ 批量移分类</button>
-          </div>
-        </div>
-        <div id="home-upcoming-timeline" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-        <div id="home-upcoming-swipe-hint" class="home-swipe-hint hidden"></div>
-      </div>
-
-      <section id="home-contributor-credits" class="contributor-credits-card" aria-labelledby="home-contributor-title">
-        <div class="contributor-credits-head">
-          <div>
-            <h2 id="home-contributor-title">💖 特别鸣谢</h2>
-            <p>感谢以下小伙伴投喂巡演、应援词、物料、商务归档与宝贵建议</p>
-          </div>
-          <span id="home-contributor-count" class="contributor-credits-count">整理中</span>
-        </div>
-        <div id="home-contributor-badges" class="contributor-credits-badges" aria-live="polite">
-          <span class="contributor-credits-empty">正在整理鸣谢名单…</span>
-        </div>
       </section>
     </section>
 
@@ -1555,65 +1569,65 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script defer src="./js/config.js?v=20261221_1134"></script>
-  <script defer src="./js/net-guard.js?v=20261221_1134"></script>
-  <script defer src="./js/kill-switch.js?v=20261221_1134"></script>
-  <script defer src="./js/ocr-loader.js?v=20261221_1134"></script>
-  <script defer src="./js/poster-local.js?v=20261221_1134"></script>
-  <script defer src="./js/store.js?v=20261221_1134"></script>
-  <script defer src="./js/icons.js?v=20261221_1134"></script>
-  <script defer src="./js/weather.js?v=20261221_1134"></script>
-  <script defer src="./js/home-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/shows-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/rolling-digits.js?v=20261221_1134"></script>
-  <script defer src="./js/segmented-thumb.js?v=20261221_1134"></script>
-  <script defer src="./js/perf-images.js?v=20261221_1134"></script>
-  <script defer src="./js/flip.js?v=20261221_1134"></script>
-  <script defer src="./js/reveal.js?v=20261221_1134"></script>
-  <script defer src="./js/ripple.js?v=20261221_1134"></script>
-  <script defer src="./js/press-feedback.js?v=20261221_1134"></script>
-  <script defer src="./js/number-ticker.js?v=20261221_1134"></script>
-  <script defer src="./js/scroll-progress.js?v=20261221_1134"></script>
-  <script defer src="./js/magnet.js?v=20261221_1134"></script>
-  <script defer src="./js/daily-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/almanac-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/oracle-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/woodfish-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/collection-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/ticket-seat-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/parser.js?v=20261221_1134"></script>
-  <script defer src="./js/china-map-data.js?v=20261221_1134"></script>
-  <script defer src="./js/footprint-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/photo-album.js?v=20261221_1134"></script>
-  <script defer src="./js/setlist-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/ticket-wallet.js?v=20261221_1134"></script>
-  <script defer src="./js/ticket-wallet-sync.js?v=20261221_1134"></script>
-  <script defer src="./js/admin-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/auth-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/footprint-sync.js?v=20261221_1134"></script>
-  <script defer src="./js/travel-helper.js?v=20261221_1134"></script>
-  <script defer src="./js/chant-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/led-banner.js?v=20261221_1134"></script>
-  <script defer src="./js/brand-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/fandom-sync.js?v=20261221_1134"></script>
-  <script defer src="./js/feedback-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/quick-nav.js?v=20261221_1134"></script>
-  <script defer src="./js/site-notice.js?v=20261221_1134"></script>
-  <script defer src="./js/admin-pending.js?v=20261221_1134"></script>
-  <script defer src="./js/postcard-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/official-accounts.js?v=20261221_1134"></script>
-  <script defer src="./js/mini-phone.js?v=20261221_1134"></script>
-  <script defer src="./js/media-archive.js?v=20261221_1134"></script>
-  <script defer src="./js/music-archive.js?v=20261221_1134"></script>
-  <script defer src="./js/assistant-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/install-hint.js?v=20261221_1134"></script>
-  <script defer src="./js/onboarding-ui.js?v=20261221_1134"></script>
-  <script defer src="./js/tool-mode.js?v=20261221_1134"></script>
-  <script defer src="./js/pure-tools.js?v=20261221_1134"></script>
-  <script defer src="./js/image-tools.js?v=20261221_1134"></script>
-  <script defer src="./js/media-tools.js?v=20261221_1134"></script>
-  <script defer src="./js/site-domain.js?v=20261221_1134"></script>
-  <script defer src="./js/pull-refresh.js?v=20261221_1134"></script>
+  <script defer src="./js/config.js?v=20261221_1346"></script>
+  <script defer src="./js/net-guard.js?v=20261221_1346"></script>
+  <script defer src="./js/kill-switch.js?v=20261221_1346"></script>
+  <script defer src="./js/ocr-loader.js?v=20261221_1346"></script>
+  <script defer src="./js/poster-local.js?v=20261221_1346"></script>
+  <script defer src="./js/store.js?v=20261221_1346"></script>
+  <script defer src="./js/icons.js?v=20261221_1346"></script>
+  <script defer src="./js/weather.js?v=20261221_1346"></script>
+  <script defer src="./js/home-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/shows-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/rolling-digits.js?v=20261221_1346"></script>
+  <script defer src="./js/segmented-thumb.js?v=20261221_1346"></script>
+  <script defer src="./js/perf-images.js?v=20261221_1346"></script>
+  <script defer src="./js/flip.js?v=20261221_1346"></script>
+  <script defer src="./js/reveal.js?v=20261221_1346"></script>
+  <script defer src="./js/ripple.js?v=20261221_1346"></script>
+  <script defer src="./js/press-feedback.js?v=20261221_1346"></script>
+  <script defer src="./js/number-ticker.js?v=20261221_1346"></script>
+  <script defer src="./js/scroll-progress.js?v=20261221_1346"></script>
+  <script defer src="./js/magnet.js?v=20261221_1346"></script>
+  <script defer src="./js/daily-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/almanac-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/oracle-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/woodfish-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/collection-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/ticket-seat-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/parser.js?v=20261221_1346"></script>
+  <script defer src="./js/china-map-data.js?v=20261221_1346"></script>
+  <script defer src="./js/footprint-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/photo-album.js?v=20261221_1346"></script>
+  <script defer src="./js/setlist-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/ticket-wallet.js?v=20261221_1346"></script>
+  <script defer src="./js/ticket-wallet-sync.js?v=20261221_1346"></script>
+  <script defer src="./js/admin-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/auth-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/footprint-sync.js?v=20261221_1346"></script>
+  <script defer src="./js/travel-helper.js?v=20261221_1346"></script>
+  <script defer src="./js/chant-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/led-banner.js?v=20261221_1346"></script>
+  <script defer src="./js/brand-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/fandom-sync.js?v=20261221_1346"></script>
+  <script defer src="./js/feedback-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/quick-nav.js?v=20261221_1346"></script>
+  <script defer src="./js/site-notice.js?v=20261221_1346"></script>
+  <script defer src="./js/admin-pending.js?v=20261221_1346"></script>
+  <script defer src="./js/postcard-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/official-accounts.js?v=20261221_1346"></script>
+  <script defer src="./js/mini-phone.js?v=20261221_1346"></script>
+  <script defer src="./js/media-archive.js?v=20261221_1346"></script>
+  <script defer src="./js/music-archive.js?v=20261221_1346"></script>
+  <script defer src="./js/assistant-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/install-hint.js?v=20261221_1346"></script>
+  <script defer src="./js/onboarding-ui.js?v=20261221_1346"></script>
+  <script defer src="./js/tool-mode.js?v=20261221_1346"></script>
+  <script defer src="./js/pure-tools.js?v=20261221_1346"></script>
+  <script defer src="./js/image-tools.js?v=20261221_1346"></script>
+  <script defer src="./js/media-tools.js?v=20261221_1346"></script>
+  <script defer src="./js/site-domain.js?v=20261221_1346"></script>
+  <script defer src="./js/pull-refresh.js?v=20261221_1346"></script>
   <script>
     // 业务脚本已改为 defer，启动逻辑必须等它们执行完（DOMContentLoaded 之前）再跑
     document.addEventListener('DOMContentLoaded', function () {
@@ -1699,6 +1713,6 @@
       <div id="anniversary-manager-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
     </div>
   </div>
-  <script defer src="./onerland-snow.js?v=20261221_1134"></script>
+  <script defer src="./onerland-snow.js?v=20261221_1346"></script>
 </body>
 </html>

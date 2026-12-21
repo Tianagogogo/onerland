@@ -1,5 +1,11 @@
 function renderHomeDashboard() {
   renderAnniversaryCard();
+  if (typeof isToolMode === 'function' && isToolMode()) {
+    if (typeof window.renderRecentTools === 'function') {
+      try { window.renderRecentTools(); } catch (e) { /* ignore */ }
+    }
+    return;
+  }
   renderUpcomingMiniTimeline();
   renderContributorCredits();
   // 特别鸣谢在首屏下方，晚一点再拉云端数据，别和演出列表抢带宽

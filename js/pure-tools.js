@@ -976,16 +976,124 @@
     ta.remove();
   }
 
+  // ---------- 最近使用 / 常用快捷（纯本地 localStorage） ----------
+  const RECENT_KEY = 'onerland_recent_tools_v1';
+  const RECENT_MAX = 6;
+  const RECENT_DEFAULT_TITLES = ['补光灯', '抢票时钟 / 练手速', '多人 AA 结算器', '竖屏拼图 / 台词'];
+  const recentRegistry = new Map();
+
+  function buildRecentRegistry() {
+    const grid = document.getElementById('pt-wave1-grid');
+    if (!grid) return;
+    recentRegistry.clear();
+    $all('.pt-card', grid).forEach(card => {
+      const titleEl = $('.pt-card-title', card);
+      const descEl = $('.pt-card-desc', card);
+      const iconEl = $('.pt-card-icon', card);
+      const title = (titleEl ? titleEl.textContent : '').trim();
+      if (!title) return;
+      const id = card.dataset.tool || title;
+      card.dataset.toolId = id;
+      recentRegistry.set(id, {
+        id,
+        title,
+        desc: (descEl ? descEl.textContent : '').trim(),
+        iconHtml: iconEl ? iconEl.innerHTML : '',
+        isLink: card.tagName === 'A',
+        href: card.getAttribute('href') || '',
+        toolKey: card.dataset.tool || ''
+      });
+    });
+  }
+
+  function defaultRecentIds() {
+    const ids = [];
+    RECENT_DEFAULT_TITLES.forEach(title => {
+      for (const entry of recentRegistry.values()) {
+        if (entry.title === title) { ids.push(entry.id); break; }
+      }
+    });
+    return ids;
+  }
+
+  function readStoredRecent() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      const seen = new Set();
+      return raw.filter(id => {
+        if (typeof id !== 'string' || !recentRegistry.has(id) || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      }).slice(0, RECENT_MAX);
+    } catch (e) { return []; }
+  }
+
+  function getDisplayRecentIds() {
+    const stored = readStoredRecent();
+    return stored.length ? stored : defaultRecentIds();
+  }
+
+  function renderRecentTools() {
+    const box = document.getElementById('tool-recent-grid');
+    if (!box) return;
+    if (!recentRegistry.size) buildRecentRegistry();
+    const ids = getDisplayRecentIds();
+    box.innerHTML = ids.map(id => {
+      const e = recentRegistry.get(id);
+      if (!e) return '';
+      const tag = e.isLink ? 'a' : 'button';
+      const attrs = e.isLink ? `href="${esc(e.href)}"` : 'type="button"';
+      return `<${tag} ${attrs} class="pt-card chronicle-card tool-recent-card" data-recent-id="${esc(e.id)}"><span class="pt-card-icon">${e.iconHtml}</span><span class="pt-card-main"><span class="pt-card-title">${esc(e.title)}</span><span class="pt-card-desc">${esc(e.desc)}</span></span></${tag}>`;
+    }).join('');
+  }
+
+  function recordRecentTool(id) {
+    if (!id || !recentRegistry.has(id)) return;
+    const stored = readStoredRecent();
+    const base = stored.length ? stored : defaultRecentIds();
+    const next = [id, ...base.filter(x => x !== id)].slice(0, RECENT_MAX);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch (e) { /* ignore */ }
+    renderRecentTools();
+  }
+
+  function findOriginalToolCard(id) {
+    const grid = document.getElementById('pt-wave1-grid');
+    if (!grid) return null;
+    return $all('.pt-card', grid).find(card => (card.dataset.toolId || card.dataset.tool || ($('.pt-card-title', card) || {}).textContent || '').trim() === id) || null;
+  }
+
   function bindToolbox() {
     const grid = document.getElementById('pt-wave1-grid');
     if (!grid) return;
+    buildRecentRegistry();
     if (!grid.dataset.bound) {
       grid.dataset.bound = '1';
       grid.addEventListener('click', ev => {
+        const card = ev.target.closest('.pt-card');
+        if (card && card.dataset.toolId) recordRecentTool(card.dataset.toolId);
         const btn = ev.target.closest('[data-tool]');
         if (btn) openModal(btn.dataset.tool);
       });
     }
+    const recentBox = document.getElementById('tool-recent-grid');
+    if (recentBox && !recentBox.dataset.bound) {
+      recentBox.dataset.bound = '1';
+      recentBox.addEventListener('click', ev => {
+        const card = ev.target.closest('[data-recent-id]');
+        if (!card) return;
+        const id = card.dataset.recentId;
+        const entry = recentRegistry.get(id);
+        if (!entry) return;
+        recordRecentTool(id);
+        if (entry.isLink) { ev.preventDefault(); window.location.href = entry.href; return; }
+        ev.preventDefault();
+        if (entry.toolKey) { openModal(entry.toolKey); return; }
+        const orig = findOriginalToolCard(id);
+        if (orig && typeof orig.click === 'function') orig.click();
+      });
+    }
+    renderRecentTools();
     const input = document.getElementById('pt-search-input');
     const clearBtn = document.getElementById('pt-search-clear');
     const empty = document.getElementById('pt-search-empty');
@@ -1017,6 +1125,7 @@
   };
   window.openPureTool = openModal;
   window.openLocalImagePreview = openLocalImagePreview;
+  window.renderRecentTools = renderRecentTools;
 
   function boot() { bindToolbox(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

@@ -191,12 +191,10 @@ function shouldRenderTab(tabId) {
 
 function switchMainTab(tabId) {
   const inToolMode = document.body.classList.contains('tool-mode');
-  // 🧰 纯工具模式底部固定「首页 / 工具 / 足迹」：工具 Tab 先切回首页，再定位工具箱
-  const focusToolsTab = inToolMode && tabId === 'tools';
-  if (inToolMode && tabId !== 'home' && tabId !== 'footprint' && tabId !== 'tools') {
+  // 🧰 纯工具模式独立三栏：首页（仪表盘）/ 工具（全量工具箱）/ 足迹
+  if (inToolMode && tabId !== 'home' && tabId !== 'tools' && tabId !== 'footprint') {
     tabId = 'home';
   }
-  if (focusToolsTab) tabId = 'home';
   const sections = {
     home: 'view-home-page',
     shows: 'view-shows-page',
@@ -204,6 +202,7 @@ function switchMainTab(tabId) {
     chant: 'view-chant-page',
     daily: 'view-daily-page'
   };
+  if (inToolMode) sections.tools = 'view-tools-page';
   Object.entries(sections).forEach(([id, sel]) => {
     const el = document.getElementById(sel);
     if (el) el.classList.add('hidden');
@@ -217,23 +216,19 @@ function switchMainTab(tabId) {
       if (id === tabId) btn.classList.remove('text-slate-600');
     });
   });
-  ['top', 'bottom'].forEach(prefix => {
-    const toolsTabBtn = document.getElementById(`${prefix}-tab-tools`);
-    if (!toolsTabBtn) return;
-    toolsTabBtn.classList.add('nav-pill');
-    toolsTabBtn.classList.toggle('nav-pill-active', focusToolsTab);
-    toolsTabBtn.classList.toggle('text-slate-600', !focusToolsTab);
-    if (focusToolsTab) {
-      const homeBtn = document.getElementById(`${prefix}-tab-home`);
-      if (homeBtn) {
-        homeBtn.classList.remove('nav-pill-active');
-        homeBtn.classList.add('text-slate-600');
-      }
-    }
-  });
+  if (!inToolMode) {
+    const toolsView = document.getElementById('view-tools-page');
+    if (toolsView) toolsView.classList.add('hidden');
+    ['top', 'bottom'].forEach(prefix => {
+      const toolsTabBtn = document.getElementById(`${prefix}-tab-tools`);
+      if (!toolsTabBtn) return;
+      toolsTabBtn.classList.remove('nav-pill-active');
+      toolsTabBtn.classList.add('text-slate-600');
+    });
+  }
   // 手机端底部导航为横向滑动轨道：切换时让激活按钮顺滑滚入可视区域
   if (window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches) {
-    const activeNavBtn = document.getElementById(`bottom-tab-${focusToolsTab ? 'tools' : tabId}`);
+    const activeNavBtn = document.getElementById(`bottom-tab-${tabId}`);
     if (activeNavBtn && typeof activeNavBtn.scrollIntoView === 'function') {
       try {
         activeNavBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
@@ -242,6 +237,9 @@ function switchMainTab(tabId) {
   }
   const target = document.getElementById(sections[tabId]);
   if (target) target.classList.remove('hidden');
+  if (inToolMode && tabId === 'home' && typeof window.renderRecentTools === 'function') {
+    try { window.renderRecentTools(); } catch (e) { /* ignore */ }
+  }
   if (shouldRenderTab(tabId)) {
     if (tabId === 'home' && typeof renderHomeDashboard === 'function') renderHomeDashboard();
     if (tabId === 'shows') {
@@ -264,16 +262,8 @@ function switchMainTab(tabId) {
   if (tabId === 'footprint' && typeof checkFandomConflict === 'function') {
     setTimeout(() => { try { checkFandomConflict(); } catch (e) { /* ignore */ } }, 120);
   }
-  if (focusToolsTab) {
-    setTimeout(() => {
-      const toolbox = document.getElementById('tool-mode-home') || document.getElementById('pt-wave1-grid');
-      if (toolbox && toolbox.scrollIntoView) {
-        toolbox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 80);
-  } else {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+  // 首页 / 工具 / 足迹切换后统一回到页面顶部
+  window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 // 档案页顶部并列切换：近期演出 / 往期演出
