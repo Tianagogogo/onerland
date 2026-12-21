@@ -23582,3 +23582,31 @@ body:not(.zero-admin-mode) [data-admin-only] { display: none !important; }
   .zero-trip-time { flex-basis: 66px; width: 66px; }
   .zero-status-btn { font-size: 11px; }
 }
+
+/* ===== 2026-12-21 1856: modal/tab overflow, Android safe-area, censor, watermark drag, A4 id-bg ===== */
+html body.pt-modal-open, html body.it-modal-open { overflow: hidden !important; overscroll-behavior: none; }
+body.pt-modal-open .woodfish-fab-wrap, body.it-modal-open .woodfish-fab-wrap,
+body.pt-modal-open #woodfish-fab, body.it-modal-open #woodfish-fab,
+body.pt-modal-open .woodfish-restore, body.it-modal-open .woodfish-restore { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+.pt-shell, .it-modal-card, .mt-shell { max-width: 100%; overflow-x: hidden; box-sizing: border-box; }
+.pt-body, .it-body { max-width: 100%; overflow-x: hidden; box-sizing: border-box; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: calc(18px + env(safe-area-inset-bottom, 10px)); }
+.pt-body > *, .it-body > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pt-modal, .it-modal { position: fixed; inset: 0; height: 100dvh; max-height: 100dvh; }
+.pt-modal-card, .it-modal-card { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px); }
+.mt-live-tabs { display: flex; width: 100%; max-width: 100%; gap: 6px; overflow: hidden; box-sizing: border-box; }
+.mt-live-tabs .it-tab { flex: 1 1 0; min-width: 0; width: auto; padding: 8px 4px; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; box-sizing: border-box; }
+.mt-a4-tabs { display: flex; width: 100%; max-width: 100%; gap: 8px; overflow: hidden; box-sizing: border-box; }
+.mt-a4-tabs .it-tab { flex: 1 1 0; min-width: 0; white-space: nowrap; text-align: center; box-sizing: border-box; }
+.mt-cen-stage { min-height: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; display: flex; justify-content: center; align-items: center; padding: 12px 12px calc(18px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+.mt-cen-stage .mt-canvas-wrap { position: relative; display: inline-block; max-width: 100%; height: auto !important; overflow: visible; background: transparent; flex: 0 1 auto; margin: 0 auto; }
+.mt-canvas { width: auto !important; height: auto !important; max-width: 100% !important; max-height: 60vh !important; display: block; margin: 0 auto; object-fit: contain; touch-action: none; }
+.mt-cen-stage .mt-face-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.it-radio-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 8px 0; }
+.it-radio-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.wf-preview-stage { position: relative; display: flex; align-items: center; justify-content: center; min-height: 140px; max-height: 48vh; margin: 8px 0; padding: 8px; border-radius: 14px; background: rgba(148,163,184,.12); overflow: hidden; box-sizing: border-box; }
+.wf-preview-canvas { display: block; max-width: 100%; max-height: 44vh; width: auto; height: auto; border-radius: 8px; touch-action: none; cursor: grab; box-shadow: 0 4px 14px rgba(15,23,42,.12); }
+.wf-preview-stage.is-dragging .wf-preview-canvas { cursor: grabbing; }
+.wf-preview-empty { font-size: 12px; color: #64748b; text-align: center; padding: 12px; }
+.wf-corner-row { justify-content: center; gap: 6px; flex-wrap: wrap; }
+.wf-corner-row .pt-secondary { padding: 6px 12px; font-size: 12px; }
+#mt-a4-idbg-pane .mt-canvas-wrap { border-radius: 12px; overflow: hidden; }

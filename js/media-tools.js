@@ -116,6 +116,43 @@
     return gifLib;
   }
 
+  // ---------- 轻量人脸检测（与 fancam 同源 @vladmandic/face-api，仅找框，不做 128 维身份识别） ----------
+  let censorFaceApiPromise = null;
+  function ensureCensorFaceApi(onProgress) {
+    const ready = () => window.faceapi && window.faceapi.nets && window.faceapi.nets.tinyFaceDetector && window.faceapi.nets.tinyFaceDetector.isLoaded;
+    if (ready()) return Promise.resolve(window.faceapi);
+    if (censorFaceApiPromise) return censorFaceApiPromise;
+    censorFaceApiPromise = (async () => {
+      if (onProgress) onProgress('正在加载人脸检测组件（首次约 1.5 MB，之后自动缓存）…');
+      await loadScript('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js', 'faceapi');
+      const api = window.faceapi;
+      if (!api || !api.nets || !api.nets.tinyFaceDetector) throw new Error('人脸检测组件初始化失败');
+      if (onProgress) onProgress('正在加载轻量人脸检测模型（仅找框位置，不上传图片）…');
+      await api.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model');
+      try {
+        if (api.tf && api.tf.setBackend) {
+          await api.tf.setBackend('webgl').catch(() => api.tf.setBackend('cpu'));
+          await api.tf.ready();
+        }
+      } catch (e) { /* 使用默认后端 */ }
+      return api;
+    })().catch(err => { censorFaceApiPromise = null; throw err; });
+    return censorFaceApiPromise;
+  }
+
+  // ---------- MediaPipe Selfie Segmentation（462KB，按需加载，用于证件照换底） ----------
+  const SELFIE_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
+  let selfieSegLibPromise = null;
+  function ensureSelfieSegLib(onProgress) {
+    if (window.SelfieSegmentation) return Promise.resolve(window.SelfieSegmentation);
+    if (selfieSegLibPromise) return selfieSegLibPromise;
+    if (onProgress) onProgress('正在加载人像抠图工具（MediaPipe Selfie Segmentation，首次约 462 KB，之后自动缓存）…');
+    selfieSegLibPromise = loadScript(SELFIE_CDN + 'selfie_segmentation.js', 'SelfieSegmentation')
+      .then(lib => { if (!lib) throw new Error('人像抠图组件初始化失败'); return lib; })
+      .catch(err => { selfieSegLibPromise = null; throw err; });
+    return selfieSegLibPromise;
+  }
+
   // ---------- ffmpeg.wasm 按需加载（全局复用，绝不首屏加载） ----------
   const FFMPEG_ESM = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/';
   const CORE_ESM = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
@@ -273,7 +310,7 @@
     function updateCmpButtons() {
       const n = results.length;
       saveBtn.disabled = !n;
-      saveBtn.textContent = `一键保存全部 (${n}张)`;
+      saveBtn.textContent = (window.onerlandSaveAllLabel || (x => `直接下载全部 (${x}张)`))(n);
       zipBtn.disabled = n < 2;
       zipBtn.classList.toggle('it-hidden', n < 2);
     }
@@ -405,11 +442,11 @@
         <div class="pt-row">
           <label class="pt-label" for="mt-cen-style">打码样式</label>
           <select id="mt-cen-style"><option value="mosaic">马赛克</option><option value="blur">高斯模糊</option><option value="solid">纯色块</option></select>
-          <button type="button" class="pt-secondary" id="mt-cen-face">重新识别人脸</button>
+          <button type="button" class="pt-secondary" id="mt-cen-face">识别人脸</button>
           <button type="button" class="pt-secondary" id="mt-cen-undo">撤销上一笔</button>
           <button type="button" class="pt-secondary" id="mt-cen-reset">重置原图</button>
         </div>
-        <div class="it-muted" id="mt-cen-hint">选择图片后优先尝试浏览器原生 FaceDetector 自动识别人脸；点框可切换「打码 / 保留」，不支持或漏检侧脸时可直接在图上拖拽框选补打。</div>
+        <div class="it-muted" id="mt-cen-hint">选择图片后点击「识别人脸」按需加载跨端人脸检测（手机 / 电脑都可，仅找框不上传）；点框可切换「打码 / 保留」，漏检侧脸可直接在图上拖拽框选补打。</div>
       </div>
       <div id="mt-cen-shot-panel" class="it-panel it-hidden">
         <div class="it-tabs" id="mt-cen-shot-tools">
@@ -541,18 +578,12 @@
     }
     function fitCensorCanvas() {
       if (!canvas.width || !canvas.height) return;
-      const stage = $('#mt-cen-stage', body);
       const wrap = canvas.parentElement;
-      const maxW = Math.max(120, (stage && stage.clientWidth ? stage.clientWidth : 320) - 20);
-      const maxH = Math.max(200, Math.min((window.innerHeight || 640) * 0.52, 620));
-      const ratio = canvas.width / canvas.height;
-      let dw = maxW, dh = dw / ratio;
-      if (dh > maxH) { dh = maxH; dw = dh * ratio; }
-      if (wrap) wrap.style.width = Math.round(dw) + 'px';
-      canvas.style.width = Math.round(dw) + 'px';
-      canvas.style.height = Math.round(dh) + 'px';
+      if (wrap) { wrap.style.width = ''; wrap.style.height = ''; }
+      canvas.style.width = 'auto';
+      canvas.style.height = 'auto';
       canvas.style.maxWidth = '100%';
-      canvas.style.maxHeight = Math.round(maxH) + 'px';
+      canvas.style.maxHeight = '60vh';
       canvas.style.objectFit = 'contain';
     }
     function getPt(ev) {
@@ -589,28 +620,51 @@
       faceCandidates = [];
       renderFaceOverlay();
       if (!baseCanvas) return;
-      if (!('FaceDetector' in window)) {
-        hint.textContent = '当前浏览器不支持自动人脸检测，请直接在图上拖拽框选补打（侧脸也支持）。';
-        render(); return;
-      }
+      hint.textContent = '正在加载人脸检测组件（首次约 1.5 MB，之后自动缓存）…';
       try {
-        hint.textContent = '正在尝试自动识别人脸…';
-        const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 20 });
-        const faces = await detector.detect(baseCanvas);
-        if (!faces || !faces.length) {
+        const api = await ensureCensorFaceApi(msg => { hint.textContent = msg; });
+        hint.textContent = '正在识别人脸（本地处理，不上传）…';
+        await tick();
+        const options = new api.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });
+        const dets = await api.detectAllFaces(baseCanvas, options);
+        if (!dets || !dets.length) {
           hint.textContent = '未检测到正面人脸，请直接在图上拖拽框选补打（侧脸也支持）。';
           render(); return;
         }
-        faceCandidates = faces.map(f => ({
-          x: Math.max(0, f.boundingBox.x), y: Math.max(0, f.boundingBox.y),
-          w: Math.min(baseCanvas.width - f.boundingBox.x, f.boundingBox.width),
-          h: Math.min(baseCanvas.height - f.boundingBox.y, f.boundingBox.height),
-          keep: false
-        }));
-        hint.textContent = `已检测到 ${faceCandidates.length} 张人脸，点框可切换「打码 / 保留」；也可直接拖拽框选补打。`;
+        faceCandidates = dets.map(d => {
+          const b = d.box || d.boundingBox || d;
+          const x = Math.max(0, b.x), y = Math.max(0, b.y);
+          return {
+            x, y,
+            w: Math.max(1, Math.min(baseCanvas.width - x, b.width)),
+            h: Math.max(1, Math.min(baseCanvas.height - y, b.height)),
+            keep: false
+          };
+        });
+        hint.textContent = `已检测到 ${faceCandidates.length} 张人脸，点框可切换「打码 / 保留」；漏检时也可直接拖拽框选补打。`;
         renderFaceOverlay(); render();
+        return;
       } catch (e) {
-        hint.textContent = '自动检测失败，请直接在图上拖拽框选补打（侧脸也支持）。';
+        /* 旧版桌面 Chrome 可尝试原生 FaceDetector，否则直接提示手动框选 */
+        try {
+          if ('FaceDetector' in window) {
+            hint.textContent = '轻量组件加载失败，正在尝试浏览器原生人脸检测…';
+            const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 20 });
+            const faces = await detector.detect(baseCanvas);
+            if (faces && faces.length) {
+              faceCandidates = faces.map(f => ({
+                x: Math.max(0, f.boundingBox.x), y: Math.max(0, f.boundingBox.y),
+                w: Math.min(baseCanvas.width - f.boundingBox.x, f.boundingBox.width),
+                h: Math.min(baseCanvas.height - f.boundingBox.y, f.boundingBox.height),
+                keep: false
+              }));
+              hint.textContent = `已检测到 ${faceCandidates.length} 张人脸，点框可切换「打码 / 保留」；也可直接拖拽框选补打。`;
+              renderFaceOverlay(); render();
+              return;
+            }
+          }
+        } catch (e2) { /* ignore */ }
+        hint.textContent = '自动检测未成功（' + (e && e.message ? e.message : '组件不可用') + '），请直接在图上拖拽框选补打（侧脸也支持）。';
         render();
       }
     }
@@ -676,7 +730,7 @@
         overlay.innerHTML = '';
         $('#mt-cen-info', body).textContent = `${f.name} · ${img.naturalWidth}×${img.naturalHeight}`;
         render();
-        if (tab === 'portrait') detectFaces();
+        $('#mt-cen-hint', body).textContent = '已选择图片，点击「识别人脸」自动找框（按需加载，不上传）；也可直接在图上拖拽框选补打。';
       } catch (err) { toast('图片读取失败'); }
       ev.target.value = '';
     });
@@ -763,6 +817,11 @@
   // ================= Tool 8: A4 排版（PDF） =================
   function openA4(body) {
     body.innerHTML = `${localNote()}
+      <div class="it-tabs mt-a4-tabs" id="mt-a4-tabs">
+        <button type="button" class="it-tab is-on" data-a4-tab="layout">排版打印</button>
+        <button type="button" class="it-tab" data-a4-tab="idbg">证件照换底</button>
+      </div>
+      <div id="mt-a4-layout-pane">
       <div class="it-file-row">
         <label class="it-file-btn"><input type="file" id="mt-a4-files" accept="image/*" multiple />选择图片（可单选或多选）</label>
         <span class="it-muted" id="mt-a4-count">未选择图片</span>
@@ -800,7 +859,35 @@
         <button type="button" class="pt-primary" id="mt-a4-pdf">导出打印 PDF</button>
         <button type="button" class="pt-secondary" id="mt-a4-jpg">导出高清 JPG</button>
       </div>
-      <div class="it-muted">PDF 仅在你点击导出时按需加载 jsPDF，按标准 A4 210×297mm、300DPI 内嵌图片生成，打印店打开尺寸不跑偏。</div>`;
+      <div class="it-muted">PDF 仅在你点击导出时按需加载 jsPDF，按标准 A4 210×297mm、300DPI 内嵌图片生成，打印店打开尺寸不跑偏。</div>
+      </div>
+      <div id="mt-a4-idbg-pane" class="it-hidden">
+        <div class="it-file-row">
+          <label class="it-file-btn"><input type="file" id="mt-a4-idbg-file" accept="image/*" />选择证件照</label>
+          <span class="it-muted" id="mt-a4-idbg-name">未选择照片</span>
+        </div>
+        <div class="it-panel">
+          <div class="pt-label">背景底色</div>
+          <div class="it-radio-row" id="mt-a4-idbg-colors">
+            <label><input type="radio" name="mt-a4-idbg-color" value="#ffffff" checked /> 白底</label>
+            <label><input type="radio" name="mt-a4-idbg-color" value="#d92b2b" /> 红底</label>
+            <label><input type="radio" name="mt-a4-idbg-color" value="#438edb" /> 蓝底</label>
+          </div>
+          <div class="it-muted">纯前端按需加载 MediaPipe 人像抠图（首次约 462 KB），图片不上传；建议选择纯色或简单背景的正面证件照。</div>
+        </div>
+        <div class="mt-cen-stage">
+          <div class="mt-canvas-wrap">
+            <canvas id="mt-a4-idbg-canvas" class="mt-canvas"></canvas>
+            <div id="mt-a4-idbg-empty" class="it-pen-empty">选择证件照后点击「换底色」</div>
+          </div>
+        </div>
+        <div class="it-muted" id="mt-a4-idbg-status">待选择证件照</div>
+        <div class="pt-row">
+          <button type="button" class="pt-primary" id="mt-a4-idbg-run">换底色</button>
+          <button type="button" class="pt-secondary" id="mt-a4-idbg-dl" disabled>直接下载原图</button>
+          <button type="button" class="pt-secondary" id="mt-a4-idbg-to-layout" disabled>带入 6 寸相纸排版</button>
+        </div>
+      </div>`;
 
     let images = [];
     let objectUrls = [];
@@ -986,9 +1073,176 @@
         });
       } catch (err) { toast('JPG 导出失败，请重试'); }
     });
+    // ---------- 证件照换底色（红 / 白 / 蓝） ----------
+    let a4Tab = 'layout';
+    let idbgLoaded = null;   // { img, url, fileName }
+    let idbgSourceCanvas = null;
+    let idbgMaskCanvas = null;
+    let idbgBlob = null;
+    let idbgResultUrl = '';
+    let idbgColor = '#ffffff';
+    let idbgBusy = false;
+    let selfieSegInstance = null;
+    const idbgCanvas = $('#mt-a4-idbg-canvas', body);
+    const idbgCtx = idbgCanvas.getContext('2d');
+    const idbgStatus = $('#mt-a4-idbg-status', body);
+
+    function switchA4Tab(tab) {
+      a4Tab = tab === 'idbg' ? 'idbg' : 'layout';
+      $all('[data-a4-tab]', body).forEach(b => b.classList.toggle('is-on', b.dataset.a4Tab === a4Tab));
+      $('#mt-a4-layout-pane', body).classList.toggle('it-hidden', a4Tab !== 'layout');
+      $('#mt-a4-idbg-pane', body).classList.toggle('it-hidden', a4Tab !== 'idbg');
+    }
+    $('#mt-a4-tabs', body).addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-a4-tab]');
+      if (btn) switchA4Tab(btn.dataset.a4Tab);
+    });
+
+    function resetIdbgResult() {
+      idbgBlob = null; idbgMaskCanvas = null;
+      if (idbgResultUrl) { URL.revokeObjectURL(idbgResultUrl); idbgResultUrl = ''; }
+      $('#mt-a4-idbg-dl', body).disabled = !idbgLoaded;
+      $('#mt-a4-idbg-dl', body).textContent = '直接下载原图';
+      $('#mt-a4-idbg-to-layout', body).disabled = true;
+    }
+    function composeIdbg() {
+      if (!idbgSourceCanvas || !idbgMaskCanvas) return;
+      const w = idbgSourceCanvas.width, h = idbgSourceCanvas.height;
+      const out = document.createElement('canvas'); out.width = w; out.height = h;
+      const octx = out.getContext('2d');
+      octx.fillStyle = idbgColor; octx.fillRect(0, 0, w, h);
+      const fg = document.createElement('canvas'); fg.width = w; fg.height = h;
+      const fctx = fg.getContext('2d');
+      fctx.drawImage(idbgSourceCanvas, 0, 0, w, h);
+      fctx.globalCompositeOperation = 'destination-in';
+      fctx.drawImage(idbgMaskCanvas, 0, 0, w, h);
+      octx.drawImage(fg, 0, 0);
+      idbgCanvas.width = w; idbgCanvas.height = h;
+      idbgCtx.clearRect(0, 0, w, h);
+      idbgCtx.drawImage(out, 0, 0);
+      $('#mt-a4-idbg-empty', body).classList.add('it-hidden');
+    }
+    function makeIdbgResult() {
+      if (!idbgMaskCanvas || !idbgSourceCanvas) return;
+      composeIdbg();
+      if (idbgResultUrl) { URL.revokeObjectURL(idbgResultUrl); idbgResultUrl = ''; }
+      const colorName = idbgColor === '#ffffff' ? 'white' : idbgColor === '#d92b2b' ? 'red' : 'blue';
+      idbgCanvas.toBlob(blob => {
+        if (!blob) { idbgStatus.textContent = '导出换底图片失败，请重试'; return; }
+        idbgBlob = blob;
+        idbgResultUrl = URL.createObjectURL(blob);
+        $('#mt-a4-idbg-dl', body).disabled = false;
+        $('#mt-a4-idbg-dl', body).textContent = '直接下载原图';
+        $('#mt-a4-idbg-to-layout', body).disabled = false;
+        idbgStatus.textContent = `换底完成（${colorName === 'white' ? '白底' : colorName === 'red' ? '红底' : '蓝底'}），可直接下载单张原图，或带入 6 寸相纸排版。`;
+      }, 'image/jpeg', 0.95);
+    }
+    $('#mt-a4-idbg-file', body).addEventListener('change', async ev => {
+      const f = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      if (!f) return;
+      try {
+        const loaded = await loadImageBlob(f);
+        if (idbgLoaded) URL.revokeObjectURL(idbgLoaded.url);
+        idbgLoaded = { img: loaded.img, url: loaded.url, fileName: f.name };
+        resetIdbgResult();
+        const iw = loaded.img.naturalWidth, ih = loaded.img.naturalHeight;
+        const maxDim = 1400;
+        const sc = Math.min(1, maxDim / Math.max(iw, ih));
+        const w = Math.max(1, Math.round(iw * sc)), h = Math.max(1, Math.round(ih * sc));
+        idbgSourceCanvas = document.createElement('canvas'); idbgSourceCanvas.width = w; idbgSourceCanvas.height = h;
+        idbgSourceCanvas.getContext('2d').drawImage(loaded.img, 0, 0, w, h);
+        idbgCanvas.width = w; idbgCanvas.height = h;
+        idbgCtx.clearRect(0, 0, w, h); idbgCtx.drawImage(idbgSourceCanvas, 0, 0);
+        $('#mt-a4-idbg-empty', body).classList.add('it-hidden');
+        $('#mt-a4-idbg-name', body).textContent = `${f.name} · ${iw}×${ih}`;
+        idbgStatus.textContent = '照片已选择，点击「换底色」开始抠人像并替换背景。';
+        $('#mt-a4-idbg-dl', body).disabled = false;
+      } catch (err) { toast('证件照读取失败'); }
+    });
+    $('#mt-a4-idbg-colors', body).addEventListener('change', ev => {
+      const val = ev.target && ev.target.value;
+      if (val) idbgColor = val;
+      if (idbgMaskCanvas) makeIdbgResult();
+    });
+    async function runIdbg() {
+      if (!idbgLoaded) return toast('请先选择一张证件照');
+      if (idbgBusy) return;
+      idbgBusy = true;
+      const btn = $('#mt-a4-idbg-run', body);
+      const old = btn.textContent; btn.disabled = true;
+      try {
+        await ensureSelfieSegLib(msg => { idbgStatus.textContent = msg; });
+        const Lib = window.SelfieSegmentation;
+        if (!Lib) throw new Error('人像抠图组件不可用');
+        if (!selfieSegInstance) {
+          selfieSegInstance = new Lib({ locateFile: file => SELFIE_CDN + file });
+          selfieSegInstance.setOptions({ modelSelection: 1, selfieMode: false });
+        }
+        idbgStatus.textContent = '正在分离人像与背景（本地计算，不上传）…';
+        await tick();
+        const results = await new Promise((resolve, reject) => {
+          let settled = false;
+          const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error('人像抠图超时，请重试或换一张更清晰的照片')); } }, 25000);
+          selfieSegInstance.onResults(res => {
+            if (!settled) { settled = true; clearTimeout(timer); resolve(res); }
+          });
+          Promise.resolve(selfieSegInstance.send({ image: idbgSourceCanvas })).catch(err => {
+            if (!settled) { settled = true; clearTimeout(timer); reject(err); }
+          });
+        });
+        if (!results || !results.segmentationMask) throw new Error('未能识别人像，请换一张正面清晰照片');
+        const mask = results.segmentationMask;
+        const mw = mask.width || idbgSourceCanvas.width, mh = mask.height || idbgSourceCanvas.height;
+        idbgMaskCanvas = document.createElement('canvas');
+        idbgMaskCanvas.width = idbgSourceCanvas.width; idbgMaskCanvas.height = idbgSourceCanvas.height;
+        idbgMaskCanvas.getContext('2d').drawImage(mask, 0, 0, mw, mh, 0, 0, idbgMaskCanvas.width, idbgMaskCanvas.height);
+        makeIdbgResult();
+      } catch (err) {
+        idbgStatus.textContent = '换底失败：' + (err && err.message ? err.message : '请检查网络后重试');
+        toast('换底失败，请检查网络后重试');
+      } finally {
+        idbgBusy = false; btn.disabled = false; btn.textContent = old;
+      }
+    }
+    $('#mt-a4-idbg-run', body).addEventListener('click', runIdbg);
+    $('#mt-a4-idbg-dl', body).addEventListener('click', () => {
+      if (!idbgLoaded) return toast('请先选择证件照');
+      if (idbgBlob) {
+        const colorName = idbgColor === '#ffffff' ? 'white' : idbgColor === '#d92b2b' ? 'red' : 'blue';
+        downloadBlob(idbgBlob, `${safeName(idbgLoaded.fileName)}-idphoto-${colorName}.jpg`);
+        toast('已直接下载换底原图，不打 ZIP');
+      } else {
+        const f = $('#mt-a4-idbg-file', body).files && $('#mt-a4-idbg-file', body).files[0];
+        if (f) downloadBlob(f, f.name || 'idphoto.jpg');
+        else downloadBlob(idbgBlob || new Blob(), 'idphoto.jpg');
+      }
+    });
+    $('#mt-a4-idbg-to-layout', body).addEventListener('click', async () => {
+      if (!idbgBlob) return toast('请先点击「换底色」生成证件照');
+      try {
+        const loaded = await loadImageBlob(idbgBlob);
+        objectUrls.forEach(u => URL.revokeObjectURL(u)); objectUrls = []; images = [];
+        objectUrls.push(loaded.url);
+        images.push({ img: loaded.img, name: 'idphoto.jpg' });
+        $('#mt-a4-count', body).textContent = '已带入 1 张证件照';
+        $('#mt-a4-preset', body).value = 'photo6';
+        updatePresetUI();
+        switchA4Tab('layout');
+        renderPreview();
+        toast('已带入「证件照（6 寸相纸）」预设，可直接导出打印');
+      } catch (err) { toast('带入排版失败，请重试'); }
+    });
+
     updatePresetUI();
+    switchA4Tab('layout');
     renderPreview();
-    return () => { objectUrls.forEach(u => URL.revokeObjectURL(u)); };
+    return () => {
+      objectUrls.forEach(u => URL.revokeObjectURL(u));
+      if (idbgLoaded) URL.revokeObjectURL(idbgLoaded.url);
+      if (idbgResultUrl) URL.revokeObjectURL(idbgResultUrl);
+      if (selfieSegInstance) { try { selfieSegInstance.close(); } catch (e) {} }
+    };
   }
 
   // ================= Tool 9: 音视频压缩 / 转格式 / 提取音频 =================
@@ -1022,47 +1276,36 @@
   }
   function openAv(body) {
     body.innerHTML = `${localNote()}
-      <div class="it-panel mt-warn"><strong>本地处理引擎按需加载：</strong>首次使用需加载约 25MB 本地引擎，后续缓存离线可用；适合几十秒–几分钟短视频，超长视频建议电脑端处理。</div>
+      <div class="it-panel mt-warn"><strong>视频提取音频（按需加载）：</strong>优先使用 <code>-vn -c:a copy</code> 无损快速提取原音轨（输出 M4A）；需要 MP3 时再做一次轻转码。首次使用需加载约 25MB 本地引擎，之后自动缓存，不上传服务器。</div>
       <div class="it-file-row">
-        <label class="it-file-btn"><input type="file" id="mt-av-file" accept="video/*,audio/*" />选择音频 / 视频文件</label>
+        <label class="it-file-btn"><input type="file" id="mt-av-file" accept="video/*,audio/*" />选择直拍 / 视频文件</label>
         <span class="it-muted" id="mt-av-file-name">未选择文件</span>
       </div>
       <div class="it-panel">
         <div class="it-control-grid">
-          <label class="it-field"><span class="pt-label">处理模式</span>
-            <select id="mt-av-mode">
-              <option value="extract">提取音频</option>
-              <option value="video">视频压缩 / 转格式（MP4）</option>
-              <option value="audio">音频转格式</option>
-            </select>
-          </label>
-          <label class="it-field"><span class="pt-label">输出格式</span><select id="mt-av-format">${avFormatOptions('extract')}</select></label>
-          <label class="it-field" id="mt-av-quality-wrap"><span class="pt-label">视频压缩档位</span>
-            <select id="mt-av-quality">
-              <option value="light">轻度压缩（高画质）</option>
-              <option value="medium" selected>中等压缩</option>
-              <option value="high">高压缩（小体积）</option>
+          <label class="it-field"><span class="pt-label">输出音频格式</span>
+            <select id="mt-av-format">
+              <option value="m4a">M4A · 无损快速（直接复制音轨）</option>
+              <option value="mp3">MP3 · 轻转码（兼容更好）</option>
             </select>
           </label>
         </div>
       </div>
       <div class="pt-row">
-        <button type="button" class="pt-primary" id="mt-av-run">开始处理</button>
+        <button type="button" class="pt-primary" id="mt-av-run">开始提取音频</button>
         <button type="button" class="pt-secondary it-hidden" id="mt-av-cancel">取消处理</button>
       </div>
       <div class="mt-progress-wrap">
         <progress id="mt-av-progress" max="100" value="0"></progress>
-        <span class="it-muted" id="mt-av-status">等待选择文件；点击「开始处理」时自动加载本地处理引擎（首次约 25 MB，之后自动缓存）</span>
+        <span class="it-muted" id="mt-av-status">等待选择文件；点击「开始提取音频」时自动加载本地处理引擎（首次约 25 MB）</span>
         <span class="it-muted" id="mt-av-engine-state">本地处理引擎：未下载（处理时自动加载）</span>
       </div>
       <div id="mt-av-result" class="it-panel it-hidden"></div>
-      <div class="it-muted">仅在本地浏览器处理，不上传服务器；输出自动重新编码，不含原文件 EXIF / 元数据。</div>`;
+      <div class="it-muted">仅在本地浏览器处理，不上传服务器；只保留音轨，不含画面与原始隐私元数据。</div>`;
 
     const fileInput = $('#mt-av-file', body);
     const nameEl = $('#mt-av-file-name', body);
-    const modeSel = $('#mt-av-mode', body);
     const fmtSel = $('#mt-av-format', body);
-    const qualityWrap = $('#mt-av-quality-wrap', body);
     const engineStateEl = $('#mt-av-engine-state', body);
     const runBtn = $('#mt-av-run', body);
     const cancelBtn = $('#mt-av-cancel', body);
@@ -1071,11 +1314,6 @@
     const resultEl = $('#mt-av-result', body);
     let file = null, busy = false, cancelled = false, outUrl = '';
 
-    function updateModeUI() {
-      const mode = modeSel.value;
-      fmtSel.innerHTML = avFormatOptions(mode);
-      qualityWrap.classList.toggle('it-hidden', mode !== 'video');
-    }
     function setProgress(pct, text) {
       progressEl.value = Math.max(0, Math.min(100, Math.round(pct)));
       if (text != null) statusEl.textContent = text;
@@ -1095,7 +1333,7 @@
       try {
         const ff = await getFFmpeg();
         if (engineStateEl) engineStateEl.textContent = '本地处理引擎：已就绪';
-        setProgress(0, '本地处理引擎已就绪，继续处理文件…');
+        setProgress(0, '本地处理引擎已就绪，继续提取音频…');
         return ff;
       } catch (err) {
         if (engineStateEl) engineStateEl.textContent = '本地处理引擎：加载失败（可重试）';
@@ -1103,15 +1341,14 @@
         toast('工具加载失败，请检查网络后重试');
         throw err;
       } finally {
-        runBtn.textContent = '开始处理';
+        runBtn.textContent = '开始提取音频';
       }
     }
-    modeSel.addEventListener('change', () => { updateModeUI(); cleanupOut(); });
     fileInput.addEventListener('change', ev => {
       file = (ev.target.files && ev.target.files[0]) || null;
       nameEl.textContent = file ? `${file.name} · ${fmtBytes(file.size)}` : '未选择文件';
       cleanupOut(); cancelled = false;
-      setProgress(0, file ? '文件已选择，点击「开始处理」' : '等待选择文件');
+      setProgress(0, file ? '文件已选择，点击「开始提取音频」' : '等待选择文件');
       ev.target.value = '';
     });
     cancelBtn.addEventListener('click', () => {
@@ -1119,67 +1356,66 @@
       cancelled = true;
       resetFFmpeg();
       if (engineStateEl) engineStateEl.textContent = '本地处理引擎：未下载（处理时自动加载）';
-      runBtn.disabled = false; runBtn.textContent = '开始处理'; cancelBtn.classList.add('it-hidden');
+      runBtn.disabled = false; runBtn.textContent = '开始提取音频'; cancelBtn.classList.add('it-hidden');
       busy = false;
-      setProgress(0, '已取消处理，可点击「开始处理」重试');
+      setProgress(0, '已取消处理，可点击「开始提取音频」重试');
     });
     async function runAv() {
-      if (!file) return toast('请先选择音频或视频文件');
+      if (!file) return toast('请先选择直拍 / 视频文件');
       if (busy) return;
       busy = true; cancelled = false;
       runBtn.disabled = true; cancelBtn.classList.remove('it-hidden');
       cleanupOut();
       let ff;
-      try {
-        ff = await loadEngine();
-      } catch (err) { busy = false; runBtn.disabled = false; cancelBtn.classList.add('it-hidden'); return; }
-      const mode = modeSel.value;
-      const fmt = fmtSel.value;
-      const quality = $('#mt-av-quality', body).value;
+      try { ff = await loadEngine(); }
+      catch (err) { busy = false; runBtn.disabled = false; cancelBtn.classList.add('it-hidden'); return; }
+      const fmt = fmtSel.value === 'mp3' ? 'mp3' : 'm4a';
       const extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
-      const inExt = (extMatch && extMatch[1].toLowerCase()) || (file.type.startsWith('video/') ? 'mp4' : 'mp3');
+      const inExt = (extMatch && extMatch[1].toLowerCase()) || (file.type.startsWith('audio/') ? 'mp3' : 'mp4');
       const inName = `input.${inExt}`;
       const outName = `output.${fmt}`;
       ffmpegState.onProgress = e => {
         if (cancelled) return;
         const pct = Math.max(0, Math.min(100, Math.round((e && Number(e.progress) || 0) * 100)));
-        setProgress(pct, `本地处理中… ${pct}%（真实转码进度）`);
+        setProgress(pct, `本地提取中… ${pct}%`);
       };
-      ffmpegState.onLog = e => {
-        if (!cancelled && e && typeof e.message === 'string') {
-          // 仅保留简短日志到状态末尾，避免界面刷屏
-          if (e.message.length < 120) ffmpegState._lastLog = e.message;
-        }
-      };
+      ffmpegState.onLog = e => { if (!cancelled && e && typeof e.message === 'string' && e.message.length < 120) ffmpegState._lastLog = e.message; };
       try {
         setProgress(0, '正在写入本地文件…');
         await ff.writeFile(inName, new Uint8Array(await file.arrayBuffer()));
         if (cancelled) throw new Error('cancelled');
-        setProgress(0, '开始转码…');
-        const code = await ff.exec(avArgs(mode, fmt, quality, inName, outName));
+        let code;
+        if (fmt === 'mp3') {
+          setProgress(0, '正在轻转码为 MP3…');
+          code = await ff.exec(['-y', '-i', inName, '-vn', '-c:a', 'libmp3lame', '-q:a', '4', outName]);
+        } else {
+          setProgress(0, '正在无损快速复制原音轨…');
+          code = await ff.exec(['-y', '-i', inName, '-vn', '-c:a', 'copy', outName]);
+          if (code !== 0 && !cancelled) {
+            setProgress(0, '原音轨不支持直接复制，改为轻转码 AAC…');
+            code = await ff.exec(['-y', '-i', inName, '-vn', '-c:a', 'aac', '-b:a', '192k', outName]);
+          }
+        }
         if (cancelled) return;
-        if (code !== 0) throw new Error(`转码失败（退出码 ${code}）`);
+        if (code !== 0) throw new Error(`音频提取失败（退出码 ${code}）`);
         const data = await ff.readFile(outName);
         const blob = new Blob([data], { type: avMime(fmt) });
         await ff.deleteFile(inName).catch(() => {});
         await ff.deleteFile(outName).catch(() => {});
         if (outUrl) URL.revokeObjectURL(outUrl);
         outUrl = URL.createObjectURL(blob);
-        const downloadName = `${safeName(file.name)}-${mode === 'extract' ? 'audio' : mode === 'video' ? 'compressed' : 'converted'}.${fmt}`;
-        setProgress(100, `处理完成 · ${fmtBytes(blob.size)}（原文件 ${fmtBytes(file.size)}）`);
+        const downloadName = `${safeName(file.name)}-audio.${fmt}`;
+        setProgress(100, `提取完成 · ${fmtBytes(blob.size)}（原文件 ${fmtBytes(file.size)}）`);
         resultEl.classList.remove('it-hidden');
-        const isVideo = fmt === 'mp4';
-        resultEl.innerHTML = `<div class="pt-label">处理完成 · ${fmtBytes(blob.size)} · 输出 ${esc(fmt.toUpperCase())}</div>
-          ${isVideo
-            ? `<video class="mt-media-preview" controls playsinline src="${outUrl}"></video>`
-            : `<audio class="mt-media-preview" controls src="${outUrl}"></audio>`}
-          <div class="pt-row"><button type="button" class="pt-primary" id="mt-av-download">下载 ${esc(downloadName)}</button><button type="button" class="pt-secondary" id="mt-av-retry">重新处理</button></div>`;
+        resultEl.innerHTML = `<div class="pt-label">提取完成 · ${fmtBytes(blob.size)} · 输出 ${esc(fmt.toUpperCase())}</div>
+          <audio class="mt-media-preview" controls src="${outUrl}"></audio>
+          <div class="pt-row"><button type="button" class="pt-primary" id="mt-av-download">下载 ${esc(downloadName)}</button><button type="button" class="pt-secondary" id="mt-av-retry">重新提取</button></div>`;
         $('#mt-av-download', body).addEventListener('click', () => downloadBlob(blob, downloadName));
         $('#mt-av-retry', body).addEventListener('click', () => runAv());
       } catch (err) {
         if (cancelled || (err && err.message === 'cancelled')) return;
-        setProgress(0, `处理失败：${err && err.message ? err.message : '请重试'}`);
-        toast('处理失败，可点击「开始处理」重试');
+        setProgress(0, `提取失败：${err && err.message ? err.message : '请重试'}`);
+        toast('提取失败，可点击「开始提取音频」重试');
       } finally {
         busy = false;
         runBtn.disabled = false;
@@ -1187,7 +1423,6 @@
       }
     }
     runBtn.addEventListener('click', runAv);
-    updateModeUI();
     return () => {
       if (busy) { cancelled = true; resetFFmpeg(); }
       if (outUrl) URL.revokeObjectURL(outUrl);
@@ -1339,12 +1574,65 @@
     }
     return lastBlob;
   }
+  function captureVideoCoverBlob(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      let settled = false;
+      const cleanup = () => { try { v.removeAttribute('src'); v.load(); } catch (e) {} URL.revokeObjectURL(url); };
+      const fail = (msg) => { if (settled) return; settled = true; cleanup(); reject(new Error(msg)); };
+      const timer = setTimeout(() => fail('读取视频超时，请换一个 3–5 秒短视频重试'), 15000);
+      const finish = (ok, val) => {
+        if (settled) return; settled = true; clearTimeout(timer);
+        cleanup();
+        if (ok) resolve(val); else reject(new Error(val));
+      };
+      v.onerror = () => finish(false, '视频无法解码（格式或编码不受浏览器支持）');
+      v.onloadedmetadata = () => {
+        if (!v.videoWidth || !v.videoHeight) { finish(false, '无法读取视频宽高（视频可能已损坏）'); return; }
+        if (v.readyState < 2) {
+          v.oncanplay = () => { v.oncanplay = null; seek(); };
+          v.onerror = () => finish(false, '视频解码失败');
+          try { v.load(); } catch (e) {}
+          setTimeout(() => { if (!settled && v.readyState < 2) finish(false, '视频尚未准备就绪（readyState < 2）'); }, 5000);
+          return;
+        }
+        seek();
+      };
+      function seek() {
+        if (settled) return;
+        const target = Math.min(0.05, Math.max(0, (Number.isFinite(v.duration) ? v.duration : 1) - 0.02));
+        let done = false;
+        const onSeeked = () => {
+          if (done) return; done = true;
+          v.removeEventListener('seeked', onSeeked);
+          if (v.readyState < 2) { finish(false, '封面帧未解码完成（readyState < 2）'); return; }
+          try {
+            const w = v.videoWidth, h = v.videoHeight;
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const cx = c.getContext('2d');
+            cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h);
+            cx.drawImage(v, 0, 0, w, h);
+            c.toBlob(blob => {
+              if (blob && blob.size) finish(true, blob);
+              else finish(false, 'Canvas 封面导出为空');
+            }, 'image/jpeg', 0.94);
+          } catch (e) { finish(false, '封面帧绘制失败：' + (e && e.message ? e.message : '未知错误')); }
+        };
+        v.addEventListener('seeked', onSeeked);
+        try { v.currentTime = target; } catch (e) { finish(false, '跳转封面帧失败：' + (e && e.message ? e.message : '未知错误')); }
+        setTimeout(() => { if (!done && !settled) { done = true; v.removeEventListener('seeked', onSeeked); finish(false, '等待封面帧 seeked 超时'); } }, 6000);
+      }
+      v.src = url;
+    });
+  }
   function openLive(body) {
     body.innerHTML = `${localNote()}
-      <div class="it-tabs" id="mt-live-modes">
-        <button type="button" class="it-tab is-on" data-live-mode="mp4jpg">视频 → 安卓动态照片（JPG）</button>
-        <button type="button" class="it-tab" data-live-mode="ioslive">视频 → iPhone 实况素材</button>
-        <button type="button" class="it-tab" data-live-mode="gif">视频 / 连拍 → GIF 表情包</button>
+      <div class="it-tabs mt-live-tabs" id="mt-live-modes">
+        <button type="button" class="it-tab is-on" data-live-mode="mp4jpg">安卓动态图</button>
+        <button type="button" class="it-tab" data-live-mode="ioslive">iPhone 实况</button>
+        <button type="button" class="it-tab" data-live-mode="gif">GIF 动图</button>
       </div>
       <div class="it-file-row">
         <label class="it-file-btn"><input type="file" id="mt-live-file" accept="video/*" /><span id="mt-live-file-label">选择视频</span></label>
@@ -1416,6 +1704,9 @@
       ev.target.value = '';
       cleanupResult();
       setProgress(0, files.length ? '文件已选择，点击「开始生成」' : '等待选择文件');
+      if (mode === 'mp4jpg' && files.length && files[0].size > 10 * 1024 * 1024) {
+        toast('安卓动态照片建议选 3–5 秒短视频（超过 10MB 会处理较慢）');
+      }
     });
 
     async function generateLive() {
@@ -1472,21 +1763,22 @@
         await ff.writeFile(inName, new Uint8Array(await files[0].arrayBuffer()));
         if (cancelled) return;
         setProgress(8, '正在截取封面帧…');
-        let code = await ff.exec(['-y', '-i', inName, '-frames:v', '1', '-q:v', '2', 'cover.jpg']);
+        let coverBlob;
+        try { coverBlob = await captureVideoCoverBlob(files[0]); }
+        catch (coverErr) { throw new Error('封面帧生成失败：' + (coverErr && coverErr.message ? coverErr.message : '无法截取视频首帧')); }
         if (cancelled) return;
-        if (code !== 0) throw new Error('封面帧截取失败');
+        const coverBytes = new Uint8Array(await coverBlob.arrayBuffer());
+        let code;
         if (mode === 'mp4jpg') {
           setProgress(15, '正在压缩并拼接安卓 MotionPhoto 数据…');
           code = await ff.exec(['-y', '-i', inName, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'motion.mp4']);
           if (cancelled) return;
-          if (code !== 0) throw new Error('视频转码失败');
-          const coverBytes = await ff.readFile('cover.jpg');
+          if (code !== 0) throw new Error('视频转码失败（退出码 ' + code + '）');
           const mp4Bytes = await ff.readFile('motion.mp4');
           const combined = buildMotionPhotoJpeg(coverBytes, mp4Bytes);
           const blob = new Blob([combined], { type: 'image/jpeg' });
           const url = URL.createObjectURL(blob); outUrls.push(url);
           await ff.deleteFile(inName).catch(() => {});
-          await ff.deleteFile('cover.jpg').catch(() => {});
           await ff.deleteFile('motion.mp4').catch(() => {});
           setProgress(100, `安卓动态照片已生成 · ${fmtBytes(blob.size)}`);
           preview(url, {
@@ -1499,11 +1791,9 @@
           setProgress(15, '正在生成 iPhone 实况配对素材…');
           code = await ff.exec(['-y', '-i', inName, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'live.mov']);
           if (cancelled) return;
-          if (code !== 0) throw new Error('MOV 转码失败');
-          const coverBytes = await ff.readFile('cover.jpg');
+          if (code !== 0) throw new Error('MOV 转码失败（退出码 ' + code + '）');
           const movBytes = await ff.readFile('live.mov');
           await ff.deleteFile(inName).catch(() => {});
-          await ff.deleteFile('cover.jpg').catch(() => {});
           await ff.deleteFile('live.mov').catch(() => {});
           const uuid = (window.crypto && typeof window.crypto.randomUUID === 'function')
             ? window.crypto.randomUUID()
@@ -1572,7 +1862,7 @@
     compress: { title: '图片压缩 & 转格式', open: openCompress },
     censor: { title: '万能打码', open: openCensor },
     a4: { title: 'A4 排版（PDF）', open: openA4 },
-    av: { title: '音视频压缩 / 转格式 / 提取音频', open: openAv },
+    av: { title: '视频提取音频', open: openAv },
     live: { title: 'Live 图 / GIF 动图', open: openLive }
   };
   function openMediaTool(key) {

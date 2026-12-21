@@ -21,7 +21,7 @@ chmod 600 .env.backup
 ## 每次备份
 
 ```bash
-cd /Users/yana/Projects/onerland
+cd /Users/yana/ONERLAND/onerland
 python3 scripts/backup_supabase.py --zip --keep 6
 ```
 

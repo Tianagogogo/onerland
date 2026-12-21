@@ -170,6 +170,293 @@
     return rows.slice(0, 12);
   }
 
+  const PRESET_CHECKLIST = [
+    { id: 'idcard', label: '身份证' },
+    { id: 'powerbank', label: '充电宝' },
+    { id: 'lightstick', label: '应援棒·电池' },
+    { id: 'throat', label: '润喉糖·纸巾' }
+  ];
+  const DEFAULT_SQUAD_NODES = [
+    { id: 'n1', title: '集合碰头', time: '15:00', place: '地铁口' },
+    { id: 'n2', title: '检票入场', time: '18:30', place: '场馆检票口' },
+    { id: 'n3', title: '散场碰头', time: '21:30', place: '场馆东门' },
+    { id: 'n4', title: '住宿区域', time: '22:00', place: '场馆周边商圈' }
+  ];
+  const STATUS_GROUPS = [
+    { key: 'queue', label: '安检排队', opts: [['smooth', '顺畅'], ['medium', '15-30m'], ['crowded', '拥挤']] },
+    { key: 'locker', label: '储物柜', opts: [['available', '有空'], ['tight', '紧张'], ['full', '已满']] },
+    { key: 'merch', label: '周边区', opts: [['stock', '有货'], ['low', '余量少'], ['soldout', '售罄']] },
+    { key: 'taxi', label: '散场打车', opts: [['easy', '好打'], ['queue', '排队中'], ['crowded', '拥挤']] }
+  ];
+  const PRESET_SONGS = [
+    { key: 'wannengren', title: '万能人' },
+    { key: 'moshengren', title: '陌生人' },
+    { key: 'woduoxihuan', title: '我多喜欢你，你会知道' },
+    { key: 'ruguoniganshoushen', title: '如果你能感同身受' },
+    { key: 'yan', title: '艳' },
+    { key: 'angel', title: 'Angel' },
+    { key: 'imsorry', title: 'I\'m Sorry' },
+    { key: 'xihuan', title: '喜欢' }
+  ];
+
+  function randomRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+  async function sha256Hex(text) {
+    if (!(window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === 'function')) {
+      throw new Error('当前浏览器不支持安全哈希');
+    }
+    const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function hashSquadPin(roomCode, pin) {
+    return sha256Hex(`${String(roomCode || '').trim().toUpperCase()}:${String(pin || '').trim()}`);
+  }
+  function isPinHash(v) { return /^[a-f0-9]{64}$/.test(String(v || '')); }
+  function defaultSquadState() {
+    return {
+      roomCode: randomRoomCode(),
+      pinEnabled: false,
+      pinHash: '',
+      nodes: DEFAULT_SQUAD_NODES.map(n => Object.assign({}, n)),
+      checklist: {},
+      updatedAt: Date.now()
+    };
+  }
+  function normalizeSquadState(raw) {
+    const def = defaultSquadState();
+    if (!raw || typeof raw !== 'object') return def;
+    const nodes = Array.isArray(raw.nodes) && raw.nodes.length ? raw.nodes.map((n, i) => ({
+      id: String((n && n.id) || ('n' + (i + 1))),
+      title: String((n && n.title) || '').slice(0, 30),
+      time: String((n && n.time) || '').slice(0, 12),
+      place: String((n && n.place) || '').slice(0, 40)
+    })) : def.nodes;
+    return {
+      roomCode: String(raw.roomCode || def.roomCode).slice(0, 12) || def.roomCode,
+      pinEnabled: !!raw.pinEnabled,
+      pinHash: isPinHash(raw.pinHash) ? raw.pinHash : '',
+      nodes,
+      checklist: raw.checklist && typeof raw.checklist === 'object' ? raw.checklist : {},
+      updatedAt: raw.updatedAt || Date.now()
+    };
+  }
+  function loadSquadState() {
+    const raw = readLS(LS.squad, null);
+    if (!raw || typeof raw !== 'object') {
+      const def = defaultSquadState();
+      writeLS(LS.squad, def);
+      return def;
+    }
+    const norm = normalizeSquadState(raw);
+    // 迁移旧版：清除历史明文 pin 字段，只保留 pinHash
+    if (Object.prototype.hasOwnProperty.call(raw, 'pin')) writeLS(LS.squad, norm);
+    return norm;
+  }
+  function squadCanEdit(state) {
+    return !!(state && state.pinEnabled && isPinHash(state.pinHash) && squadEditUnlocked);
+  }
+  function squadCanManagePin(state) {
+    return !!(state && state.pinEnabled && (!state.pinHash || squadCanEdit(state)));
+  }
+
+  function renderSquad() {
+    const state = loadSquadState();
+    const canEdit = squadCanEdit(state);
+    const ro = canEdit ? '' : 'disabled';
+    const pinEditable = squadCanManagePin(state);
+    const pinInput = state.pinEnabled
+      ? `<input type="password" id="pt-squad-pin-value" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="${state.pinHash ? '输入新口令可更换' : '设置 4 位数字口令'}" autocomplete="new-password" ${pinEditable ? '' : 'disabled'} aria-label="4 位编辑口令" />`
+      : '';
+    const unlockRow = state.pinEnabled && state.pinHash && !canEdit
+      ? `<div class="zero-pin-unlock"><input type="password" id="pt-squad-unlock" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="输入 4 位编辑口令" autocomplete="current-password" aria-label="输入编辑口令" /><button type="button" class="pt-secondary" id="pt-squad-unlock-btn">验证口令</button></div>`
+      : '';
+    const nodesHtml = state.nodes.map((n, i) => `
+      <div class="zero-trip-node" data-node-id="${esc(n.id)}">
+        <span class="zero-trip-dot">${i + 1}</span>
+        <div class="zero-trip-fields">
+          <div class="zero-trip-line">
+            <input type="text" class="zero-trip-time" data-node-field="time" value="${esc(n.time)}" placeholder="时间" ${ro} aria-label="节点时间" />
+            <input type="text" class="zero-trip-title" data-node-field="title" value="${esc(n.title)}" placeholder="节点名称" ${ro} aria-label="节点名称" />
+            ${canEdit ? `<button type="button" class="zero-mini-danger" data-node-del="${esc(n.id)}">删除</button>` : ''}
+          </div>
+          <input type="text" class="zero-trip-place" data-node-field="place" value="${esc(n.place)}" placeholder="建议仅填地铁口/商圈，勿填具体房号" ${ro} aria-label="节点地点" />
+        </div>
+      </div>`).join('');
+    const pinLocked = state.pinEnabled && !!state.pinHash && !canEdit;
+    const editHint = canEdit
+      ? '发起人 / 口令模式：可编辑节点'
+      : (state.pinEnabled
+        ? (state.pinHash ? '节点只读：输入 4 位口令后解锁编辑' : '节点只读：请先设置 4 位编辑口令')
+        : '节点只读：开启 4 位编辑口令后可编辑');
+    return `
+      <div class="zero-perm-bar">
+        <div class="zero-room-code"><span class="pt-label">房间码</span><strong>${esc(state.roomCode)}</strong></div>
+        <span class="zero-lock-badge">🔒 仅小队可见 · 无公开留言</span>
+      </div>
+      <div class="zero-pin-row">
+        <label class="pt-check"><input type="checkbox" id="pt-squad-pin-toggle" ${state.pinEnabled ? 'checked' : ''} ${pinLocked ? 'disabled' : ''}/> 4 位编辑口令</label>
+        ${pinInput}
+      </div>
+      ${unlockRow}
+      <div class="pt-muted">${editHint}</div>
+      <div class="zero-section-title">关键节点时间轴</div>
+      <div class="zero-trip-timeline">${nodesHtml}</div>
+      ${canEdit ? '<button type="button" class="pt-secondary zero-add-node" id="pt-squad-add-node">＋ 添加节点</button>' : ''}
+      <div class="zero-section-title">行前清单</div>
+      <div class="zero-checklist-grid">
+        ${PRESET_CHECKLIST.map(item => {
+          const on = !!state.checklist[item.id];
+          return `<button type="button" class="zero-check-pill ${on ? 'is-on' : ''}" data-checklist="${item.id}" aria-pressed="${on ? 'true' : 'false'}"><span class="zero-check-mark">${on ? '✓' : '○'}</span>${esc(item.label)}</button>`;
+        }).join('')}
+      </div>
+      <div class="zero-bottom-row">
+        <button type="button" class="pt-secondary" id="pt-squad-open-aa">打开 AA 账单</button>
+        <button type="button" class="pt-primary" id="pt-squad-copy">复制小队卡片</button>
+      </div>`;
+  }
+
+  function buildSquadCardText(state) {
+    const lines = [`【演出小队行程】房间码 ${state.roomCode}`, '🔒 仅小队可见 · 无公开留言'];
+    state.nodes.forEach(n => {
+      lines.push(`· ${n.time || '--:--'} ${n.title || '节点'}${n.place ? ' @ ' + n.place : ''}`);
+    });
+    const done = PRESET_CHECKLIST.filter(x => state.checklist[x.id]).map(x => x.label);
+    const todo = PRESET_CHECKLIST.filter(x => !state.checklist[x.id]).map(x => x.label);
+    lines.push(`行前清单：${done.length ? '已备 ' + done.join('、') : '待准备'}${todo.length ? '；待带 ' + todo.join('、') : ''}`);
+    return lines.join('\n');
+  }
+
+  function bindSquad(body) {
+    const state = loadSquadState();
+    const save = () => {
+      if (!squadCanManagePin(state)) return false;
+      state.updatedAt = Date.now();
+      writeLS(LS.squad, state);
+      return true;
+    };
+    const saveEditable = () => {
+      if (!squadCanEdit(state)) return false;
+      state.updatedAt = Date.now();
+      writeLS(LS.squad, state);
+      return true;
+    };
+    const refresh = () => { body.innerHTML = renderSquad(); bindSquad(body); };
+    const pinToggle = $('#pt-squad-pin-toggle', body);
+    if (pinToggle) pinToggle.addEventListener('change', () => {
+      if (state.pinHash && !squadCanEdit(state)) {
+        pinToggle.checked = !pinToggle.checked;
+        toast('请先验证 4 位编辑口令');
+        return;
+      }
+      state.pinEnabled = pinToggle.checked;
+      if (state.pinEnabled) {
+        state.pinHash = '';
+        squadEditUnlocked = true;
+        toast('已开启编辑口令，请设置 4 位数字口令');
+      } else {
+        state.pinHash = '';
+        squadEditUnlocked = false;
+        toast('节点已设为只读');
+      }
+      state.updatedAt = Date.now();
+      writeLS(LS.squad, state);
+      refresh();
+    });
+    const pinValue = $('#pt-squad-pin-value', body);
+    if (pinValue) {
+      pinValue.addEventListener('input', () => {
+        if (!squadCanManagePin(state)) { pinValue.value = ''; return; }
+        pinValue.value = pinValue.value.replace(/\D/g, '').slice(0, 4);
+        const pin = pinValue.value;
+        if (pin.length < 4) {
+          state.pinHash = '';
+          state.updatedAt = Date.now();
+          writeLS(LS.squad, state);
+          return;
+        }
+        hashSquadPin(state.roomCode, pin).then(h => {
+          if (!pinValue.isConnected) return;
+          state.pinHash = h;
+          state.updatedAt = Date.now();
+          writeLS(LS.squad, state);
+          squadEditUnlocked = true;
+          toast('已设置编辑口令');
+          refresh();
+        }).catch(err => toast(err && err.message ? err.message : '口令哈希失败'));
+      });
+    }
+    const unlockBtn = $('#pt-squad-unlock-btn', body);
+    const unlockInput = $('#pt-squad-unlock', body);
+    async function tryUnlock() {
+      const val = String((unlockInput && unlockInput.value) || '').replace(/\D/g, '').slice(0, 4);
+      if (!isPinHash(state.pinHash)) { toast('请先设置 4 位编辑口令'); return; }
+      if (!/^\d{4}$/.test(val)) { toast('口令不正确'); return; }
+      try {
+        const h = await hashSquadPin(state.roomCode, val);
+        if (h === state.pinHash) {
+          squadEditUnlocked = true;
+          toast('口令正确，可编辑节点');
+          refresh();
+        } else {
+          toast('口令不正确');
+        }
+      } catch (err) {
+        toast(err && err.message ? err.message : '口令校验失败');
+      }
+    }
+    if (unlockBtn) unlockBtn.addEventListener('click', tryUnlock);
+    if (unlockInput) unlockInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); tryUnlock(); } });
+
+    $all('.zero-trip-node', body).forEach(row => {
+      const id = row.dataset.nodeId;
+      const node = state.nodes.find(n => n.id === id);
+      if (!node) return;
+      $all('[data-node-field]', row).forEach(input => {
+        input.addEventListener('input', () => {
+          if (!squadCanEdit(state)) return;
+          const field = input.dataset.nodeField;
+          if (field === 'title' || field === 'time' || field === 'place') { node[field] = input.value; saveEditable(); }
+        });
+      });
+      const del = $('[data-node-del]', row);
+      if (del) del.addEventListener('click', () => {
+        if (!squadCanEdit(state)) return;
+        state.nodes = state.nodes.filter(n => n.id !== id);
+        saveEditable();
+        refresh();
+      });
+    });
+    const addBtn = $('#pt-squad-add-node', body);
+    if (addBtn) addBtn.addEventListener('click', () => {
+      if (!squadCanEdit(state)) return;
+      state.nodes.push({ id: 'n' + Date.now(), title: '新节点', time: '', place: '' });
+      saveEditable();
+      refresh();
+    });
+    $all('[data-checklist]', body).forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!squadCanEdit(state)) { toast('节点只读：请先验证 4 位编辑口令'); return; }
+        const id = btn.dataset.checklist;
+        state.checklist[id] = !state.checklist[id];
+        state.updatedAt = Date.now();
+        writeLS(LS.squad, state);
+        const on = !!state.checklist[id];
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const mark = $('.zero-check-mark', btn);
+        if (mark) mark.textContent = on ? '✓' : '○';
+      });
+    });
+    const aaBtn = $('#pt-squad-open-aa', body);
+    if (aaBtn) aaBtn.addEventListener('click', () => openModal('aa'));
+    const copyBtn = $('#pt-squad-copy', body);
+    if (copyBtn) copyBtn.addEventListener('click', () => copyText(buildSquadCardText(state)));
+  }
+
   // ---------- 工具渲染 ----------
   function renderTool(key) {
     const renderers = { light: renderLight, clock: renderClock, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad };
@@ -334,19 +621,6 @@
       <div class="pt-muted">词表与规则校对仅供参考，以各平台实际审核为准。</div>`;
   }
 
-  // ---------- 零公开留言功能：演出小队行程（仅管理员模式可见） ----------
-  const PRESET_CHECKLIST = [
-    { id: 'idcard', label: '身份证' },
-    { id: 'powerbank', label: '充电宝' },
-    { id: 'lightstick', label: '应援棒·电池' },
-    { id: 'throat', label: '润喉糖·纸巾' }
-  ];
-  const DEFAULT_SQUAD_NODES = [
-    { id: 'n1', title: '集合碰头', time: '15:00', place: '地铁口' },
-    { id: 'n2', title: '检票入场', time: '18:30', place: '场馆检票口' },
-    { id: 'n3', title: '散场碰头', time: '21:30', place: '场馆东门' },
-    { id: 'n4', title: '住宿区域', time: '22:00', place: '场馆周边商圈' }
-  ];
   // ---------- 绑定 ----------
   function bindTool(key, body) {
     const bind = { light: bindLight, clock: bindClock, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad };
@@ -858,6 +1132,7 @@
       renderRows();
     }
     function renderRows() {
+      if (!$('#pt-fx-amount', body)) return;
       const amount = Number($('#pt-fx-amount', body).value || 0);
       const base = $('#pt-fx-base', body).value;
       const manual = $('#pt-fx-manual', body).checked;

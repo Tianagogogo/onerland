@@ -51,6 +51,17 @@
     return new Blob([arr], { type: mime });
   }
 
+  function isIOSDevice() {
+    try {
+      var ua = navigator.userAgent || '';
+      return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    } catch (e) { return false; }
+  }
+  function saveAllLabel(n) {
+    return isIOSDevice() ? `一键保存全部 (${n}张)` : `直接下载全部 (${n}张)`;
+  }
+  window.onerlandSaveAllLabel = saveAllLabel;
+
   async function saveAllImages(items, opts) {
     items = (items || []).filter(x => x && x.blob);
     if (!items.length) return toast('还没有可保存的结果');
@@ -73,22 +84,24 @@
       toast('已直接下载原图，也可长按上方图片保存');
       return;
     }
-    try {
-      const files = safeItems.map(it => new File([it.blob], it.fileName, { type: it.blob.type || 'image/jpeg' }));
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' &&
-          typeof navigator.canShare === 'function' && navigator.canShare({ files })) {
-        await navigator.share({ files, title: opts.title || '保存图片' });
-        toast(`已打开系统分享面板，可一次存入 ${files.length} 张图像`);
-        return;
+    if (isIOSDevice()) {
+      try {
+        const files = safeItems.map(it => new File([it.blob], it.fileName, { type: it.blob.type || 'image/jpeg' }));
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' &&
+            typeof navigator.canShare === 'function' && navigator.canShare({ files })) {
+          await navigator.share({ files, title: opts.title || '保存图片' });
+          toast(`已打开系统分享面板，可一次存入 ${files.length} 张图像`);
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
       }
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
     }
     for (let i = 0; i < safeItems.length; i++) {
       downloadBlob(safeItems[i].blob, safeItems[i].fileName);
-      if (i < safeItems.length - 1) await new Promise(r => setTimeout(r, 200));
+      if (i < safeItems.length - 1) await new Promise(r => setTimeout(r, 300));
     }
-    toast(`已逐张保存 ${safeItems.length} 张图片`);
+    toast(`已逐张下载 ${safeItems.length} 张原图`);
   }
   window.onerlandSaveAllImages = saveAllImages;
 
@@ -442,7 +455,7 @@
 
     function updateGridButtons() {
       gridSaveBtn.disabled = !slices.length;
-      gridSaveBtn.textContent = `一键保存全部 (${slices.length}张)`;
+      gridSaveBtn.textContent = (window.onerlandSaveAllLabel || (n => `直接下载全部 (${n}张)`))(slices.length);
       gridZipBtn.disabled = slices.length < 2;
       gridZipBtn.classList.toggle('it-hidden', slices.length < 2);
     }
@@ -628,7 +641,7 @@
       const infoEl = $('#wf-slice-info', body);
       if (infoEl) infoEl.textContent = `共 ${nCount} 张 · 每张 ${exportW}×${Math.round(exportW * rh / rw)}px`;
       wfSaveBtn.disabled = false;
-      wfSaveBtn.textContent = `一键保存全部 (${nCount}张)`;
+      wfSaveBtn.textContent = (window.onerlandSaveAllLabel || (n => `直接下载全部 (${n}张)`))(nCount);
       wfZipBtn.disabled = nCount < 2;
       wfZipBtn.classList.toggle('it-hidden', nCount < 2);
       zoomInput.value = String(zoom);
@@ -957,9 +970,12 @@
       const lw = Math.max(24, Math.round(w * (s.size / 100) * 0.6));
       const lh = Math.max(12, Math.round(lw * logoImg.naturalHeight / Math.max(1, logoImg.naturalWidth)));
       if (s.mode === 'corner') {
-        ctx.translate(w - margin, h - margin);
+        const pos = s.logoPos || { x: 0.88, y: 0.88 };
+        const cx = Math.max(lw / 2 + 2, Math.min(w - lw / 2 - 2, w * pos.x));
+        const cy = Math.max(lh / 2 + 2, Math.min(h - lh / 2 - 2, h * pos.y));
+        ctx.translate(cx, cy);
         ctx.rotate(s.rad);
-        ctx.drawImage(logoImg, -lw, -lh, lw, lh);
+        ctx.drawImage(logoImg, -lw / 2, -lh / 2, lw, lh);
       } else {
         ctx.translate(w / 2, h / 2);
         ctx.rotate(s.rad);
@@ -1035,6 +1051,21 @@
           </div>
         </div>
       </div>
+      <div class="it-panel" id="it-wm-preview-panel">
+        <div class="pt-label">Logo 位置预览（切换 Logo 水印 + 角落角标后，可按住 Logo 直接拖动）</div>
+        <div class="wf-preview-stage" id="it-wm-preview-stage">
+          <canvas id="it-wm-preview" class="wf-preview-canvas"></canvas>
+          <span id="it-wm-preview-empty" class="wf-preview-empty">选择图片与 Logo 后可在这里拖动 Logo 调整位置</span>
+        </div>
+        <div class="pt-row wf-corner-row" id="it-wm-pos-presets">
+          <button type="button" class="pt-secondary" data-wmpos="tl">左上</button>
+          <button type="button" class="pt-secondary" data-wmpos="tr">右上</button>
+          <button type="button" class="pt-secondary" data-wmpos="center">居中</button>
+          <button type="button" class="pt-secondary" data-wmpos="bl">左下</button>
+          <button type="button" class="pt-secondary" data-wmpos="br">右下</button>
+        </div>
+        <span class="it-muted" id="it-wm-pos-hint">当前 Logo 位置：右下角（x 88% / y 88%）</span>
+      </div>
       <div class="pt-row">
         <button type="button" class="pt-primary" id="it-wm-process">开始处理</button>
         <button type="button" class="pt-secondary" id="it-wm-save" disabled>一键保存全部 (0张)</button>
@@ -1047,8 +1078,17 @@
     let files = [];
     let logoImg = null;
     let logoUrl = '';
+    let previewImg = null;
+    let previewUrl = '';
+    let logoPos = { x: 0.88, y: 0.88 };
+    let dragWm = null;
     let results = [];
     let blendMode = 'source-over';
+    const wmPreviewCanvas = $('#it-wm-preview', body);
+    const wmPreviewStage = $('#it-wm-preview-stage', body);
+    const wmPreviewEmpty = $('#it-wm-preview-empty', body);
+    const wmPosHint = $('#it-wm-pos-hint', body);
+    const wmPreviewCtx = wmPreviewCanvas ? wmPreviewCanvas.getContext('2d') : null;
     const resultsEl = $('#it-wm-results', body);
     const progressEl = $('#it-wm-progress', body);
     const saveBtn = $('#it-wm-save', body);
@@ -1057,7 +1097,7 @@
     function updateWmSaveButtons() {
       const n = results.length;
       saveBtn.disabled = !n;
-      saveBtn.textContent = `一键保存全部 (${n}张)`;
+      saveBtn.textContent = (window.onerlandSaveAllLabel || (n => `直接下载全部 (${n}张)`))(n);
       zipBtn.disabled = n < 2;
       zipBtn.classList.toggle('it-hidden', n < 2);
     }
@@ -1067,11 +1107,102 @@
       resultsEl.innerHTML = '';
       updateWmSaveButtons();
     }
+    function updateWmPosHint() {
+      if (!wmPosHint) return;
+      let name = '自定义';
+      const near = (v, t) => Math.abs(v - t) < 0.08;
+      if (near(logoPos.x, 0.12) && near(logoPos.y, 0.12)) name = '左上';
+      else if (near(logoPos.x, 0.88) && near(logoPos.y, 0.12)) name = '右上';
+      else if (near(logoPos.x, 0.12) && near(logoPos.y, 0.88)) name = '左下';
+      else if (near(logoPos.x, 0.88) && near(logoPos.y, 0.88)) name = '右下';
+      else if (near(logoPos.x, 0.5) && near(logoPos.y, 0.5)) name = '居中';
+      wmPosHint.textContent = `当前 Logo 位置：${name}（x ${Math.round(logoPos.x * 100)}% / y ${Math.round(logoPos.y * 100)}%）`;
+    }
+    function renderWmPreview() {
+      if (!wmPreviewCanvas || !wmPreviewCtx) return;
+      if (!previewImg) {
+        wmPreviewCanvas.width = 0; wmPreviewCanvas.height = 0;
+        wmPreviewCanvas.classList.add('it-hidden');
+        if (wmPreviewEmpty) wmPreviewEmpty.classList.remove('it-hidden');
+        return;
+      }
+      const maxDim = 560;
+      const iw = previewImg.naturalWidth || 1, ih = previewImg.naturalHeight || 1;
+      const sc = Math.min(1, maxDim / Math.max(iw, ih));
+      const w = Math.max(2, Math.round(iw * sc)), h = Math.max(2, Math.round(ih * sc));
+      wmPreviewCanvas.width = w; wmPreviewCanvas.height = h;
+      wmPreviewCanvas.classList.remove('it-hidden');
+      if (wmPreviewEmpty) wmPreviewEmpty.classList.add('it-hidden');
+      wmPreviewCtx.clearRect(0, 0, w, h);
+      wmPreviewCtx.drawImage(previewImg, 0, 0, w, h);
+      const s = readSettings();
+      if ((s.type === 'logo' && logoImg) || s.type === 'text') {
+        try { drawWatermark(wmPreviewCtx, w, h, s, logoImg); } catch (e) {}
+      }
+      updateWmPosHint();
+    }
+    function wmPointerPos(ev) {
+      const r = wmPreviewCanvas.getBoundingClientRect();
+      return {
+        x: (ev.clientX - r.left) / Math.max(1, r.width),
+        y: (ev.clientY - r.top) / Math.max(1, r.height),
+        px: ev.clientX - r.left, py: ev.clientY - r.top,
+        rw: r.width, rh: r.height
+      };
+    }
+    function hitWmLogo(ev) {
+      if (!logoImg || !wmPreviewCanvas || !wmPreviewCanvas.width) return false;
+      const s = readSettings();
+      if (s.type !== 'logo' || s.mode !== 'corner') return false;
+      const p = wmPointerPos(ev);
+      const lw = Math.max(24, Math.round(wmPreviewCanvas.width * (s.size / 100) * 0.6));
+      const lh = Math.max(12, Math.round(lw * logoImg.naturalHeight / Math.max(1, logoImg.naturalWidth)));
+      const cx = p.x * p.rw, cy = p.y * p.rh;
+      const lx = logoPos.x * p.rw, ly = logoPos.y * p.rh;
+      return Math.abs(cx - lx) <= lw / 2 + 14 && Math.abs(cy - ly) <= lh / 2 + 14;
+    }
+    if (wmPreviewCanvas) {
+      wmPreviewCanvas.addEventListener('pointerdown', ev => {
+        if (!hitWmLogo(ev)) return;
+        ev.preventDefault();
+        try { wmPreviewCanvas.setPointerCapture(ev.pointerId); } catch (e) {}
+        const p = wmPointerPos(ev);
+        dragWm = { dx: logoPos.x - p.x, dy: logoPos.y - p.y, pointerId: ev.pointerId };
+        wmPreviewStage && wmPreviewStage.classList.add('is-dragging');
+      });
+      wmPreviewCanvas.addEventListener('pointermove', ev => {
+        if (!dragWm) return;
+        ev.preventDefault();
+        const p = wmPointerPos(ev);
+        logoPos = {
+          x: Math.max(0.02, Math.min(0.98, p.x + dragWm.dx)),
+          y: Math.max(0.02, Math.min(0.98, p.y + dragWm.dy))
+        };
+        renderWmPreview();
+      });
+      const endWmDrag = ev => {
+        if (!dragWm) return;
+        if (ev && ev.preventDefault) ev.preventDefault();
+        dragWm = null;
+        wmPreviewStage && wmPreviewStage.classList.remove('is-dragging');
+      };
+      wmPreviewCanvas.addEventListener('pointerup', endWmDrag);
+      wmPreviewCanvas.addEventListener('pointercancel', endWmDrag);
+    }
+    $('#it-wm-pos-presets', body).addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-wmpos]');
+      if (!btn) return;
+      const spots = { tl: [0.12, 0.12], tr: [0.88, 0.12], center: [0.5, 0.5], bl: [0.12, 0.88], br: [0.88, 0.88] };
+      const sp = spots[btn.dataset.wmpos] || spots.br;
+      logoPos = { x: sp[0], y: sp[1] };
+      renderWmPreview();
+    });
     $('#it-wm-blend-row', body).addEventListener('click', ev => {
       const btn = ev.target.closest('[data-blend]');
       if (!btn) return;
       blendMode = btn.dataset.blend || 'source-over';
       $all('[data-blend]', body).forEach(b => b.classList.toggle('is-on', b === btn));
+      renderWmPreview();
     });
 
     function renderResults() {
@@ -1081,12 +1212,21 @@
       </button>`).join('');
     }
 
-    $('#it-wm-files', body).addEventListener('change', ev => {
+    $('#it-wm-files', body).addEventListener('change', async ev => {
       files = Array.from(ev.target.files || []);
       revokeResults();
       $('#it-wm-count', body).textContent = files.length ? `已选择 ${files.length} 张` : '未选择图片';
       progressEl.textContent = files.length ? `待处理 ${files.length} 张` : '等待选择图片';
       ev.target.value = '';
+      if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
+      previewImg = null;
+      if (files.length) {
+        try {
+          const loaded = await loadImageBlob(files[0]);
+          previewImg = loaded.img; previewUrl = loaded.url;
+        } catch (e) { toast('首张预览读取失败，仍可继续处理'); }
+      }
+      renderWmPreview();
     });
 
     $('#it-wm-logo', body).addEventListener('change', async ev => {
@@ -1099,6 +1239,7 @@
         $('#it-wm-logo-name', body).textContent = f.name;
         const radio = $('input[name="it-wm-type"][value="logo"]', body);
         if (radio) radio.checked = true;
+        renderWmPreview();
       } catch (err) {
         toast('Logo 图片读取失败');
       }
@@ -1115,12 +1256,18 @@
         size: Number($('#it-wm-size', body).value),
         rad: Number($('#it-wm-rotate', body).value) * Math.PI / 180,
         gap: Number($('#it-wm-gap', body).value),
-        blend: blendMode
+        blend: blendMode,
+        logoPos: { x: logoPos.x, y: logoPos.y }
       };
     }
 
     ['it-wm-opacity', 'it-wm-size', 'it-wm-rotate', 'it-wm-gap'].forEach(id => {
       bindRange(body, id, id === 'it-wm-opacity' ? '%' : (id === 'it-wm-rotate' ? '°' : ''));
+      const el = $('#' + id, body);
+      if (el) el.addEventListener('input', renderWmPreview);
+    });
+    body.addEventListener('change', ev => {
+      if (ev.target && /name="it-wm-(type|mode)"/.test(ev.target.name || '')) renderWmPreview();
     });
 
     $('#it-wm-process', body).addEventListener('click', async () => {
@@ -1193,9 +1340,11 @@
       }
     });
 
+    renderWmPreview();
     return () => {
       revokeResults();
       if (logoUrl) URL.revokeObjectURL(logoUrl);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }
 
@@ -1352,7 +1501,7 @@
     function updatePvSaveButtons() {
       const done = items.filter(it => it.status === 'cleared' && it.blob);
       saveBtn.disabled = !done.length;
-      saveBtn.textContent = `一键保存全部 (${done.length}张)`;
+      saveBtn.textContent = (window.onerlandSaveAllLabel || (n => `直接下载全部 (${n}张)`))(done.length);
       zipBtn.disabled = done.length < 2;
       zipBtn.classList.toggle('it-hidden', done.length < 2);
     }
