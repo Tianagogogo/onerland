@@ -526,7 +526,7 @@
   .preview-scrub .scrub-times b,.kf-scrub .scrub-times b{ color:var(--brand-d); font-weight:700; }
   @media (max-width:899px){
     body:not(.flow-mode) #previewDock .btn-row{ flex-wrap:wrap; }
-    body:not(.flow-mode) #previewDock #fineTuneSegmentBtn{ flex:1 1 100%; }
+    body:not(.flow-mode) #previewDock #fineTuneSegmentBtn{ flex:0 1 auto; width:auto; min-width:0; padding:0 16px; white-space:nowrap; }
   }
   #prevScrub,#kfTimeRange{
     display:block; width:100% !important; height:46px !important;
@@ -594,7 +594,7 @@
   .batch-card .batch-state{ margin-left:auto; font-size:12.5px; font-weight:600; color:var(--muted); }
   .batch-card.picked .batch-state{ color:#0f766e; }
   .batch-thumb{ position:relative; border-radius:14px; overflow:hidden; background:#0e1116; cursor:pointer; }
-  .batch-thumb img{ display:block; width:100%; height:auto; }
+  .batch-thumb img{ display:block; width:100%; height:auto; object-fit:cover; object-position:center top; }
   .batch-box{ position:absolute; border:2px solid rgba(255,255,255,.85); border-radius:8px;
     background:rgba(255,255,255,.06); padding:0; min-height:0; cursor:pointer;
     box-shadow:0 0 0 1px rgba(15,23,42,.35); }
@@ -1790,6 +1790,11 @@
     opacity:0; transform:translateX(-50%) translateY(-8px) !important;
   }
   .toast.show{ opacity:1 !important; transform:translateX(-50%) translateY(0) !important; }
+  .toast.toast-top{
+    top:calc(env(safe-area-inset-top,0px) + 12px) !important; bottom:auto !important;
+    z-index:300 !important; box-shadow:0 8px 22px -10px rgba(15,23,42,.5) !important;
+  }
+  .toast.toast-top.show{ opacity:1 !important; transform:translateX(-50%) translateY(0) !important; }
 
   /* ===== Focus v9：四屏流程（1 选视频 → 2 点人 → 3 处理中 → 4 成片） ===== */
   body.flow-mode{
@@ -2144,11 +2149,14 @@
   }
   #focusFlow #previewDock #fineTuneSegmentBtn{
     display:inline-flex !important; align-items:center !important; justify-content:center !important;
-    min-height:42px !important; padding:0 14px !important; border-radius:999px !important;
+    flex:0 1 auto !important; width:auto !important; min-width:0 !important; max-width:100% !important;
+    min-height:42px !important; height:42px !important; padding:0 16px !important; border-radius:999px !important;
     border:1px solid var(--line) !important; background:#fff !important;
     color:var(--brand-d) !important; font-size:13.5px !important; font-weight:650 !important;
-    white-space:nowrap !important;
+    white-space:nowrap !important; box-sizing:border-box !important;
   }
+  #focusFlow #previewDock #prevPlayBtn{ height:42px !important; }
+  #focusFlow #previewDock .btn-row{ gap:10px !important; align-items:center !important; }
   #focusFlow #previewDock #exportDockProgress{
     width:100% !important; margin-top:8px !important; padding:8px 10px !important;
     border:1px solid var(--line) !important; border-radius:12px !important;
@@ -2354,7 +2362,7 @@
     </div>
     <div class="btn-row">
       <button type="button" id="prevPlayBtn">播放看看</button>
-      <button type="button" id="fineTuneSegmentBtn">这里歪了？改这一小段</button>
+      <button type="button" id="fineTuneSegmentBtn">改这一小段</button>
       <button type="button" id="soundBtn" class="ghost">声音：关</button>
       <button type="button" id="previewNextBtn">满意，下一步</button>
       <button type="button" class="primary" id="previewExportBtn">保存</button>
@@ -2720,6 +2728,7 @@
         <b id="pauseTitle">停在这里了：点一下他本人，接着追</b>
         <p id="pauseText">这一格画面没认准他。画面上白框是这一格画面的所有人，点他的框（或直接点他一下）就从这里继续；他不在画面里就跳过这一段。</p>
         <div class="btn-row">
+          <button type="button" class="primary pause-pick-confirm hidden" data-pause-confirm>就选他，继续</button>
           <button type="button" id="pauseSkipBtn">跳过这一段，继续跑</button>
           <button type="button" id="pauseFinishBtn">后面跑完再处理</button>
         </div>
@@ -3001,6 +3010,7 @@
         <h2 class="flow-pause-title">停在这一帧，点一下他本人</h2>
         <p class="flow-pause-text" id="flowPauseText">认不准了，镜头停住等你确认；点到谁就锚定谁，接着追。</p>
         <div class="flow-pause-actions">
+          <button type="button" class="flow-primary flow-big pause-pick-confirm hidden" data-pause-confirm>就选他，继续</button>
           <button type="button" class="flow-secondary flow-big" id="flowPauseSkipBtn">跳过这一段，继续跑</button>
           <button type="button" class="flow-secondary flow-big" id="flowPauseFinishBtn">后面跑完再处理</button>
         </div>
@@ -3147,9 +3157,11 @@ var S = {
   frameStep:1/30, pauseOnLost:true, pauseGate:null, correctionMarks:[]
 };
 
-function toast(msg){
-  var t=$("toast"); t.textContent=msg; t.classList.add("show");
-  clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove("show"); }, 2000);
+function toast(msg,topSafe){
+  var t=$("toast"); t.textContent=msg;
+  t.classList.toggle("toast-top",!!topSafe);
+  t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove("show"); }, 2200);
 }
 function setPickDirty(v){
   S.pickDirty=!!v;
@@ -4405,25 +4417,46 @@ function skipAllLost(){
    One submit queues every chosen stretch through the capped
    re-identify recompute; each marks done unconditionally, so the
    queue strictly drains — total submissions = stretches chosen. */
-function captureThumb(){
+function captureThumb(boxes){
   try{
+    var vw=S.vw||vid.videoWidth||560, vh=S.vh||vid.videoHeight||560;
+    var sx=0, sy=0, sw=vw, sh=vh;
+    var valid=(boxes||[]).filter(function(b){ return b && b.w>0 && b.h>0; });
+    if(valid.length && vw>0 && vh>0){
+      var minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity;
+      valid.forEach(function(b){
+        minX=Math.min(minX,b.x); maxX=Math.max(maxX,b.x+b.w);
+        minY=Math.min(minY,b.y); maxY=Math.max(maxY,b.y+b.h);
+      });
+      var bh=Math.max(1,maxY-minY), bw=Math.max(1,maxX-minX);
+      sh=clamp(Math.max(bh*1.28, vh*0.42), Math.min(vh,1), vh);
+      /* 头顶至少留 10%–15%：以最小 y 为基准向上扩，并夹在 0..vh 内 */
+      var headPad=sh*0.13;
+      sy=clamp(minY-headPad, 0, Math.max(0,vh-sh));
+      sw=clamp(Math.max(sh*1.15, bw*1.45), Math.min(vw,1), vw);
+      sx=clamp((minX+maxX)/2-sw/2, 0, Math.max(0,vw-sw));
+    }
     var c=document.createElement("canvas");
-    var w=Math.min(560,S.vw||560);
-    c.width=w; c.height=Math.max(2,Math.round(w*(S.vh/Math.max(S.vw,1))));
-    c.getContext("2d").drawImage(vid,0,0,c.width,c.height);
-    return c.toDataURL("image/jpeg",0.72);
-  }catch(e){ return ""; }
+    var outW=Math.min(560,sw);
+    c.width=Math.max(2,Math.round(outW));
+    c.height=Math.max(2,Math.round(outW*(sh/sw)));
+    var srcW=vid.videoWidth||vw, srcH=vid.videoHeight||vh;
+    var kx=srcW/vw, ky=srcH/vh;
+    c.getContext("2d").drawImage(vid,
+      sx*kx, sy*ky, sw*kx, sh*ky, 0, 0, c.width, c.height);
+    return {url:c.toDataURL("image/jpeg",0.72), crop:{x:sx,y:sy,w:sw,h:sh}};
+  }catch(e){ return {url:"", crop:{x:0,y:0,w:S.vw||1,h:S.vh||1}}; }
 }
 function buildBatchPick(seg){
   var t=clamp((seg.start+seg.end)/2,S.trimStart,S.trimEnd);
   var track=segTrack(seg);
   return anchorHistForSeg(seg,track).then(function(ctx){
     return seekTo(t).then(function(){
-      var thumb=captureThumb();
       var refH=ctx?ctx.refH:(S.selected?S.selected.h:S.vh*0.6);
       function finish(boxes){
         boxes=(boxes||[]).filter(function(b){ return b.h>S.vh*0.05; });
-        var pick={seg:seg,t:t,thumb:thumb,boxes:boxes,refH:refH,
+        var shot=captureThumb(boxes);
+        var pick={seg:seg,t:t,thumb:shot.url,thumbCrop:shot.crop,boxes:boxes,refH:refH,
           box:null,manual:false,preselected:false};
         if(ctx && ctx.hist && boxes.length){
           var profile=faceProfileForSeg(seg);
@@ -4522,13 +4555,14 @@ function renderBatch(){
     card.appendChild(head);
     var thumb=document.createElement("div");
     thumb.className="batch-thumb";
+    var crop=pick.thumbCrop || {x:0,y:0,w:S.vw||1,h:S.vh||1};
     if(pick.thumb){
       var img=document.createElement("img");
       img.src=pick.thumb;
       img.alt="没认准的那一小段 "+fmt(seg.start)+" 到 "+fmt(seg.end)+" 的代表格";
       thumb.appendChild(img);
     } else {
-      thumb.style.aspectRatio=(S.vw||16)+"/"+(S.vh||9);
+      thumb.style.aspectRatio=(crop.w||16)+"/"+(crop.h||9);
     }
     function paintBoxes(){
       Array.prototype.forEach.call(thumb.querySelectorAll(".batch-box"),
@@ -4544,10 +4578,10 @@ function renderBatch(){
           Math.abs(b.w-pick.box.w)<1 && Math.abs(b.h-pick.box.h)<1;
         btn.setAttribute("aria-pressed",chosen?"true":"false");
         btn.setAttribute("aria-label","选这个人（跟丢 "+(pi+1)+"）");
-        btn.style.left=(b.x/S.vw*100)+"%";
-        btn.style.top=(b.y/S.vh*100)+"%";
-        btn.style.width=(b.w/S.vw*100)+"%";
-        btn.style.height=(b.h/S.vh*100)+"%";
+        btn.style.left=((b.x-crop.x)/crop.w*100)+"%";
+        btn.style.top=((b.y-crop.y)/crop.h*100)+"%";
+        btn.style.width=(b.w/crop.w*100)+"%";
+        btn.style.height=(b.h/crop.h*100)+"%";
         var tag=document.createElement("span");
         tag.className="batch-tag"; tag.textContent="他";
         btn.appendChild(tag);
@@ -4570,8 +4604,8 @@ function renderBatch(){
     thumb.addEventListener("click",function(ev){
       var rect=thumb.getBoundingClientRect();
       if(!rect.width || !rect.height) return;
-      var cx=(ev.clientX-rect.left)/rect.width*S.vw;
-      var cy=(ev.clientY-rect.top)/rect.height*S.vh;
+      var cx=crop.x+(ev.clientX-rect.left)/rect.width*crop.w;
+      var cy=crop.y+(ev.clientY-rect.top)/rect.height*crop.h;
       var h=pick.refH||S.vh*0.6, w=h*0.42;
       pick.box={x:clamp(cx-w/2,0,Math.max(0,S.vw-w)),
         y:clamp(cy-h*0.42,0,Math.max(0,S.vh-h)),w:w,h:h};
@@ -5978,13 +6012,14 @@ function drawOverlay(){
   octx.clearRect(0,0,overlay.width,overlay.height);
   if(!S.vw) return;
   var d=displayRect();
-  function box(b,color,width,label,labelText){
+  function box(b,color,width,label,labelText,fill){
     if(!b || !(b.w>0) || !(b.h>0)) return;
     /* 框坐标先夹回视频画面内：框完整可见，绝不在黑边里画框 */
     var x0=clamp(b.x,0,S.vw), y0=clamp(b.y,0,S.vh);
     var x1=clamp(b.x+b.w,0,S.vw), y1=clamp(b.y+b.h,0,S.vh);
     var bx=(d.x+x0*d.scale)*dpr, by=(d.y+y0*d.scale)*dpr;
     var bw=Math.max(1,(x1-x0)*d.scale*dpr), bh=Math.max(1,(y1-y0)*d.scale*dpr);
+    if(fill){ octx.fillStyle=fill; octx.fillRect(bx,by,bw,bh); }
     octx.strokeStyle=color; octx.lineWidth=width*dpr;
     octx.strokeRect(bx,by,bw,bh);
     if(label){
@@ -6009,12 +6044,23 @@ function drawOverlay(){
   }
   // paused on a lost stretch: every person this frame is tappable
   if(S.pauseGate){
-    (S.pauseGate.cands||[]).forEach(function(b,i){
-      box(b,"rgba(255,255,255,.95)",2.5,"人 "+(i+1),"#1c1f24");
+    var pg=S.pauseGate, pk=pg.picked;
+    var sameBox=function(a,b){ return a&&b&&Math.abs(a.x-b.x)<1&&Math.abs(a.y-b.y)<1&&Math.abs(a.w-b.w)<1&&Math.abs(a.h-b.h)<1; };
+    var matchedPick=false;
+    (pg.cands||[]).forEach(function(b,i){
+      if(pk && sameBox(b,pk)){
+        matchedPick=true;
+        box(b,"#C8102E",3,"✓ 已选","#fff","rgba(200,16,46,.12)");
+      } else {
+        box(b, pk?"rgba(255,255,255,.42)":"rgba(255,255,255,.95)",
+          pk?1.8:2.5,"人 "+(i+1),"#1c1f24");
+      }
     });
-    if(S.pauseGate.heldBox)
-      box(S.pauseGate.heldBox,"#f59e0b",3,"他刚才在这里");
-    if(dragBox) box(dragBox,"#dd0514",2.5,null);
+    if(pk && !matchedPick)
+      box(pk,"#C8102E",3,"✓ 已选","#fff","rgba(200,16,46,.12)");
+    if(pg.heldBox && !(pk && sameBox(pg.heldBox,pk)))
+      box(pg.heldBox,pk?"rgba(245,158,11,.32)":"#f59e0b",pk?2:3,"他刚才在这里");
+    if(dragBox) box(dragBox,"#dd1014",2.5,null);
     return;
   }
   // during processing: live tracking box so the user can SEE it move
@@ -6226,19 +6272,31 @@ overlay.addEventListener("pointerup",function(e){
     return;
   }
   if(S.pauseGate){
-    var pbox;
-    if(dragMoved && dragBox && dragBox.h>S.vh*0.06) pbox=clampBox(dragBox);
-    else{
-      var phit=null, pbest=Infinity;
-      (S.pauseGate.cands||[]).forEach(function(b){
-        if(p.x>=b.x && p.x<=b.x+b.w && p.y>=b.y && p.y<=b.y+b.h &&
-           b.w*b.h<pbest){ phit=b; pbest=b.w*b.h; }
-      });
-      if(phit) pbox={x:phit.x,y:phit.y,w:phit.w,h:phit.h};
-      else{
-        var ph=S.vh*(parseFloat($("boxHeight").value)/100), pw=ph*0.42;
-        pbox=clampBox({x:p.x-pw/2,y:p.y-ph/2,w:pw,h:ph});
+    var pbox=null, phit=null, pbest=Infinity;
+    (S.pauseGate.cands||[]).forEach(function(b){
+      if(p.x>=b.x && p.x<=b.x+b.w && p.y>=b.y && p.y<=b.y+b.h &&
+         b.w*b.h<pbest){ phit=b; pbest=b.w*b.h; }
+    });
+    if(phit && !dragMoved){
+      var chosen={x:phit.x,y:phit.y,w:phit.w,h:phit.h};
+      var prevPick=S.pauseGate.picked;
+      var isSame=prevPick && Math.abs(prevPick.x-chosen.x)<1 &&
+        Math.abs(prevPick.y-chosen.y)<1 &&
+        Math.abs(prevPick.w-chosen.w)<1 && Math.abs(prevPick.h-chosen.h)<1;
+      dragStart=null; dragBox=null; dragMoved=false;
+      if(!isSame){
+        S.pauseGate.picked=chosen;
+        drawOverlay();
+        updatePausePickStatus();
+        toast("已选中该人物，再点红框或确认继续",true);
+        return;
       }
+      pbox=chosen;
+    } else if(dragMoved && dragBox && dragBox.h>S.vh*0.06){
+      pbox=clampBox(dragBox);
+    } else {
+      var ph=S.vh*(parseFloat($("boxHeight").value)/100), pw=ph*0.42;
+      pbox=clampBox({x:p.x-pw/2,y:p.y-ph/2,w:pw,h:ph});
     }
     dragStart=null; dragBox=null; dragMoved=false;
     if(typeof queueLearnSample==="function")
@@ -9350,9 +9408,12 @@ loadFaceProfiles();
    person detector missed are also added as candidates, which
    is where back-turned/occluded lost stretches shrink. */
 var POSE_BYTES=11830306;
+var poseFailToasted=false;
 function ensurePoseModel(){
   if(S.poseState==="ready") return Promise.resolve(true);
   if(S.poseLoading) return S.poseLoading;
+  if(S.poseState==="error" && poseFailToasted)
+    return Promise.reject(new Error(S.poseError||"身形模型未加载"));
   S.poseState="loading"; S.poseError=null;
   diag("姿态工具后台下载中（YOLO11n-pose，"+POSE_CHUNKS+" 块）");
   var jobs=[];
@@ -9384,7 +9445,10 @@ function ensurePoseModel(){
     S.poseState="error"; S.poseLoading=null;
     S.poseError=(e&&e.message)||String(e);
     diag("姿态工具没下载下来，退回他走的路线+认脸判断: "+S.poseError);
-    toast("看身形的工具没下载下来，这次先不用它把关，跟拍照常");
+    if(!poseFailToasted){
+      poseFailToasted=true;
+      toast("身形模型未加载，本次仅用基础跟拍",true);
+    }
     throw e;
   });
   return S.poseLoading;
@@ -10906,9 +10970,36 @@ function searchTemplate(canvas, prevBox, template, scale, lostDur, predCx, predC
    她点一下他本人就从这里接着追（修正点打标记）；跳过则镜头
    平滑滑过这一段；「后面跑完再处理」关掉本轮暂停。她不点，
    就一直停着等——看门狗不许把等待当卡死。 */
+function updatePausePickStatus(){
+  var gate=S.pauseGate; if(!gate) return;
+  var has=!!gate.picked;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pause-confirm]"),function(b){
+    b.classList.toggle("hidden",!has);
+  });
+  var badge=$("stageBadge");
+  if(has && badge){ badge.className="badge"; badge.textContent="已选中该人物，可继续/确认"; }
+  if(has){
+    $("progStatus").innerHTML="<b>已选中该人物，可继续/确认。</b>再点一下红框，或点「就选他，继续」就从这里接着追。";
+    var ps=$("pickStatus"); if(ps) ps.innerHTML="<b>已选中该人物。</b>再点红框或确认即可继续跟拍。";
+    var ft=$("flowPauseText");
+    if(ft) ft.textContent="已选中该人物，可继续/确认：点红框上的「就选他，继续」，或再点一下红框。";
+  }
+}
+Array.prototype.forEach.call(document.querySelectorAll("[data-pause-confirm]"),function(b){
+  b.addEventListener("click",function(){
+    var gate=S.pauseGate; if(!gate || !gate.picked) return;
+    var pbox={x:gate.picked.x,y:gate.picked.y,w:gate.picked.w,h:gate.picked.h};
+    if(typeof queueLearnSample==="function") queueLearnSample(pbox,vid.currentTime,"pause",0);
+    resolvePauseGate({box:pbox});
+    toast("已确认，从这里接着追他");
+  });
+});
 function waitPauseResume(t,cands,heldBox){
   return new Promise(function(resolve){
-    S.pauseGate={t:t,cands:cands||[],heldBox:heldBox,resolve:resolve};
+    S.pauseGate={t:t,cands:cands||[],heldBox:heldBox,picked:null,resolve:resolve};
+    Array.prototype.forEach.call(document.querySelectorAll("[data-pause-confirm]"),function(b){
+      b.classList.add("hidden");
+    });
     S.lastProgressAt=Date.now();
     var panel=$("pausePanel"); if(panel) panel.classList.remove("hidden");
     var badge=$("stageBadge");
@@ -10928,6 +11019,9 @@ function waitPauseResume(t,cands,heldBox){
 function resolvePauseGate(choice){
   var gate=S.pauseGate; if(!gate) return false;
   S.pauseGate=null;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pause-confirm]"),function(b){
+    b.classList.add("hidden");
+  });
   var panel=$("pausePanel"); if(panel) panel.classList.add("hidden");
   S.lastProgressAt=Date.now();
   gate.resolve(choice||{skip:true});
@@ -11558,6 +11652,7 @@ $("startBtn").addEventListener("click",function(){
      the model cannot load, or if a quick probe finds nobody. Any
      mid-run model failure also falls back to manual instead of
      aborting the whole job. */
+  poseFailToasted=false;
   var decide;
   if(keyframeMode){
     $("progStatus").textContent="按你逐帧亲手框的 "+S.manualBoxes.length+" 格走，不重新追踪…";
@@ -14975,7 +15070,7 @@ function drawSplitPreview(cam){
   if(splitCanvas.width!==finW) splitCanvas.width=finW;
   if(splitCanvas.height!==H) splitCanvas.height=H;
   var sctx=splitCanvas.getContext("2d");
-  renderFrame(sctx,finW,H,cam);
+  renderFrame(sctx,finW,H,cam,{t:vid.currentTime});
   pctx.drawImage(splitCanvas,finX,0);
   /* Divider + pane labels. */
   pctx.save();
@@ -14994,11 +15089,16 @@ function drawSplitPreview(cam){
 }
 function drawPreviewFrame(){
   updatePreviewSize();
+  try{
+    pctx.setTransform(1,0,0,1,0,0);
+    pctx.globalAlpha=1; pctx.globalCompositeOperation="source-over";
+    pctx.fillStyle="#0e1116"; pctx.fillRect(0,0,preview.width,preview.height);
+  }catch(e){}
   var cam=interpCam(vid.currentTime);
   if(cam && S.compareMode==="split"){
     drawSplitPreview(cam);
   } else if(cam){
-    var tr=renderFrame(pctx,preview.width,preview.height,cam);
+    var tr=renderFrame(pctx,preview.width,preview.height,cam,{t:vid.currentTime});
     /* 拖动条擦除 (preview only): raw frame in the identical framing
        clipped to the left of the divider, finished frame on the
        right — one picture, wiped. （左右分屏 is the two-video
@@ -15011,7 +15111,7 @@ function drawPreviewFrame(){
       compareX=clamp(S.compareWipe,0.04,0.96)*PW;
       pctx.save();
       pctx.beginPath(); pctx.rect(0,0,compareX,PH); pctx.clip();
-      renderRawFrame(pctx,PW,PH,cam);
+      renderRawFrame(pctx,PW,PH,cam,{t:vid.currentTime});
       pctx.restore();
     }
     // live tracking boxes inside the preview, so following is
@@ -15146,7 +15246,7 @@ function seekPreviewTo(t){
   vid.pause(); S.previewPlaying=false;
   $("prevPlayBtn").textContent="播放看看";
   syncScrubBars(t);
-  return seekTo(t).then(drawPreviewFrame);
+  return seekTo(t).then(function(){ syncScrubBars(vid.currentTime); drawPreviewFrame(); });
 }
 function openFineTuneAtPreviewTime(){
   if(!S.cam.length){ toast("还没有处理结果，先开始跟着他拍再改这一小段"); return; }
@@ -15269,11 +15369,7 @@ $("kfTimeline").addEventListener("click",function(e){
   seekPreviewTo(S.trimStart+f*(S.trimEnd-S.trimStart));
 });
 $("kfTimeRange").addEventListener("input",function(){
-  var t=parseFloat(this.value)||0;
-  vid.pause(); S.previewPlaying=false;
-  if($("prevPlayBtn")) $("prevPlayBtn").textContent="播放看看";
-  syncScrubBars(t);
-  seekTo(t).then(drawPreviewFrame);
+  scrubPreviewTo(this.value);
 });
 $("kfTimeRange").addEventListener("change",function(){
   if(flowMode() && flowState.secondaryTab==="keyframe") flowSchedulePreviewRedraw();
@@ -15789,20 +15885,38 @@ $("prevPlayBtn").addEventListener("click",function(){
     previewLoop();
   }).catch(function(){ toast("播放被浏览器拦了，再点一次试试"); });
 });
-$("prevScrub").addEventListener("input",function(){
-  vid.pause(); S.previewPlaying=false; $("prevPlayBtn").textContent="播放看看";
-  var t=parseFloat(this.value)||0;
+var previewSeekSeq=0;
+function scrubPreviewTo(t){
+  vid.pause(); S.previewPlaying=false;
+  if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
+  if($("prevPlayBtn")) $("prevPlayBtn").textContent="播放看看";
+  t=clamp(parseFloat(t)||0,S.trimStart,S.trimEnd);
   syncScrubBars(t);
-  seekTo(t).then(drawPreviewFrame);
-});
+  var mySeq=++previewSeekSeq;
+  drawPreviewFrame();
+  seekTo(t).then(function(){
+    if(mySeq!==previewSeekSeq) return;
+    syncScrubBars(vid.currentTime);
+    drawPreviewFrame();
+  });
+}
+$("prevScrub").addEventListener("input",function(){ scrubPreviewTo(this.value); });
+$("prevScrub").addEventListener("change",function(){ scrubPreviewTo(this.value); });
 function syncPreviewTimeFromVideo(){
   if(S.processing || S.exporting) return;
   if(!S.points || !S.points.length) return;
   if($("previewDock").classList.contains("hidden")) return;
   syncScrubBars(vid.currentTime);
 }
-vid.addEventListener("timeupdate",syncPreviewTimeFromVideo);
-vid.addEventListener("seeked",syncPreviewTimeFromVideo);
+vid.addEventListener("timeupdate",function(){
+  syncPreviewTimeFromVideo();
+  if(!S.processing && !S.exporting && S.previewPlaying) drawPreviewFrame();
+});
+vid.addEventListener("seeked",function(){
+  syncPreviewTimeFromVideo();
+  if(!S.processing && !S.exporting && !$("previewDock").classList.contains("hidden"))
+    drawPreviewFrame();
+});
 $("soundBtn").addEventListener("click",function(){
   S.sound=!S.sound;
   vid.muted=!S.sound;
@@ -16520,7 +16634,7 @@ function flowOnPauseOpen(){
   var txt=$("flowPauseText");
   if(txt){
     var hasCands=gate && gate.cands && gate.cands.length;
-    txt.textContent="停在这一帧（"+fmt(t)+"）：点画面"+(hasCands?"白框里":"里")+"的他本人，点到谁就锚定谁，接着往下追。";
+    txt.textContent="停在这一帧（"+fmt(t)+"）：点画面"+(hasCands?"候选框":"里")+"里的他本人，选中红框后再确认继续；点到谁就锚定谁。";
   }
   flowLayoutPauseStage();
   setTimeout(flowLayoutPauseStage,60);
@@ -16538,6 +16652,9 @@ function flowOnPauseOpen(){
 }
 function flowOnPauseClose(){
   flowState.paused=false;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pause-confirm]"),function(b){
+    b.classList.add("hidden");
+  });
   var body=FLOW_STEPS[3] ? FLOW_STEPS[3].querySelector(".flow-body") : null;
   if(body) body.classList.remove("flow-paused");
   var box=$("flowPauseBox"); if(box) box.classList.add("hidden");
