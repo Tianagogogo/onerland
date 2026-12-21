@@ -22986,7 +22986,7 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
 .pt-words { display: flex; flex-wrap: wrap; gap: 6px; }
 .pt-words span { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(148,163,184,.16); }
 .pt-preview { min-height: 80px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.7); font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
-.pt-swatch { width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(148,163,184,.45); background: var(--sw); cursor: pointer; }
+.pt-swatch { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 44px; height: 34px; padding: 0 11px; flex: 0 0 auto; border-radius: 10px; border: 1px solid rgba(148,163,184,.45); background: var(--sw); color: #334155; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
 .pt-light-open { overflow: hidden; }
 #pt-light-overlay { position: fixed; inset: 0; z-index: 10001; display: flex; align-items: center; justify-content: center; }
 .pt-light-exit { position: absolute; top: 16px; left: 16px; z-index: 2; border: 1px solid rgba(15,23,42,.2); border-radius: 12px; padding: 8px 12px; background: rgba(255,255,255,.86); cursor: pointer; }
@@ -23044,3 +23044,33 @@ body.tool-mode nav.fixed.bottom-0 #bottom-tab-tools { display: inline-flex !impo
     padding: 0 4px !important;
   }
 }
+
+
+/* 表单标签与输入框留白、颜色选择器尺寸（修复事项备注贴边与色块过扁） */
+.pt-card-grid > label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-slate-600, #475569);
+}
+.pt-card-grid > label input,
+.pt-card-grid > label select { width: 100%; }
+#pt-aa-note { width: 100%; }
+#pt-aa-parts { gap: 10px; padding: 2px 0; }
+#pt-aa-parts .pt-check { padding: 2px 0; }
+.pt-body input[type="color"] {
+  box-sizing: border-box;
+  width: 52px;
+  min-width: 52px;
+  height: 36px;
+  padding: 2px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.pt-body input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.pt-body input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(148,163,184,.35); border-radius: 6px; }
+.pt-body input[type="color"]::-moz-color-swatch { border: 1px solid rgba(148,163,184,.35); border-radius: 6px; }
