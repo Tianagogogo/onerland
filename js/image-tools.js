@@ -12,7 +12,7 @@
   const $all = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   function toast(msg) { if (typeof showToast === 'function') showToast(msg); else window.alert(msg); }
   function tick() { return new Promise(r => setTimeout(r, 0)); }
-  function localNote() { return '<div class="it-local-note">仅在本地处理，不上传服务器</div>'; }
+  function localNote() { return '<div class="it-local-note">仅在本机处理，不上传</div>'; }
   function preview(dataUrl, opts) {
     if (typeof window.openLocalImagePreview === 'function') {
       window.openLocalImagePreview(dataUrl, opts || {});
@@ -135,7 +135,7 @@
     jszipPromise = loadVendorLoader()
       .then(lib => lib.loadLib('jszip', '3.10.1', 'dist/jszip.min.js', 'JSZip'))
       .then(() => window.JSZip)
-      .catch(e => { jszipPromise = null; throw new Error('JSZip 加载失败，请检查网络后重试'); });
+      .catch(e => { jszipPromise = null; throw new Error('打包工具没准备好，请检查网络后重试'); });
     return jszipPromise;
   }
 
@@ -234,8 +234,8 @@
         <button type="button" class="it-tab" data-col-mode="subtitle">台词拼接</button>
       </div>
       <div class="it-file-row">
-        <label class="it-file-btn"><input type="file" id="it-col-files" accept="image/*" multiple />选择图片（可多选）</label>
-        <span class="it-muted" id="it-col-count">未选择图片</span>
+        <label class="it-file-btn"><input type="file" id="it-col-files" accept="image/*" multiple />选择图片</label>
+        <span class="it-muted" id="it-col-count">先选图片</span>
       </div>
       <div id="it-col-list" class="it-sort-list"></div>
       <div class="it-controls">
@@ -253,7 +253,7 @@
         <select id="it-col-format"><option value="png">PNG</option><option value="jpg">JPEG</option></select>
         <button type="button" class="pt-primary" id="it-col-render">生成预览</button>
       </div>
-      <div class="it-muted">竖屏长图：统一宽度纵向拼接；台词拼接：第 1 张保留全图，第 2 张起截取底部字幕条依次拼接。导出自动清除 EXIF。</div>`;
+      <div class="it-muted">竖屏长图：等宽纵向拼接；台词拼接：第一张保留全图，之后只截取底部字幕条依次拼接。导出图已清掉定位和拍摄信息。</div>`;
 
     const items = [];
     let mode = 'long';
@@ -261,7 +261,7 @@
     const countEl = $('#it-col-count', body);
 
     function renderList() {
-      countEl.textContent = items.length ? `已选择 ${items.length} 张 · 可上下移动排序` : '未选择图片';
+      countEl.textContent = items.length ? `已选择 ${items.length} 张 · 可上下移动排序` : '先选图片';
       if (!items.length) {
         listEl.innerHTML = '<div class="it-empty">还没有图片，点击上方「选择图片」添加</div>';
         return;
@@ -348,7 +348,7 @@
         canvas.width = W * scale;
         canvas.height = Math.max(1, Math.round(totalH * scale));
         const ctx = canvas.getContext('2d');
-        if (!ctx) throw new Error('浏览器不支持 Canvas');
+        if (!ctx) throw new Error('当前浏览器不支持此功能');
         ctx.scale(scale, scale);
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, totalH);
@@ -384,7 +384,7 @@
     body.innerHTML = `${localNote()}
       <div class="it-file-row">
         <label class="it-file-btn"><input type="file" id="it-grid-file" accept="image/*" />选择图片</label>
-        <span class="it-muted" id="it-grid-info">未选择图片</span>
+        <span class="it-muted" id="it-grid-info">先选图片</span>
       </div>
       <div class="wf-tabs" role="tablist">
         <button type="button" class="wf-tab is-on" data-grid-tab="grid">九宫格切图</button>
@@ -402,7 +402,7 @@
           <button type="button" class="pt-secondary it-hidden" id="it-grid-zip">打包 ZIP</button>
         </div>
         <div class="it-grid-stage"><canvas id="it-grid-preview" class="it-grid-preview"></canvas></div>
-        <div class="it-muted" id="it-grid-hint">实时预览带顺序编号；点击任意切片可单独预览 / 长按保存，ZIP 仅作为次要选项。</div>
+        <div class="it-muted" id="it-grid-hint">预览图上带顺序编号；点任意一张可单独保存，需要时再打包下载。</div>
         <div id="it-grid-slices" class="it-slices"></div>
       </div>
       <div id="wf-panel" class="wf-panel it-hidden">
@@ -432,7 +432,7 @@
           <button type="button" class="pt-secondary" id="wf-reset">居中重置</button>
           <button type="button" class="pt-secondary" id="wf-demo-btn">自动滑动演示</button>
         </div>
-        <div class="wf-status it-muted" id="wf-status">请选择一张图片开始排版</div>
+        <div class="wf-status it-muted" id="wf-status">先选一张图片开始排版</div>
         <div class="wf-phone-wrap">
           <div class="wf-phone"><div class="wf-track" id="wf-track"></div></div>
           <div class="wf-dots" id="wf-dots"></div>
@@ -711,7 +711,7 @@
       if (slices.length < 2) return toast('单张结果已直接保存，无需打包 ZIP');
       const old = gridZipBtn.textContent; gridZipBtn.disabled = true;
       try {
-        gridZipBtn.textContent = '加载打包组件…';
+        gridZipBtn.textContent = '正在打包…';
         const items = slices.map((s, i) => ({ blob: dataUrlToBlob(s.dataUrl), fileName: `grid-${String(i + 1).padStart(2, '0')}.png` }));
         gridZipBtn.textContent = '打包中…';
         const blob = await zipSlices(items);
@@ -912,7 +912,7 @@
       if (!img || nCount < 2) return toast('请先选择图片');
       const old = wfZipBtn.textContent; wfZipBtn.disabled = true;
       try {
-        wfZipBtn.textContent = '加载打包组件…';
+        wfZipBtn.textContent = '正在打包…';
         const items = [];
         for (let i = 0; i < nCount; i++) {
           const out = sliceCanvas(i, exportW);
@@ -1005,7 +1005,7 @@
       const canvas = document.createElement('canvas');
       canvas.width = w; canvas.height = h;
       const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('浏览器不支持 Canvas');
+      if (!ctx) throw new Error('当前浏览器不支持此功能');
       ctx.drawImage(img, 0, 0, w, h);
       drawWatermark(ctx, w, h, s, logoImg);
       const isPng = file.type === 'image/png';
@@ -1024,43 +1024,43 @@
   function openWatermark(body) {
     body.innerHTML = `${localNote()}
       <div class="it-file-row">
-        <label class="it-file-btn"><input type="file" id="it-wm-files" accept="image/*" multiple />选择图片（不限张数）</label>
-        <span class="it-muted" id="it-wm-count">未选择图片</span>
+        <label class="it-file-btn"><input type="file" id="it-wm-files" accept="image/*" multiple />选择图片</label>
+        <span class="it-muted" id="it-wm-count">先选图片</span>
       </div>
       <div class="it-panel">
         <div class="pt-label">水印设置</div>
         <div class="it-radio-row">
           <label><input type="radio" name="it-wm-type" value="text" checked /> 文字水印</label>
-          <label><input type="radio" name="it-wm-type" value="logo" /> 本地 Logo 图片水印</label>
+          <label><input type="radio" name="it-wm-type" value="logo" /> 图片水印</label>
         </div>
         <div class="it-control-grid">
           <label class="it-field"><span class="pt-label">水印文字</span><input type="text" id="it-wm-text" value="ONERLAND" maxlength="40" /></label>
-          <div class="it-field"><span class="pt-label">本地 Logo 图片（可选）</span><span class="it-file-row"><label class="it-file-btn"><input type="file" id="it-wm-logo" accept="image/*" />选择 Logo 图片</label><span class="it-muted" id="it-wm-logo-name">未选择</span></span></div>
+          <div class="it-field"><span class="pt-label">Logo 图片（可选）</span><span class="it-file-row"><label class="it-file-btn"><input type="file" id="it-wm-logo" accept="image/*" />选择 Logo 图片</label><span class="it-muted" id="it-wm-logo-name">先选 Logo</span></span></div>
         </div>
                 <div class="it-radio-row">
           <label><input type="radio" name="it-wm-mode" value="corner" checked /> 角落角标</label>
-          <label><input type="radio" name="it-wm-mode" value="tile" /> 全图斜向平铺防盗</label>
+          <label><input type="radio" name="it-wm-mode" value="tile" /> 全图斜向平铺</label>
         </div>
         ${rangeRow('it-wm-opacity', '透明度', 10, 100, 35, '%')}
         ${rangeRow('it-wm-size', '字号 / 大小', 10, 100, 30, '')}
         ${rangeRow('it-wm-rotate', '旋转角度', -45, 45, -25, '°')}
         ${rangeRow('it-wm-gap', '平铺间距', 20, 200, 80, '')}
         <div class="it-field">
-          <span class="pt-label">Logo 混合模式（仅图片水印生效）</span>
+          <span class="pt-label">Logo 融合效果（仅图片水印）</span>
           <div class="wf-blend-row" id="it-wm-blend-row">
             <button type="button" class="wf-blend-chip is-on" data-blend="source-over">正常</button>
             <button type="button" class="wf-blend-chip" data-blend="overlay">叠加</button>
             <button type="button" class="wf-blend-chip" data-blend="soft-light">柔光</button>
             <button type="button" class="wf-blend-chip" data-blend="screen">滤色</button>
-            <button type="button" class="wf-blend-chip" data-blend="multiply">正片叠底</button>
+            <button type="button" class="wf-blend-chip" data-blend="multiply">加深</button>
           </div>
         </div>
       </div>
       <div class="it-panel" id="it-wm-preview-panel">
-        <div class="pt-label">Logo 位置预览（切换 Logo 水印 + 角落角标后，可按住 Logo 直接拖动）</div>
+        <div class="pt-label">Logo 位置预览（选「图片水印 + 角落角标」后，可按住 Logo 拖动）</div>
         <div class="wf-preview-stage" id="it-wm-preview-stage">
           <canvas id="it-wm-preview" class="wf-preview-canvas"></canvas>
-          <span id="it-wm-preview-empty" class="wf-preview-empty">选择图片与 Logo 后可在这里拖动 Logo 调整位置</span>
+          <span id="it-wm-preview-empty" class="wf-preview-empty">选好图片和 Logo 后，可在这里拖动调整位置</span>
         </div>
         <div class="pt-row wf-corner-row" id="it-wm-pos-presets">
           <button type="button" class="pt-secondary" data-wmpos="tl">左上</button>
@@ -1069,16 +1069,16 @@
           <button type="button" class="pt-secondary" data-wmpos="bl">左下</button>
           <button type="button" class="pt-secondary" data-wmpos="br">右下</button>
         </div>
-        <span class="it-muted" id="it-wm-pos-hint">当前 Logo 位置：右下角（x 88% / y 88%）</span>
+        <span class="it-muted" id="it-wm-pos-hint">当前位置：右下角</span>
       </div>
       <div class="pt-row">
         <button type="button" class="pt-primary" id="it-wm-process">开始处理</button>
         <button type="button" class="pt-secondary" id="it-wm-save" disabled>一键保存全部 (0张)</button>
         <button type="button" class="pt-secondary it-hidden" id="it-wm-zip" disabled>打包 ZIP</button>
-        <span class="it-muted" id="it-wm-progress">等待选择图片</span>
+        <span class="it-muted" id="it-wm-progress">先选图片再开始</span>
       </div>
       <div id="it-wm-results" class="it-slices"></div>
-      <div class="it-muted">浏览器本地队列逐张异步处理（防止手机内存暴涨），导出自动清除 EXIF；点击结果可单张预览保存。</div>`;
+      <div class="it-muted">图片会逐张处理，避免手机卡顿；导出图已清掉定位和拍摄信息。</div>`;
 
     let files = [];
     let logoImg = null;
@@ -1121,7 +1121,7 @@
       else if (near(logoPos.x, 0.12) && near(logoPos.y, 0.88)) name = '左下';
       else if (near(logoPos.x, 0.88) && near(logoPos.y, 0.88)) name = '右下';
       else if (near(logoPos.x, 0.5) && near(logoPos.y, 0.5)) name = '居中';
-      wmPosHint.textContent = `当前 Logo 位置：${name}（x ${Math.round(logoPos.x * 100)}% / y ${Math.round(logoPos.y * 100)}%）`;
+      wmPosHint.textContent = `当前位置：${name}`;
     }
     function renderWmPreview() {
       if (!wmPreviewCanvas || !wmPreviewCtx) return;
@@ -1220,8 +1220,8 @@
     $('#it-wm-files', body).addEventListener('change', async ev => {
       files = Array.from(ev.target.files || []);
       revokeResults();
-      $('#it-wm-count', body).textContent = files.length ? `已选择 ${files.length} 张` : '未选择图片';
-      progressEl.textContent = files.length ? `待处理 ${files.length} 张` : '等待选择图片';
+      $('#it-wm-count', body).textContent = files.length ? `已选择 ${files.length} 张` : '先选图片';
+      progressEl.textContent = files.length ? `待处理 ${files.length} 张` : '先选图片再开始';
       ev.target.value = '';
       if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
       previewImg = null;
@@ -1327,7 +1327,7 @@
       const old = zipBtn.textContent;
       zipBtn.disabled = true;
       try {
-        zipBtn.textContent = '加载打包组件…';
+        zipBtn.textContent = '正在打包…';
         const JSZip = await loadJSZip();
         zipBtn.textContent = '打包中…';
         const zip = new JSZip();
@@ -1353,7 +1353,7 @@
     };
   }
 
-  // ================= Tool 4: 隐私洗图（清 EXIF） =================
+  // ================= Tool 4: 隐私洗图 =================
   function readIfd(view, tiffStart, rel, little) {
     const map = {};
     if (!rel) return map;
@@ -1483,18 +1483,18 @@
   function openPrivacy(body) {
     body.innerHTML = `${localNote()}
       <div class="it-file-row">
-        <label class="it-file-btn"><input type="file" id="it-pv-files" accept="image/*" multiple />选择原图（可批量多选）</label>
-        <span class="it-muted" id="it-pv-count">未选择图片</span>
+        <label class="it-file-btn"><input type="file" id="it-pv-files" accept="image/*" multiple />选择原图</label>
+        <span class="it-muted" id="it-pv-count">先选图片</span>
       </div>
       <div class="pt-row">
         <button type="button" class="pt-primary" id="it-pv-clear" disabled>一键清除</button>
         <button type="button" class="pt-secondary" id="it-pv-save" disabled>一键保存全部 (0张)</button>
         <button type="button" class="pt-secondary it-hidden" id="it-pv-zip" disabled>打包 ZIP</button>
-        <span class="it-muted" id="it-pv-status">选择图片后自动检测 JPEG 元数据隐私项</span>
+        <span class="it-muted" id="it-pv-status">选好图片后会自动检查定位和拍摄信息</span>
       </div>
       <div id="it-pv-list" class="it-privacy-list"></div>
       <div id="it-pv-results" class="it-slices"></div>
-      <div class="it-muted">检测 GPS 定位坐标、拍摄时间、设备/镜头型号等；清除通过 Canvas 重绘导出无元数据图片，原始文件不会被修改。</div>`;
+      <div class="it-muted">检查定位、拍摄时间、设备型号等信息，并导出干净副本，原文件不会被修改。</div>`;
 
     let items = [];
     const listEl = $('#it-pv-list', body);
@@ -1518,9 +1518,9 @@
         else if (it.items.length) {
           tags = it.items.map(x => `<span class="it-tag it-tag-warn">${esc(x.label)}：${esc(x.value)}</span>`).join('');
         } else {
-          tags = `<span class="it-tag it-tag-ok">未检测到明显隐私项${it.supported === false ? '（非 JPEG）' : ''}</span>`;
+          tags = `<span class="it-tag it-tag-ok">未发现明显隐私信息${it.supported === false ? '（此格式暂不支持检查）' : ''}</span>`;
         }
-        if (it.status === 'cleared') tags += '<span class="it-tag it-tag-ok">已洗净 · 无元数据</span>';
+        if (it.status === 'cleared') tags += '<span class="it-tag it-tag-ok">已清理 · 信息已清除</span>';
         return `<div class="it-privacy-item">
           <div class="it-privacy-head"><strong>${esc(it.file.name)}</strong><span class="it-muted">${(it.file.size / 1024).toFixed(1)} KB</span></div>
           <div class="it-privacy-tags">${tags}</div>
@@ -1548,7 +1548,7 @@
       clearBtn.disabled = true;
       updatePvSaveButtons();
       $('#it-pv-count', body).textContent = `已选择 ${files.length} 张`;
-      statusEl.textContent = '正在读取并检测元数据…';
+      statusEl.textContent = '正在检查图片…';
       renderList();
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
@@ -1565,7 +1565,7 @@
         await tick();
       }
       const found = items.reduce((sum, it) => sum + it.items.length, 0);
-      statusEl.textContent = found ? `检测完成：共发现 ${found} 项隐私信息` : '检测完成：未检测到明显隐私项';
+      statusEl.textContent = found ? `检查完成：发现 ${found} 项隐私信息` : '检查完成：未发现明显隐私信息';
       clearBtn.disabled = false;
     });
 
@@ -1588,7 +1588,7 @@
             canvas.width = img.naturalWidth;
             canvas.height = img.naturalHeight;
             const ctx = canvas.getContext('2d');
-            if (!ctx) throw new Error('浏览器不支持 Canvas');
+            if (!ctx) throw new Error('当前浏览器不支持此功能');
             ctx.drawImage(img, 0, 0);
             const isPng = it.file.type === 'image/png';
             const blob = await canvasToBlob(canvas, isPng ? 'image/png' : 'image/jpeg', isPng ? undefined : 0.92);
@@ -1607,7 +1607,7 @@
         renderList();
         renderResults();
       }
-      statusEl.textContent = `已清除 ${totalFound} 项隐私信息（${ok} 张图片已本地重绘，不含元数据）`;
+      statusEl.textContent = `已清理 ${totalFound} 项隐私信息（${ok} 张图片已导出干净副本）`;
       clearBtn.disabled = false;
       updatePvSaveButtons();
     });
@@ -1639,7 +1639,7 @@
       const old = zipBtn.textContent;
       zipBtn.disabled = true;
       try {
-        zipBtn.textContent = '加载打包组件…';
+        zipBtn.textContent = '正在打包…';
         const JSZip = await loadJSZip();
         zipBtn.textContent = '打包中…';
         const zip = new JSZip();
@@ -1665,7 +1665,7 @@
     body.innerHTML = `${localNote()}
       <div class="it-file-row">
         <label class="it-file-btn"><input type="file" id="it-pen-file" accept="image/*" />选择底图</label>
-        <span class="it-muted" id="it-pen-info">未选择图片</span>
+        <span class="it-muted" id="it-pen-info">先选图片</span>
       </div>
       <div class="it-pen-stage">
         <canvas id="it-pen-canvas" class="it-pen-canvas"></canvas>
@@ -1686,7 +1686,7 @@
         <button type="button" class="it-pen-btn" id="it-pen-clear">清空标注</button>
         <button type="button" class="it-pen-btn it-pen-export" id="it-pen-export">导出高清图</button>
       </div>
-      <div class="it-muted">触摸 / 鼠标均可：箭头、方框按住拖拽；序号圆圈轻点放置并自动递增 ①②③…；导出图已清除 EXIF。</div>`;
+      <div class="it-muted">点住拖动即可画箭头、方框；轻点放置序号 ①②③…；导出图已清掉定位和拍摄信息。</div>`;
 
     const canvas = $('#it-pen-canvas', body);
     const ctx = canvas.getContext('2d');
@@ -1941,7 +1941,7 @@
     collage: { title: '竖屏拼图 / 台词', open: openCollage },
     grid: { title: '九宫格切图', open: openGrid },
     watermark: { title: '批量水印 & 修图', open: openWatermark },
-    privacy: { title: '隐私洗图（清 EXIF）', open: openPrivacy },
+    privacy: { title: '隐私洗图', open: openPrivacy },
     pen: { title: '攻略标注笔', open: openPen }
   };
 

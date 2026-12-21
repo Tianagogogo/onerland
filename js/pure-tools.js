@@ -47,14 +47,14 @@
   }
 
   const TOOLS = [
-    { key: 'light', icon: 'light', title: '补光灯', desc: '全屏纯色 / 渐变应援色屏', aliases: '补光 灯 应援色 屏幕 亮 提亮 light', group: '演出现场' },
-    { key: 'clock', icon: 'clock', title: '抢票时钟 / 练手速', desc: '校时倒计时、卡点反应、秒表', aliases: '抢票 时钟 倒计时 手速 反应 秒表 校时 开票 clock timer', group: '演出现场' },
-    { key: 'aa', icon: 'aa', title: '多人 AA 结算器', desc: '账本分摊、最少转账方案与长图', aliases: 'AA 分账 结算 转账 账本 聚餐 均摊 分摊', group: '实用效率' },
-    { key: 'fx', icon: 'fx', title: '实时汇率换算', desc: '常用币种一输多看，可微调', aliases: '汇率 换算 货币 外币 换汇 日元 美元 港币 fx', group: '实用效率' },
-    { key: 'qr', icon: 'qr', title: '二维码工具', desc: '本地生成美化 / 截图识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
-    { key: 'chain', icon: 'chain', title: '接龙清理 & 抽人', desc: '去重名单、信息提取、随机抽奖', aliases: '接龙 去重 抽奖 抽人 名单 提取 清理 接龙清理', group: '实用效率' },
-    { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简、空行、字数与限流词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' },
-    { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '共享节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true }
+    { key: 'light', icon: 'light', title: '补光灯', desc: '全屏纯色 · 应援色', aliases: '补光 灯 应援色 屏幕 亮 提亮 light', group: '演出现场' },
+    { key: 'clock', icon: 'clock', title: '抢票时钟 / 练手速', desc: '开票倒计时 · 练手速', aliases: '抢票 时钟 倒计时 手速 反应 秒表 校时 开票 clock timer', group: '演出现场' },
+    { key: 'aa', icon: 'aa', title: '多人 AA 结算器', desc: 'AA 分账 · 一键算转账', aliases: 'AA 分账 结算 转账 账本 聚餐 均摊 分摊', group: '实用效率' },
+    { key: 'fx', icon: 'fx', title: '实时汇率换算', desc: '常用币种 · 输入即换算', aliases: '汇率 换算 货币 外币 换汇 日元 美元 港币 fx', group: '实用效率' },
+    { key: 'qr', icon: 'qr', title: '二维码工具', desc: '生成美化 · 图片识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
+    { key: 'chain', icon: 'chain', title: '接龙清理 & 抽人', desc: '去重 · 提取信息 · 抽人', aliases: '接龙 去重 抽奖 抽人 名单 提取 清理 接龙清理', group: '实用效率' },
+    { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简 · 字数 · 用词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' },
+    { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '集合节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true }
   ];
   const ADMIN_ONLY_TOOL_KEYS = ['squad'];
 
@@ -207,7 +207,7 @@
   }
   async function sha256Hex(text) {
     if (!(window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === 'function')) {
-      throw new Error('当前浏览器不支持安全哈希');
+      throw new Error('当前浏览器版本太旧，请换一个试试');
     }
     const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -467,7 +467,7 @@
     const s = Object.assign({ color: '#FFFFFF', gradient: false, brightness: 100 }, readLS(LS.light, {}));
     const presets = [['#FFFFFF', '冷白'], ['#FFF7E6', '暖白'], ['#FFE4EC', '柔粉'], ['#FFE9A8', '琥珀黄'], ['#DDEBFF', '冰蓝']];
     return `
-      <div class="pt-light-hint">💡 可将手机系统屏幕亮度拉至最高；轻点屏幕切换控制条。</div>
+      <div class="pt-light-hint">💡 把手机亮度调到最高，补光更亮；轻点屏幕可隐藏控制条。</div>
       <div class="pt-row"><span class="pt-label">预设色</span><div class="pt-chip-row">
         ${presets.map(p => `<button type="button" class="pt-swatch" data-color="${p[0]}" style="--sw:${p[0]}" title="${p[1]}">${p[1]}</button>`).join('')}
       </div></div>
@@ -536,7 +536,7 @@
         <label>金额（元）<input type="number" id="pt-aa-amount" step="0.01" min="0" inputmode="decimal" autocomplete="off" /></label>
         <label>事项备注<input type="text" id="pt-aa-note" placeholder="如：车票 / 住宿" autocomplete="off" /></label>
       </div>
-      <div class="pt-row"><span class="pt-label">分摊人</span><button type="button" class="pt-aa-mini-btn" id="pt-aa-select-all">全选</button><div class="pt-check-row" id="pt-aa-parts">
+      <div class="pt-row"><span class="pt-label">参与分摊</span><button type="button" class="pt-aa-mini-btn" id="pt-aa-select-all">全选</button><div class="pt-check-row" id="pt-aa-parts">
         ${members.map(m => `<label class="pt-check"><input type="checkbox" value="${esc(m)}" checked/> ${esc(m)}</label>`).join('')}
       </div></div>
       <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-aa-add">记一笔</button></div>
@@ -571,11 +571,11 @@
         <textarea id="pt-qr-text" rows="3" placeholder="输入网址或文本"></textarea>
         <div class="pt-row"><span class="pt-label">码点色</span><input type="color" id="pt-qr-fg" value="#111827" /><span class="pt-label">背景色</span><input type="color" id="pt-qr-bg" value="#FFFFFF" /></div>
         <div class="pt-row"><span class="pt-label">Logo</span><input type="file" id="pt-qr-logo" accept="image/*" /></div>
-        <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-qr-gen">生成二维码</button><button type="button" class="pt-secondary" id="pt-qr-download">导出 PNG</button></div>
+        <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-qr-gen">生成二维码</button><button type="button" class="pt-secondary" id="pt-qr-download">保存图片</button></div>
         <canvas id="pt-qr-canvas" class="pt-qr-canvas"></canvas>
       </section>
       <section data-qr="decode" class="hidden">
-        <div class="pt-muted">上传截图或直接 Ctrl/Cmd+V 粘贴，图片只在本机解析。</div>
+        <div class="pt-muted">选择截图或直接粘贴，图片只在本机解析。</div>
         <div class="pt-row"><input type="file" id="pt-qr-file" accept="image/*" /></div>
         <canvas id="pt-qr-decode-canvas" class="pt-qr-canvas"></canvas>
         <div id="pt-qr-result" class="pt-result"></div>
@@ -604,11 +604,11 @@
       <div class="pt-muted" id="pt-copy-stats"></div>
       <div class="pt-rule-box" id="pt-copy-rule-box">
         <div class="pt-rule-head">
-          <span>规则校对：的 / 地 / 得 · 常见错标点</span>
+          <span>错字标点检查：的 / 地 / 得 · 常见标点</span>
           <span class="pt-rule-count" id="pt-copy-rule-count">0 处问题</span>
         </div>
-        <div id="pt-copy-issues" class="pt-rule-list"><div class="pt-muted">输入文案后自动标出问题项，点击即可替换</div></div>
-        <div class="pt-muted">规则校对覆盖高频常见错用，仅供参考</div>
+        <div id="pt-copy-issues" class="pt-rule-list"><div class="pt-muted">输入文案后自动标出问题，点一下就能替换</div></div>
+        <div class="pt-muted">只检查常见错误，结果仅供参考</div>
       </div>
       <div class="pt-btn-row">
         <button type="button" class="pt-secondary" id="pt-copy-s2t">简 → 繁</button>
@@ -619,7 +619,7 @@
       <div class="pt-card-grid"><label>敏感 / 限流词预览<div id="pt-copy-words" class="pt-words">${words.map(w => `<span>${esc(w)}</span>`).join('')}</div></label></div>
       <div id="pt-copy-preview" class="pt-preview"></div>
       <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-copy-apply">应用到输入框</button><button type="button" class="pt-secondary" id="pt-copy-copy">复制结果</button></div>
-      <div class="pt-muted">词表与规则校对仅供参考，以各平台实际审核为准。</div>`;
+      <div class="pt-muted">检查结果仅供参考，以各平台实际审核为准。</div>`;
   }
 
   // ---------- 绑定 ----------
@@ -650,7 +650,7 @@
       lightOverlay.innerHTML = `
         <button type="button" class="pt-light-exit" onclick="PureTools.closeLight()">✕ 退出</button>
         <div class="pt-light-controls">
-          <div class="pt-light-row">补光灯已开启 · 轻点屏幕隐藏控制条</div>
+          <div class="pt-light-row">补光灯已开启 · 轻点屏幕隐藏按钮</div>
         </div>`;
       document.body.appendChild(lightOverlay);
       lightOverlay.addEventListener('click', ev => {
@@ -690,7 +690,7 @@
       const d = r.headers.get('Date');
       if (d) serverOffset = new Date(d).getTime() - Date.now();
       const offsetEl = $('#pt-clock-offset', body);
-      if (offsetEl) offsetEl.textContent = serverOffset ? `已对齐本机静态资源时间（偏移 ${Math.round(serverOffset)}ms）` : '本机时间为准';
+      if (offsetEl) offsetEl.textContent = serverOffset ? `已自动校准时间` : '本机时间为准';
     }).catch(() => {});
 
     function fmt(ms) {
@@ -954,7 +954,7 @@
     canvas.width = W * scale;
     canvas.height = H * scale;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('浏览器不支持 Canvas');
+    if (!ctx) throw new Error('当前浏览器不支持此功能');
     ctx.scale(scale, scale);
     const font = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
     const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -1040,7 +1040,7 @@
     });
 
     ctx.fillStyle = '#94A3B8'; ctx.font = `600 13px ${font}`; ctx.textAlign = 'center';
-    ctx.fillText('ONERLAND 纯本地计算', W / 2, H - 34);
+    ctx.fillText('ONERLAND 本机生成', W / 2, H - 34);
     ctx.textAlign = 'left';
     let dataUrl;
     try { dataUrl = canvas.toDataURL('image/png'); }
@@ -1057,25 +1057,25 @@
     wrap.innerHTML = `
       <div class="pt-shell chronicle-card">
         <div class="pt-head">
-          <span class="pt-title">共享账本 · 免登录轻组</span>
+          <span class="pt-title">共享账本</span>
           <button type="button" class="pt-close" data-aa-share-close aria-label="关闭共享账本">✕</button>
         </div>
         <div class="pt-body">
-          <div class="pt-share-notice">云端额度恢复后开放多人免登录建组共编（请用代号记账，勿填真名/手机号）；当前可先导出长图或复制明细发群。</div>
+          <div class="pt-share-notice">共享账本还在准备中；现在可以先导出长图或复制明细发到群里。</div>
           <div class="pt-share-section">
-            <div class="pt-share-section-title">创建共享组（生成 6 位房间短码）</div>
+            <div class="pt-share-section-title">创建共享组</div>
             <div class="pt-share-ledger-name">当前账本：${esc(ledgerName || 'AA 账本')}</div>
             <label class="pt-check"><input type="checkbox" id="pt-share-pin-toggle" /> 启用可选 4 位编辑口令</label>
             <div class="pt-row"><input type="password" id="pt-share-pin" inputmode="numeric" maxlength="4" placeholder="4 位数字口令（可选）" autocomplete="off" disabled /></div>
             <div class="pt-row pt-share-perm"><span class="pt-label">权限</span><label class="pt-check"><input type="radio" name="pt-share-perm" value="view" checked /> 仅查看</label><label class="pt-check"><input type="radio" name="pt-share-perm" value="edit" /> 允许成员补账</label></div>
-            <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-share-create">创建共享组（生成 6 位房间短码）</button></div>
+            <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-share-create">创建共享组</button></div>
             <div id="pt-share-code" class="pt-share-code hidden"></div>
           </div>
           <div class="pt-share-section">
-            <div class="pt-share-section-title">输入 6 位短码加入已有组</div>
+            <div class="pt-share-section-title">用房间短码加入</div>
             <div class="pt-row"><input type="text" id="pt-share-join-code" maxlength="6" placeholder="输入 6 位短码" autocomplete="off" /><button type="button" class="pt-secondary" id="pt-share-join">加入已有组</button></div>
           </div>
-          <div class="pt-muted">当前为本地预览，不会发起云端请求；额度恢复后可凭准确短码读写单条共享账本。</div>
+          <div class="pt-muted">当前仅在本机查看，不会上传内容。</div>
         </div>
       </div>`;
     document.body.appendChild(wrap);
@@ -1106,15 +1106,15 @@
         let code = '';
         for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
         const box = $('#pt-share-code', wrap);
-        if (box) { box.classList.remove('hidden'); box.textContent = `本地预览短码：${code}（尚未上传，额度恢复后可用）`; }
-        if (!AA_CLOUD_SYNC_ENABLED) { toast('云端同步暂未开启，请先导出长图或复制明细发群'); return; }
+        if (box) { box.classList.remove('hidden'); box.textContent = `示例短码：${code}（共享功能准备中）`; }
+        if (!AA_CLOUD_SYNC_ENABLED) { toast('共享账本准备中，先导出长图或复制明细发群吧'); return; }
         return;
       }
       if (ev.target.closest('#pt-share-join')) {
         const inp = $('#pt-share-join-code', wrap);
         const code = String(inp ? inp.value : '').trim().toUpperCase();
         if (!/^[A-Z0-9]{6}$/.test(code)) return toast('请输入 6 位房间短码');
-        toast('云端同步暂未开启，请先导出长图或复制明细发群');
+        toast('共享账本准备中，先导出长图或复制明细发群吧');
       }
     });
   }
@@ -1161,7 +1161,7 @@
     cache[key] = new Promise((resolve, reject) => {
       const s = document.createElement('script'); s.src = src;
       s.onload = resolve;
-      s.onerror = () => { cache[key] = null; reject(new Error('工具加载失败，请检查网络后重试')); };
+      s.onerror = () => { cache[key] = null; reject(new Error('工具没准备好，请检查网络后重试')); };
       document.head.appendChild(s);
     });
     return cache[key];
@@ -1199,25 +1199,25 @@
         ctx.fillStyle = $('#pt-qr-fg', body).value;
         for (let r = 0; r < count; r++) for (let c = 0; c < count; c++) if (qr.isDark(r, c)) ctx.fillRect(Math.round(pad + c * cell), Math.round(pad + r * cell), Math.ceil(cell), Math.ceil(cell));
         if (logoImg) { const s = size * 0.18; ctx.fillStyle = '#fff'; ctx.fillRect(size / 2 - s / 2, size / 2 - s / 2, s, s); ctx.drawImage(logoImg, size / 2 - s / 2, size / 2 - s / 2, s, s); }
-      } catch (e) { toast(e && e.message ? e.message : '二维码库加载失败，请检查网络后重试'); }
+      } catch (e) { toast(e && e.message ? e.message : '识别工具没准备好，请检查网络后重试'); }
       finally { genBtn.disabled = false; genBtn.textContent = '生成二维码'; }
     });
     $('#pt-qr-download', body).addEventListener('click', () => { const c = $('#pt-qr-canvas', body); if (!c.width) return; const a = document.createElement('a'); a.download = 'qrcode.png'; a.href = c.toDataURL('image/png'); a.click(); });
     async function decodeFile(file) {
       if (!file) return;
       const resultEl = $('#pt-qr-result', body);
-      if (resultEl) resultEl.innerHTML = '<div class="pt-muted">正在准备识别工具并识别二维码…</div>';
+      if (resultEl) resultEl.innerHTML = '<div class="pt-muted">正在识别二维码…</div>';
       try { await loadVendorLib('jsqr', '1.4.0', 'dist/jsQR.js', 'jsQR'); }
       catch (e) {
         if (resultEl) resultEl.innerHTML = '<div class="pt-muted">工具加载失败，请检查网络后重试</div>';
-        return toast(e && e.message ? e.message : '识别库加载失败，请检查网络后重试');
+        return toast(e && e.message ? e.message : '识别工具没准备好，请检查网络后重试');
       }
       const img = new Image();
       img.onload = () => {
         const c = $('#pt-qr-decode-canvas', body); c.width = img.width; c.height = img.height;
         const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
         const d = ctx.getImageData(0, 0, c.width, c.height); const qr = jsQR(d.data, d.width, d.height);
-        $('#pt-qr-result', body).innerHTML = qr ? `<div>识别结果：${esc(qr.data)}</div><button type="button" class="pt-secondary" data-copy="${esc(qr.data)}">复制</button>${/^https?:\/\//.test(qr.data) ? `<a class="pt-secondary" href="${esc(qr.data)}" target="_blank" rel="noopener">打开</a>` : '<div class="pt-muted">非 https 链接，请注意安全</div>'}` : '<div class="pt-muted">未识别到二维码</div>';
+        $('#pt-qr-result', body).innerHTML = qr ? `<div>识别结果：${esc(qr.data)}</div><button type="button" class="pt-secondary" data-copy="${esc(qr.data)}">复制</button>${/^https?:\/\//.test(qr.data) ? `<a class="pt-secondary" href="${esc(qr.data)}" target="_blank" rel="noopener">打开</a>` : '<div class="pt-muted">不是 https 链接，请谨慎打开</div>'}` : '<div class="pt-muted">未识别到二维码</div>';
       };
       img.src = URL.createObjectURL(file);
     }
@@ -1316,7 +1316,7 @@
       const countEl = $('#pt-copy-rule-count', body);
       if (countEl) countEl.textContent = issues.length ? `发现 ${issues.length} 处问题` : '0 处问题';
       if (!issues.length) {
-        box.innerHTML = text.trim() ? '<div class="pt-muted">未发现明显的「的 / 地 / 得」或标点问题</div>' : '<div class="pt-muted">输入文案后自动标出问题项，点击即可替换</div>';
+        box.innerHTML = text.trim() ? '<div class="pt-muted">未发现明显的「的 / 地 / 得」或标点问题</div>' : '<div class="pt-muted">输入文案后自动标出问题，点一下就能替换</div>';
         return;
       }
       box.innerHTML = issues.map(it => `<button type="button" class="pt-rule-item" data-fix-start="${it.start}" data-fix-end="${it.end}" data-fix-suggest="${esc(it.suggestion)}" title="点击应用建议">第 ${it.start + 1} 字：<span class="pt-rule-bad">${esc(it.text)}</span> → <span class="pt-rule-good">${esc(it.suggestion)}</span><span class="pt-rule-reason">${esc(it.reason)}</span></button>`).join('');

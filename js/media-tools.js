@@ -12,7 +12,7 @@
   const $all = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   function toast(msg) { if (typeof showToast === 'function') showToast(msg); else window.alert(msg); }
   function tick() { return new Promise(r => setTimeout(r, 0)); }
-  function localNote() { return '<div class="it-local-note">仅在本地处理，不上传服务器</div>'; }
+  function localNote() { return '<div class="it-local-note">仅在本机处理，不上传</div>'; }
   function preview(url, opts) {
     if (typeof window.openLocalImagePreview === 'function') window.openLocalImagePreview(url, opts || {});
     else { window.open(url, '_blank'); toast('请长按/右键保存'); }
@@ -77,7 +77,7 @@
       const s = document.createElement('script');
       s.src = src; s.async = true;
       s.onload = () => resolve(globalName ? window[globalName] : true);
-      s.onerror = () => { s.remove(); reject(new Error('组件加载失败，请检查网络后重试')); };
+      s.onerror = () => { s.remove(); reject(new Error('工具没准备好，请检查网络后重试')); };
       document.head.appendChild(s);
     });
   }
@@ -112,7 +112,7 @@
     if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
     if (jspdfPromise) return jspdfPromise;
     jspdfPromise = loadVendorLib('jspdf', '2.5.2', 'dist/jspdf.umd.min.js', 'jspdf')
-      .then(obj => { if (obj && obj.jsPDF) return obj.jsPDF; if (window.jspdf && window.jspdf.jsPDF) return window.jspdf.jsPDF; throw new Error('PDF 组件加载失败'); })
+      .then(obj => { if (obj && obj.jsPDF) return obj.jsPDF; if (window.jspdf && window.jspdf.jsPDF) return window.jspdf.jsPDF; throw new Error('PDF 工具没准备好，请重试'); })
       .catch(e => { jspdfPromise = null; throw e; });
     return jspdfPromise;
   }
@@ -120,7 +120,7 @@
   async function ensureGif() {
     if (gifLib) return gifLib;
     await loadVendorLib('gif.js', '0.2.0', 'dist/gif.js', 'GIF');
-    if (!window.GIF) throw new Error('GIF 组件加载失败');
+    if (!window.GIF) throw new Error('GIF 工具没准备好，请检查网络后重试');
     let code = '';
     if (window.ONER_LIB && ONER_LIB.fetchFirst) {
       const urls = ONER_LIB.buildUrls('gif.js', '0.2.0', 'dist/gif.worker.js');
@@ -128,7 +128,7 @@
       code = r.data;
     } else {
       const res = await fetch('https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.worker.js');
-      if (!res.ok) throw new Error('GIF Worker 加载失败');
+      if (!res.ok) throw new Error('GIF 工具没准备好，请检查网络后重试');
       code = await res.text();
     }
     const workerUrl = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
@@ -149,11 +149,11 @@
     if (ready()) return Promise.resolve(window.faceapi);
     if (censorFaceApiPromise) return censorFaceApiPromise;
     censorFaceApiPromise = (async () => {
-      if (onProgress) onProgress('正在加载人脸检测组件（首次约 1.5 MB，之后自动缓存）…');
+      if (onProgress) onProgress('正在准备人脸识别工具（首次会稍等几秒）…');
       await loadVendorLib('@vladmandic/face-api', '1.7.15', 'dist/face-api.js', 'faceapi', './assets/vendor/face-api.js');
       const api = window.faceapi;
-      if (!api || !api.nets || !api.nets.tinyFaceDetector) throw new Error('人脸检测组件初始化失败');
-      if (onProgress) onProgress('正在加载轻量人脸检测模型（仅找框位置，不上传图片）…');
+      if (!api || !api.nets || !api.nets.tinyFaceDetector) throw new Error('人脸识别工具没准备好，请重试');
+      if (onProgress) onProgress('正在识别人脸…');
       let modelErr = null;
       for (const base of FACE_MODEL_BASES) {
         try { await api.nets.tinyFaceDetector.loadFromUri(base); modelErr = null; break; }
@@ -171,7 +171,7 @@
     return censorFaceApiPromise;
   }
 
-  // ---------- MediaPipe Selfie Segmentation（462KB，按需加载，用于证件照换底） ----------
+  // ---------- 证件照换底人像分割工具 ----------
   const SELFIE_BASES = [
     'https://registry.npmmirror.com/@mediapipe/selfie_segmentation/0.1.1675465747/files/',
     'https://unpkg.zhimg.com/@mediapipe/selfie_segmentation@0.1.1675465747/',
@@ -182,7 +182,7 @@
   function ensureSelfieSegLib(onProgress) {
     if (window.SelfieSegmentation) return Promise.resolve(window.SelfieSegmentation);
     if (selfieSegLibPromise) return selfieSegLibPromise;
-    if (onProgress) onProgress('正在加载人像抠图工具（MediaPipe Selfie Segmentation，首次约 462 KB，之后自动缓存）…');
+    if (onProgress) onProgress('正在准备人像换底工具（首次会稍等几秒）…');
     let chain = Promise.reject(new Error('init'));
     SELFIE_BASES.forEach(base => {
       chain = chain.catch(() => (window.ONER_LIB
@@ -191,12 +191,12 @@
       ).then(lib => { selfieBase = base; return lib; }));
     });
     selfieSegLibPromise = chain
-      .then(lib => { if (!lib) throw new Error('人像抠图组件初始化失败'); return lib; })
-      .catch(err => { selfieSegLibPromise = null; throw new Error('人像抠图组件加载失败，请检查网络后重试'); });
+      .then(lib => { if (!lib) throw new Error('人像换底工具没准备好'); return lib; })
+      .catch(err => { selfieSegLibPromise = null; throw new Error('人像换底工具没准备好，请检查网络后重试'); });
     return selfieSegLibPromise;
   }
 
-  // ---------- ffmpeg.wasm 按需加载（国内镜像优先 + 海外回退；大文件绝不进静态目录） ----------
+  // ---------- 视频处理工具懒加载（国内镜像优先 + 海外回退；大文件绝不进静态目录） ----------
   const FFMPEG_ESM_BASES = [
     'https://registry.npmmirror.com/@ffmpeg/ffmpeg/0.12.15/files/dist/esm/',
     'https://unpkg.zhimg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm/',
@@ -226,11 +226,11 @@
           toBlobURL(`${coreBase}ffmpeg-core.wasm`, 'application/wasm'),
           import(/* webpackIgnore: true */ `${esmBase}index.js`)
         ]);
-        if (!mod || !mod.FFmpeg) throw new Error('ffmpeg 组件加载失败');
+        if (!mod || !mod.FFmpeg) throw new Error('视频处理工具没准备好，请检查网络后重试');
         return { classWorkerURL, coreURL, wasmURL, mod };
       } catch (e) { lastErr = e; }
     }
-    throw new Error('视频处理引擎加载失败：国内网络若加载失败可稍后重试或检查网络' + (lastErr && lastErr.message ? '（' + lastErr.message + '）' : ''));
+    throw new Error('视频处理工具加载失败：国内网络若加载失败可稍后重试或检查网络' + (lastErr && lastErr.message ? '（' + lastErr.message + '）' : ''));
   }
   async function getFFmpeg() {
     if (ffmpegState.loaded && ffmpegState.instance) return ffmpegState.instance;
@@ -318,16 +318,16 @@
   function openCompress(body) {
     body.innerHTML = `${localNote()}
       <div class="it-file-row">
-        <label class="it-file-btn"><input type="file" id="mt-cmp-files" accept="image/*,.heic,.heif" multiple />选择图片（支持 HEIC / 批量）</label>
-        <span class="it-muted" id="mt-cmp-count">未选择图片</span>
+        <label class="it-file-btn"><input type="file" id="mt-cmp-files" accept="image/*,.heic,.heif" multiple />选择图片</label>
+        <span class="it-muted" id="mt-cmp-count">先选图片</span>
       </div>
       <div class="it-control-grid">
         <label class="it-field"><span class="pt-label">输出格式</span>
           <select id="mt-cmp-format"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></select>
         </label>
-        <label class="it-field"><span class="pt-label">快捷目标体积档位</span>
+        <label class="it-field"><span class="pt-label">目标体积</span>
           <select id="mt-cmp-target">
-            <option value="">按质量滑块压缩</option>
+            <option value="">手动调质量</option>
             <option value="204800">目标 ≤ 200KB</option>
             <option value="512000">目标 ≤ 500KB</option>
             <option value="1048576">目标 ≤ 1MB</option>
@@ -340,10 +340,10 @@
         <button type="button" class="pt-primary" id="mt-cmp-run">开始压缩</button>
         <button type="button" class="pt-secondary" id="mt-cmp-save" disabled>一键保存全部 (0张)</button>
         <button type="button" class="pt-secondary it-hidden" id="mt-cmp-zip" disabled>打包 ZIP</button>
-        <span class="it-muted" id="mt-cmp-status">按质量滑块或目标体积档位压缩；HEIC 仅在选择 HEIC 文件时才加载解码组件。</span>
+        <span class="it-muted" id="mt-cmp-status">选好图片后点「开始压缩」，HEIC 也能直接处理。</span>
       </div>
       <div id="mt-cmp-list" class="mt-result-list"></div>
-      <div class="it-muted">全部在本地 Canvas 重绘导出，天然清除 EXIF；PNG 格式不支持有损质量，将自动用缩放控制体积。</div>`;
+      <div class="it-muted">导出图已清掉定位和拍摄信息；PNG 会通过缩放控制体积。</div>`;
 
     let files = [];
     let results = [];
@@ -377,7 +377,7 @@
       let blob = file;
       const isHeic = /heic|heif/i.test(file.type || '') || /\.(heic|heif)$/i.test(file.name || '');
       if (isHeic) {
-        statusEl.textContent = '正在准备 HEIC 解码工具（首次约 1.6 MB，之后自动缓存）…';
+        statusEl.textContent = '正在准备 HEIC 图片（首次会稍等几秒）…';
         const heic2any = await ensureHeic2Any();
         const out = await heic2any({ blob: file, toType: 'image/png', quality: 0.95 });
         blob = Array.isArray(out) ? out[0] : out;
@@ -390,8 +390,8 @@
     $('#mt-cmp-files', body).addEventListener('change', ev => {
       files = Array.from(ev.target.files || []);
       revokeResults();
-      $('#mt-cmp-count', body).textContent = files.length ? `已选择 ${files.length} 张` : '未选择图片';
-      statusEl.textContent = files.length ? `待处理 ${files.length} 张` : '按质量滑块或目标体积档位压缩';
+      $('#mt-cmp-count', body).textContent = files.length ? `已选择 ${files.length} 张` : '先选图片';
+      statusEl.textContent = files.length ? `待处理 ${files.length} 张` : '选好图片后点「开始压缩」';
       ev.target.value = '';
     });
     $('#mt-cmp-run', body).addEventListener('click', async () => {
@@ -409,8 +409,8 @@
       try {
         const needHeic = files.some(f => /heic|heif/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || ''));
         if (needHeic && !window.heic2any) {
-          btn.textContent = '正在准备 HEIC 解码工具…';
-          statusEl.textContent = '首次约 1.6 MB，之后自动缓存；下载好会自动继续压缩…';
+          btn.textContent = '正在处理 HEIC 图片…';
+          statusEl.textContent = '第一次处理 HEIC 稍等片刻，准备好后会自动继续…';
           await ensureHeic2Any();
           btn.textContent = '正在压缩…';
         }
@@ -436,7 +436,7 @@
         updateCmpButtons();
       } catch (err) {
         statusEl.textContent = `工具加载失败，请检查网络后重试：${err && err.message ? err.message : '请重试'}`;
-        toast('工具加载失败，请检查网络后重试');
+        toast('工具没准备好，请检查网络后重试');
       } finally {
         btn.disabled = false; btn.textContent = oldLabel;
       }
@@ -458,7 +458,7 @@
       if (results.length < 2) return toast('单张结果已直接保存，无需打包 ZIP');
       const old = zipBtn.textContent; zipBtn.disabled = true;
       try {
-        zipBtn.textContent = '加载打包组件…';
+        zipBtn.textContent = '正在打包…';
         const JSZip = await loadJSZip();
         zipBtn.textContent = '打包中…';
         const zip = new JSZip();
@@ -477,21 +477,21 @@
     body.innerHTML = `${localNote()}
       <div class="it-tabs" id="mt-cen-tabs">
         <button type="button" class="it-tab is-on" data-cen-tab="portrait">人像打码</button>
-        <button type="button" class="it-tab" data-cen-tab="shot">截图打码（聊天记录 / 评论区）</button>
+        <button type="button" class="it-tab" data-cen-tab="shot">截图打码</button>
       </div>
       <div class="it-file-row">
         <label class="it-file-btn"><input type="file" id="mt-cen-file" accept="image/*" />选择图片</label>
-        <span class="it-muted" id="mt-cen-info">未选择图片</span>
+        <span class="it-muted" id="mt-cen-info">先选图片</span>
       </div>
       <div id="mt-cen-portrait-panel" class="it-panel">
         <div class="pt-row">
           <label class="pt-label" for="mt-cen-style">打码样式</label>
-          <select id="mt-cen-style"><option value="mosaic">马赛克</option><option value="blur">高斯模糊</option><option value="solid">纯色块</option></select>
+          <select id="mt-cen-style"><option value="mosaic">马赛克</option><option value="blur">模糊</option><option value="solid">纯色块</option></select>
           <button type="button" class="pt-secondary" id="mt-cen-face">识别人脸</button>
           <button type="button" class="pt-secondary" id="mt-cen-undo">撤销上一笔</button>
           <button type="button" class="pt-secondary" id="mt-cen-reset">重置原图</button>
         </div>
-        <div class="it-muted" id="mt-cen-hint">选择图片后点击「识别人脸」按需加载跨端人脸检测（手机 / 电脑都可，仅找框不上传）；点框可切换「打码 / 保留」，漏检侧脸可直接在图上拖拽框选补打。</div>
+        <div class="it-muted" id="mt-cen-hint">点「识别人脸」自动找脸（点框可切换打码 / 保留，漏掉的直接手动拉框）。</div>
       </div>
       <div id="mt-cen-shot-panel" class="it-panel it-hidden">
         <div class="it-tabs" id="mt-cen-shot-tools">
@@ -501,23 +501,23 @@
         </div>
         <div class="pt-row">
           <label class="pt-label" for="mt-cen-shot-style">样式</label>
-          <select id="mt-cen-shot-style"><option value="mosaic">马赛克</option><option value="blur">高斯模糊</option><option value="solid">纯色块</option></select>
+          <select id="mt-cen-shot-style"><option value="mosaic">马赛克</option><option value="blur">模糊</option><option value="solid">纯色块</option></select>
           <label class="pt-label" id="mt-cen-shape-wrap" for="mt-cen-shape">形状</label>
           <select id="mt-cen-shape"><option value="circle">圆形</option><option value="square">方形</option></select>
           <button type="button" class="pt-secondary" id="mt-cen-shot-undo">撤销上一步</button>
           <button type="button" class="pt-secondary" id="mt-cen-shot-reset">重置原图</button>
         </div>
         <div id="mt-cen-brush-wrap" class="it-hidden">${rangeRow('mt-cen-brush', '画笔粗细', 12, 96, 32, 'px')}</div>
-        <div class="it-muted" id="mt-cen-shot-hint">吸色无痕盖字：拖拽矩形框选文字区，自动采样边框四周平均背景色覆盖；头像快遮：轻点即盖；自由涂抹：按住拖动，可调画笔粗细。</div>
+        <div class="it-muted" id="mt-cen-shot-hint">盖字：框住文字，自动取周围颜色盖住；头像：点一下即可遮住；涂抹：按住拖动，可调粗细。</div>
       </div>
       <div class="mt-cen-stage" id="mt-cen-stage">
         <div class="mt-canvas-wrap">
           <canvas id="mt-cen-canvas" class="mt-canvas"></canvas>
           <div id="mt-cen-overlay" class="mt-face-overlay it-hidden"></div>
-          <div id="mt-cen-empty" class="it-pen-empty">选择一张图片开始打码</div>
+          <div id="mt-cen-empty" class="it-pen-empty">先选一张图片开始打码</div>
         </div>
       </div>
-      <div class="pt-row"><button type="button" class="pt-primary" id="mt-cen-export">导出图片</button><span class="it-muted">导出 PNG，天然清除 EXIF</span></div>`;
+      <div class="pt-row"><button type="button" class="pt-primary" id="mt-cen-export">导出图片</button><span class="it-muted">导出高清图（已清定位和拍摄信息）</span></div>`;
 
     const canvas = $('#mt-cen-canvas', body);
     const ctx = canvas.getContext('2d');
@@ -665,15 +665,15 @@
       faceCandidates = [];
       renderFaceOverlay();
       if (!baseCanvas) return;
-      hint.textContent = '正在加载人脸检测组件（首次约 1.5 MB，之后自动缓存）…';
+      hint.textContent = '正在准备人脸识别工具（首次会稍等几秒）…';
       try {
         const api = await ensureCensorFaceApi(msg => { hint.textContent = msg; });
-        hint.textContent = '正在识别人脸（本地处理，不上传）…';
+        hint.textContent = '正在识别人脸…';
         await tick();
         const options = new api.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });
         const dets = await api.detectAllFaces(baseCanvas, options);
         if (!dets || !dets.length) {
-          hint.textContent = '未检测到正面人脸，请直接在图上拖拽框选补打（侧脸也支持）。';
+          hint.textContent = '没找到正面人脸，直接在图上拉框打码吧（侧脸也可以）。';
           render(); return;
         }
         faceCandidates = dets.map(d => {
@@ -686,14 +686,14 @@
             keep: false
           };
         });
-        hint.textContent = `已检测到 ${faceCandidates.length} 张人脸，点框可切换「打码 / 保留」；漏检时也可直接拖拽框选补打。`;
+        hint.textContent = `找到 ${faceCandidates.length} 张人脸，点框可切换「打码 / 保留」；漏掉的直接在图上拉框。`;
         renderFaceOverlay(); render();
         return;
       } catch (e) {
         /* 旧版桌面 Chrome 可尝试原生 FaceDetector，否则直接提示手动框选 */
         try {
           if ('FaceDetector' in window) {
-            hint.textContent = '轻量组件加载失败，正在尝试浏览器原生人脸检测…';
+            hint.textContent = '正在换一种方式识别人脸…';
             const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 20 });
             const faces = await detector.detect(baseCanvas);
             if (faces && faces.length) {
@@ -703,13 +703,13 @@
                 h: Math.min(baseCanvas.height - f.boundingBox.y, f.boundingBox.height),
                 keep: false
               }));
-              hint.textContent = `已检测到 ${faceCandidates.length} 张人脸，点框可切换「打码 / 保留」；也可直接拖拽框选补打。`;
+              hint.textContent = `找到 ${faceCandidates.length} 张人脸，点框可切换「打码 / 保留」；漏掉的直接在图上拉框。`;
               renderFaceOverlay(); render();
               return;
             }
           }
         } catch (e2) { /* ignore */ }
-        hint.textContent = '自动检测未成功（' + (e && e.message ? e.message : '组件不可用') + '），请直接在图上拖拽框选补打（侧脸也支持）。';
+        hint.textContent = '自动识别没成功，直接在图上拉框打码吧（侧脸也可以）。';
         render();
       }
     }
@@ -721,9 +721,9 @@
       if (brushWrap) brushWrap.classList.toggle('it-hidden', shotTool !== 'brush');
       const hint = $('#mt-cen-shot-hint', body);
       if (hint) {
-        if (shotTool === 'sample') hint.textContent = '吸色无痕盖字：拖拽矩形框选文字区，自动采样边框四周平均背景色覆盖。';
-        else if (shotTool === 'avatar') hint.textContent = '头像快遮：轻点图片即盖圆形或方形马赛克 / 模糊块。';
-        else hint.textContent = '自由涂抹：按住拖动给聊天记录或评论区打码，可调节画笔粗细、撤销上一步或重置原图。';
+        if (shotTool === 'sample') hint.textContent = '盖字：框住文字，自动取周围颜色盖住。';
+        else if (shotTool === 'avatar') hint.textContent = '头像：点一下图片就能盖住。';
+        else hint.textContent = '涂抹：按住拖动给文字打码，可调画笔粗细。';
       }
     }
 
@@ -775,7 +775,7 @@
         overlay.innerHTML = '';
         $('#mt-cen-info', body).textContent = `${f.name} · ${img.naturalWidth}×${img.naturalHeight}`;
         render();
-        $('#mt-cen-hint', body).textContent = '已选择图片，点击「识别人脸」自动找框（按需加载，不上传）；也可直接在图上拖拽框选补打。';
+        $('#mt-cen-hint', body).textContent = '图片已选好，点「识别人脸」自动找脸，也可以直接拉框。';
       } catch (err) { toast('图片读取失败'); }
       ev.target.value = '';
     });
@@ -787,7 +787,7 @@
     $('#mt-cen-reset', body).addEventListener('click', () => {
       portraitManual = []; faceCandidates = []; active = null;
       renderFaceOverlay(); render();
-      $('#mt-cen-hint', body).textContent = '已重置原图，可点「重新识别人脸」或直接在图上拖拽框选补打。';
+      $('#mt-cen-hint', body).textContent = '已回到原图，可再点「识别人脸」或直接拉框。';
     });
     $('#mt-cen-shot-undo', body).addEventListener('click', () => {
       if (!shotMasks.length) return toast('暂无可撤销的打码');
@@ -868,12 +868,12 @@
       </div>
       <div id="mt-a4-layout-pane">
       <div class="it-file-row">
-        <label class="it-file-btn"><input type="file" id="mt-a4-files" accept="image/*" multiple />选择图片（可单选或多选）</label>
-        <span class="it-muted" id="mt-a4-count">未选择图片</span>
+        <label class="it-file-btn"><input type="file" id="mt-a4-files" accept="image/*" multiple />选择图片</label>
+        <span class="it-muted" id="mt-a4-count">先选图片</span>
       </div>
       <div class="it-panel">
         <div class="it-control-grid">
-          <label class="it-field"><span class="pt-label">傻瓜预设模板</span>
+          <label class="it-field"><span class="pt-label">排版模板</span>
             <select id="mt-a4-preset">
               <option value="card">专辑小卡 / 票根（55×85mm，A4 排 8–9 张）</option>
               <option value="idcard">身份证正反面（1:1 原尺寸上下同页）</option>
@@ -899,17 +899,17 @@
         </div>
       </div>
       <div class="it-grid-stage"><canvas id="mt-a4-preview" class="mt-a4-preview"></canvas></div>
-      <div class="it-muted" id="mt-a4-info">A4 210×297mm；选择图片后按预设自动排版</div>
+      <div class="it-muted" id="mt-a4-info">A4 纸；选好图片后会自动排版</div>
       <div class="pt-row">
         <button type="button" class="pt-primary" id="mt-a4-pdf">导出打印 PDF</button>
         <button type="button" class="pt-secondary" id="mt-a4-jpg">导出高清 JPG</button>
       </div>
-      <div class="it-muted">PDF 仅在你点击导出时按需加载 jsPDF，按标准 A4 210×297mm、300DPI 内嵌图片生成，打印店打开尺寸不跑偏。</div>
+      <div class="it-muted">只在导出 PDF 时准备工具，按标准 A4 尺寸生成，打印店打开不跑偏。</div>
       </div>
       <div id="mt-a4-idbg-pane" class="it-hidden">
         <div class="it-file-row">
           <label class="it-file-btn"><input type="file" id="mt-a4-idbg-file" accept="image/*" />选择证件照</label>
-          <span class="it-muted" id="mt-a4-idbg-name">未选择照片</span>
+          <span class="it-muted" id="mt-a4-idbg-name">先选证件照</span>
         </div>
         <div class="it-panel">
           <div class="pt-label">背景底色</div>
@@ -918,7 +918,7 @@
             <label><input type="radio" name="mt-a4-idbg-color" value="#d92b2b" /> 红底</label>
             <label><input type="radio" name="mt-a4-idbg-color" value="#438edb" /> 蓝底</label>
           </div>
-          <div class="it-muted">纯前端按需加载 MediaPipe 人像抠图（首次约 462 KB），图片不上传；建议选择纯色或简单背景的正面证件照。</div>
+          <div class="it-muted">自动识别人像并换底色，建议选纯色或简单背景的正面证件照。</div>
         </div>
         <div class="mt-cen-stage">
           <div class="mt-canvas-wrap">
@@ -926,7 +926,7 @@
             <div id="mt-a4-idbg-empty" class="it-pen-empty">选择证件照后点击「换底色」</div>
           </div>
         </div>
-        <div class="it-muted" id="mt-a4-idbg-status">待选择证件照</div>
+        <div class="it-muted" id="mt-a4-idbg-status">先选一张证件照</div>
         <div class="pt-row">
           <button type="button" class="pt-primary" id="mt-a4-idbg-run">换底色</button>
           <button type="button" class="pt-secondary" id="mt-a4-idbg-dl" disabled>直接下载原图</button>
@@ -1035,7 +1035,7 @@
       });
       const hint = $('#mt-a4-info', body).dataset.hint || '';
       const pageLabel = lay.preset === 'photo6' ? '6 寸相纸 102×152mm' : 'A4 210×297mm';
-      infoEl.textContent = `${pageLabel} · ${lay.cols} 列 × ${lay.rows} 行 · 共 ${lay.placements.length} 个排版位。${images.length ? '' : '（示意图，尚未选择图片）'} ${hint}`;
+      infoEl.textContent = `${pageLabel} · ${lay.cols} 列 × ${lay.rows} 行 · 共 ${lay.placements.length} 个排版位。${images.length ? '' : '（示意图，先选图片）'} ${hint}`;
     }
     function drawExportCanvas(pxPerMm, includeCut) {
       const lay = computeLayout();
@@ -1066,7 +1066,7 @@
           images.push({ img: loaded.img, name: f.name });
         } catch (e) { toast(`无法读取 ${f.name}`); }
       }
-      $('#mt-a4-count', body).textContent = images.length ? `已选择 ${images.length} 张` : '未选择图片';
+      $('#mt-a4-count', body).textContent = images.length ? `已选择 ${images.length} 张` : '先选图片';
       if ($('#mt-a4-preset', body).value === 'idcard' && images.length > 2) toast('身份证排版仅使用前 2 张图片（正面 / 反面）');
       if ($('#mt-a4-preset', body).value === 'ticket' && images.length > 4) toast('票据拼图按 2×2 排列，仅使用前 4 张图片');
       renderPreview();
@@ -1079,7 +1079,7 @@
       btn.disabled = true; btn.textContent = '正在准备 PDF 工具…';
       try {
         if (!window.jspdf || !window.jspdf.jsPDF) {
-          btn.textContent = '正在准备 PDF 工具（首次约 350 KB）…';
+          btn.textContent = '正在准备导出工具…';
           await tick();
         }
         const JPEG = await ensureJsPDF();
@@ -1201,7 +1201,7 @@
         idbgCtx.clearRect(0, 0, w, h); idbgCtx.drawImage(idbgSourceCanvas, 0, 0);
         $('#mt-a4-idbg-empty', body).classList.add('it-hidden');
         $('#mt-a4-idbg-name', body).textContent = `${f.name} · ${iw}×${ih}`;
-        idbgStatus.textContent = '照片已选择，点击「换底色」开始抠人像并替换背景。';
+        idbgStatus.textContent = '照片已选好，点「换底色」自动识别人像并换背景。';
         $('#mt-a4-idbg-dl', body).disabled = false;
       } catch (err) { toast('证件照读取失败'); }
     });
@@ -1219,12 +1219,12 @@
       try {
         await ensureSelfieSegLib(msg => { idbgStatus.textContent = msg; });
         const Lib = window.SelfieSegmentation;
-        if (!Lib) throw new Error('人像抠图组件不可用');
+        if (!Lib) throw new Error('人像换底工具没准备好');
         if (!selfieSegInstance) {
           selfieSegInstance = new Lib({ locateFile: file => selfieBase + file });
           selfieSegInstance.setOptions({ modelSelection: 1, selfieMode: false });
         }
-        idbgStatus.textContent = '正在分离人像与背景（本地计算，不上传）…';
+        idbgStatus.textContent = '正在换底色…';
         await tick();
         const results = await new Promise((resolve, reject) => {
           let settled = false;
@@ -1256,7 +1256,7 @@
       if (idbgBlob) {
         const colorName = idbgColor === '#ffffff' ? 'white' : idbgColor === '#d92b2b' ? 'red' : 'blue';
         downloadBlob(idbgBlob, `${safeName(idbgLoaded.fileName)}-idphoto-${colorName}.jpg`);
-        toast('已直接下载换底原图，不打 ZIP');
+        toast('已下载换底后的证件照');
       } else {
         const f = $('#mt-a4-idbg-file', body).files && $('#mt-a4-idbg-file', body).files[0];
         if (f) downloadBlob(f, f.name || 'idphoto.jpg');
@@ -1326,17 +1326,17 @@
         <button type="button" class="it-tab" role="tab" aria-selected="false" data-av-tab="shot">视频截图</button>
       </div>
       <div id="mt-av-audio-pane">
-        <div class="it-panel mt-warn"><strong>视频提取音频（按需加载）：</strong>优先使用 <code>-vn -c:a copy</code> 无损快速提取原音轨（输出 M4A）；需要 MP3 时再做一次轻转码。首次使用需加载约 25MB 本地引擎，之后自动缓存，不上传服务器。</div>
+        <div class="it-panel mt-warn"><strong>提取音频：</strong>导出 M4A 无损原音轨，或转成兼容性更好的 MP3。首次使用需要下载约 25MB 工具，之后会自动缓存。</div>
         <div class="it-file-row">
-          <label class="it-file-btn"><input type="file" id="mt-av-file" accept="video/*,audio/*" />选择直拍 / 视频文件</label>
-          <span class="it-muted" id="mt-av-file-name">未选择文件</span>
+          <label class="it-file-btn"><input type="file" id="mt-av-file" accept="video/*,audio/*" />选择视频或音频</label>
+          <span class="it-muted" id="mt-av-file-name">先选文件</span>
         </div>
         <div class="it-panel">
           <div class="it-control-grid">
             <label class="it-field"><span class="pt-label">输出音频格式</span>
               <select id="mt-av-format">
-                <option value="m4a">M4A · 无损快速（直接复制音轨）</option>
-                <option value="mp3">MP3 · 轻转码（兼容更好）</option>
+                <option value="m4a">M4A · 原音质（推荐）</option>
+                <option value="mp3">MP3 · 兼容更好</option>
               </select>
             </label>
           </div>
@@ -1347,17 +1347,17 @@
         </div>
         <div class="mt-progress-wrap">
           <progress id="mt-av-progress" max="100" value="0"></progress>
-          <span class="it-muted" id="mt-av-status">等待选择文件；点击「开始提取音频」时自动加载本地处理引擎（首次约 25 MB）</span>
-          <span class="it-muted" id="mt-av-engine-state">本地处理引擎：未下载（处理时自动加载）</span>
+          <span class="it-muted" id="mt-av-status">先选一段视频，再点「开始提取音频」</span>
+          <span class="it-muted" id="mt-av-engine-state">首次使用会自动准备工具</span>
         </div>
         <div id="mt-av-result" class="it-panel it-hidden"></div>
-        <div class="it-muted">仅在本地浏览器处理，不上传服务器；只保留音轨，不含画面与原始隐私元数据。</div>
+        <div class="it-muted">只保留声音，不带画面。</div>
       </div>
       <div id="mt-av-shot-pane" class="it-hidden">
         <div class="it-panel">
           <div class="it-file-row">
-            <label class="it-file-btn"><input type="file" id="mt-shot-file" accept="video/*" />选择本地视频</label>
-            <span class="it-muted" id="mt-shot-file-name">未选择视频</span>
+            <label class="it-file-btn"><input type="file" id="mt-shot-file" accept="video/*" />选择视频</label>
+            <span class="it-muted" id="mt-shot-file-name">先选视频</span>
           </div>
           <div id="mt-shot-stage" class="mt-shot-stage it-hidden">
             <video id="mt-shot-video" class="mt-shot-video" playsinline muted preload="metadata"></video>
@@ -1369,15 +1369,15 @@
             </div>
             <input type="range" id="mt-shot-range" min="0" max="0" step="0.01" value="0" aria-label="截图定位进度" />
             <div class="pt-row">
-              <button type="button" class="pt-secondary" id="mt-shot-prev">上一帧 -0.1s</button>
-              <button type="button" class="pt-secondary" id="mt-shot-next">下一帧 +0.1s</button>
+              <button type="button" class="pt-secondary" id="mt-shot-prev">后退 0.1 秒</button>
+              <button type="button" class="pt-secondary" id="mt-shot-next">前进 0.1 秒</button>
             </div>
           </div>
           <div class="it-control-grid">
             <label class="it-field"><span class="pt-label">截图格式</span>
               <select id="mt-shot-format">
-                <option value="png">PNG（无损原画质）</option>
-                <option value="jpg">JPG（质量 0.95）</option>
+                <option value="png">PNG（无损）</option>
+                <option value="jpg">JPG（高清）</option>
               </select>
             </label>
           </div>
@@ -1386,10 +1386,10 @@
             <button type="button" class="pt-primary" id="mt-shot-save" disabled>直接下载全部 (0张)</button>
             <button type="button" class="pt-secondary it-hidden" id="mt-shot-zip" disabled>打包 ZIP</button>
           </div>
-          <span class="it-muted" id="mt-shot-status">选择视频后可拖动进度条逐帧定位；抓帧直接按原生分辨率导出，零 ffmpeg、零模型、零上传。</span>
+          <span class="it-muted" id="mt-shot-status">选好视频后拖动进度条找画面，再点「抓取原画帧」，按原画质保存。</span>
         </div>
         <div id="mt-shot-list" class="mt-result-list"></div>
-        <div class="it-muted">每张截图可点击预览并长按保存；单张直接下载，多张时 iOS 打开系统分享面板，安卓/电脑逐张下载。</div>
+        <div class="it-muted">点开任意一张可预览、长按保存；多张时 iPhone 可调起系统分享，安卓和电脑逐张下载。</div>
       </div>`;
 
     const fileInput = $('#mt-av-file', body);
@@ -1425,21 +1425,21 @@
     }
     async function loadEngine() {
       if (ffmpegState.loaded && ffmpegState.instance) {
-        if (engineStateEl) engineStateEl.textContent = '本地处理引擎：已就绪（已缓存，直接开始）';
+        if (engineStateEl) engineStateEl.textContent = '工具已准备好，直接开始';
         return ffmpegState.instance;
       }
-      if (engineStateEl) engineStateEl.textContent = '本地处理引擎：正在下载并缓存…';
+      if (engineStateEl) engineStateEl.textContent = '正在准备工具…';
       runBtn.textContent = '正在准备工具…';
-      setProgress(0, '正在准备本地处理引擎（首次约 25 MB，之后自动缓存）…');
+      setProgress(0, '首次使用正在准备工具（约 25 MB，之后自动缓存）…');
       try {
         const ff = await getFFmpeg();
-        if (engineStateEl) engineStateEl.textContent = '本地处理引擎：已就绪';
-        setProgress(0, '本地处理引擎已就绪，继续提取音频…');
+        if (engineStateEl) engineStateEl.textContent = '工具已准备好';
+        setProgress(0, '工具准备好了，继续提取音频…');
         return ff;
       } catch (err) {
-        if (engineStateEl) engineStateEl.textContent = '本地处理引擎：加载失败（可重试）';
+        if (engineStateEl) engineStateEl.textContent = '工具没准备好，可以重试';
         setProgress(0, `工具加载失败，请检查网络后重试：${err && err.message ? err.message : '请检查网络'}`);
-        toast('工具加载失败，请检查网络后重试');
+        toast('工具没准备好，请检查网络后重试');
         throw err;
       } finally {
         runBtn.textContent = '开始提取音频';
@@ -1447,16 +1447,16 @@
     }
     fileInput.addEventListener('change', ev => {
       file = (ev.target.files && ev.target.files[0]) || null;
-      nameEl.textContent = file ? `${file.name} · ${fmtBytes(file.size)}` : '未选择文件';
+      nameEl.textContent = file ? `${file.name} · ${fmtBytes(file.size)}` : '先选文件';
       cleanupOut(); cancelled = false;
-      setProgress(0, file ? '文件已选择，点击「开始提取音频」' : '等待选择文件');
+      setProgress(0, file ? '文件已选好，点「开始提取音频」' : '先选一段视频');
       ev.target.value = '';
     });
     cancelBtn.addEventListener('click', () => {
       if (!busy) return;
       cancelled = true;
       resetFFmpeg();
-      if (engineStateEl) engineStateEl.textContent = '本地处理引擎：未下载（处理时自动加载）';
+      if (engineStateEl) engineStateEl.textContent = '首次使用会自动准备工具';
       runBtn.disabled = false; runBtn.textContent = '开始提取音频'; cancelBtn.classList.add('it-hidden');
       busy = false;
       setProgress(0, '已取消处理，可点击「开始提取音频」重试');
@@ -1478,11 +1478,11 @@
       ffmpegState.onProgress = e => {
         if (cancelled) return;
         const pct = Math.max(0, Math.min(100, Math.round((e && Number(e.progress) || 0) * 100)));
-        setProgress(pct, `本地提取中… ${pct}%`);
+        setProgress(pct, `提取中… ${pct}%`);
       };
       ffmpegState.onLog = e => { if (!cancelled && e && typeof e.message === 'string' && e.message.length < 120) ffmpegState._lastLog = e.message; };
       try {
-        setProgress(0, '正在写入本地文件…');
+        setProgress(0, '正在读取文件…');
         await ff.writeFile(inName, new Uint8Array(await file.arrayBuffer()));
         if (cancelled) throw new Error('cancelled');
         let code;
@@ -1525,7 +1525,7 @@
     }
     runBtn.addEventListener('click', runAv);
 
-    // 视频截图：纯 video + Canvas，零 ffmpeg / 零模型 / 零上传
+    // 视频截图：纯本地处理，不上传
     const shotFileInput = $('#mt-shot-file', body);
     const shotNameEl = $('#mt-shot-file-name', body);
     const shotStage = $('#mt-shot-stage', body);
@@ -1567,8 +1567,8 @@
           shotVideo.removeEventListener('error', onError);
         };
         const onReady = () => { if (done) return; done = true; cleanup(); resolve(); };
-        const onError = () => { if (done) return; done = true; cleanup(); reject(new Error('视频解码失败，请更换浏览器或视频格式')); };
-        const timer = setTimeout(() => { if (done) return; done = true; cleanup(); reject(new Error('等待视频画面就绪超时')); }, 8000);
+        const onError = () => { if (done) return; done = true; cleanup(); reject(new Error('这个视频打不开，换一个试试')); };
+        const timer = setTimeout(() => { if (done) return; done = true; cleanup(); reject(new Error('画面加载超时，请再试一次')); }, 8000);
         shotVideo.addEventListener('loadeddata', onReady);
         shotVideo.addEventListener('canplay', onReady);
         shotVideo.addEventListener('error', onError);
@@ -1597,10 +1597,10 @@
         waiter.onSeeked = () => {
           cleanup();
           if (shotVideo.readyState >= 2) { updateShotTime(shotVideo.currentTime); resolve(shotVideo.currentTime); }
-          else reject(new Error('seeked 后画面帧尚未就绪'));
+          else reject(new Error('画面还没加载好，请再试一次'));
         };
-        waiter.onError = () => { cleanup(); reject(new Error('视频定位失败，请更换浏览器或视频格式')); };
-        waiter.timer = setTimeout(() => { cleanup(); reject(new Error('定位画面超时，请稍后重试')); }, 7000);
+        waiter.onError = () => { cleanup(); reject(new Error('这一帧定位不了，换个视频试试')); };
+        waiter.timer = setTimeout(() => { cleanup(); reject(new Error('定位画面超时，请再试一次')); }, 7000);
         pendingShotSeek = waiter;
         shotVideo.addEventListener('seeked', waiter.onSeeked);
         shotVideo.addEventListener('error', waiter.onError);
@@ -1649,8 +1649,8 @@
           shotVideo.removeEventListener('error', onError);
         };
         const onReady = () => { if (done) return; done = true; cleanup(); resolve(); };
-        const onError = () => { if (done) return; done = true; cleanup(); reject(new Error('视频读取失败，请更换视频格式')); };
-        const timer = setTimeout(() => { if (done) return; done = true; cleanup(); reject(new Error('读取视频信息超时')); }, 10000);
+        const onError = () => { if (done) return; done = true; cleanup(); reject(new Error('视频读取失败，换一个试试')); };
+        const timer = setTimeout(() => { if (done) return; done = true; cleanup(); reject(new Error('读取视频超时，换一个试试')); }, 10000);
         shotVideo.addEventListener('loadedmetadata', onReady);
         shotVideo.addEventListener('loadeddata', onReady);
         shotVideo.addEventListener('error', onError);
@@ -1670,7 +1670,7 @@
       shotVideo.removeAttribute('src');
       try { shotVideo.load(); } catch (e) {}
       shotRange.max = '0'; shotRange.value = '0'; updateShotTime(0);
-      if (!f) { shotNameEl.textContent = '未选择视频'; shotStatus.textContent = '请选择一个本地视频'; return; }
+      if (!f) { shotNameEl.textContent = '先选视频'; shotStatus.textContent = '先选一段视频'; return; }
       shotNameEl.textContent = `${f.name} · ${fmtBytes(f.size)}`;
       shotStatus.textContent = '正在读取视频信息…';
       shotUrl = URL.createObjectURL(f);
@@ -1686,7 +1686,7 @@
         await waitShotFrame().catch(() => {});
         try { await seekToShotTime(0); } catch (e) {}
         shotGrab.disabled = false;
-        shotStatus.textContent = `已读取：${shotVideo.videoWidth}×${shotVideo.videoHeight} · ${fmtShotTime(dur)}；拖动进度条或点上一帧/下一帧定位，再点「抓取原画帧」`;
+        shotStatus.textContent = `已读取 ${shotVideo.videoWidth}×${shotVideo.videoHeight} · ${fmtShotTime(dur)}，拖动进度条定位后点「抓取原画帧」`;
       } catch (err) {
         shotStatus.textContent = `视频读取失败：${err && err.message ? err.message : '请更换视频格式'}`;
         toast('视频读取失败，请更换格式后重试');
@@ -1724,7 +1724,7 @@
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext('2d');
-        if (!ctx) throw new Error('浏览器不支持 Canvas 2D');
+        if (!ctx) throw new Error('当前浏览器不支持此功能');
         ctx.drawImage(shotVideo, 0, 0, w, h);
         const fmt = shotFmt.value === 'png' ? 'png' : 'jpg';
         const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
@@ -1952,7 +1952,7 @@
         cleanup();
         if (ok) resolve(val); else reject(new Error(val));
       };
-      v.onerror = () => finish(false, '视频无法解码（格式或编码不受浏览器支持）');
+      v.onerror = () => finish(false, '这个视频打不开，换一个试试');
       v.onloadedmetadata = () => {
         if (!v.videoWidth || !v.videoHeight) { finish(false, '无法读取视频宽高（视频可能已损坏）'); return; }
         if (v.readyState < 2) {
@@ -1980,7 +1980,7 @@
             cx.drawImage(v, 0, 0, w, h);
             c.toBlob(blob => {
               if (blob && blob.size) finish(true, blob);
-              else finish(false, 'Canvas 封面导出为空');
+              else finish(false, '封面生成失败，请换一段视频试试');
             }, 'image/jpeg', 0.94);
           } catch (e) { finish(false, '封面帧绘制失败：' + (e && e.message ? e.message : '未知错误')); }
         };
@@ -2000,7 +2000,7 @@
       </div>
       <div class="it-file-row">
         <label class="it-file-btn"><input type="file" id="mt-live-file" accept="video/*" /><span id="mt-live-file-label">选择视频</span></label>
-        <span class="it-muted" id="mt-live-file-name">未选择文件</span>
+        <span class="it-muted" id="mt-live-file-name">先选文件</span>
       </div>
       <div class="it-panel mt-warn" id="mt-live-tip"></div>
       <div class="it-panel it-hidden" id="mt-live-gif-panel">
@@ -2011,15 +2011,15 @@
           <label class="it-field"><span class="pt-label">压缩体积上限</span><select id="mt-live-max"><option value="1048576">≤ 1MB</option><option value="5242880" selected>≤ 5MB</option></select></label>
         </div>
         <label class="it-field"><span class="pt-label">底部字幕（可选，一句话）</span><input type="text" id="mt-live-subtitle" maxlength="40" placeholder="例如：笑死我了" /></label>
-        <div class="it-muted">视频模式可用「开始时间 / 截取时长 / 帧率」；连拍图片模式会按顺序合成，忽略开始时间与时长。</div>
+        <div class="it-muted">GIF 模式可选视频或连拍图片；可调开始时间、时长、帧率和字幕。</div>
       </div>
       <div class="pt-row">
         <button type="button" class="pt-primary" id="mt-live-run">开始生成</button>
-        <span class="it-muted" id="mt-live-status">等待选择文件</span>
+        <span class="it-muted" id="mt-live-status">先选一段视频</span>
       </div>
       <progress id="mt-live-progress" max="100" value="0"></progress>
       <div id="mt-live-result" class="it-panel it-hidden"></div>
-      <div class="it-muted">全部在本地浏览器处理，不上传服务器；生成文件默认不含原文件隐私元数据。</div>`;
+      <div class="it-muted">导出的文件不会保留原始拍摄信息。</div>`;
 
     let mode = 'mp4jpg';
     let files = [];
@@ -2047,27 +2047,27 @@
       $('#mt-live-file-label', body).textContent = mode === 'gif' ? '选择视频 / 连拍图片' : '选择视频';
       fileInput.accept = mode === 'gif' ? 'video/*,image/*' : 'video/*';
       fileInput.multiple = mode === 'gif';
-      if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">将截取封面帧并拼接短视频与 XMP MotionPhoto 元数据输出单个&nbsp;<span class="mt-nowrap">.jpg</span>；附提示：部分安卓品牌相册兼容性略有差异。</span>';
-      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline"><strong>受 iOS 网页权限限制，Safari 下载后需配合「快捷指令」合并写入相册才能长按播放。</strong>将生成带<strong>同组 UUID</strong> 的配对封面&nbsp;<span class="mt-nowrap">.jpg</span>&nbsp;与&nbsp;<span class="mt-nowrap">.mov</span>，可分别下载或打包 ZIP。</span>';
+      if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">转成安卓动态照片，不同品牌相册支持略有差异。</span>';
+      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出封面和视频素材，在 iPhone 上用快捷指令即可存成实况照片。</span>';
       else tipEl.innerHTML = '支持视频或连拍图片（可多选）；可截取时长、帧率与底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB），导出后长按保存或下载。';
       cleanupResult();
-      setProgress(0, files.length ? `已选择 ${files.length} 个文件` : '等待选择文件');
+      setProgress(0, files.length ? `已选择 ${files.length} 个文件` : '先选一段视频');
     }
     $('#mt-live-modes', body).addEventListener('click', ev => {
       const btn = ev.target.closest('[data-live-mode]');
       if (!btn) return;
       mode = btn.dataset.liveMode;
       $all('[data-live-mode]', body).forEach(b => b.classList.toggle('is-on', b === btn));
-      files = []; fileInput.value = ''; fileNameEl.textContent = '未选择文件';
+      files = []; fileInput.value = ''; fileNameEl.textContent = '先选文件';
       updateModeUI();
     });
     fileInput.addEventListener('change', ev => {
       files = Array.from(ev.target.files || []);
       if (mode !== 'gif') files = files.slice(0, 1);
-      fileNameEl.textContent = files.length ? (files.length === 1 ? `${files[0].name} · ${fmtBytes(files[0].size)}` : `已选择 ${files.length} 张连拍图片`) : '未选择文件';
+      fileNameEl.textContent = files.length ? (files.length === 1 ? `${files[0].name} · ${fmtBytes(files[0].size)}` : `已选择 ${files.length} 张连拍图片`) : '先选文件';
       ev.target.value = '';
       cleanupResult();
-      setProgress(0, files.length ? '文件已选择，点击「开始生成」' : '等待选择文件');
+      setProgress(0, files.length ? '文件已选择，点击「开始生成」' : '先选一段视频');
       if (mode === 'mp4jpg' && files.length && files[0].size > 10 * 1024 * 1024) {
         toast('安卓动态照片建议选 3–5 秒短视频（超过 10MB 会处理较慢）');
       }
@@ -2082,11 +2082,11 @@
       try {
         if (mode === 'gif') {
           runBtn.textContent = '正在准备工具…';
-          setProgress(0, '正在准备 GIF 编码组件（首次约 70 KB，之后自动缓存）…');
+          setProgress(0, '正在准备 GIF 工具（首次会稍等几秒）…');
           await tick();
           await ensureGif();
           runBtn.textContent = '正在生成…';
-          setProgress(0, '正在截取视频 / 连拍帧（本地 Canvas）…');
+          setProgress(0, '正在截取画面…');
           const fps = Number($('#mt-live-fps', body).value) || 8;
           const frames = await captureGifFrames(files, {
             start: Number($('#mt-live-start', body).value) || 0,
@@ -2094,7 +2094,7 @@
             fps,
             subtitle: $('#mt-live-subtitle', body).value || ''
           }, p => setProgress(p * 45, `正在截取帧… ${Math.round(p * 100)}%`));
-          setProgress(45, 'GIF 编码组件已就绪，开始编码…');
+          setProgress(45, '正在生成 GIF…');
           await tick();
           const maxBytes = Number($('#mt-live-max', body).value) || 5242880;
           const blob = await encodeGifFrames(frames, fps, maxBytes, p => setProgress(45 + p * 50, `GIF 编码中… ${Math.round(p * 100)}%`));
@@ -2110,7 +2110,7 @@
         }
         // Android Motion Photo / iPhone Live Photo 素材：点生成时自动加载 ffmpeg.wasm 并继续
         runBtn.textContent = '正在准备工具…';
-        setProgress(0, ffmpegState.loaded ? '本地处理引擎已就绪，继续处理…' : '正在准备本地处理引擎（首次约 25 MB，之后自动缓存）…');
+        setProgress(0, ffmpegState.loaded ? '工具准备好了，继续处理…' : '首次使用正在准备工具（约 25 MB，之后自动缓存）…');
         await tick();
         const ff = await getFFmpeg();
         runBtn.textContent = '正在生成…';
@@ -2118,7 +2118,7 @@
         ffmpegState.onProgress = e => {
           if (cancelled) return;
           const pct = Math.max(0, Math.min(100, Math.round((e && Number(e.progress) || 0) * 100)));
-          setProgress(8 + pct * 0.9, `本地转码中… ${pct}%`);
+          setProgress(8 + pct * 0.9, `处理中… ${pct}%`);
         };
         ffmpegState.onLog = e => { if (e && typeof e.message === 'string') ffmpegState._lastLog = e.message; };
         const extMatch = files[0].name.match(/\.([a-zA-Z0-9]+)$/);
@@ -2134,7 +2134,7 @@
         const coverBytes = new Uint8Array(await coverBlob.arrayBuffer());
         let code;
         if (mode === 'mp4jpg') {
-          setProgress(15, '正在压缩并拼接安卓 MotionPhoto 数据…');
+          setProgress(15, '正在生成安卓动态照片…');
           code = await ff.exec(['-y', '-i', inName, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'motion.mp4']);
           if (cancelled) return;
           if (code !== 0) throw new Error('视频转码失败（退出码 ' + code + '）');
@@ -2146,13 +2146,13 @@
           await ff.deleteFile('motion.mp4').catch(() => {});
           setProgress(100, `安卓动态照片已生成 · ${fmtBytes(blob.size)}`);
           preview(url, {
-            title: '安卓动态照片（单文件 JPG）',
-            hint: '长按保存或点击下方下载单个\u00a0.jpg；部分安卓品牌相册兼容性略有差异',
+            title: '安卓动态照片',
+            hint: '长按保存或点下方下载 .jpg，不同品牌相册支持略有差异',
             fileName: `motion-photo-${Date.now()}.jpg`,
             alt: '安卓动态照片封面'
           });
         } else {
-          setProgress(15, '正在生成 iPhone 实况配对素材…');
+          setProgress(15, '正在生成 iPhone 实况素材…');
           code = await ff.exec(['-y', '-i', inName, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'live.mov']);
           if (cancelled) return;
           if (code !== 0) throw new Error('MOV 转码失败（退出码 ' + code + '）');
@@ -2167,14 +2167,14 @@
           const movBlob = new Blob([movBytes], { type: 'video/quicktime' });
           const coverUrl = URL.createObjectURL(coverBlob); const movUrl = URL.createObjectURL(movBlob);
           outUrls.push(coverUrl, movUrl);
-          setProgress(100, `iPhone 实况素材已生成 · 同组 UUID：${uuid.slice(0, 8)}…`);
+          setProgress(100, `iPhone 实况素材已生成 · 配对编号：${uuid.slice(0, 8)}…`);
           resultEl.classList.remove('it-hidden');
-          resultEl.innerHTML = `<div class="pt-label">同组 UUID：${esc(uuid)}</div>
+          resultEl.innerHTML = `<div class="pt-label">配对编号：${esc(uuid)}</div>
             <div class="mt-live-pair">
               <img src="${coverUrl}" alt="实况封面" />
               <video controls playsinline src="${movUrl}"></video>
             </div>
-            <div class="mt-warn it-muted">受 iOS 网页权限限制，Safari 下载后需配合「快捷指令」合并写入相册才能长按播放。</div>
+            <div class="mt-warn it-muted">导出封面和视频素材，在 iPhone 上用快捷指令即可存成实况照片。</div>
             <div class="pt-row">
               <button type="button" class="pt-primary" id="mt-live-dl-cover">下载封面 JPG</button>
               <button type="button" class="pt-primary" id="mt-live-dl-mov">下载 MOV</button>
@@ -2207,7 +2207,7 @@
         setProgress(0, /加载|加载失败|fetch|Worker/i.test(err && err.message || '')
           ? `工具加载失败，请检查网络后重试：${err && err.message ? err.message : '请重试'}`
           : `生成失败：${err && err.message ? err.message : '请重试'}`);
-        toast(/加载|fetch|Worker/i.test(err && err.message || '') ? '工具加载失败，请检查网络后重试' : '生成失败，可点击「开始生成」重试');
+        toast(/加载|fetch|Worker/i.test(err && err.message || '') ? '工具没准备好，请检查网络后重试' : '生成失败，可点击「开始生成」重试');
         if (err && /ffmpeg|组件|Worker|加载/.test(err.message || '')) resetFFmpeg();
       } finally {
         busy = false; runBtn.disabled = false; runBtn.textContent = '开始生成';
@@ -2231,7 +2231,7 @@
   };
   function openMediaTool(key) {
     const def = TOOLS[key];
-    if (!def) return toast('工具加载中，请稍候重试');
+    if (!def) return toast('工具还没准备好，请稍后重试');
     ensureModal();
     if (currentCleanup) { try { currentCleanup(); } catch (e) { /* ignore */ } currentCleanup = null; }
     titleEl = titleEl || $('#mt-modal-title', modalEl);
