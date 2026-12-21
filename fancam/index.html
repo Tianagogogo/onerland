@@ -513,6 +513,42 @@
   .stage-status .badge.lost{ background:rgba(141,13,14,.92); }
   .scrub-row{ display:flex; align-items:center; gap:12px; margin-top:8px; }
   .scrub-row input{ flex:1; }
+  /* 预览 / 改一小段：进度条独占一行，拇指更好拖，显示 当前秒数 / 总秒数 */
+  .preview-scrub,.kf-scrub{
+    display:grid; grid-template-columns:1fr; gap:2px; align-items:stretch;
+    width:100%; margin-top:8px; padding:0 2px;
+  }
+  .preview-scrub .scrub-times,.kf-scrub .scrub-times{
+    display:flex; justify-content:center; align-items:center; gap:6px;
+    font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+  .preview-scrub .scrub-times b,.kf-scrub .scrub-times b{ color:var(--brand-d); font-weight:700; }
+  @media (max-width:899px){
+    body:not(.flow-mode) #previewDock .btn-row{ flex-wrap:wrap; }
+    body:not(.flow-mode) #previewDock #fineTuneSegmentBtn{ flex:1 1 100%; }
+  }
+  #prevScrub,#kfTimeRange{
+    display:block; width:100% !important; height:46px !important;
+    margin:0 !important; touch-action:none; cursor:grab;
+  }
+  #prevScrub:active,#kfTimeRange:active{ cursor:grabbing; }
+  #prevScrub::-webkit-slider-runnable-track,#kfTimeRange::-webkit-slider-runnable-track{
+    height:6px; border-radius:999px; background:#cfd8e3;
+  }
+  #prevScrub::-webkit-slider-thumb,#kfTimeRange::-webkit-slider-thumb{
+    width:30px; height:30px; margin-top:-12px; border-radius:50%;
+    background:#fff; border:2px solid var(--brand);
+    box-shadow:0 4px 12px -4px rgba(221,5,20,.45);
+  }
+  #prevScrub::-moz-range-track,#kfTimeRange::-moz-range-track{
+    height:6px; border-radius:999px; background:#cfd8e3;
+  }
+  #prevScrub::-moz-range-thumb,#kfTimeRange::-moz-range-thumb{
+    width:28px; height:28px; border-radius:50%;
+    background:#fff; border:2px solid var(--brand);
+    box-shadow:0 4px 12px -4px rgba(221,5,20,.45);
+  }
   .time{ font-variant-numeric:tabular-nums; color:var(--faint); font-size:12.5px; white-space:nowrap; }
   .progress{ height:8px; border-radius:999px; background:var(--track); overflow:hidden; margin:6px 0 14px; }
   .progress > div{ height:100%; width:0%; background:var(--brand-grad);
@@ -2091,13 +2127,27 @@
   }
   #focusFlow #previewDock .scrub-row{
     width:100% !important; margin:8px 0 0 !important; padding:0 4px !important;
+    display:grid !important; grid-template-columns:1fr !important;
+    align-items:stretch !important; gap:2px !important; visibility:visible !important;
+  }
+  #focusFlow #previewDock .scrub-row .scrub-times{
+    display:flex !important; justify-content:center !important; align-items:center !important;
+    width:100% !important;
   }
   #focusFlow #previewDock .btn-row{
-    margin:8px 0 0 !important; display:flex !important; justify-content:center !important; gap:8px !important;
+    margin:8px 0 0 !important; display:flex !important; justify-content:center !important;
+    gap:8px !important; flex-wrap:wrap !important;
   }
   #focusFlow #previewDock #prevPlayBtn{
     min-height:42px !important; padding:0 18px !important; border-radius:999px !important;
     font-size:14px !important;
+  }
+  #focusFlow #previewDock #fineTuneSegmentBtn{
+    display:inline-flex !important; align-items:center !important; justify-content:center !important;
+    min-height:42px !important; padding:0 14px !important; border-radius:999px !important;
+    border:1px solid var(--line) !important; background:#fff !important;
+    color:var(--brand-d) !important; font-size:13.5px !important; font-weight:650 !important;
+    white-space:nowrap !important;
   }
   #focusFlow #previewDock #exportDockProgress{
     width:100% !important; margin-top:8px !important; padding:8px 10px !important;
@@ -2298,13 +2348,13 @@
       <div class="progress"><div id="exportDockBar"></div></div>
     </div>
     <p class="safe-warn hidden" id="safeZoneWarn" role="status"></p>
-    <div class="scrub-row">
-      <span class="time" id="prevTime">0.0s</span>
-      <input type="range" id="prevScrub" min="0" max="0" step="0.05" value="0" aria-label="预览位置" />
-      <span class="time" id="prevDur">0.0s</span>
+    <div class="scrub-row preview-scrub">
+      <div class="scrub-times">当前 <b id="prevTime">0.0s</b> / <span id="prevDur">0.0s</span></div>
+      <input type="range" id="prevScrub" min="0" max="0" step="0.05" value="0" aria-label="预览位置，当前秒数 / 总秒数" />
     </div>
     <div class="btn-row">
       <button type="button" id="prevPlayBtn">播放看看</button>
+      <button type="button" id="fineTuneSegmentBtn">这里歪了？改这一小段</button>
       <button type="button" id="soundBtn" class="ghost">声音：关</button>
       <button type="button" id="previewNextBtn">满意，下一步</button>
       <button type="button" class="primary" id="previewExportBtn">保存</button>
@@ -2771,6 +2821,10 @@
     <div class="field" id="keyframeField">
       <div class="kf-head"><span class="lab">手动改一小段</span><button type="button" id="kfCollapseBtn" aria-expanded="true">收起这一页</button></div>
       <p class="note" style="margin-top:0">哪一小段不满意，就在那一格画面加一个标记点，自己改画面。标记点就是你告诉它「这一刻画面这样放」的记号，剪辑里行话叫关键帧。<b>只影响这个标记点前后 2 秒，不会整条重新跟拍，也不动其他段落。</b>删掉标记点，这一段就恢复自动。</p>
+      <div class="scrub-row kf-scrub">
+        <label class="scrub-times" for="kfTimeRange">当前 <b id="kfTimeVal">0.0s / 0.0s</b></label>
+        <input type="range" id="kfTimeRange" min="0" max="0" step="0.05" value="0" aria-label="当前预览时间，当前秒数 / 总秒数" />
+      </div>
       <div class="kf-timeline" id="kfTimeline" aria-label="标记点在第几秒轴"></div>
       <div class="btn-row" style="margin-top:6px">
         <button type="button" id="addKeyframeBtn">在这一格画面加一个标记点</button>
@@ -2778,8 +2832,8 @@
       </div>
       <div id="keyframeEditor" class="hidden">
         <p class="note" id="keyframeHint">已选中这个标记点：直接在上面的画面上拖动画面调整位置，或用下面拖动条微调。</p>
-        <label for="kfTimeRange" style="display:block;font-size:12.5px;color:var(--muted);margin-top:12px">标记点在第几秒 <span id="kfTimeVal" style="color:var(--brand);font-weight:700"></span></label>
-        <input type="range" id="kfTimeRange" min="0" max="0" step="0.05" value="0" aria-label="标记点在第几秒" />
+        <label for="kfMarkTimeRange" style="display:block;font-size:12.5px;color:var(--muted);margin-top:12px">这个标记点在第几秒 <span id="kfMarkTimeVal" style="color:var(--brand);font-weight:700"></span></label>
+        <input type="range" id="kfMarkTimeRange" min="0" max="0" step="0.05" value="0" aria-label="标记点在第几秒" />
         <label for="kfSizeRange" style="display:block;font-size:12.5px;color:var(--muted)">人物大小 <span id="kfSizeVal" style="color:var(--brand);font-weight:700">100%</span></label>
         <input type="range" id="kfSizeRange" min="70" max="140" step="1" value="100" aria-label="标记点人物大小" />
         <div class="trim-grid">
@@ -15077,16 +15131,48 @@ function selectedKeyframe(){
   }
   return null;
 }
+function syncScrubBars(t){
+  var start=isFinite(S.trimStart)?S.trimStart:0;
+  var end=isFinite(S.trimEnd)?S.trimEnd:(isFinite(S.duration)?S.duration:0);
+  if(end<start) end=start;
+  t=clamp(isFinite(t)?t:0,start,end);
+  var ps=$("prevScrub");
+  if(ps){ ps.min=start; ps.max=end; ps.value=t; }
+  var pt=$("prevTime"); if(pt) pt.textContent=fmt(t);
+  var pd=$("prevDur"); if(pd) pd.textContent=fmt(end);
+  var kr=$("kfTimeRange");
+  if(kr){ kr.min=start; kr.max=end; kr.value=t; }
+  var kv=$("kfTimeVal"); if(kv) kv.textContent=fmt(t)+" / "+fmt(end);
+}
 function seekPreviewTo(t){
   vid.pause(); S.previewPlaying=false;
   $("prevPlayBtn").textContent="播放看看";
-  $("prevScrub").value=t; $("prevTime").textContent=fmt(t);
+  syncScrubBars(t);
   return seekTo(t).then(drawPreviewFrame);
+}
+function openFineTuneAtPreviewTime(){
+  if(!S.cam.length){ toast("还没有处理结果，先开始跟着他拍再改这一小段"); return; }
+  var start=isFinite(S.trimStart)?S.trimStart:0;
+  var end=isFinite(S.trimEnd)?S.trimEnd:(isFinite(S.duration)?S.duration:0);
+  var t=clamp(isFinite(vid.currentTime)?vid.currentTime:start,start,end);
+  vid.pause(); S.previewPlaying=false;
+  if(typeof rafId!=="undefined" && rafId) cancelAnimationFrame(rafId);
+  if($("prevPlayBtn")) $("prevPlayBtn").textContent="播放看看";
+  var field=$("keyframeField");
+  if(field) field.classList.remove("kf-collapsed");
+  syncScrubBars(t);
+  if(flowMode()) flowSetSecondary(true,"keyframe",true);
+  else showPanel("keyframe",true);
+  refreshKeyframeUI();
+  syncScrubBars(t);
+  seekTo(t).then(drawPreviewFrame);
+  toast("已停在 "+fmt(t)+"：拖上面进度条找歪掉的那一秒，再点画面或加一个标记点");
 }
 function refreshKeyframeUI(){
   var field=$("keyframeField"); if(!field) return;
   field.classList.toggle("hidden", S.mode==="original");
   var kf=selectedKeyframe();
+  syncScrubBars(vid.currentTime);
   var tl=$("kfTimeline"); tl.innerHTML="";
   var span=Math.max(S.trimEnd-S.trimStart,0.1);
   sortedKeyframes().forEach(function(k){
@@ -15110,9 +15196,9 @@ function refreshKeyframeUI(){
   preview.style.touchAction=(kf && S.mode!=="original" && S.outputMode==="crop")?"none":"auto";
   if(kf){
     var auto=autoCamAt(kf.t);
-    var timeRange=$("kfTimeRange");
-    timeRange.min=S.trimStart; timeRange.max=S.trimEnd; timeRange.value=kf.t;
-    $("kfTimeVal").textContent=fmt(kf.t);
+    var markRange=$("kfMarkTimeRange");
+    if(markRange){ markRange.min=S.trimStart; markRange.max=S.trimEnd; markRange.value=kf.t; }
+    $("kfMarkTimeVal").textContent=fmt(kf.t);
     if(auto){
       var sizePct=Math.round((auto.cropH||S.cropH)/kf.cropH*100);
       $("kfSizeRange").value=clamp(sizePct,70,140);
@@ -15185,10 +15271,21 @@ $("kfTimeline").addEventListener("click",function(e){
   seekPreviewTo(S.trimStart+f*(S.trimEnd-S.trimStart));
 });
 $("kfTimeRange").addEventListener("input",function(){
+  var t=parseFloat(this.value)||0;
+  vid.pause(); S.previewPlaying=false;
+  if($("prevPlayBtn")) $("prevPlayBtn").textContent="播放看看";
+  syncScrubBars(t);
+  seekTo(t).then(drawPreviewFrame);
+});
+$("kfTimeRange").addEventListener("change",function(){
+  if(flowMode() && flowState.secondaryTab==="keyframe") flowSchedulePreviewRedraw();
+});
+$("kfMarkTimeRange").addEventListener("input",function(){
   var kf=selectedKeyframe(); if(!kf) return;
   kf.t=parseFloat(this.value);
   keyframeChanged(true);
 });
+$("fineTuneSegmentBtn").addEventListener("click",openFineTuneAtPreviewTime);
 $("kfSizeRange").addEventListener("input",function(){
   var kf=selectedKeyframe(); if(!kf) return;
   var auto=autoCamAt(kf.t); if(!auto) return;
@@ -15464,10 +15561,7 @@ function finishProcessing(fallbackReason){
   var seekT=(S.finishSeekT!=null)
     ? clamp(S.finishSeekT,S.trimStart,S.trimEnd) : S.trimStart;
   S.finishSeekT=null;
-  var ps=$("prevScrub");
-  ps.min=S.trimStart; ps.max=S.trimEnd; ps.value=seekT;
-  $("prevDur").textContent=fmt(S.trimEnd);
-  $("prevTime").textContent=fmt(seekT);
+  syncScrubBars(seekT);
   seekTo(seekT).then(drawPreviewFrame);
   // land on the panel she needs next: fix lost stretches first,
   // otherwise straight to export; preview stays docked above
@@ -15676,8 +15770,7 @@ function previewLoop(){
     seekTo(S.trimStart).then(drawPreviewFrame);
     return;
   }
-  $("prevScrub").value=vid.currentTime;
-  $("prevTime").textContent=fmt(vid.currentTime);
+  syncScrubBars(vid.currentTime);
   drawPreviewFrame();
   rafId=requestAnimationFrame(previewLoop);
 }
@@ -15700,10 +15793,18 @@ $("prevPlayBtn").addEventListener("click",function(){
 });
 $("prevScrub").addEventListener("input",function(){
   vid.pause(); S.previewPlaying=false; $("prevPlayBtn").textContent="播放看看";
-  var t=parseFloat(this.value);
-  $("prevTime").textContent=fmt(t);
+  var t=parseFloat(this.value)||0;
+  syncScrubBars(t);
   seekTo(t).then(drawPreviewFrame);
 });
+function syncPreviewTimeFromVideo(){
+  if(S.processing || S.exporting) return;
+  if(!S.points || !S.points.length) return;
+  if($("previewDock").classList.contains("hidden")) return;
+  syncScrubBars(vid.currentTime);
+}
+vid.addEventListener("timeupdate",syncPreviewTimeFromVideo);
+vid.addEventListener("seeked",syncPreviewTimeFromVideo);
 $("soundBtn").addEventListener("click",function(){
   S.sound=!S.sound;
   vid.muted=!S.sound;
