@@ -524,11 +524,27 @@
     const overlay = $('#mt-cen-overlay', body);
     const emptyEl = $('#mt-cen-empty', body);
     let baseCanvas = null, baseCtx = null, objectUrl = '';
+    let sourceImg = null, sourceW = 0, sourceH = 0;
     let tab = 'portrait', shotTool = 'sample';
     let faceCandidates = [];
     let portraitManual = [];
     let shotMasks = [];
     let active = null, drawing = false, startPt = null;
+    let workMask = null, workEffect = null, workSmall = null, workRegion = null;
+    function zeroCanvas(c) { if (c) { c.width = 0; c.height = 0; } }
+    function releaseWorkCanvases() {
+      zeroCanvas(workMask); zeroCanvas(workEffect); zeroCanvas(workSmall); zeroCanvas(workRegion);
+      workMask = workEffect = workSmall = workRegion = null;
+    }
+    function workCanvas(kind, w, h) {
+      let c;
+      if (kind === 'mask') { if (!workMask) workMask = document.createElement('canvas'); c = workMask; }
+      else if (kind === 'effect') { if (!workEffect) workEffect = document.createElement('canvas'); c = workEffect; }
+      else if (kind === 'small') { if (!workSmall) workSmall = document.createElement('canvas'); c = workSmall; }
+      else { if (!workRegion) workRegion = document.createElement('canvas'); c = workRegion; }
+      c.width = Math.max(1, w); c.height = Math.max(1, h);
+      return c;
+    }
     bindRange(body, 'mt-cen-brush', 'px');
 
     function renderFaceOverlay() {
@@ -538,29 +554,73 @@
       const w = baseCanvas.width, h = baseCanvas.height;
       overlay.innerHTML = faceCandidates.map((f, i) => `<button type="button" class="mt-face-box ${f.keep ? 'is-keep' : ''}" data-face="${i}" style="left:${(f.x / w * 100).toFixed(3)}%;top:${(f.y / h * 100).toFixed(3)}%;width:${(f.w / w * 100).toFixed(3)}%;height:${(f.h / h * 100).toFixed(3)}%"><span>${f.keep ? '保留' : '打码'}</span></button>`).join('');
     }
-    function applyEffect(mainCtx, drawMaskShape, styleVal) {
-      const w = baseCanvas.width, h = baseCanvas.height;
-      const m = document.createElement('canvas'); m.width = w; m.height = h;
-      const mc = m.getContext('2d'); mc.fillStyle = '#fff'; mc.strokeStyle = '#fff'; drawMaskShape(mc);
-      const e = document.createElement('canvas'); e.width = w; e.height = h;
+    function applyEffect(mainCtx, drawMaskShape, styleVal, opt) {
+      opt = opt || {};
+      const src = opt.src || baseCanvas;
+      if (!src) return;
+      const w = opt.w || src.width || baseCanvas.width;
+      const h = opt.h || src.height || baseCanvas.height;
+      const sx = opt.sx || 1, sy = opt.sy || 1, tx = opt.tx || 0, ty = opt.ty || 0;
+      const m = workCanvas('mask', w, h);
+      const mc = m.getContext('2d');
+      mc.setTransform(1, 0, 0, 1, 0, 0);
+      mc.clearRect(0, 0, w, h);
+      mc.save();
+      mc.setTransform(sx, 0, 0, sy, tx, ty);
+      mc.fillStyle = '#fff'; mc.strokeStyle = '#fff'; drawMaskShape(mc);
+      mc.restore();
+      const e = workCanvas('effect', w, h);
       const ec = e.getContext('2d');
+      ec.setTransform(1, 0, 0, 1, 0, 0);
+      ec.globalCompositeOperation = 'source-over';
+      ec.filter = 'none';
+      ec.clearRect(0, 0, w, h);
       if (styleVal === 'mosaic') {
         const factor = Math.max(6, Math.round(Math.min(w, h) / 70));
-        const small = document.createElement('canvas');
-        small.width = Math.max(1, Math.round(w / factor)); small.height = Math.max(1, Math.round(h / factor));
-        small.getContext('2d').drawImage(baseCanvas, 0, 0, small.width, small.height);
+        const sw = Math.max(1, Math.round(w / factor)), sh = Math.max(1, Math.round(h / factor));
+        const small = workCanvas('small', sw, sh);
+        const sc = small.getContext('2d');
+        sc.clearRect(0, 0, sw, sh);
+        sc.imageSmoothingEnabled = true;
+        sc.drawImage(src, 0, 0, w, h, 0, 0, sw, sh);
         ec.imageSmoothingEnabled = false;
-        ec.drawImage(small, 0, 0, w, h);
+        ec.drawImage(small, 0, 0, sw, sh, 0, 0, w, h);
       } else if (styleVal === 'blur') {
         if ('filter' in ec) ec.filter = 'blur(10px)';
-        ec.drawImage(baseCanvas, 0, 0);
+        ec.drawImage(src, 0, 0, w, h, 0, 0, w, h);
         ec.filter = 'none';
       } else {
         ec.fillStyle = '#0f172a'; ec.fillRect(0, 0, w, h);
       }
       ec.globalCompositeOperation = 'destination-in';
-      ec.drawImage(m, 0, 0);
-      mainCtx.drawImage(e, 0, 0);
+      ec.drawImage(m, 0, 0, w, h, 0, 0, w, h);
+      ec.globalCompositeOperation = 'source-over';
+      mainCtx.drawImage(e, 0, 0, w, h, 0, 0, w, h);
+    }
+    function strokeBrushShape(mask, c) {
+      c.lineWidth = mask.size; c.lineCap = 'round'; c.lineJoin = 'round';
+      if (mask.points.length === 1) {
+        c.beginPath(); c.arc(mask.points[0].x, mask.points[0].y, mask.size / 2, 0, Math.PI * 2); c.fill();
+      } else {
+        c.beginPath();
+        mask.points.forEach((p, i) => { if (i === 0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y); });
+        c.stroke();
+      }
+    }
+    function avatarShape(mask, c) {
+      if (mask.shape === 'circle') { c.beginPath(); c.arc(mask.x, mask.y, mask.r, 0, Math.PI * 2); c.fill(); }
+      else c.fillRect(mask.x - mask.r, mask.y - mask.r, mask.r * 2, mask.r * 2);
+    }
+    function maskBBox(mask) {
+      if (mask.type === 'rect') return { x: mask.x, y: mask.y, w: mask.w, h: mask.h };
+      if (mask.type === 'avatar') return { x: mask.x - mask.r, y: mask.y - mask.r, w: mask.r * 2, h: mask.r * 2 };
+      if (mask.type === 'brush') {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        mask.points.forEach(pt => { x0 = Math.min(x0, pt.x); y0 = Math.min(y0, pt.y); x1 = Math.max(x1, pt.x); y1 = Math.max(y1, pt.y); });
+        const pad = mask.size / 2 + 2;
+        return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
+      }
+      return null;
     }
     function drawActivePreview() {
       if (!active) return;
@@ -592,31 +652,14 @@
           if (mask.type === 'sample') {
             ctx.fillStyle = mask.color; ctx.fillRect(mask.x, mask.y, mask.w, mask.h);
           } else if (mask.type === 'avatar') {
-            applyEffect(ctx, c => {
-              if (mask.shape === 'circle') { c.beginPath(); c.arc(mask.x, mask.y, mask.r, 0, Math.PI * 2); c.fill(); }
-              else c.fillRect(mask.x - mask.r, mask.y - mask.r, mask.r * 2, mask.r * 2);
-            }, mask.style);
+            applyEffect(ctx, c => avatarShape(mask, c), mask.style);
           } else if (mask.type === 'brush') {
-            const drawStroke = c => {
-              c.lineWidth = mask.size; c.lineCap = 'round'; c.lineJoin = 'round';
-              if (mask.points.length === 1) {
-                c.beginPath(); c.arc(mask.points[0].x, mask.points[0].y, mask.size / 2, 0, Math.PI * 2); c.fill();
-              } else {
-                c.beginPath();
-                mask.points.forEach((p, i) => { if (i === 0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y); });
-                c.stroke();
-              }
-            };
-            applyEffect(ctx, drawStroke, mask.style);
+            applyEffect(ctx, c => strokeBrushShape(mask, c), mask.style);
           }
         });
         if (active && active.type === 'brush') {
           const temp = active;
-          applyEffect(ctx, c => {
-            c.lineWidth = temp.size; c.lineCap = 'round'; c.lineJoin = 'round';
-            if (temp.points.length === 1) { c.beginPath(); c.arc(temp.points[0].x, temp.points[0].y, temp.size / 2, 0, Math.PI * 2); c.fill(); }
-            else { c.beginPath(); temp.points.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke(); }
-          }, temp.style);
+          applyEffect(ctx, c => strokeBrushShape(temp, c), temp.style);
         }
         drawActivePreview();
       }
@@ -735,6 +778,7 @@
       $('#mt-cen-portrait-panel', body).classList.toggle('it-hidden', tab !== 'portrait');
       $('#mt-cen-shot-panel', body).classList.toggle('it-hidden', tab !== 'shot');
       active = null; drawing = false;
+      releaseWorkCanvases();
       renderFaceOverlay();
       if (tab === 'shot') updateShotUI();
       render();
@@ -761,7 +805,12 @@
         const loaded = await loadImageBlob(f);
         objectUrl = loaded.url;
         const img = loaded.img;
-        const maxDim = 1600;
+        releaseWorkCanvases();
+        if (baseCanvas) zeroCanvas(baseCanvas);
+        sourceImg = img; sourceW = img.naturalWidth; sourceH = img.naturalHeight;
+        /* 编辑/预览长边封顶 1280，避免手机为多份 3000px+ 画布爆显存；
+           导出时再按 sourceImg 原始分辨率重绘。 */
+        const maxDim = 1280;
         const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
         const w = Math.max(1, Math.round(img.naturalWidth * scale));
         const h = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -842,10 +891,62 @@
     canvas.addEventListener('pointerup', finishPointer);
     canvas.addEventListener('pointercancel', () => { drawing = false; active = null; render(); });
     canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+    function renderOriginalExport() {
+      const out = document.createElement('canvas');
+      out.width = sourceW; out.height = sourceH;
+      const octx = out.getContext('2d');
+      octx.drawImage(sourceImg, 0, 0, sourceW, sourceH);
+      const sx = sourceW / Math.max(1, baseCanvas.width);
+      const sy = sourceH / Math.max(1, baseCanvas.height);
+      const styleVal = tab === 'portrait'
+        ? $('#mt-cen-style', body).value : $('#mt-cen-shot-style', body).value;
+      const masks = [];
+      if (tab === 'portrait') {
+        faceCandidates.forEach(f => { if (!f.keep) masks.push({ type: 'rect', x: f.x, y: f.y, w: f.w, h: f.h, style: styleVal }); });
+        portraitManual.forEach(m => masks.push({ type: 'rect', x: m.x, y: m.y, w: m.w, h: m.h, style: m.style || styleVal }));
+      } else {
+        shotMasks.forEach(m => masks.push(m));
+      }
+      masks.forEach(mask => {
+        if (mask.type === 'sample') {
+          octx.fillStyle = mask.color;
+          octx.fillRect(mask.x * sx, mask.y * sy, mask.w * sx, mask.h * sy);
+          return;
+        }
+        const bb = maskBBox(mask);
+        if (!bb) return;
+        const pad = 18;
+        const rx = Math.max(0, Math.floor((bb.x - pad) * sx));
+        const ry = Math.max(0, Math.floor((bb.y - pad) * sy));
+        const rx2 = Math.min(sourceW, Math.ceil((bb.x + bb.w + pad) * sx));
+        const ry2 = Math.min(sourceH, Math.ceil((bb.y + bb.h + pad) * sy));
+        const rw = rx2 - rx, rh = ry2 - ry;
+        if (rw <= 0 || rh <= 0) return;
+        const region = workCanvas('region', rw, rh);
+        const rc = region.getContext('2d');
+        rc.setTransform(1, 0, 0, 1, 0, 0);
+        rc.clearRect(0, 0, rw, rh);
+        rc.drawImage(out, rx, ry, rw, rh, 0, 0, rw, rh);
+        const drawShape = mask.type === 'rect'
+          ? c => c.fillRect(mask.x, mask.y, mask.w, mask.h)
+          : mask.type === 'avatar'
+            ? c => avatarShape(mask, c)
+            : c => strokeBrushShape(mask, c);
+        applyEffect(rc, drawShape, mask.style || styleVal, {
+          src: region, w: rw, h: rh, sx, sy, tx: -rx, ty: -ry
+        });
+        octx.drawImage(region, rx, ry);
+      });
+      const url = out.toDataURL('image/png');
+      zeroCanvas(out);
+      return url;
+    }
     $('#mt-cen-export', body).addEventListener('click', () => {
-      if (!baseCanvas) return toast('请先选择一张图片');
+      if (!baseCanvas || !sourceImg) return toast('请先选择一张图片');
       active = null; drawing = false; render();
-      preview(canvas.toDataURL('image/png'), {
+      const dataUrl = renderOriginalExport();
+      releaseWorkCanvases();
+      preview(dataUrl, {
         title: '万能打码结果', hint: '长按保存图片 / 也可点击下方下载',
         fileName: `censor-${Date.now()}.png`, alt: '打码结果'
       });
@@ -856,6 +957,13 @@
     return () => {
       window.removeEventListener('resize', onCensorResize);
       if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = '';
+      sourceImg = null; baseCanvas = null; baseCtx = null;
+      faceCandidates = []; portraitManual = []; shotMasks = [];
+      active = null; drawing = false; startPt = null;
+      releaseWorkCanvases();
+      zeroCanvas(canvas);
+      overlay.innerHTML = '';
     };
   }
 
@@ -1840,9 +1948,13 @@
       const url = URL.createObjectURL(file);
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = 'auto';
-      v.onloadedmetadata = () => resolve({ video: v, url });
-      v.onerror = () => { URL.revokeObjectURL(url); reject(new Error('视频读取失败')); };
+      v.setAttribute('playsinline', '');
+      let settled = false;
+      const timer = setTimeout(() => { if (!settled) { settled = true; URL.revokeObjectURL(url); reject(new Error('视频读取超时')); } }, 12000);
+      v.onloadedmetadata = () => { if (settled) return; settled = true; clearTimeout(timer); resolve({ video: v, url }); };
+      v.onerror = () => { if (settled) return; settled = true; clearTimeout(timer); URL.revokeObjectURL(url); reject(new Error('视频读取失败')); };
       v.src = url;
+      try { v.load(); } catch (e) {}
     });
   }
   function seekVideo(video, t) {
@@ -1943,52 +2055,89 @@
       const url = URL.createObjectURL(file);
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
       let settled = false;
-      const cleanup = () => { try { v.removeAttribute('src'); v.load(); } catch (e) {} URL.revokeObjectURL(url); };
-      const fail = (msg) => { if (settled) return; settled = true; cleanup(); reject(new Error(msg)); };
-      const timer = setTimeout(() => fail('读取视频超时，请换一个 3–5 秒短视频重试'), 15000);
+      let timer = 0;
+      let wakeTimer = 0;
+      const cleanup = () => {
+        clearTimeout(timer); clearTimeout(wakeTimer);
+        v.onloadedmetadata = null; v.onloadeddata = null; v.oncanplay = null; v.onseeked = null; v.onerror = null;
+        try { v.pause(); } catch (e) {}
+        try { v.removeAttribute('src'); v.load(); } catch (e) {}
+        URL.revokeObjectURL(url);
+      };
       const finish = (ok, val) => {
-        if (settled) return; settled = true; clearTimeout(timer);
+        if (settled) return; settled = true;
         cleanup();
         if (ok) resolve(val); else reject(new Error(val));
       };
-      v.onerror = () => finish(false, '这个视频打不开，换一个试试');
-      v.onloadedmetadata = () => {
-        if (!v.videoWidth || !v.videoHeight) { finish(false, '无法读取视频宽高（视频可能已损坏）'); return; }
-        if (v.readyState < 2) {
-          v.oncanplay = () => { v.oncanplay = null; seek(); };
-          v.onerror = () => finish(false, '视频解码失败');
-          try { v.load(); } catch (e) {}
-          setTimeout(() => { if (!settled && v.readyState < 2) finish(false, '视频尚未准备就绪（readyState < 2）'); }, 5000);
-          return;
-        }
-        seek();
-      };
-      function seek() {
+      const fail = msg => finish(false, msg);
+      const drawFrame = () => {
         if (settled) return;
-        const target = Math.min(0.05, Math.max(0, (Number.isFinite(v.duration) ? v.duration : 1) - 0.02));
-        let done = false;
+        if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) { fail('视频尚未准备就绪，请换一个短视频重试'); return; }
+        try {
+          const w = v.videoWidth, h = v.videoHeight;
+          const c = document.createElement('canvas'); c.width = w; c.height = h;
+          const cx = c.getContext('2d');
+          cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h);
+          cx.drawImage(v, 0, 0, w, h);
+          c.toBlob(blob => {
+            if (blob && blob.size) finish(true, blob);
+            else fail('封面生成失败，请换一段视频试试');
+          }, 'image/jpeg', 0.94);
+        } catch (e) { fail('封面帧绘制失败：' + (e && e.message ? e.message : '未知错误')); }
+      };
+      const seekAndDraw = () => {
+        if (settled) return;
+        if (v.readyState >= 2) { drawFrame(); return; }
+        let seekDone = false;
         const onSeeked = () => {
-          if (done) return; done = true;
+          if (seekDone || settled) return; seekDone = true;
           v.removeEventListener('seeked', onSeeked);
-          if (v.readyState < 2) { finish(false, '封面帧未解码完成（readyState < 2）'); return; }
-          try {
-            const w = v.videoWidth, h = v.videoHeight;
-            const c = document.createElement('canvas'); c.width = w; c.height = h;
-            const cx = c.getContext('2d');
-            cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h);
-            cx.drawImage(v, 0, 0, w, h);
-            c.toBlob(blob => {
-              if (blob && blob.size) finish(true, blob);
-              else finish(false, '封面生成失败，请换一段视频试试');
-            }, 'image/jpeg', 0.94);
-          } catch (e) { finish(false, '封面帧绘制失败：' + (e && e.message ? e.message : '未知错误')); }
+          drawFrame();
         };
         v.addEventListener('seeked', onSeeked);
-        try { v.currentTime = target; } catch (e) { finish(false, '跳转封面帧失败：' + (e && e.message ? e.message : '未知错误')); }
-        setTimeout(() => { if (!done && !settled) { done = true; v.removeEventListener('seeked', onSeeked); finish(false, '等待封面帧 seeked 超时'); } }, 6000);
-      }
+        try { v.currentTime = 0; } catch (e) { fail('跳转封面帧失败：' + (e && e.message ? e.message : '未知错误')); }
+      };
+      const wakeDecoder = () => {
+        if (settled) return;
+        if (v.readyState >= 2) { seekAndDraw(); return; }
+        try {
+          const p = v.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (e) {}
+        wakeTimer = setTimeout(() => {
+          if (settled) return;
+          try { v.pause(); } catch (e) {}
+          if (v.readyState >= 2) { seekAndDraw(); return; }
+          const onReady = () => {
+            if (settled) return;
+            v.removeEventListener('loadeddata', onReady); v.removeEventListener('canplay', onReady);
+            seekAndDraw();
+          };
+          v.addEventListener('loadeddata', onReady); v.addEventListener('canplay', onReady);
+          wakeTimer = setTimeout(() => {
+            if (settled) return;
+            v.removeEventListener('loadeddata', onReady); v.removeEventListener('canplay', onReady);
+            if (v.readyState >= 2) seekAndDraw(); else fail('视频尚未准备就绪，请换一个短视频重试');
+          }, 1200);
+        }, 180);
+      };
+      timer = setTimeout(() => fail('读取视频超时，请换一个 3–5 秒短视频重试'), 12000);
+      v.onerror = () => fail('这个视频打不开，换一个试试');
+      v.onloadedmetadata = () => {
+        if (settled) return;
+        if (!v.videoWidth || !v.videoHeight) { fail('无法读取视频宽高（视频可能已损坏）'); return; }
+        if (v.readyState >= 2) { seekAndDraw(); return; }
+        const onReady = () => {
+          if (settled) return;
+          v.removeEventListener('loadeddata', onReady); v.removeEventListener('canplay', onReady);
+          if (v.readyState >= 2) seekAndDraw(); else wakeDecoder();
+        };
+        v.addEventListener('loadeddata', onReady); v.addEventListener('canplay', onReady);
+      };
       v.src = url;
+      try { v.load(); } catch (e) {}
     });
   }
   function openLive(body) {

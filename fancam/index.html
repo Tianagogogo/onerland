@@ -3243,6 +3243,7 @@ function hideExportSheetUI(){
 }
 function setResultVisible(v){
   if(!v && typeof closeExportSheet==="function") closeExportSheet(false);
+  if(!v && typeof stopPreviewPlayback==="function") stopPreviewPlayback();
   $("sec-result").classList.toggle("hidden",!v);
   $("previewDock").classList.toggle("hidden",!v);
   applyPanel(S.panel);
@@ -3259,6 +3260,7 @@ function syncActionBar(){
 }
 function applyPanel(name){
   if(!VIEW_NAMES[name]) name="home";
+  if(typeof stopPreviewPlayback==="function") stopPreviewPlayback();
   if(name!=="export" && typeof exportSheetOpen!=="undefined" && exportSheetOpen) hideExportSheetUI();
   S.panel=name;
   document.body.dataset.panel=name;
@@ -5867,14 +5869,14 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-trim-nudge]"),func
 });
 
 /* ---------- seeking ---------- */
-function seekTo(t){
+function seekTo(t, maxWait){
   return new Promise(function(resolve){
     t=clamp(t,0,Math.max(0,S.duration-0.03));
     if(Math.abs(vid.currentTime-t)<0.008 && vid.readyState>=2){ resolve(); return; }
     var done=false;
-    function finish(){ if(!done){ done=true; vid.removeEventListener("seeked",finish); resolve(); } }
+    function finish(){ if(!done){ done=true; vid.removeEventListener("seeked",finish); clearTimeout(timer); resolve(); } }
+    var timer=setTimeout(finish, maxWait||2500);
     vid.addEventListener("seeked",finish);
-    setTimeout(finish, 2500);
     try{ vid.currentTime=t; }catch(e){ finish(); }
   });
 }
@@ -11181,7 +11183,7 @@ function runDirectionManual(times, initBox, progress, stopCheck, opts){
             prev=clampBox({x:choice.box.x,y:choice.box.y,
               w:choice.box.w,h:choice.box.h});
             anchorH=prev.h;
-            lostDur=0; vx=0; vy=0; pending=null;
+            lostDur=0; vx=0; vy=0; pending=null; pausedEpisode=false;
             resumeCooldownUntil=t+2.5; // 点一次续上，后面约 2.5 秒不再停；再跟丢 1.6 秒照样停
             var sc=captureManualFrame();
             if(sc) template=makeTemplate(manualCanvas,prev,sc);
@@ -11311,9 +11313,10 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
             st.lastLockSolid=true;
             st.lostDur=0; st.vx=0; st.vy=0;
             st.pending=null; st.switchPending=null; st.occluded=false;
-            /* 点一次就续上：她点的这一格就是新锚（外观锚往这一格
-               靠一大步），后面约 2.5 秒宽限贴着她点的框走；
-               再跟丢超过 1.6 秒照样停下来等她点，不凑合。 */
+            st.frameNo=0; st.lastAssoc=null;
+            /* 点一次就续上：她点的这一格就是新锚并作为权威起始位置，
+               旧漂移速度/待确认计数/旧外观直方图全部丢弃，直接从手选框
+               重新采当前帧特征；后面约 2.5 秒宽限贴着她点的框走。 */
             st.resumeGrace=2.5; resumeCooldownUntil=t+2.5;
             st.refH=nb.h; st.refRatio=nb.w/Math.max(nb.h,1);
             drawDetectCanvas();
@@ -11322,11 +11325,8 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
               st.hist=pointedHist;
               st.prevHist=pointedHist
                 ? Float32Array.from(pointedHist) : st.prevHist;
-              if(st.anchorHist && pointedHist &&
-                 st.anchorHist.length===pointedHist.length){
-                for(var hk=0;hk<pointedHist.length;hk++)
-                  st.anchorHist[hk]=st.anchorHist[hk]*0.4+pointedHist[hk]*0.6;
-              } else st.anchorHist=pointedHist?Float32Array.from(pointedHist):st.anchorHist;
+              st.anchorHist=pointedHist
+                ? Float32Array.from(pointedHist) : st.anchorHist;
             }catch(e){}
             out[out.length-1]={t:t,box:{x:nb.x,y:nb.y,w:nb.w,h:nb.h},
               state:"locked",cost:0,reason:"pointed"};
@@ -14687,8 +14687,13 @@ function previewDims(){
 }
 function updatePreviewSize(){
   var d=previewDims();
-  if(preview.width!==d.W) preview.width=d.W;
-  if(preview.height!==d.H) preview.height=d.H;
+  /* 预览画布只按 CSS 尺寸显示，内部缓冲区按最长边 720 封顶，DPR 固定 1；
+     仅最终导出保持高分，避免手机同时维护多张大画布卡顿。 */
+  var maxEdge=720;
+  var k=Math.min(1,maxEdge/Math.max(d.W,d.H,1));
+  var pw=Math.max(2,Math.round(d.W*k)), ph=Math.max(2,Math.round(d.H*k));
+  if(preview.width!==pw) preview.width=pw;
+  if(preview.height!==ph) preview.height=ph;
   preview.style.aspectRatio=d.W+" / "+d.H;
   preview.style.setProperty("--preview-ar",String(d.W/Math.max(d.H,1)));
   preview.style.width=(S.mode==="original" || S.outputMode==="spotlight")
@@ -15031,8 +15036,11 @@ var splitCanvas=document.createElement("canvas");
 function drawSplitPreview(cam){
   var d=previewDims();
   var H=d.H, origW=d.origW, finW=d.finW, gap=d.gap, finX=origW+gap;
+  var bufK=Math.min(preview.width/Math.max(d.W,1),preview.height/Math.max(d.H,1));
+  pctx.save();
+  if(Math.abs(bufK-1)>0.001) pctx.scale(bufK,bufK);
   pctx.fillStyle="#0e1116";
-  pctx.fillRect(0,0,preview.width,preview.height);
+  pctx.fillRect(0,0,d.W,d.H);
   /* Left: complete original, contained in its pane, never cut. */
   var srcW=S.vw||vid.videoWidth||16, srcH=S.vh||vid.videoHeight||9;
   var k=Math.min(origW/srcW,H/srcH), dw=srcW*k, dh=srcH*k;
@@ -15114,6 +15122,7 @@ function drawSplitPreview(cam){
     pctx.fillStyle="#fff";
     pctx.fillText(it[0],it[1]+10,45);
   });
+  pctx.restore();
   pctx.restore();
 }
 function drawPreviewFrame(){
@@ -15352,9 +15361,7 @@ function retrackKfSegment(){
   kfRetracking=true; S.cancelFlag=false; S.kfRetrackBox=null;
   if(btn){ btn.disabled=true; btn.textContent="正在重新跟拍这一段…"; }
   if(tip) tip.textContent="正在从 "+fmt(start)+" 起重跑约 "+fmt(end-start)+" 的局部追踪…";
-  vid.pause(); S.previewPlaying=false;
-  if(typeof rafId!=="undefined" && rafId) cancelAnimationFrame(rafId);
-  if($("prevPlayBtn")) $("prevPlayBtn").textContent="播放看看";
+  stopPreviewPlayback();
   var times=buildTimes(start,end,1/effectiveTrackFps());
   var progress=function(state,box){
     if(box){ S.kfRetrackBox={x:box.x,y:box.y,w:box.w,h:box.h}; }
@@ -15369,14 +15376,17 @@ function retrackKfSegment(){
       initBox=clampBox({x:S.vw/2-bw/2,y:S.vh/2-bh/2,w:bw,h:bh});
     }
     var useManual=!!anchor || !S.model || S.trackMethod==="manual" || typeof runDirection!=="function";
-    if(useManual){ return runDirectionManual(times,initBox,progress,null,{}); }
+    if(useManual){ return runDirectionManual(times,initBox,progress,null,{vx:0,vy:0}); }
     return seekTo(start).then(function(){
+      drawDetectCanvas();
       var hist=histogram(initBox);
-      return runDirection(times,initBox,hist,progress,null,null,null,{});
-    }).catch(function(){ return runDirectionManual(times,initBox,progress,null,{}); });
+      return runDirection(times,initBox,hist,progress,null,null,null,{vx:0,vy:0});
+    }).catch(function(){ return runDirectionManual(times,initBox,progress,null,{vx:0,vy:0}); });
   }).then(function(out){
     if(!out || !out.length) throw new Error("没有生成新的跟踪结果");
-    var merged=S.points.filter(function(p){ return p.t<start-0.02 || p.t>end+0.02; }).concat(out);
+    var coverStart=Math.min(out[0].t,out[out.length-1].t);
+    var coverEnd=Math.max(out[0].t,out[out.length-1].t);
+    var merged=S.points.filter(function(p){ return p.t<coverStart-0.005 || p.t>coverEnd+0.005; }).concat(out);
     merged.sort(function(a,b){ return a.t-b.t; });
     S.points=merged;
     if(S.subjectTracks && S.subjectTracks[S.activeSubject] && !isSegments()) S.subjectTracks[S.activeSubject]=merged;
@@ -15384,6 +15394,7 @@ function retrackKfSegment(){
     S.kfRetrackBox=null; S.kfAnchorBox=null;
     S.selectedKeyframeId=S.selectedKeyframeId||null;
     refreshKeyframeUI(); updatePreviewSize(); updateExportLabels();
+    drawPreviewFrame();
     return seekPreviewTo(restored).then(function(){ drawPreviewFrame(); drawKfLivePreview(); });
   }).then(function(){
     if(tip) tip.textContent="已重新跟拍 "+fmt(start)+"–"+fmt(end)+"，可继续拖进度条或加标记点微调。";
@@ -15403,9 +15414,7 @@ function openFineTuneAtPreviewTime(){
   var start=isFinite(S.trimStart)?S.trimStart:0;
   var end=isFinite(S.trimEnd)?S.trimEnd:(isFinite(S.duration)?S.duration:0);
   var t=clamp(isFinite(vid.currentTime)?vid.currentTime:start,start,end);
-  vid.pause(); S.previewPlaying=false;
-  if(typeof rafId!=="undefined" && rafId) cancelAnimationFrame(rafId);
-  if($("prevPlayBtn")) $("prevPlayBtn").textContent="播放看看";
+  stopPreviewPlayback();
   var field=$("keyframeField");
   if(field) field.classList.remove("kf-collapsed");
   syncScrubBars(t);
@@ -16006,10 +16015,21 @@ $("cancelReidentifyBtn").addEventListener("click",function(){ cancelReidentify(t
 
 /* ---------- preview playback ---------- */
 var rafId=null;
+function stopPreviewPlayback(resetLabel){
+  if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
+  if(S.previewPlaying){
+    S.previewPlaying=false;
+    try{ vid.pause(); }catch(e){}
+  }
+  if(resetLabel!==false && $("prevPlayBtn")) $("prevPlayBtn").textContent="播放看看";
+}
 function previewLoop(){
-  if(!S.previewPlaying) return;
+  if(!S.previewPlaying){ rafId=null; return; }
+  if((flowMode() && flowState.step!==4) || $("previewDock").classList.contains("hidden")){
+    stopPreviewPlayback(); return;
+  }
   if(vid.currentTime>=S.trimEnd-0.03){
-    vid.pause(); S.previewPlaying=false;
+    vid.pause(); S.previewPlaying=false; rafId=null;
     $("prevPlayBtn").textContent="再看一遍";
     seekTo(S.trimStart).then(drawPreviewFrame);
     return;
@@ -16022,33 +16042,49 @@ $("prevPlayBtn").addEventListener("click",function(){
   if(!S.cam.length){ toast("还没有处理结果，先开始跟着他拍再播放看看"); return; }
   setPickDirty(false);
   if(S.previewPlaying){
-    vid.pause(); S.previewPlaying=false; this.textContent="播放看看";
-    if(rafId) cancelAnimationFrame(rafId);
+    stopPreviewPlayback();
     return;
   }
+  stopPreviewPlayback({keepLabel:true});
   var startAt = (vid.currentTime>=S.trimEnd-0.05 || vid.currentTime<S.trimStart) ? S.trimStart : vid.currentTime;
   seekTo(startAt).then(function(){
     vid.muted=!S.sound;
     return vid.play();
   }).then(function(){
+    if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
     S.previewPlaying=true; $("prevPlayBtn").textContent="暂停";
-    previewLoop();
-  }).catch(function(){ toast("播放被浏览器拦了，再点一次试试"); });
+    rafId=requestAnimationFrame(previewLoop);
+  }).catch(function(){ stopPreviewPlayback(); toast("播放被浏览器拦了，再点一次试试"); });
 });
-var previewSeekSeq=0;
+var previewSeekSeq=0, previewScrubTarget=null, previewScrubBusy=false, previewScrubRaf=0;
+function runPreviewScrub(){
+  if(previewScrubBusy || previewScrubTarget===null) return;
+  var t=previewScrubTarget; previewScrubTarget=null;
+  previewScrubBusy=true;
+  var mySeq=++previewSeekSeq;
+  seekTo(t,1200).then(function(){
+    previewScrubBusy=false;
+    if(previewScrubTarget!==null){ schedulePreviewScrub(); return; }
+    if(mySeq!==previewSeekSeq) return;
+    if(!S.processing && !S.exporting && !$("previewDock").classList.contains("hidden")){
+      syncScrubBars(vid.currentTime);
+      drawPreviewFrame();
+    }
+  });
+}
+function schedulePreviewScrub(){
+  if(previewScrubRaf) return;
+  previewScrubRaf=requestAnimationFrame(function(){
+    previewScrubRaf=0; runPreviewScrub();
+  });
+}
 function scrubPreviewTo(t){
-  vid.pause(); S.previewPlaying=false;
-  if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
-  if($("prevPlayBtn")) $("prevPlayBtn").textContent="播放看看";
+  stopPreviewPlayback();
   t=clamp(parseFloat(t)||0,S.trimStart,S.trimEnd);
   syncScrubBars(t);
-  var mySeq=++previewSeekSeq;
-  drawPreviewFrame();
-  seekTo(t).then(function(){
-    if(mySeq!==previewSeekSeq) return;
-    syncScrubBars(vid.currentTime);
-    drawPreviewFrame();
-  });
+  previewScrubTarget=t;
+  /* 滑动时只保留最新目标并串行解码，避免连续 currentTime 堆积 */
+  if(!previewScrubRaf) schedulePreviewScrub();
 }
 $("prevScrub").addEventListener("input",function(){ scrubPreviewTo(this.value); });
 $("prevScrub").addEventListener("change",function(){ scrubPreviewTo(this.value); });
@@ -16060,12 +16096,15 @@ function syncPreviewTimeFromVideo(){
 }
 vid.addEventListener("timeupdate",function(){
   syncPreviewTimeFromVideo();
-  if(!S.processing && !S.exporting && S.previewPlaying) drawPreviewFrame();
 });
 vid.addEventListener("seeked",function(){
   syncPreviewTimeFromVideo();
-  if(!S.processing && !S.exporting && !$("previewDock").classList.contains("hidden"))
+  if(!S.processing && !S.exporting && !S.previewPlaying &&
+     !$("previewDock").classList.contains("hidden"))
     drawPreviewFrame();
+});
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden && typeof stopPreviewPlayback==="function") stopPreviewPlayback();
 });
 $("soundBtn").addEventListener("click",function(){
   S.sound=!S.sound;
@@ -16625,6 +16664,7 @@ function flowSchedulePreviewRedraw(){
 }
 function flowSetStep(n){
   n=parseInt(n,10)||1;
+  if(n!==4 && typeof stopPreviewPlayback==="function") stopPreviewPlayback();
   flowState.step=n;
   document.body.classList.toggle("flow-step-4", n===4);
   flowResetPauseUI();
@@ -16896,6 +16936,7 @@ function focusFlowExportDone(link){
   }
 }
 function flowSetSecondary(open, tab, scrollIntoPanel){
+  if(typeof stopPreviewPlayback==="function") stopPreviewPlayback();
   flowState.secondaryOpen=!!open;
   var panel=$("flowSecondary"), btn=$("flowSecondaryBtn");
   if(panel) panel.classList.toggle("hidden",!flowState.secondaryOpen);
@@ -16908,6 +16949,7 @@ function flowSetSecondary(open, tab, scrollIntoPanel){
 }
 function flowSelectTab(tab){
   if(["compose","mosaic","keyframe"].indexOf(tab)<0) tab="compose";
+  if(tab!==flowState.secondaryTab && typeof stopPreviewPlayback==="function") stopPreviewPlayback();
   flowState.secondaryTab=tab;
   var host=$("flowSecondary"); if(!host) return;
   Array.prototype.forEach.call(host.querySelectorAll("[data-flow-tab]"),function(b){
