@@ -602,6 +602,14 @@
     return `
       <textarea id="pt-copy-input" rows="8" placeholder="粘贴需要整理的文案"></textarea>
       <div class="pt-muted" id="pt-copy-stats"></div>
+      <div class="pt-rule-box" id="pt-copy-rule-box">
+        <div class="pt-rule-head">
+          <span>规则校对：的 / 地 / 得 · 常见错标点</span>
+          <span class="pt-rule-count" id="pt-copy-rule-count">0 处问题</span>
+        </div>
+        <div id="pt-copy-issues" class="pt-rule-list"><div class="pt-muted">输入文案后自动标出问题项，点击即可替换</div></div>
+        <div class="pt-muted">规则校对覆盖高频常见错用，仅供参考</div>
+      </div>
       <div class="pt-btn-row">
         <button type="button" class="pt-secondary" id="pt-copy-s2t">简 → 繁</button>
         <button type="button" class="pt-secondary" id="pt-copy-t2s">繁 → 简</button>
@@ -610,13 +618,6 @@
       </div>
       <div class="pt-card-grid"><label>敏感 / 限流词预览<div id="pt-copy-words" class="pt-words">${words.map(w => `<span>${esc(w)}</span>`).join('')}</div></label></div>
       <div id="pt-copy-preview" class="pt-preview"></div>
-      <div class="pt-rule-box">
-        <div class="pt-rule-head">
-          <span>规则校对：的 / 地 / 得 · 常见错标点</span>
-          <span class="pt-muted">规则校对覆盖高频常见错用，仅供参考</span>
-        </div>
-        <div id="pt-copy-issues" class="pt-rule-list"></div>
-      </div>
       <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-copy-apply">应用到输入框</button><button type="button" class="pt-secondary" id="pt-copy-copy">复制结果</button></div>
       <div class="pt-muted">词表与规则校对仅供参考，以各平台实际审核为准。</div>`;
   }
@@ -1154,6 +1155,7 @@
   }
 
   function loadScript(src, key) {
+    if (window.ONER_LIB) return ONER_LIB.loadScriptFallback([src], null);
     const cache = loadScript.cache || (loadScript.cache = {});
     if (cache[key]) return cache[key];
     cache[key] = new Promise((resolve, reject) => {
@@ -1163,6 +1165,14 @@
       document.head.appendChild(s);
     });
     return cache[key];
+  }
+  function ensureVendorLoader() {
+    if (window.ONER_LIB) return Promise.resolve(window.ONER_LIB);
+    return loadScript('./js/vendor-loader.js', 'vendor-loader').then(() => window.ONER_LIB);
+  }
+  function loadVendorLib(name, ver, file, globalName) {
+    if (globalName && window[globalName]) return Promise.resolve(window[globalName]);
+    return ensureVendorLoader().then(lib => lib.loadLib(name, ver, file, globalName));
   }
 
   function bindQR(body) {
@@ -1178,7 +1188,7 @@
       if (genBtn.disabled) return;
       genBtn.disabled = true; genBtn.textContent = '正在准备二维码工具…';
       try {
-        await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js', 'qrcode-generator');
+        await loadVendorLib('qrcode-generator', '1.4.4', 'qrcode.js', null);
         const qr = qrcode(0, logoImg ? 'H' : 'M');
         qr.addData(text); qr.make();
         const count = qr.getModuleCount();
@@ -1197,7 +1207,7 @@
       if (!file) return;
       const resultEl = $('#pt-qr-result', body);
       if (resultEl) resultEl.innerHTML = '<div class="pt-muted">正在准备识别工具并识别二维码…</div>';
-      try { await loadScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', 'jsqr'); }
+      try { await loadVendorLib('jsqr', '1.4.0', 'dist/jsQR.js', 'jsQR'); }
       catch (e) {
         if (resultEl) resultEl.innerHTML = '<div class="pt-muted">工具加载失败，请检查网络后重试</div>';
         return toast(e && e.message ? e.message : '识别库加载失败，请检查网络后重试');
@@ -1303,11 +1313,13 @@
       const box = $('#pt-copy-issues', body);
       if (!box) return;
       const issues = detectIssues(text);
+      const countEl = $('#pt-copy-rule-count', body);
+      if (countEl) countEl.textContent = issues.length ? `发现 ${issues.length} 处问题` : '0 处问题';
       if (!issues.length) {
-        box.innerHTML = '<div class="pt-muted">未发现高频的 / 地 / 得 或错标点问题</div>';
+        box.innerHTML = text.trim() ? '<div class="pt-muted">未发现明显的「的 / 地 / 得」或标点问题</div>' : '<div class="pt-muted">输入文案后自动标出问题项，点击即可替换</div>';
         return;
       }
-      box.innerHTML = issues.map(it => `<button type="button" class="pt-rule-item" data-fix-start="${it.start}" data-fix-end="${it.end}" data-fix-suggest="${esc(it.suggestion)}" title="点击应用建议"><span class="pt-rule-bad">${esc(it.text)}</span> → <span class="pt-rule-good">${esc(it.suggestion)}</span><span class="pt-rule-reason">${esc(it.reason)}</span></button>`).join('');
+      box.innerHTML = issues.map(it => `<button type="button" class="pt-rule-item" data-fix-start="${it.start}" data-fix-end="${it.end}" data-fix-suggest="${esc(it.suggestion)}" title="点击应用建议">第 ${it.start + 1} 字：<span class="pt-rule-bad">${esc(it.text)}</span> → <span class="pt-rule-good">${esc(it.suggestion)}</span><span class="pt-rule-reason">${esc(it.reason)}</span></button>`).join('');
     }
     function preview() {
       const text = $('#pt-copy-input', body).value; stats(text);
@@ -1316,7 +1328,7 @@
       $('#pt-copy-preview', body).innerHTML = html || '<div class="pt-muted">预览为空</div>';
       renderIssues(text);
     }
-    $('#pt-copy-input', body).addEventListener('input', preview);
+    ['input', 'change', 'keyup', 'compositionend'].forEach(evt => $('#pt-copy-input', body).addEventListener(evt, preview));
     $('#pt-copy-issues', body).addEventListener('click', ev => {
       const btn = ev.target.closest('[data-fix-start]');
       if (!btn) return;

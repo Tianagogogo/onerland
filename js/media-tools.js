@@ -71,6 +71,7 @@
     input.addEventListener('input', () => { if (out) out.textContent = input.value + (unit || ''); });
   }
   function loadScript(src, globalName) {
+    if (window.ONER_LIB && ONER_LIB.loadScriptFallback) return ONER_LIB.loadScriptFallback([src], globalName);
     if (globalName && window[globalName]) return Promise.resolve(window[globalName]);
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
@@ -80,43 +81,68 @@
       document.head.appendChild(s);
     });
   }
+  function ensureVendorLoader() {
+    if (window.ONER_LIB) return Promise.resolve(window.ONER_LIB);
+    return loadScript('./js/vendor-loader.js').then(() => window.ONER_LIB);
+  }
+  function loadVendorLib(name, ver, file, globalName, localUrl) {
+    if (globalName && window[globalName]) return Promise.resolve(window[globalName]);
+    return ensureVendorLoader().then(lib => {
+      const urls = lib.buildUrls(name, ver, file);
+      if (localUrl) urls.unshift(localUrl);
+      return lib.loadScriptFallback(urls, globalName);
+    });
+  }
   let jszipPromise = null;
   function loadJSZip() {
     if (window.JSZip) return Promise.resolve(window.JSZip);
     if (jszipPromise) return jszipPromise;
-    jszipPromise = loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'JSZip').catch(e => { jszipPromise = null; throw e; });
+    jszipPromise = loadVendorLib('jszip', '3.10.1', 'dist/jszip.min.js', 'JSZip').catch(e => { jszipPromise = null; throw e; });
     return jszipPromise;
   }
   let heicPromise = null;
   function ensureHeic2Any() {
     if (window.heic2any) return Promise.resolve(window.heic2any);
     if (heicPromise) return heicPromise;
-    heicPromise = loadScript('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js', 'heic2any').catch(e => { heicPromise = null; throw e; });
+    heicPromise = loadVendorLib('heic2any', '0.0.4', 'dist/heic2any.min.js', 'heic2any', './assets/vendor/heic2any.min.js').catch(e => { heicPromise = null; throw e; });
     return heicPromise;
   }
   let jspdfPromise = null;
   function ensureJsPDF() {
     if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
     if (jspdfPromise) return jspdfPromise;
-    jspdfPromise = loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js', 'jspdf')
-      .then(obj => { if (obj && obj.jsPDF) return obj.jsPDF; throw new Error('PDF 组件加载失败'); })
+    jspdfPromise = loadVendorLib('jspdf', '2.5.2', 'dist/jspdf.umd.min.js', 'jspdf')
+      .then(obj => { if (obj && obj.jsPDF) return obj.jsPDF; if (window.jspdf && window.jspdf.jsPDF) return window.jspdf.jsPDF; throw new Error('PDF 组件加载失败'); })
       .catch(e => { jspdfPromise = null; throw e; });
     return jspdfPromise;
   }
   let gifLib = null;
   async function ensureGif() {
     if (gifLib) return gifLib;
-    await loadScript('https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.js', 'GIF');
+    await loadVendorLib('gif.js', '0.2.0', 'dist/gif.js', 'GIF');
     if (!window.GIF) throw new Error('GIF 组件加载失败');
-    const res = await fetch('https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.worker.js');
-    if (!res.ok) throw new Error('GIF Worker 加载失败');
-    const code = await res.text();
+    let code = '';
+    if (window.ONER_LIB && ONER_LIB.fetchFirst) {
+      const urls = ONER_LIB.buildUrls('gif.js', '0.2.0', 'dist/gif.worker.js');
+      const r = await ONER_LIB.fetchFirst(urls, 'text');
+      code = r.data;
+    } else {
+      const res = await fetch('https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.worker.js');
+      if (!res.ok) throw new Error('GIF Worker 加载失败');
+      code = await res.text();
+    }
     const workerUrl = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
     gifLib = { GIF: window.GIF, workerUrl };
     return gifLib;
   }
 
-  // ---------- 轻量人脸检测（与 fancam 同源 @vladmandic/face-api，仅找框，不做 128 维身份识别） ----------
+  // ---------- 轻量人脸检测（同源 fancam chunks 为分段编码，不兼容直接脚本加载；这里多源镜像回退，仅找框不做 128 维识别） ----------
+  const FACE_MODEL_BASES = [
+    './assets/vendor/face-api-model',
+    'https://registry.npmmirror.com/@vladmandic/face-api/1.7.15/files/model',
+    'https://unpkg.zhimg.com/@vladmandic/face-api@1.7.15/model',
+    'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model'
+  ];
   let censorFaceApiPromise = null;
   function ensureCensorFaceApi(onProgress) {
     const ready = () => window.faceapi && window.faceapi.nets && window.faceapi.nets.tinyFaceDetector && window.faceapi.nets.tinyFaceDetector.isLoaded;
@@ -124,11 +150,16 @@
     if (censorFaceApiPromise) return censorFaceApiPromise;
     censorFaceApiPromise = (async () => {
       if (onProgress) onProgress('正在加载人脸检测组件（首次约 1.5 MB，之后自动缓存）…');
-      await loadScript('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js', 'faceapi');
+      await loadVendorLib('@vladmandic/face-api', '1.7.15', 'dist/face-api.js', 'faceapi', './assets/vendor/face-api.js');
       const api = window.faceapi;
       if (!api || !api.nets || !api.nets.tinyFaceDetector) throw new Error('人脸检测组件初始化失败');
       if (onProgress) onProgress('正在加载轻量人脸检测模型（仅找框位置，不上传图片）…');
-      await api.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model');
+      let modelErr = null;
+      for (const base of FACE_MODEL_BASES) {
+        try { await api.nets.tinyFaceDetector.loadFromUri(base); modelErr = null; break; }
+        catch (e) { modelErr = e; }
+      }
+      if (modelErr) throw modelErr;
       try {
         if (api.tf && api.tf.setBackend) {
           await api.tf.setBackend('webgl').catch(() => api.tf.setBackend('cpu'));
@@ -141,57 +172,71 @@
   }
 
   // ---------- MediaPipe Selfie Segmentation（462KB，按需加载，用于证件照换底） ----------
-  const SELFIE_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
+  const SELFIE_BASES = [
+    'https://registry.npmmirror.com/@mediapipe/selfie_segmentation/0.1.1675465747/files/',
+    'https://unpkg.zhimg.com/@mediapipe/selfie_segmentation@0.1.1675465747/',
+    'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/'
+  ];
+  let selfieBase = SELFIE_BASES[0];
   let selfieSegLibPromise = null;
   function ensureSelfieSegLib(onProgress) {
     if (window.SelfieSegmentation) return Promise.resolve(window.SelfieSegmentation);
     if (selfieSegLibPromise) return selfieSegLibPromise;
     if (onProgress) onProgress('正在加载人像抠图工具（MediaPipe Selfie Segmentation，首次约 462 KB，之后自动缓存）…');
-    selfieSegLibPromise = loadScript(SELFIE_CDN + 'selfie_segmentation.js', 'SelfieSegmentation')
+    let chain = Promise.reject(new Error('init'));
+    SELFIE_BASES.forEach(base => {
+      chain = chain.catch(() => (window.ONER_LIB
+        ? ONER_LIB.loadScriptFallback([base + 'selfie_segmentation.js'], 'SelfieSegmentation')
+        : loadScript(base + 'selfie_segmentation.js', 'SelfieSegmentation')
+      ).then(lib => { selfieBase = base; return lib; }));
+    });
+    selfieSegLibPromise = chain
       .then(lib => { if (!lib) throw new Error('人像抠图组件初始化失败'); return lib; })
-      .catch(err => { selfieSegLibPromise = null; throw err; });
+      .catch(err => { selfieSegLibPromise = null; throw new Error('人像抠图组件加载失败，请检查网络后重试'); });
     return selfieSegLibPromise;
   }
 
-  // ---------- ffmpeg.wasm 按需加载（全局复用，绝不首屏加载） ----------
-  const FFMPEG_ESM = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/';
-  const CORE_ESM = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
+  // ---------- ffmpeg.wasm 按需加载（国内镜像优先 + 海外回退；大文件绝不进静态目录） ----------
+  const FFMPEG_ESM_BASES = [
+    'https://registry.npmmirror.com/@ffmpeg/ffmpeg/0.12.15/files/dist/esm/',
+    'https://unpkg.zhimg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm/',
+    'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/'
+  ];
+  const CORE_ESM_BASES = [
+    'https://registry.npmmirror.com/@ffmpeg/core/0.12.10/files/dist/esm/',
+    'https://unpkg.zhimg.com/@ffmpeg/core@0.12.10/dist/esm/',
+    'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/'
+  ];
   const ffmpegState = { instance: null, loaded: false, loading: null, onProgress: null, onLog: null };
-  async function fetchText(url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`本地引擎资源加载失败（${res.status}）`);
-    return res.text();
-  }
-  async function toBlobURL(url, mime) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`本地引擎资源加载失败（${res.status}）`);
-    return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: mime }));
-  }
   async function buildFFmpegBlobs() {
-    const [constSrc, errSrc, workerSrc] = await Promise.all([
-      fetchText(`${FFMPEG_ESM}const.js`),
-      fetchText(`${FFMPEG_ESM}errors.js`),
-      fetchText(`${FFMPEG_ESM}worker.js`)
-    ]);
-    const constURL = URL.createObjectURL(new Blob([constSrc], { type: 'text/javascript' }));
-    const errURL = URL.createObjectURL(new Blob([errSrc], { type: 'text/javascript' }));
-    const patched = workerSrc
-      .replace('"./const.js"', JSON.stringify(constURL))
-      .replace('"./errors.js"', JSON.stringify(errURL));
-    const [classWorkerURL, coreURL, wasmURL, mod] = await Promise.all([
-      Promise.resolve(URL.createObjectURL(new Blob([patched], { type: 'text/javascript' }))),
-      toBlobURL(`${CORE_ESM}ffmpeg-core.js`, 'text/javascript'),
-      toBlobURL(`${CORE_ESM}ffmpeg-core.wasm`, 'application/wasm'),
-      import(/* webpackIgnore: true */ `${FFMPEG_ESM}index.js`)
-    ]);
-    return { classWorkerURL, coreURL, wasmURL, mod };
+    let lastErr = null;
+    for (let i = 0; i < FFMPEG_ESM_BASES.length; i++) {
+      const esmBase = FFMPEG_ESM_BASES[i];
+      const coreBase = CORE_ESM_BASES[Math.min(i, CORE_ESM_BASES.length - 1)];
+      try {
+        const fetchText = async p => { const r = await fetch(esmBase + p); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); };
+        const toBlobURL = async (u, mime) => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: mime })); };
+        const [constSrc, errSrc, workerSrc] = await Promise.all([fetchText('const.js'), fetchText('errors.js'), fetchText('worker.js')]);
+        const constURL = URL.createObjectURL(new Blob([constSrc], { type: 'text/javascript' }));
+        const errURL = URL.createObjectURL(new Blob([errSrc], { type: 'text/javascript' }));
+        const patched = workerSrc.replace('"./const.js"', JSON.stringify(constURL)).replace('"./errors.js"', JSON.stringify(errURL));
+        const [classWorkerURL, coreURL, wasmURL, mod] = await Promise.all([
+          Promise.resolve(URL.createObjectURL(new Blob([patched], { type: 'text/javascript' }))),
+          toBlobURL(`${coreBase}ffmpeg-core.js`, 'text/javascript'),
+          toBlobURL(`${coreBase}ffmpeg-core.wasm`, 'application/wasm'),
+          import(/* webpackIgnore: true */ `${esmBase}index.js`)
+        ]);
+        if (!mod || !mod.FFmpeg) throw new Error('ffmpeg 组件加载失败');
+        return { classWorkerURL, coreURL, wasmURL, mod };
+      } catch (e) { lastErr = e; }
+    }
+    throw new Error('视频处理引擎加载失败：国内网络若加载失败可稍后重试或检查网络' + (lastErr && lastErr.message ? '（' + lastErr.message + '）' : ''));
   }
   async function getFFmpeg() {
     if (ffmpegState.loaded && ffmpegState.instance) return ffmpegState.instance;
     if (ffmpegState.loading) return ffmpegState.loading;
     ffmpegState.loading = (async () => {
       const { classWorkerURL, coreURL, wasmURL, mod } = await buildFFmpegBlobs();
-      if (!mod || !mod.FFmpeg) throw new Error('ffmpeg 组件加载失败');
       const ff = new mod.FFmpeg();
       ff.on('progress', e => { if (typeof ffmpegState.onProgress === 'function') ffmpegState.onProgress(e); });
       ff.on('log', e => { if (typeof ffmpegState.onLog === 'function') ffmpegState.onLog(e); });
@@ -1176,7 +1221,7 @@
         const Lib = window.SelfieSegmentation;
         if (!Lib) throw new Error('人像抠图组件不可用');
         if (!selfieSegInstance) {
-          selfieSegInstance = new Lib({ locateFile: file => SELFIE_CDN + file });
+          selfieSegInstance = new Lib({ locateFile: file => selfieBase + file });
           selfieSegInstance.setOptions({ modelSelection: 1, selfieMode: false });
         }
         idbgStatus.textContent = '正在分离人像与背景（本地计算，不上传）…';

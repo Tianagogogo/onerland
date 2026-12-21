@@ -5,7 +5,26 @@
   const DB_NAME = 'onerland_photo_album_v1';
   const DB_VERSION = 1;
   const STORE = 'photos';
-  const EXIFR_CDN = 'https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js';
+  const EXIFR_CDN = 'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js';
+  function vendorUrls(name, ver, file) {
+    if (window.ONER_LIB) return ONER_LIB.buildUrls(name, ver, file);
+    return [`https://registry.npmmirror.com/${name}/${ver}/files/${file}`, `https://unpkg.zhimg.com/${name}@${ver}/${file}`, `https://cdn.jsdelivr.net/npm/${name}@${ver}/${file}`];
+  }
+  function loadScriptFallback(urls, check) {
+    if (window.ONER_LIB) return ONER_LIB.loadScriptFallback(urls, null).then(() => check && check());
+    return new Promise((resolve, reject) => {
+      let i = 0;
+      const next = () => {
+        if (check && check()) return resolve(check());
+        if (i >= urls.length) return reject(new Error('组件加载失败'));
+        const s = document.createElement('script'); s.src = urls[i++]; s.async = true;
+        s.onload = () => resolve(check ? check() : true);
+        s.onerror = () => { s.remove(); next(); };
+        document.head.appendChild(s);
+      };
+      next();
+    });
+  }
   const THUMB_MAX = 480;
   const FULL_MAX = 1600;
   const IMPORT_BATCH_LIMIT = 20;
@@ -219,14 +238,8 @@
   function loadExifr() {
     if (window.exifr) return Promise.resolve(window.exifr);
     if (exifrPromise) return exifrPromise;
-    exifrPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = EXIFR_CDN;
-      script.async = true;
-      script.onload = () => resolve(window.exifr || null);
-      script.onerror = () => reject(new Error('EXIF 解析库加载失败（可离线手动选择场次）'));
-      document.head.appendChild(script);
-    }).catch(err => { exifrPromise = null; throw err; });
+    exifrPromise = loadScriptFallback(['./assets/vendor/exifr-lite.umd.js'].concat(vendorUrls('exifr', '7.1.3', 'dist/lite.umd.js')), () => window.exifr || null)
+      .catch(err => { exifrPromise = null; throw err; });
     return exifrPromise;
   }
 
@@ -359,14 +372,8 @@
   function loadHeicLib() {
     if (window.heic2any) return Promise.resolve(window.heic2any);
     if (heicLibPromise) return heicLibPromise;
-    heicLibPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = HEIC_CDN;
-      script.async = true;
-      script.onload = () => resolve(window.heic2any || null);
-      script.onerror = () => reject(new Error('HEIC 解码库加载失败'));
-      document.head.appendChild(script);
-    }).catch(err => { heicLibPromise = null; throw err; });
+    heicLibPromise = loadScriptFallback(['./assets/vendor/heic2any.min.js'].concat(vendorUrls('heic2any', '0.0.4', 'dist/heic2any.min.js')), () => window.heic2any || null)
+      .catch(err => { heicLibPromise = null; throw err; });
     return heicLibPromise;
   }
   async function heicToJpegBlob(file) {

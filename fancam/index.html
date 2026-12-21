@@ -2315,6 +2315,10 @@
     #focusFlow #dropWrap label.drop{ min-height:38dvh !important; }
   }
 
+
+#kfLivePreviewWrap{position:sticky;top:0;z-index:4;display:grid;gap:6px;padding:8px;margin:8px 0 10px;border-radius:14px;background:rgba(15,20,27,.06);border:1px solid rgba(148,163,184,.35);backdrop-filter:blur(8px);}
+#kfLivePreview{display:block;width:100%;height:auto;max-height:300px;object-fit:contain;background:#0e1116;border-radius:10px;touch-action:manipulation;cursor:crosshair;}
+.kf-live-tip{font-size:12px;line-height:1.5;color:var(--muted);}
 </style>
 </head>
 <body class="flow-mode">
@@ -2333,7 +2337,7 @@
   <p class="home-subtitle">点一下要拍的人，自动跟成只拍他的直拍；视频只在本机处理。</p>
   <p class="lede">舞台上好几个人时，点一下你要拍的那个人，镜头就会全程跟着他走，做成只拍他一个人的视频（这就叫单人直拍）。已经是单人视频的，也可以让他一直待在画面正中间。</p>
   <div class="privacy"><span class="dot"></span><div><b>视频只在你的手机里处理，不上传。</b>适合十几秒到一分钟的短视频。
-    <details class="more"><summary>用的工具和隐私说明（平时不用看）</summary><p>简单说：认人、认脸、看身形、把人和背景分开，这几样工具都和这个页面放在一起，只在你的手机里运行，不把视频发到任何地方。下面是它们的名字和许可，平时不用看：认人工具 YOLO11n（Ultralytics，AGPL-3.0），约 30 MB，等你点「找出这一画面里的人」或开始跟着他拍时才下载，选视频、加照片时不下载，不耽误打开相册；下载失败会写明哪一块出了问题，并换成你自己框住他的方式，点「再试一次下载」只补没下完的部分。认脸工具 face-api（MIT），约 10 MB，只在你存他的脸时才下载，照片不保存、不上传，只把脸的数据存在这台设备里。看身形的工具 YOLO11n-pose（AGPL-3.0），约 16 MB，开始跟着他拍时在后台下载，不耽误跟拍；没下下来会写明，并退回只看位置和脸来认人。背景变模糊的工具 MediaPipe Selfie Segmentation（Apache-2.0），默认不下载，你打开背景变模糊时才下载（约 0.5 MB），关掉就释放；失败会写明并退回不模糊，照样能看效果、能保存。处理时手机会发热、耗电，建议先把视频剪短再处理。</p></details></div></div>
+    <details class="more"><summary>用的工具和隐私说明（平时不用看）</summary><p>简单说：认人、认脸、看身形、把人和背景分开，这几样工具都和这个页面放在一起，只在你的手机里运行，不把视频发到任何地方。下面是它们的名字和许可，平时不用看：认人工具 YOLO11n（Ultralytics，AGPL-3.0），约 30 MB，等你点「找出这一画面里的人」或开始跟着他拍时才下载，选视频、加照片时不下载，不耽误打开相册；下载失败会写明哪一块出了问题，并换成你自己框住他的方式，点「再试一次下载」只补没下完的部分。认脸工具 face-api（MIT），约 10 MB，只在你存他的脸时才下载，照片不保存、不上传，只把脸的数据存在这台设备里。看身形的工具已默认关闭，不会下载也不会弹窗提示，仅用位置和认脸来判断。背景变模糊的工具 MediaPipe Selfie Segmentation（Apache-2.0），默认不下载，你打开背景变模糊时才下载（约 0.5 MB），关掉就释放；失败会写明并退回不模糊，照样能看效果、能保存。处理时手机会发热、耗电，建议先把视频剪短再处理。</p></details></div></div>
 
   <p class="home-tip">点一个功能进入全屏页，每页只做一件事；左上角「返回」随时回主界面。</p>
   <button type="button" id="homeTipsBtn" class="home-tips-btn">小窍门</button>
@@ -2512,7 +2516,7 @@
         <button type="button" id="faceRetryBtn" class="hidden">再试一次下载认脸工具</button>
       </div>
       <div class="group-head">补框学习（越补越准）</div>
-      <p class="note" style="margin-top:0">你手动逐帧框、重新指认他、或用标记点修正画面时，会把那一格他的<b>脸、骨骼身形、服装发色</b>特征学下来，更新到他的档案里。之后自动跟拍、跟丢认回、一键找回都用更新后的特征比对。特征只存在这台设备里，不上传、不保存原图；第一次学习会在后台准备认脸/看身形工具。学错了可以一键清除。</p>
+      <p class="note" style="margin-top:0">你手动逐帧框、重新指认他、或用标记点修正画面时，会把那一格他的<b>脸、骨骼身形、服装发色</b>特征学下来，更新到他的档案里。之后自动跟拍、跟丢认回、一键找回都用更新后的特征比对。特征只存在这台设备里，不上传、不保存原图；第一次学习会在后台准备认脸工具。学错了可以一键清除。</p>
       <p class="status" id="learnStatus" role="status">还没学习：手动框他、重新指认或修正标记点后，这里会显示已学几格。</p>
       <div class="btn-row">
         <button type="button" id="learnClearBtn" class="danger">清除学习记录</button>
@@ -2830,6 +2834,14 @@
     <div class="field" id="keyframeField">
       <div class="kf-head"><span class="lab">手动改一小段</span><button type="button" id="kfCollapseBtn" aria-expanded="true">收起这一页</button></div>
       <p class="note" style="margin-top:0">哪一小段不满意，就在那一格画面加一个标记点，自己改画面。标记点就是你告诉它「这一刻画面这样放」的记号，剪辑里行话叫关键帧。<b>只影响这个标记点前后 2 秒，不会整条重新跟拍，也不动其他段落。</b>删掉标记点，这一段就恢复自动。</p>
+      <div id="kfLivePreviewWrap">
+        <canvas id="kfLivePreview" width="480" height="360" aria-label="改一小段实时预览画面"></canvas>
+        <div class="kf-live-tip" id="kfLiveTip">画面随进度条实时同步；点一下画面可手动锚定人物框，再点「重新跟拍这一段」局部重跑。</div>
+        <div class="btn-row" style="margin-top:6px">
+          <button type="button" id="retrackSegmentBtn">重新跟拍这一段</button>
+          <button type="button" id="clearKfAnchorBtn" class="secondary">清除手动锚点</button>
+        </div>
+      </div>
       <div class="scrub-row kf-scrub">
         <label class="scrub-times" for="kfTimeRange">当前 <b id="kfTimeVal">0.0s / 0.0s</b></label>
         <input type="range" id="kfTimeRange" min="0" max="0" step="0.05" value="0" aria-label="当前预览时间，当前秒数 / 总秒数" />
@@ -9407,13 +9419,15 @@ loadFaceProfiles();
    exactly where the face layer has no opinion. Pose boxes the
    person detector missed are also added as candidates, which
    is where back-turned/occluded lost stretches shrink. */
+var POSE_MODEL_ENABLED=false;
 var POSE_BYTES=11830306;
 var poseFailToasted=false;
 function ensurePoseModel(){
+  if(!POSE_MODEL_ENABLED){ S.poseState="disabled"; S.poseLoading=null; return Promise.reject(new Error("pose-disabled")); }
   if(S.poseState==="ready") return Promise.resolve(true);
   if(S.poseLoading) return S.poseLoading;
   if(S.poseState==="error" && poseFailToasted)
-    return Promise.reject(new Error(S.poseError||"身形模型未加载"));
+    return Promise.reject(new Error(S.poseError||"姿态工具未启用"));
   S.poseState="loading"; S.poseError=null;
   diag("姿态工具后台下载中（YOLO11n-pose，"+POSE_CHUNKS+" 块）");
   var jobs=[];
@@ -9444,11 +9458,7 @@ function ensurePoseModel(){
   }).catch(function(e){
     S.poseState="error"; S.poseLoading=null;
     S.poseError=(e&&e.message)||String(e);
-    diag("姿态工具没下载下来，退回他走的路线+认脸判断: "+S.poseError);
-    if(!poseFailToasted){
-      poseFailToasted=true;
-      toast("身形模型未加载，本次仅用基础跟拍",true);
-    }
+    diag("姿态工具未启用，使用位置+认脸判断: "+S.poseError);
     throw e;
   });
   return S.poseLoading;
@@ -11417,6 +11427,25 @@ function buildTimes(from,to,step){
   else{ while(t>to+0.001){ times.push(t); t-=step; } times.push(to); }
   return times;
 }
+/* keyframe live preview controls */
+(function(){
+  var cv=$("kfLivePreview");
+  if(cv){
+    cv.addEventListener("click",function(ev){ setKfAnchorFromEvent(ev); });
+  }
+  var rb=$("retrackSegmentBtn");
+  if(rb) rb.addEventListener("click",retrackKfSegment);
+  var cb=$("clearKfAnchorBtn");
+  if(cb) cb.addEventListener("click",function(){
+    S.kfAnchorBox=null;
+    var tip=$("kfLiveTip"); if(tip) tip.textContent="已清除手动锚点，将按当前人物框重新跟拍。";
+    drawKfLivePreview();
+  });
+  var field=$("keyframeField");
+  if(field){
+    field.addEventListener("touchstart",function(ev){ scheduleLearnKeyframe && null; },{passive:true});
+  }
+})();
 $("cancelBtn").addEventListener("click",function(){
   if(!S.processing){ toast("现在没有正在进行的处理"); return; }
   S.cancelFlag=true; toast("正在取消处理…");
@@ -15212,6 +15241,7 @@ function drawPreviewFrame(){
     }
   }
   drawOverlay();
+  if(typeof drawKfLivePreview==="function") drawKfLivePreview();
   var pt=interpPoint(vid.currentTime);
   var badge=$("stageBadge");
   if(pt && pt.state==="lost" && !$("sec-result").classList.contains("hidden")){
@@ -15247,6 +15277,126 @@ function seekPreviewTo(t){
   $("prevPlayBtn").textContent="播放看看";
   syncScrubBars(t);
   return seekTo(t).then(function(){ syncScrubBars(vid.currentTime); drawPreviewFrame(); });
+}
+function kfPreviewVisible(){
+  var f=$("keyframeField");
+  return !!(f && !f.classList.contains("hidden") && S.cam && S.cam.length && S.vw && S.vh);
+}
+function drawKfLivePreview(){
+  var cv=$("kfLivePreview"); if(!cv || !kfPreviewVisible() || !vid.videoWidth) return;
+  var W=480, H=Math.max(200, Math.min(720, Math.round(W*S.vh/S.vw)));
+  if(cv.width!==W || cv.height!==H){ cv.width=W; cv.height=H; }
+  var ctx=cv.getContext("2d");
+  try{
+    ctx.fillStyle="#0e1116"; ctx.fillRect(0,0,W,H);
+    if(vid.readyState>=2) ctx.drawImage(vid,0,0,W,H);
+  }catch(e){}
+  function mapBox(b,color,label,dash){
+    if(!b) return;
+    var x=b.x/S.vw*W, y=b.y/S.vh*H, w=b.w/S.vw*W, h=b.h/S.vh*H;
+    ctx.save();
+    ctx.strokeStyle=color; ctx.lineWidth=3; if(dash) ctx.setLineDash([8,6]);
+    ctx.strokeRect(x,y,w,h);
+    if(label){
+      ctx.setLineDash([]);
+      ctx.font="600 18px sans-serif";
+      var tw=ctx.measureText(label).width+14;
+      ctx.fillStyle="rgba(15,20,27,.72)"; ctx.fillRect(x,Math.max(0,y-25),tw,24);
+      ctx.fillStyle="#fff"; ctx.fillText(label,x+7,Math.max(18,y-7));
+    }
+    ctx.restore();
+  }
+  var pt=S.kfRetrackBox
+    ? {box:S.kfRetrackBox,state:"locked"}
+    : interpPoint(vid.currentTime);
+  if(pt && pt.box) mapBox(pt.box, pt.state==="lost" ? "#f59e0b" : "#dd0514", pt.state==="lost" ? "跟丢了" : "当前人物框", false);
+  if(S.kfAnchorBox) mapBox(S.kfAnchorBox, "#2563eb", "手动锚点", true);
+}
+function eventToKfVideoPoint(ev){
+  var cv=$("kfLivePreview"); if(!cv) return null;
+  var rect=cv.getBoundingClientRect();
+  if(!rect.width || !rect.height) return null;
+  var scale=Math.min(rect.width/cv.width, rect.height/cv.height);
+  var dw=cv.width*scale, dh=cv.height*scale;
+  var ox=(rect.width-dw)/2, oy=(rect.height-dh)/2;
+  var x=(ev.clientX-rect.left-ox)/dw*cv.width;
+  var y=(ev.clientY-rect.top-oy)/dh*cv.height;
+  if(x<0||y<0||x>cv.width||y>cv.height) return null;
+  return {x:x/cv.width*S.vw, y:y/cv.height*S.vh};
+}
+function setKfAnchorFromEvent(ev){
+  if(!S.vw || !S.vh) return;
+  var p=eventToKfVideoPoint(ev); if(!p) return;
+  var curBox=interpPoint(vid.currentTime);
+  var ref=S.kfAnchorBox || (curBox && curBox.box) || (S.points && S.points.length ? trackBoxAt(S.points,vid.currentTime) : null);
+  var bw=ref && ref.w > 10 ? ref.w : S.vw*0.32;
+  var bh=ref && ref.h > 10 ? ref.h : S.vh*0.5;
+  var box=clampBox({x:p.x-bw/2, y:p.y-bh/2, w:bw, h:bh});
+  S.kfAnchorBox={x:box.x,y:box.y,w:box.w,h:box.h};
+  var tip=$("kfLiveTip"); if(tip) tip.textContent="已手动锚定这一格，点「重新跟拍这一段」从当前时间重跑局部追踪。";
+  drawKfLivePreview();
+}
+var kfRetracking=false;
+function retrackKfSegment(){
+  if(kfRetracking) return;
+  if(!S.cam || !S.cam.length || !S.points || !S.points.length){ toast("还没有处理结果，先开始跟着他拍再改这一小段"); return; }
+  var t=isFinite(vid.currentTime)?vid.currentTime:(isFinite(S.trimStart)?S.trimStart:0);
+  var trimStart=isFinite(S.trimStart)?S.trimStart:0;
+  var trimEnd=isFinite(S.trimEnd)?S.trimEnd:(isFinite(S.duration)?S.duration:0);
+  var start=clamp(t,trimStart,trimEnd);
+  var end=Math.min(trimEnd,start+2.5);
+  if(end-start<0.2){ start=Math.max(trimStart,trimEnd-2.5); end=trimEnd; }
+  if(end-start<0.1){ toast("当前视频片段太短，无法局部重新跟拍"); return; }
+  var anchor=S.kfAnchorBox?clampBox({x:S.kfAnchorBox.x,y:S.kfAnchorBox.y,w:S.kfAnchorBox.w,h:S.kfAnchorBox.h}):null;
+  var btn=$("retrackSegmentBtn"); var tip=$("kfLiveTip"); var oldBtn=btn?btn.textContent:"重新跟拍这一段";
+  kfRetracking=true; S.cancelFlag=false; S.kfRetrackBox=null;
+  if(btn){ btn.disabled=true; btn.textContent="正在重新跟拍这一段…"; }
+  if(tip) tip.textContent="正在从 "+fmt(start)+" 起重跑约 "+fmt(end-start)+" 的局部追踪…";
+  vid.pause(); S.previewPlaying=false;
+  if(typeof rafId!=="undefined" && rafId) cancelAnimationFrame(rafId);
+  if($("prevPlayBtn")) $("prevPlayBtn").textContent="播放看看";
+  var times=buildTimes(start,end,1/effectiveTrackFps());
+  var progress=function(state,box){
+    if(box){ S.kfRetrackBox={x:box.x,y:box.y,w:box.w,h:box.h}; }
+    drawKfLivePreview();
+  };
+  var restored=start;
+  seekTo(start).then(function(){
+    var cur=interpPoint(start);
+    var initBox=anchor || (cur && cur.box ? {x:cur.box.x,y:cur.box.y,w:cur.box.w,h:cur.box.h} : null);
+    if(!initBox){
+      var bw=Math.max(40,(S.cropW||S.vw*0.5)*0.48), bh=Math.max(60,(S.cropH||S.vh*0.75)*0.72);
+      initBox=clampBox({x:S.vw/2-bw/2,y:S.vh/2-bh/2,w:bw,h:bh});
+    }
+    var useManual=!!anchor || !S.model || S.trackMethod==="manual" || typeof runDirection!=="function";
+    if(useManual){ return runDirectionManual(times,initBox,progress,null,{}); }
+    return seekTo(start).then(function(){
+      var hist=histogram(initBox);
+      return runDirection(times,initBox,hist,progress,null,null,null,{});
+    }).catch(function(){ return runDirectionManual(times,initBox,progress,null,{}); });
+  }).then(function(out){
+    if(!out || !out.length) throw new Error("没有生成新的跟踪结果");
+    var merged=S.points.filter(function(p){ return p.t<start-0.02 || p.t>end+0.02; }).concat(out);
+    merged.sort(function(a,b){ return a.t-b.t; });
+    S.points=merged;
+    if(S.subjectTracks && S.subjectTracks[S.activeSubject] && !isSegments()) S.subjectTracks[S.activeSubject]=merged;
+    buildCamera();
+    S.kfRetrackBox=null; S.kfAnchorBox=null;
+    S.selectedKeyframeId=S.selectedKeyframeId||null;
+    refreshKeyframeUI(); updatePreviewSize(); updateExportLabels();
+    return seekPreviewTo(restored).then(function(){ drawPreviewFrame(); drawKfLivePreview(); });
+  }).then(function(){
+    if(tip) tip.textContent="已重新跟拍 "+fmt(start)+"–"+fmt(end)+"，可继续拖进度条或加标记点微调。";
+    toast("这一段已重新跟拍，可继续微调");
+  }).catch(function(e){
+    if(tip) tip.textContent="重新跟拍失败："+((e&&e.message)||"请稍后重试");
+    if(e&&e.cancelled) toast("已取消重新跟拍");
+    else toast(e&&e.message?e.message:"重新跟拍失败，请重试");
+  }).then(function(){
+    kfRetracking=false; S.cancelFlag=false; S.kfRetrackBox=null;
+    if(btn){ btn.disabled=false; btn.textContent=oldBtn; }
+    drawKfLivePreview();
+  });
 }
 function openFineTuneAtPreviewTime(){
   if(!S.cam.length){ toast("还没有处理结果，先开始跟着他拍再改这一小段"); return; }

@@ -2375,29 +2375,36 @@ function toggleChantRating(songId, stars) {
 let chantDocxLibPromise = null;
 let chantPdfLibPromise = null;
 
-function loadChantScriptOnce(src, globalCheck) {
+function loadChantScriptOnce(urls, globalCheck) {
+  if (typeof globalCheck === 'function' && globalCheck()) return Promise.resolve();
+  const list = Array.isArray(urls) ? urls : [urls];
+  if (window.ONER_LIB && ONER_LIB.loadScriptFallback) {
+    return ONER_LIB.loadScriptFallback(list, null).then(() => { if (typeof globalCheck === 'function' && !globalCheck()) throw new Error('解析库加载失败'); });
+  }
   return new Promise((resolve, reject) => {
-    if (typeof globalCheck === 'function' && globalCheck()) return resolve();
-    const found = Array.from(document.scripts).find(s => s.src === src);
-    if (found) {
-      found.addEventListener('load', () => resolve());
-      found.addEventListener('error', () => reject(new Error('解析库加载失败')));
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = src;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error('解析库加载失败，请检查网络'));
-    document.head.appendChild(script);
+    let i = 0;
+    const next = () => {
+      if (i >= list.length) return reject(new Error('解析库加载失败，请检查网络'));
+      const src = list[i++];
+      const script = document.createElement('script');
+      script.src = src; script.async = true;
+      script.onload = () => { if (typeof globalCheck === 'function' && !globalCheck()) return next(); resolve(); };
+      script.onerror = () => { script.remove(); next(); };
+      document.head.appendChild(script);
+    };
+    next();
   });
+}
+function chantVendorUrls(name, ver, file) {
+  if (window.ONER_LIB) return ONER_LIB.buildUrls(name, ver, file);
+  return [`https://registry.npmmirror.com/${name}/${ver}/files/${file}`, `https://unpkg.zhimg.com/${name}@${ver}/${file}`, `https://cdn.jsdelivr.net/npm/${name}@${ver}/${file}`];
 }
 
 function loadChantMammoth() {
   if (window.mammoth) return Promise.resolve(window.mammoth);
   if (!chantDocxLibPromise) {
     chantDocxLibPromise = loadChantScriptOnce(
-      'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',
+      chantVendorUrls('mammoth', '1.8.0', 'mammoth.browser.min.js'),
       () => Boolean(window.mammoth)
     ).then(() => window.mammoth).catch(err => { chantDocxLibPromise = null; throw err; });
   }
@@ -2408,11 +2415,19 @@ function loadChantPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
   if (!chantPdfLibPromise) {
     chantPdfLibPromise = loadChantScriptOnce(
-      'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+      chantVendorUrls('pdfjs-dist', '3.11.174', 'build/pdf.min.js'),
       () => Boolean(window.pdfjsLib)
-    ).then(() => {
+    ).then(async () => {
       if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+        const urls = chantVendorUrls('pdfjs-dist', '3.11.174', 'build/pdf.worker.min.js');
+        let workerSrc = urls[0];
+        try {
+          if (window.ONER_LIB && ONER_LIB.fetchFirst) {
+            const r = await ONER_LIB.fetchFirst(urls, 'text');
+            workerSrc = URL.createObjectURL(new Blob([r.data], { type: 'application/javascript' }));
+          }
+        } catch (e) { /* 使用首个镜像 URL */ }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
       }
       return window.pdfjsLib;
     }).catch(err => { chantPdfLibPromise = null; throw err; });

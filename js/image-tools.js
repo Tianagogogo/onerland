@@ -117,20 +117,25 @@
   }
 
   let jszipPromise = null;
+  function loadVendorLoader() {
+    if (window.ONER_LIB) return Promise.resolve(window.ONER_LIB);
+    if (window.__onerVendorLoaderPromise) return window.__onerVendorLoaderPromise;
+    window.__onerVendorLoaderPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = './js/vendor-loader.js'; s.async = true;
+      s.onload = () => resolve(window.ONER_LIB);
+      s.onerror = () => { window.__onerVendorLoaderPromise = null; reject(new Error('资源加载器初始化失败')); };
+      document.head.appendChild(s);
+    });
+    return window.__onerVendorLoaderPromise;
+  }
   function loadJSZip() {
     if (window.JSZip) return Promise.resolve(window.JSZip);
     if (jszipPromise) return jszipPromise;
-    jszipPromise = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
-      s.async = true;
-      s.onload = () => {
-        if (window.JSZip) resolve(window.JSZip);
-        else { jszipPromise = null; reject(new Error('JSZip 加载失败')); }
-      };
-      s.onerror = () => { jszipPromise = null; reject(new Error('JSZip 加载失败，请检查网络后重试')); };
-      document.head.appendChild(s);
-    });
+    jszipPromise = loadVendorLoader()
+      .then(lib => lib.loadLib('jszip', '3.10.1', 'dist/jszip.min.js', 'JSZip'))
+      .then(() => window.JSZip)
+      .catch(e => { jszipPromise = null; throw new Error('JSZip 加载失败，请检查网络后重试'); });
     return jszipPromise;
   }
 

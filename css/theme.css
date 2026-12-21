@@ -23610,3 +23610,38 @@ body.pt-modal-open .woodfish-restore, body.it-modal-open .woodfish-restore { opa
 .wf-corner-row { justify-content: center; gap: 6px; flex-wrap: wrap; }
 .wf-corner-row .pt-secondary { padding: 6px 12px; font-size: 12px; }
 #mt-a4-idbg-pane .mt-canvas-wrap { border-radius: 12px; overflow: hidden; }
+
+/* ===== 2026-12-21 2005: popup tabs never compress / clip ===== */
+.it-tabs, .pt-tabs {
+  max-width: 100%;
+  height: auto;
+  min-height: 40px;
+  overflow: visible;
+  flex-wrap: wrap;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+.it-tabs .it-tab, .pt-tabs .pt-tab,
+.mt-a4-tabs .it-tab, .mt-live-tabs .it-tab {
+  flex-shrink: 0;
+  min-height: 40px;
+  height: auto;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+.mt-a4-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow: visible; }
+.mt-a4-tabs .it-tab { width: 100%; min-width: 0; padding: 10px 8px; }
+.mt-live-tabs { overflow: visible; }
+@media (max-width: 420px) {
+  .pt-tabs, .it-tabs, .mt-a4-tabs, .mt-live-tabs { gap: 6px; }
+  .pt-tab, .it-tab, .mt-a4-tabs .it-tab, .mt-live-tabs .it-tab { font-size: 12px; padding: 9px 8px; min-height: 40px; }
+}
+.pt-rule-count { font-size: 11px; font-weight: 700; color: #b91c1c; background: rgba(254,226,226,.85); border: 1px solid rgba(248,113,113,.35); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.pt-rule-list { max-height: 260px; }
+.pt-rule-item { border-color: rgba(248,113,113,.45) !important; background: rgba(255,247,247,.95) !important; }
