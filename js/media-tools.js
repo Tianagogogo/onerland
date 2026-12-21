@@ -1321,32 +1321,76 @@
   }
   function openAv(body) {
     body.innerHTML = `${localNote()}
-      <div class="it-panel mt-warn"><strong>视频提取音频（按需加载）：</strong>优先使用 <code>-vn -c:a copy</code> 无损快速提取原音轨（输出 M4A）；需要 MP3 时再做一次轻转码。首次使用需加载约 25MB 本地引擎，之后自动缓存，不上传服务器。</div>
-      <div class="it-file-row">
-        <label class="it-file-btn"><input type="file" id="mt-av-file" accept="video/*,audio/*" />选择直拍 / 视频文件</label>
-        <span class="it-muted" id="mt-av-file-name">未选择文件</span>
+      <div class="it-tabs mt-av-tabs" id="mt-av-tabs" role="tablist" aria-label="视频工具">
+        <button type="button" class="it-tab is-on" role="tab" aria-selected="true" data-av-tab="audio">提取音频</button>
+        <button type="button" class="it-tab" role="tab" aria-selected="false" data-av-tab="shot">视频截图</button>
       </div>
-      <div class="it-panel">
-        <div class="it-control-grid">
-          <label class="it-field"><span class="pt-label">输出音频格式</span>
-            <select id="mt-av-format">
-              <option value="m4a">M4A · 无损快速（直接复制音轨）</option>
-              <option value="mp3">MP3 · 轻转码（兼容更好）</option>
-            </select>
-          </label>
+      <div id="mt-av-audio-pane">
+        <div class="it-panel mt-warn"><strong>视频提取音频（按需加载）：</strong>优先使用 <code>-vn -c:a copy</code> 无损快速提取原音轨（输出 M4A）；需要 MP3 时再做一次轻转码。首次使用需加载约 25MB 本地引擎，之后自动缓存，不上传服务器。</div>
+        <div class="it-file-row">
+          <label class="it-file-btn"><input type="file" id="mt-av-file" accept="video/*,audio/*" />选择直拍 / 视频文件</label>
+          <span class="it-muted" id="mt-av-file-name">未选择文件</span>
         </div>
+        <div class="it-panel">
+          <div class="it-control-grid">
+            <label class="it-field"><span class="pt-label">输出音频格式</span>
+              <select id="mt-av-format">
+                <option value="m4a">M4A · 无损快速（直接复制音轨）</option>
+                <option value="mp3">MP3 · 轻转码（兼容更好）</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="pt-row">
+          <button type="button" class="pt-primary" id="mt-av-run">开始提取音频</button>
+          <button type="button" class="pt-secondary it-hidden" id="mt-av-cancel">取消处理</button>
+        </div>
+        <div class="mt-progress-wrap">
+          <progress id="mt-av-progress" max="100" value="0"></progress>
+          <span class="it-muted" id="mt-av-status">等待选择文件；点击「开始提取音频」时自动加载本地处理引擎（首次约 25 MB）</span>
+          <span class="it-muted" id="mt-av-engine-state">本地处理引擎：未下载（处理时自动加载）</span>
+        </div>
+        <div id="mt-av-result" class="it-panel it-hidden"></div>
+        <div class="it-muted">仅在本地浏览器处理，不上传服务器；只保留音轨，不含画面与原始隐私元数据。</div>
       </div>
-      <div class="pt-row">
-        <button type="button" class="pt-primary" id="mt-av-run">开始提取音频</button>
-        <button type="button" class="pt-secondary it-hidden" id="mt-av-cancel">取消处理</button>
-      </div>
-      <div class="mt-progress-wrap">
-        <progress id="mt-av-progress" max="100" value="0"></progress>
-        <span class="it-muted" id="mt-av-status">等待选择文件；点击「开始提取音频」时自动加载本地处理引擎（首次约 25 MB）</span>
-        <span class="it-muted" id="mt-av-engine-state">本地处理引擎：未下载（处理时自动加载）</span>
-      </div>
-      <div id="mt-av-result" class="it-panel it-hidden"></div>
-      <div class="it-muted">仅在本地浏览器处理，不上传服务器；只保留音轨，不含画面与原始隐私元数据。</div>`;
+      <div id="mt-av-shot-pane" class="it-hidden">
+        <div class="it-panel">
+          <div class="it-file-row">
+            <label class="it-file-btn"><input type="file" id="mt-shot-file" accept="video/*" />选择本地视频</label>
+            <span class="it-muted" id="mt-shot-file-name">未选择视频</span>
+          </div>
+          <div id="mt-shot-stage" class="mt-shot-stage it-hidden">
+            <video id="mt-shot-video" class="mt-shot-video" playsinline muted preload="metadata"></video>
+          </div>
+          <div class="mt-shot-scrub">
+            <div class="mt-shot-time-row">
+              <span class="pt-label">定位画面</span>
+              <span class="it-muted">当前 <b id="mt-shot-time">0.00s / 0.00s</b></span>
+            </div>
+            <input type="range" id="mt-shot-range" min="0" max="0" step="0.01" value="0" aria-label="截图定位进度" />
+            <div class="pt-row">
+              <button type="button" class="pt-secondary" id="mt-shot-prev">上一帧 -0.1s</button>
+              <button type="button" class="pt-secondary" id="mt-shot-next">下一帧 +0.1s</button>
+            </div>
+          </div>
+          <div class="it-control-grid">
+            <label class="it-field"><span class="pt-label">截图格式</span>
+              <select id="mt-shot-format">
+                <option value="png">PNG（无损原画质）</option>
+                <option value="jpg">JPG（质量 0.95）</option>
+              </select>
+            </label>
+          </div>
+          <div class="pt-row">
+            <button type="button" class="pt-primary" id="mt-shot-grab" disabled>抓取原画帧</button>
+            <button type="button" class="pt-primary" id="mt-shot-save" disabled>直接下载全部 (0张)</button>
+            <button type="button" class="pt-secondary it-hidden" id="mt-shot-zip" disabled>打包 ZIP</button>
+          </div>
+          <span class="it-muted" id="mt-shot-status">选择视频后可拖动进度条逐帧定位；抓帧直接按原生分辨率导出，零 ffmpeg、零模型、零上传。</span>
+        </div>
+        <div id="mt-shot-list" class="mt-result-list"></div>
+        <div class="it-muted">每张截图可点击预览并长按保存；单张直接下载，多张时 iOS 打开系统分享面板，安卓/电脑逐张下载。</div>
+      </div>`;
 
     const fileInput = $('#mt-av-file', body);
     const nameEl = $('#mt-av-file-name', body);
@@ -1358,6 +1402,18 @@
     const statusEl = $('#mt-av-status', body);
     const resultEl = $('#mt-av-result', body);
     let file = null, busy = false, cancelled = false, outUrl = '';
+
+    const tabBtns = $all('[data-av-tab]', body);
+    function switchAvTab(tab) {
+      tabBtns.forEach(btn => {
+        const on = btn.dataset.avTab === tab;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      $('#mt-av-audio-pane', body).classList.toggle('it-hidden', tab !== 'audio');
+      $('#mt-av-shot-pane', body).classList.toggle('it-hidden', tab !== 'shot');
+    }
+    tabBtns.forEach(btn => btn.addEventListener('click', () => switchAvTab(btn.dataset.avTab)));
 
     function setProgress(pct, text) {
       progressEl.value = Math.max(0, Math.min(100, Math.round(pct)));
@@ -1468,9 +1524,272 @@
       }
     }
     runBtn.addEventListener('click', runAv);
+
+    // 视频截图：纯 video + Canvas，零 ffmpeg / 零模型 / 零上传
+    const shotFileInput = $('#mt-shot-file', body);
+    const shotNameEl = $('#mt-shot-file-name', body);
+    const shotStage = $('#mt-shot-stage', body);
+    const shotVideo = $('#mt-shot-video', body);
+    const shotRange = $('#mt-shot-range', body);
+    const shotTimeEl = $('#mt-shot-time', body);
+    const shotPrev = $('#mt-shot-prev', body);
+    const shotNext = $('#mt-shot-next', body);
+    const shotFmt = $('#mt-shot-format', body);
+    const shotGrab = $('#mt-shot-grab', body);
+    const shotSave = $('#mt-shot-save', body);
+    const shotZip = $('#mt-shot-zip', body);
+    const shotStatus = $('#mt-shot-status', body);
+    const shotList = $('#mt-shot-list', body);
+    let shotFile = null, shotUrl = '', shotResults = [], shotScrubTimer = null, pendingShotSeek = null, shotBusy = false;
+
+    function fmtShotTime(t) { return (isFinite(t) ? Math.max(0, t) : 0).toFixed(2) + 's'; }
+    function updateShotTime(t) {
+      const dur = isFinite(shotVideo.duration) && shotVideo.duration > 0 ? shotVideo.duration : 0;
+      shotTimeEl.textContent = `${fmtShotTime(t)} / ${fmtShotTime(dur)}`;
+    }
+    function cancelPendingShotSeek() {
+      if (pendingShotSeek) {
+        clearTimeout(pendingShotSeek.timer);
+        shotVideo.removeEventListener('seeked', pendingShotSeek.onSeeked);
+        shotVideo.removeEventListener('error', pendingShotSeek.onError);
+        try { pendingShotSeek.resolve(null); } catch (e) {}
+        pendingShotSeek = null;
+      }
+    }
+    function waitShotFrame() {
+      return new Promise((resolve, reject) => {
+        if (shotVideo.readyState >= 2 && shotVideo.videoWidth) return resolve();
+        let done = false;
+        const cleanup = () => {
+          clearTimeout(timer);
+          shotVideo.removeEventListener('loadeddata', onReady);
+          shotVideo.removeEventListener('canplay', onReady);
+          shotVideo.removeEventListener('error', onError);
+        };
+        const onReady = () => { if (done) return; done = true; cleanup(); resolve(); };
+        const onError = () => { if (done) return; done = true; cleanup(); reject(new Error('视频解码失败，请更换浏览器或视频格式')); };
+        const timer = setTimeout(() => { if (done) return; done = true; cleanup(); reject(new Error('等待视频画面就绪超时')); }, 8000);
+        shotVideo.addEventListener('loadeddata', onReady);
+        shotVideo.addEventListener('canplay', onReady);
+        shotVideo.addEventListener('error', onError);
+      });
+    }
+    function seekToShotTime(t) {
+      return new Promise((resolve, reject) => {
+        if (!shotVideo.src) return reject(new Error('请先选择视频'));
+        const dur = isFinite(shotVideo.duration) && shotVideo.duration > 0 ? shotVideo.duration : 0;
+        const target = Math.min(Math.max(0, Number(t) || 0), Math.max(0, dur - 0.001));
+        shotRange.value = String(target);
+        updateShotTime(target);
+        cancelPendingShotSeek();
+        if (Math.abs(shotVideo.currentTime - target) < 0.0005) {
+          if (shotVideo.readyState >= 2) return resolve(shotVideo.currentTime);
+          waitShotFrame().then(() => resolve(shotVideo.currentTime)).catch(reject);
+          return;
+        }
+        const waiter = { resolve, reject, timer: null, onSeeked: null, onError: null };
+        const cleanup = () => {
+          clearTimeout(waiter.timer);
+          shotVideo.removeEventListener('seeked', waiter.onSeeked);
+          shotVideo.removeEventListener('error', waiter.onError);
+          if (pendingShotSeek === waiter) pendingShotSeek = null;
+        };
+        waiter.onSeeked = () => {
+          cleanup();
+          if (shotVideo.readyState >= 2) { updateShotTime(shotVideo.currentTime); resolve(shotVideo.currentTime); }
+          else reject(new Error('seeked 后画面帧尚未就绪'));
+        };
+        waiter.onError = () => { cleanup(); reject(new Error('视频定位失败，请更换浏览器或视频格式')); };
+        waiter.timer = setTimeout(() => { cleanup(); reject(new Error('定位画面超时，请稍后重试')); }, 7000);
+        pendingShotSeek = waiter;
+        shotVideo.addEventListener('seeked', waiter.onSeeked);
+        shotVideo.addEventListener('error', waiter.onError);
+        try { shotVideo.currentTime = target; }
+        catch (err) { cleanup(); reject(err); }
+      });
+    }
+    function scheduleShotSeek(t) {
+      updateShotTime(t);
+      clearTimeout(shotScrubTimer);
+      shotScrubTimer = setTimeout(() => {
+        seekToShotTime(t).catch(err => { if (err && err.message) shotStatus.textContent = '定位画面失败：' + err.message; });
+      }, 30);
+    }
+    function updateShotButtons() {
+      const n = shotResults.length;
+      shotSave.disabled = !n;
+      shotSave.textContent = (window.onerlandSaveAllLabel || (x => `直接下载全部 (${x}张)`))(n);
+      shotZip.disabled = n < 2;
+      shotZip.classList.toggle('it-hidden', n < 2);
+    }
+    function revokeShotResults() {
+      shotResults.forEach(r => { if (r.url) URL.revokeObjectURL(r.url); });
+      shotResults = [];
+      shotList.innerHTML = '';
+      updateShotButtons();
+    }
+    function renderShotResults() {
+      shotList.innerHTML = shotResults.map((r, i) => `<button type="button" class="mt-result-item" data-shot-result="${i}">
+        <img src="${r.url}" alt="视频截图 ${i + 1}" />
+        <span class="mt-result-main">
+          <strong>第 ${i + 1} 张 · ${fmtShotTime(r.time)} · ${r.width}×${r.height}</strong>
+          <span class="it-muted">${esc(r.format)} · ${fmtBytes(r.blob.size)} · ${esc(r.fileName)}</span>
+        </span>
+        <span class="mt-result-badge">预览 / 长按保存</span>
+      </button>`).join('');
+    }
+    function waitShotMetadata() {
+      return new Promise((resolve, reject) => {
+        if (shotVideo.readyState >= 1 && shotVideo.videoWidth) return resolve();
+        let done = false;
+        const cleanup = () => {
+          clearTimeout(timer);
+          shotVideo.removeEventListener('loadedmetadata', onReady);
+          shotVideo.removeEventListener('loadeddata', onReady);
+          shotVideo.removeEventListener('error', onError);
+        };
+        const onReady = () => { if (done) return; done = true; cleanup(); resolve(); };
+        const onError = () => { if (done) return; done = true; cleanup(); reject(new Error('视频读取失败，请更换视频格式')); };
+        const timer = setTimeout(() => { if (done) return; done = true; cleanup(); reject(new Error('读取视频信息超时')); }, 10000);
+        shotVideo.addEventListener('loadedmetadata', onReady);
+        shotVideo.addEventListener('loadeddata', onReady);
+        shotVideo.addEventListener('error', onError);
+      });
+    }
+    shotFileInput.addEventListener('change', async ev => {
+      const f = (ev.target.files && ev.target.files[0]) || null;
+      ev.target.value = '';
+      clearTimeout(shotScrubTimer);
+      cancelPendingShotSeek();
+      revokeShotResults();
+      shotVideo.pause();
+      if (shotUrl) { URL.revokeObjectURL(shotUrl); shotUrl = ''; }
+      shotFile = f || null;
+      shotGrab.disabled = true;
+      shotStage.classList.add('it-hidden');
+      shotVideo.removeAttribute('src');
+      try { shotVideo.load(); } catch (e) {}
+      shotRange.max = '0'; shotRange.value = '0'; updateShotTime(0);
+      if (!f) { shotNameEl.textContent = '未选择视频'; shotStatus.textContent = '请选择一个本地视频'; return; }
+      shotNameEl.textContent = `${f.name} · ${fmtBytes(f.size)}`;
+      shotStatus.textContent = '正在读取视频信息…';
+      shotUrl = URL.createObjectURL(f);
+      shotVideo.src = shotUrl;
+      shotStage.classList.remove('it-hidden');
+      try {
+        shotVideo.load();
+        await waitShotMetadata();
+        const dur = isFinite(shotVideo.duration) && shotVideo.duration > 0 ? shotVideo.duration : 0;
+        shotRange.max = String(Math.max(0, dur - 0.001));
+        shotRange.value = '0';
+        updateShotTime(0);
+        await waitShotFrame().catch(() => {});
+        try { await seekToShotTime(0); } catch (e) {}
+        shotGrab.disabled = false;
+        shotStatus.textContent = `已读取：${shotVideo.videoWidth}×${shotVideo.videoHeight} · ${fmtShotTime(dur)}；拖动进度条或点上一帧/下一帧定位，再点「抓取原画帧」`;
+      } catch (err) {
+        shotStatus.textContent = `视频读取失败：${err && err.message ? err.message : '请更换视频格式'}`;
+        toast('视频读取失败，请更换格式后重试');
+      }
+    });
+    shotRange.addEventListener('input', () => { shotVideo.pause(); scheduleShotSeek(Number(shotRange.value)); });
+    shotRange.addEventListener('change', () => {
+      shotVideo.pause();
+      clearTimeout(shotScrubTimer);
+      seekToShotTime(Number(shotRange.value)).catch(err => { if (err && err.message) shotStatus.textContent = '定位画面失败：' + err.message; });
+    });
+    function stepShot(delta) {
+      if (!shotFile) return toast('请先选择本地视频');
+      shotVideo.pause();
+      clearTimeout(shotScrubTimer);
+      const cur = Number(shotRange.value) || 0;
+      const max = Number(shotRange.max) || 0;
+      const target = Math.min(Math.max(0, cur + delta), max);
+      updateShotTime(target);
+      seekToShotTime(target).catch(err => { if (err && err.message) shotStatus.textContent = '定位画面失败：' + err.message; });
+    }
+    shotPrev.addEventListener('click', () => stepShot(-0.1));
+    shotNext.addEventListener('click', () => stepShot(0.1));
+    shotGrab.addEventListener('click', async () => {
+      if (!shotFile) return toast('请先选择本地视频');
+      if (shotBusy) return;
+      shotBusy = true;
+      const old = shotGrab.textContent;
+      shotGrab.disabled = true; shotGrab.textContent = '正在抓取原画帧…';
+      try {
+        const target = Math.max(0, Number(shotRange.value) || 0);
+        await seekToShotTime(target);
+        if (!shotVideo.videoWidth || !shotVideo.videoHeight) throw new Error('视频画面尚未就绪，请稍后再试');
+        const w = shotVideo.videoWidth, h = shotVideo.videoHeight;
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('浏览器不支持 Canvas 2D');
+        ctx.drawImage(shotVideo, 0, 0, w, h);
+        const fmt = shotFmt.value === 'png' ? 'png' : 'jpg';
+        const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+        const blob = await canvasToBlob(canvas, mime, fmt === 'jpg' ? 0.95 : undefined);
+        const stamp = String(Math.round(shotVideo.currentTime * 1000)).padStart(6, '0');
+        const fileName = `${safeName(shotFile.name)}-${String(shotResults.length + 1).padStart(2, '0')}-${stamp}ms.${fmt}`;
+        shotResults.push({
+          blob, url: URL.createObjectURL(blob), fileName,
+          width: w, height: h, time: shotVideo.currentTime, format: fmt.toUpperCase()
+        });
+        renderShotResults(); updateShotButtons();
+        shotStatus.textContent = `已抓取第 ${shotResults.length} 张：${w}×${h} 原生分辨率 · ${fmtBytes(blob.size)}（${fmt.toUpperCase()}）`;
+        toast(`已抓取原画帧 ${w}×${h}`);
+      } catch (err) {
+        shotStatus.textContent = `抓帧失败：${err && err.message ? err.message : '请重试'}`;
+        toast(err && err.message ? err.message : '抓帧失败，请重试');
+      } finally {
+        shotBusy = false; shotGrab.disabled = !shotFile; shotGrab.textContent = old;
+      }
+    });
+    shotList.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-shot-result]');
+      if (!btn) return;
+      const r = shotResults[Number(btn.dataset.shotResult)];
+      if (!r) return;
+      preview(r.url, {
+        title: `视频截图预览 · ${r.width}×${r.height}`,
+        hint: '长按图片保存 / 也可点击下方按钮下载原图',
+        fileName: r.fileName,
+        alt: '视频截图'
+      });
+    });
+    shotSave.addEventListener('click', async () => {
+      if (!shotResults.length) return toast('请先点击「抓取原画帧」');
+      const items = shotResults.map(r => ({ blob: r.blob, url: r.url, fileName: r.fileName }));
+      if (typeof window.onerlandSaveAllImages === 'function') {
+        await window.onerlandSaveAllImages(items, { title: '视频截图', prefix: 'frame' });
+      } else {
+        items.forEach(it => { downloadBlob(it.blob, it.fileName); });
+        if (items.length === 1) preview(items[0].url, { title: '视频截图预览', hint: '长按图片保存', fileName: items[0].fileName, alt: '视频截图' });
+      }
+    });
+    shotZip.addEventListener('click', async () => {
+      if (shotResults.length < 2) return toast('单张结果已直接保存，无需打包 ZIP');
+      const old = shotZip.textContent;
+      shotZip.disabled = true; shotZip.textContent = '打包中…';
+      try {
+        const JSZip = await loadJSZip();
+        const zip = new JSZip();
+        shotResults.forEach(r => zip.file(r.fileName, r.blob));
+        const blob = await zip.generateAsync({ type: 'blob' });
+        downloadBlob(blob, `video-frames-${Date.now()}.zip`);
+        toast('已生成截图 ZIP');
+      } catch (err) { toast(err && err.message ? err.message : '打包失败'); }
+      finally { shotZip.textContent = old; updateShotButtons(); }
+    });
+    updateShotButtons();
     return () => {
       if (busy) { cancelled = true; resetFFmpeg(); }
       if (outUrl) URL.revokeObjectURL(outUrl);
+      clearTimeout(shotScrubTimer);
+      cancelPendingShotSeek();
+      try { shotVideo.pause(); shotVideo.removeAttribute('src'); shotVideo.load(); } catch (e) {}
+      if (shotUrl) URL.revokeObjectURL(shotUrl);
+      revokeShotResults();
     };
   }
 
@@ -1907,7 +2226,7 @@
     compress: { title: '图片压缩 & 转格式', open: openCompress },
     censor: { title: '万能打码', open: openCensor },
     a4: { title: 'A4 排版（PDF）', open: openA4 },
-    av: { title: '视频提取音频', open: openAv },
+    av: { title: '视频提音频 / 截图', open: openAv },
     live: { title: 'Live 图 / GIF 动图', open: openLive }
   };
   function openMediaTool(key) {
