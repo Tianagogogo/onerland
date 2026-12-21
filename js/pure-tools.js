@@ -9,6 +9,9 @@
     reaction: 'pt_reaction_best_v1',
     chain: 'pt_chain_v1'
   };
+  // 预留共享账本云端同步开关：额度恢复前保持 false，严禁发起任何 Supabase 请求
+  const AA_CLOUD_SYNC_ENABLED = false;
+  const AA_MAX_MEMBERS = 30;
 
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -187,19 +190,23 @@
       </div>
       <div class="pt-row"><span class="pt-label">成员</span><div class="pt-chip-row" id="pt-aa-members">
         ${members.map(m => `<span class="pt-member">${esc(m)}<button type="button" data-member="${esc(m)}">×</button></span>`).join('')}
-      </div><input type="text" id="pt-aa-member-input" placeholder="加成员" /></div>
+      </div><input type="text" id="pt-aa-member-input" maxlength="20" placeholder="加成员（最多 30 人）" /></div>
       <div class="pt-card-grid">
         <label>垫付人<select id="pt-aa-payer">${members.map(m => `<option>${esc(m)}</option>`).join('')}</select></label>
-        <label>金额（元）<input type="number" id="pt-aa-amount" step="0.01" min="0" /></label>
-        <label>事项备注<input type="text" id="pt-aa-note" placeholder="如：车票 / 住宿" /></label>
+        <label>金额（元）<input type="number" id="pt-aa-amount" step="0.01" min="0" inputmode="decimal" autocomplete="off" /></label>
+        <label>事项备注<input type="text" id="pt-aa-note" placeholder="如：车票 / 住宿" autocomplete="off" /></label>
       </div>
-      <div class="pt-row"><span class="pt-label">分摊人</span><div class="pt-check-row" id="pt-aa-parts">
+      <div class="pt-row"><span class="pt-label">分摊人</span><button type="button" class="pt-aa-mini-btn" id="pt-aa-select-all">全选</button><div class="pt-check-row" id="pt-aa-parts">
         ${members.map(m => `<label class="pt-check"><input type="checkbox" value="${esc(m)}" checked/> ${esc(m)}</label>`).join('')}
       </div></div>
       <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-aa-add">记一笔</button></div>
       <div id="pt-aa-expenses" class="pt-list"></div>
       <div id="pt-aa-settle" class="pt-settle"></div>
-      <div class="pt-btn-row"><button type="button" class="pt-secondary" id="pt-aa-copy">复制明细</button><button type="button" class="pt-secondary" id="pt-aa-image">生成长图</button></div>`;
+      <div class="pt-btn-row">
+        <button type="button" class="pt-secondary" id="pt-aa-copy">复制明细</button>
+        <button type="button" class="pt-secondary" id="pt-aa-image">生成长图</button>
+        <button type="button" class="pt-secondary pt-btn-with-icon" id="pt-aa-share"><svg class="pt-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="m8.2 10.8 6.6-3.6M8.2 13.2l6.6 3.6"/></svg>共享账本</button>
+      </div>`;
   }
 
   function renderFX() {
@@ -394,6 +401,61 @@
 
   function aaState() { return Object.assign(defaultAA(), readLS(LS.aa, {})); }
   function saveAA(data) { writeLS(LS.aa, data); }
+
+  function computeAASettlement(led) {
+    const members = Array.isArray(led.members) ? led.members : [];
+    const bal = {}, paid = {}, owed = {};
+    members.forEach(m => { bal[m] = 0; paid[m] = 0; owed[m] = 0; });
+    let total = 0;
+    (led.expenses || []).forEach(e => {
+      const amount = Number(e.amount) || 0;
+      if (!(e.payer in bal)) { bal[e.payer] = 0; paid[e.payer] = 0; owed[e.payer] = 0; }
+      const sourceParts = Array.isArray(e.parts) && e.parts.length ? e.parts : members;
+      const parts = sourceParts.filter(p => p in bal);
+      const useParts = parts.length ? parts : members;
+      if (!useParts.length) return;
+      total += amount;
+      const share = Math.floor(amount / useParts.length), rem = amount - share * useParts.length;
+      paid[e.payer] += amount;
+      bal[e.payer] += amount;
+      useParts.forEach((p, i) => {
+        const cut = share + (i < rem ? 1 : 0);
+        owed[p] += cut;
+        bal[p] -= cut;
+      });
+    });
+    const debtors = Object.entries(bal).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]);
+    const creditors = Object.entries(bal).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const moves = [];
+    let i = 0, j = 0;
+    while (i < debtors.length && j < creditors.length) {
+      const pay = Math.min(-debtors[i][1], creditors[j][1]);
+      if (pay > 0) moves.push({ from: debtors[i][0], to: creditors[j][0], amount: pay });
+      debtors[i][1] += pay; creditors[j][1] -= pay;
+      if (debtors[i][1] === 0) i++;
+      if (creditors[j][1] === 0) j++;
+    }
+    return { bal, paid, owed, moves, total };
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+  function fitCanvasText(ctx, text, maxWidth) {
+    const str = String(text == null ? '' : text);
+    if (ctx.measureText(str).width <= maxWidth) return str;
+    let out = str;
+    while (out.length > 1 && ctx.measureText(out + '…').width > maxWidth) out = out.slice(0, -1);
+    return out + '…';
+  }
+
   function bindAA(body) {
     let data = aaState();
     function current() { return data.ledgers[data.current]; }
@@ -407,25 +469,11 @@
       settleAA(led);
     }
     function settleAA(led) {
-      const bal = {}; led.members.forEach(m => bal[m] = 0);
-      led.expenses.forEach(e => {
-        const parts = e.parts.length ? e.parts : led.members;
-        const share = Math.floor(e.amount / parts.length), rem = e.amount - share * parts.length;
-        bal[e.payer] += e.amount;
-        parts.forEach((p, i) => bal[p] -= share + (i < rem ? 1 : 0));
-      });
-      const debtors = Object.entries(bal).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]);
-      const creditors = Object.entries(bal).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-      const moves = [];
-      let i = 0, j = 0;
-      while (i < debtors.length && j < creditors.length) {
-        const pay = Math.min(-debtors[i][1], creditors[j][1]);
-        moves.push(`${debtors[i][0]} → ${creditors[j][0]} ¥${(pay / 100).toFixed(2)}`);
-        debtors[i][1] += pay; creditors[j][1] -= pay;
-        if (debtors[i][1] === 0) i++; if (creditors[j][1] === 0) j++;
-      }
-      $('#pt-aa-settle', body).innerHTML = moves.length ? `<div class="pt-settle-title">最少转账方案</div>${moves.map(m => `<div class="pt-settle-row">${esc(m)}</div>`).join('')}` : '<div class="pt-muted">已结清，无需转账</div>';
-      return { bal, moves };
+      const res = computeAASettlement(led);
+      $('#pt-aa-settle', body).innerHTML = res.moves.length
+        ? `<div class="pt-settle-title">最少转账方案</div>${res.moves.map(m => `<div class="pt-settle-row">${esc(m.from)} → ${esc(m.to)} ¥${(m.amount / 100).toFixed(2)}</div>`).join('')}`
+        : '<div class="pt-muted">已结清，无需转账</div>';
+      return res;
     }
     body.addEventListener('click', ev => {
       const m = ev.target.closest('[data-member]'); if (m) { const led = current(); led.members = led.members.filter(x => x !== m.dataset.member); saveAA(data); render(); return; }
@@ -433,8 +481,16 @@
     });
     $('#pt-aa-member-input', body).addEventListener('keydown', ev => {
       if (ev.key !== 'Enter') return;
-      const v = ev.target.value.trim(); if (v && !current().members.includes(v)) current().members.push(v);
+      const v = ev.target.value.trim();
+      if (!v) return;
+      if (current().members.includes(v)) { ev.target.value = ''; return toast('已有同名成员'); }
+      if (current().members.length >= AA_MAX_MEMBERS) { ev.target.value = ''; return toast(`单个账本最多 ${AA_MAX_MEMBERS} 名成员`); }
+      current().members.push(v);
       ev.target.value = ''; saveAA(data); render();
+    });
+    $('#pt-aa-select-all', body).addEventListener('click', () => {
+      $all('#pt-aa-parts input', body).forEach(i => { i.checked = true; });
+      toast('已全选分摊人');
     });
     $('#pt-aa-ledger', body).addEventListener('change', ev => { data.current = ev.target.value; saveAA(data); render(); });
     $('#pt-aa-new', body).addEventListener('click', () => { const n = prompt('新账本名称：'); if (!n) return; data.ledgers[n] = { members: ['A', 'B'], expenses: [] }; data.current = n; saveAA(data); render(); });
@@ -450,22 +506,240 @@
     });
     $('#pt-aa-copy', body).addEventListener('click', () => {
       const led = current(); const { moves } = settleAA(led);
-      const lines = [`【${data.current} AA 明细】`, ...led.expenses.map((e, i) => `${i + 1}. ${e.payer} 付 ¥${(e.amount / 100).toFixed(2)}｜${e.note || '未备注'}｜分摊：${e.parts.join('、')}`), '', '转账方案：', ...moves];
+      const lines = [`【${data.current} AA 明细】`, ...led.expenses.map((e, i) => `${i + 1}. ${e.payer} 付 ¥${(e.amount / 100).toFixed(2)}｜${e.note || '未备注'}｜分摊：${e.parts.join('、')}`), '', '转账方案：', ...moves.map(m => `${m.from} → ${m.to} ¥${(m.amount / 100).toFixed(2)}`)];
       copyText(lines.join('\n'));
     });
-    $('#pt-aa-image', body).addEventListener('click', () => aaLongImage(data));
+    $('#pt-aa-image', body).addEventListener('click', () => {
+      const led = current();
+      if (!led.members || led.members.length < 2) return toast('至少需要 2 名成员');
+      if (!led.expenses || !led.expenses.length) return toast('请先添加至少一笔消费');
+      try { aaLongImage(data); }
+      catch (err) { toast(`生成长图失败：${err && err.message ? err.message : '请重试'}`); }
+    });
+    $('#pt-aa-share', body).addEventListener('click', () => openAAShareSheet(data.current));
     render();
+  }
+
+  function showAAImagePreview(dataUrl) {
+    const old = document.getElementById('pt-aa-image-preview');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'pt-aa-image-preview';
+    wrap.className = 'pt-image-preview';
+    wrap.innerHTML = `
+      <div class="pt-image-preview-card chronicle-card">
+        <div class="pt-image-preview-head">
+          <strong>AA 账单长图</strong>
+          <button type="button" class="pt-close" data-aa-preview-close aria-label="关闭大图预览">✕</button>
+        </div>
+        <div class="pt-image-preview-body"><img src="${dataUrl}" alt="AA 结算长图预览" /></div>
+        <div class="pt-image-preview-hint">长按保存图片发群</div>
+        <div class="pt-image-preview-actions">
+          <button type="button" class="pt-primary" data-aa-preview-download>下载图片</button>
+          <button type="button" class="pt-secondary" data-aa-preview-close>关闭</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    document.body.classList.add('pt-image-open');
+    const close = () => {
+      wrap.remove();
+      document.body.classList.remove('pt-image-open');
+      document.removeEventListener('keydown', onKey);
+    };
+    const onKey = ev => { if (ev.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    wrap.addEventListener('click', ev => {
+      if (ev.target === wrap || ev.target.closest('[data-aa-preview-close]')) { close(); return; }
+      if (ev.target.closest('[data-aa-preview-download]')) {
+        const a = document.createElement('a');
+        a.download = `aa-settle-${Date.now()}.png`;
+        a.href = dataUrl;
+        a.click();
+        toast('已开始下载长图');
+      }
+    });
   }
 
   function aaLongImage(data) {
     const led = data.ledgers[data.current];
-    const canvas = document.createElement('canvas'); canvas.width = 720; canvas.height = 360 + led.expenses.length * 34 + 80;
-    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#F4F7FA'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#1E293B'; ctx.font = 'bold 28px sans-serif'; ctx.fillText(`${data.current} AA 结算`, 36, 52);
-    ctx.font = '18px sans-serif'; let y = 92;
-    led.expenses.forEach((e, i) => { ctx.fillText(`${i + 1}. ${e.payer} ¥${(e.amount / 100).toFixed(2)} ${e.note || ''}`, 36, y); y += 34; });
-    const { moves } = settleAA(led); y += 12; moves.forEach(m => { ctx.fillText(m, 36, y); y += 30; });
-    const a = document.createElement('a'); a.download = 'aa-settle.png'; a.href = canvas.toDataURL('image/png'); a.click();
+    if (!led || !Array.isArray(led.members) || led.members.length < 2) { toast('至少需要 2 名成员'); return; }
+    if (!Array.isArray(led.expenses) || !led.expenses.length) { toast('请先添加至少一笔消费'); return; }
+    const result = computeAASettlement(led);
+    const W = 720, scale = 2;
+    const memberCount = led.members.length;
+    const moveCount = Math.max(result.moves.length, 1);
+    const expenseCount = led.expenses.length;
+    const summaryH = 120 + memberCount * 38;
+    const movesH = 84 + moveCount * 44;
+    const expensesH = 78 + expenseCount * 58;
+    const H = 178 + summaryH + 22 + movesH + 22 + expensesH + 74;
+    const canvas = document.createElement('canvas');
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('浏览器不支持 Canvas');
+    ctx.scale(scale, scale);
+    const font = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#F8FAFC'); bg.addColorStop(0.55, '#EEF3F8'); bg.addColorStop(1, '#E2E9F1');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(148,163,184,.10)';
+    ctx.beginPath(); ctx.arc(W - 10, 20, 190, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(20, H - 20, 160, 0, Math.PI * 2); ctx.fill();
+    const panel = (y, h) => {
+      ctx.save();
+      ctx.shadowColor = 'rgba(15,23,42,.08)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+      ctx.fillStyle = 'rgba(255,255,255,.84)';
+      drawRoundRect(ctx, 28, y, W - 56, h, 22); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(148,163,184,.30)'; ctx.lineWidth = 1;
+      drawRoundRect(ctx, 28.5, y + 0.5, W - 57, h - 1, 21.5); ctx.stroke();
+    };
+    let y = 44;
+    ctx.fillStyle = '#64748B'; ctx.font = `600 14px ${font}`;
+    ctx.fillText('ONERLAND · AA SETTLEMENT', 36, y);
+    y += 42;
+    ctx.fillStyle = '#0F172A'; ctx.font = `800 34px ${font}`;
+    ctx.fillText(fitCanvasText(ctx, data.current || 'AA 结算', W - 72), 36, y);
+    y += 30;
+    ctx.fillStyle = '#64748B'; ctx.font = `500 15px ${font}`;
+    ctx.fillText(`总支出 ¥${(result.total / 100).toFixed(2)} · ${memberCount} 人 · ${expenseCount} 笔`, 36, y);
+
+    let py = 136;
+    panel(py, summaryH);
+    ctx.fillStyle = '#64748B'; ctx.font = `600 13px ${font}`; ctx.fillText('总支出', 48, py + 34);
+    ctx.fillStyle = '#0F172A'; ctx.font = `800 30px ${font}`; ctx.textAlign = 'right';
+    ctx.fillText(`¥${(result.total / 100).toFixed(2)}`, W - 48, py + 44); ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(148,163,184,.26)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(48, py + 62); ctx.lineTo(W - 48, py + 62); ctx.stroke();
+    ctx.fillStyle = '#94A3B8'; ctx.font = `600 12px ${font}`;
+    ctx.fillText('成员', 48, py + 86); ctx.textAlign = 'right'; ctx.fillText('实付', 340, py + 86); ctx.fillText('应付', 500, py + 86); ctx.fillText('净余额', W - 48, py + 86); ctx.textAlign = 'left';
+    led.members.forEach((m, i) => {
+      const ry = py + 120 + i * 38;
+      ctx.fillStyle = '#1E293B'; ctx.font = `600 15px ${font}`;
+      ctx.fillText(fitCanvasText(ctx, m, 180), 48, ry);
+      ctx.fillStyle = '#475569'; ctx.font = `500 14px ${font}`; ctx.textAlign = 'right';
+      ctx.fillText(`¥${(result.paid[m] / 100).toFixed(2)}`, 340, ry);
+      ctx.fillText(`¥${(result.owed[m] / 100).toFixed(2)}`, 500, ry);
+      const net = result.bal[m] || 0;
+      ctx.fillStyle = net > 0 ? '#0F766E' : (net < 0 ? '#9F1239' : '#64748B');
+      ctx.font = `700 14px ${font}`;
+      ctx.fillText(`${net > 0 ? '+' : net < 0 ? '-' : ''}¥${(Math.abs(net) / 100).toFixed(2)}`, W - 48, ry);
+      ctx.textAlign = 'left';
+      if (i < memberCount - 1) { ctx.strokeStyle = 'rgba(148,163,184,.14)'; ctx.beginPath(); ctx.moveTo(48, ry + 13); ctx.lineTo(W - 48, ry + 13); ctx.stroke(); }
+    });
+
+    py += summaryH + 22;
+    panel(py, movesH);
+    ctx.fillStyle = '#334155'; ctx.font = `800 17px ${font}`; ctx.fillText('最少转账方案', 48, py + 40);
+    if (!result.moves.length) {
+      ctx.fillStyle = '#64748B'; ctx.font = `500 15px ${font}`; ctx.fillText('已结清，无需转账', 48, py + 80);
+    } else {
+      result.moves.forEach((m, i) => {
+        const ry = py + 86 + i * 44;
+        ctx.fillStyle = '#1E293B'; ctx.font = `600 15px ${font}`;
+        ctx.fillText(fitCanvasText(ctx, `${m.from} → ${m.to}`, 470), 48, ry);
+        ctx.fillStyle = '#0F172A'; ctx.font = `700 15px ${font}`; ctx.textAlign = 'right';
+        ctx.fillText(`¥${(m.amount / 100).toFixed(2)}`, W - 48, ry); ctx.textAlign = 'left';
+        if (i < result.moves.length - 1) { ctx.strokeStyle = 'rgba(148,163,184,.14)'; ctx.beginPath(); ctx.moveTo(48, ry + 14); ctx.lineTo(W - 48, ry + 14); ctx.stroke(); }
+      });
+    }
+
+    py += movesH + 22;
+    panel(py, expensesH);
+    ctx.fillStyle = '#334155'; ctx.font = `800 17px ${font}`; ctx.fillText('逐笔消费明细', 48, py + 40);
+    led.expenses.forEach((e, i) => {
+      const ry = py + 78 + i * 58;
+      ctx.fillStyle = '#64748B'; ctx.font = `600 13px ${font}`; ctx.fillText(`#${i + 1}`, 48, ry);
+      ctx.fillStyle = '#1E293B'; ctx.font = `700 15px ${font}`;
+      ctx.fillText(fitCanvasText(ctx, `${e.payer} 垫付`, 180), 82, ry);
+      ctx.fillStyle = '#0F172A'; ctx.font = `700 15px ${font}`; ctx.textAlign = 'right';
+      ctx.fillText(`¥${(e.amount / 100).toFixed(2)}`, W - 48, ry); ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748B'; ctx.font = `500 13px ${font}`;
+      const parts = Array.isArray(e.parts) && e.parts.length ? e.parts : led.members;
+      const line2 = `备注：${e.note || '未备注'} · 分摊：${parts.join('、')}`;
+      ctx.fillText(fitCanvasText(ctx, line2, W - 130), 82, ry + 22);
+      if (i < expenseCount - 1) { ctx.strokeStyle = 'rgba(148,163,184,.14)'; ctx.beginPath(); ctx.moveTo(48, ry + 36); ctx.lineTo(W - 48, ry + 36); ctx.stroke(); }
+    });
+
+    ctx.fillStyle = '#94A3B8'; ctx.font = `600 13px ${font}`; ctx.textAlign = 'center';
+    ctx.fillText('ONERLAND 纯本地计算', W / 2, H - 34);
+    ctx.textAlign = 'left';
+    let dataUrl;
+    try { dataUrl = canvas.toDataURL('image/png'); }
+    catch (err) { throw new Error('图片导出失败，请重试'); }
+    showAAImagePreview(dataUrl);
+  }
+
+  function openAAShareSheet(ledgerName) {
+    const old = document.getElementById('pt-aa-share-sheet');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'pt-aa-share-sheet';
+    wrap.className = 'pt-modal';
+    wrap.innerHTML = `
+      <div class="pt-shell chronicle-card">
+        <div class="pt-head">
+          <span class="pt-title">共享账本 · 免登录轻组</span>
+          <button type="button" class="pt-close" data-aa-share-close aria-label="关闭共享账本">✕</button>
+        </div>
+        <div class="pt-body">
+          <div class="pt-share-notice">云端额度恢复后开放多人免登录建组共编（请用代号记账，勿填真名/手机号）；当前可先导出长图或复制明细发群。</div>
+          <div class="pt-share-section">
+            <div class="pt-share-section-title">创建共享组（生成 6 位房间短码）</div>
+            <div class="pt-share-ledger-name">当前账本：${esc(ledgerName || 'AA 账本')}</div>
+            <label class="pt-check"><input type="checkbox" id="pt-share-pin-toggle" /> 启用可选 4 位编辑口令</label>
+            <div class="pt-row"><input type="password" id="pt-share-pin" inputmode="numeric" maxlength="4" placeholder="4 位数字口令（可选）" autocomplete="off" disabled /></div>
+            <div class="pt-row pt-share-perm"><span class="pt-label">权限</span><label class="pt-check"><input type="radio" name="pt-share-perm" value="view" checked /> 仅查看</label><label class="pt-check"><input type="radio" name="pt-share-perm" value="edit" /> 允许成员补账</label></div>
+            <div class="pt-btn-row"><button type="button" class="pt-primary" id="pt-share-create">创建共享组（生成 6 位房间短码）</button></div>
+            <div id="pt-share-code" class="pt-share-code hidden"></div>
+          </div>
+          <div class="pt-share-section">
+            <div class="pt-share-section-title">输入 6 位短码加入已有组</div>
+            <div class="pt-row"><input type="text" id="pt-share-join-code" maxlength="6" placeholder="输入 6 位短码" autocomplete="off" /><button type="button" class="pt-secondary" id="pt-share-join">加入已有组</button></div>
+          </div>
+          <div class="pt-muted">当前为本地预览，不会发起云端请求；额度恢复后可凭准确短码读写单条共享账本。</div>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    document.body.classList.add('pt-modal-open');
+    const close = () => {
+      wrap.remove();
+      const stillOpen = document.getElementById('pure-tool-modal');
+      if (!stillOpen || stillOpen.classList.contains('hidden')) document.body.classList.remove('pt-modal-open');
+      document.removeEventListener('keydown', onKey);
+    };
+    const onKey = ev => { if (ev.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    const pinToggle = $('#pt-share-pin-toggle', wrap);
+    const pinInput = $('#pt-share-pin', wrap);
+    if (pinToggle && pinInput) {
+      pinToggle.addEventListener('change', () => {
+        pinInput.disabled = !pinToggle.checked;
+        if (!pinToggle.checked) pinInput.value = '';
+      });
+    }
+    wrap.addEventListener('click', ev => {
+      if (ev.target === wrap || ev.target.closest('[data-aa-share-close]')) { close(); return; }
+      if (ev.target.closest('#pt-share-create')) {
+        const pinOn = pinToggle && pinToggle.checked;
+        const pin = pinOn && pinInput ? pinInput.value.trim() : '';
+        if (pinOn && !/^\d{4}$/.test(pin)) return toast('请输入 4 位数字编辑口令');
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        const box = $('#pt-share-code', wrap);
+        if (box) { box.classList.remove('hidden'); box.textContent = `本地预览短码：${code}（尚未上传，额度恢复后可用）`; }
+        if (!AA_CLOUD_SYNC_ENABLED) { toast('云端同步暂未开启，请先导出长图或复制明细发群'); return; }
+        return;
+      }
+      if (ev.target.closest('#pt-share-join')) {
+        const inp = $('#pt-share-join-code', wrap);
+        const code = String(inp ? inp.value : '').trim().toUpperCase();
+        if (!/^[A-Z0-9]{6}$/.test(code)) return toast('请输入 6 位房间短码');
+        toast('云端同步暂未开启，请先导出长图或复制明细发群');
+      }
+    });
   }
 
   function fxRates() { return readLS(LS.fx, { rates: {}, updated: '', manual: {} }); }
