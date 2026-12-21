@@ -781,7 +781,11 @@
         rawPre.textContent = '';
         if (rawCount) rawCount.textContent = '';
       }
-      if (typeof showToast === 'function') showToast('🔍 正在本机识别，首次需加载识别模型，约 10–30 秒…');
+      const ocrBtn = document.querySelector('.tw-ocr-btn');
+      const ocrBtnOld = ocrBtn ? ocrBtn.textContent : '';
+      if (ocrBtn) { ocrBtn.disabled = true; ocrBtn.textContent = '正在准备识别工具…'; }
+      if (typeof showToast === 'function') showToast('🔍 正在本机识别：首次会下载识别模型（约 10–30 秒），下载好自动继续识别…');
+      if (input) input._ocrBtn = ocrBtn; if (input) input._ocrBtnOld = ocrBtnOld;
       // ① 前端 OCR（复用站内 Tesseract，中文 + 英文），仅用于自动填表，不覆盖自定义封面图
       let text = '';
       let ocrError = null;
@@ -842,7 +846,14 @@
       if (typeof showToast === 'function') showToast('识别失败，可手动填写或换一张截图');
     } finally {
       ocrRunning = false;
-      if (input) input.value = '';
+      if (input) {
+        input.value = '';
+        if (input._ocrBtn) {
+          input._ocrBtn.disabled = false;
+          input._ocrBtn.textContent = input._ocrBtnOld || '🔍 上传截图自动填表 (OCR)';
+          input._ocrBtn = null; input._ocrBtnOld = '';
+        }
+      }
     }
   }
   window.handleTicketWalletOcr = handleTicketWalletOcr;

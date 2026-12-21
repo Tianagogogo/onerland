@@ -5172,10 +5172,10 @@ segWire("modelSizeSeg","data-modelsize",function(v){
   if(loadedSize && loadedSize!==eff){
     if(S.model && S.model.dispose) try{ S.model.dispose(); }catch(e){}
     S.model=null; S.modelKind=null; S.backend=null;
-    toast("换成"+modelSizeLabel(eff)+"，正在准备（进度看上面状态行）");
-    loadModel().catch(function(){});
+    setModelStatus("idle","已切换为"+modelSizeLabel(eff)+"：未下载（点「找出这一画面里的人」或「开始跟着他拍」时自动加载并继续）。");
+    toast("已切换为"+modelSizeLabel(eff)+"：处理时自动加载，不用单独下载");
   } else {
-    toast("认人工具："+modelSizeLabel(eff)+(loadedSize?"（已就绪）":"，开始跟拍时下载"));
+    toast("认人工具："+modelSizeLabel(eff)+(loadedSize?"（已就绪）":"：处理时自动加载，不用单独下载"));
   }
 });
 segWire("lostModeSeg","data-lostmode",function(v){
@@ -8118,11 +8118,9 @@ var detectWatchdog=null;
 function setDetectBusy(busy){
   S.detectBusy=busy;
   var btn=$("detectBtn");
-  // never disabled: a disabled button swallows the tap silently.
-  // Busy taps land in the handler and get told what is happening.
-  btn.disabled=false;
+  btn.disabled=!!busy;
   btn.setAttribute("aria-disabled",busy||S.processing?"true":"false");
-  btn.textContent=busy ? "正在认人…（点这里看状态）" : "找出这一画面里的人";
+  btn.textContent=busy ? "正在准备工具并认人…" : "找出这一画面里的人";
   clearTimeout(detectWatchdog);
   if(busy){
     detectWatchdog=setTimeout(function(){
@@ -8140,7 +8138,7 @@ function refreshActionButtons(){
   // Confirm button is never disabled: every tap must answer — either
   // it starts, or it explains exactly what is missing / what is busy.
   var btn=$("startBtn");
-  btn.disabled=false;
+  btn.disabled=!!S.processing;
   btn.setAttribute("aria-disabled",
     (S.processing || (!canStart() && S.reidentifyFrom===null)) ? "true" : "false");
 }
@@ -8153,8 +8151,8 @@ $("detectBtn").addEventListener("click",function(){
   setPickDirty(true);
   setDetectBusy(true);
   $("pickStatus").textContent=S.model
-    ? "正在找出这一画面里的人…"
-    : "正在下载认人工具（首次约 26 MB），下载好会自动认人这一格画面…";
+    ? "认人工具已就绪，正在找出这一画面里的人…"
+    : "正在准备认人工具（首次约 26 MB，之后自动缓存）；下载好会自动继续认人这一格画面…";
   Promise.resolve().then(detectWithFallbacks).then(function(found){
     if(gen!==S.fileGen || dgen!==S.detectGen) return; // stale detect dropped
     var boxes=found.boxes.slice().sort(function(a,b){
@@ -11571,7 +11569,7 @@ $("startBtn").addEventListener("click",function(){
     $("progStatus").textContent="自动认不出这个画面里的人，改用你画的框跟拍…";
     decide=Promise.resolve("manual-blind");
   } else {
-    $("progStatus").textContent=S.model ? "准备中…" : "正在下载认人工具（首次约 26 MB）…";
+    $("progStatus").textContent=S.model ? "认人工具已就绪，准备中…" : "正在准备认人工具（首次约 26 MB，之后自动缓存）；下载好会自动继续跟拍…";
     var faceReady=anyFaceProfileAssigned()
       ? withTimeout(ensureFaceModel(),120000,"认脸工具下载")
           .then(function(){ return true; })

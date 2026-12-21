@@ -274,7 +274,7 @@
       let blob = file;
       const isHeic = /heic|heif/i.test(file.type || '') || /\.(heic|heif)$/i.test(file.name || '');
       if (isHeic) {
-        statusEl.textContent = '正在按需加载 HEIC 解码组件…';
+        statusEl.textContent = '正在准备 HEIC 解码工具（首次约 1.6 MB，之后自动缓存）…';
         const heic2any = await ensureHeic2Any();
         const out = await heic2any({ blob: file, toType: 'image/png', quality: 0.95 });
         blob = Array.isArray(out) ? out[0] : out;
@@ -295,6 +295,7 @@
       if (!files.length) return toast('请先选择至少一张图片');
       const btn = $('#mt-cmp-run', body);
       if (btn.disabled) return;
+      const oldLabel = btn.textContent;
       btn.disabled = true;
       revokeResults();
       const mime = $('#mt-cmp-format', body).value;
@@ -303,6 +304,13 @@
       const quality = (Number($('#mt-cmp-quality', body).value) || 80) / 100;
       const target = Number($('#mt-cmp-target', body).value) || 0;
       try {
+        const needHeic = files.some(f => /heic|heif/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || ''));
+        if (needHeic && !window.heic2any) {
+          btn.textContent = '正在准备 HEIC 解码工具…';
+          statusEl.textContent = '首次约 1.6 MB，之后自动缓存；下载好会自动继续压缩…';
+          await ensureHeic2Any();
+          btn.textContent = '正在压缩…';
+        }
         for (let i = 0; i < files.length; i++) {
           statusEl.textContent = `处理中 ${i + 1} / ${files.length}：${files[i].name}`;
           await tick();
@@ -323,8 +331,11 @@
         }
         statusEl.textContent = results.length ? `已完成 ${results.length} / ${files.length} 张，点击结果可预览保存` : '未能生成结果，请检查图片格式';
         zipBtn.disabled = !results.length;
+      } catch (err) {
+        statusEl.textContent = `工具加载失败，请检查网络后重试：${err && err.message ? err.message : '请重试'}`;
+        toast('工具加载失败，请检查网络后重试');
       } finally {
-        btn.disabled = false;
+        btn.disabled = false; btn.textContent = oldLabel;
       }
     });
     listEl.addEventListener('click', ev => {
@@ -857,8 +868,12 @@
     $('#mt-a4-pdf', body).addEventListener('click', async () => {
       if (!images.length) return toast('请先选择至少一张图片');
       const btn = $('#mt-a4-pdf', body); const old = btn.textContent;
-      btn.disabled = true; btn.textContent = '加载 PDF 组件…';
+      btn.disabled = true; btn.textContent = '正在准备 PDF 工具…';
       try {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          btn.textContent = '正在准备 PDF 工具（首次约 350 KB）…';
+          await tick();
+        }
         const JPEG = await ensureJsPDF();
         btn.textContent = '生成 PDF 中…';
         const pdf = new JPEG({ unit: 'mm', format: 'a4', orientation: 'portrait' });
@@ -953,13 +968,13 @@
         </div>
       </div>
       <div class="pt-row">
-        <button type="button" class="pt-secondary" id="mt-av-load">加载本地处理引擎</button>
         <button type="button" class="pt-primary" id="mt-av-run">开始处理</button>
         <button type="button" class="pt-secondary it-hidden" id="mt-av-cancel">取消处理</button>
       </div>
       <div class="mt-progress-wrap">
         <progress id="mt-av-progress" max="100" value="0"></progress>
-        <span class="it-muted" id="mt-av-status">等待选择文件；点击「加载本地处理引擎」或「开始处理」时才加载 ffmpeg.wasm</span>
+        <span class="it-muted" id="mt-av-status">等待选择文件；点击「开始处理」时自动加载本地处理引擎（首次约 25 MB，之后自动缓存）</span>
+        <span class="it-muted" id="mt-av-engine-state">本地处理引擎：未下载（处理时自动加载）</span>
       </div>
       <div id="mt-av-result" class="it-panel it-hidden"></div>
       <div class="it-muted">仅在本地浏览器处理，不上传服务器；输出自动重新编码，不含原文件 EXIF / 元数据。</div>`;
@@ -969,7 +984,7 @@
     const modeSel = $('#mt-av-mode', body);
     const fmtSel = $('#mt-av-format', body);
     const qualityWrap = $('#mt-av-quality-wrap', body);
-    const loadBtn = $('#mt-av-load', body);
+    const engineStateEl = $('#mt-av-engine-state', body);
     const runBtn = $('#mt-av-run', body);
     const cancelBtn = $('#mt-av-cancel', body);
     const progressEl = $('#mt-av-progress', body);
@@ -991,19 +1006,25 @@
       resultEl.classList.add('it-hidden'); resultEl.innerHTML = '';
     }
     async function loadEngine() {
-      if (ffmpegState.loaded) { loadBtn.textContent = '本地引擎已就绪'; loadBtn.disabled = true; return ffmpegState.instance; }
-      loadBtn.disabled = true; loadBtn.textContent = '正在加载本地引擎…';
-      setProgress(0, '正在加载约 25MB 本地处理引擎（首次较慢，后续缓存）…');
+      if (ffmpegState.loaded && ffmpegState.instance) {
+        if (engineStateEl) engineStateEl.textContent = '本地处理引擎：已就绪（已缓存，直接开始）';
+        return ffmpegState.instance;
+      }
+      if (engineStateEl) engineStateEl.textContent = '本地处理引擎：正在下载并缓存…';
+      runBtn.textContent = '正在准备工具…';
+      setProgress(0, '正在准备本地处理引擎（首次约 25 MB，之后自动缓存）…');
       try {
         const ff = await getFFmpeg();
-        loadBtn.textContent = '本地引擎已就绪'; loadBtn.disabled = true;
-        setProgress(100, '本地处理引擎已就绪');
+        if (engineStateEl) engineStateEl.textContent = '本地处理引擎：已就绪';
+        setProgress(0, '本地处理引擎已就绪，继续处理文件…');
         return ff;
       } catch (err) {
-        loadBtn.disabled = false; loadBtn.textContent = '加载本地处理引擎';
-        setProgress(0, `引擎加载失败：${err && err.message ? err.message : '请检查网络后重试'}`);
-        toast('本地引擎加载失败');
+        if (engineStateEl) engineStateEl.textContent = '本地处理引擎：加载失败（可重试）';
+        setProgress(0, `工具加载失败，请检查网络后重试：${err && err.message ? err.message : '请检查网络'}`);
+        toast('工具加载失败，请检查网络后重试');
         throw err;
+      } finally {
+        runBtn.textContent = '开始处理';
       }
     }
     modeSel.addEventListener('change', () => { updateModeUI(); cleanupOut(); });
@@ -1014,13 +1035,12 @@
       setProgress(0, file ? '文件已选择，点击「开始处理」' : '等待选择文件');
       ev.target.value = '';
     });
-    loadBtn.addEventListener('click', () => { loadEngine().catch(() => {}); });
     cancelBtn.addEventListener('click', () => {
       if (!busy) return;
       cancelled = true;
       resetFFmpeg();
-      loadBtn.disabled = false; loadBtn.textContent = '加载本地处理引擎';
-      runBtn.disabled = false; cancelBtn.classList.add('it-hidden');
+      if (engineStateEl) engineStateEl.textContent = '本地处理引擎：未下载（处理时自动加载）';
+      runBtn.disabled = false; runBtn.textContent = '开始处理'; cancelBtn.classList.add('it-hidden');
       busy = false;
       setProgress(0, '已取消处理，可点击「开始处理」重试');
     });
@@ -1327,6 +1347,11 @@
       busy = true; cancelled = false; runBtn.disabled = true; cleanupResult();
       try {
         if (mode === 'gif') {
+          runBtn.textContent = '正在准备工具…';
+          setProgress(0, '正在准备 GIF 编码组件（首次约 70 KB，之后自动缓存）…');
+          await tick();
+          await ensureGif();
+          runBtn.textContent = '正在生成…';
           setProgress(0, '正在截取视频 / 连拍帧（本地 Canvas）…');
           const fps = Number($('#mt-live-fps', body).value) || 8;
           const frames = await captureGifFrames(files, {
@@ -1335,7 +1360,7 @@
             fps,
             subtitle: $('#mt-live-subtitle', body).value || ''
           }, p => setProgress(p * 45, `正在截取帧… ${Math.round(p * 100)}%`));
-          setProgress(45, '正在按需加载 GIF 编码组件（仅首次）…');
+          setProgress(45, 'GIF 编码组件已就绪，开始编码…');
           await tick();
           const maxBytes = Number($('#mt-live-max', body).value) || 5242880;
           const blob = await encodeGifFrames(frames, fps, maxBytes, p => setProgress(45 + p * 50, `GIF 编码中… ${Math.round(p * 100)}%`));
@@ -1349,10 +1374,12 @@
           });
           return;
         }
-        // Android Motion Photo / iPhone Live Photo 素材：按需加载 ffmpeg.wasm
-        setProgress(0, '正在按需加载本地处理引擎（首次约 25MB）…');
+        // Android Motion Photo / iPhone Live Photo 素材：点生成时自动加载 ffmpeg.wasm 并继续
+        runBtn.textContent = '正在准备工具…';
+        setProgress(0, ffmpegState.loaded ? '本地处理引擎已就绪，继续处理…' : '正在准备本地处理引擎（首次约 25 MB，之后自动缓存）…');
         await tick();
         const ff = await getFFmpeg();
+        runBtn.textContent = '正在生成…';
         if (cancelled) return;
         ffmpegState.onProgress = e => {
           if (cancelled) return;
@@ -1444,11 +1471,13 @@
         }
       } catch (err) {
         if (cancelled || (err && err.message === 'cancelled')) return;
-        setProgress(0, `生成失败：${err && err.message ? err.message : '请重试'}`);
-        toast('生成失败，可点击「开始生成」重试');
+        setProgress(0, /加载|加载失败|fetch|Worker/i.test(err && err.message || '')
+          ? `工具加载失败，请检查网络后重试：${err && err.message ? err.message : '请重试'}`
+          : `生成失败：${err && err.message ? err.message : '请重试'}`);
+        toast(/加载|fetch|Worker/i.test(err && err.message || '') ? '工具加载失败，请检查网络后重试' : '生成失败，可点击「开始生成」重试');
         if (err && /ffmpeg|组件|Worker|加载/.test(err.message || '')) resetFFmpeg();
       } finally {
-        busy = false; runBtn.disabled = false;
+        busy = false; runBtn.disabled = false; runBtn.textContent = '开始生成';
       }
     }
     $('#mt-live-run', body).addEventListener('click', generateLive);

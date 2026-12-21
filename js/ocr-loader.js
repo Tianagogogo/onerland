@@ -44,24 +44,7 @@
     return pending;
   }
 
-  // 空闲时预热，不影响首屏（不需要 OCR 的用户永远不会触发这里）
-  function warmTesseract() {
-    if (typeof window.Tesseract !== 'undefined' || pending) return;
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(() => { ensureTesseract().catch(() => {}); }, { timeout: 8000 });
-    } else {
-      setTimeout(() => { ensureTesseract().catch(() => {}); }, 4000);
-    }
-  }
-
+  // 严格按需加载：不在页面打开、空闲或管理员登录时预加载任何 OCR 模型/语言包。
   window.ensureTesseract = ensureTesseract;
-  window.warmTesseract = warmTesseract;
-
-  // 只有管理员（编辑台里有 OCR 入口）才预热
-  window.addEventListener('load', () => {
-    try {
-      const admin = typeof window.canEditContent === 'function' && window.canEditContent();
-      if (admin) warmTesseract();
-    } catch (e) { /* 忽略 */ }
-  });
+  window.warmTesseract = () => {};
 })();
