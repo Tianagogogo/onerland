@@ -24,14 +24,27 @@
   function $all(sel, root) { return Array.from((root || document).querySelectorAll(sel)); }
   function toast(msg) { if (typeof showToast === 'function') showToast(msg); else window.alert(msg); }
 
+  const ICON_PATHS = {
+    light: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z"/>',
+    clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/>',
+    aa: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9v6"/><path d="M16 9v6"/><path d="M5.5 12h5"/><path d="M13.5 12h5"/>',
+    fx: '<path d="M4 7h13"/><path d="m14 4 3 3-3 3"/><path d="M20 17H7"/><path d="m10 14-3 3 3 3"/>',
+    qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-7"/>',
+    chain: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/>',
+    copy: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/>'
+  };
+  function iconSvg(key) {
+    return `<svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[key] || ICON_PATHS.copy}</svg>`;
+  }
+
   const TOOLS = [
-    { key: 'light', icon: '💡', title: '补光灯', desc: '全屏纯色 / 渐变应援色屏，防息屏', group: '演出现场' },
-    { key: 'clock', icon: '⏱️', title: '抢票时钟 / 练手速', desc: '校时倒计时、卡点反应、毫秒秒表', group: '演出现场' },
-    { key: 'aa', icon: '🧮', title: '多人 AA 结算器', desc: '账本分摊、最少转账方案与长图', group: '实用效率' },
-    { key: 'fx', icon: '💱', title: '实时汇率换算', desc: '常用币种一输多看，可手动微调', group: '实用效率' },
-    { key: 'qr', icon: '🔲', title: '二维码工具', desc: '本地生成美化二维码 / 截图识别', group: '实用效率' },
-    { key: 'chain', icon: '🧾', title: '接龙清理 & 抽人', desc: '去重名单、信息提取、随机抽奖', group: '实用效率' },
-    { key: 'copy', icon: '📝', title: '文案整理 / 体检', desc: '繁简、空行、字数与限流词检查', group: '实用效率' }
+    { key: 'light', icon: 'light', title: '补光灯', desc: '全屏纯色 / 渐变应援色屏', aliases: '补光 灯 应援色 屏幕 亮 提亮 light', group: '演出现场' },
+    { key: 'clock', icon: 'clock', title: '抢票时钟 / 练手速', desc: '校时倒计时、卡点反应、秒表', aliases: '抢票 时钟 倒计时 手速 反应 秒表 校时 开票 clock timer', group: '演出现场' },
+    { key: 'aa', icon: 'aa', title: '多人 AA 结算器', desc: '账本分摊、最少转账方案与长图', aliases: 'AA 分账 结算 转账 账本 聚餐 均摊 分摊', group: '实用效率' },
+    { key: 'fx', icon: 'fx', title: '实时汇率换算', desc: '常用币种一输多看，可微调', aliases: '汇率 换算 货币 外币 换汇 日元 美元 港币 fx', group: '实用效率' },
+    { key: 'qr', icon: 'qr', title: '二维码工具', desc: '本地生成美化 / 截图识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
+    { key: 'chain', icon: 'chain', title: '接龙清理 & 抽人', desc: '去重名单、信息提取、随机抽奖', aliases: '接龙 去重 抽奖 抽人 名单 提取 清理 接龙清理', group: '实用效率' },
+    { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简、空行、字数与限流词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' }
   ];
 
   let modal = null;
@@ -63,7 +76,7 @@
   function openModal(key) {
     const conf = TOOLS.find(x => x.key === key) || TOOLS[0];
     const box = ensureModal();
-    $('#pt-title', box).textContent = `${conf.icon} ${conf.title}`;
+    $('#pt-title', box).innerHTML = `${iconSvg(conf.key)}<span>${esc(conf.title)}</span>`;
     const body = $('#pt-body', box);
     body.innerHTML = renderTool(key);
     box.classList.remove('hidden');
@@ -621,9 +634,38 @@
     grid.id = 'pt-wave1-grid';
     grid.className = 'pt-grid';
     const groups = ['演出现场', '实用效率'];
-    grid.innerHTML = groups.map(g => `<div class="pt-group"><div class="pt-group-title">${g}</div><div class="pt-card-row">${TOOLS.filter(t => t.group === g).map(t => `<button type="button" class="pt-card chronicle-card" data-tool="${t.key}"><span class="pt-card-icon">${t.icon}</span><span class="pt-card-main"><span class="pt-card-title">${t.title}</span><span class="pt-card-desc">${t.desc}</span></span></button>`).join('')}</div></div>`).join('');
+    grid.innerHTML = `
+      <div class="pt-search-bar">
+        <input id="pt-search-input" class="pt-search-input" type="search" placeholder="搜索工具…" aria-label="搜索工具" autocomplete="off" />
+        <button type="button" id="pt-search-clear" class="pt-search-clear hidden" aria-label="清空搜索">×</button>
+      </div>
+      <div id="pt-search-empty" class="pt-empty hidden">未找到相关工具</div>
+      ${groups.map(g => `<div class="pt-group" data-group="${g}"><div class="pt-group-title">${g}</div><div class="pt-card-row">${TOOLS.filter(t => t.group === g).map(t => `<button type="button" class="pt-card chronicle-card" data-tool="${t.key}" data-search="${esc([t.title, t.desc, t.aliases].join(' ').toLowerCase())}"><span class="pt-card-icon">${iconSvg(t.icon)}</span><span class="pt-card-main"><span class="pt-card-title">${esc(t.title)}</span><span class="pt-card-desc">${esc(t.desc)}</span></span></button>`).join('')}</div></div>`).join('')}`;
     list.after(grid);
-    grid.addEventListener('click', ev => { const btn = ev.target.closest('[data-tool]'); if (btn) openModal(btn.dataset.tool); });
+    grid.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-tool]');
+      if (btn) openModal(btn.dataset.tool);
+    });
+    const input = $('#pt-search-input', grid);
+    const clearBtn = $('#pt-search-clear', grid);
+    const empty = $('#pt-search-empty', grid);
+    function applyFilter() {
+      const q = String(input.value || '').trim().toLowerCase();
+      clearBtn.classList.toggle('hidden', !q);
+      let total = 0;
+      $all('.pt-card', grid).forEach(card => {
+        const hit = !q || (card.dataset.search || '').includes(q);
+        card.classList.toggle('hidden', !hit);
+        if (hit) total++;
+      });
+      $all('.pt-group', grid).forEach(group => {
+        const visible = $all('.pt-card:not(.hidden)', group).length;
+        group.classList.toggle('hidden', visible === 0);
+      });
+      empty.classList.toggle('hidden', total > 0);
+    }
+    input.addEventListener('input', applyFilter);
+    clearBtn.addEventListener('click', () => { input.value = ''; applyFilter(); input.focus(); });
   }
 
   window.PureTools = {
