@@ -190,10 +190,13 @@ function shouldRenderTab(tabId) {
 }
 
 function switchMainTab(tabId) {
-  // 🧰 纯工具模式只保留「工具首页 / 足迹」，其余入口一律回到首页
-  if (document.body.classList.contains('tool-mode') && tabId !== 'home' && tabId !== 'footprint') {
+  const inToolMode = document.body.classList.contains('tool-mode');
+  // 🧰 纯工具模式底部固定「首页 / 工具 / 足迹」：工具 Tab 先切回首页，再定位工具箱
+  const focusToolsTab = inToolMode && tabId === 'tools';
+  if (inToolMode && tabId !== 'home' && tabId !== 'footprint' && tabId !== 'tools') {
     tabId = 'home';
   }
+  if (focusToolsTab) tabId = 'home';
   const sections = {
     home: 'view-home-page',
     shows: 'view-shows-page',
@@ -214,6 +217,18 @@ function switchMainTab(tabId) {
       if (id === tabId) btn.classList.remove('text-slate-600');
     });
   });
+  const toolsTabBtn = document.getElementById('bottom-tab-tools');
+  if (toolsTabBtn) {
+    toolsTabBtn.classList.toggle('nav-pill-active', focusToolsTab);
+    toolsTabBtn.classList.toggle('text-slate-600', !focusToolsTab);
+    if (focusToolsTab) {
+      const homeBottomBtn = document.getElementById('bottom-tab-home');
+      if (homeBottomBtn) {
+        homeBottomBtn.classList.remove('nav-pill-active');
+        homeBottomBtn.classList.add('text-slate-600');
+      }
+    }
+  }
   // 手机端底部导航为横向滑动轨道：切换时让激活按钮顺滑滚入可视区域
   if (window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches) {
     const activeNavBtn = document.getElementById(`bottom-tab-${tabId}`);
@@ -247,7 +262,17 @@ function switchMainTab(tabId) {
   if (tabId === 'footprint' && typeof checkFandomConflict === 'function') {
     setTimeout(() => { try { checkFandomConflict(); } catch (e) { /* ignore */ } }, 120);
   }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (focusToolsTab) {
+    setTimeout(() => {
+      const toolbox = document.getElementById('tool-mode-home') || document.getElementById('pt-wave1-grid');
+      if (toolbox) {
+        const top = Math.max(0, toolbox.getBoundingClientRect().top + window.scrollY - 12);
+        window.scrollTo({ top, behavior: 'smooth' });
+      }
+    }, 80);
+  } else {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
 // 档案页顶部并列切换：近期演出 / 往期演出

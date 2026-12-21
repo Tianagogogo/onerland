@@ -246,6 +246,11 @@
     try { localStorage.setItem(MODE_KEY, next ? '1' : '0'); } catch (e) { /* ignore */ }
     syncModeChrome();
     if (next) {
+      const toolsTabBtn = document.getElementById('bottom-tab-tools');
+      if (toolsTabBtn) {
+        toolsTabBtn.classList.remove('nav-pill-active');
+        toolsTabBtn.classList.add('text-slate-600');
+      }
       if (typeof switchMainTab === 'function' && !options.silent) {
         const currentShows = document.getElementById('view-shows-page');
         const currentChant = document.getElementById('view-chant-page');
