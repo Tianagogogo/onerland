@@ -554,10 +554,10 @@
       },
       hard: {
         id: 'hard', name: '困难', short: '极限挑战',
-        desc: '票档位置随机；倒计时归零才可点；热门档更快售罄；观演人需手动勾选；提交更易拥挤；排队更长；付款 8 秒倒计时。',
-        countdownTicks: 2, hotCount: 2, sellOutAfterMs: 2300, queue: true, queueMs: 3200,
-        reflow: true, reflowRounds: 4, reflowWaitMin: 2000, reflowWaitMax: 2700, reflowWindowMs: 1500,
-        paymentSec: 8, networkProb: 0.42, congestionProb: 0.5, shuffleTiers: true, manualAttendee: true
+        desc: '票档位置随机；倒计时归零才可点；热门档开票即售罄；观演人需手动勾选；提交 70% 拥挤重试；排队更长；回流 2 轮短窗口；付款 6 秒倒计时。',
+        countdownTicks: 2, hotCount: 2, sellOutAfterMs: 0, queue: true, queueMs: 3200,
+        reflow: true, reflowRounds: 2, reflowWaitMin: 1800, reflowWaitMax: 2400, reflowWindowMs: 1200,
+        paymentSec: 6, networkProb: 0.42, congestionProb: 0.7, shuffleTiers: true, manualAttendee: true
       }
     };
     const PRACTICE_FAIL_TEXT = { sold_out: '售罄未捡到', queue_drop: '排队刷新掉队', pay_timeout: '付款超时' };
@@ -1054,10 +1054,15 @@
             state.startedAt = now;
             state.detailAt = now;
             state.phase = 'detail';
+            if (state.conf.hotCount > 0 && state.conf.sellOutAfterMs <= 0 && !state.hotSoldOut) {
+              state.hotSoldOut = true;
+              state.platform.tiers.forEach(t => { if (t.hot) t.soldOut = true; });
+              state.detailNotice = '开票瞬间热门票档已售罄，换一个档位';
+            }
             paintDetail();
           }
         } else if (state.phase === 'detail') {
-          if (state.conf.sellOutAfterMs > 0 && !state.hotSoldOut && now >= state.detailAt + state.conf.sellOutAfterMs) {
+          if (state.conf.hotCount > 0 && !state.hotSoldOut && now >= state.detailAt + state.conf.sellOutAfterMs) {
             state.hotSoldOut = true;
             state.platform.tiers.forEach(t => { if (t.hot) t.soldOut = true; });
             state.detailNotice = '热门票档刚售罄，换一个档位';
