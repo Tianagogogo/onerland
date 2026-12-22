@@ -26,7 +26,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String HOME_URL = "https://onerland.com/?go=home";
-    private static final String COVER_URL = "https://onerland.com/?mode=full&go=daily";
+    private static final String MATERIALS_URL = "https://onerland.com/?mode=full&go=daily";
     private static final String SHOWS_URL = "https://onerland.com/?mode=full&go=shows";
     private static final String CHANT_URL = "https://onerland.com/?mode=full&go=chant";
     private static final String TOOLS_URL = "https://onerland.com/?mode=tools";
@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setUserAgentString(settings.getUserAgentString() + " ONERLANDShell/1.0.4");
+        settings.setUserAgentString(settings.getUserAgentString() + " ONERLANDShell/1.0.5");
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
     private String normalizeFeature(String raw) {
         if (raw == null) return null;
         String feature = raw.trim().toLowerCase(Locale.ROOT);
-        if ("cover".equals(feature) || "daily".equals(feature)) return "cover";
+        if ("materials".equals(feature) || "cover".equals(feature) || "daily".equals(feature)) return "materials";
         if ("shows".equals(feature) || "shows-card".equals(feature)) return "shows";
         if ("chant".equals(feature) || "chant-book".equals(feature)) return "chant";
         if ("tools".equals(feature) || "tool".equals(feature) || "toolbox".equals(feature)) return "tools";
@@ -254,7 +254,7 @@ public class MainActivity extends Activity {
             }
         }
         String feature = resolveFeature(intent);
-        if ("cover".equals(feature)) return COVER_URL;
+        if ("materials".equals(feature)) return MATERIALS_URL;
         if ("shows".equals(feature)) return SHOWS_URL;
         if ("chant".equals(feature)) return CHANT_URL;
         if ("tools".equals(feature)) return TOOLS_URL;
@@ -263,23 +263,19 @@ public class MainActivity extends Activity {
 
     private void applyFeatureLanding(String feature) {
         String js;
-        if ("cover".equals(feature)) {
-            // 仓库没有封面墙直达 URL；?go=daily 先切到物料页，再调用已有的子页切换函数
+        if ("materials".equals(feature)) {
+            // 物料主界面：?go=daily 默认落在物料合集主界面，不再切封面墙子标签
             js = "(function(){"
                     + "if(window.__onerShortcutTimer){clearTimeout(window.__onerShortcutTimer);window.__onerShortcutTimer=null;}"
-                    + "var n=0,gridDone=false;"
+                    + "var n=0;"
                     + "function go(){"
                     + "var sec=document.getElementById('view-daily-page');"
                     + "try{"
                     + "if(document.body.classList.contains('tool-mode')&&window.applyToolMode){window.applyToolMode(false,{silent:true});}"
                     + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('daily');}"
-                    + "var tab=document.querySelector('#daily-subtabs [data-daily-subtab=\"archive\"]');"
-                    + "if(window.setDailySubTab&&(!tab||!tab.classList.contains('is-active'))){window.setDailySubTab('archive');}"
-                    + "if(!gridDone&&window.setMediaArchiveView){window.setMediaArchiveView('grid');gridDone=true;}"
                     + "}catch(e){}"
                     + "var sec2=document.getElementById('view-daily-page');"
-                    + "var tab2=document.querySelector('#daily-subtabs [data-daily-subtab=\"archive\"]');"
-                    + "var ok=sec2&&!sec2.classList.contains('hidden')&&tab2&&tab2.classList.contains('is-active')&&gridDone;"
+                    + "var ok=sec2&&!sec2.classList.contains('hidden');"
                     + "if(!ok&&n++<28){window.__onerShortcutTimer=setTimeout(go,250);}"
                     + "}"
                     + "window.__onerShortcutTimer=setTimeout(go,200);"

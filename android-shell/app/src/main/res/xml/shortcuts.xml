@@ -3,15 +3,15 @@
     <shortcut
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_cover"
-        android:shortcutId="cover"
-        android:shortcutLongLabel="@string/shortcut_cover_long"
-        android:shortcutShortLabel="@string/shortcut_cover_short">
+        android:shortcutId="materials"
+        android:shortcutLongLabel="@string/shortcut_materials_long"
+        android:shortcutShortLabel="@string/shortcut_materials_short">
         <intent
-            android:action="com.onerland.app.action.COVER"
-            android:targetClass="com.onerland.app.CoverShortcutActivity"
+            android:action="com.onerland.app.action.MATERIALS"
+            android:targetClass="com.onerland.app.MaterialsShortcutActivity"
             android:targetPackage="com.onerland.app">
             <data
-                android:host="cover"
+                android:host="materials"
                 android:scheme="onerland" />
         </intent>
     </shortcut>
