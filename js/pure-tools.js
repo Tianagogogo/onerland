@@ -51,8 +51,7 @@
 
   const TOOLS = [
     { key: 'light', icon: 'light', title: '补光灯', desc: '全屏纯色 · 应援色', aliases: '补光 灯 应援色 屏幕 亮 提亮 light', group: '演出现场' },
-    { key: 'clock', icon: 'clock', title: '抢票时钟 / 练手速', desc: '开票倒计时 · 练手速', aliases: '抢票 时钟 倒计时 手速 反应 秒表 校时 开票 clock timer', group: '演出现场' },
-    { key: 'practice', icon: 'ticket', title: '抢票模拟练习', desc: '大麦 · 猫眼 · 携程 · 坤音商城', aliases: '抢票 模拟 练习 大麦 猫眼 携程 坤音商城 选票档 观演人 支付 计时 打分 ticket practice', group: '演出现场', adminOnly: true },
+    { key: 'ticket', icon: 'ticket', title: '抢票练习', desc: '抢票时钟 · 练手速 · 模拟练习', aliases: '抢票练习 抢票时钟 练手速 校时倒计时 卡点反应 秒表 抢票模拟练习 大麦 猫眼 携程 坤音商城 选票档 观演人 提交支付 计时打分 抢票 模拟 练习 ticket clock practice', group: '演出现场', adminOnly: true },
     { key: 'aa', icon: 'aa', title: '多人 AA 结算器', desc: 'AA 分账 · 一键算转账', aliases: 'AA 分账 结算 转账 账本 聚餐 均摊 分摊', group: '实用效率' },
     { key: 'fx', icon: 'fx', title: '实时汇率换算', desc: '常用币种 · 输入即换算', aliases: '汇率 换算 货币 外币 换汇 日元 美元 港币 fx', group: '实用效率' },
     { key: 'qr', icon: 'qr', title: '二维码工具', desc: '生成美化 · 图片识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
@@ -60,7 +59,7 @@
     { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简 · 字数 · 用词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' },
     { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '集合节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true }
   ];
-  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'practice'];
+  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'ticket'];
 
   let modal = null;
   let currentModalKey = '';
@@ -122,17 +121,30 @@
     return modal;
   }
 
-  function openModal(key) {
-    if ((ZERO_COMMENT_ADMIN_ONLY && ADMIN_ONLY_TOOL_KEYS.includes(key)) && !zeroCommentAdminAllowed()) return;
+  function resolveToolRequest(key) {
+    const raw = String(key || 'ticket');
+    if (raw === 'clock') return { key: 'ticket', tab: 'clock' };
+    if (raw === 'reaction') return { key: 'ticket', tab: 'reaction' };
+    if (raw === 'practice') return { key: 'ticket', tab: 'practice' };
+    return { key: raw, tab: '' };
+  }
+
+  function openModal(key, tab) {
+    const req = resolveToolRequest(key === 'ticket' ? 'ticket' : key);
+    const toolKey = req.key;
+    if ((ZERO_COMMENT_ADMIN_ONLY && ADMIN_ONLY_TOOL_KEYS.includes(toolKey)) && !zeroCommentAdminAllowed()) return;
+    const conf = TOOLS.find(x => x.key === toolKey);
+    if (!conf) return;
     stopClockLoop();
     resetModalListeners();
     modalListenerAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const conf = TOOLS.find(x => x.key === key) || TOOLS[0];
     const box = ensureModal();
     currentModalKey = conf.key;
     $('#pt-title', box).innerHTML = `${iconSvg(conf.key)}<span>${esc(conf.title)}</span>`;
     const body = $('#pt-body', box);
-    body.innerHTML = renderTool(conf.key);
+    const initialTab = tab === 'practice' || req.tab === 'practice' ? 'practice'
+      : tab === 'reaction' || req.tab === 'reaction' ? 'reaction' : 'clock';
+    body.innerHTML = renderTool(conf.key, initialTab);
     box.classList.remove('hidden');
     lockPageScroll();
     bindTool(conf.key, body);
@@ -464,8 +476,9 @@
   }
 
   // ---------- 工具渲染 ----------
-  function renderTool(key) {
-    const renderers = { light: renderLight, clock: renderClock, practice: renderPractice, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad };
+  function renderTool(key, tab) {
+    if (key === 'ticket') return renderTicketPractice(tab);
+    const renderers = { light: renderLight, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad };
     return (renderers[key] || renderCopy)();
   }
 
@@ -488,29 +501,20 @@
       <button type="button" class="pt-primary" id="pt-light-open">🚀 打开全屏补光</button>`;
   }
 
-  function renderClock() {
+  function renderClockPanel() {
     const chips = localSaleRows();
     return `
-      <div class="pt-tabs" id="pt-clock-tabs">
-        <button type="button" class="pt-tab is-on" data-tab="countdown">校时倒计时</button>
-        <button type="button" class="pt-tab" data-tab="reaction">练手速</button>
-        <button type="button" class="pt-tab" data-tab="stopwatch">毫秒秒表</button>
-      </div>
-      <section data-clock="countdown">
+      <div class="pt-ticket-block">
+        <div class="pt-ticket-block-title">校时倒计时</div>
         <div class="pt-chip-row">
           ${chips.map(c => `<button type="button" class="pt-chip" data-time="${esc(c.time)}">${esc(c.title)}</button>`).join('') || '<span class="pt-muted">本机暂无待开票场次，可手动选时间</span>'}
         </div>
         <div class="pt-row"><span class="pt-label">开票时间</span><input type="datetime-local" id="pt-clock-date" step="1" /></div>
         <div class="pt-countdown-big" id="pt-clock-big">--</div>
         <div class="pt-muted" id="pt-clock-offset">本机时间为准</div>
-      </section>
-      <section data-clock="reaction" class="hidden">
-        <div class="pt-row"><span class="pt-label">倒计时秒数</span><input type="number" id="pt-reaction-seconds" min="1" max="30" value="3" /></div>
-        <div class="pt-reaction-stage" id="pt-reaction-stage">点击开始，归零瞬间点「立即购票」</div>
-        <div class="pt-row"><button type="button" class="pt-primary" id="pt-reaction-start">开始卡点</button><button type="button" class="pt-secondary" id="pt-reaction-buy" disabled>立即购票</button></div>
-        <div class="pt-muted" id="pt-reaction-result">最佳成绩：${readLS(LS.reaction, null) == null ? '暂无' : `${readLS(LS.reaction)} ms`}</div>
-      </section>
-      <section data-clock="stopwatch" class="hidden">
+      </div>
+      <div class="pt-ticket-block">
+        <div class="pt-ticket-block-title">毫秒秒表</div>
         <div class="pt-countdown-big" id="pt-stopwatch-time">0.000s</div>
         <div class="pt-btn-row">
           <button type="button" class="pt-primary" id="pt-stop-start">开始 / 暂停</button>
@@ -518,7 +522,19 @@
           <button type="button" class="pt-secondary" id="pt-stop-reset">归零</button>
         </div>
         <ol id="pt-stop-laps" class="pt-laps"></ol>
-      </section>`;
+      </div>`;
+  }
+
+  function renderReactionPanel() {
+    const best = readLS(LS.reaction, null);
+    return `
+      <div class="pt-ticket-block">
+        <div class="pt-ticket-block-title">练手速 · 卡点反应</div>
+        <div class="pt-row"><span class="pt-label">倒计时秒数</span><input type="number" id="pt-reaction-seconds" min="1" max="30" value="3" /></div>
+        <div class="pt-reaction-stage" id="pt-reaction-stage">点击开始，归零瞬间点「立即购票」</div>
+        <div class="pt-row"><button type="button" class="pt-primary" id="pt-reaction-start">开始卡点</button><button type="button" class="pt-secondary" id="pt-reaction-buy" disabled>立即购票</button></div>
+        <div class="pt-muted" id="pt-reaction-result">最佳成绩：${best == null ? '暂无' : `${best} ms`}</div>
+      </div>`;
   }
 
   const PRACTICE_PLATFORMS = {
@@ -588,6 +604,17 @@
       </div>
       <div class="pt-muted">只练流程和手速，不涉及真实账号、支付或下单。</div>`;
   }
+  function renderTicketPractice(tab) {
+    const active = tab === 'reaction' ? 'reaction' : tab === 'practice' ? 'practice' : 'clock';
+    const tabs = [['clock', '抢票时钟', '抢票时钟'], ['reaction', '练手速', '练手速'], ['practice', '模拟练习', '模拟练习（四平台）']];
+    const panel = active === 'clock' ? renderClockPanel() : active === 'reaction' ? renderReactionPanel() : renderPractice();
+    return `
+      <div class="pt-tabs pt-ticket-tabs" id="pt-ticket-tabs" role="tablist" aria-label="抢票练习">
+        ${tabs.map(([key, label, aria]) => `<button type="button" class="pt-tab${active === key ? ' is-on' : ''}" role="tab" aria-selected="${active === key}" aria-label="${aria}" data-ticket-tab="${key}">${label}</button>`).join('')}
+      </div>
+      <div class="pt-ticket-panel" data-ticket-panel="${active}">${panel}</div>`;
+  }
+
   function bindPractice(body) {
     const stage = $('#pt-practice-stage', body);
     if (!stage) return;
@@ -819,7 +846,8 @@
 
   // ---------- 绑定 ----------
   function bindTool(key, body) {
-    const bind = { light: bindLight, clock: bindClock, practice: bindPractice, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad };
+    if (key === 'ticket') { bindTicketPractice(body); return; }
+    const bind = { light: bindLight, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad };
     if (bind[key]) bind[key](body);
   }
 
@@ -880,6 +908,7 @@
     let serverOffset = 0;
     const dateInput = $('#pt-clock-date', body);
     const big = $('#pt-clock-big', body);
+    if (!dateInput || !big) return;
     // 同域静态资源 HEAD 校准本机偏移；失败静默回退本机时间
     fetch('./index.html', { method: 'HEAD', cache: 'no-store' }).then(r => {
       const d = r.headers.get('Date');
@@ -894,7 +923,7 @@
       return `${d}天 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(x).padStart(3, '0')}`;
     }
     function tick() {
-      if (currentModalKey !== 'clock' || !modal || modal.classList.contains('hidden') || !big.isConnected) {
+      if (currentModalKey !== 'ticket' || !modal || modal.classList.contains('hidden') || !big.isConnected) {
         clockTimer = 0;
         return;
       }
@@ -905,30 +934,34 @@
     cancelAnimationFrame(clockTimer);
     clockTimer = 0;
     tick();
-    $all('.pt-chip', body).forEach(btn => btn.addEventListener('click', () => { dateInput.value = btn.dataset.time.slice(0, 16); }));
-    $all('#pt-clock-tabs .pt-tab', body).forEach(tab => tab.addEventListener('click', () => {
-      $all('#pt-clock-tabs .pt-tab', body).forEach(t => t.classList.remove('is-on'));
-      tab.classList.add('is-on');
-      $all('[data-clock]', body).forEach(sec => sec.classList.toggle('hidden', sec.dataset.clock !== tab.dataset.tab));
-      if (tab.dataset.tab === 'countdown') {
-        cancelAnimationFrame(clockTimer); clockTimer = 0; tick();
-      } else {
-        cancelAnimationFrame(clockTimer); clockTimer = 0;
-      }
-      if (tab.dataset.tab !== 'reaction') {
-        if (reactionRaf) { cancelAnimationFrame(reactionRaf); reactionRaf = 0; }
-    if (practiceRaf) { cancelAnimationFrame(practiceRaf); practiceRaf = 0; }
-        reaction.active = false; reaction.started = false;
-      }
-    }));
+    $all('.pt-chip[data-time]', body).forEach(btn => btn.addEventListener('click', () => { dateInput.value = btn.dataset.time.slice(0, 16); }));
 
+    const swTime = $('#pt-stopwatch-time', body), laps = $('#pt-stop-laps', body);
+    if (!swTime || !laps) return;
+    function swRender() {
+      const now = stopwatch.running ? stopwatch.elapsed + (performance.now() - stopwatch.start) : stopwatch.elapsed;
+      swTime.textContent = `${(now / 1000).toFixed(3)}s`;
+      laps.innerHTML = stopwatch.laps.map((l, i) => `<li>#${i + 1} · ${(l / 1000).toFixed(3)}s</li>`).join('');
+    }
+    $('#pt-stop-start', body).addEventListener('click', () => {
+      if (stopwatch.running) { stopwatch.elapsed += performance.now() - stopwatch.start; stopwatch.running = false; }
+      else { stopwatch.start = performance.now(); stopwatch.running = true; }
+      swRender();
+    });
+    $('#pt-stop-lap', body).addEventListener('click', () => { if (stopwatch.running) { stopwatch.laps.unshift(stopwatch.elapsed + performance.now() - stopwatch.start); stopwatch.laps = stopwatch.laps.slice(0, 10); swRender(); } });
+    $('#pt-stop-reset', body).addEventListener('click', () => { stopwatch = { start: 0, elapsed: 0, running: false, laps: [] }; swRender(); });
+    swRender();
+  }
+
+  function bindReaction(body) {
     const secInput = $('#pt-reaction-seconds', body), stage = $('#pt-reaction-stage', body), buy = $('#pt-reaction-buy', body), result = $('#pt-reaction-result', body);
+    if (!secInput || !stage || !buy || !result) return;
     $('#pt-reaction-start', body).addEventListener('click', () => {
       reaction.active = true; reaction.started = false; reaction.target = performance.now() + Number(secInput.value || 3) * 1000;
       buy.disabled = true; stage.textContent = '等待归零…';
       if (reactionRaf) cancelAnimationFrame(reactionRaf);
       const wait = () => {
-        if (!reaction.active || currentModalKey !== 'clock' || !modal || modal.classList.contains('hidden')) { reactionRaf = 0; return; }
+        if (!reaction.active || currentModalKey !== 'ticket' || !modal || modal.classList.contains('hidden') || !stage.isConnected) { reactionRaf = 0; return; }
         if (performance.now() >= reaction.target) { reaction.started = true; buy.disabled = false; stage.textContent = '⚠️ 现在点「立即购票」'; reactionRaf = 0; return; }
         reactionRaf = requestAnimationFrame(wait);
       };
@@ -943,23 +976,23 @@
       result.textContent = `本次 ${delta >= 0 ? '+' : ''}${delta} ms；最佳 ${readLS(LS.reaction)} ms`;
       reaction.started = false; reaction.active = false; buy.disabled = true;
       if (reactionRaf) { cancelAnimationFrame(reactionRaf); reactionRaf = 0; }
-    if (practiceRaf) { cancelAnimationFrame(practiceRaf); practiceRaf = 0; }
     });
+  }
 
-    const swTime = $('#pt-stopwatch-time', body), laps = $('#pt-stop-laps', body);
-    function swRender() {
-      const now = stopwatch.running ? stopwatch.elapsed + (performance.now() - stopwatch.start) : stopwatch.elapsed;
-      swTime.textContent = `${(now / 1000).toFixed(3)}s`;
-      laps.innerHTML = stopwatch.laps.map((l, i) => `<li>#${i + 1} · ${(l / 1000).toFixed(3)}s</li>`).join('');
-    }
-    $('#pt-stop-start', body).addEventListener('click', () => {
-      if (stopwatch.running) { stopwatch.elapsed += performance.now() - stopwatch.start; stopwatch.running = false; }
-      else { stopwatch.start = performance.now(); stopwatch.running = true; }
-      swRender();
-    });
-    $('#pt-stop-lap', body).addEventListener('click', () => { if (stopwatch.running) { stopwatch.laps.unshift(stopwatch.elapsed + performance.now() - stopwatch.start); stopwatch.laps = stopwatch.laps.slice(0, 10); swRender(); } });
-    $('#pt-stop-reset', body).addEventListener('click', () => { stopwatch = { start: 0, elapsed: 0, running: false, laps: [] }; swRender(); });
-    swRender();
+  function bindTicketPractice(body) {
+    let active = 'clock';
+    const panel = $('[data-ticket-panel]', body);
+    if (panel && panel.dataset.ticketPanel) active = panel.dataset.ticketPanel;
+    $all('#pt-ticket-tabs [data-ticket-tab]', body).forEach(btn => btn.addEventListener('click', () => {
+      const next = btn.dataset.ticketTab;
+      if (!next || next === active) return;
+      stopClockLoop();
+      body.innerHTML = renderTicketPractice(next);
+      bindTicketPractice(body);
+    }));
+    if (active === 'clock') bindClock(body);
+    else if (active === 'reaction') bindReaction(body);
+    else bindPractice(body);
   }
 
   function aaState() { return Object.assign(defaultAA(), readLS(LS.aa, {})); }
@@ -1563,7 +1596,7 @@
   // ---------- 最近使用 / 常用快捷（纯本地 localStorage） ----------
   const RECENT_KEY = 'onerland_recent_tools_v1';
   const RECENT_MAX = 6;
-  const RECENT_DEFAULT_TITLES = ['补光灯', '抢票时钟 / 练手速', '多人 AA 结算器', '竖屏拼图 / 台词'];
+  const RECENT_DEFAULT_TITLES = ['补光灯', '抢票练习', '多人 AA 结算器', '竖屏拼图 / 台词'];
   const recentRegistry = new Map();
 
   function buildRecentRegistry() {
@@ -1649,6 +1682,15 @@
     return $all('.pt-card', grid).find(card => (card.dataset.toolId || card.dataset.tool || ($('.pt-card-title', card) || {}).textContent || '').trim() === id) || null;
   }
 
+  function syncToolGroupLayout() {
+    const grid = document.getElementById('pt-wave1-grid');
+    if (!grid) return;
+    $all('.pt-group', grid).forEach(group => {
+      const visible = $all('.pt-card:not(.pt-card--wide):not(.hidden)', group).filter(el => el.style.display !== 'none').length;
+      group.classList.toggle('pt-group--single-primary', visible === 1);
+    });
+  }
+
   function bindToolbox() {
     const grid = document.getElementById('pt-wave1-grid');
     if (!grid) return;
@@ -1696,6 +1738,7 @@
         card.classList.toggle('hidden', !hit);
         if (hit) total++;
       });
+      syncToolGroupLayout();
       $all('.pt-group', grid).forEach(group => {
         const visible = $all('.pt-card:not(.hidden)', group).length;
         group.classList.toggle('hidden', visible === 0);
@@ -1721,6 +1764,7 @@
       if (led) led.classList.add('pt-card--wide');
     }
     if (!allowed && currentModalKey && ADMIN_ONLY_TOOL_KEYS.includes(currentModalKey)) closeModal();
+    syncToolGroupLayout();
     buildRecentRegistry();
     renderRecentTools();
     if (searchFilterFn) searchFilterFn();

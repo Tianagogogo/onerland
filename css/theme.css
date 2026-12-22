@@ -23160,6 +23160,12 @@ body.tool-mode #top-tab-tools { display: inline-flex !important; }
 #tool-mode-home .pt-grid { margin-top: 10px; }
 .pt-card { text-decoration: none; color: inherit; }
 .pt-card--wide { grid-column: 1 / -1; }
+.pt-group--single-primary .pt-card:not(.pt-card--wide):not(.hidden) { grid-column: 1 / -1; }
+.pt-ticket-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pt-ticket-tabs .pt-tab { padding: 7px 6px; white-space: nowrap; text-align: center; }
+.pt-ticket-panel { display: grid; gap: 12px; }
+.pt-ticket-block { display: grid; gap: 10px; padding: 12px; border: 1px solid rgba(148,163,184,.28); border-radius: 14px; background: rgba(255,255,255,.55); }
+.pt-ticket-block-title { font-size: 12px; font-weight: 800; color: var(--c-slate-700, #334155); }
 @media (max-width: 640px) {
   .pt-card--wide { min-height: 72px !important; }
 }
