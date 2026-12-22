@@ -58,10 +58,9 @@
     { key: 'qr', icon: 'qr', title: '二维码工具', desc: '生成美化 · 图片识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
     { key: 'chain', icon: 'chain', title: '接龙清理 & 抽人', desc: '去重 · 提取信息 · 抽人', aliases: '接龙 去重 抽奖 抽人 名单 提取 清理 接龙清理', group: '实用效率' },
     { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简 · 字数 · 用词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' },
-    { key: 'linksave', icon: 'link', title: '链接存图', desc: '小红书 / 抖音 · 存原图到本机', aliases: '链接收图 存原图 小红书 抖音 图片 下载 访客 linksave', group: '实用效率', adminOnly: true },
     { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '集合节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true }
   ];
-  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'practice', 'linksave'];
+  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'practice'];
 
   let modal = null;
   let currentModalKey = '';
@@ -466,7 +465,7 @@
 
   // ---------- 工具渲染 ----------
   function renderTool(key) {
-    const renderers = { light: renderLight, clock: renderClock, practice: renderPractice, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad, linksave: renderLinksave };
+    const renderers = { light: renderLight, clock: renderClock, practice: renderPractice, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad };
     return (renderers[key] || renderCopy)();
   }
 
@@ -708,95 +707,6 @@
     bindPlatformButtons();
   }
 
-  function renderLinksave() {
-    return `
-      <div class="pt-muted">粘贴小红书或抖音的公开分享链接 / 分享文案，解析后把图片存到这台设备。只解析公开内容，不需要登录，也不会上传你的链接。</div>
-      <textarea id="pt-linksave-input" rows="4" placeholder="粘贴分享链接或整段分享文案，例如：https://www.xiaohongshu.com/explore/..."></textarea>
-      <div class="pt-btn-row">
-        <button type="button" class="pt-primary" id="pt-linksave-parse">🔎 解析图片</button>
-        <button type="button" class="pt-secondary" id="pt-linksave-clear">清空</button>
-      </div>
-      <div id="pt-linksave-status" class="pt-muted" role="status"></div>
-      <div id="pt-linksave-list" class="pt-linksave-list"></div>`;
-  }
-  function bindLinksave(body) {
-    const input = $('#pt-linksave-input', body);
-    const parseBtn = $('#pt-linksave-parse', body);
-    const clearBtn = $('#pt-linksave-clear', body);
-    const status = $('#pt-linksave-status', body);
-    const list = $('#pt-linksave-list', body);
-    if (!input || !parseBtn || !list) return;
-    let images = [];
-    function setStatus(text, isError) {
-      if (!status) return;
-      status.textContent = text || '';
-      status.classList.toggle('is-error', Boolean(isError));
-    }
-    async function downloadOne(imgUrl, idx) {
-      const res = await fetch(`/api/media-image?img=${encodeURIComponent(imgUrl)}`);
-      if (!res.ok) {
-        let msg = `HTTP ${res.status}`;
-        try { const data = await res.json(); if (data && data.error) msg = data.error; } catch (e) { /* ignore */ }
-        throw new Error(msg);
-      }
-      const blob = await res.blob();
-      const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `ONERLAND_${new Date().toISOString().slice(0, 10)}_${idx + 1}.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-    }
-    function paint() {
-      list.innerHTML = images.map((img, idx) => `<div class="pt-linksave-item">
-        <img src="/api/media-image?img=${encodeURIComponent(img)}" alt="第 ${idx + 1} 张原图" loading="lazy" />
-        <button type="button" class="pt-secondary pt-linksave-dl" data-idx="${idx}">保存第 ${idx + 1} 张</button>
-      </div>`).join('');
-      $all('.pt-linksave-dl', list).forEach(btn => btn.addEventListener('click', async () => {
-        const idx = Number(btn.dataset.idx);
-        const old = btn.textContent;
-        btn.disabled = true; btn.textContent = '保存中…';
-        try {
-          await downloadOne(images[idx], idx);
-          setStatus(`已保存第 ${idx + 1} 张原图到本机`, false);
-        } catch (e) {
-          setStatus(`保存失败：${e && e.message ? e.message : '网络错误'}`, true);
-        } finally {
-          btn.disabled = false; btn.textContent = old;
-        }
-      }));
-    }
-    if (clearBtn) clearBtn.addEventListener('click', () => {
-      input.value = ''; images = []; list.innerHTML = ''; setStatus('', false); input.focus();
-    });
-    parseBtn.addEventListener('click', async () => {
-      const raw = String(input.value || '').trim();
-      const match = raw.match(/https?:\/\/[^\s]+/);
-      const link = match ? match[0].replace(/[，。！？、）)】\]】]+$/g, '') : '';
-      if (!link) { setStatus('没有识别到链接：请粘贴以 http(s):// 开头的完整分享链接', true); return; }
-      parseBtn.disabled = true; parseBtn.textContent = '解析中…';
-      list.innerHTML = ''; images = []; setStatus('正在打开公开页解析图片…', false);
-      try {
-        const res = await fetch(`/api/media-image?url=${encodeURIComponent(link)}`);
-        let data = null;
-        try { data = await res.json(); } catch (e) { data = null; }
-        if (!res.ok || !data || !data.ok || !Array.isArray(data.images) || !data.images.length) {
-          throw new Error((data && data.error) || `解析失败（HTTP ${res.status}）`);
-        }
-        images = data.images;
-        setStatus(`解析成功：共 ${images.length} 张${data.title ? ` · ${data.title}` : ''}。逐张点保存到本机。`, false);
-        paint();
-      } catch (e) {
-        setStatus(`解析失败：${e && e.message ? e.message : '网络错误'}`, true);
-      } finally {
-        parseBtn.disabled = false; parseBtn.textContent = '🔎 解析图片';
-      }
-    });
-  }
-
   function defaultAA() {
     return { ledgers: { '某站巡演': { members: ['A', 'B', 'C'], expenses: [] } }, current: '某站巡演' };
   }
@@ -906,7 +816,7 @@
 
   // ---------- 绑定 ----------
   function bindTool(key, body) {
-    const bind = { light: bindLight, clock: bindClock, practice: bindPractice, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad, linksave: bindLinksave };
+    const bind = { light: bindLight, clock: bindClock, practice: bindPractice, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad };
     if (bind[key]) bind[key](body);
   }
 
