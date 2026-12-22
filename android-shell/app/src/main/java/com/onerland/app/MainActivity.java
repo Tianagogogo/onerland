@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 hideSplash();
                 if ("phone".equals(pendingFeature)
-                        && (url == null ? "" : url).contains("go=daily")) {
+                        && url != null && isOnerlandUrl(Uri.parse(url))) {
                     applyMiniPhoneView();
                 }
             }
