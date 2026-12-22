@@ -28,6 +28,8 @@ public class MainActivity extends Activity {
     private static final String HOME_URL = "https://onerland.com/?go=home";
     private static final String COVER_URL = "https://onerland.com/?go=daily";
     private static final String SHOWS_URL = "https://onerland.com/?go=shows";
+    private static final String CHANT_URL = "https://onerland.com/?go=chant";
+    private static final String TOOLS_URL = "https://onerland.com/?mode=tools";
     private static final String PRIMARY_HOST = "onerland.com";
 
     private WebView webView;
@@ -71,7 +73,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setUserAgentString(settings.getUserAgentString() + " ONERLANDShell/1.0.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " ONERLANDShell/1.0.3");
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -99,9 +101,13 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 hideSplash();
-                if ("phone".equals(pendingFeature)
-                        && url != null && isOnerlandUrl(Uri.parse(url))) {
-                    applyMiniPhoneView();
+                if (url != null && isOnerlandUrl(Uri.parse(url))) {
+                    String feature = pendingFeature;
+                    if (feature != null && !"home".equals(feature)) {
+                        // 只在本次快捷方式落地页执行一次，避免用户后续站内跳转被拉回
+                        pendingFeature = "home";
+                        applyFeatureLanding(feature);
+                    }
                 }
             }
 
@@ -195,7 +201,8 @@ public class MainActivity extends Activity {
         String feature = raw.trim().toLowerCase(Locale.ROOT);
         if ("cover".equals(feature) || "daily".equals(feature)) return "cover";
         if ("shows".equals(feature) || "shows-card".equals(feature)) return "shows";
-        if ("phone".equals(feature) || "mini-phone".equals(feature)) return "phone";
+        if ("chant".equals(feature) || "chant-book".equals(feature)) return "chant";
+        if ("tools".equals(feature) || "tool".equals(feature) || "toolbox".equals(feature)) return "tools";
         if ("home".equals(feature)) return "home";
         return null;
     }
@@ -249,22 +256,80 @@ public class MainActivity extends Activity {
         String feature = resolveFeature(intent);
         if ("cover".equals(feature)) return COVER_URL;
         if ("shows".equals(feature)) return SHOWS_URL;
-        if ("phone".equals(feature)) return COVER_URL;
+        if ("chant".equals(feature)) return CHANT_URL;
+        if ("tools".equals(feature)) return TOOLS_URL;
         return HOME_URL;
     }
 
-    private void applyMiniPhoneView() {
-        String js = "(function(){"
-                + "if(window.__onerPhoneTimer){clearTimeout(window.__onerPhoneTimer);window.__onerPhoneTimer=null;}"
-                + "var n=0;"
-                + "function go(){"
-                + "try{if(window.setMediaArchiveView){window.setMediaArchiveView('phone');}}catch(e){}"
-                + "if(!document.querySelector('.ma-panel.is-phone')&&n++<28){"
-                + "window.__onerPhoneTimer=setTimeout(go,250);"
-                + "}"
-                + "}"
-                + "window.__onerPhoneTimer=setTimeout(go,200);"
-                + "})();";
+    private void applyFeatureLanding(String feature) {
+        String js;
+        if ("cover".equals(feature)) {
+            // 仓库没有封面墙直达 URL；?go=daily 先切到物料页，再调用已有的子页切换函数
+            js = "(function(){"
+                    + "if(window.__onerShortcutTimer){clearTimeout(window.__onerShortcutTimer);window.__onerShortcutTimer=null;}"
+                    + "var n=0,gridDone=false;"
+                    + "function go(){"
+                    + "var sec=document.getElementById('view-daily-page');"
+                    + "try{"
+                    + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('daily');}"
+                    + "var tab=document.querySelector('#daily-subtabs [data-daily-subtab=\"archive\"]');"
+                    + "if(window.setDailySubTab&&(!tab||!tab.classList.contains('is-active'))){window.setDailySubTab('archive');}"
+                    + "if(!gridDone&&window.setMediaArchiveView){window.setMediaArchiveView('grid');gridDone=true;}"
+                    + "}catch(e){}"
+                    + "var sec2=document.getElementById('view-daily-page');"
+                    + "var tab2=document.querySelector('#daily-subtabs [data-daily-subtab=\"archive\"]');"
+                    + "var ok=sec2&&!sec2.classList.contains('hidden')&&tab2&&tab2.classList.contains('is-active')&&gridDone;"
+                    + "if(!ok&&n++<28){window.__onerShortcutTimer=setTimeout(go,250);}"
+                    + "}"
+                    + "window.__onerShortcutTimer=setTimeout(go,200);"
+                    + "})();";
+        } else if ("tools".equals(feature)) {
+            // 仓库没有 ?go=tools；?mode=tools 只打开纯工具模式，再调用已有的 switchMainTab('tools')
+            js = "(function(){"
+                    + "if(window.__onerShortcutTimer){clearTimeout(window.__onerShortcutTimer);window.__onerShortcutTimer=null;}"
+                    + "var n=0;"
+                    + "function go(){"
+                    + "try{"
+                    + "var sec=document.getElementById('view-tools-page');"
+                    + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('tools');}"
+                    + "}catch(e){}"
+                    + "var sec2=document.getElementById('view-tools-page');"
+                    + "var ok=sec2&&!sec2.classList.contains('hidden')&&document.body.classList.contains('tool-mode');"
+                    + "if(!ok&&n++<40){window.__onerShortcutTimer=setTimeout(go,250);}"
+                    + "}"
+                    + "window.__onerShortcutTimer=setTimeout(go,200);"
+                    + "})();";
+        } else if ("chant".equals(feature)) {
+            js = "(function(){"
+                    + "if(window.__onerShortcutTimer){clearTimeout(window.__onerShortcutTimer);window.__onerShortcutTimer=null;}"
+                    + "var n=0;"
+                    + "function go(){"
+                    + "try{"
+                    + "var sec=document.getElementById('view-chant-page');"
+                    + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('chant');}"
+                    + "}catch(e){}"
+                    + "var sec2=document.getElementById('view-chant-page');"
+                    + "if((!sec2||sec2.classList.contains('hidden'))&&n++<24){window.__onerShortcutTimer=setTimeout(go,250);}"
+                    + "}"
+                    + "window.__onerShortcutTimer=setTimeout(go,200);"
+                    + "})();";
+        } else if ("shows".equals(feature)) {
+            js = "(function(){"
+                    + "if(window.__onerShortcutTimer){clearTimeout(window.__onerShortcutTimer);window.__onerShortcutTimer=null;}"
+                    + "var n=0;"
+                    + "function go(){"
+                    + "try{"
+                    + "var sec=document.getElementById('view-shows-page');"
+                    + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('shows');}"
+                    + "}catch(e){}"
+                    + "var sec2=document.getElementById('view-shows-page');"
+                    + "if((!sec2||sec2.classList.contains('hidden'))&&n++<24){window.__onerShortcutTimer=setTimeout(go,250);}"
+                    + "}"
+                    + "window.__onerShortcutTimer=setTimeout(go,200);"
+                    + "})();";
+        } else {
+            return;
+        }
         webView.evaluateJavascript(js, null);
     }
 

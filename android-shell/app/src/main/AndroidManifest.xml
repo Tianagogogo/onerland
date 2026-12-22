@@ -27,13 +27,13 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
-            android:name=".PhoneShortcutActivity"
+            android:name=".ChantShortcutActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
-            android:name=".HomeShortcutActivity"
+            android:name=".ToolsShortcutActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"
@@ -51,8 +51,8 @@
             <intent-filter>
                 <action android:name="com.onerland.app.action.COVER" />
                 <action android:name="com.onerland.app.action.SHOWS" />
-                <action android:name="com.onerland.app.action.PHONE" />
-                <action android:name="com.onerland.app.action.HOME" />
+                <action android:name="com.onerland.app.action.CHANT" />
+                <action android:name="com.onerland.app.action.TOOLS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>

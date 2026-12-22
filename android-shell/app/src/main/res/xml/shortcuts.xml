@@ -32,31 +32,31 @@
     </shortcut>
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_shortcut_phone"
-        android:shortcutId="phone"
-        android:shortcutLongLabel="@string/shortcut_phone_long"
-        android:shortcutShortLabel="@string/shortcut_phone_short">
+        android:icon="@drawable/ic_shortcut_chant"
+        android:shortcutId="chant"
+        android:shortcutLongLabel="@string/shortcut_chant_long"
+        android:shortcutShortLabel="@string/shortcut_chant_short">
         <intent
-            android:action="com.onerland.app.action.PHONE"
-            android:targetClass="com.onerland.app.PhoneShortcutActivity"
+            android:action="com.onerland.app.action.CHANT"
+            android:targetClass="com.onerland.app.ChantShortcutActivity"
             android:targetPackage="com.onerland.app">
             <data
-                android:host="phone"
+                android:host="chant"
                 android:scheme="onerland" />
         </intent>
     </shortcut>
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_shortcut_home"
-        android:shortcutId="home"
-        android:shortcutLongLabel="@string/shortcut_home_long"
-        android:shortcutShortLabel="@string/shortcut_home_short">
+        android:icon="@drawable/ic_shortcut_tools"
+        android:shortcutId="tools"
+        android:shortcutLongLabel="@string/shortcut_tools_long"
+        android:shortcutShortLabel="@string/shortcut_tools_short">
         <intent
-            android:action="com.onerland.app.action.HOME"
-            android:targetClass="com.onerland.app.HomeShortcutActivity"
+            android:action="com.onerland.app.action.TOOLS"
+            android:targetClass="com.onerland.app.ToolsShortcutActivity"
             android:targetPackage="com.onerland.app">
             <data
-                android:host="home"
+                android:host="tools"
                 android:scheme="onerland" />
         </intent>
     </shortcut>

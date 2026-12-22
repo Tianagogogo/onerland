@@ -5,8 +5,8 @@
     <string name="shortcut_cover_long">ONERLAND 物料封面墙</string>
     <string name="shortcut_shows_short">演出卡</string>
     <string name="shortcut_shows_long">ONERLAND 演出与演出卡</string>
-    <string name="shortcut_phone_short">小手机</string>
-    <string name="shortcut_phone_long">ONERLAND 小手机视图</string>
-    <string name="shortcut_home_short">首页</string>
-    <string name="shortcut_home_long">ONERLAND 首页</string>
+    <string name="shortcut_chant_short">应援宝典</string>
+    <string name="shortcut_chant_long">ONERLAND 应援宝典</string>
+    <string name="shortcut_tools_short">工具版</string>
+    <string name="shortcut_tools_long">ONERLAND 观演工具版</string>
 </resources>
