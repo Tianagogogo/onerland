@@ -26,9 +26,9 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String HOME_URL = "https://onerland.com/?go=home";
-    private static final String COVER_URL = "https://onerland.com/?go=daily";
-    private static final String SHOWS_URL = "https://onerland.com/?go=shows";
-    private static final String CHANT_URL = "https://onerland.com/?go=chant";
+    private static final String COVER_URL = "https://onerland.com/?mode=full&go=daily";
+    private static final String SHOWS_URL = "https://onerland.com/?mode=full&go=shows";
+    private static final String CHANT_URL = "https://onerland.com/?mode=full&go=chant";
     private static final String TOOLS_URL = "https://onerland.com/?mode=tools";
     private static final String PRIMARY_HOST = "onerland.com";
 
@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setUserAgentString(settings.getUserAgentString() + " ONERLANDShell/1.0.3");
+        settings.setUserAgentString(settings.getUserAgentString() + " ONERLANDShell/1.0.4");
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -271,6 +271,7 @@ public class MainActivity extends Activity {
                     + "function go(){"
                     + "var sec=document.getElementById('view-daily-page');"
                     + "try{"
+                    + "if(document.body.classList.contains('tool-mode')&&window.applyToolMode){window.applyToolMode(false,{silent:true});}"
                     + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('daily');}"
                     + "var tab=document.querySelector('#daily-subtabs [data-daily-subtab=\"archive\"]');"
                     + "if(window.setDailySubTab&&(!tab||!tab.classList.contains('is-active'))){window.setDailySubTab('archive');}"
@@ -290,6 +291,7 @@ public class MainActivity extends Activity {
                     + "var n=0;"
                     + "function go(){"
                     + "try{"
+                    + "if(!document.body.classList.contains('tool-mode')&&window.applyToolMode){window.applyToolMode(true,{silent:true});}"
                     + "var sec=document.getElementById('view-tools-page');"
                     + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('tools');}"
                     + "}catch(e){}"
@@ -305,6 +307,7 @@ public class MainActivity extends Activity {
                     + "var n=0;"
                     + "function go(){"
                     + "try{"
+                    + "if(document.body.classList.contains('tool-mode')&&window.applyToolMode){window.applyToolMode(false,{silent:true});}"
                     + "var sec=document.getElementById('view-chant-page');"
                     + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('chant');}"
                     + "}catch(e){}"
@@ -319,6 +322,7 @@ public class MainActivity extends Activity {
                     + "var n=0;"
                     + "function go(){"
                     + "try{"
+                    + "if(document.body.classList.contains('tool-mode')&&window.applyToolMode){window.applyToolMode(false,{silent:true});}"
                     + "var sec=document.getElementById('view-shows-page');"
                     + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('shows');}"
                     + "}catch(e){}"
