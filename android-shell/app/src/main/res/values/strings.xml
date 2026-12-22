@@ -9,4 +9,14 @@
     <string name="shortcut_chant_long">ONERLAND 应援宝典</string>
     <string name="shortcut_tools_short">工具箱</string>
     <string name="shortcut_tools_long">ONERLAND 观演工具箱</string>
+    <string name="widget_label">ONERLAND 下一场</string>
+    <string name="widget_description">显示下一场演出倒计时与常用入口</string>
+    <string name="widget_header">ONERLAND · 下一场</string>
+    <string name="widget_loading_title">正在读取演出信息…</string>
+    <string name="widget_loading_countdown">…</string>
+    <string name="widget_shortcut_materials">物料主界面</string>
+    <string name="widget_shortcut_shows">演出卡</string>
+    <string name="widget_shortcut_chant">应援宝典</string>
+    <string name="widget_shortcut_tools">工具箱</string>
+    <string name="widget_shortcut_phone">小手机</string>
 </resources>

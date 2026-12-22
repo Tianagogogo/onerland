@@ -42,6 +42,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        if (getIntent() != null && getIntent().getBooleanExtra("widget_refresh", false)) {
+            ShowWidgetProvider.triggerRefresh(this);
+        }
 
         webView = findViewById(R.id.webview);
         splashView = findViewById(R.id.splash);
@@ -73,7 +76,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setUserAgentString(settings.getUserAgentString() + " ONERLANDShell/1.0.6");
+        settings.setUserAgentString(settings.getUserAgentString() + " ONERLANDShell/1.1.0");
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -203,6 +206,7 @@ public class MainActivity extends Activity {
         if ("shows".equals(feature) || "shows-card".equals(feature)) return "shows";
         if ("chant".equals(feature) || "chant-book".equals(feature)) return "chant";
         if ("tools".equals(feature) || "tool".equals(feature) || "toolbox".equals(feature)) return "tools";
+        if ("phone".equals(feature) || "mini-phone".equals(feature)) return "phone";
         if ("home".equals(feature)) return "home";
         return null;
     }
@@ -258,6 +262,7 @@ public class MainActivity extends Activity {
         if ("shows".equals(feature)) return SHOWS_URL;
         if ("chant".equals(feature)) return CHANT_URL;
         if ("tools".equals(feature)) return TOOLS_URL;
+        if ("phone".equals(feature)) return MATERIALS_URL;
         return HOME_URL;
     }
 
@@ -309,6 +314,25 @@ public class MainActivity extends Activity {
                     + "}catch(e){}"
                     + "var sec2=document.getElementById('view-chant-page');"
                     + "if((!sec2||sec2.classList.contains('hidden'))&&n++<24){window.__onerShortcutTimer=setTimeout(go,250);}"
+                    + "}"
+                    + "window.__onerShortcutTimer=setTimeout(go,200);"
+                    + "})();";
+        } else if ("phone".equals(feature)) {
+            // 小手机：先切完整模式并进入物料封面墙，再切到已有的小手机视图
+            js = "(function(){"
+                    + "if(window.__onerShortcutTimer){clearTimeout(window.__onerShortcutTimer);window.__onerShortcutTimer=null;}"
+                    + "var n=0;"
+                    + "function go(){"
+                    + "var sec=document.getElementById('view-daily-page');"
+                    + "try{"
+                    + "if(document.body.classList.contains('tool-mode')&&window.applyToolMode){window.applyToolMode(false,{silent:true});}"
+                    + "if(sec&&sec.classList.contains('hidden')&&window.switchMainTab){window.switchMainTab('daily');}"
+                    + "var tab=document.querySelector('#daily-subtabs [data-daily-subtab=\"archive\"]');"
+                    + "if(window.setDailySubTab&&(!tab||!tab.classList.contains('is-active'))){window.setDailySubTab('archive');}"
+                    + "if(window.setMediaArchiveView){window.setMediaArchiveView('phone');}"
+                    + "}catch(e){}"
+                    + "var ok=document.querySelector('.ma-panel.is-phone');"
+                    + "if(!ok&&n++<36){window.__onerShortcutTimer=setTimeout(go,250);}"
                     + "}"
                     + "window.__onerShortcutTimer=setTimeout(go,200);"
                     + "})();";
@@ -378,6 +402,9 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("widget_refresh", false)) {
+            ShowWidgetProvider.triggerRefresh(this);
+        }
         pendingFeature = resolveFeature(intent);
         webView.loadUrl(resolveUrlForIntent(intent));
     }
