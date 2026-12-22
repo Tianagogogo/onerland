@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/oner_silver</item>
+        <item name="android:colorAccent">@color/oner_red</item>
+        <item name="android:statusBarColor">@color/oner_silver</item>
+        <item name="android:navigationBarColor">@color/oner_silver</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.App.Starting" parent="AppTheme">
+        <item name="android:windowBackground">@drawable/splash_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/oner_silver</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/onerland_logo</item>
+        <item name="android:postSplashScreenTheme">@style/AppTheme</item>
+    </style>
+</resources>

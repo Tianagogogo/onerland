@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_cover"
+        android:shortcutId="cover"
+        android:shortcutLongLabel="@string/shortcut_cover_long"
+        android:shortcutShortLabel="@string/shortcut_cover_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.onerland.app.MainActivity"
+            android:targetPackage="com.onerland.app">
+            <data
+                android:host="cover"
+                android:scheme="onerland" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_shows"
+        android:shortcutId="shows"
+        android:shortcutLongLabel="@string/shortcut_shows_long"
+        android:shortcutShortLabel="@string/shortcut_shows_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.onerland.app.MainActivity"
+            android:targetPackage="com.onerland.app">
+            <data
+                android:host="shows"
+                android:scheme="onerland" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_phone"
+        android:shortcutId="phone"
+        android:shortcutLongLabel="@string/shortcut_phone_long"
+        android:shortcutShortLabel="@string/shortcut_phone_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.onerland.app.MainActivity"
+            android:targetPackage="com.onerland.app">
+            <data
+                android:host="phone"
+                android:scheme="onerland" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_home"
+        android:shortcutId="home"
+        android:shortcutLongLabel="@string/shortcut_home_long"
+        android:shortcutShortLabel="@string/shortcut_home_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.onerland.app.MainActivity"
+            android:targetPackage="com.onerland.app">
+            <data
+                android:host="home"
+                android:scheme="onerland" />
+        </intent>
+    </shortcut>
+</shortcuts>

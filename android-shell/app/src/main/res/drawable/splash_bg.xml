@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/oner_silver" />
+    <item
+        android:width="112dp"
+        android:height="112dp"
+        android:gravity="center">
+        <bitmap
+            android:gravity="fill"
+            android:src="@drawable/onerland_logo" />
+    </item>
+    <item
+        android:width="28dp"
+        android:height="6dp"
+        android:gravity="center_horizontal"
+        android:top="360dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/oner_red" />
+            <corners android:radius="3dp" />
+        </shape>
+    </item>
+</layer-list>
