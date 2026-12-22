@@ -523,56 +523,55 @@
 
   const PRACTICE_PLATFORMS = {
     ctrip: {
-      id: 'ctrip', name: '携程', brand: '携程演出票',
-      event: '青岛 · 汪苏泷 2026「明日世界」', date: '10月24日（周六）', venue: '青岛市民健身中心体育场',
+      id: 'ctrip', name: '携程', brand: '携程演出票 · 模拟',
+      event: '示例艺人「晴空之下」示例演唱会 · 云城站', date: '2030年5月18日 19:30', venue: '示例市 · 晴空艺术中心 1 号厅',
       tiers: [
-        { id: 'ct380', name: '看台 380', price: 380, left: 12 },
-        { id: 'ct480', name: '看台 480', price: 480, left: 8 },
-        { id: 'ct680', name: '看台 680', price: 680, left: 5 },
-        { id: 'ct880', name: '内场 880', price: 880, left: 3 },
-        { id: 'ct1280', name: '内场 1280', price: 1280, left: 0 }
+        { id: 'ct199', name: '示例看台 199', price: 199, left: 20 },
+        { id: 'ct299', name: '示例看台 299', price: 299, left: 15 },
+        { id: 'ct399', name: '示例内场 399', price: 399, left: 10 },
+        { id: 'ct499', name: '示例内场 499', price: 499, left: 6 }
       ],
       detailHint: '选日期 → 点票档右侧「预订」', tierBtn: '预订',
-      orderTitle: '订单填写', orderBtn: '确认提交', orderExtra: '不限人群 · 数量 2 张',
-      payTitle: '携程支付', payBtn: '确认支付'
+      orderTitle: '订单填写（示例）', orderBtn: '确认提交', orderExtra: '示例订单 · 数量 2 张 · 无需选座',
+      payTitle: '携程支付（模拟）', payBtn: '确认支付'
     },
     kunyin: {
-      id: 'kunyin', name: '坤音商城', brand: '坤音商城小程序',
-      event: 'ONER「极尽声色」巡回演唱会', date: '12月05日', venue: '坤音商城 · 微信小程序',
+      id: 'kunyin', name: '坤音商城', brand: '坤音商城小程序 · 模拟',
+      event: '示例艺人「星河漫游」示例音乐会 · 海岸场', date: '2030年6月01日 19:00', venue: '示例湾 · 星河小剧场',
       tiers: [
-        { id: 'ky380', name: '看台 380', price: 380, left: 6 },
-        { id: 'ky580', name: '看台 580', price: 580, left: 4 },
-        { id: 'ky880', name: '内场 880', price: 880, left: 0 }
+        { id: 'ky188', name: '示例看台 188', price: 188, left: 18 },
+        { id: 'ky288', name: '示例看台 288', price: 288, left: 12 },
+        { id: 'ky388', name: '示例内场 388', price: 388, left: 7 }
       ],
       detailHint: '选场次 → 选票档 → 点「获取门票」', tierBtn: '获取门票',
-      orderTitle: '确认订单', orderBtn: '提交订单', orderExtra: '观演人已选 1 人 · 需选择收货地址',
-      payTitle: '微信支付', payBtn: '确认支付'
+      orderTitle: '确认订单（示例）', orderBtn: '提交订单', orderExtra: '示例订单 · 需选择示例收货地址',
+      payTitle: '微信支付（模拟）', payBtn: '确认支付'
     },
     damai: {
-      id: 'damai', name: '大麦', brand: '大麦',
-      event: '【南宁】Evolution×Live 雷鬼进化论演唱会', date: '12月31日（周四）', venue: '南宁国际会展中心',
+      id: 'damai', name: '大麦', brand: '大麦 · 模拟',
+      event: '示例艺人「回声计划」示例现场 · 山城站', date: '2030年7月12日 20:00', venue: '示例山城 · 回声会展厅',
       tiers: [
-        { id: 'dm380', name: '看台 380', price: 380, left: 18 },
-        { id: 'dm680', name: '看台 680', price: 680, left: 7 },
-        { id: 'dm980', name: '内场 980', price: 980, left: 2 },
-        { id: 'dm1280', name: '内场 1280', price: 1280, left: 0 }
+        { id: 'dm168', name: '示例看台 168', price: 168, left: 22 },
+        { id: 'dm268', name: '示例看台 268', price: 268, left: 14 },
+        { id: 'dm368', name: '示例内场 368', price: 368, left: 9 },
+        { id: 'dm468', name: '示例内场 468', price: 468, left: 5 }
       ],
-      detailHint: '点「立即购票」→ 选票档 → 买票人自动勾选', tierBtn: '立即购票',
-      orderTitle: '确认购票', orderBtn: '提交订单', orderExtra: '买票人已自动勾选 · 不支持选座',
-      payTitle: '支付宝付款', payBtn: '立即支付'
+      detailHint: '点「立即购票」→ 选票档 → 示例买票人自动勾选', tierBtn: '立即购票',
+      orderTitle: '确认购票（示例）', orderBtn: '提交订单', orderExtra: '示例买票人已自动勾选 · 不支持选座',
+      payTitle: '支付宝付款（模拟）', payBtn: '立即支付'
     },
     maoyan: {
-      id: 'maoyan', name: '猫眼', brand: '猫眼演出',
-      event: '汪苏泷「明日世界」世界巡回演唱会 · 深圳站', date: '12月31日 20:30', venue: '深圳大运中心体育场',
+      id: 'maoyan', name: '猫眼', brand: '猫眼演出 · 模拟',
+      event: '示例艺人「月光航线」示例巡演 · 雾都站', date: '2030年8月23日 19:30', venue: '示例雾都 · 月光体育馆',
       tiers: [
-        { id: 'my380', name: '看台 380', price: 380, left: 9 },
-        { id: 'my680', name: '看台 680', price: 680, left: 4 },
-        { id: 'my980', name: '内场 980', price: 980, left: 2 },
-        { id: 'my1680', name: '内场 1680', price: 1680, left: 0 }
+        { id: 'my218', name: '示例看台 218', price: 218, left: 16 },
+        { id: 'my318', name: '示例看台 318', price: 318, left: 11 },
+        { id: 'my418', name: '示例内场 418', price: 418, left: 8 },
+        { id: 'my518', name: '示例内场 518', price: 518, left: 4 }
       ],
-      detailHint: '选场次 → 选票档 → 实名观演人自动勾选', tierBtn: '立即预订',
-      orderTitle: '确认购票', orderBtn: '立即支付', orderExtra: '实名观演人已勾选 · 不支持选座 · 实名购票观演',
-      payTitle: '微信支付', payBtn: '确认支付'
+      detailHint: '选场次 → 选票档 → 示例实名观演人自动勾选', tierBtn: '立即预订',
+      orderTitle: '确认购票（示例）', orderBtn: '立即支付', orderExtra: '示例实名观演人已勾选 · 不支持选座',
+      payTitle: '微信支付（模拟）', payBtn: '确认支付'
     }
   };
   function renderPractice() {
@@ -580,7 +579,7 @@
     return `
       <div class="pt-practice-stage" id="pt-practice-stage">
         <div class="pt-practice-intro" id="pt-practice-intro">
-          <div class="pt-muted">按大麦、猫眼、携程、坤音商城真实购票顺序练习：倒计时 → 选票档 → 自动勾选观演人 → 提交支付。全程无选座，纯前端假数据，不连接任何真实平台。</div>
+          <div class="pt-muted">按大麦、猫眼、携程、坤音商城的购票顺序练习：倒计时 → 选票档 → 自动勾选观演人 → 提交支付。全程无选座，所有艺人、场次、场馆、票价和观演人均为虚构示例，不连接任何真实平台。</div>
           <div class="pt-chip-row pt-practice-platforms">
             ${Object.values(PRACTICE_PLATFORMS).map(p => `<button type="button" class="pt-practice-platform" data-platform="${p.id}"><strong>${p.name}</strong><span>${p.id === 'kunyin' ? '小程序流程' : '详情 → 票档 → 支付'}</span></button>`).join('')}
           </div>
@@ -603,7 +602,10 @@
     }
     function start(platformId) {
       clearTimer();
-      state = { phase: 'countdown', platform: PRACTICE_PLATFORMS[platformId] || PRACTICE_PLATFORMS.damai, startedAt: 0, mistakes: 0, tier: null, timer: 0 };
+      const chosen = PRACTICE_PLATFORMS[platformId] || PRACTICE_PLATFORMS.damai;
+      const safeTiers = chosen.tiers.map(t => ({ ...t, left: Math.max(0, Number(t.left) || 0) }));
+      if (!safeTiers.some(t => t.left > 0)) safeTiers[0].left = 1;
+      state = { phase: 'countdown', platform: { ...chosen, tiers: safeTiers }, startedAt: 0, mistakes: 0, tier: null, timer: 0 };
       let n = 3;
       const paint = () => {
         stage.innerHTML = `<div class="pt-practice-count">${n > 0 ? n : '开抢！'}</div><div class="pt-muted">${n > 0 ? '倒计时结束进入' : ''}${esc(state.platform.brand)} 购票流程</div>`;
@@ -654,8 +656,9 @@
           <div class="pt-practice-title">${esc(p.event)}</div>
           <div class="pt-practice-summary-row"><span>票档</span><strong>${esc(state.tier ? state.tier.name : '')} · ¥${state.tier ? state.tier.price : 0}</strong></div>
           <div class="pt-practice-summary-row"><span>数量</span><strong>${p.id === 'ctrip' ? '2 张' : '1 张'}</strong></div>
-          <div class="pt-practice-summary-row"><span>观演人</span><strong>✅ 已自动勾选</strong></div>
-          ${p.id === 'kunyin' ? '<div class="pt-practice-summary-row"><span>收货地址</span><strong>已选默认地址</strong></div>' : ''}
+          <div class="pt-practice-summary-row"><span>观演人</span><strong>✅ 张三（示例）</strong></div>
+          <div class="pt-practice-summary-row"><span>证件</span><strong>示例证件号（已隐藏）</strong></div>
+          ${p.id === 'kunyin' ? '<div class="pt-practice-summary-row"><span>收货地址</span><strong>示例路 1 号（示例）</strong></div>' : ''}
           <div class="pt-practice-total"><span>合计</span><strong>¥${total}</strong></div>
           <div class="pt-muted">${esc(p.orderExtra)}；没有选座环节</div>
           <button type="button" class="pt-primary" id="pt-practice-order-submit">${esc(p.orderBtn)}</button>
