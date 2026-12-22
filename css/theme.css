@@ -23742,3 +23742,38 @@ body.pt-modal-open .woodfish-restore, body.it-modal-open .woodfish-restore { opa
 .pt-practice-total strong { font-size: 22px; color: var(--c-brand); }
 .pt-practice-pay-row { display: flex; justify-content: space-between; align-items: center; border: 1px solid rgba(220,5,20,.18); background: rgba(220,5,20,.04); border-radius: 12px; padding: 10px 12px; font-size: 12px; }
 .pt-practice-pay-row strong { color: var(--c-brand); }
+
+/* 抢票模拟：难度、排队、回流、成绩拆解 */
+.pt-practice-difficulty { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pt-practice-diff { border: 1px solid rgba(148,163,184,.35); border-radius: 12px; padding: 8px 6px; background: rgba(255,255,255,.85); color: var(--c-slate-600); cursor: pointer; display: flex; flex-direction: column; gap: 2px; text-align: center; }
+.pt-practice-diff strong { font-size: 13px; }
+.pt-practice-diff span { font-size: 10px; opacity: .75; }
+.pt-practice-diff.is-on { border-color: var(--c-brand); background: rgba(220,5,20,.07); color: var(--c-brand); box-shadow: 0 0 0 1px rgba(220,5,20,.12) inset; }
+.pt-practice-notice { font-size: 11px; color: #92400e; background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.28); border-radius: 10px; padding: 7px 9px; }
+.pt-practice-error { font-size: 11px; color: #b91c1c; background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.28); border-radius: 10px; padding: 7px 9px; }
+.pt-practice-busyline { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: #92400e; background: rgba(245,158,11,.10); border-radius: 10px; padding: 8px; }
+.pt-practice-busy { align-items: center; text-align: center; min-height: 150px; justify-content: center; }
+.pt-practice-spinner { width: 18px; height: 18px; border: 2px solid rgba(220,5,20,.25); border-top-color: var(--c-brand); border-radius: 50%; display: inline-block; animation: pt-spin .8s linear infinite; flex: 0 0 auto; }
+@keyframes pt-spin { to { transform: rotate(360deg); } }
+.pt-practice-progress { height: 8px; border-radius: 999px; background: rgba(148,163,184,.22); overflow: hidden; }
+.pt-practice-progress i { display: block; height: 100%; border-radius: inherit; background: var(--c-brand); transition: width .1s linear; }
+.pt-practice-queue-count { font-size: 14px; color: var(--c-slate-600); padding: 8px 0 2px; }
+.pt-practice-queue-count strong { color: var(--c-brand); font-size: 28px; }
+.pt-practice-qty { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.pt-practice-qty button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(148,163,184,.35); background: rgba(255,255,255,.9); color: var(--c-slate-700); cursor: pointer; font-size: 16px; line-height: 1; }
+.pt-practice-qty strong { min-width: 20px; text-align: center; font-size: 15px; color: var(--c-slate-700); }
+.pt-practice-reflow-box { border: 1px dashed rgba(220,5,20,.35); border-radius: 12px; padding: 10px; background: rgba(220,5,20,.035); display: grid; gap: 8px; }
+.pt-practice-reflow-box > div { font-size: 12px; color: var(--c-slate-600); text-align: center; }
+.pt-practice-reflow-box .pt-primary.is-live { box-shadow: 0 0 0 3px rgba(220,5,20,.14); }
+.pt-practice-paycount { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--c-slate-600); padding-top: 4px; }
+.pt-practice-paycount strong { font-size: 20px; color: var(--c-brand); }
+.pt-practice-attendee-check { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--c-slate-700); background: rgba(255,255,255,.75); border: 1px solid rgba(148,163,184,.28); border-radius: 10px; padding: 9px 10px; cursor: pointer; }
+.pt-practice-attendee-check input { accent-color: var(--c-brand); width: 16px; height: 16px; }
+.pt-practice-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 12px 0 10px; }
+.pt-practice-breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; background: rgba(241,245,249,.9); border-radius: 10px; padding: 8px 10px; font-size: 11px; color: var(--c-slate-500); }
+.pt-practice-breakdown strong { font-size: 12px; color: var(--c-slate-700); }
+.pt-practice-fail-badge { display: inline-block; font-size: 12px; font-weight: 800; color: #b91c1c; background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.25); border-radius: 999px; padding: 4px 10px; }
+.pt-practice-fail-reason { font-size: 22px; font-weight: 800; color: #b91c1c; margin: 8px 0 4px; }
+.pt-practice-fail-meta { font-size: 12px; color: var(--c-slate-600); margin-top: 8px; }
+.pt-practice-result .pt-btn-row { justify-content: center; flex-wrap: wrap; }
+#pt-practice-enter { width: 100%; }

@@ -537,205 +537,581 @@
       </div>`;
   }
 
-  const PRACTICE_PLATFORMS = {
-    ctrip: {
-      id: 'ctrip', name: '携程', brand: '携程演出票 · 模拟',
-      event: '示例艺人「晴空之下」示例演唱会 · 云城站', date: '2030年5月18日 19:30', venue: '示例市 · 晴空艺术中心 1 号厅',
-      tiers: [
-        { id: 'ct199', name: '示例看台 199', price: 199, left: 20 },
-        { id: 'ct299', name: '示例看台 299', price: 299, left: 15 },
-        { id: 'ct399', name: '示例内场 399', price: 399, left: 10 },
-        { id: 'ct499', name: '示例内场 499', price: 499, left: 6 }
-      ],
-      detailHint: '选日期 → 点票档右侧「预订」', tierBtn: '预订',
-      orderTitle: '订单填写（示例）', orderBtn: '确认提交', orderExtra: '示例订单 · 数量 2 张 · 无需选座',
-      payTitle: '携程支付（模拟）', payBtn: '确认支付'
-    },
-    kunyin: {
-      id: 'kunyin', name: '坤音商城', brand: '坤音商城小程序 · 模拟',
-      event: '示例艺人「星河漫游」示例音乐会 · 海岸场', date: '2030年6月01日 19:00', venue: '示例湾 · 星河小剧场',
-      tiers: [
-        { id: 'ky188', name: '示例看台 188', price: 188, left: 18 },
-        { id: 'ky288', name: '示例看台 288', price: 288, left: 12 },
-        { id: 'ky388', name: '示例内场 388', price: 388, left: 7 }
-      ],
-      detailHint: '选场次 → 选票档 → 点「获取门票」', tierBtn: '获取门票',
-      orderTitle: '确认订单（示例）', orderBtn: '提交订单', orderExtra: '示例订单 · 需选择示例收货地址',
-      payTitle: '微信支付（模拟）', payBtn: '确认支付'
-    },
-    damai: {
-      id: 'damai', name: '大麦', brand: '大麦 · 模拟',
-      event: '示例艺人「回声计划」示例现场 · 山城站', date: '2030年7月12日 20:00', venue: '示例山城 · 回声会展厅',
-      tiers: [
-        { id: 'dm168', name: '示例看台 168', price: 168, left: 22 },
-        { id: 'dm268', name: '示例看台 268', price: 268, left: 14 },
-        { id: 'dm368', name: '示例内场 368', price: 368, left: 9 },
-        { id: 'dm468', name: '示例内场 468', price: 468, left: 5 }
-      ],
-      detailHint: '点「立即购票」→ 选票档 → 示例买票人自动勾选', tierBtn: '立即购票',
-      orderTitle: '确认购票（示例）', orderBtn: '提交订单', orderExtra: '示例买票人已自动勾选 · 不支持选座',
-      payTitle: '支付宝付款（模拟）', payBtn: '立即支付'
-    },
-    maoyan: {
-      id: 'maoyan', name: '猫眼', brand: '猫眼演出 · 模拟',
-      event: '示例艺人「月光航线」示例巡演 · 雾都站', date: '2030年8月23日 19:30', venue: '示例雾都 · 月光体育馆',
-      tiers: [
-        { id: 'my218', name: '示例看台 218', price: 218, left: 16 },
-        { id: 'my318', name: '示例看台 318', price: 318, left: 11 },
-        { id: 'my418', name: '示例内场 418', price: 418, left: 8 },
-        { id: 'my518', name: '示例内场 518', price: 518, left: 4 }
-      ],
-      detailHint: '选场次 → 选票档 → 示例实名观演人自动勾选', tierBtn: '立即预订',
-      orderTitle: '确认购票（示例）', orderBtn: '立即支付', orderExtra: '示例实名观演人已勾选 · 不支持选座',
-      payTitle: '微信支付（模拟）', payBtn: '确认支付'
-    }
-  };
-  function renderPractice() {
-    const best = readLS(LS.practice, null);
-    return `
-      <div class="pt-practice-stage" id="pt-practice-stage">
-        <div class="pt-practice-intro" id="pt-practice-intro">
-          <div class="pt-muted">按大麦、猫眼、携程、坤音商城的购票顺序练习：倒计时 → 选票档 → 自动勾选观演人 → 提交支付。全程无选座，所有艺人、场次、场馆、票价和观演人均为虚构示例，不连接任何真实平台。</div>
-          <div class="pt-chip-row pt-practice-platforms">
-            ${Object.values(PRACTICE_PLATFORMS).map(p => `<button type="button" class="pt-practice-platform" data-platform="${p.id}"><strong>${p.name}</strong><span>${p.id === 'kunyin' ? '小程序流程' : '详情 → 票档 → 支付'}</span></button>`).join('')}
-          </div>
-          <div class="pt-practice-best">${best ? `最佳成绩：${best.score} 分 · ${best.ms} ms` : '还没有练习成绩'}</div>
-        </div>
-      </div>
-      <div class="pt-muted">只练流程和手速，不涉及真实账号、支付或下单。</div>`;
-  }
-  function renderTicketPractice(tab) {
-    const active = tab === 'reaction' ? 'reaction' : tab === 'practice' ? 'practice' : 'clock';
-    const tabs = [['clock', '抢票时钟', '抢票时钟'], ['reaction', '练手速', '练手速'], ['practice', '模拟练习', '模拟练习（四平台）']];
-    const panel = active === 'clock' ? renderClockPanel() : active === 'reaction' ? renderReactionPanel() : renderPractice();
-    return `
-      <div class="pt-tabs pt-ticket-tabs" id="pt-ticket-tabs" role="tablist" aria-label="抢票练习">
-        ${tabs.map(([key, label, aria]) => `<button type="button" class="pt-tab${active === key ? ' is-on' : ''}" role="tab" aria-selected="${active === key}" aria-label="${aria}" data-ticket-tab="${key}">${label}</button>`).join('')}
-      </div>
-      <div class="pt-ticket-panel" data-ticket-panel="${active}">${panel}</div>`;
-  }
+  const PRACTICE_DIFFICULTIES = {
+      easy: {
+        id: 'easy', name: '简单', short: '熟悉流程',
+        desc: '熟悉流程：不限时、不设售罄和拥挤，提交后直接付款。',
+        countdownTicks: 0, hotCount: 0, sellOutAfterMs: 0, queue: false, queueMs: 0,
+        reflow: false, reflowRounds: 0, reflowWaitMin: 0, reflowWaitMax: 0, reflowWindowMs: 0,
+        paymentSec: 0, networkProb: 0, congestionProb: 0, shuffleTiers: false, manualAttendee: false
+      },
+      normal: {
+        id: 'normal', name: '普通', short: '完整机制',
+        desc: '倒计时归零才可点；热门档数秒内售罄需换档；提交随机拥挤重试；有排队和回流捡漏；付款 10 秒倒计时。',
+        countdownTicks: 3, hotCount: 1, sellOutAfterMs: 4200, queue: true, queueMs: 2600,
+        reflow: true, reflowRounds: 3, reflowWaitMin: 2200, reflowWaitMax: 3000, reflowWindowMs: 2000,
+        paymentSec: 10, networkProb: 0.28, congestionProb: 0.35, shuffleTiers: false, manualAttendee: false
+      },
+      hard: {
+        id: 'hard', name: '困难', short: '极限挑战',
+        desc: '票档位置随机；倒计时归零才可点；热门档更快售罄；观演人需手动勾选；提交更易拥挤；排队更长；付款 8 秒倒计时。',
+        countdownTicks: 2, hotCount: 2, sellOutAfterMs: 2300, queue: true, queueMs: 3200,
+        reflow: true, reflowRounds: 4, reflowWaitMin: 2000, reflowWaitMax: 2700, reflowWindowMs: 1500,
+        paymentSec: 8, networkProb: 0.42, congestionProb: 0.5, shuffleTiers: true, manualAttendee: true
+      }
+    };
+    const PRACTICE_FAIL_TEXT = { sold_out: '售罄未捡到', queue_drop: '排队刷新掉队', pay_timeout: '付款超时' };
 
-  function bindPractice(body) {
-    const stage = $('#pt-practice-stage', body);
-    if (!stage) return;
-    let state = { phase: 'intro', platform: null, startedAt: 0, mistakes: 0, tier: null, timer: 0 };
-    function elapsed() { return state.startedAt ? Math.max(0, Date.now() - state.startedAt) : 0; }
-    function clearTimer() { if (state.timer) { cancelAnimationFrame(state.timer); state.timer = 0; } if (practiceRaf) { cancelAnimationFrame(practiceRaf); practiceRaf = 0; } }
-    function tick() {
-      const clock = $('#pt-practice-clock', stage);
-      if (clock && state.startedAt) clock.textContent = `${(elapsed() / 1000).toFixed(1)}s`;
-      state.timer = requestAnimationFrame(tick);
-      practiceRaf = state.timer;
+    function practiceRand() {
+      if (typeof window.__practiceRand === 'function') {
+        const v = Number(window.__practiceRand());
+        if (!Number.isNaN(v)) return Math.max(0, Math.min(0.999999, v));
+      }
+      return Math.random();
     }
-    function start(platformId) {
-      clearTimer();
-      const chosen = PRACTICE_PLATFORMS[platformId] || PRACTICE_PLATFORMS.damai;
-      const safeTiers = chosen.tiers.map(t => ({ ...t, left: Math.max(0, Number(t.left) || 0) }));
-      if (!safeTiers.some(t => t.left > 0)) safeTiers[0].left = 1;
-      state = { phase: 'countdown', platform: { ...chosen, tiers: safeTiers }, startedAt: 0, mistakes: 0, tier: null, timer: 0 };
-      let n = 3;
-      const paint = () => {
-        stage.innerHTML = `<div class="pt-practice-count">${n > 0 ? n : '开抢！'}</div><div class="pt-muted">${n > 0 ? '倒计时结束进入' : ''}${esc(state.platform.brand)} 购票流程</div>`;
-      };
-      paint();
-      const iv = setInterval(() => {
-        if (!document.body.contains(stage)) { clearInterval(iv); return; }
-        n -= 1;
-        if (n >= 0) { paint(); return; }
-        clearInterval(iv);
-        state.phase = 'detail';
-        state.startedAt = Date.now();
-        paintDetail();
+    function practiceRandInt(min, max) {
+      return Math.min(max, Math.floor(min + practiceRand() * (max - min + 1)));
+    }
+    function readPracticeBest(difficulty) {
+      const saved = readLS(LS.practice, null);
+      if (!saved || !saved.byDifficulty) return null;
+      const best = saved.byDifficulty[difficulty];
+      return best && Number.isFinite(Number(best.totalMs)) ? best : null;
+    }
+    function savePracticeBest(difficulty, record) {
+      const saved = readLS(LS.practice, null);
+      const byDifficulty = saved && saved.byDifficulty ? saved.byDifficulty : {};
+      byDifficulty[difficulty] = record;
+      writeLS(LS.practice, { byDifficulty });
+    }
+    function practiceBestLines() {
+      const lines = Object.keys(PRACTICE_DIFFICULTIES).map(id => {
+        const b = readPracticeBest(id);
+        return b ? `${PRACTICE_DIFFICULTIES[id].name}档 ${b.totalMs} ms` : '';
+      }).filter(Boolean);
+      return lines.length ? `历史最佳：${lines.join(' · ')}` : '还没有练习成绩';
+    }
+
+    const PRACTICE_PLATFORMS = {
+      ctrip: {
+        id: 'ctrip', name: '携程', brand: '携程演出票 · 模拟',
+        event: '示例艺人「晴空之下」示例演唱会 · 云城站', date: '2030年5月18日 19:30', venue: '示例市 · 晴空艺术中心 1 号厅',
+        tiers: [
+          { id: 'ct199', name: '示例看台 199', price: 199, left: 20 },
+          { id: 'ct299', name: '示例看台 299', price: 299, left: 15 },
+          { id: 'ct399', name: '示例内场 399', price: 399, left: 10 },
+          { id: 'ct499', name: '示例内场 499', price: 499, left: 6 }
+        ],
+        detailHint: '选日期 → 点票档右侧「预订」→ 订单填写 → 确认提交', tierBtn: '预订',
+        flowShort: '选日期/票档 → 预订 → 订单填写',
+        stepNames: { detail: '① 选日期/票档', order: '② 订单填写', queue: '③ 确认提交 · 排队', reflow: '④ 回流捡漏', pay: '⑤ 支付' },
+        orderTitle: '订单填写（示例）', orderBtn: '确认提交', orderExtra: '示例订单 · 数量 2 张 · 无需选座', payTitle: '携程支付（模拟）', payBtn: '确认支付', payMethod: '在线支付'
+      },
+      kunyin: {
+        id: 'kunyin', name: '坤音商城', brand: '坤音商城小程序 · 模拟',
+        event: '示例艺人「星河漫游」示例音乐会 · 海岸场', date: '2030年6月01日 19:00', venue: '示例湾 · 星河小剧场',
+        tiers: [
+          { id: 'ky188', name: '示例看台 188', price: 188, left: 18 },
+          { id: 'ky288', name: '示例看台 288', price: 288, left: 12 },
+          { id: 'ky388', name: '示例内场 388', price: 388, left: 7 }
+        ],
+        detailHint: '选场次 → 选票档 → 选数量 → 点「获取门票」', tierBtn: '获取门票',
+        flowShort: '小程序详情 → 数量 → 获取门票 → 确认订单',
+        stepNames: { detail: '① 选日期/票档/数量', order: '② 确认订单', queue: '③ 获取门票 · 排队', reflow: '④ 回流捡漏', pay: '⑤ 微信支付' },
+        orderTitle: '确认订单（示例）', orderBtn: '提交订单', orderExtra: '示例订单 · 需选择示例收货地址', payTitle: '微信支付（模拟）', payBtn: '确认支付', payMethod: '微信支付'
+      },
+      damai: {
+        id: 'damai', name: '大麦', brand: '大麦 · 模拟',
+        event: '示例艺人「回声计划」示例现场 · 山城站', date: '2030年7月12日 20:00', venue: '示例山城 · 回声会展厅',
+        tiers: [
+          { id: 'dm168', name: '示例看台 168', price: 168, left: 22 },
+          { id: 'dm268', name: '示例看台 268', price: 268, left: 14 },
+          { id: 'dm368', name: '示例内场 368', price: 368, left: 9 },
+          { id: 'dm468', name: '示例内场 468', price: 468, left: 5 }
+        ],
+        detailHint: '详情点「立即购票」→ 选票档 → 确认购票（买票人自动勾选）→ 提交支付', tierBtn: '选择',
+        flowShort: '详情 → 立即购票 → 选票档 → 确认',
+        stepNames: { detail: '① 立即购票 / 选票档', order: '② 确认购票', queue: '③ 提交订单 · 排队', reflow: '④ 回流捡漏', pay: '⑤ 提交支付' },
+        orderTitle: '确认购票（示例）', orderBtn: '提交订单', orderExtra: '示例买票人已自动勾选 · 不支持选座', payTitle: '支付宝付款（模拟）', payBtn: '立即支付', payMethod: '支付宝'
+      },
+      maoyan: {
+        id: 'maoyan', name: '猫眼', brand: '猫眼演出 · 模拟',
+        event: '示例艺人「月光航线」示例巡演 · 雾都站', date: '2030年8月23日 19:30', venue: '示例雾都 · 月光体育馆',
+        tiers: [
+          { id: 'my218', name: '示例看台 218', price: 218, left: 16 },
+          { id: 'my318', name: '示例看台 318', price: 318, left: 11 },
+          { id: 'my418', name: '示例内场 418', price: 418, left: 8 },
+          { id: 'my518', name: '示例内场 518', price: 518, left: 4 }
+        ],
+        detailHint: '选场次 → 选票档 → 确认购票（实名观演人已勾选）→ 立即支付 → 微信支付', tierBtn: '立即预订',
+        flowShort: '详情 → 选场次/票档 → 确认购票 → 支付',
+        stepNames: { detail: '① 选场次/票档', order: '② 确认购票', queue: '③ 立即支付 · 排队', reflow: '④ 回流捡漏', pay: '⑤ 微信支付' },
+        orderTitle: '确认购票（示例）', orderBtn: '立即支付', orderExtra: '示例实名观演人已勾选 · 不支持选座', payTitle: '微信支付（模拟）', payBtn: '确认支付', payMethod: '微信支付'
+      }
+    };
+
+    function renderPractice() {
+      return `
+        <div class="pt-practice-stage" id="pt-practice-stage"></div>
+        <div class="pt-muted">只练流程和手速，不涉及真实账号、支付或下单。</div>`;
+    }
+    function renderTicketPractice(tab) {
+      const active = tab === 'reaction' ? 'reaction' : tab === 'practice' ? 'practice' : 'clock';
+      const tabs = [['clock', '抢票时钟', '抢票时钟'], ['reaction', '练手速', '练手速'], ['practice', '模拟练习', '模拟练习（四平台）']];
+      const panel = active === 'clock' ? renderClockPanel() : active === 'reaction' ? renderReactionPanel() : renderPractice();
+      return `
+        <div class="pt-tabs pt-ticket-tabs" id="pt-ticket-tabs" role="tablist" aria-label="抢票练习">
+          ${tabs.map(([key, label, aria]) => `<button type="button" class="pt-tab${active === key ? ' is-on' : ''}" role="tab" aria-selected="${active === key}" aria-label="${aria}" data-ticket-tab="${key}">${label}</button>`).join('')}
+        </div>
+        <div class="pt-ticket-panel" data-ticket-panel="${active}">${panel}</div>`;
+    }
+
+    function bindPractice(body) {
+      const stage = $('#pt-practice-stage', body);
+      if (!stage) return;
+      let difficulty = 'normal';
+      const savedDiff = readLS('pt_ticket_practice_diff_v1', 'normal');
+      if (PRACTICE_DIFFICULTIES[savedDiff]) difficulty = savedDiff;
+      let state = null;
+
+      function elapsed() { return state && state.startedAt ? Math.max(0, Date.now() - state.startedAt) : 0; }
+      function clearTimer() {
+        if (state && state.timer) { cancelAnimationFrame(state.timer); state.timer = 0; }
+        if (practiceRaf) { cancelAnimationFrame(practiceRaf); practiceRaf = 0; }
+      }
+      function breakdown() {
+        const now = Date.now();
+        const reactionMs = state.firstActionAt ? Math.max(0, state.firstActionAt - state.detailAt) : 0;
+        const tierMs = state.tierAt ? Math.max(0, state.tierAt - (state.firstActionAt || state.detailAt)) : 0;
+        const retryMs = state.firstSubmitAt ? Math.max(0, (state.submitAcceptedAt || now) - state.firstSubmitAt) : 0;
+        return { reactionMs, tierMs, retryMs, totalMs: elapsed() };
+      }
+      function timerBar(step) {
+        return `<div class="pt-practice-top"><span class="pt-practice-step">${esc(state.platform ? state.platform.brand : '')} · ${esc(step)}</span><strong id="pt-practice-clock">${(elapsed() / 1000).toFixed(1)}s</strong></div>`;
+      }
+      function platformButtonsHtml() {
+        return Object.values(PRACTICE_PLATFORMS).map(p => `<button type="button" class="pt-practice-platform" data-platform="${p.id}"><strong>${p.name}</strong><span>${esc(p.flowShort)}</span></button>`).join('');
+      }
+      function paintIntro() {
+        clearTimer();
+        state = { phase: 'intro', difficulty: difficulty, conf: PRACTICE_DIFFICULTIES[difficulty], startedAt: 0, mistakes: 0, tier: null, timer: 0 };
+        const conf = PRACTICE_DIFFICULTIES[difficulty];
+        stage.innerHTML = `
+          <div class="pt-practice-intro">
+            <div class="pt-practice-difficulty" role="group" aria-label="难度选择">
+              ${Object.values(PRACTICE_DIFFICULTIES).map(d => `<button type="button" class="pt-practice-diff${d.id === difficulty ? ' is-on' : ''}" data-difficulty="${d.id}"><strong>${d.name}</strong><span>${d.short}</span></button>`).join('')}
+            </div>
+            <div class="pt-muted" id="pt-practice-diff-desc">${esc(conf.desc)}</div>
+            <div class="pt-practice-best" id="pt-practice-best">${esc(practiceBestLines())}</div>
+            <div class="pt-muted">按四段录屏的购票步骤顺序练习；全程无选座。所有艺人、场次、场馆、票价和观演人均为虚构示例。</div>
+            <div class="pt-chip-row pt-practice-platforms">${platformButtonsHtml()}</div>
+            <div class="pt-muted">流程步骤：${Object.values(PRACTICE_PLATFORMS).map(p => `${p.name}：${esc(p.flowShort)}`).join('；')}。四种平台均已换成虚构示例演出。</div>
+          </div>`;
+        $all('[data-difficulty]', stage).forEach(btn => btn.addEventListener('click', () => {
+          const next = btn.dataset.difficulty;
+          if (!PRACTICE_DIFFICULTIES[next]) return;
+          difficulty = next;
+          writeLS('pt_ticket_practice_diff_v1', difficulty);
+          paintIntro();
+        }));
+        $all('[data-platform]', stage).forEach(btn => btn.addEventListener('click', () => start(btn.dataset.platform)));
+      }
+
+      function start(platformId) {
+        clearTimer();
+        const conf = PRACTICE_DIFFICULTIES[difficulty] || PRACTICE_DIFFICULTIES.normal;
+        const chosen = PRACTICE_PLATFORMS[platformId] || PRACTICE_PLATFORMS.damai;
+        let tiers = chosen.tiers.map(t => ({ ...t, left: Math.max(1, Number(t.left) || 1), hot: false, soldOut: false }));
+        if (conf.shuffleTiers) {
+          for (let i = tiers.length - 1; i > 0; i--) {
+            const j = Math.floor(practiceRand() * (i + 1));
+            [tiers[i], tiers[j]] = [tiers[j], tiers[i]];
+          }
+        }
+        const hotTotal = Math.min(conf.hotCount, Math.max(0, tiers.length - 1));
+        const pool = tiers.map((_, i) => i);
+        for (let k = 0; k < hotTotal; k++) {
+          const idx = Math.floor(practiceRand() * pool.length);
+          const picked = pool.splice(idx, 1)[0];
+          if (picked != null) tiers[picked].hot = true;
+        }
+        state = {
+          phase: 'countdown', difficulty: conf.id, conf, platform: { ...chosen, tiers },
+          tier: null, quantity: 1, startedAt: 0, detailAt: 0, detailNotice: '', entryOpened: false,
+          firstActionAt: 0, tierAt: 0, firstSubmitAt: 0, submitAcceptedAt: 0,
+          hotSoldOut: false, attendeeChecked: false, congestionCount: 0, mistakes: 0, timer: 0,
+          queueStartedAt: 0, queueTotal: 0, queueLeft: 0, queueDurationMs: 0,
+          reflowRound: 1, nextDropAt: 0, dropUntil: 0, dropQty: 0, payEndsAt: 0, failedReason: ''
+        };
+        if (conf.countdownTicks > 0) {
+          state.countdownEndsAt = Date.now() + (conf.countdownTicks + 1) * 650;
+          paintCountdown();
+        } else {
+          state.startedAt = Date.now();
+          state.detailAt = state.startedAt;
+          state.phase = 'detail';
+          paintDetail();
+        }
         tick();
-      }, 650);
-    }
-    function timerBar(step) {
-      return `<div class="pt-practice-top"><span class="pt-practice-step">${esc(state.platform ? state.platform.brand : '')} · ${step}</span><strong id="pt-practice-clock">${(elapsed() / 1000).toFixed(1)}s</strong></div>`;
-    }
-    function paintDetail() {
-      const p = state.platform;
-      const tiers = p.tiers.map(t => `<button type="button" class="pt-practice-tier${t.left <= 0 ? ' is-off' : ''}" data-tier="${t.id}" ${t.left <= 0 ? 'aria-disabled="true"' : ''}>
-        <span class="pt-practice-tier-main"><strong>${t.name}</strong><span>¥${t.price}</span></span>
-        <span class="pt-practice-tier-side">${t.left > 0 ? `${esc(p.tierBtn)}` : '缺货登记'}</span>
-      </button>`).join('');
-      stage.innerHTML = `${timerBar('① 选票档')}
-        <div class="pt-practice-paper">
-          <div class="pt-practice-paper-head"><span>${esc(p.name)}</span><em>${esc(p.date)}</em></div>
-          <div class="pt-practice-title">${esc(p.event)}</div>
-          <div class="pt-muted">${esc(p.venue)}</div>
-          <div class="pt-practice-tier-list">${tiers}</div>
-          <div class="pt-muted">${esc(p.detailHint)}；全程无选座</div>
+      }
+
+      function paintCountdown() {
+        stage.innerHTML = `<div class="pt-practice-count" id="pt-practice-count">${state.conf.countdownTicks}</div>
+          <div class="pt-muted" style="text-align:center">${state.conf.name}档 · ${state.platform.name} · 倒计时归零后才能选票档</div>`;
+      }
+
+      function paintDetail(opts) {
+        const p = state.platform;
+        if (opts && opts.notice) state.detailNotice = opts.notice;
+        const showTiers = !(p.id === 'damai' && !state.entryOpened);
+        const tiers = p.tiers.map(t => {
+          const off = t.soldOut || t.left <= 0;
+          return `<button type="button" class="pt-practice-tier${off ? ' is-off' : ''}" data-tier="${t.id}" ${off ? 'aria-disabled="true"' : ''}>
+            <span class="pt-practice-tier-main"><strong>${t.name}</strong><span>¥${t.price}</span></span>
+            <span class="pt-practice-tier-side">${off ? '已售罄 · 换档' : esc(p.tierBtn)}</span>
+          </button>`;
+        }).join('');
+        const body = showTiers
+          ? `<div class="pt-muted">${esc(difficultyText(p.detailHint))}；全程无选座</div>
+             ${p.id === 'kunyin' ? `<div class="pt-practice-qty"><span class="pt-muted">数量</span><button type="button" id="pt-practice-qty-minus" aria-label="减少数量">−</button><strong id="pt-practice-qty-val">${state.quantity}</strong><button type="button" id="pt-practice-qty-plus" aria-label="增加数量">＋</button><span class="pt-muted">张</span></div>` : ''}
+             <div class="pt-practice-tier-list">${tiers}</div>`
+          : `<div class="pt-muted">${esc(difficultyText(p.detailHint))}</div>
+             <button type="button" class="pt-primary" id="pt-practice-enter">立即购票</button>`;
+        stage.innerHTML = `${timerBar(p.stepNames.detail)}
+          <div class="pt-practice-paper">
+            <div class="pt-practice-paper-head"><span>${esc(p.name)}</span><em>${esc(p.date)}</em></div>
+            <div class="pt-practice-title">${esc(p.event)}</div>
+            <div class="pt-muted">${esc(p.venue)}</div>
+            ${state.detailNotice ? `<div class="pt-practice-notice">${esc(state.detailNotice)}</div>` : ''}
+            ${body}
+          </div>`;
+        const enter = $('#pt-practice-enter', stage);
+        if (enter) enter.addEventListener('click', () => {
+          if (!state.firstActionAt) state.firstActionAt = Date.now();
+          state.entryOpened = true;
+          state.detailNotice = '';
+          paintDetail();
+        });
+        const minus = $('#pt-practice-qty-minus', stage), plus = $('#pt-practice-qty-plus', stage), qtyVal = $('#pt-practice-qty-val', stage);
+        if (minus && plus && qtyVal) {
+          minus.addEventListener('click', () => { state.quantity = Math.max(1, state.quantity - 1); qtyVal.textContent = String(state.quantity); });
+          plus.addEventListener('click', () => { state.quantity = Math.min(4, state.quantity + 1); qtyVal.textContent = String(state.quantity); });
+        }
+        $all('[data-tier]', stage).forEach(btn => btn.addEventListener('click', () => {
+          const conf = p.tiers.find(x => x.id === btn.dataset.tier);
+          if (!conf || conf.soldOut || conf.left <= 0) { state.mistakes += 1; toast('这个票档刚售罄，换一个档位'); return; }
+          const now = Date.now();
+          if (!state.firstActionAt) state.firstActionAt = now;
+          state.tier = conf;
+          state.tierAt = now;
+          state.detailNotice = '';
+          state.phase = 'order';
+          maybeBusy(state.conf.networkProb * 0.35, '正在加载订单页', () => { if (!document.body.contains(stage)) return; state.phase = 'order'; paintOrder(); });
+        }));
+      }
+
+      function orderQty() {
+        if (state.platform.id === 'ctrip') return 2;
+        if (state.platform.id === 'kunyin') return Math.max(1, state.quantity || 1);
+        return 1;
+      }
+      function difficultyText(text) {
+        if (!state.conf.manualAttendee) return text;
+        return text.replace('已自动勾选', '需手动勾选').replace('自动勾选', '手动勾选').replace('已勾选', '需手动勾选');
+      }
+      function paintOrder() {
+        const p = state.platform;
+        const qty = orderQty();
+        const total = state.tier ? state.tier.price * qty : 0;
+        const attendee = state.conf.manualAttendee
+          ? `<label class="pt-practice-attendee-check"><input type="checkbox" id="pt-practice-attendee-check" ${state.attendeeChecked ? 'checked' : ''}/> 我已核对并手动勾选观演人：张三（示例）</label>`
+          : `<div class="pt-practice-summary-row"><span>观演人</span><strong>✅ 已自动勾选：张三（示例）</strong></div>`;
+        stage.innerHTML = `${timerBar(p.stepNames.order)}
+          <div class="pt-practice-paper">
+            <div class="pt-practice-paper-head"><span>${esc(p.orderTitle)}</span><em>${esc(p.date)}</em></div>
+            <div class="pt-practice-title">${esc(p.event)}</div>
+            <div class="pt-practice-summary-row"><span>票档</span><strong>${esc(state.tier ? state.tier.name : '')} · ¥${state.tier ? state.tier.price : 0}</strong></div>
+            <div class="pt-practice-summary-row"><span>数量</span><strong>${qty} 张</strong></div>
+            ${attendee}
+            <div class="pt-practice-summary-row"><span>证件</span><strong>示例证件号（已隐藏）</strong></div>
+            ${p.id === 'kunyin' ? '<div class="pt-practice-summary-row"><span>收货地址</span><strong>示例路 1 号（示例）</strong></div>' : ''}
+            <div class="pt-practice-total"><span>合计</span><strong>¥${total}</strong></div>
+            <div class="pt-muted">${esc(difficultyText(p.orderExtra))}；没有选座环节</div>
+            ${state.orderNotice ? `<div class="pt-practice-notice">${esc(state.orderNotice)}</div>` : ''}
+            ${state.orderError ? `<div class="pt-practice-error">${esc(state.orderError)}</div>` : ''}
+            <div class="pt-practice-busyline hidden" id="pt-practice-order-busy"><span class="pt-practice-spinner"></span> 系统繁忙，稍后再试…</div>
+            <button type="button" class="pt-primary" id="pt-practice-order-submit">${state.congestionCount ? `重新提交（第 ${state.congestionCount + 1} 次）` : esc(p.orderBtn)}</button>
+          </div>`;
+        const cb = $('#pt-practice-attendee-check', stage);
+        if (cb) cb.addEventListener('change', () => { state.attendeeChecked = cb.checked; });
+        const submit = $('#pt-practice-order-submit', stage);
+        if (submit) submit.addEventListener('click', handleOrderSubmit);
+      }
+      function handleOrderSubmit() {
+        if (state.phase !== 'order') return;
+        if (state.conf.manualAttendee && !state.attendeeChecked) {
+          state.mistakes += 1;
+          state.orderError = '请先手动勾选观演人，再提交';
+          paintOrder();
+          return;
+        }
+        if (!state.firstSubmitAt) state.firstSubmitAt = Date.now();
+        state.orderError = '';
+        state.orderNotice = '';
+        if (state.congestionCount < 2 && state.conf.congestionProb > 0 && practiceRand() < state.conf.congestionProb) {
+          state.congestionCount += 1;
+          state.mistakes += 1;
+          state.phase = 'order_busy';
+          const btn = $('#pt-practice-order-submit', stage);
+          if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+          const busy = $('#pt-practice-order-busy', stage);
+          if (busy) busy.classList.remove('hidden');
+          setTimeout(() => {
+            if (!document.body.contains(stage) || state.phase !== 'order_busy') return;
+            state.phase = 'order';
+            state.orderNotice = '系统繁忙，稍后再试，请重新提交（计时继续）';
+            paintOrder();
+          }, 800);
+          return;
+        }
+        state.phase = 'submitting';
+        const btn = $('#pt-practice-order-submit', stage);
+        if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+        const delivered = () => {
+          if (!document.body.contains(stage)) return;
+          state.submitAcceptedAt = Date.now();
+          if (state.conf.queue) startQueue();
+          else startPay();
+        };
+        maybeBusy(state.conf.networkProb * 0.25, '正在提交订单', delivered);
+      }
+
+      function maybeBusy(prob, label, next) {
+        if (prob > 0 && practiceRand() < prob) {
+          state.phase = 'busy';
+          stage.innerHTML = `${timerBar('网络繁忙')}
+            <div class="pt-practice-paper pt-practice-busy">
+              <span class="pt-practice-spinner"></span>
+              <strong>系统繁忙，稍后再试</strong>
+              <div class="pt-muted">${esc(label)} · 计时照走</div>
+            </div>`;
+          setTimeout(() => {
+            if (!document.body.contains(stage) || state.phase !== 'busy') return;
+            next();
+          }, 700 + Math.round(practiceRand() * 500));
+        } else {
+          next();
+        }
+      }
+
+      function startQueue() {
+        state.phase = 'queue';
+        state.queueStartedAt = Date.now();
+        state.queueTotal = state.conf.queueMs > 3000 ? practiceRandInt(1100, 1400) : practiceRandInt(760, 980);
+        state.queueLeft = state.queueTotal;
+        state.queueDurationMs = state.conf.queueMs;
+        paintQueue();
+      }
+      function paintQueue() {
+        stage.innerHTML = `${timerBar(state.platform.stepNames.queue)}
+          <div class="pt-practice-paper">
+            <div class="pt-practice-paper-head"><span>提交成功 · 正在排队</span><em>${esc(state.platform.name)}</em></div>
+            <div class="pt-practice-queue-count">前面还有 <strong id="pt-queue-left">${state.queueLeft}</strong> 人</div>
+            <div class="pt-practice-progress"><i id="pt-queue-bar-fill" style="width:0%"></i></div>
+            <div class="pt-muted">队伍自动推进；点「刷新排队」或「返回」会掉到队尾，本次排队作废。</div>
+            <div class="pt-btn-row">
+              <button type="button" class="pt-secondary" id="pt-queue-refresh">刷新排队</button>
+              <button type="button" class="pt-secondary" id="pt-queue-back">返回</button>
+            </div>
+          </div>`;
+        const refresh = $('#pt-queue-refresh', stage), back = $('#pt-queue-back', stage);
+        if (refresh) refresh.addEventListener('click', () => fail('queue_drop', '你在排队时点了「刷新排队」，已掉到队尾，本次排队作废。'));
+        if (back) back.addEventListener('click', () => fail('queue_drop', '你在排队时点了「返回」，已掉到队尾，本次排队作废。'));
+      }
+
+      function startReflow() {
+        state.phase = 'reflow';
+        state.reflowRound = 1;
+        state.dropUntil = 0;
+        state.dropQty = 0;
+        state.nextDropAt = Date.now() + practiceRandInt(state.conf.reflowWaitMin, state.conf.reflowWaitMax) + 1;
+        paintReflow();
+      }
+      function paintReflow() {
+        const p = state.platform;
+        const conf = state.conf;
+        stage.innerHTML = `${timerBar(p.stepNames.reflow)}
+          <div class="pt-practice-paper pt-practice-reflow">
+            <div class="pt-practice-paper-head"><span>第一轮已售罄 · 回流捡漏</span><em>${esc(p.name)}</em></div>
+            <div class="pt-practice-title">别退出，回流票会间隔数秒随机放出</div>
+            <div class="pt-practice-summary-row"><span>已选票档</span><strong>${esc(state.tier ? state.tier.name : '')} · ¥${state.tier ? state.tier.price : 0}</strong></div>
+            <div class="pt-practice-summary-row"><span>回流轮次</span><strong id="pt-reflow-round">第 ${state.reflowRound} / ${conf.reflowRounds} 轮</strong></div>
+            <div class="pt-practice-reflow-box">
+              <div id="pt-reflow-status">下一波回流票：准备中…</div>
+              <button type="button" class="pt-primary" id="pt-reflow-grab" disabled>等待放票…</button>
+            </div>
+            <div class="pt-muted">放出后按钮才可点；没点到就等下一波，全部轮次结束仍未抢到才判失败。</div>
+          </div>`;
+        const grab = $('#pt-reflow-grab', stage);
+        if (grab) grab.addEventListener('click', () => {
+          if (state.phase !== 'reflow' || !state.dropUntil || Date.now() > state.dropUntil) return;
+          state.dropUntil = 0;
+          maybeBusy(state.conf.networkProb * 0.4, '正在锁定回流票', () => { if (!document.body.contains(stage)) return; startPay(); });
+        });
+      }
+
+      function startPay() {
+        state.phase = 'pay';
+        state.payEndsAt = state.conf.paymentSec > 0 ? Date.now() + state.conf.paymentSec * 1000 : 0;
+        paintPay();
+      }
+      function paintPay() {
+        const p = state.platform;
+        const qty = orderQty();
+        const total = state.tier ? state.tier.price * qty : 0;
+        const limit = state.conf.paymentSec > 0 ? `${state.conf.paymentSec.toFixed(1)}s` : '不限时';
+        stage.innerHTML = `${timerBar(p.stepNames.pay + ' · 锁票成功')}
+          <div class="pt-practice-paper">
+            <div class="pt-practice-paper-head"><span>${esc(p.payTitle)}</span><em>¥${total}</em></div>
+            <div class="pt-practice-pay-row"><span>付款方式</span><strong>${esc(p.payMethod)}</strong></div>
+            <div class="pt-practice-summary-row"><span>订单内容</span><strong>${esc(p.event)}</strong></div>
+            <div class="pt-practice-summary-row"><span>票档</span><strong>${esc(state.tier ? state.tier.name : '')} × ${qty}</strong></div>
+            <div class="pt-practice-paycount">付款倒计时 <strong id="pt-pay-left">${limit}</strong></div>
+            <div class="pt-practice-progress"><i id="pt-pay-bar" style="width:100%"></i></div>
+            <div class="pt-muted">锁票成功，请在倒计时内完成支付；超时订单自动取消。</div>
+            <button type="button" class="pt-primary" id="pt-practice-pay-submit">${esc(p.payBtn)}</button>
+          </div>`;
+        const pay = $('#pt-practice-pay-submit', stage);
+        if (pay) pay.addEventListener('click', () => {
+          if (state.payEndsAt && Date.now() >= state.payEndsAt) { fail('pay_timeout', '付款倒计时已结束，锁票已释放，订单已取消。'); return; }
+          finishSuccess();
+        });
+      }
+
+      function finishSuccess() {
+        clearTimer();
+        state.phase = 'done';
+        const b = breakdown();
+        const prev = readPracticeBest(state.difficulty);
+        const better = !prev || b.totalMs < prev.totalMs;
+        const record = { totalMs: b.totalMs, reactionMs: b.reactionMs, tierMs: b.tierMs, retryMs: b.retryMs, platform: state.platform.name, difficulty: state.difficulty, at: Date.now() };
+        if (better) savePracticeBest(state.difficulty, record);
+        const pts = Math.max(0, 100 - Math.round(b.totalMs / 300) - state.mistakes * 6);
+        const best = readPracticeBest(state.difficulty);
+        stage.innerHTML = `<div class="pt-practice-result">
+          <div class="pt-practice-score">抢票成功</div>
+          <div class="pt-muted">${state.conf.name}档 · ${esc(state.platform.name)} · ${pts} 分${better ? ' · 新纪录！' : ''}</div>
+          <div class="pt-practice-breakdown">
+            <div><span>总耗时</span><strong>${b.totalMs} ms</strong></div>
+            <div><span>反应</span><strong>${b.reactionMs} ms</strong></div>
+            <div><span>选档</span><strong>${b.tierMs} ms</strong></div>
+            <div><span>提交重试</span><strong>${b.retryMs} ms</strong></div>
+          </div>
+          <div class="pt-practice-summary">票档：${esc(state.tier ? state.tier.name : '—')} · 已支付 ${state.conf.paymentSec > 0 ? '（倒计时内）' : ''}</div>
+          <div class="pt-practice-best">历史最佳（${state.conf.name}档）：${best ? `${best.totalMs} ms · ${esc(best.platform)}` : '—'}</div>
+          <button type="button" class="pt-primary" id="pt-practice-again">再练一次</button>
         </div>`;
-      $all('[data-tier]', stage).forEach(btn => btn.addEventListener('click', () => {
-        const conf = p.tiers.find(x => x.id === btn.dataset.tier);
-        if (!conf || conf.left <= 0) { state.mistakes += 1; toast('这个票档没票了，换一个'); return; }
-        state.tier = conf;
-        state.phase = 'order';
-        paintOrder();
-      }));
-    }
-    function paintOrder() {
-      const p = state.platform;
-      const total = state.tier ? state.tier.price * (p.id === 'ctrip' ? 2 : 1) : 0;
-      stage.innerHTML = `${timerBar('② 确认订单')}
-        <div class="pt-practice-paper">
-          <div class="pt-practice-paper-head"><span>${esc(p.orderTitle)}</span><em>${esc(p.date)}</em></div>
-          <div class="pt-practice-title">${esc(p.event)}</div>
-          <div class="pt-practice-summary-row"><span>票档</span><strong>${esc(state.tier ? state.tier.name : '')} · ¥${state.tier ? state.tier.price : 0}</strong></div>
-          <div class="pt-practice-summary-row"><span>数量</span><strong>${p.id === 'ctrip' ? '2 张' : '1 张'}</strong></div>
-          <div class="pt-practice-summary-row"><span>观演人</span><strong>✅ 张三（示例）</strong></div>
-          <div class="pt-practice-summary-row"><span>证件</span><strong>示例证件号（已隐藏）</strong></div>
-          ${p.id === 'kunyin' ? '<div class="pt-practice-summary-row"><span>收货地址</span><strong>示例路 1 号（示例）</strong></div>' : ''}
-          <div class="pt-practice-total"><span>合计</span><strong>¥${total}</strong></div>
-          <div class="pt-muted">${esc(p.orderExtra)}；没有选座环节</div>
-          <button type="button" class="pt-primary" id="pt-practice-order-submit">${esc(p.orderBtn)}</button>
+        const again = $('#pt-practice-again', stage);
+        if (again) again.addEventListener('click', paintIntro);
+      }
+
+      function fail(reason, detail) {
+        clearTimer();
+        state.phase = 'failed';
+        state.failedReason = reason;
+        const b = breakdown();
+        const canRequeue = reason === 'queue_drop' && state.conf.queue;
+        stage.innerHTML = `<div class="pt-practice-result pt-practice-fail">
+          <div class="pt-practice-fail-badge">挑战失败</div>
+          <div class="pt-practice-fail-reason">${esc(PRACTICE_FAIL_TEXT[reason] || '挑战失败')}</div>
+          <div class="pt-muted">${esc(detail)}</div>
+          <div class="pt-practice-fail-meta">${state.conf.name}档 · ${esc(state.platform.name)} · 用时 ${b.totalMs} ms</div>
+          <div class="pt-practice-breakdown">
+            <div><span>反应</span><strong>${b.reactionMs} ms</strong></div>
+            <div><span>选档</span><strong>${b.tierMs} ms</strong></div>
+            <div><span>提交重试</span><strong>${b.retryMs} ms</strong></div>
+          </div>
+          <div class="pt-btn-row">
+            <button type="button" class="pt-primary" id="pt-practice-again">${canRequeue ? '从队尾重新排队' : '再试一次'}</button>
+            <button type="button" class="pt-secondary" id="pt-practice-intro-btn">换平台 / 难度</button>
+          </div>
         </div>`;
-      const submit = $('#pt-practice-order-submit', stage);
-      if (submit) submit.addEventListener('click', () => { state.phase = 'pay'; paintPay(); });
+        const again = $('#pt-practice-again', stage), intro = $('#pt-practice-intro-btn', stage);
+        if (again) again.addEventListener('click', () => { if (canRequeue) startQueue(); else paintIntro(); });
+        if (intro) intro.addEventListener('click', paintIntro);
+      }
+
+      function tick() {
+        if (!document.body.contains(stage) || !state) { clearTimer(); return; }
+        const now = Date.now();
+        const clock = $('#pt-practice-clock', stage);
+        if (clock && state.startedAt) clock.textContent = `${(elapsed() / 1000).toFixed(1)}s`;
+        if (state.phase === 'countdown') {
+          const left = Math.max(0, Math.ceil((state.countdownEndsAt - now) / 650) - 1);
+          const el = $('#pt-practice-count', stage);
+          if (el) el.textContent = left > 0 ? String(left) : '开抢！';
+          if (now >= state.countdownEndsAt) {
+            state.startedAt = now;
+            state.detailAt = now;
+            state.phase = 'detail';
+            paintDetail();
+          }
+        } else if (state.phase === 'detail') {
+          if (state.conf.sellOutAfterMs > 0 && !state.hotSoldOut && now >= state.detailAt + state.conf.sellOutAfterMs) {
+            state.hotSoldOut = true;
+            state.platform.tiers.forEach(t => { if (t.hot) t.soldOut = true; });
+            state.detailNotice = '热门票档刚售罄，换一个档位';
+            paintDetail();
+          }
+        } else if (state.phase === 'queue') {
+          const progress = Math.min(1, Math.max(0, (now - state.queueStartedAt) / state.queueDurationMs));
+          state.queueLeft = Math.max(0, Math.round(state.queueTotal * (1 - progress)));
+          const leftEl = $('#pt-queue-left', stage), bar = $('#pt-queue-bar-fill', stage);
+          if (leftEl) leftEl.textContent = String(state.queueLeft);
+          if (bar) bar.style.width = `${Math.round(progress * 100)}%`;
+          if (progress >= 1) {
+            if (state.conf.reflow) startReflow();
+            else startPay();
+          }
+        } else if (state.phase === 'reflow') {
+          const status = $('#pt-reflow-status', stage), grab = $('#pt-reflow-grab', stage), roundEl = $('#pt-reflow-round', stage);
+          if (now < state.nextDropAt) {
+            if (status) status.textContent = `下一波回流票：${((state.nextDropAt - now) / 1000).toFixed(1)}s 后放出`;
+            if (grab) { grab.disabled = true; grab.textContent = '等待放票…'; grab.classList.remove('is-live'); }
+          } else if (!state.dropUntil) {
+            state.dropUntil = now + state.conf.reflowWindowMs;
+            state.dropQty = practiceRandInt(1, 3);
+            if (grab) { grab.disabled = false; grab.textContent = `立即捡漏（余 ${state.dropQty} 张）`; grab.classList.add('is-live'); }
+            if (status) status.textContent = `回流票已放出！余票 ${state.dropQty} 张，马上点「立即捡漏」`;
+            if (roundEl) roundEl.textContent = `第 ${state.reflowRound} / ${state.conf.reflowRounds} 轮`;
+          } else if (now > state.dropUntil) {
+            state.dropUntil = 0;
+            state.reflowRound += 1;
+            if (state.reflowRound > state.conf.reflowRounds) {
+              fail('sold_out', `回流阶段 ${state.conf.reflowRounds} 轮结束，仍然没有捡到回流票。`);
+              return;
+            }
+            state.nextDropAt = now + practiceRandInt(state.conf.reflowWaitMin, state.conf.reflowWaitMax) + 1;
+            if (grab) { grab.disabled = true; grab.textContent = '等待放票…'; grab.classList.remove('is-live'); }
+            if (status) status.textContent = `这一波没抢到，第 ${state.reflowRound} 波回流票准备中…`;
+            if (roundEl) roundEl.textContent = `第 ${state.reflowRound} / ${state.conf.reflowRounds} 轮`;
+          } else {
+            const left = Math.max(0, state.dropUntil - now);
+            if (status) status.textContent = `回流票已放出！余票 ${state.dropQty} 张 · 窗口 ${(left / 1000).toFixed(1)}s`;
+          }
+        } else if (state.phase === 'pay' && state.payEndsAt) {
+          const left = Math.max(0, state.payEndsAt - now);
+          const leftEl = $('#pt-pay-left', stage), bar = $('#pt-pay-bar', stage);
+          if (leftEl) leftEl.textContent = `${(left / 1000).toFixed(1)}s`;
+          if (bar) bar.style.width = `${Math.round(left / (state.conf.paymentSec * 1000) * 100)}%`;
+          if (left <= 0) { fail('pay_timeout', '付款倒计时结束，锁票已释放，订单已取消。'); return; }
+        }
+        state.timer = requestAnimationFrame(tick);
+        practiceRaf = state.timer;
+      }
+
+      paintIntro();
     }
-    function paintPay() {
-      const p = state.platform;
-      const total = state.tier ? state.tier.price * (p.id === 'ctrip' ? 2 : 1) : 0;
-      stage.innerHTML = `${timerBar('③ 提交支付')}
-        <div class="pt-practice-paper">
-          <div class="pt-practice-paper-head"><span>${esc(p.payTitle)}</span><em>¥${total}</em></div>
-          <div class="pt-practice-pay-row"><span>付款方式</span><strong>${p.id === 'damai' ? '支付宝' : '微信支付'}</strong></div>
-          <div class="pt-practice-summary-row"><span>订单内容</span><strong>${esc(p.event)}</strong></div>
-          <div class="pt-practice-summary-row"><span>票档</span><strong>${esc(state.tier ? state.tier.name : '')}</strong></div>
-          <button type="button" class="pt-primary" id="pt-practice-pay-submit">${esc(p.payBtn)}</button>
-          <button type="button" class="pt-secondary" id="pt-practice-pay-cancel">返回修改</button>
-        </div>`;
-      const pay = $('#pt-practice-pay-submit', stage);
-      const cancel = $('#pt-practice-pay-cancel', stage);
-      if (pay) pay.addEventListener('click', finish);
-      if (cancel) cancel.addEventListener('click', () => { state.mistakes += 1; state.phase = 'detail'; paintDetail(); });
-    }
-    function finish() {
-      clearTimer();
-      state.phase = 'done';
-      const ms = elapsed();
-      const pts = Math.max(0, 100 - Math.round(ms / 250) - state.mistakes * 8);
-      const prev = readLS(LS.practice, null);
-      const better = !prev || pts > prev.score || (pts === prev.score && ms < prev.ms);
-      if (better) writeLS(LS.practice, { score: pts, ms, at: Date.now() });
-      stage.innerHTML = `<div class="pt-practice-result">
-        <div class="pt-practice-score">${pts} 分</div>
-        <div class="pt-muted">${esc(state.platform.name)} · 用时 ${(ms / 1000).toFixed(1)} 秒 · 操作失误 ${state.mistakes} 次${better ? ' · 新纪录！' : ''}</div>
-        <div class="pt-practice-summary">流程：倒计时 → 选票档 → 自动勾选观演人 → 提交支付（无选座）</div>
-        <div class="pt-practice-summary">票档：${esc(state.tier ? state.tier.name : '—')}</div>
-        <button type="button" class="pt-primary" id="pt-practice-again">再练一次</button>
-      </div>`;
-      const again = $('#pt-practice-again', stage);
-      if (again) again.addEventListener('click', () => {
-        stage.innerHTML = `<div class="pt-practice-intro"><div class="pt-muted">换一个平台继续练习：</div><div class="pt-chip-row pt-practice-platforms">${Object.values(PRACTICE_PLATFORMS).map(p => `<button type="button" class="pt-practice-platform" data-platform="${p.id}"><strong>${p.name}</strong><span>${p.id === 'kunyin' ? '小程序流程' : '详情 → 票档 → 支付'}</span></button>`).join('')}</div></div>`;
-        bindPlatformButtons();
-      });
-    }
-    function bindPlatformButtons() {
-      $all('[data-platform]', stage).forEach(btn => btn.addEventListener('click', () => start(btn.dataset.platform)));
-    }
-    bindPlatformButtons();
-  }
 
   function defaultAA() {
     return { ledgers: { '某站巡演': { members: ['A', 'B', 'C'], expenses: [] } }, current: '某站巡演' };
