@@ -151,6 +151,7 @@
     render();
   };
   window.toggleMediaArchiveRecent3 = function () {
+    if (!isAdminUnlocked()) { state.recent3 = false; return; }
     state.recent3 = !state.recent3;
     render();
   };
@@ -302,7 +303,7 @@
         </div>
       </div>
       <div class="ma-view-row">
-        <button type="button" class="ma-chip ma-recent3-btn${state.recent3 ? ' is-active' : ''}" onclick="window.toggleMediaArchiveRecent3()" aria-pressed="${state.recent3}">🕒 近三天动态</button>
+        ${isAdminUnlocked() ? `<button type="button" class="ma-chip ma-recent3-btn${state.recent3 ? ' is-active' : ''}" onclick="window.toggleMediaArchiveRecent3()" aria-pressed="${state.recent3}">🕒 近三天动态</button>` : ''}
         <div class="nav-segment mp-view-segment" data-seg-thumb>
           <button type="button" class="nav-pill${state.view === 'grid' ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('grid')">网格视图</button>
           <button type="button" class="nav-pill${phone ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('phone')">小手机视图</button>
@@ -395,7 +396,7 @@
   }
 
   function resultsHtml(allTags, rows) {
-    if (state.recent3) return recentResultsHtml(rows, allTags);
+    if (state.recent3 && isAdminUnlocked()) return recentResultsHtml(rows, allTags);
     const hasQuery = Boolean((state.query || '').trim());
     const hasOtherFilter = state.member !== 'all' || state.platform !== 'all' || state.year !== 'all' || state.tags.size > 0;
     const hasFilter = hasQuery || hasOtherFilter;
@@ -764,6 +765,7 @@
   };
 
   window.refreshMediaArchiveAdminView = function () {
+    if (!isAdminUnlocked()) state.recent3 = false;
     const host = document.getElementById('media-archive-root');
     if (!host || host.classList.contains('hidden')) return;
     render();
