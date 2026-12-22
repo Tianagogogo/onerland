@@ -334,6 +334,17 @@ window.triggerTicketWalletBackupImport = triggerTicketWalletBackupImport;
     onerland_checklist_v1: '观演备忘清单',
     onerland_illustrated_guide_v1: '图鉴打勾'
   };
+  function backupAdminAllowed() {
+    return Boolean(window.AppState && (AppState.isAdminPasswordVerified || AppState.isAdmin));
+  }
+  function syncBackupAdminVisibility() {
+    const allowed = backupAdminAllowed();
+    ['onerland-full-export-btn', 'onerland-full-import-btn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', !allowed);
+    });
+  }
+  window.refreshFullBackupAdminVisibility = syncBackupAdminVisibility;
   function pad(n) { return String(n).padStart(2, '0'); }
   function today() { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`; }
   function readRaw(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
@@ -346,6 +357,7 @@ window.triggerTicketWalletBackupImport = triggerTicketWalletBackupImport;
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
   async function exportAllBackup() {
+    if (!backupAdminAllowed()) { if (typeof showToast === 'function') showToast('请先用管理员密码解锁', 'error', 3000); return; }
     const records = (typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : []) || [];
     const local = {};
     KEYS.forEach(key => {
@@ -381,6 +393,7 @@ window.triggerTicketWalletBackupImport = triggerTicketWalletBackupImport;
   }
   async function importAllBackupFile(file) {
     if (!file) return;
+    if (!backupAdminAllowed()) { if (typeof showToast === 'function') showToast('请先用管理员密码解锁', 'error', 3000); return; }
     let payload = null;
     try { payload = JSON.parse(await file.text()); }
     catch (e) {
@@ -461,6 +474,7 @@ window.triggerTicketWalletBackupImport = triggerTicketWalletBackupImport;
     const exportBtn = document.getElementById('onerland-full-export-btn');
     const importBtn = document.getElementById('onerland-full-import-btn');
     const input = document.getElementById('onerland-full-import-input');
+    syncBackupAdminVisibility();
     if (exportBtn) exportBtn.addEventListener('click', exportAllBackup);
     if (importBtn && input) {
       importBtn.addEventListener('click', () => { input.value = ''; input.click(); });

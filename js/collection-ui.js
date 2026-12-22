@@ -742,6 +742,25 @@
 
 
   // ================= ✅ 图鉴打勾（纯本地） =================
+  function guideAdminAllowed() {
+    return Boolean(window.AppState && (AppState.isAdminPasswordVerified || AppState.isAdmin));
+  }
+  function syncGuideAdminVisibility() {
+    const allowed = guideAdminAllowed();
+    const tab = $('collection-tab-guide');
+    if (tab) tab.classList.toggle('hidden', !allowed);
+    if (!allowed && state.activeTab === 'guide') state.activeTab = 'binder';
+    const pane = $('guide-pane');
+    if (pane) pane.classList.toggle('hidden', !allowed || state.activeTab !== 'guide');
+  }
+  function refreshAdminOnlyBatchFeatures() {
+    syncGuideAdminVisibility();
+    try { if (typeof window.refreshMediaArchiveAdminView === 'function') window.refreshMediaArchiveAdminView(); } catch (e) { /* ignore */ }
+    try { if (typeof window.refreshFullBackupAdminVisibility === 'function') window.refreshFullBackupAdminVisibility(); } catch (e) { /* ignore */ }
+    try { if (typeof window.refreshZeroCommentAdminEntries === 'function') window.refreshZeroCommentAdminEntries(); } catch (e) { /* ignore */ }
+  }
+  window.refreshAdminOnlyBatchFeatures = refreshAdminOnlyBatchFeatures;
+
   const GUIDE_KEY = 'onerland_illustrated_guide_v1';
   const GUIDE_DEFAULT = [
     { id: 'album-universe', cat: 'album', name: '《宇宙蹦迪指南》' },
@@ -797,6 +816,7 @@
     try { localStorage.setItem(GUIDE_KEY, JSON.stringify({ version: 1, items: guideState.items, updatedAt: Date.now() })); } catch (e) { /* ignore */ }
   }
   function renderGuide() {
+    if (!guideAdminAllowed()) return;
     const wrap = $('guide-categories');
     const summary = $('guide-summary');
     if (!wrap) return;
@@ -871,11 +891,13 @@
     if (walletPane) walletPane.classList.toggle('hidden', active !== 'wallet');
     const guideBtn = $('collection-tab-guide');
     const guidePane = $('guide-pane');
+    const guideAllowed = guideAdminAllowed();
     if (guideBtn) {
-      guideBtn.classList.toggle('is-active', active === 'guide');
-      guideBtn.setAttribute('aria-selected', String(active === 'guide'));
+      guideBtn.classList.toggle('hidden', !guideAllowed);
+      guideBtn.classList.toggle('is-active', guideAllowed && active === 'guide');
+      guideBtn.setAttribute('aria-selected', String(guideAllowed && active === 'guide'));
     }
-    if (guidePane) guidePane.classList.toggle('hidden', active !== 'guide');
+    if (guidePane) guidePane.classList.toggle('hidden', !(guideAllowed && active === 'guide'));
   }
 
   // 🎟️ 票根收纳：把票夹记录以清单形式嵌进卡册弹窗
@@ -948,6 +970,7 @@
   window.accountWalletRecordToLedger = accountWalletRecordToLedger;
 
   function switchCollectionTab(tab) {
+    if (tab === 'guide' && !guideAdminAllowed()) tab = 'binder';
     state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' || tab === 'guide' ? tab : 'binder';
     applyCollectionTab();
     if (state.activeTab === 'ledger') {
@@ -1080,7 +1103,8 @@
   }
 
   function openCollectionModal(tab) {
-    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' || tab === 'guide' ? tab : state.activeTab;
+    if (tab === 'guide' && !guideAdminAllowed()) tab = '';
+    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' || (tab === 'guide' && guideAdminAllowed()) ? tab : state.activeTab;
     syncFilterControls();
     syncExportFields();
     syncLedgerFilters();
@@ -2005,6 +2029,7 @@
   loadChecklistData();
   loadGuideData();
   bind();
+  syncGuideAdminVisibility();
   window.openCollectionModal = openCollectionModal;
   window.closeCollectionModal = closeCollectionModal;
   window.openCollectionEditor = openCollectionEditor;

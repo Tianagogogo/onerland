@@ -30,6 +30,10 @@
     ['xiaohongshu', '小红书'],
     ['instagram', 'Instagram']
   ];
+  function isAdminUnlocked() {
+    return Boolean(window.AppState && (AppState.isAdminPasswordVerified || AppState.isAdmin));
+  }
+
   const MEMBER_LABEL = { oner: 'ONER', yue: '岳岳', yang: '木子洋', ling: '灵超', ling_yue: '灵超 · 岳岳', yang_yue: '木子洋 · 岳岳', yang_ling: '木子洋 · 灵超' };
   const PLATFORM_LABEL = { douyin: '抖音', tiktok: 'TikTok', xiaohongshu: '小红书', youtube: 'YouTube', instagram: 'Instagram', bilibili: 'B站' };
 
@@ -134,10 +138,14 @@
 
   // 视图模式：网格（默认）/ 小手机；只切换展示层，不影响网格筛选与结果逻辑
   function readView() {
-    try { const v = localStorage.getItem('ma_view_mode'); return v === 'phone' || v === 'day' ? v : 'grid'; }
-    catch (e) { return 'grid'; }
+    try {
+      const v = localStorage.getItem('ma_view_mode');
+      if (v === 'day' && !isAdminUnlocked()) return 'grid';
+      return v === 'phone' || v === 'day' ? v : 'grid';
+    } catch (e) { return 'grid'; }
   }
   window.setMediaArchiveView = function (mode) {
+    if (mode === 'day' && !isAdminUnlocked()) mode = 'grid';
     const next = mode === 'phone' ? 'phone' : (mode === 'day' ? 'day' : 'grid');
     state.view = next;
     try { localStorage.setItem('ma_view_mode', next); } catch (e) { /* 忽略 */ }
@@ -293,7 +301,7 @@
       <div class="ma-view-row">
         <div class="nav-segment mp-view-segment" data-seg-thumb>
           <button type="button" class="nav-pill${state.view === 'grid' ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('grid')">网格视图</button>
-          <button type="button" class="nav-pill${state.view === 'day' ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('day')">按天补课</button>
+          ${isAdminUnlocked() ? `<button type="button" class="nav-pill${state.view === 'day' ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('day')">按天补课</button>` : ''}
           <button type="button" class="nav-pill${phone ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('phone')">小手机视图</button>
         </div>
       </div>
@@ -731,6 +739,16 @@
   window.loadMoreMediaArchiveDays = function () {
     state.dayLimit += 3;
     updateResults();
+  };
+
+  window.refreshMediaArchiveAdminView = function () {
+    if (!isAdminUnlocked() && state.view === 'day') {
+      state.view = 'grid';
+      try { localStorage.setItem('ma_view_mode', 'grid'); } catch (e) { /* ignore */ }
+    }
+    const host = document.getElementById('media-archive-root');
+    if (!host || host.classList.contains('hidden')) return;
+    render();
   };
   window.handleMediaArchiveSearch = function (value) {
     state.query = String(value || '');
