@@ -321,3 +321,154 @@ async function importTicketWalletBackupFile(file) {
 }
 window.importTicketWalletBackupFile = importTicketWalletBackupFile;
 window.triggerTicketWalletBackupImport = triggerTicketWalletBackupImport;
+
+/* ================= 📦 收藏 + 票夹统一备份（本机文件，不上传） =================
+ * 一个 JSON 同时带走：卡册、账本、观演清单、图鉴进度、票夹（含票根图）。
+ * 导入前先完整解析和校验，确认后才写入；写入异常会回滚已改的本地项。
+ */
+(function () {
+  const KEYS = ['onerland_collection_v1', 'onerland_ledger_v1', 'onerland_checklist_v1', 'onerland_illustrated_guide_v1'];
+  const NAMES = {
+    onerland_collection_v1: '卡册与周边',
+    onerland_ledger_v1: '追星账本',
+    onerland_checklist_v1: '观演备忘清单',
+    onerland_illustrated_guide_v1: '图鉴打勾'
+  };
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function today() { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`; }
+  function readRaw(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+  function parseJson(raw) { try { return JSON.parse(raw); } catch (e) { return null; } }
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  async function exportAllBackup() {
+    const records = (typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : []) || [];
+    const local = {};
+    KEYS.forEach(key => {
+      const raw = readRaw(key);
+      if (raw) { const parsed = parseJson(raw); if (parsed) local[key] = parsed; }
+    });
+    if (!Object.keys(local).length && !records.length) {
+      if (typeof showToast === 'function') showToast('本机还没有可导出的收藏或票夹内容');
+      return;
+    }
+    const payload = {
+      app: 'onerland',
+      kind: 'full-backup',
+      schema: 1,
+      exportedAt: new Date().toISOString(),
+      counts: {
+        collection: local.onerland_collection_v1 ? (local.onerland_collection_v1.items || []).length : 0,
+        ledger: local.onerland_ledger_v1 ? (local.onerland_ledger_v1.entries || []).length : 0,
+        checklist: local.onerland_checklist_v1 ? (local.onerland_checklist_v1.items || []).length : 0,
+        guide: local.onerland_illustrated_guide_v1 ? (local.onerland_illustrated_guide_v1.items || []).length : 0,
+        wallet: records.length
+      },
+      local,
+      wallet: records
+    };
+    try {
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      download(blob, `ONERLAND收藏与票夹完整备份_${today()}.json`);
+      if (typeof showToast === 'function') showToast(`已导出：票夹 ${records.length} 张，收藏/账本/清单/图鉴一并带走`);
+    } catch (e) {
+      if (typeof showToast === 'function') showToast('导出失败，请重试', 'error', 3600);
+    }
+  }
+  async function importAllBackupFile(file) {
+    if (!file) return;
+    let payload = null;
+    try { payload = JSON.parse(await file.text()); }
+    catch (e) {
+      if (typeof showToast === 'function') showToast('文件打不开或不是有效备份，现有数据没有改动', 'error', 3600);
+      return;
+    }
+    if (!payload || payload.kind !== 'full-backup' || !payload.local || typeof payload.local !== 'object') {
+      if (typeof showToast === 'function') showToast('这不是 ONERLAND 收藏与票夹完整备份，现有数据没有改动', 'error', 3600);
+      return;
+    }
+    const localIncoming = {};
+    for (const key of KEYS) {
+      if (!(key in payload.local)) continue;
+      const value = payload.local[key];
+      if (!value || typeof value !== 'object' || !Array.isArray(value.items || value.entries)) {
+        if (typeof showToast === 'function') showToast(`备份里的「${NAMES[key]}」格式不对，现有数据没有改动`, 'error', 3600);
+        return;
+      }
+      localIncoming[key] = value;
+    }
+    const walletIncoming = Array.isArray(payload.wallet) ? payload.wallet.filter(r => r && r.id) : [];
+    if (!Object.keys(localIncoming).length && !walletIncoming.length) {
+      if (typeof showToast === 'function') showToast('备份里没有可恢复的内容，现有数据没有改动', 'error', 3600);
+      return;
+    }
+    const lines = Object.keys(localIncoming).map(key => {
+      const val = localIncoming[key];
+      const n = (val.items || val.entries || []).length;
+      return `${NAMES[key]} ${n} 条`;
+    });
+    if (walletIncoming.length) lines.push(`票夹 ${walletIncoming.length} 张`);
+    const ok = typeof confirmModal === 'function'
+      ? await confirmModal(`将用备份覆盖本机的：${lines.join('、')}。\n确认继续？`, { okText: '覆盖恢复', danger: true })
+      : window.confirm(`将用备份覆盖本机的：${lines.join('、')}。确认继续？`);
+    if (!ok) return;
+    const oldLocal = {};
+    KEYS.forEach(key => { oldLocal[key] = readRaw(key); });
+    const oldWallet = ((typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : []) || []).slice();
+    const oldWalletMap = new Map(oldWallet.map(r => [String(r.id), r]));
+    const touchedWallet = [];
+    try {
+      for (const key of Object.keys(localIncoming)) {
+        window.localStorage.setItem(key, JSON.stringify(localIncoming[key]));
+      }
+      if (typeof window.putTicketWalletRecord === 'function') {
+        for (const rec of walletIncoming) {
+          touchedWallet.push(String(rec.id));
+          await window.putTicketWalletRecord(rec);
+        }
+      }
+      if (typeof window.refreshTicketWalletCache === 'function') await window.refreshTicketWalletCache();
+      if (typeof window.reloadCollectionLocalData === 'function') window.reloadCollectionLocalData();
+      if (typeof window.renderTicketWallet === 'function') { try { window.renderTicketWallet(); } catch (e) {} }
+      if (typeof showToast === 'function') showToast('全部备份已恢复：收藏、账本、清单、图鉴和票夹');
+    } catch (e) {
+      try {
+        KEYS.forEach(key => {
+          if (oldLocal[key] == null) window.localStorage.removeItem(key);
+          else window.localStorage.setItem(key, oldLocal[key]);
+        });
+      } catch (err) { /* ignore */ }
+      try {
+        if (typeof window.putTicketWalletRecord === 'function') {
+          for (const id of touchedWallet) {
+            const old = oldWalletMap.get(id);
+            if (old) await window.putTicketWalletRecord(old);
+          }
+        }
+        if (typeof window.refreshTicketWalletCache === 'function') await window.refreshTicketWalletCache();
+        if (typeof window.reloadCollectionLocalData === 'function') window.reloadCollectionLocalData();
+      } catch (err) { /* ignore */ }
+      if (typeof showToast === 'function') showToast('导入失败，已恢复导入前的数据', 'error', 3600);
+    }
+  }
+  window.exportOnelandFullBackup = exportAllBackup;
+  window.importOnelandFullBackupFile = importAllBackupFile;
+  document.addEventListener('DOMContentLoaded', () => {
+    const exportBtn = document.getElementById('onerland-full-export-btn');
+    const importBtn = document.getElementById('onerland-full-import-btn');
+    const input = document.getElementById('onerland-full-import-input');
+    if (exportBtn) exportBtn.addEventListener('click', exportAllBackup);
+    if (importBtn && input) {
+      importBtn.addEventListener('click', () => { input.value = ''; input.click(); });
+      input.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        input.value = '';
+        if (file) importAllBackupFile(file);
+      });
+    }
+  });
+})();

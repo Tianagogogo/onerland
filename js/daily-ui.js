@@ -966,7 +966,7 @@ function openOnerDailyNotesTool() {
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeOnerDailyNotesTool()">✕ 关闭</button>
       </div>
       <p class="text-[11px] text-slate-500">笔记只存在当前浏览器；导出 JSON 可防清理缓存丢失，恢复时按更新时间合并。</p>
-      <textarea id="daily-notes-json" rows="8" class="daily-note-textarea font-mono" placeholder="粘贴导出的 JSON 文本后点击恢复">${dailyEsc(json)}</textarea>
+      <textarea id="daily-notes-json" rows="8" class="daily-note-textarea font-mono" placeholder="粘贴之前导出的备份文本后点恢复">${dailyEsc(json)}</textarea>
       <div class="flex items-center gap-2 flex-wrap">
         <button type="button" class="tour-action-btn tour-action-btn--mini font-semibold" onclick="exportOnerDailyNotes()">⬇️ 导出 JSON</button>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="importOnerDailyNotes()">⬆️ 从文本恢复</button>
@@ -1005,7 +1005,7 @@ function importOnerDailyNotes() {
   let parsed = null;
   try { parsed = JSON.parse(String(area ? area.value : '') || '{}'); } catch (e) { parsed = null; }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    if (status) status.textContent = '⚠️ JSON 格式不正确';
+    if (status) status.textContent = '⚠️ 备份内容格式不对';
     return;
   }
   const current = dailyReadNotes();
@@ -1922,7 +1922,7 @@ async function dailyFetchBilibiliJson(targetUrl, sameOriginUrl) {
         const detail = data && data.message ? ` code ${data.code || res.status}：${data.message}` : '';
         throw new Error(`HTTP ${res.status}${detail}`);
       }
-      if (!data || typeof data !== 'object') throw new Error('返回内容不是 JSON');
+      if (!data || typeof data !== 'object') throw new Error('返回的内容看不懂，稍后再试');
       return data;
     } catch (e) {
       lastError = e;

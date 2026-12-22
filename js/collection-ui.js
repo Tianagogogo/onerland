@@ -740,6 +740,105 @@
     if (monthSelect) monthSelect.value = ledgerState.filters.month;
   }
 
+
+  // ================= ✅ 图鉴打勾（纯本地） =================
+  const GUIDE_KEY = 'onerland_illustrated_guide_v1';
+  const GUIDE_DEFAULT = [
+    { id: 'album-universe', cat: 'album', name: '《宇宙蹦迪指南》' },
+    { id: 'album-mirror', cat: 'album', name: '《镜象马戏团》' },
+    { id: 'album-extreme', cat: 'album', name: '《极尽声色》' },
+    { id: 'album-oner', cat: 'album', name: '《ONER》' },
+    { id: 'album-ball', cat: 'album', name: '《舞会》' },
+    { id: 'album-dragon', cat: 'album', name: '《九天狂龙》' },
+    { id: 'album-heart', cat: 'album', name: '《心之所向》' },
+    { id: 'album-wave', cat: 'album', name: '《恶浪》' },
+    { id: 'album-summer', cat: 'album', name: '《SUMMER TIME SPECIAL EP》' },
+    { id: 'card-yue', cat: 'card', name: '岳岳小卡' },
+    { id: 'card-yang', cat: 'card', name: '木子洋小卡' },
+    { id: 'card-ling', cat: 'card', name: '灵超小卡' },
+    { id: 'card-group', cat: 'card', name: '团款小卡' },
+    { id: 'card-duo', cat: 'card', name: '双人款小卡' },
+    { id: 'card-secret', cat: 'card', name: '隐藏款小卡' },
+    { id: 'merch-lightstick', cat: 'merch', name: '应援棒' },
+    { id: 'merch-towel', cat: 'merch', name: '应援毛巾' },
+    { id: 'merch-badge', cat: 'merch', name: '徽章 / 吧唧' },
+    { id: 'merch-stand', cat: 'merch', name: '亚克力立牌' },
+    { id: 'merch-bag', cat: 'merch', name: '帆布袋' },
+    { id: 'merch-photobook', cat: 'merch', name: '写真集 / 专辑周边' }
+  ];
+  const GUIDE_CATS = [
+    { id: 'album', label: '💿 专辑' },
+    { id: 'card', label: '🃏 小卡' },
+    { id: 'merch', label: '🧸 周边' }
+  ];
+  const GUIDE_STATUS = [
+    { id: 'have', label: '我有', mark: '✓' },
+    { id: 'miss', label: '我没有', mark: '○' },
+    { id: 'like', label: '我喜欢', mark: '♡' }
+  ];
+  const guideState = { items: GUIDE_DEFAULT.map(x => Object.assign({ status: 'miss', custom: false }, x)) };
+  function loadGuideData() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(GUIDE_KEY) || 'null');
+      if (raw && Array.isArray(raw.items)) {
+        const saved = new Map(raw.items.map(x => [String(x.id), x]));
+        const merged = GUIDE_DEFAULT.map(base => {
+          const hit = saved.get(base.id);
+          return Object.assign({}, base, { status: GUIDE_STATUS.some(s => s.id === (hit && hit.status)) ? hit.status : 'miss' });
+        });
+        raw.items.filter(x => x && x.custom && x.id && x.name).forEach(x => {
+          merged.push({ id: String(x.id), cat: GUIDE_CATS.some(c => c.id === x.cat) ? x.cat : 'merch', name: String(x.name).slice(0, 40), status: GUIDE_STATUS.some(s => s.id === x.status) ? x.status : 'miss', custom: true });
+        });
+        guideState.items = merged;
+      }
+    } catch (e) { /* 损坏时回退默认清单 */ }
+  }
+  function saveGuideData() {
+    try { localStorage.setItem(GUIDE_KEY, JSON.stringify({ version: 1, items: guideState.items, updatedAt: Date.now() })); } catch (e) { /* ignore */ }
+  }
+  function renderGuide() {
+    const wrap = $('guide-categories');
+    const summary = $('guide-summary');
+    if (!wrap) return;
+    const have = guideState.items.filter(x => x.status === 'have').length;
+    const like = guideState.items.filter(x => x.status === 'like').length;
+    if (summary) summary.textContent = `已有 ${have} · 喜欢 ${like} · 共 ${guideState.items.length}`;
+    wrap.innerHTML = GUIDE_CATS.map(cat => {
+      const rows = guideState.items.filter(x => x.cat === cat.id);
+      return `<section class="guide-cat">
+        <div class="guide-cat-head"><strong>${cat.label}</strong><span>${rows.length} 项</span></div>
+        <div class="guide-list">${rows.map(item => `<div class="guide-row">
+          <span class="guide-name">${esc(item.name)}</span>
+          <span class="guide-actions">${GUIDE_STATUS.map(st => `<button type="button" class="guide-btn is-${st.id}${item.status === st.id ? ' is-on' : ''}" data-guide-status="${st.id}" data-guide-id="${esc(item.id)}" aria-pressed="${item.status === st.id}">${st.mark} ${st.label}</button>`).join('')}${item.custom ? `<button type="button" class="guide-del" data-guide-del="${esc(item.id)}" aria-label="删除 ${esc(item.name)}">×</button>` : ''}</span>
+        </div>`).join('') || '<div class="guide-empty">还没有条目，下面添加一条吧。</div>'}</div>
+      </section>`;
+    }).join('');
+  }
+  function toggleGuideStatus(id, status) {
+    const item = guideState.items.find(x => x.id === String(id));
+    if (!item || !GUIDE_STATUS.some(s => s.id === status)) return;
+    item.status = status;
+    saveGuideData();
+    renderGuide();
+  }
+  function addGuideItem(cat, name) {
+    const clean = String(name || '').trim().slice(0, 40);
+    const targetCat = GUIDE_CATS.some(c => c.id === cat) ? cat : 'merch';
+    if (!clean) { toast('先写一个条目名称', true); return; }
+    if (guideState.items.some(x => x.cat === targetCat && x.name === clean)) { toast('清单里已经有这一条了', true); return; }
+    guideState.items.push({ id: `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, cat: targetCat, name: clean, status: 'miss', custom: true });
+    saveGuideData();
+    renderGuide();
+    toast('已添加到图鉴');
+  }
+  function deleteGuideItem(id) {
+    const item = guideState.items.find(x => x.id === String(id));
+    if (!item || !item.custom) return;
+    guideState.items = guideState.items.filter(x => x.id !== item.id);
+    saveGuideData();
+    renderGuide();
+  }
+
   function applyCollectionTab() {
     const active = state.activeTab;
     const binderBtn = $('collection-tab-binder');
@@ -770,6 +869,13 @@
       walletBtn.setAttribute('aria-selected', String(active === 'wallet'));
     }
     if (walletPane) walletPane.classList.toggle('hidden', active !== 'wallet');
+    const guideBtn = $('collection-tab-guide');
+    const guidePane = $('guide-pane');
+    if (guideBtn) {
+      guideBtn.classList.toggle('is-active', active === 'guide');
+      guideBtn.setAttribute('aria-selected', String(active === 'guide'));
+    }
+    if (guidePane) guidePane.classList.toggle('hidden', active !== 'guide');
   }
 
   // 🎟️ 票根收纳：把票夹记录以清单形式嵌进卡册弹窗
@@ -842,7 +948,7 @@
   window.accountWalletRecordToLedger = accountWalletRecordToLedger;
 
   function switchCollectionTab(tab) {
-    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' ? tab : 'binder';
+    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' || tab === 'guide' ? tab : 'binder';
     applyCollectionTab();
     if (state.activeTab === 'ledger') {
       syncLedgerFilters();
@@ -851,6 +957,8 @@
       renderChecklist();
     } else if (state.activeTab === 'wallet') {
       renderWalletPane();
+    } else if (state.activeTab === 'guide') {
+      renderGuide();
     } else {
       renderStats();
       renderGrid();
@@ -860,7 +968,7 @@
   // 🔗 复制当前 Tab 的直达链接（卡册 / 账本）
   function copyCollectionDirectLink() {
     const base = `${window.location.origin}${window.location.pathname}`;
-    const tab = state.activeTab === 'ledger' || state.activeTab === 'checklist' || state.activeTab === 'wallet' ? state.activeTab : 'binder';
+    const tab = state.activeTab === 'ledger' || state.activeTab === 'checklist' || state.activeTab === 'wallet' || state.activeTab === 'guide' ? state.activeTab : 'binder';
     const url = `${base}?open=${tab}`;
     const tip = '已复制直达链接，用浏览器打开后点「添加到主屏幕」即可放桌面';
     const done = () => { if (typeof showToast === 'function') showToast(`🔗 ${tip}`); };
@@ -972,7 +1080,7 @@
   }
 
   function openCollectionModal(tab) {
-    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' ? tab : state.activeTab;
+    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' || tab === 'guide' ? tab : state.activeTab;
     syncFilterControls();
     syncExportFields();
     syncLedgerFilters();
@@ -984,6 +1092,8 @@
       } else {
         renderWalletPane();
       }
+    } else if (state.activeTab === 'guide') {
+      renderGuide();
     }
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
@@ -1253,7 +1363,7 @@
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     downloadBlob(blob, `ONERLAND卡册与账本完整备份_${todayKey()}.json`);
-    toast('卡册与账本完整 JSON 已导出');
+    toast('卡册与账本备份已导出');
   }
 
   function readTextFile(file) {
@@ -1273,7 +1383,7 @@
       const collectionPayload = parsed && parsed.collection && Array.isArray(parsed.collection.items)
         ? parsed.collection
         : (parsed && Array.isArray(parsed.items) ? parsed : null);
-      if (!collectionPayload) throw new Error('不是有效的卡册与账本备份文件');
+      if (!collectionPayload) throw new Error('这个文件不是卡册与账本备份');
       const items = collectionPayload.items.map(normalizeItem).filter(Boolean);
       const ledgerPayload = parsed && parsed.ledger && Array.isArray(parsed.ledger.entries) ? parsed.ledger : null;
       const entries = ledgerPayload ? ledgerPayload.entries.map(normalizeLedgerEntry).filter(Boolean) : null;
@@ -1303,7 +1413,7 @@
       renderAll();
       toast('卡册与账本备份已恢复');
     } catch (e) {
-      toast(e.message || '导入失败，请检查 JSON 文件', true);
+      toast(e.message || '导入失败，请换一个正确的备份文件', true);
     }
   }
 
@@ -1799,6 +1909,23 @@
     if (checklistTab) checklistTab.addEventListener('click', () => switchCollectionTab('checklist'));
     const walletTab = $('collection-tab-wallet');
     if (walletTab) walletTab.addEventListener('click', () => switchCollectionTab('wallet'));
+    const guideTab = $('collection-tab-guide');
+    if (guideTab) guideTab.addEventListener('click', () => switchCollectionTab('guide'));
+    const guideWrap = $('guide-categories');
+    if (guideWrap) guideWrap.addEventListener('click', event => {
+      const del = event.target.closest('[data-guide-del]');
+      if (del) { deleteGuideItem(del.dataset.guideDel); return; }
+      const btn = event.target.closest('[data-guide-status]');
+      if (btn) toggleGuideStatus(btn.dataset.guideId, btn.dataset.guideStatus);
+    });
+    const guideForm = $('guide-add-form');
+    if (guideForm) guideForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const nameEl = $('guide-add-name');
+      const catEl = $('guide-add-category');
+      addGuideItem(catEl && catEl.value, nameEl && nameEl.value);
+      if (nameEl) nameEl.value = '';
+    });
 
     const checklistShow = $('checklist-show-select');
     if (checklistShow) checklistShow.addEventListener('change', () => {
@@ -1876,6 +2003,7 @@
   loadData();
   loadLedgerData();
   loadChecklistData();
+  loadGuideData();
   bind();
   window.openCollectionModal = openCollectionModal;
   window.closeCollectionModal = closeCollectionModal;
@@ -1891,4 +2019,12 @@
   window.copyCollectionDirectLink = copyCollectionDirectLink;
   window.submitLedgerEntry = submitLedgerEntry;
   window.getChecklistSummaryText = checklistSummaryText;
+  window.reloadCollectionLocalData = function () {
+    loadData();
+    loadLedgerData();
+    loadChecklistData();
+    loadGuideData();
+    renderAll();
+    if (state.activeTab === 'guide') renderGuide();
+  };
 })();

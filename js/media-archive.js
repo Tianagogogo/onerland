@@ -47,6 +47,7 @@
     view: readView(),
     tagsExpanded: false,
     monthsLimit: 4,
+    dayLimit: 3,
     expandedMonths: new Set(),
     collapsedMonths: new Set(),
     wbOpen: false,
@@ -133,11 +134,11 @@
 
   // 视图模式：网格（默认）/ 小手机；只切换展示层，不影响网格筛选与结果逻辑
   function readView() {
-    try { return localStorage.getItem('ma_view_mode') === 'phone' ? 'phone' : 'grid'; }
+    try { const v = localStorage.getItem('ma_view_mode'); return v === 'phone' || v === 'day' ? v : 'grid'; }
     catch (e) { return 'grid'; }
   }
   window.setMediaArchiveView = function (mode) {
-    const next = mode === 'phone' ? 'phone' : 'grid';
+    const next = mode === 'phone' ? 'phone' : (mode === 'day' ? 'day' : 'grid');
     state.view = next;
     try { localStorage.setItem('ma_view_mode', next); } catch (e) { /* 忽略 */ }
     render();
@@ -186,6 +187,7 @@
 
   function resetMonths() {
     state.monthsLimit = MONTH_BATCH;
+    state.dayLimit = 3;
     state.expandedMonths = new Set();
     state.collapsedMonths = new Set();
   }
@@ -263,14 +265,14 @@
     watchVisibility();
     if (!state.loaded && !state.loading && !state.error) { loadData(); return; }
     if (state.loading && !state.loaded) {
-      host.innerHTML = `<div class="ma-panel ma-empty">⏳ 正在载入物料封面墙…</div>`;
+      host.innerHTML = `<div class="ma-panel ma-empty">⏳ 正在整理封面墙…</div>`;
       return;
     }
     if (state.error && !state.loaded) {
       if (state.errorCode === 'OFFLINE') {
         host.innerHTML = `<div class="ma-panel ma-empty">📡 没连上网络，检查连接后重新连接。<br><button type="button" class="ma-chip" onclick="window.reloadMediaArchive()">重新连接</button></div>`;
       } else {
-        host.innerHTML = `<div class="ma-panel ma-empty">⚠️ 索引加载失败（${esc(state.error)}）。<button type="button" class="ma-chip" onclick="window.reloadMediaArchive()">重试</button></div>`;
+        host.innerHTML = `<div class="ma-panel ma-empty">⚠️ 封面索引暂时没加载出来（${esc(state.error)}）。<button type="button" class="ma-chip" onclick="window.reloadMediaArchive()">重试</button></div>`;
       }
       return;
     }
@@ -290,7 +292,8 @@
       </div>
       <div class="ma-view-row">
         <div class="nav-segment mp-view-segment" data-seg-thumb>
-          <button type="button" class="nav-pill${phone ? '' : ' nav-pill-active'}" onclick="window.setMediaArchiveView('grid')">网格视图</button>
+          <button type="button" class="nav-pill${state.view === 'grid' ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('grid')">网格视图</button>
+          <button type="button" class="nav-pill${state.view === 'day' ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('day')">按天补课</button>
           <button type="button" class="nav-pill${phone ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('phone')">小手机视图</button>
         </div>
       </div>
@@ -329,22 +332,49 @@
     const visible = state.tagsExpanded ? ordered : ordered.slice(0, TAG_TOP);
     const chips = visible.length
       ? visible.map(([tag, count]) => `<button type="button" class="ma-tag${state.tags.has(tag) ? ' is-active' : ''}" onclick="window.toggleMediaArchiveTag('${esc(tag)}')">${esc(tag)}<i>${count}</i></button>`).join('')
-      : '<span class="ma-hint">当前筛选下暂无可统计的标签</span>';
+      : '<span class="ma-hint">当前筛选下还没有可选的标签</span>';
     const moreBtn = allTags.length > TAG_TOP || state.tagsExpanded
       ? `<button type="button" class="ma-tag ma-tag-more" onclick="window.toggleMediaArchiveTagsExpand()">${state.tagsExpanded ? '收起 ▴' : '全部标签 ▾'}</button>` : '';
     return `<div class="ma-tagbar${state.tagsExpanded ? ' is-expanded' : ''}">${state.tagsExpanded ? moreBtn : ''}${chips}${state.tagsExpanded ? '' : moreBtn}</div>`;
   }
 
+  function dayResultsHtml(rows, allTags) {
+    const hasQuery = Boolean((state.query || '').trim());
+    const hasFilter = hasQuery || state.member !== 'all' || state.platform !== 'all' || state.year !== 'all' || state.tags.size > 0;
+    const days = [];
+    const map = new Map();
+    rows.forEach(item => {
+      const key = item.date || '日期未知';
+      if (!map.has(key)) { const g = { key, items: [] }; map.set(key, g); days.push(g); }
+      map.get(key).items.push(item);
+    });
+    const shown = days.slice(0, state.dayLimit);
+    const rest = days.length - shown.length;
+    const empty = hasFilter
+      ? '没有符合条件的物料，换个筛选试试。'
+      : '还没有物料，稍后刷新看看。';
+    const body = shown.length ? shown.map(group => `<div class="ma-group ma-day-group">
+        <div class="ma-group-head ma-day-head"><strong>📅 ${esc(group.key)}</strong><span>${group.items.length} 条</span></div>
+        <div class="ma-grid">${group.items.map(cardHtml).join('')}</div>
+      </div>`).join('') : `<div class="ma-empty">${empty}</div>`;
+    return `${tagBarHtml(allTags)}
+      <p class="ma-note">按发布日期整理，最近三天优先；每条都标了成员和来源平台，点封面看原帖。</p>
+      <div class="ma-count">共 ${rows.length} 条 · 已显示 ${shown.length}/${days.length} 天${state.tags.size ? ` · 已选标签 ${Array.from(state.tags).map(t => esc(t)).join(' + ')}` : ''}</div>
+      ${body}
+      ${rest > 0 ? `<div class="ma-load-more"><button type="button" class="ma-chip" onclick="window.loadMoreMediaArchiveDays()">再看 ${Math.min(3, rest)} 天（剩余 ${rest} 天）</button></div>` : ''}`;
+  }
+
   function resultsHtml(allTags, rows) {
+    if (state.view === 'day') return dayResultsHtml(rows, allTags);
     const hasQuery = Boolean((state.query || '').trim());
     const hasOtherFilter = state.member !== 'all' || state.platform !== 'all' || state.year !== 'all' || state.tags.size > 0;
     const hasFilter = hasQuery || hasOtherFilter;
     const clearLabel = hasQuery ? '清除搜索和筛选' : '清除全部筛选';
     const emptyHtml = hasFilter
-      ? `<div class="ma-empty">没有匹配的物料，换个标签或关键词试试。<br><button type="button" class="ma-chip" onclick="window.clearMediaArchiveFilter()">${clearLabel}</button></div>`
+      ? `<div class="ma-empty">没找到符合条件的物料，换个标签或关键词试试。<br><button type="button" class="ma-chip" onclick="window.clearMediaArchiveFilter()">${clearLabel}</button></div>`
       : (state.items.length === 0
         ? '<div class="ma-empty">还没有物料，稍后刷新或重新连接试试。<br><button type="button" class="ma-chip" onclick="window.reloadMediaArchive()">刷新</button></div>'
-        : '<div class="ma-empty">没有匹配的物料，换个标签或关键词试试。</div>');
+        : '<div class="ma-empty">没找到符合条件的物料，换个标签或关键词试试。</div>');
     const groups = [];
     const groupMap = new Map();
     rows.forEach(item => {
@@ -400,7 +430,8 @@
         ${platform ? `<button type="button" class="ma-plat" title="只看${esc(platform)}" onclick="event.stopPropagation(); window.filterMediaArchiveBy('platform','${esc(item.platform)}')">${esc(platform)}</button>` : ''}
         <button type="button" class="ma-plus${inBasket ? ' is-on' : ''}" title="${inBasket ? '移出备选篮' : '加入备选篮'}" onclick="event.stopPropagation(); window.toggleMediaArchiveBasket('${esc(item.id)}')">${inBasket ? '✓' : '+'}</button>
         <div class="ma-cover-foot">
-          <span class="ma-date">${esc(item.date)}</span>
+          <span class="ma-member-line">${esc(MEMBER_LABEL[item.member] || item.member || '未标成员')}${item.members && item.members.length > 1 ? ' · 多人' : ''}</span>
+          <span class="ma-date">${esc(item.date)}${platform ? ' · ' + esc(platform) : ''}</span>
           <span class="ma-desc">${esc(item.desc)}</span>
         </div>
       </div>
@@ -695,6 +726,10 @@
   };
   window.loadMoreMediaArchiveMonths = function () {
     state.monthsLimit += MONTH_BATCH;
+    updateResults();
+  };
+  window.loadMoreMediaArchiveDays = function () {
+    state.dayLimit += 3;
     updateResults();
   };
   window.handleMediaArchiveSearch = function (value) {

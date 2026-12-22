@@ -6,9 +6,9 @@
   <meta name="color-scheme" content="light" />
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261222_1439"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261222_1439" />
-  <link rel="stylesheet" href="./css/mini-phone.css?v=20261222_1439" />
+  <script src="./js/vendor/tailwind.js?v=20261222_2116"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261222_2116" />
+  <link rel="stylesheet" href="./css/mini-phone.css?v=20261222_2116" />
   <link rel="manifest" href="./manifest.json" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
@@ -36,9 +36,9 @@
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261222_1439" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261222_2116" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261222_1439" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261222_2116" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -184,7 +184,7 @@
           <input id="pt-search-input" class="pt-search-input" type="search" placeholder="搜索工具…" aria-label="搜索工具" autocomplete="off" />
           <button type="button" id="pt-search-clear" class="pt-search-clear hidden" aria-label="清空搜索">×</button>
         </div>
-        <div id="pt-search-empty" class="pt-empty hidden">未找到相关工具</div>
+        <div id="pt-search-empty" class="pt-empty hidden">没找到相关工具，换个词试试</div>
 
         <div id="pt-wave1-grid" class="pt-grid">
           <div class="pt-group" data-group="观演核心">
@@ -202,6 +202,7 @@
           <div class="pt-card-row">
             <button type="button" class="pt-card chronicle-card" data-search="补光灯 全屏纯色 渐变应援色屏 补光 灯 应援色 屏幕 亮 提亮 light" data-tool="light"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z"/></svg></span><span class="pt-card-main"><span class="pt-card-title">补光灯</span><span class="pt-card-desc">全屏纯色 · 应援色</span></span></button>
             <button type="button" class="pt-card chronicle-card" data-search="抢票时钟 练手速 校时倒计时 卡点反应 秒表 抢票 时钟 倒计时 手速 反应 校时 开票 clock timer" data-tool="clock"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/></svg></span><span class="pt-card-main"><span class="pt-card-title">抢票时钟 / 练手速</span><span class="pt-card-desc">开票倒计时 · 练手速</span></span></button>
+            <button type="button" class="pt-card chronicle-card" data-search="抢票模拟练习 大麦流程 选票档 选座 滑块验证 提交 计时打分 抢票 模拟 练习 ticket practice" data-tool="practice"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 1 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 0-4Z"/><path d="M13 6v12"/></svg></span><span class="pt-card-main"><span class="pt-card-title">抢票模拟练习</span><span class="pt-card-desc">选票档 · 选座 · 滑块 · 计时打分</span></span></button>
             <button type="button" id="pt-card-led" class="pt-card chronicle-card pt-card--wide" data-search="手持弹幕 横屏灯牌 接机举牌 弹幕 灯牌 led 跑马灯 banner" onclick="openLedBanner()"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 12h12"/></svg></span><span class="pt-card-main"><span class="pt-card-title">手持弹幕</span><span class="pt-card-desc">横屏灯牌 · 接机举牌</span></span></button>
           </div>
         </div>
@@ -607,9 +608,12 @@
         <div>
           <div class="collection-kicker">LOCAL COLLECTION &amp; LEDGER</div>
           <h3 id="collection-title">🎒 卡册 · 账本 · 票根</h3>
-          <p>卡册 / 账本 / 票根 / 清单 · 0 服务器 · 仅保存在当前浏览器</p>
+          <p>卡册 / 账本 / 票根 / 清单 · 只保存在这台设备</p>
         </div>
         <div class="collection-head-actions">
+          <button type="button" id="onerland-full-export-btn" class="collection-copy-link" title="把卡册、账本、清单、图鉴和票夹一起导出成一个文件">📦 导出全部备份</button>
+          <button type="button" id="onerland-full-import-btn" class="collection-copy-link" title="从全部备份文件恢复收藏和票夹">📥 导入全部备份</button>
+          <input type="file" id="onerland-full-import-input" accept=".json,application/json" hidden>
           <button type="button" id="collection-copy-link" class="collection-copy-link" onclick="copyCollectionDirectLink()" title="复制当前卡册 / 账本的直达链接">🔗 复制直达链接</button>
           <button type="button" class="collection-close" onclick="closeCollectionModal()" aria-label="关闭卡册 · 账本 · 票根">×</button>
         </div>
@@ -620,6 +624,7 @@
         <button type="button" id="collection-tab-ledger" class="collection-tab" role="tab" aria-selected="false" aria-controls="ledger-pane">💰 追星总账本</button>
         <button type="button" id="collection-tab-wallet" class="collection-tab" role="tab" aria-selected="false" aria-controls="wallet-pane">🎟️ 票根收纳</button>
         <button type="button" id="collection-tab-checklist" class="collection-tab" role="tab" aria-selected="false" aria-controls="checklist-pane">🧳 观演备忘清单</button>
+        <button type="button" id="collection-tab-guide" class="collection-tab" role="tab" aria-selected="false" aria-controls="guide-pane">✅ 图鉴打勾</button>
       </div>
 
       <div id="collection-pane" class="collection-pane" role="tabpanel" aria-labelledby="collection-tab-binder">
@@ -660,7 +665,7 @@
         </div>
         <div class="collection-toolbar-actions">
           <button type="button" class="collection-primary-btn" onclick="openCollectionEditor()">＋ 新增条目</button>
-          <button type="button" id="collection-export-btn">📤 导出完整 JSON</button>
+          <button type="button" id="collection-export-btn">📤 导出备份文件</button>
           <button type="button" id="collection-import-btn">📥 导入恢复</button>
           <input type="file" id="collection-import-input" accept=".json,application/json" hidden>
         </div>
@@ -703,7 +708,7 @@
           </div>
           <div class="ledger-actions">
             <button type="button" id="ledger-add-toggle" class="collection-primary-btn">＋ 记一笔</button>
-            <button type="button" id="ledger-export-btn">📤 导出完整 JSON</button>
+            <button type="button" id="ledger-export-btn">📤 导出备份文件</button>
             <button type="button" id="ledger-import-btn">📥 导入恢复</button>
             <input type="file" id="ledger-import-input" accept=".json,application/json" hidden>
           </div>
@@ -731,7 +736,7 @@
 
         <div id="ledger-bars" class="ledger-bars" aria-live="polite"></div>
         <div id="ledger-list" class="ledger-list" aria-live="polite"></div>
-        <div class="ledger-footnote"><span>卡册买入与已售出回血自动同步 · 手动流水可删除 · 0 服务器</span><span id="ledger-filter-summary"></span></div>
+        <div class="ledger-footnote"><span>卡册买入与已售出回血会自动同步 · 手动流水可删除 · 只存在这台设备</span><span id="ledger-filter-summary"></span></div>
       </div>
 
       <div id="wallet-pane" class="wallet-pane hidden" role="tabpanel" aria-labelledby="collection-tab-wallet">
@@ -769,7 +774,28 @@
         </form>
 
         <div id="checklist-list" class="checklist-list" aria-live="polite"></div>
-        <div class="checklist-footnote">清单仅保存在本机浏览器，可随卡册与账本 JSON 一起导出恢复。</div>
+        <div class="checklist-footnote">清单只保存在这台设备，可随卡册与账本备份一起导出恢复。</div>
+      </div>
+
+      <div id="guide-pane" class="guide-pane hidden" role="tabpanel" aria-labelledby="collection-tab-guide">
+        <div class="guide-head">
+          <div>
+            <strong>专辑 / 小卡 / 周边图鉴</strong>
+            <p class="guide-note">点一下标记「我有 / 我没有 / 我喜欢」，进度只存在这台设备，不上传、不公开。</p>
+          </div>
+          <span id="guide-summary" class="guide-summary">已有 0 · 喜欢 0</span>
+        </div>
+        <div id="guide-categories" class="guide-categories" aria-live="polite"></div>
+        <form id="guide-add-form" class="guide-add-form">
+          <select id="guide-add-category" aria-label="图鉴分类">
+            <option value="album">专辑</option>
+            <option value="card">小卡</option>
+            <option value="merch">周边</option>
+          </select>
+          <input id="guide-add-name" type="text" maxlength="40" placeholder="添加自己的图鉴条目，如：巡演限定小卡" aria-label="图鉴条目名称">
+          <button type="submit" class="collection-primary-btn">＋ 添加</button>
+        </form>
+        <div class="checklist-footnote">默认专辑名取自站内曲目档案；小卡、周边可自己补充，删掉也能随时加回来。</div>
       </div>
     </div>
   </div>
@@ -1394,7 +1420,7 @@
             <p class="text-[10px] text-slate-400">数据取自 Cloudflare Web Analytics，不保存访客明细；缓存 5 分钟。</p>
           </div>
           <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
-            <div class="font-bold text-slate-800">📦 导出全站数据备份（JSON）</div>
+            <div class="font-bold text-slate-800">📦 导出全站数据备份</div>
             <div class="flex items-center gap-2 flex-wrap">
               <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="exportOnerlandBackup(false)">轻量结构备份（不含图片，秒级下载）</button>
               <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="exportOnerlandBackup(true)">全量含图备份</button>
@@ -1571,66 +1597,66 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script defer src="./js/config.js?v=20261222_1439"></script>
-  <script defer src="./js/net-guard.js?v=20261222_1439"></script>
-  <script defer src="./js/kill-switch.js?v=20261222_1439"></script>
-  <script defer src="./js/ocr-loader.js?v=20261222_1439"></script>
-  <script defer src="./js/poster-local.js?v=20261222_1439"></script>
-  <script defer src="./js/store.js?v=20261222_1439"></script>
-  <script defer src="./js/icons.js?v=20261222_1439"></script>
-  <script defer src="./js/weather.js?v=20261222_1439"></script>
-  <script defer src="./js/home-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/shows-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/rolling-digits.js?v=20261222_1439"></script>
-  <script defer src="./js/segmented-thumb.js?v=20261222_1439"></script>
-  <script defer src="./js/perf-images.js?v=20261222_1439"></script>
-  <script defer src="./js/flip.js?v=20261222_1439"></script>
-  <script defer src="./js/reveal.js?v=20261222_1439"></script>
-  <script defer src="./js/ripple.js?v=20261222_1439"></script>
-  <script defer src="./js/press-feedback.js?v=20261222_1439"></script>
-  <script defer src="./js/number-ticker.js?v=20261222_1439"></script>
-  <script defer src="./js/scroll-progress.js?v=20261222_1439"></script>
-  <script defer src="./js/magnet.js?v=20261222_1439"></script>
-  <script defer src="./js/daily-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/almanac-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/oracle-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/woodfish-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/collection-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/ticket-seat-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/parser.js?v=20261222_1439"></script>
-  <script defer src="./js/china-map-data.js?v=20261222_1439"></script>
-  <script defer src="./js/footprint-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/photo-album.js?v=20261222_1439"></script>
-  <script defer src="./js/setlist-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/ticket-wallet.js?v=20261222_1439"></script>
-  <script defer src="./js/ticket-wallet-sync.js?v=20261222_1439"></script>
-  <script defer src="./js/admin-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/auth-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/footprint-sync.js?v=20261222_1439"></script>
-  <script defer src="./js/travel-helper.js?v=20261222_1439"></script>
-  <script defer src="./js/chant-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/led-banner.js?v=20261222_1439"></script>
-  <script defer src="./js/brand-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/fandom-sync.js?v=20261222_1439"></script>
-  <script defer src="./js/feedback-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/quick-nav.js?v=20261222_1439"></script>
-  <script defer src="./js/site-notice.js?v=20261222_1439"></script>
-  <script defer src="./js/admin-pending.js?v=20261222_1439"></script>
-  <script defer src="./js/postcard-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/official-accounts.js?v=20261222_1439"></script>
-  <script defer src="./js/mini-phone.js?v=20261222_1439"></script>
-  <script defer src="./js/media-archive.js?v=20261222_1439"></script>
-  <script defer src="./js/music-archive.js?v=20261222_1439"></script>
-  <script defer src="./js/assistant-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/install-hint.js?v=20261222_1439"></script>
-  <script defer src="./js/onboarding-ui.js?v=20261222_1439"></script>
-  <script defer src="./js/vendor-loader.js?v=20261222_1439"></script>
-  <script defer src="./js/tool-mode.js?v=20261222_1439"></script>
-  <script defer src="./js/pure-tools.js?v=20261222_1439"></script>
-  <script defer src="./js/image-tools.js?v=20261222_1439"></script>
-  <script defer src="./js/media-tools.js?v=20261222_1439"></script>
-  <script defer src="./js/site-domain.js?v=20261222_1439"></script>
-  <script defer src="./js/pull-refresh.js?v=20261222_1439"></script>
+  <script defer src="./js/config.js?v=20261222_2116"></script>
+  <script defer src="./js/net-guard.js?v=20261222_2116"></script>
+  <script defer src="./js/kill-switch.js?v=20261222_2116"></script>
+  <script defer src="./js/ocr-loader.js?v=20261222_2116"></script>
+  <script defer src="./js/poster-local.js?v=20261222_2116"></script>
+  <script defer src="./js/store.js?v=20261222_2116"></script>
+  <script defer src="./js/icons.js?v=20261222_2116"></script>
+  <script defer src="./js/weather.js?v=20261222_2116"></script>
+  <script defer src="./js/home-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/shows-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/rolling-digits.js?v=20261222_2116"></script>
+  <script defer src="./js/segmented-thumb.js?v=20261222_2116"></script>
+  <script defer src="./js/perf-images.js?v=20261222_2116"></script>
+  <script defer src="./js/flip.js?v=20261222_2116"></script>
+  <script defer src="./js/reveal.js?v=20261222_2116"></script>
+  <script defer src="./js/ripple.js?v=20261222_2116"></script>
+  <script defer src="./js/press-feedback.js?v=20261222_2116"></script>
+  <script defer src="./js/number-ticker.js?v=20261222_2116"></script>
+  <script defer src="./js/scroll-progress.js?v=20261222_2116"></script>
+  <script defer src="./js/magnet.js?v=20261222_2116"></script>
+  <script defer src="./js/daily-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/almanac-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/oracle-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/woodfish-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/collection-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/ticket-seat-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/parser.js?v=20261222_2116"></script>
+  <script defer src="./js/china-map-data.js?v=20261222_2116"></script>
+  <script defer src="./js/footprint-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/photo-album.js?v=20261222_2116"></script>
+  <script defer src="./js/setlist-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/ticket-wallet.js?v=20261222_2116"></script>
+  <script defer src="./js/ticket-wallet-sync.js?v=20261222_2116"></script>
+  <script defer src="./js/admin-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/auth-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/footprint-sync.js?v=20261222_2116"></script>
+  <script defer src="./js/travel-helper.js?v=20261222_2116"></script>
+  <script defer src="./js/chant-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/led-banner.js?v=20261222_2116"></script>
+  <script defer src="./js/brand-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/fandom-sync.js?v=20261222_2116"></script>
+  <script defer src="./js/feedback-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/quick-nav.js?v=20261222_2116"></script>
+  <script defer src="./js/site-notice.js?v=20261222_2116"></script>
+  <script defer src="./js/admin-pending.js?v=20261222_2116"></script>
+  <script defer src="./js/postcard-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/official-accounts.js?v=20261222_2116"></script>
+  <script defer src="./js/mini-phone.js?v=20261222_2116"></script>
+  <script defer src="./js/media-archive.js?v=20261222_2116"></script>
+  <script defer src="./js/music-archive.js?v=20261222_2116"></script>
+  <script defer src="./js/assistant-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/install-hint.js?v=20261222_2116"></script>
+  <script defer src="./js/onboarding-ui.js?v=20261222_2116"></script>
+  <script defer src="./js/vendor-loader.js?v=20261222_2116"></script>
+  <script defer src="./js/tool-mode.js?v=20261222_2116"></script>
+  <script defer src="./js/pure-tools.js?v=20261222_2116"></script>
+  <script defer src="./js/image-tools.js?v=20261222_2116"></script>
+  <script defer src="./js/media-tools.js?v=20261222_2116"></script>
+  <script defer src="./js/site-domain.js?v=20261222_2116"></script>
+  <script defer src="./js/pull-refresh.js?v=20261222_2116"></script>
   <script>
     // 业务脚本已改为 defer，启动逻辑必须等它们执行完（DOMContentLoaded 之前）再跑
     document.addEventListener('DOMContentLoaded', function () {
@@ -1716,6 +1742,6 @@
       <div id="anniversary-manager-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
     </div>
   </div>
-  <script defer src="./onerland-snow.js?v=20261222_1439"></script>
+  <script defer src="./onerland-snow.js?v=20261222_2116"></script>
 </body>
 </html>
