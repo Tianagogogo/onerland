@@ -42,7 +42,8 @@
     chain: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/>',
     copy: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/>',
     squad: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5"/><path d="M16 6h5v5"/><path d="m21 6-3 3-2-2"/>',
-    ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 1 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 0-4Z"/><path d="M13 6v12"/>'
+    ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 1 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 0-4Z"/><path d="M13 6v12"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.5-1.5"/>'
   };
   function iconSvg(key) {
     return `<svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[key] || ICON_PATHS.copy}</svg>`;
@@ -51,15 +52,16 @@
   const TOOLS = [
     { key: 'light', icon: 'light', title: '补光灯', desc: '全屏纯色 · 应援色', aliases: '补光 灯 应援色 屏幕 亮 提亮 light', group: '演出现场' },
     { key: 'clock', icon: 'clock', title: '抢票时钟 / 练手速', desc: '开票倒计时 · 练手速', aliases: '抢票 时钟 倒计时 手速 反应 秒表 校时 开票 clock timer', group: '演出现场' },
-    { key: 'practice', icon: 'ticket', title: '抢票模拟练习', desc: '选票档 · 选座 · 滑块 · 计时打分', aliases: '抢票 模拟 练习 大麦 选座 滑块 验证 计时 打分 ticket practice', group: '演出现场', adminOnly: true },
+    { key: 'practice', icon: 'ticket', title: '抢票模拟练习', desc: '大麦 · 猫眼 · 携程 · 坤音商城', aliases: '抢票 模拟 练习 大麦 猫眼 携程 坤音商城 选票档 观演人 支付 计时 打分 ticket practice', group: '演出现场', adminOnly: true },
     { key: 'aa', icon: 'aa', title: '多人 AA 结算器', desc: 'AA 分账 · 一键算转账', aliases: 'AA 分账 结算 转账 账本 聚餐 均摊 分摊', group: '实用效率' },
     { key: 'fx', icon: 'fx', title: '实时汇率换算', desc: '常用币种 · 输入即换算', aliases: '汇率 换算 货币 外币 换汇 日元 美元 港币 fx', group: '实用效率' },
     { key: 'qr', icon: 'qr', title: '二维码工具', desc: '生成美化 · 图片识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
     { key: 'chain', icon: 'chain', title: '接龙清理 & 抽人', desc: '去重 · 提取信息 · 抽人', aliases: '接龙 去重 抽奖 抽人 名单 提取 清理 接龙清理', group: '实用效率' },
     { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简 · 字数 · 用词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' },
+    { key: 'linksave', icon: 'link', title: '链接存图', desc: '小红书 / 抖音 · 存原图到本机', aliases: '链接收图 存原图 小红书 抖音 图片 下载 访客 linksave', group: '实用效率', adminOnly: true },
     { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '集合节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true }
   ];
-  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'practice'];
+  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'practice', 'linksave'];
 
   let modal = null;
   let currentModalKey = '';
@@ -464,7 +466,7 @@
 
   // ---------- 工具渲染 ----------
   function renderTool(key) {
-    const renderers = { light: renderLight, clock: renderClock, practice: renderPractice, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad };
+    const renderers = { light: renderLight, clock: renderClock, practice: renderPractice, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad, linksave: renderLinksave };
     return (renderers[key] || renderCopy)();
   }
 
@@ -520,20 +522,70 @@
       </section>`;
   }
 
-  const PRACTICE_TIERS = [
-    { id: 't380', name: '看台 380', price: 380, left: 60 },
-    { id: 't580', name: '看台 580', price: 580, left: 24 },
-    { id: 't880', name: '内场 880', price: 880, left: 8 },
-    { id: 't1080', name: '内场 1080', price: 1080, left: 3 }
-  ];
+  const PRACTICE_PLATFORMS = {
+    ctrip: {
+      id: 'ctrip', name: '携程', brand: '携程演出票',
+      event: '青岛 · 汪苏泷 2026「明日世界」', date: '10月24日（周六）', venue: '青岛市民健身中心体育场',
+      tiers: [
+        { id: 'ct380', name: '看台 380', price: 380, left: 12 },
+        { id: 'ct480', name: '看台 480', price: 480, left: 8 },
+        { id: 'ct680', name: '看台 680', price: 680, left: 5 },
+        { id: 'ct880', name: '内场 880', price: 880, left: 3 },
+        { id: 'ct1280', name: '内场 1280', price: 1280, left: 0 }
+      ],
+      detailHint: '选日期 → 点票档右侧「预订」', tierBtn: '预订',
+      orderTitle: '订单填写', orderBtn: '确认提交', orderExtra: '不限人群 · 数量 2 张',
+      payTitle: '携程支付', payBtn: '确认支付'
+    },
+    kunyin: {
+      id: 'kunyin', name: '坤音商城', brand: '坤音商城小程序',
+      event: 'ONER「极尽声色」巡回演唱会', date: '12月05日', venue: '坤音商城 · 微信小程序',
+      tiers: [
+        { id: 'ky380', name: '看台 380', price: 380, left: 6 },
+        { id: 'ky580', name: '看台 580', price: 580, left: 4 },
+        { id: 'ky880', name: '内场 880', price: 880, left: 0 }
+      ],
+      detailHint: '选场次 → 选票档 → 点「获取门票」', tierBtn: '获取门票',
+      orderTitle: '确认订单', orderBtn: '提交订单', orderExtra: '观演人已选 1 人 · 需选择收货地址',
+      payTitle: '微信支付', payBtn: '确认支付'
+    },
+    damai: {
+      id: 'damai', name: '大麦', brand: '大麦',
+      event: '【南宁】Evolution×Live 雷鬼进化论演唱会', date: '12月31日（周四）', venue: '南宁国际会展中心',
+      tiers: [
+        { id: 'dm380', name: '看台 380', price: 380, left: 18 },
+        { id: 'dm680', name: '看台 680', price: 680, left: 7 },
+        { id: 'dm980', name: '内场 980', price: 980, left: 2 },
+        { id: 'dm1280', name: '内场 1280', price: 1280, left: 0 }
+      ],
+      detailHint: '点「立即购票」→ 选票档 → 买票人自动勾选', tierBtn: '立即购票',
+      orderTitle: '确认购票', orderBtn: '提交订单', orderExtra: '买票人已自动勾选 · 不支持选座',
+      payTitle: '支付宝付款', payBtn: '立即支付'
+    },
+    maoyan: {
+      id: 'maoyan', name: '猫眼', brand: '猫眼演出',
+      event: '汪苏泷「明日世界」世界巡回演唱会 · 深圳站', date: '12月31日 20:30', venue: '深圳大运中心体育场',
+      tiers: [
+        { id: 'my380', name: '看台 380', price: 380, left: 9 },
+        { id: 'my680', name: '看台 680', price: 680, left: 4 },
+        { id: 'my980', name: '内场 980', price: 980, left: 2 },
+        { id: 'my1680', name: '内场 1680', price: 1680, left: 0 }
+      ],
+      detailHint: '选场次 → 选票档 → 实名观演人自动勾选', tierBtn: '立即预订',
+      orderTitle: '确认购票', orderBtn: '立即支付', orderExtra: '实名观演人已勾选 · 不支持选座 · 实名购票观演',
+      payTitle: '微信支付', payBtn: '确认支付'
+    }
+  };
   function renderPractice() {
     const best = readLS(LS.practice, null);
     return `
       <div class="pt-practice-stage" id="pt-practice-stage">
         <div class="pt-practice-intro" id="pt-practice-intro">
-          <div class="pt-muted">还原大麦抢票流程：倒计时 → 选票档 → 选座 → 滑块验证 → 提交。全程纯前端假数据，不连接任何真实平台。</div>
+          <div class="pt-muted">按大麦、猫眼、携程、坤音商城真实购票顺序练习：倒计时 → 选票档 → 自动勾选观演人 → 提交支付。全程无选座，纯前端假数据，不连接任何真实平台。</div>
+          <div class="pt-chip-row pt-practice-platforms">
+            ${Object.values(PRACTICE_PLATFORMS).map(p => `<button type="button" class="pt-practice-platform" data-platform="${p.id}"><strong>${p.name}</strong><span>${p.id === 'kunyin' ? '小程序流程' : '详情 → 票档 → 支付'}</span></button>`).join('')}
+          </div>
           <div class="pt-practice-best">${best ? `最佳成绩：${best.score} 分 · ${best.ms} ms` : '还没有练习成绩'}</div>
-          <button type="button" class="pt-primary" id="pt-practice-start">🎯 开始模拟</button>
         </div>
       </div>
       <div class="pt-muted">只练流程和手速，不涉及真实账号、支付或下单。</div>`;
@@ -541,8 +593,7 @@
   function bindPractice(body) {
     const stage = $('#pt-practice-stage', body);
     if (!stage) return;
-    let state = { phase: 'intro', startedAt: 0, mistakes: 0, tier: null, seat: '', timer: 0 };
-    const best0 = readLS(LS.practice, null);
+    let state = { phase: 'intro', platform: null, startedAt: 0, mistakes: 0, tier: null, timer: 0 };
     function elapsed() { return state.startedAt ? Math.max(0, Date.now() - state.startedAt) : 0; }
     function clearTimer() { if (state.timer) { cancelAnimationFrame(state.timer); state.timer = 0; } if (practiceRaf) { cancelAnimationFrame(practiceRaf); practiceRaf = 0; } }
     function tick() {
@@ -551,12 +602,12 @@
       state.timer = requestAnimationFrame(tick);
       practiceRaf = state.timer;
     }
-    function start() {
+    function start(platformId) {
       clearTimer();
-      state = { phase: 'countdown', startedAt: 0, mistakes: 0, tier: null, seat: '', timer: 0 };
+      state = { phase: 'countdown', platform: PRACTICE_PLATFORMS[platformId] || PRACTICE_PLATFORMS.damai, startedAt: 0, mistakes: 0, tier: null, timer: 0 };
       let n = 3;
       const paint = () => {
-        stage.innerHTML = `<div class="pt-practice-count">${n > 0 ? n : '开抢！'}</div><div class="pt-muted">倒计时结束自动进入选票档</div>`;
+        stage.innerHTML = `<div class="pt-practice-count">${n > 0 ? n : '开抢！'}</div><div class="pt-muted">${n > 0 ? '倒计时结束进入' : ''}${esc(state.platform.brand)} 购票流程</div>`;
       };
       paint();
       const iv = setInterval(() => {
@@ -564,70 +615,71 @@
         n -= 1;
         if (n >= 0) { paint(); return; }
         clearInterval(iv);
-        state.phase = 'tier';
+        state.phase = 'detail';
         state.startedAt = Date.now();
-        paintTier();
+        paintDetail();
         tick();
-      }, 700);
+      }, 650);
     }
-    function timerBar() {
-      return `<div class="pt-practice-top"><span class="pt-practice-step">${state.phase === 'tier' ? '① 选票档' : state.phase === 'seat' ? '② 选座' : '③ 滑块验证'}</span><strong id="pt-practice-clock">${(elapsed() / 1000).toFixed(1)}s</strong></div>`;
+    function timerBar(step) {
+      return `<div class="pt-practice-top"><span class="pt-practice-step">${esc(state.platform ? state.platform.brand : '')} · ${step}</span><strong id="pt-practice-clock">${(elapsed() / 1000).toFixed(1)}s</strong></div>`;
     }
-    function paintTier() {
-      stage.innerHTML = `${timerBar()}<div class="pt-practice-title">选择票档</div><div class="pt-chip-row">
-        ${PRACTICE_TIERS.map(t => `<button type="button" class="pt-practice-tier" data-tier="${t.id}"><strong>${t.name}</strong><span>¥${t.price} · 余 ${t.left}</span></button>`).join('')}
-      </div><div class="pt-muted">点一个票档继续</div>`;
+    function paintDetail() {
+      const p = state.platform;
+      const tiers = p.tiers.map(t => `<button type="button" class="pt-practice-tier${t.left <= 0 ? ' is-off' : ''}" data-tier="${t.id}" ${t.left <= 0 ? 'aria-disabled="true"' : ''}>
+        <span class="pt-practice-tier-main"><strong>${t.name}</strong><span>¥${t.price}</span></span>
+        <span class="pt-practice-tier-side">${t.left > 0 ? `${esc(p.tierBtn)}` : '缺货登记'}</span>
+      </button>`).join('');
+      stage.innerHTML = `${timerBar('① 选票档')}
+        <div class="pt-practice-paper">
+          <div class="pt-practice-paper-head"><span>${esc(p.name)}</span><em>${esc(p.date)}</em></div>
+          <div class="pt-practice-title">${esc(p.event)}</div>
+          <div class="pt-muted">${esc(p.venue)}</div>
+          <div class="pt-practice-tier-list">${tiers}</div>
+          <div class="pt-muted">${esc(p.detailHint)}；全程无选座</div>
+        </div>`;
       $all('[data-tier]', stage).forEach(btn => btn.addEventListener('click', () => {
-        const conf = PRACTICE_TIERS.find(x => x.id === btn.dataset.tier);
+        const conf = p.tiers.find(x => x.id === btn.dataset.tier);
         if (!conf || conf.left <= 0) { state.mistakes += 1; toast('这个票档没票了，换一个'); return; }
         state.tier = conf;
-        state.phase = 'seat';
-        paintSeat();
+        state.phase = 'order';
+        paintOrder();
       }));
     }
-    function paintSeat() {
-      const occupied = new Set(['r1c2', 'r1c5', 'r2c1', 'r2c6', 'r3c3', 'r3c4', 'r4c2', 'r4c5', 'r5c1', 'r5c6']);
-      let html = '';
-      for (let r = 1; r <= 5; r++) {
-        html += '<div class="pt-practice-seat-row">';
-        for (let c = 1; c <= 6; c++) {
-          const id = `r${r}c${c}`;
-          const off = occupied.has(id);
-          html += `<button type="button" class="pt-practice-seat${off ? ' is-off' : ''}" data-seat="${id}" ${off ? 'disabled aria-disabled="true"' : ''}>${r}-${c}</button>`;
-        }
-        html += '</div>';
-      }
-      stage.innerHTML = `${timerBar()}<div class="pt-practice-title">选择座位 · ${esc(state.tier.name)}</div><div class="pt-practice-seats">${html}</div><div class="pt-muted">灰色座位不可选；点一个亮着的座位</div>`;
-      $all('[data-seat]', stage).forEach(btn => btn.addEventListener('click', () => {
-        if (btn.classList.contains('is-off')) { state.mistakes += 1; return; }
-        state.seat = btn.dataset.seat;
-        state.phase = 'slider';
-        paintSlider();
-      }));
+    function paintOrder() {
+      const p = state.platform;
+      const total = state.tier ? state.tier.price * (p.id === 'ctrip' ? 2 : 1) : 0;
+      stage.innerHTML = `${timerBar('② 确认订单')}
+        <div class="pt-practice-paper">
+          <div class="pt-practice-paper-head"><span>${esc(p.orderTitle)}</span><em>${esc(p.date)}</em></div>
+          <div class="pt-practice-title">${esc(p.event)}</div>
+          <div class="pt-practice-summary-row"><span>票档</span><strong>${esc(state.tier ? state.tier.name : '')} · ¥${state.tier ? state.tier.price : 0}</strong></div>
+          <div class="pt-practice-summary-row"><span>数量</span><strong>${p.id === 'ctrip' ? '2 张' : '1 张'}</strong></div>
+          <div class="pt-practice-summary-row"><span>观演人</span><strong>✅ 已自动勾选</strong></div>
+          ${p.id === 'kunyin' ? '<div class="pt-practice-summary-row"><span>收货地址</span><strong>已选默认地址</strong></div>' : ''}
+          <div class="pt-practice-total"><span>合计</span><strong>¥${total}</strong></div>
+          <div class="pt-muted">${esc(p.orderExtra)}；没有选座环节</div>
+          <button type="button" class="pt-primary" id="pt-practice-order-submit">${esc(p.orderBtn)}</button>
+        </div>`;
+      const submit = $('#pt-practice-order-submit', stage);
+      if (submit) submit.addEventListener('click', () => { state.phase = 'pay'; paintPay(); });
     }
-    function paintSlider() {
-      stage.innerHTML = `${timerBar()}<div class="pt-practice-title">拖动滑块完成验证</div>
-        <div class="pt-practice-slider" id="pt-practice-slider"><span class="pt-practice-slider-fill" id="pt-practice-fill"></span><button type="button" class="pt-practice-thumb" id="pt-practice-thumb" aria-label="拖动滑块">→</button></div>
-        <div class="pt-muted">按住右边滑块，拖到最右侧松手提交</div>`;
-      const track = $('#pt-practice-slider', stage);
-      const thumb = $('#pt-practice-thumb', stage);
-      const fill = $('#pt-practice-fill', stage);
-      let dragging = false;
-      const max = () => Math.max(1, track.getBoundingClientRect().width - thumb.getBoundingClientRect().width - 4);
-      const move = clientX => {
-        const rect = track.getBoundingClientRect();
-        const start = rect.left + 2;
-        const w = thumb.getBoundingClientRect().width;
-        const x = Math.max(0, Math.min(rect.width - w - 4, clientX - start - w / 2));
-        thumb.style.transform = `translateX(${x}px)`;
-        fill.style.width = `${x + w / 2}px`;
-        if (x >= max() - 3) finish();
-      };
-      thumb.addEventListener('pointerdown', ev => { dragging = true; thumb.setPointerCapture && thumb.setPointerCapture(ev.pointerId); });
-      thumb.addEventListener('pointermove', ev => { if (dragging) move(ev.clientX); });
-      const end = () => { dragging = false; };
-      thumb.addEventListener('pointerup', end);
-      thumb.addEventListener('pointercancel', end);
+    function paintPay() {
+      const p = state.platform;
+      const total = state.tier ? state.tier.price * (p.id === 'ctrip' ? 2 : 1) : 0;
+      stage.innerHTML = `${timerBar('③ 提交支付')}
+        <div class="pt-practice-paper">
+          <div class="pt-practice-paper-head"><span>${esc(p.payTitle)}</span><em>¥${total}</em></div>
+          <div class="pt-practice-pay-row"><span>付款方式</span><strong>${p.id === 'damai' ? '支付宝' : '微信支付'}</strong></div>
+          <div class="pt-practice-summary-row"><span>订单内容</span><strong>${esc(p.event)}</strong></div>
+          <div class="pt-practice-summary-row"><span>票档</span><strong>${esc(state.tier ? state.tier.name : '')}</strong></div>
+          <button type="button" class="pt-primary" id="pt-practice-pay-submit">${esc(p.payBtn)}</button>
+          <button type="button" class="pt-secondary" id="pt-practice-pay-cancel">返回修改</button>
+        </div>`;
+      const pay = $('#pt-practice-pay-submit', stage);
+      const cancel = $('#pt-practice-pay-cancel', stage);
+      if (pay) pay.addEventListener('click', finish);
+      if (cancel) cancel.addEventListener('click', () => { state.mistakes += 1; state.phase = 'detail'; paintDetail(); });
     }
     function finish() {
       clearTimer();
@@ -639,15 +691,110 @@
       if (better) writeLS(LS.practice, { score: pts, ms, at: Date.now() });
       stage.innerHTML = `<div class="pt-practice-result">
         <div class="pt-practice-score">${pts} 分</div>
-        <div class="pt-muted">用时 ${(ms / 1000).toFixed(1)} 秒 · 操作失误 ${state.mistakes} 次${better ? ' · 新纪录！' : ''}</div>
-        <div class="pt-practice-summary">票档：${esc(state.tier ? state.tier.name : '—')}${state.seat ? ` · 座位 ${esc(state.seat)}` : ''}</div>
+        <div class="pt-muted">${esc(state.platform.name)} · 用时 ${(ms / 1000).toFixed(1)} 秒 · 操作失误 ${state.mistakes} 次${better ? ' · 新纪录！' : ''}</div>
+        <div class="pt-practice-summary">流程：倒计时 → 选票档 → 自动勾选观演人 → 提交支付（无选座）</div>
+        <div class="pt-practice-summary">票档：${esc(state.tier ? state.tier.name : '—')}</div>
         <button type="button" class="pt-primary" id="pt-practice-again">再练一次</button>
       </div>`;
       const again = $('#pt-practice-again', stage);
-      if (again) again.addEventListener('click', start);
+      if (again) again.addEventListener('click', () => {
+        stage.innerHTML = `<div class="pt-practice-intro"><div class="pt-muted">换一个平台继续练习：</div><div class="pt-chip-row pt-practice-platforms">${Object.values(PRACTICE_PLATFORMS).map(p => `<button type="button" class="pt-practice-platform" data-platform="${p.id}"><strong>${p.name}</strong><span>${p.id === 'kunyin' ? '小程序流程' : '详情 → 票档 → 支付'}</span></button>`).join('')}</div></div>`;
+        bindPlatformButtons();
+      });
     }
-    const startBtn = $('#pt-practice-start', stage);
-    if (startBtn) startBtn.addEventListener('click', start);
+    function bindPlatformButtons() {
+      $all('[data-platform]', stage).forEach(btn => btn.addEventListener('click', () => start(btn.dataset.platform)));
+    }
+    bindPlatformButtons();
+  }
+
+  function renderLinksave() {
+    return `
+      <div class="pt-muted">粘贴小红书或抖音的公开分享链接 / 分享文案，解析后把图片存到这台设备。只解析公开内容，不需要登录，也不会上传你的链接。</div>
+      <textarea id="pt-linksave-input" rows="4" placeholder="粘贴分享链接或整段分享文案，例如：https://www.xiaohongshu.com/explore/..."></textarea>
+      <div class="pt-btn-row">
+        <button type="button" class="pt-primary" id="pt-linksave-parse">🔎 解析图片</button>
+        <button type="button" class="pt-secondary" id="pt-linksave-clear">清空</button>
+      </div>
+      <div id="pt-linksave-status" class="pt-muted" role="status"></div>
+      <div id="pt-linksave-list" class="pt-linksave-list"></div>`;
+  }
+  function bindLinksave(body) {
+    const input = $('#pt-linksave-input', body);
+    const parseBtn = $('#pt-linksave-parse', body);
+    const clearBtn = $('#pt-linksave-clear', body);
+    const status = $('#pt-linksave-status', body);
+    const list = $('#pt-linksave-list', body);
+    if (!input || !parseBtn || !list) return;
+    let images = [];
+    function setStatus(text, isError) {
+      if (!status) return;
+      status.textContent = text || '';
+      status.classList.toggle('is-error', Boolean(isError));
+    }
+    async function downloadOne(imgUrl, idx) {
+      const res = await fetch(`/api/media-image?img=${encodeURIComponent(imgUrl)}`);
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try { const data = await res.json(); if (data && data.error) msg = data.error; } catch (e) { /* ignore */ }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ONERLAND_${new Date().toISOString().slice(0, 10)}_${idx + 1}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+    function paint() {
+      list.innerHTML = images.map((img, idx) => `<div class="pt-linksave-item">
+        <img src="/api/media-image?img=${encodeURIComponent(img)}" alt="第 ${idx + 1} 张原图" loading="lazy" />
+        <button type="button" class="pt-secondary pt-linksave-dl" data-idx="${idx}">保存第 ${idx + 1} 张</button>
+      </div>`).join('');
+      $all('.pt-linksave-dl', list).forEach(btn => btn.addEventListener('click', async () => {
+        const idx = Number(btn.dataset.idx);
+        const old = btn.textContent;
+        btn.disabled = true; btn.textContent = '保存中…';
+        try {
+          await downloadOne(images[idx], idx);
+          setStatus(`已保存第 ${idx + 1} 张原图到本机`, false);
+        } catch (e) {
+          setStatus(`保存失败：${e && e.message ? e.message : '网络错误'}`, true);
+        } finally {
+          btn.disabled = false; btn.textContent = old;
+        }
+      }));
+    }
+    if (clearBtn) clearBtn.addEventListener('click', () => {
+      input.value = ''; images = []; list.innerHTML = ''; setStatus('', false); input.focus();
+    });
+    parseBtn.addEventListener('click', async () => {
+      const raw = String(input.value || '').trim();
+      const match = raw.match(/https?:\/\/[^\s]+/);
+      const link = match ? match[0].replace(/[，。！？、）)】\]】]+$/g, '') : '';
+      if (!link) { setStatus('没有识别到链接：请粘贴以 http(s):// 开头的完整分享链接', true); return; }
+      parseBtn.disabled = true; parseBtn.textContent = '解析中…';
+      list.innerHTML = ''; images = []; setStatus('正在打开公开页解析图片…', false);
+      try {
+        const res = await fetch(`/api/media-image?url=${encodeURIComponent(link)}`);
+        let data = null;
+        try { data = await res.json(); } catch (e) { data = null; }
+        if (!res.ok || !data || !data.ok || !Array.isArray(data.images) || !data.images.length) {
+          throw new Error((data && data.error) || `解析失败（HTTP ${res.status}）`);
+        }
+        images = data.images;
+        setStatus(`解析成功：共 ${images.length} 张${data.title ? ` · ${data.title}` : ''}。逐张点保存到本机。`, false);
+        paint();
+      } catch (e) {
+        setStatus(`解析失败：${e && e.message ? e.message : '网络错误'}`, true);
+      } finally {
+        parseBtn.disabled = false; parseBtn.textContent = '🔎 解析图片';
+      }
+    });
   }
 
   function defaultAA() {
@@ -759,7 +906,7 @@
 
   // ---------- 绑定 ----------
   function bindTool(key, body) {
-    const bind = { light: bindLight, clock: bindClock, practice: bindPractice, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad };
+    const bind = { light: bindLight, clock: bindClock, practice: bindPractice, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad, linksave: bindLinksave };
     if (bind[key]) bind[key](body);
   }
 

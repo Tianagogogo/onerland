@@ -49,6 +49,7 @@
     query: '',
     tags: new Set(),
     view: readView(),
+    recent3: false,
     tagsExpanded: false,
     monthsLimit: 4,
     dayLimit: 3,
@@ -140,15 +141,17 @@
   function readView() {
     try {
       const v = localStorage.getItem('ma_view_mode');
-      if (v === 'day' && !isAdminUnlocked()) return 'grid';
-      return v === 'phone' || v === 'day' ? v : 'grid';
+      return v === 'phone' ? 'phone' : 'grid';
     } catch (e) { return 'grid'; }
   }
   window.setMediaArchiveView = function (mode) {
-    if (mode === 'day' && !isAdminUnlocked()) mode = 'grid';
-    const next = mode === 'phone' ? 'phone' : (mode === 'day' ? 'day' : 'grid');
+    const next = mode === 'phone' ? 'phone' : 'grid';
     state.view = next;
     try { localStorage.setItem('ma_view_mode', next); } catch (e) { /* 忽略 */ }
+    render();
+  };
+  window.toggleMediaArchiveRecent3 = function () {
+    state.recent3 = !state.recent3;
     render();
   };
 
@@ -299,9 +302,9 @@
         </div>
       </div>
       <div class="ma-view-row">
+        <button type="button" class="ma-chip ma-recent3-btn${state.recent3 ? ' is-active' : ''}" onclick="window.toggleMediaArchiveRecent3()" aria-pressed="${state.recent3}">🕒 近三天动态</button>
         <div class="nav-segment mp-view-segment" data-seg-thumb>
           <button type="button" class="nav-pill${state.view === 'grid' ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('grid')">网格视图</button>
-          ${isAdminUnlocked() ? `<button type="button" class="nav-pill${state.view === 'day' ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('day')">按天补课</button>` : ''}
           <button type="button" class="nav-pill${phone ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('phone')">小手机视图</button>
         </div>
       </div>
@@ -372,8 +375,27 @@
       ${rest > 0 ? `<div class="ma-load-more"><button type="button" class="ma-chip" onclick="window.loadMoreMediaArchiveDays()">再看 ${Math.min(3, rest)} 天（剩余 ${rest} 天）</button></div>` : ''}`;
   }
 
+  function recentResultsHtml(rows, allTags) {
+    const sorted = rows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const dates = Array.from(new Set(sorted.map(item => item.date || '日期未知'))).slice(0, 3);
+    const keep = new Set(dates);
+    const shownRows = sorted.filter(item => keep.has(item.date || '日期未知'));
+    const body = dates.length ? dates.map(date => {
+      const list = shownRows.filter(item => (item.date || '日期未知') === date);
+      return `<div class="ma-group ma-day-group">
+        <div class="ma-group-head ma-day-head"><strong>📅 ${esc(date)}</strong><span>${list.length} 条</span></div>
+        <div class="ma-grid">${list.map(cardHtml).join('')}</div>
+      </div>`;
+    }).join('') : '<div class="ma-empty">最近三天还没有物料，稍后刷新看看。</div>';
+    const selected = state.tags.size ? ` · 已选标签 ${Array.from(state.tags).map(t => esc(t)).join(' + ')}` : '';
+    return `${tagBarHtml(allTags)}
+      <p class="ma-note">🕒 近三天动态：只看最近三个有物料的日期，按天整理；每条都标了成员和来源平台，点封面看原帖。</p>
+      <div class="ma-count">近三天动态 ${shownRows.length} 条 · ${dates.length} 天${selected}</div>
+      ${body}`;
+  }
+
   function resultsHtml(allTags, rows) {
-    if (state.view === 'day') return dayResultsHtml(rows, allTags);
+    if (state.recent3) return recentResultsHtml(rows, allTags);
     const hasQuery = Boolean((state.query || '').trim());
     const hasOtherFilter = state.member !== 'all' || state.platform !== 'all' || state.year !== 'all' || state.tags.size > 0;
     const hasFilter = hasQuery || hasOtherFilter;
@@ -742,10 +764,6 @@
   };
 
   window.refreshMediaArchiveAdminView = function () {
-    if (!isAdminUnlocked() && state.view === 'day') {
-      state.view = 'grid';
-      try { localStorage.setItem('ma_view_mode', 'grid'); } catch (e) { /* ignore */ }
-    }
     const host = document.getElementById('media-archive-root');
     if (!host || host.classList.contains('hidden')) return;
     render();

@@ -743,7 +743,8 @@
 
   // ================= ✅ 图鉴打勾（纯本地） =================
   function guideAdminAllowed() {
-    return Boolean(window.AppState && (AppState.isAdminPasswordVerified || AppState.isAdmin));
+    // 图鉴打勾本批下线：管理员状态也不展示入口
+    return false;
   }
   function syncGuideAdminVisibility() {
     const allowed = guideAdminAllowed();
@@ -849,7 +850,7 @@
     guideState.items.push({ id: `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, cat: targetCat, name: clean, status: 'miss', custom: true });
     saveGuideData();
     renderGuide();
-    toast('已添加到图鉴');
+    toast('已添加');
   }
   function deleteGuideItem(id) {
     const item = guideState.items.find(x => x.id === String(id));
@@ -971,7 +972,7 @@
 
   function switchCollectionTab(tab) {
     if (tab === 'guide' && !guideAdminAllowed()) tab = 'binder';
-    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' || tab === 'guide' ? tab : 'binder';
+    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' ? tab : 'binder';
     applyCollectionTab();
     if (state.activeTab === 'ledger') {
       syncLedgerFilters();
@@ -991,7 +992,7 @@
   // 🔗 复制当前 Tab 的直达链接（卡册 / 账本）
   function copyCollectionDirectLink() {
     const base = `${window.location.origin}${window.location.pathname}`;
-    const tab = state.activeTab === 'ledger' || state.activeTab === 'checklist' || state.activeTab === 'wallet' || state.activeTab === 'guide' ? state.activeTab : 'binder';
+    const tab = state.activeTab === 'ledger' || state.activeTab === 'checklist' || state.activeTab === 'wallet' ? state.activeTab : 'binder';
     const url = `${base}?open=${tab}`;
     const tip = '已复制直达链接，用浏览器打开后点「添加到主屏幕」即可放桌面';
     const done = () => { if (typeof showToast === 'function') showToast(`🔗 ${tip}`); };
@@ -1104,7 +1105,7 @@
 
   function openCollectionModal(tab) {
     if (tab === 'guide' && !guideAdminAllowed()) tab = '';
-    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' || (tab === 'guide' && guideAdminAllowed()) ? tab : state.activeTab;
+    state.activeTab = tab === 'ledger' || tab === 'checklist' || tab === 'wallet' ? tab : state.activeTab;
     syncFilterControls();
     syncExportFields();
     syncLedgerFilters();
@@ -1689,7 +1690,7 @@
     ctx.font = `900 40px "PingFang SC","Microsoft YaHei",sans-serif`;
     const title = state.filters.status === 'wanted'
       ? '卡册与周边 · 求收清单'
-      : (state.filters.status === 'selling' ? '卡册与周边 · 出物清单' : '卡册与周边 · 精选图鉴');
+      : (state.filters.status === 'selling' ? '卡册与周边 · 出物清单' : '卡册与周边 · 精选收藏');
     const titleLines = wrapLines(ctx, title, logicalW - pad * 2, 2);
     titleLines.forEach((line, index) => ctx.fillText(line, pad, 68 + index * 48));
     const titleBottom = 68 + titleLines.length * 48;
