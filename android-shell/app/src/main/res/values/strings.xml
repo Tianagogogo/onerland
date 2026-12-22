@@ -7,6 +7,6 @@
     <string name="shortcut_shows_long">ONERLAND 演出与演出卡</string>
     <string name="shortcut_chant_short">应援宝典</string>
     <string name="shortcut_chant_long">ONERLAND 应援宝典</string>
-    <string name="shortcut_tools_short">工具版</string>
-    <string name="shortcut_tools_long">ONERLAND 观演工具版</string>
+    <string name="shortcut_tools_short">工具箱</string>
+    <string name="shortcut_tools_long">ONERLAND 观演工具箱</string>
 </resources>
