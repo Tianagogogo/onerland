@@ -7,7 +7,7 @@
         android:shortcutLongLabel="@string/shortcut_cover_long"
         android:shortcutShortLabel="@string/shortcut_cover_short">
         <intent
-            android:action="android.intent.action.VIEW"
+            android:action="com.onerland.app.action.COVER"
             android:targetClass="com.onerland.app.MainActivity"
             android:targetPackage="com.onerland.app">
             <data
@@ -22,7 +22,7 @@
         android:shortcutLongLabel="@string/shortcut_shows_long"
         android:shortcutShortLabel="@string/shortcut_shows_short">
         <intent
-            android:action="android.intent.action.VIEW"
+            android:action="com.onerland.app.action.SHOWS"
             android:targetClass="com.onerland.app.MainActivity"
             android:targetPackage="com.onerland.app">
             <data
@@ -37,7 +37,7 @@
         android:shortcutLongLabel="@string/shortcut_phone_long"
         android:shortcutShortLabel="@string/shortcut_phone_short">
         <intent
-            android:action="android.intent.action.VIEW"
+            android:action="com.onerland.app.action.PHONE"
             android:targetClass="com.onerland.app.MainActivity"
             android:targetPackage="com.onerland.app">
             <data
@@ -52,7 +52,7 @@
         android:shortcutLongLabel="@string/shortcut_home_long"
         android:shortcutShortLabel="@string/shortcut_home_short">
         <intent
-            android:action="android.intent.action.VIEW"
+            android:action="com.onerland.app.action.HOME"
             android:targetClass="com.onerland.app.MainActivity"
             android:targetPackage="com.onerland.app">
             <data

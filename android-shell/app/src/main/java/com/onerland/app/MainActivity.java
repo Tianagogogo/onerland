@@ -99,7 +99,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 hideSplash();
-                if ("phone".equals(pendingFeature)) {
+                if ("phone".equals(pendingFeature)
+                        && (url == null ? "" : url).contains("go=daily")) {
                     applyMiniPhoneView();
                 }
             }
@@ -189,15 +190,49 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String normalizeFeature(String raw) {
+        if (raw == null) return null;
+        String feature = raw.trim().toLowerCase(Locale.ROOT);
+        if ("cover".equals(feature) || "daily".equals(feature)) return "cover";
+        if ("shows".equals(feature) || "shows-card".equals(feature)) return "shows";
+        if ("phone".equals(feature) || "mini-phone".equals(feature)) return "phone";
+        if ("home".equals(feature)) return "home";
+        return null;
+    }
+
     private String resolveFeature(Intent intent) {
-        if (intent != null && intent.getData() != null) {
-            Uri data = intent.getData();
-            if ("onerland".equalsIgnoreCase(data.getScheme()) && data.getHost() != null) {
-                String feature = data.getHost().toLowerCase(Locale.ROOT);
-                if ("cover".equals(feature) || "shows".equals(feature)
-                        || "phone".equals(feature) || "home".equals(feature)) {
-                    return feature;
+        if (intent == null) return "home";
+        String action = intent.getAction();
+        if (action != null) {
+            String actionFeature = normalizeFeature(action.substring(action.lastIndexOf('.') + 1));
+            if (actionFeature != null && action.startsWith("com.onerland.app.action.")) {
+                return actionFeature;
+            }
+        }
+        String extra = intent.getStringExtra("shortcut");
+        if (extra == null) extra = intent.getStringExtra("shortcut_id");
+        String extraFeature = normalizeFeature(extra);
+        if (extraFeature != null) return extraFeature;
+        Uri data = intent.getData();
+        if (data != null) {
+            String scheme = data.getScheme();
+            if ("onerland".equalsIgnoreCase(scheme)) {
+                String fromHost = normalizeFeature(data.getHost());
+                if (fromHost != null) return fromHost;
+                String path = data.getPath();
+                if (path != null) {
+                    String trimmed = path.startsWith("/") ? path.substring(1) : path;
+                    int slash = trimmed.indexOf('/');
+                    if (slash >= 0) trimmed = trimmed.substring(0, slash);
+                    String fromPath = normalizeFeature(trimmed);
+                    if (fromPath != null) return fromPath;
                 }
+            }
+            if (("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                    && isOnerlandUrl(data)) {
+                String go = data.getQueryParameter("go");
+                String fromGo = normalizeFeature(go);
+                if (fromGo != null) return fromGo;
             }
         }
         return "home";
@@ -219,7 +254,17 @@ public class MainActivity extends Activity {
     }
 
     private void applyMiniPhoneView() {
-        String js = "(function(){var n=0;function go(){try{if(window.setMediaArchiveView){window.setMediaArchiveView('phone');}}catch(e){}if(!document.querySelector('.ma-panel.is-phone')&&n++<18){setTimeout(go,220);}}go();})();";
+        String js = "(function(){"
+                + "if(window.__onerPhoneTimer){clearTimeout(window.__onerPhoneTimer);window.__onerPhoneTimer=null;}"
+                + "var n=0;"
+                + "function go(){"
+                + "try{if(window.setMediaArchiveView){window.setMediaArchiveView('phone');}}catch(e){}"
+                + "if(!document.querySelector('.ma-panel.is-phone')&&n++<28){"
+                + "window.__onerPhoneTimer=setTimeout(go,250);"
+                + "}"
+                + "}"
+                + "window.__onerPhoneTimer=setTimeout(go,200);"
+                + "})();";
         webView.evaluateJavascript(js, null);
     }
 
