@@ -167,7 +167,7 @@ public class ShowWidgetProvider extends AppWidgetProvider {
             connection.setReadTimeout(8000);
             connection.setInstanceFollowRedirects(true);
             connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", "ONERLAND-Widget/1.1.0");
+            connection.setRequestProperty("User-Agent", "ONERLAND-Widget/1.1.1");
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
             StringBuilder out = new StringBuilder();
             try (InputStream in = connection.getInputStream();
@@ -207,8 +207,6 @@ public class ShowWidgetProvider extends AppWidgetProvider {
                 launchIntent(context, "chant", 9404, false));
         views.setOnClickPendingIntent(R.id.widget_btn_tools,
                 launchIntent(context, "tools", 9405, false));
-        views.setOnClickPendingIntent(R.id.widget_btn_phone,
-                launchIntent(context, "phone", 9406, false));
 
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, ShowWidgetProvider.class));

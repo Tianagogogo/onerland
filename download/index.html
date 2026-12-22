@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#cbd5e1" />
+  <title>ONERLAND · 桌面小组件下载</title>
+  <style>
+    :root {
+      --ink: #0f172a;
+      --body: #475569;
+      --muted: #64748b;
+      --line: #cbd5e1;
+      --red: #dc2626;
+      --card: rgba(255, 255, 255, 0.78);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      background:
+        radial-gradient(900px 520px at 8% -8%, #ffffff 0%, rgba(255, 255, 255, 0) 62%),
+        linear-gradient(145deg, #f8fafc 0%, #e8eef5 46%, #cbd5e1 100%);
+      background-attachment: fixed;
+      padding: 22px 14px 44px;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 26px; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: .04em; text-decoration: none; }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 4px rgba(220, 38, 38, .12); }
+    .back { font-size: 12px; color: var(--body); text-decoration: none; padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, .45); background: rgba(255, 255, 255, .55); }
+    .hero { margin-bottom: 20px; }
+    .kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .12em; }
+    .kicker-line { width: 20px; height: 3px; border-radius: 2px; background: var(--red); }
+    h1 { font-size: clamp(25px, 5vw, 38px); line-height: 1.15; margin: 10px 0 10px; letter-spacing: -.02em; }
+    .lead { margin: 0; color: var(--body); font-size: 14px; line-height: 1.75; max-width: 680px; }
+    .next-show {
+      margin-top: 18px; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px;
+      padding: 11px 14px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .8);
+      background: var(--card); box-shadow: 0 8px 22px rgba(15, 23, 42, .07);
+      font-size: 13px; color: var(--body);
+    }
+    .next-show strong { color: var(--ink); font-size: 14px; }
+    .next-show .days { color: var(--red); font-weight: 800; font-size: 16px; }
+    .grid { display: grid; gap: 14px; margin-top: 22px; }
+    @media (min-width: 780px) { .grid { grid-template-columns: 1fr 1fr; } .card-wide { grid-column: 1 / -1; } }
+    .card {
+      position: relative; overflow: hidden;
+      padding: 20px 18px 18px; border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, .86);
+      background: linear-gradient(145deg, rgba(255, 255, 255, .9), rgba(241, 245, 249, .72) 58%, rgba(203, 213, 225, .6));
+      box-shadow: 0 16px 36px rgba(15, 23, 42, .09), inset 0 1px 0 rgba(255, 255, 255, .9);
+    }
+    .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--red), rgba(220, 38, 38, 0)); opacity: .8; }
+    .card h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.01em; }
+    .card .sub { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: rgba(15, 23, 42, .06); color: var(--body); font-size: 11px; font-weight: 700; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 44px; padding: 10px 16px; border-radius: 12px;
+      font-size: 14px; font-weight: 800; text-decoration: none; cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, .7);
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { color: #fff; background: linear-gradient(180deg, #ef4444, var(--red)); box-shadow: 0 10px 20px rgba(220, 38, 38, .24); }
+    .btn-dark { color: #fff; background: linear-gradient(180deg, #334155, #0f172a); box-shadow: 0 10px 20px rgba(15, 23, 42, .22); }
+    .btn-ghost { color: var(--ink); background: rgba(255, 255, 255, .72); border-color: rgba(148, 163, 184, .45); box-shadow: 0 6px 14px rgba(15, 23, 42, .06); }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; margin: 14px 0 4px; }
+    ol { margin: 12px 0 0; padding-left: 20px; color: var(--body); font-size: 12.5px; line-height: 1.85; }
+    li + li { margin-top: 2px; }
+    .note { margin-top: 11px; padding: 9px 11px; border-radius: 10px; background: rgba(220, 38, 38, .06); color: #7f1d1d; font-size: 11.5px; line-height: 1.65; }
+    .note.neutral { background: rgba(15, 23, 42, .045); color: var(--body); }
+    .features { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
+    .feature { font-size: 11px; padding: 4px 8px; border-radius: 8px; background: rgba(255, 255, 255, .7); border: 1px solid rgba(203, 213, 225, .85); color: #334155; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; background: rgba(15, 23, 42, .06); padding: 1px 5px; border-radius: 5px; }
+    footer { margin-top: 22px; text-align: center; color: var(--muted); font-size: 11px; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="brand" href="../"><span class="brand-dot"></span>ONERLAND</a>
+      <a class="back" href="../">← 返回网站</a>
+    </div>
+
+    <header class="hero">
+      <div class="kicker"><span class="kicker-line"></span>DESKTOP WIDGET</div>
+      <h1>桌面小组件<br />倒计时 + 快捷入口</h1>
+      <p class="lead">桌面上点哪个直达哪个：物料主界面、演出卡、应援宝典、工具箱。安卓走 APK 内置小组件，iPhone 走 Scriptable 面板，不想安装还可以订阅日历。</p>
+      <div class="next-show" id="next-show" aria-live="polite">
+        <span>下一场</span>
+        <strong id="next-show-title">读取中…</strong>
+        <span id="next-show-date"></span>
+        <span class="days" id="next-show-countdown"></span>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="card">
+        <h2>🤖 安卓 APK</h2>
+        <p class="sub"><span class="pill">v1.1.1 · versionCode 9</span>　APK 内置桌面小组件与四条长按快捷方式</p>
+        <div class="features">
+          <span class="feature">下一场倒计时</span>
+          <span class="feature">4×2 可拉伸</span>
+          <span class="feature">断网读缓存</span>
+          <span class="feature">每日刷新</span>
+        </div>
+        <div class="actions">
+          <a class="btn btn-dark" href="./ONERLAND-Shell-1.1.1.apk" download>⬇️ 下载安卓 APK</a>
+        </div>
+        <ol>
+          <li>下载并安装 APK（可覆盖旧版，无需卸载）。</li>
+          <li>长按桌面空白处 →「小组件 / 卡片」→ 找到 <b>ONERLAND 下一场</b>，拖到桌面（中号 4×2，可拉伸）。</li>
+          <li>小组件下半排四个入口：<b>物料主界面 / 演出卡 / 应援宝典 / 工具箱</b>，逐个点击直达对应页面；工具箱进入工具模式，其余自动切回完整模式。</li>
+          <li>长按 App 图标也会出现同样的四条快捷方式，冷启动 / 后台热启动都直达。</li>
+        </ol>
+        <p class="note neutral">倒计时按北京时间（Asia/Shanghai）计算，取消场次自动跳过；点倒计时区域进入演出卡并刷新数据。</p>
+      </section>
+
+      <section class="card">
+        <h2>🍎 iPhone · Scriptable</h2>
+        <p class="sub"><span class="pill">.scriptable 导入</span>　无需复制粘贴代码</p>
+        <div class="features">
+          <span class="feature">四个独立按钮</span>
+          <span class="feature">中号 / 大号</span>
+          <span class="feature">断网读缓存</span>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="./onerland-widget.scriptable" download>⬇️ 下载 .scriptable 文件</a>
+        </div>
+        <ol>
+          <li>先在 App Store 安装 <b>Scriptable</b>（iOS 17 及以上）。</li>
+          <li>点上面的下载按钮，用 Safari 下载 <code>onerland-widget.scriptable</code>。</li>
+          <li>打开「文件」App → 长按刚下载的文件 →「分享」→ 选择 <b>Scriptable</b> → 点 <b>Add to My Scripts</b> 导入。</li>
+          <li>长按桌面 → 添加小组件 → 搜索 <b>Scriptable</b>，选 <b>中号或大号</b>，添加后长按小组件 →「编辑小组件」→ Script 选择 <b>onerland-widget</b>。</li>
+          <li>逐个点四个按钮确认落地：物料主界面 / 演出卡 / 应援宝典 / 工具箱。</li>
+        </ol>
+        <p class="note">Scriptable 的按钮独立绑网址（<code>WidgetStack.url</code>）只支持<b>中号 / 大号</b>小组件；小号只有整块一个跳转，会打开演出卡。请添加中号或大号。</p>
+      </section>
+
+      <section class="card card-wide">
+        <h2>📅 日历订阅 · 免安装补充</h2>
+        <p class="sub">订阅后，今天及以后的演出会自动出现在系统日历；取消场次与历史档案不写入，日期按北京时间。</p>
+        <div class="features">
+          <span class="feature">全天日程</span>
+          <span class="feature">Asia/Shanghai</span>
+          <span class="feature">随每日同步更新</span>
+          <span class="feature">提前 1 天提醒</span>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="webcal://onerland.com/data/shows-calendar.ics">📅 用系统日历订阅</a>
+          <a class="btn btn-ghost" href="../data/shows-calendar.ics" download>⬇️ 下载 .ics 文件</a>
+        </div>
+        <ol>
+          <li>iPhone / iPad：点「用系统日历订阅」→ 系统日历弹出订阅确认 → 点「订阅」。</li>
+          <li>安卓 / 电脑：点「用系统日历订阅」交给默认日历 App；若未唤起，可下载 <code>.ics</code> 后手动导入。</li>
+          <li>订阅地址：<code>webcal://onerland.com/data/shows-calendar.ics</code></li>
+        </ol>
+        <p class="note neutral">日历订阅不包含桌面按钮；需要桌面一键直达请使用上方 APK 或 Scriptable 面板。ICS 文件在网站每日同步演出数据时一起刷新。</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>ONERLAND 为非盈利、非商业粉丝档案与观演实用工具站。</p>
+      <p>安装包与脚本仅包含本站桌面入口，不收集个人信息。</p>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var ymd = /(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/;
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function norm(raw) {
+        var m = String(raw == null ? '' : raw).match(ymd);
+        return m ? m[1] + '-' + pad2(Number(m[2])) + '-' + pad2(Number(m[3])) : '';
+      }
+      function dateFromTitle(title) {
+        var parts = String(title || '').split('|');
+        for (var i = parts.length - 1; i >= 0; i--) {
+          var d = norm(parts[i]);
+          if (d) return d;
+        }
+        return '';
+      }
+      function stationTail(t) {
+        t = String(t || '').trim();
+        var dot = Math.max(t.lastIndexOf('·'), t.lastIndexOf('•'));
+        if (dot >= 0 && dot + 1 < t.length) {
+          var tail = t.slice(dot + 1).trim();
+          if (tail.endsWith('站')) return tail;
+        }
+        return '';
+      }
+      function pick(rows) {
+        if (!Array.isArray(rows)) return null;
+        var now = new Date(Date.now() + 8 * 3600000);
+        var today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+        var todayKey = now.getUTCFullYear() + '-' + pad2(now.getUTCMonth() + 1) + '-' + pad2(now.getUTCDate());
+        var best = null;
+        for (var i = 0; i < rows.length; i++) {
+          var row = rows[i] || {};
+          var title = String(row.title || '').trim();
+          if (title.indexOf('ARCHIVE|') === 0) continue;
+          var meta = {};
+          var platform = String(row.platform || '');
+          if (platform.indexOf('META:') === 0) {
+            try { meta = JSON.parse(platform.slice(5)) || {}; } catch (e) { meta = {}; }
+          }
+          var status = String(meta.status || '').trim().toLowerCase();
+          if (status === 'canceled' || status === 'cancelled') continue;
+          var date = norm(meta.date) || dateFromTitle(title);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < todayKey) continue;
+          if (!best || date < best.date) {
+            var parts = title.split('|');
+            var body = parts.length > 1 ? parts[1].trim() : '';
+            var city = String(meta.city || '').trim().replace(/市$/, '');
+            var station = stationTail(meta.theme) || stationTail(body) || (city ? (city.endsWith('站') ? city : city + '站') : '') || String(meta.venue || parts[2] || '').trim() || '演出';
+            best = { date: date, artist: (parts[0] || 'ONER').trim(), station: station };
+          }
+        }
+        if (!best) return null;
+        var p = best.date.split('-').map(Number);
+        var target = Date.UTC(p[0], p[1] - 1, p[2]);
+        var days = Math.round((target - today) / 86400000);
+        best.dateLabel = p[1] + '月' + p[2] + '日';
+        best.countdown = days <= 0 ? '今天开演' : '还有 ' + days + ' 天';
+        return best;
+      }
+      fetch('../data/shows-fallback.json', { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rows) {
+          var info = pick(rows);
+          var title = document.getElementById('next-show-title');
+          var date = document.getElementById('next-show-date');
+          var cd = document.getElementById('next-show-countdown');
+          if (!info) {
+            title.textContent = 'ONERLAND';
+            date.textContent = '';
+            cd.textContent = '暂无待开演场次';
+            return;
+          }
+          title.textContent = info.artist + ' · ' + info.station;
+          date.textContent = info.dateLabel;
+          cd.textContent = info.countdown;
+        })
+        .catch(function () {
+          document.getElementById('next-show-title').textContent = 'ONERLAND';
+          document.getElementById('next-show-countdown').textContent = '暂无待开演场次';
+        });
+    })();
+  </script>
+</body>
+</html>

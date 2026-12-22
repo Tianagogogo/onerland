@@ -1,0 +1,67 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//ONERLAND//Shows Subscription//CN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:ONERLAND 演出日历
+X-WR-TIMEZONE:Asia/Shanghai
+X-PUBLISHED-TTL:PT6H
+REFRESH-INTERVAL;VALUE=DURATION:PT6H
+BEGIN:VEVENT
+UID:onerland-show-35@onerland.com
+DTSTAMP:20261222T050915Z
+DTSTART;VALUE=DATE:20261226
+DTEND;VALUE=DATE:20261227
+SUMMARY:🎫 ONERLAND 演出：ONER · 合肥站
+LOCATION:合肥少荃体育中心体育馆
+DESCRIPTION:艺人：ONER\n场次：「极尽声色」巡回演唱会 · 
+ 合肥站\n日期：2026-12-26\n地点：合肥少荃体育中心体育
+ 馆\n\n详情与最新变动：https://onerland.com/?mode=full&go=shows
+URL:https://onerland.com/?mode=full&go=shows
+STATUS:CONFIRMED
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:明天就是演出啦，记得确认行程
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:onerland-show-269@onerland.com
+DTSTAMP:20261222T050915Z
+DTSTART;VALUE=DATE:20270101
+DTEND;VALUE=DATE:20270102
+SUMMARY:🎫 ONERLAND 演出：ONER · 青岛站
+LOCATION:青岛市民健身中心体育馆
+DESCRIPTION:艺人：ONER\n场次：「极尽声色」巡回演唱会 · 
+ 青岛站\n日期：2027-01-01\n地点：青岛市民健身中心体育
+ 馆\n\n详情与最新变动：https://onerland.com/?mode=full&go=shows
+URL:https://onerland.com/?mode=full&go=shows
+STATUS:CONFIRMED
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:明天就是演出啦，记得确认行程
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:onerland-show-270@onerland.com
+DTSTAMP:20261222T050915Z
+DTSTART;VALUE=DATE:20270102
+DTEND;VALUE=DATE:20270103
+SUMMARY:🎫 ONERLAND 演出：ONER · 青岛站
+LOCATION:青岛市民健身中心体育馆
+DESCRIPTION:艺人：ONER\n场次：「极尽声色」巡回演唱会 · 
+ 青岛站\n日期：2027-01-02\n地点：青岛市民健身中心体育
+ 馆\n\n详情与最新变动：https://onerland.com/?mode=full&go=shows
+URL:https://onerland.com/?mode=full&go=shows
+STATUS:CONFIRMED
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:明天就是演出啦，记得确认行程
+END:VALARM
+END:VEVENT
+END:VCALENDAR

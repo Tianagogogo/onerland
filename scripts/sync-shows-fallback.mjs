@@ -7,6 +7,7 @@
  *        oner_public_shows  → data/shows-fallback.json
  *        fan_chants         → assets/chants_fallback.json
  *        oner_daily_videos  → assets/daily_fallback.json
+ *        oner_public_shows  → data/shows-calendar.ics（日历订阅）
  *      前端只在实时请求失败时才去取快照，正常访问不会多消耗流量。
  *
  * 用法：
@@ -21,11 +22,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
+import { buildShowsCalendar } from './generate-shows-ics.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT_FILE = path.join(ROOT, 'data/shows-fallback.json');
 const CHANT_OUT_FILE = path.join(ROOT, 'assets/chants_fallback.json');
 const DAILY_OUT_FILE = path.join(ROOT, 'assets/daily_fallback.json');
+const ICS_OUT_FILE = path.join(ROOT, 'data/shows-calendar.ics');
 const INDEX_FILE = path.join(ROOT, 'index.html');
 const SW_FILE = path.join(ROOT, 'sw.js');
 
@@ -146,6 +149,7 @@ function sh(cmd) {
   const json = JSON.stringify(rows);
   const chantJson = chants ? JSON.stringify(chants) : null;
   const dailyJson = dailies ? JSON.stringify(dailies) : null;
+  const icsText = buildShowsCalendar(rows, new Date());
 
   let changed = 0;
   const writeIfChanged = async (file, data, label, count, unit) => {
@@ -163,12 +167,25 @@ function sh(cmd) {
     log(`✓ 已写入 ${path.relative(ROOT, file)}：${count} ${unit}，${kb} KB`);
   };
 
+  const writeTextIfChanged = async (file, text, label, count, unit) => {
+    const prevRaw = await readFile(file, 'utf8').catch(() => '');
+    if (!argv.includes('--force') && prevRaw === text) {
+      log(`✓ ${label} 无变化`);
+      return;
+    }
+    await writeFile(file, text);
+    changed += 1;
+    const kb = (Buffer.byteLength(text) / 1024).toFixed(1);
+    log(`✓ 已写入 ${path.relative(ROOT, file)}：${count} ${unit}，${kb} KB`);
+  };
+
   await writeIfChanged(OUT_FILE, json, '演出', rows.length, '场');
   await writeIfChanged(CHANT_OUT_FILE, chantJson, '应援词', chants ? chants.length : 0, '首');
   await writeIfChanged(DAILY_OUT_FILE, dailyJson, '物料', dailies ? dailies.length : 0, '条');
+  await writeTextIfChanged(ICS_OUT_FILE, icsText, '演出日历', (icsText.match(/BEGIN:VEVENT/g) || []).length, '场');
 
   if (!changed) {
-    log('✓ 三份快照均无变化，跳过（不升版本、不产生提交）');
+    log('✓ 快照与演出日历均无变化，跳过（不升版本、不产生提交）');
     return;
   }
 
@@ -182,7 +199,7 @@ function sh(cmd) {
   log(`✓ 版本号 ${stamp.from} → ${stamp.to}，SW ${swVersion}`);
 
   sh('git add -A');
-  const msg = `chore: 同步静态兜底快照（演出 ${rows.length} 场${chants ? ` / 应援词 ${chants.length} 首` : ''}${dailies ? ` / 物料 ${dailies.length} 条` : ''}）`;
+  const msg = `chore: 同步静态兜底快照与演出日历（演出 ${rows.length} 场${chants ? ` / 应援词 ${chants.length} 首` : ''}${dailies ? ` / 物料 ${dailies.length} 条` : ''}）`;
   sh(`git commit -q -m "${msg}"`);
   log(`✓ 已提交：${sh('git log --oneline -1')}`);
 

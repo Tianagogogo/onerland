@@ -66,3 +66,16 @@
 
 /fancam/assets/favicon.svg
   Cache-Control: public, max-age=86400
+
+# 桌面组件下载页：脚本文件按附件下载，日历文件返回标准 text/calendar
+/download/
+  Cache-Control: no-cache
+/download/index.html
+  Cache-Control: no-cache
+/download/onerland-widget.scriptable
+  Content-Type: application/octet-stream
+  Content-Disposition: attachment; filename="onerland-widget.scriptable"
+  Cache-Control: no-cache
+/data/shows-calendar.ics
+  Content-Type: text/calendar; charset=utf-8
+  Cache-Control: public, max-age=300

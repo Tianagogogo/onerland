@@ -1,0 +1,272 @@
+// ONERLAND 桌面小组件 · Scriptable
+// 导入：下载 onerland-widget.scriptable → 分享 → Scriptable → Add to My Scripts
+// 使用：桌面添加 Scriptable 小组件，选「中号 / 大号」，Script 选本脚本。
+// 说明：Scriptable 的单个按钮独立跳转（WidgetStack.url）仅支持中号 / 大号；小号会退化为整块打开演出卡。
+
+const DATA_URL = "https://onerland.com/data/shows-fallback.json";
+const CACHE_FILE = "onerland-widget-shows.json";
+const URL_MATERIALS = "https://onerland.com/?mode=full&go=daily";
+const URL_SHOWS = "https://onerland.com/?mode=full&go=shows";
+const URL_CHANT = "https://onerland.com/?mode=full&go=chant";
+const URL_TOOLS = "https://onerland.com/?mode=tools";
+
+const C_RED = new Color("#DC2626");
+const C_INK = new Color("#0F172A");
+const C_BODY = new Color("#475569");
+const C_MUTED = new Color("#64748B");
+const C_LINE = new Color("#CBD5E1");
+const C_TILE = new Color("#C6D0DD");
+
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+function shanghaiParts(date) {
+  const d = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+}
+
+function ymdText(parts) {
+  return `${parts.y}-${pad2(parts.m)}-${pad2(parts.d)}`;
+}
+
+function normalizeDate(raw) {
+  const m = String(raw == null ? "" : raw).match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+  if (!m) return "";
+  return `${m[1]}-${pad2(Number(m[2]))}-${pad2(Number(m[3]))}`;
+}
+
+function dateFromTitle(title) {
+  const parts = String(title || "").split("|");
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const date = normalizeDate(parts[i]);
+    if (date) return date;
+  }
+  return "";
+}
+
+function parseMeta(platform) {
+  const raw = String(platform || "");
+  if (raw.indexOf("META:") !== 0) return {};
+  try {
+    const meta = JSON.parse(raw.slice(5));
+    return meta && typeof meta === "object" ? meta : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function stationTail(text) {
+  const t = String(text || "").trim();
+  const dot = Math.max(t.lastIndexOf("·"), t.lastIndexOf("•"));
+  if (dot >= 0 && dot + 1 < t.length) {
+    const tail = t.slice(dot + 1).trim();
+    if (tail.endsWith("站")) return tail;
+  }
+  return "";
+}
+
+function stationFrom(theme, titleBody, city, venue) {
+  return stationTail(theme)
+    || stationTail(titleBody)
+    || (city ? `${String(city).trim().replace(/市$/, "")}${String(city).trim().replace(/市$/, "").endsWith("站") ? "" : "站"}` : "")
+    || String(venue || "").trim()
+    || "演出";
+}
+
+function pickNextShow(rows) {
+  if (!Array.isArray(rows)) return null;
+  const today = shanghaiParts(new Date());
+  const todayKey = ymdText(today);
+  let best = null;
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || typeof row !== "object") continue;
+    const title = String(row.title || "").trim();
+    if (title.indexOf("ARCHIVE|") === 0) continue;
+    const meta = parseMeta(row.platform);
+    const status = String(meta.status || "").trim().toLowerCase();
+    if (status === "canceled" || status === "cancelled") continue;
+
+    let date = normalizeDate(meta.date);
+    if (!date) date = dateFromTitle(title);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < todayKey) continue;
+
+    // 连开多天按开始日期排序，取最早一天
+    if (!best || date < best.date) {
+      const titleParts = title.split("|");
+      const artist = titleParts[0] && titleParts[0].trim() ? titleParts[0].trim() : "ONER";
+      const titleBody = titleParts.length > 1 ? titleParts[1].trim() : "";
+      best = {
+        date,
+        artist,
+        station: stationFrom(meta.theme, titleBody, meta.city, meta.venue)
+      };
+    }
+  }
+
+  if (!best) return null;
+  const p = best.date.split("-").map(Number);
+  const targetUtc = Date.UTC(p[0], p[1] - 1, p[2]);
+  const todayUtc = Date.UTC(today.y, today.m - 1, today.d);
+  const days = Math.round((targetUtc - todayUtc) / 86400000);
+  best.dateLabel = `${p[1]}月${p[2]}日`;
+  best.countdown = days <= 0 ? "今天开演" : `还有 ${days} 天`;
+  return best;
+}
+
+async function loadRows() {
+  const fm = FileManager.local();
+  const cachePath = fm.joinPath(fm.documentsDirectory(), CACHE_FILE);
+  try {
+    const req = new Request(DATA_URL);
+    req.timeoutInterval = 8;
+    req.headers = {
+      "Accept": "application/json",
+      "User-Agent": "ONERLAND-Scriptable/1.0"
+    };
+    const rows = await req.loadJSON();
+    if (Array.isArray(rows)) {
+      try {
+        fm.writeString(cachePath, JSON.stringify(rows));
+      } catch (e) {}
+      return rows;
+    }
+  } catch (e) {}
+
+  // 断网或接口异常时使用本机缓存
+  try {
+    if (fm.fileExists(cachePath)) {
+      const cached = JSON.parse(fm.readString(cachePath));
+      if (Array.isArray(cached)) return cached;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function nextShanghaiMidnight() {
+  const sh = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const next = Date.UTC(sh.getUTCFullYear(), sh.getUTCMonth(), sh.getUTCDate() + 1, 0, 5, 0);
+  return new Date(next - 8 * 60 * 60 * 1000);
+}
+
+async function main() {
+  const rows = await loadRows();
+  const info = pickNextShow(rows);
+  const family = config.widgetFamily || "medium";
+
+  const widget = new ListWidget();
+  const gradient = new LinearGradient();
+  gradient.colors = [new Color("#FFFFFF"), new Color("#E8EEF5"), new Color("#C8D2DF")];
+  gradient.locations = [0, 0.58, 1];
+  gradient.startPoint = new Point(0, 0);
+  gradient.endPoint = new Point(1, 1);
+  widget.backgroundGradient = gradient;
+  widget.setPadding(12, 14, 12, 14);
+  widget.spacing = 8;
+  widget.url = URL_SHOWS;
+  widget.refreshAfterDate = nextShanghaiMidnight();
+
+  const top = widget.addStack();
+  top.layoutHorizontally();
+  top.centerAlignContent();
+  top.spacing = 8;
+
+  const left = top.addStack();
+  left.layoutVertically();
+  left.spacing = 2;
+
+  const kicker = left.addStack();
+  kicker.layoutHorizontally();
+  kicker.centerAlignContent();
+  kicker.spacing = 5;
+  const accent = kicker.addStack();
+  accent.size = new Size(16, 3);
+  accent.backgroundColor = C_RED;
+  accent.cornerRadius = 1.5;
+  const kickerText = kicker.addText("ONERLAND · 下一场");
+  kickerText.font = Font.boldSystemFont(10);
+  kickerText.textColor = C_MUTED;
+
+  const titleText = left.addText(info ? `${info.artist} · ${info.station}` : "ONERLAND");
+  titleText.font = Font.boldSystemFont(15);
+  titleText.textColor = C_INK;
+  titleText.lineLimit = 1;
+  titleText.minimumScaleFactor = 0.65;
+
+  if (info) {
+    const dateText = left.addText(info.dateLabel);
+    dateText.font = Font.systemFont(11);
+    dateText.textColor = C_BODY;
+    dateText.lineLimit = 1;
+  }
+
+  top.addSpacer();
+
+  const countdownText = top.addText(info ? info.countdown : "暂无待开演场次");
+  countdownText.font = Font.boldSystemFont(info ? 24 : 13);
+  countdownText.textColor = C_RED;
+  countdownText.lineLimit = 2;
+  countdownText.minimumScaleFactor = 0.6;
+  countdownText.rightAlignText();
+
+  if (family === "small") {
+    widget.addSpacer();
+    const hint = widget.addText("中号 / 大号显示四个入口");
+    hint.font = Font.systemFont(10);
+    hint.textColor = C_MUTED;
+    hint.centerAlignText();
+  } else {
+    widget.addSpacer(2);
+    const row = widget.addStack();
+    row.layoutHorizontally();
+    row.centerAlignContent();
+    row.spacing = 6;
+    row.addSpacer();
+
+    const entries = [
+      { icon: "🖼️", label: "物料主界面", url: URL_MATERIALS },
+      { icon: "🎫", label: "演出卡", url: URL_SHOWS },
+      { icon: "📣", label: "应援宝典", url: URL_CHANT },
+      { icon: "🧰", label: "工具箱", url: URL_TOOLS }
+    ];
+
+    entries.forEach(function (entry) {
+      const btn = row.addStack();
+      btn.layoutVertically();
+      btn.centerAlignContent();
+      btn.backgroundColor = new Color("#FFFFFF", 0.72);
+      btn.cornerRadius = 10;
+      btn.borderWidth = 1;
+      btn.borderColor = C_TILE;
+      btn.setPadding(6, 4, 6, 4);
+      btn.spacing = 2;
+      btn.url = entry.url;
+
+      const icon = btn.addText(entry.icon);
+      icon.font = Font.systemFont(15);
+      icon.centerAlignText();
+
+      const label = btn.addText(entry.label);
+      label.font = Font.boldSystemFont(10);
+      label.textColor = new Color("#334155");
+      label.lineLimit = 1;
+      label.minimumScaleFactor = 0.6;
+      label.centerAlignText();
+    });
+
+    row.addSpacer();
+  }
+
+  if (config.runsInWidget) {
+    Script.setWidget(widget);
+  } else {
+    await widget.presentMedium();
+  }
+  Script.complete();
+}
+
+main().catch(function () {
+  Script.complete();
+});

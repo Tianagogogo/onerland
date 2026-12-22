@@ -207,32 +207,5 @@
                 android:textSize="9sp" />
         </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/widget_btn_phone"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_margin="1dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_tile_bg"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:padding="1dp">
-
-            <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:contentDescription="@string/widget_shortcut_phone"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_shortcut_phone" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:maxLines="2"
-                android:text="@string/widget_shortcut_phone"
-                android:textColor="#334155"
-                android:textSize="9sp" />
-        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
