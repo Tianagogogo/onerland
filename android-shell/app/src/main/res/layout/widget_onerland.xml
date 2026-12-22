@@ -29,11 +29,12 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <View
+                <LinearLayout
                     android:layout_width="16dp"
                     android:layout_height="3dp"
                     android:layout_marginRight="6dp"
-                    android:background="@color/oner_red" />
+                    android:background="@color/oner_red"
+                    android:orientation="horizontal" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -82,12 +83,13 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <View
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginBottom="3dp"
         android:layout_marginTop="3dp"
-        android:background="#CBD5E1" />
+        android:background="#CBD5E1"
+        android:orientation="horizontal" />
 
     <LinearLayout
         android:layout_width="match_parent"

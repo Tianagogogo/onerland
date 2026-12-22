@@ -167,7 +167,7 @@ public class ShowWidgetProvider extends AppWidgetProvider {
             connection.setReadTimeout(8000);
             connection.setInstanceFollowRedirects(true);
             connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", "ONERLAND-Widget/1.1.1");
+            connection.setRequestProperty("User-Agent", "ONERLAND-Widget/1.1.2");
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
             StringBuilder out = new StringBuilder();
             try (InputStream in = connection.getInputStream();
