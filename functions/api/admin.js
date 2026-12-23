@@ -35,7 +35,6 @@ const ALLOWED_ACTIONS = new Set([
   'relocateTicketMedia',
   'relocateScheduleMedia',
   'uploadTicketMedia',
-  'uploadSeatMapR2',
   'setTicketPosterThumb',
   'visitStats',
 ]);
@@ -622,37 +621,6 @@ async function handleUploadTicketMedia(env, payload) {
   });
 }
 
-// 管理员试用：实拍座位图写入 Cloudflare R2（需在 Pages 绑定 SEAT_MAP_R2 并配置 R2_PUBLIC_BASE）
-// 仅管理员鉴权后可调用；不落凭据到仓库，图片链接写回 tickets.platform.seatMapRegions。
-const SEAT_MAP_R2_MAX_BYTES = 2 * 1024 * 1024;
-async function handleUploadSeatMapR2(env, payload) {
-  const bucket = env.SEAT_MAP_R2 || env.R2_SEAT_MAPS;
-  if (!bucket || typeof bucket.put !== 'function') {
-    return json({ error: 'R2 未配置：请在 Cloudflare Pages 绑定名为 SEAT_MAP_R2 的 R2 存储桶' }, 503);
-  }
-  const parsed = parseMediaDataUrl(payload && payload.dataUrl);
-  if (!parsed) return json({ error: '仅支持 JPG / PNG / WebP 图片的 base64 data URL' }, 400);
-  if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(parsed.mime)) {
-    return json({ error: '仅支持 JPG / PNG / WebP' }, 400);
-  }
-  if (parsed.bytes.length > SEAT_MAP_R2_MAX_BYTES) return json({ error: '图片不能超过 2MB' }, 413);
-  const ext = parsed.mime === 'image/png' ? 'png' : parsed.mime === 'image/webp' ? 'webp' : 'jpg';
-  const tag = String((payload && payload.name) || 'seatmap').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || 'seatmap';
-  const d = new Date();
-  const day = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
-  const rand = Math.random().toString(36).slice(2, 10);
-  const key = `seat-maps/${day}/${Date.now()}_${rand}_${tag}.${ext}`;
-  try {
-    await bucket.put(key, parsed.bytes, {
-      httpMetadata: { contentType: parsed.mime === 'image/jpg' ? 'image/jpeg' : parsed.mime, cacheControl: 'public, max-age=31536000, immutable' }
-    });
-  } catch (e) {
-    return json({ error: `R2 上传失败：${e && e.message ? e.message : '未知错误'}` }, 500);
-  }
-  const base = String(env.R2_PUBLIC_BASE || 'https://img.onerland.com').replace(/\/+$/, '');
-  return json({ ok: true, data: { url: `${base}/${key}`, key, bytes: parsed.bytes.length } });
-}
-
 // 时间表 / 现场图同样是 base64 大户：逐张搬进云存储，换成公开链接，点开才会秒出
 async function handleRelocateScheduleMedia(env, payload) {
   try {
@@ -1126,10 +1094,6 @@ export async function onRequest(context) {
 
   if (action === 'uploadTicketMedia') {
     return handleUploadTicketMedia(env, payload);
-  }
-
-  if (action === 'uploadSeatMapR2') {
-    return handleUploadSeatMapR2(env, payload);
   }
 
   if (action === 'setTicketPosterThumb') {

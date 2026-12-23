@@ -1,4 +1,4 @@
-/* ONERLAND 管理员试用新功能 · 公共壳与隔离守卫（管理员试用期，访客不可见不可调） */
+/* ONERLAND 扫码迁移弹窗 · 公共壳（访客可用；数据只在本机合并，不上传云端） */
 (function () {
   'use strict';
   const TABS = [];
@@ -6,7 +6,7 @@
   let modal = null;
 
   function isAllowed() {
-    return Boolean(window.AppState && (window.AppState.isAdminPasswordVerified || window.AppState.isAdmin));
+    return true;
   }
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -26,22 +26,7 @@
     else TABS.push(conf);
   }
   function ensureEntry() {
-    let btn = document.getElementById('admin-beta-entry');
-    const headerActions = document.querySelector('header .header-actions');
-    if (!isAllowed()) {
-      if (btn) btn.remove();
-      return;
-    }
-    if (!btn && headerActions) {
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'admin-beta-entry';
-      btn.className = 'tour-action-btn header-unified-btn';
-      btn.title = '管理员试用：扫码迁移 / 实拍座位图（访客不可见）';
-      btn.textContent = '🧪 试用';
-      btn.addEventListener('click', () => open());
-      headerActions.insertBefore(btn, headerActions.querySelector('#admin-console-entry') || null);
-    }
+    // 扫码迁移入口固定在本机数据备份区，不再向页头注入管理员试用按钮
   }
   function ensureModal() {
     if (modal && document.body.contains(modal)) return modal;
@@ -50,10 +35,10 @@
     modal.className = 'ab-modal hidden';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-label', 'ONERLAND 管理员新功能试用');
+    modal.setAttribute('aria-label', 'ONERLAND 扫码迁移');
     modal.innerHTML = `<div class="ab-shell chronicle-card">
       <div class="ab-head">
-        <div><h3 class="ab-title">🧪 管理员试用功能</h3><p class="ab-sub">试用期仅管理员可见，访客无入口、无搜索、直接调用会被拦截</p></div>
+        <div><h3 class="ab-title">📲 扫码迁移</h3><p class="ab-sub">票夹与足迹二维码 / 文件迁移，数据只在本机合并，不上传云端</p></div>
         <button type="button" class="ab-close" data-ab-close aria-label="关闭">✕</button>
       </div>
       <div class="ab-tabs" role="tablist"></div>

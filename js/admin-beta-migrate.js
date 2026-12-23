@@ -1,4 +1,4 @@
-/* ONERLAND 管理员试用 · 3 扫码迁移（票夹 + 足迹；分片 QR / 导出文件，导入前预览确认后合并） */
+/* ONERLAND 扫码迁移（访客可用；票夹 + 足迹；分片 QR / 导出文件，导入前预览确认后合并，数据只在本机） */
 (function () {
   'use strict';
   const STORE = { wallet: [], footprints: [], pending: null, qr: { frames: [], index: 0, sid: '' }, scan: { chunks: new Map(), total: 0, sid: '' }, camera: { stream: null, raf: 0 } };
@@ -213,7 +213,7 @@
   }
 
   function render(body, h) {
-    if (!allowed()) { body.innerHTML = '<p class="ab-empty">仅管理员可用</p>'; return; }
+    
     const esc = h.esc;
     body.innerHTML = `<div class="ab-panel ab-migrate-panel">
       <div class="ab-two-col">
@@ -321,7 +321,7 @@
   function syncBackupEntry() {
     const btn = document.getElementById('admin-beta-migrate-entry');
     if (!btn) return;
-    btn.classList.toggle('hidden', !allowed());
+    btn.classList.remove('hidden');
   }
 
   if (window.AdminBeta) {

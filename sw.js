@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v850';
+const CACHE_NAME = 'onerland-pwa-v851';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -42,7 +42,6 @@ const STATIC_ASSETS = [
   './js/site-domain.js',
   './js/admin-beta-common.js',
   './js/admin-beta-migrate.js',
-  './js/admin-beta-seatmap.js',
   './js/almanac-ui.js',
   './js/oracle-ui.js',
   './js/woodfish-ui.js',
