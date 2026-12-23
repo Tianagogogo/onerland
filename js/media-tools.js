@@ -510,12 +510,26 @@
         <div id="mt-cen-brush-wrap" class="it-hidden">${rangeRow('mt-cen-brush', '画笔粗细', 12, 96, 32, 'px')}</div>
         <div class="it-muted" id="mt-cen-shot-hint">盖字：框住文字，自动取周围颜色盖住；头像：点一下即可遮住；涂抹：按住拖动，可调粗细。</div>
       </div>
+      <style>
+        #mt-cen-stage { position: relative !important; display: flex !important; align-items: center !important; justify-content: center !important; width: 100% !important; height: clamp(120px, 32dvh, 300px) !important; min-height: 0 !important; max-height: 32dvh !important; padding: 6px !important; overflow: hidden !important; box-sizing: border-box !important; touch-action: pan-y; }
+        #mt-cen-stage.is-collapsed { display: none !important; }
+        #mt-cen-stage .mt-canvas-wrap { position: relative !important; display: block !important; flex: 0 0 auto !important; max-width: 100% !important; max-height: 100% !important; margin: 0 !important; overflow: hidden !important; line-height: 0; }
+        #mt-cen-stage .mt-canvas { display: block !important; width: auto !important; height: auto !important; max-width: 100% !important; max-height: 100% !important; margin: 0 !important; object-fit: contain !important; touch-action: none; }
+        #mt-cen-stage .mt-face-overlay { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; touch-action: pan-y; }
+        .mt-cen-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .mt-cen-preview-label { font-size: 12px; font-weight: 700; color: #475569; }
+        .mt-cen-preview-toggle { min-height: 30px; padding: 0 10px; font-size: 12px; }
+      </style>
+      <div class="mt-cen-preview-bar">
+        <span class="mt-cen-preview-label">预览区（限定高度，不挡功能键，可收起）</span>
+        <button type="button" class="pt-secondary mt-cen-preview-toggle" id="mt-cen-preview-toggle" aria-controls="mt-cen-stage" aria-expanded="true">收起预览</button>
+      </div>
       <div class="mt-cen-stage" id="mt-cen-stage">
         <div class="mt-canvas-wrap">
           <canvas id="mt-cen-canvas" class="mt-canvas"></canvas>
           <div id="mt-cen-overlay" class="mt-face-overlay it-hidden"></div>
-          <div id="mt-cen-empty" class="it-pen-empty">先选一张图片开始打码</div>
         </div>
+        <div id="mt-cen-empty" class="it-pen-empty">先选一张图片开始打码</div>
       </div>
       <div class="pt-row"><button type="button" class="pt-primary" id="mt-cen-export">导出图片</button><span class="it-muted">导出高清图（已清定位和拍摄信息）</span></div>`;
 
@@ -523,6 +537,8 @@
     const ctx = canvas.getContext('2d');
     const overlay = $('#mt-cen-overlay', body);
     const emptyEl = $('#mt-cen-empty', body);
+    const cenStage = $('#mt-cen-stage', body);
+    const previewToggle = $('#mt-cen-preview-toggle', body);
     let baseCanvas = null, baseCtx = null, objectUrl = '';
     let sourceImg = null, sourceW = 0, sourceH = 0;
     let tab = 'portrait', shotTool = 'sample';
@@ -666,14 +682,33 @@
     }
     function fitCensorCanvas() {
       if (!canvas.width || !canvas.height) return;
+      if (!cenStage || !cenStage.clientHeight) return;
       const wrap = canvas.parentElement;
-      if (wrap) { wrap.style.width = ''; wrap.style.height = ''; }
-      canvas.style.width = 'auto';
-      canvas.style.height = 'auto';
-      canvas.style.maxWidth = '100%';
-      canvas.style.maxHeight = '60vh';
-      canvas.style.objectFit = 'contain';
+      const availW = Math.max(80, cenStage.clientWidth - 12);
+      const availH = Math.max(80, cenStage.clientHeight - 12);
+      const scale = Math.min(1, availW / canvas.width, availH / canvas.height);
+      const cw = Math.max(1, Math.floor(canvas.width * scale));
+      const ch = Math.max(1, Math.floor(canvas.height * scale));
+      canvas.style.setProperty('width', cw + 'px', 'important');
+      canvas.style.setProperty('height', ch + 'px', 'important');
+      canvas.style.setProperty('max-width', '100%', 'important');
+      canvas.style.setProperty('max-height', '100%', 'important');
+      if (wrap) {
+        wrap.style.setProperty('width', cw + 'px', 'important');
+        wrap.style.setProperty('height', ch + 'px', 'important');
+        wrap.style.setProperty('max-width', '100%', 'important');
+        wrap.style.setProperty('max-height', '100%', 'important');
+      }
     }
+    let previewCollapsed = false;
+    function setPreviewCollapsed(next) {
+      previewCollapsed = !!next;
+      cenStage.classList.toggle('is-collapsed', previewCollapsed);
+      previewToggle.setAttribute('aria-expanded', previewCollapsed ? 'false' : 'true');
+      previewToggle.textContent = previewCollapsed ? '展开预览' : '收起预览';
+      if (!previewCollapsed) requestAnimationFrame(() => fitCensorCanvas());
+    }
+    previewToggle.addEventListener('click', () => setPreviewCollapsed(!previewCollapsed));
     function getPt(ev) {
       const r = canvas.getBoundingClientRect();
       return {
@@ -818,6 +853,7 @@
         baseCtx = baseCanvas.getContext('2d');
         baseCtx.drawImage(img, 0, 0, w, h);
         canvas.width = w; canvas.height = h;
+        setPreviewCollapsed(false);
         fitCensorCanvas();
         faceCandidates = []; portraitManual = []; shotMasks = []; active = null;
         emptyEl.classList.add('it-hidden');
