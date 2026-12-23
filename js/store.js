@@ -6360,18 +6360,26 @@ function setLocalBackupHint(text) {
   if (el) el.textContent = text || '';
 }
 
-function exportLocalBackup() {
+// 真全量导出：localStorage 里全部 onerland_ 键（原始字符串） + 票夹 IndexedDB 全部记录（含票根图）
+async function exportLocalBackup() {
+  if (typeof showToast === 'function') showToast('正在整理本机数据…');
   const data = collectOnerlandLocalData();
+  try { if (typeof window.refreshTicketWalletCache === 'function') await window.refreshTicketWalletCache(); } catch (e) { /* ignore */ }
+  let wallet = [];
+  try { wallet = (typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : []) || []; } catch (e) { wallet = []; }
   const d = new Date();
   const pad = n => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
   const count = Object.keys(data).length;
   const payload = {
     app: 'onerland',
-    schema: 1,
+    kind: 'local-full-backup',
+    schema: 2,
     exportedAt: d.toISOString(),
     count,
-    data
+    counts: { local: count, wallet: wallet.length },
+    data,
+    wallet
   };
   const fileName = `onerland-backup-${stamp}.json`;
   try {
@@ -6384,8 +6392,8 @@ function exportLocalBackup() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    if (typeof showToast === 'function') showToast(`已导出 ${count} 项本机数据`);
-    setLocalBackupHint(`✅ 已导出 ${count} 项 · ${fileName}`);
+    if (typeof showToast === 'function') showToast(`已导出本机数据 ${count} 项 + 票夹 ${wallet.length} 张`);
+    setLocalBackupHint(`✅ 已导出本机数据 ${count} 项 · 票夹 ${wallet.length} 张 · ${fileName}`);
   } catch (e) {
     toastError('导出失败：' + (e && e.message ? e.message : '未知错误'));
   }
@@ -6398,34 +6406,128 @@ function triggerLocalBackupImport() {
   input.click();
 }
 
+// 恢复数据兼容：新版真全量（本机数据 + 票夹）、旧版本机数据、全部备份（full-backup / 旧卡册备份）、扫码迁移文件（票夹 + 足迹）、旧版票夹备份
+function normalizeLocalBackupFile(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const localEntries = [];
+  let wallet = [];
+  let footprints = [];
+  const pushLocal = (key, raw) => {
+    if (typeof key !== 'string' || key.indexOf('onerland_') !== 0 || typeof raw !== 'string') return;
+    localEntries.push([key, raw]);
+  };
+  const cleanRecords = list => (Array.isArray(list) ? list : []).filter(r => r && r.id != null);
+  // ① 新版真全量 / 旧版本机数据（data: 原始字符串键值；扫码迁移文件另走 ③）
+  if (payload.app === 'onerland' && payload.kind !== 'admin-beta-migrate' && payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
+    Object.entries(payload.data).forEach(([k, v]) => pushLocal(k, v));
+    if (Array.isArray(payload.wallet)) wallet = cleanRecords(payload.wallet);
+    if (!localEntries.length && !wallet.length) return null;
+    return { localEntries, wallet, footprints, source: payload.kind === 'local-full-backup' ? 'local-full-backup' : 'local-data' };
+  }
+  // ② 全部备份（卡册 / 账本 / 清单 + 票夹）
+  if (payload.kind === 'full-backup' && payload.local && typeof payload.local === 'object') {
+    ['onerland_collection_v1', 'onerland_ledger_v1', 'onerland_checklist_v1'].forEach(key => {
+      if (payload.local[key] != null) { try { pushLocal(key, JSON.stringify(payload.local[key])); } catch (e) { /* ignore */ } }
+    });
+    wallet = cleanRecords(Array.isArray(payload.wallet) ? payload.wallet : payload.records);
+    if (!localEntries.length && !wallet.length) return null;
+    return { localEntries, wallet, footprints, source: 'full-backup' };
+  }
+  // ③ 扫码迁移文件（票夹 + 足迹）
+  if (payload.kind === 'admin-beta-migrate' && payload.data && typeof payload.data === 'object') {
+    wallet = cleanRecords(payload.data.wallet);
+    footprints = cleanRecords(payload.data.footprints);
+    if (!wallet.length && !footprints.length) return null;
+    return { localEntries, wallet, footprints, source: 'admin-beta-migrate' };
+  }
+  // ④ 旧版票夹备份
+  if (payload.kind === 'ticket-wallet' && Array.isArray(payload.records)) {
+    wallet = cleanRecords(payload.records);
+    if (!wallet.length) return null;
+    return { localEntries, wallet, footprints, source: 'legacy-wallet' };
+  }
+  // ⑤ 旧版卡册 / 账本备份（format=onerland-local-backup / {collection,ledger,checklist} / 根 items）
+  if (payload.format === 'onerland-local-backup' || payload.collection || payload.ledger || payload.checklist || Array.isArray(payload.items)) {
+    if (payload.collection != null) { try { pushLocal('onerland_collection_v1', JSON.stringify(payload.collection)); } catch (e) { /* ignore */ } }
+    else if (Array.isArray(payload.items)) { try { pushLocal('onerland_collection_v1', JSON.stringify(payload)); } catch (e) { /* ignore */ } }
+    if (payload.ledger != null) { try { pushLocal('onerland_ledger_v1', JSON.stringify(payload.ledger)); } catch (e) { /* ignore */ } }
+    if (payload.checklist != null) { try { pushLocal('onerland_checklist_v1', JSON.stringify(payload.checklist)); } catch (e) { /* ignore */ } }
+    wallet = cleanRecords(payload.records);
+    if (!localEntries.length && !wallet.length) return null;
+    return { localEntries, wallet, footprints, source: 'legacy-collection' };
+  }
+  return null;
+}
+
 async function importLocalBackupFromFile(file) {
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async () => {
-    let payload = null;
-    try { payload = JSON.parse(String(reader.result || '')); } catch (e) { payload = null; }
-    if (!payload || payload.app !== 'onerland' || !payload.data || typeof payload.data !== 'object') {
-      toastError('❌ 备份文件格式不正确，请选择由 ONERLAND 导出的 .json 备份', 5000);
-      return;
+  let payload = null;
+  try { payload = JSON.parse(await file.text()); } catch (e) { payload = null; }
+  const parsed = normalizeLocalBackupFile(payload);
+  if (!parsed) {
+    toastError('❌ 不是 ONERLAND 可识别的备份文件（支持本机数据全量备份、旧版本机数据、全部备份、扫码迁移文件），现有数据没有改动', 5000);
+    return;
+  }
+  const { localEntries, wallet } = parsed;
+  // 扫码迁移的足迹：按 id 合并，本机已有的同 id 保留不覆盖
+  let fpMergedRaw = '';
+  let fpNew = 0;
+  if (parsed.footprints.length) {
+    const footKey = (window.LOCAL_KEYS && LOCAL_KEYS.FOOTPRINTS) || 'onerland_local_footprints_v1';
+    let current = [];
+    try { current = JSON.parse(localStorage.getItem(footKey) || '[]') || []; } catch (e) { current = []; }
+    if (!Array.isArray(current)) current = [];
+    const seen = new Set(current.map(r => String(r && r.id)));
+    parsed.footprints.forEach(rec => {
+      if (seen.has(String(rec.id))) return;
+      seen.add(String(rec.id));
+      current.push(rec);
+      fpNew += 1;
+    });
+    if (fpNew) fpMergedRaw = JSON.stringify(current);
+  }
+  if (!localEntries.length && !wallet.length && !fpNew) {
+    toastError('❌ 备份文件里没有可恢复的新数据');
+    return;
+  }
+  const summary = [];
+  if (localEntries.length) summary.push(`本机数据 ${localEntries.length} 项`);
+  if (wallet.length) summary.push(`票夹 ${wallet.length} 张`);
+  if (fpNew) summary.push(`足迹 ${fpNew} 条`);
+  if (!await confirmModal(`将合并恢复：${summary.join('、')}。\n本机数据同名键与票夹同 ID 以备份为准（票夹保留本机已有的票根图），其它本机设置和新增数据保留。继续吗？`, { okText: "恢复", danger: false })) return;
+  try {
+    localEntries.forEach(([k, v]) => localStorage.setItem(k, v));
+    if (fpMergedRaw) localStorage.setItem((window.LOCAL_KEYS && LOCAL_KEYS.FOOTPRINTS) || 'onerland_local_footprints_v1', fpMergedRaw);
+  } catch (e) {
+    toastError('❌ 写入本机存储失败：' + (e && e.message ? e.message : '未知错误'));
+    return;
+  }
+  let walletAdded = 0;
+  let walletUpdated = 0;
+  let walletSkipped = 0;
+  if (wallet.length && typeof window.putTicketWalletRecord === 'function') {
+    try { if (typeof window.refreshTicketWalletCache === 'function') await window.refreshTicketWalletCache(); } catch (e) { /* ignore */ }
+    const localMap = new Map(((typeof window.getTicketWalletRecords === 'function' ? window.getTicketWalletRecords() : []) || []).map(r => [String(r.id), r]));
+    for (const rec of wallet) {
+      try {
+        const mine = localMap.get(String(rec.id));
+        if (!mine) {
+          await window.putTicketWalletRecord(rec);
+          walletAdded += 1;
+        } else {
+          const merged = Object.assign({}, mine, rec);
+          ['thumb', 'full', 'ticketImage'].forEach(k => { if (!rec[k] && mine[k]) merged[k] = mine[k]; });
+          await window.putTicketWalletRecord(merged);
+          walletUpdated += 1;
+        }
+      } catch (e) { walletSkipped += 1; }
     }
-    const entries = Object.entries(payload.data).filter(([k, v]) => k.indexOf('onerland_') === 0 && typeof v === 'string');
-    if (!entries.length) {
-      toastError('❌ 备份文件里没有可恢复的数据');
-      return;
-    }
-    if (!await confirmModal(`将合并恢复 ${entries.length} 项本机数据（同名键以备份为准，其它本机设置保留）。继续吗？`, { okText: "恢复", danger: false })) return;
-    try {
-      entries.forEach(([k, v]) => localStorage.setItem(k, v));
-    } catch (e) {
-      toastError('❌ 写入本机存储失败：' + (e && e.message ? e.message : '未知错误'));
-      return;
-    }
-    setLocalBackupHint(`✅ 已恢复 ${entries.length} 项数据，即将刷新…`);
-    showToast('数据已恢复，正在刷新…', 'success', 1500);
-    setTimeout(() => location.reload(), 1600);
-  };
-  reader.onerror = () => toastError('❌ 读取备份文件失败，请重试');
-  reader.readAsText(file);
+    try { if (typeof window.refreshTicketWalletCache === 'function') await window.refreshTicketWalletCache(); } catch (e) { /* ignore */ }
+  }
+  const walletNote = wallet.length ? ` · 票夹新增 ${walletAdded} / 更新 ${walletUpdated}${walletSkipped ? ` / 失败 ${walletSkipped}` : ''}` : '';
+  setLocalBackupHint(`✅ 已恢复本机数据 ${localEntries.length} 项${fpNew ? ` · 足迹 ${fpNew} 条` : ''}${walletNote}，即将刷新…`);
+  showToast('数据已恢复，正在刷新…', 'success', 1500);
+  setTimeout(() => location.reload(), 1600);
 }
 
 // ================= 海报预览灯箱 =================
