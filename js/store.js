@@ -2518,6 +2518,7 @@ function buildTourStateFromRows(list) {
             prices: meta.prices || '',
             hasSeatMap: Boolean(pickSeatMapUrl(meta, row)),
             seatUrl: pickSeatMapUrl(meta, row),
+            seatMapRegions: pickSeatMapRegions(meta),
             slot: pickSlotText(meta, row),
             merchBooth: meta.merchBooth || '',
             merchBoothImgs: Array.isArray(meta.merchBoothImgs) ? meta.merchBoothImgs : [],
@@ -2616,6 +2617,7 @@ function buildTourStateFromRows(list) {
           rescheduleNote: meta.reschedule_note || meta.rescheduleNote || '',
           hasSeatMap: Boolean(pickSeatMapUrl(meta, row)),
           seatUrl: pickSeatMapUrl(meta, row),
+          seatMapRegions: pickSeatMapRegions(meta),
           prices: meta.prices || '',
           transport: pickTransportText(meta, row),
           transportImgs: Array.isArray(meta.transportImgs) ? meta.transportImgs : [],
@@ -3339,6 +3341,14 @@ function pickSeatMapUrl(meta, row) {
 }
 
 // base64 座位图动辄 300KB，绝不写进 data-* 属性；点击时统一按 cloudId 实时查询云端。
+function pickSeatMapRegions(meta) {
+  const m = meta || {};
+  const list = Array.isArray(m.seatMapRegions) ? m.seatMapRegions : [];
+  return list.filter(r => r && r.url && r.label)
+    .map(r => ({ label: String(r.label).slice(0, 24), url: String(r.url), uploadedAt: r.uploadedAt || '' }))
+    .slice(0, 12);
+}
+
 function seatMapInlineUrl(url) {
   const text = String(url == null ? '' : url).trim();
   if (!text || /^data:/i.test(text) || text.length > 1800) return '';
@@ -3745,6 +3755,7 @@ function applyAdminShowRowPatch(id, patch) {
         item.seatUrl = pickSeatMapUrl(meta, { title: patch.title || '', platform: raw });
         item.hasSeatMap = Boolean(item.seatUrl);
       }
+      if (typeof pickSeatMapRegions === 'function') item.seatMapRegions = pickSeatMapRegions(meta);
       if (typeof pickTransportText === 'function') item.transport = pickTransportText(meta, { title: patch.title || '', platform: raw });
       if (Object.prototype.hasOwnProperty.call(meta, 'transportImgs')) {
         item.transportImgs = Array.isArray(meta.transportImgs) ? meta.transportImgs : [];
