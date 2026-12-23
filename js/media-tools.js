@@ -507,23 +507,36 @@
           <button type="button" class="pt-secondary" id="mt-cen-shot-undo">撤销上一步</button>
           <button type="button" class="pt-secondary" id="mt-cen-shot-reset">重置原图</button>
         </div>
-        <div id="mt-cen-brush-wrap" class="it-hidden">${rangeRow('mt-cen-brush', '画笔粗细', 12, 96, 32, 'px')}</div>
+        <div id="mt-cen-brush-wrap" class="it-hidden">${rangeRow('mt-cen-brush', '画笔粗细', 4, 96, 32, 'px')}<div class="it-muted">最细档 4px，适合放大后描边补字；默认 32px 不变。</div></div>
         <div class="it-muted" id="mt-cen-shot-hint">盖字：框住文字，自动取周围颜色盖住；头像：点一下即可遮住；涂抹：按住拖动，可调粗细。</div>
       </div>
       <style>
-        #mt-cen-stage { position: relative !important; display: flex !important; align-items: center !important; justify-content: center !important; width: 100% !important; height: clamp(120px, 32dvh, 300px) !important; min-height: 0 !important; max-height: 32dvh !important; padding: 6px !important; overflow: hidden !important; box-sizing: border-box !important; touch-action: pan-y; }
+        #mt-cen-stage { position: relative !important; display: flex !important; align-items: center !important; justify-content: center !important; width: 100% !important; height: clamp(160px, 46dvh, 460px) !important; min-height: 0 !important; max-height: 46dvh !important; padding: 6px !important; overflow: hidden !important; box-sizing: border-box !important; touch-action: none; }
         #mt-cen-stage.is-collapsed { display: none !important; }
-        #mt-cen-stage .mt-canvas-wrap { position: relative !important; display: block !important; flex: 0 0 auto !important; max-width: 100% !important; max-height: 100% !important; margin: 0 !important; overflow: hidden !important; line-height: 0; }
+        #mt-cen-stage .mt-canvas-wrap { position: relative !important; display: block !important; flex: 0 0 auto !important; max-width: 100% !important; max-height: 100% !important; margin: 0 !important; overflow: visible !important; line-height: 0; transform-origin: center center; will-change: transform; }
+        #mt-cen-stage.is-zoomed { cursor: grab; }
+        #mt-cen-stage.is-panning { cursor: grabbing; }
         #mt-cen-stage .mt-canvas { display: block !important; width: auto !important; height: auto !important; max-width: 100% !important; max-height: 100% !important; margin: 0 !important; object-fit: contain !important; touch-action: none; }
         #mt-cen-stage .mt-face-overlay { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; touch-action: pan-y; }
-        .mt-cen-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .mt-cen-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
         .mt-cen-preview-label { font-size: 12px; font-weight: 700; color: #475569; }
         .mt-cen-preview-toggle { min-height: 30px; padding: 0 10px; font-size: 12px; }
+        .mt-cen-zoom-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .mt-cen-zoom-btn { min-height: 30px; min-width: 34px; padding: 0 10px; font-size: 12px; }
+        .mt-cen-zoom-val { min-width: 46px; text-align: center; font-size: 12px; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums; }
+        .mt-cen-zoom-tip { font-size: 11px; color: #94a3b8; }
       </style>
       <div class="mt-cen-preview-bar">
-        <span class="mt-cen-preview-label">预览区（限定高度，不挡功能键，可收起）</span>
+        <span class="mt-cen-preview-label">预览区（放大细打，可收起，不挡功能键）</span>
+        <div class="mt-cen-zoom-bar">
+          <button type="button" class="pt-secondary mt-cen-zoom-btn" id="mt-cen-zoom-out" aria-label="缩小预览">−</button>
+          <span class="mt-cen-zoom-val" id="mt-cen-zoom-val">100%</span>
+          <button type="button" class="pt-secondary mt-cen-zoom-btn" id="mt-cen-zoom-in" aria-label="放大预览">＋</button>
+          <button type="button" class="pt-secondary mt-cen-zoom-btn" id="mt-cen-zoom-reset">复位</button>
+        </div>
         <button type="button" class="pt-secondary mt-cen-preview-toggle" id="mt-cen-preview-toggle" aria-controls="mt-cen-stage" aria-expanded="true">收起预览</button>
       </div>
+      <div class="mt-cen-zoom-tip" id="mt-cen-zoom-tip">双指捏合缩放、双指拖动平移；电脑滚轮缩放、按住空格或右键拖动平移。</div>
       <div class="mt-cen-stage" id="mt-cen-stage">
         <div class="mt-canvas-wrap">
           <canvas id="mt-cen-canvas" class="mt-canvas"></canvas>
@@ -680,25 +693,66 @@
         drawActivePreview();
       }
     }
+    const censorWrap = canvas.parentElement;
+    const zoomValEl = $('#mt-cen-zoom-val', body);
+    const CEN_ZOOM_MIN = 1, CEN_ZOOM_MAX = 8;
+    let fitW = 0, fitH = 0;
+    const censorView = { z: 1, tx: 0, ty: 0 };
+    function clampCensorView() {
+      censorView.z = Math.min(CEN_ZOOM_MAX, Math.max(CEN_ZOOM_MIN, censorView.z));
+      const maxTx = Math.max(0, (censorView.z - 1) * fitW / 2);
+      const maxTy = Math.max(0, (censorView.z - 1) * fitH / 2);
+      censorView.tx = Math.min(maxTx, Math.max(-maxTx, censorView.tx));
+      censorView.ty = Math.min(maxTy, Math.max(-maxTy, censorView.ty));
+    }
+    function applyCensorView() {
+      clampCensorView();
+      const z = censorView.z;
+      if (censorWrap) censorWrap.style.transform = `translate(${censorView.tx.toFixed(2)}px, ${censorView.ty.toFixed(2)}px) scale(${z.toFixed(4)})`;
+      cenStage.classList.toggle('is-zoomed', z > 1.001);
+      if (zoomValEl) zoomValEl.textContent = Math.round(z * 100) + '%';
+    }
+    function resetCensorView() {
+      censorView.z = 1; censorView.tx = 0; censorView.ty = 0;
+      applyCensorView();
+    }
+    function zoomCensorAt(clientX, clientY, nextZ) {
+      if (!fitW || !fitH || !canvas.width) return;
+      const r = canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const p = {
+        x: (clientX - r.left) * canvas.width / r.width,
+        y: (clientY - r.top) * canvas.height / r.height
+      };
+      const z0 = censorView.z;
+      const z1 = Math.min(CEN_ZOOM_MAX, Math.max(CEN_ZOOM_MIN, nextZ));
+      if (z1 === z0) return;
+      const s = fitW / canvas.width;
+      censorView.tx += (p.x - canvas.width / 2) * (z0 - z1) * s;
+      censorView.ty += (p.y - canvas.height / 2) * (z0 - z1) * s;
+      censorView.z = z1;
+      applyCensorView();
+    }
     function fitCensorCanvas() {
       if (!canvas.width || !canvas.height) return;
       if (!cenStage || !cenStage.clientHeight) return;
-      const wrap = canvas.parentElement;
       const availW = Math.max(80, cenStage.clientWidth - 12);
       const availH = Math.max(80, cenStage.clientHeight - 12);
       const scale = Math.min(1, availW / canvas.width, availH / canvas.height);
       const cw = Math.max(1, Math.floor(canvas.width * scale));
       const ch = Math.max(1, Math.floor(canvas.height * scale));
+      fitW = cw; fitH = ch;
       canvas.style.setProperty('width', cw + 'px', 'important');
       canvas.style.setProperty('height', ch + 'px', 'important');
       canvas.style.setProperty('max-width', '100%', 'important');
       canvas.style.setProperty('max-height', '100%', 'important');
-      if (wrap) {
-        wrap.style.setProperty('width', cw + 'px', 'important');
-        wrap.style.setProperty('height', ch + 'px', 'important');
-        wrap.style.setProperty('max-width', '100%', 'important');
-        wrap.style.setProperty('max-height', '100%', 'important');
+      if (censorWrap) {
+        censorWrap.style.setProperty('width', cw + 'px', 'important');
+        censorWrap.style.setProperty('height', ch + 'px', 'important');
+        censorWrap.style.setProperty('max-width', '100%', 'important');
+        censorWrap.style.setProperty('max-height', '100%', 'important');
       }
+      resetCensorView();
     }
     let previewCollapsed = false;
     function setPreviewCollapsed(next) {
@@ -710,10 +764,18 @@
     }
     previewToggle.addEventListener('click', () => setPreviewCollapsed(!previewCollapsed));
     function getPt(ev) {
+      /* getBoundingClientRect 已包含预览缩放/平移变换，坐标换算自动跟随缩放，导出与所见一致 */
       const r = canvas.getBoundingClientRect();
       return {
         x: (ev.clientX - r.left) * canvas.width / Math.max(1, r.width),
         y: (ev.clientY - r.top) * canvas.height / Math.max(1, r.height)
+      };
+    }
+    function getCanvasPt(clientX, clientY) {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: (clientX - r.left) * canvas.width / Math.max(1, r.width),
+        y: (clientY - r.top) * canvas.height / Math.max(1, r.height)
       };
     }
     function sampleBorderColor(x, y, w, h) {
@@ -854,6 +916,7 @@
         baseCtx.drawImage(img, 0, 0, w, h);
         canvas.width = w; canvas.height = h;
         setPreviewCollapsed(false);
+        resetCensorView();
         fitCensorCanvas();
         faceCandidates = []; portraitManual = []; shotMasks = []; active = null;
         emptyEl.classList.add('it-hidden');
@@ -880,10 +943,53 @@
     });
     $('#mt-cen-shot-reset', body).addEventListener('click', () => { shotMasks = []; active = null; render(); toast('已重置原图'); });
 
+    const cenPointers = new Map();
+    let pinchGesture = null;
+    let panDrag = null;
+    function pointerPair() {
+      const arr = Array.from(cenPointers.values());
+      return arr.length >= 2 ? [arr[0], arr[1]] : null;
+    }
+    function beginPinch() {
+      const pair = pointerPair();
+      if (!pair) return;
+      const dx = pair[0].x - pair[1].x, dy = pair[0].y - pair[1].y;
+      pinchGesture = {
+        dist: Math.max(1, Math.hypot(dx, dy)),
+        midX: (pair[0].x + pair[1].x) / 2,
+        midY: (pair[0].y + pair[1].y) / 2,
+        z: censorView.z, tx: censorView.tx, ty: censorView.ty,
+        meta: getCanvasPt((pair[0].x + pair[1].x) / 2, (pair[0].y + pair[1].y) / 2)
+      };
+      drawing = false; active = null; render();
+    }
+    function movePinch() {
+      const pair = pointerPair();
+      if (!pinchGesture || !pair || !fitW) return;
+      const dx = pair[0].x - pair[1].x, dy = pair[0].y - pair[1].y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      const midX = (pair[0].x + pair[1].x) / 2, midY = (pair[0].y + pair[1].y) / 2;
+      const z1 = Math.min(CEN_ZOOM_MAX, Math.max(CEN_ZOOM_MIN, pinchGesture.z * dist / pinchGesture.dist));
+      const s = fitW / canvas.width;
+      censorView.z = z1;
+      censorView.tx = pinchGesture.tx + (midX - pinchGesture.midX) + (pinchGesture.meta.x - canvas.width / 2) * (pinchGesture.z - z1) * s;
+      censorView.ty = pinchGesture.ty + (midY - pinchGesture.midY) + (pinchGesture.meta.y - canvas.height / 2) * (pinchGesture.z - z1) * s;
+      applyCensorView();
+    }
     canvas.addEventListener('pointerdown', ev => {
       if (!baseCanvas) return;
       ev.preventDefault();
       try { if (canvas.setPointerCapture) canvas.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+      cenPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (cenPointers.size === 2) { beginPinch(); return; }
+      if (cenPointers.size > 2) return;
+      /* 桌面鼠标：右键 / 中键（或按住空格）拖动平移预览 */
+      if (ev.pointerType === 'mouse' && (ev.button === 1 || ev.button === 2 || spaceHeld)) {
+        panDrag = { x: ev.clientX, y: ev.clientY, tx: censorView.tx, ty: censorView.ty, id: ev.pointerId };
+        cenStage.classList.add('is-panning');
+        return;
+      }
+      if (ev.button === 1 || ev.button === 2) return;
       const p = getPt(ev); startPt = p; drawing = true;
       if (tab === 'portrait') active = { type: 'rect', x1: p.x, y1: p.y, x2: p.x, y2: p.y };
       else if (shotTool === 'sample') active = { type: 'sample', x1: p.x, y1: p.y, x2: p.x, y2: p.y };
@@ -892,6 +998,15 @@
       render();
     });
     canvas.addEventListener('pointermove', ev => {
+      if (cenPointers.has(ev.pointerId)) cenPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pinchGesture) { if (cenPointers.size >= 2) { ev.preventDefault(); movePinch(); } return; }
+      if (panDrag && panDrag.id === ev.pointerId) {
+        ev.preventDefault();
+        censorView.tx = panDrag.tx + (ev.clientX - panDrag.x);
+        censorView.ty = panDrag.ty + (ev.clientY - panDrag.y);
+        applyCensorView();
+        return;
+      }
       if (!drawing || !active) return;
       ev.preventDefault();
       const p = getPt(ev);
@@ -901,6 +1016,17 @@
       render();
     });
     function finishPointer(ev) {
+      if (ev && ev.pointerId !== undefined) cenPointers.delete(ev.pointerId);
+      if (panDrag && ev && panDrag.id === ev.pointerId) {
+        panDrag = null;
+        cenStage.classList.remove('is-panning');
+        return;
+      }
+      if (pinchGesture) {
+        if (cenPointers.size < 2) pinchGesture = null;
+        if (ev && ev.preventDefault) ev.preventDefault();
+        return;
+      }
       if (!drawing) return;
       drawing = false;
       if (ev && ev.preventDefault) ev.preventDefault();
@@ -925,8 +1051,37 @@
       render();
     }
     canvas.addEventListener('pointerup', finishPointer);
-    canvas.addEventListener('pointercancel', () => { drawing = false; active = null; render(); });
+    canvas.addEventListener('pointercancel', ev => {
+      if (ev && ev.pointerId !== undefined) cenPointers.delete(ev.pointerId);
+      if (cenPointers.size < 2) pinchGesture = null;
+      if (panDrag && ev && panDrag.id === ev.pointerId) { panDrag = null; cenStage.classList.remove('is-panning'); }
+      drawing = false; active = null; render();
+    });
     canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+    canvas.addEventListener('wheel', ev => {
+      if (!baseCanvas) return;
+      ev.preventDefault();
+      const factor = Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0018));
+      zoomCensorAt(ev.clientX, ev.clientY, censorView.z * factor);
+    }, { passive: false });
+    let spaceHeld = false;
+    const onSpaceKey = ev => {
+      if (ev.code !== 'Space' && ev.key !== ' ') return;
+      const t = ev.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      spaceHeld = ev.type === 'keydown';
+      if (spaceHeld) ev.preventDefault();
+    };
+    window.addEventListener('keydown', onSpaceKey);
+    window.addEventListener('keyup', onSpaceKey);
+    const zoomInBtn = $('#mt-cen-zoom-in', body), zoomOutBtn = $('#mt-cen-zoom-out', body), zoomResetBtn = $('#mt-cen-zoom-reset', body);
+    function zoomCensorCenter(mult) {
+      const r = cenStage.getBoundingClientRect();
+      zoomCensorAt(r.left + r.width / 2, r.top + r.height / 2, censorView.z * mult);
+    }
+    if (zoomInBtn) zoomInBtn.addEventListener('click', () => zoomCensorCenter(1.5));
+    if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => zoomCensorCenter(1 / 1.5));
+    if (zoomResetBtn) zoomResetBtn.addEventListener('click', () => resetCensorView());
     function renderOriginalExport() {
       const out = document.createElement('canvas');
       out.width = sourceW; out.height = sourceH;
@@ -988,10 +1143,12 @@
       });
     });
     updateShotUI();
-    const onCensorResize = () => fitCensorCanvas();
+    const onCensorResize = () => { fitCensorCanvas(); applyCensorView(); };
     window.addEventListener('resize', onCensorResize);
     return () => {
       window.removeEventListener('resize', onCensorResize);
+      window.removeEventListener('keydown', onSpaceKey);
+      window.removeEventListener('keyup', onSpaceKey);
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       objectUrl = '';
       sourceImg = null; baseCanvas = null; baseCtx = null;
