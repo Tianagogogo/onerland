@@ -318,30 +318,17 @@
     document.addEventListener('admin-beta-close', stop, { once: true });
   }
 
-  function injectWalletButton() {
-    const bar = document.querySelector('#ticket-wallet-modal .tw-top-shortcuts');
-    if (!bar) return;
-    let btn = bar.querySelector('#admin-beta-migrate-btn');
-    if (!allowed()) { if (btn) btn.remove(); return; }
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.type = 'button'; btn.id = 'admin-beta-migrate-btn';
-      btn.className = 'tour-action-btn tour-action-btn--mini font-semibold';
-      btn.textContent = '📲 扫码迁移';
-      btn.title = '票夹 / 足迹扫码迁移（管理员试用）';
-      btn.addEventListener('click', ev => { ev.stopPropagation(); AdminBeta.open('migrate'); });
-      bar.insertBefore(btn, bar.firstChild);
-    }
+  function syncBackupEntry() {
+    const btn = document.getElementById('admin-beta-migrate-entry');
+    if (!btn) return;
+    btn.classList.toggle('hidden', !allowed());
   }
 
   if (window.AdminBeta) {
     AdminBeta.register({ id: 'migrate', label: '📲 扫码迁移', render });
-    document.addEventListener('admin-beta-change', injectWalletButton);
-    const obs = new MutationObserver(() => injectWalletButton());
-    document.addEventListener('DOMContentLoaded', () => {
-      injectWalletButton();
-      const modal = document.getElementById('ticket-wallet-modal');
-      if (modal) obs.observe(modal, { childList: true });
-    });
+    document.addEventListener('admin-beta-change', syncBackupEntry);
+    document.addEventListener('onerland:auth-change', syncBackupEntry);
+    document.addEventListener('DOMContentLoaded', syncBackupEntry);
+    if (document.readyState !== 'loading') setTimeout(syncBackupEntry, 0);
   }
 })();

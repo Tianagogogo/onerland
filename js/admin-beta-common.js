@@ -37,7 +37,7 @@
       btn.type = 'button';
       btn.id = 'admin-beta-entry';
       btn.className = 'tour-action-btn header-unified-btn';
-      btn.title = '管理员试用：新功能五样（访客不可见）';
+      btn.title = '管理员试用：扫码迁移 / 实拍座位图（访客不可见）';
       btn.textContent = '🧪 试用';
       btn.addEventListener('click', () => open());
       headerActions.insertBefore(btn, headerActions.querySelector('#admin-console-entry') || null);
@@ -53,7 +53,7 @@
     modal.setAttribute('aria-label', 'ONERLAND 管理员新功能试用');
     modal.innerHTML = `<div class="ab-shell chronicle-card">
       <div class="ab-head">
-        <div><h3 class="ab-title">🧪 管理员新功能试用</h3><p class="ab-sub">试用期仅管理员可见，访客无入口、无搜索、直接调用会被拦截</p></div>
+        <div><h3 class="ab-title">🧪 管理员试用功能</h3><p class="ab-sub">试用期仅管理员可见，访客无入口、无搜索、直接调用会被拦截</p></div>
         <button type="button" class="ab-close" data-ab-close aria-label="关闭">✕</button>
       </div>
       <div class="ab-tabs" role="tablist"></div>
