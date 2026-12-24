@@ -207,6 +207,8 @@ def main():
                 rec = parse_douyin(url)
             elif 'xiaohongshu.com' in url or 'xhslink.com' in url:
                 rec = parse_xhs(url)
+            elif 'bilibili.com' in url or 'b23.tv' in url or 'bili2233.cn' in url:
+                raise RuntimeError('B站只进 ONER 小日常，不进封面墙（请走小日常入库，勿写入 data/media-archive.json）')
             else:
                 raise RuntimeError('只支持抖音 / 小红书公开链接')
             member = member_for(rec['nick'])

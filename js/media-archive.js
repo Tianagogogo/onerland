@@ -12,7 +12,7 @@
     if (/^(https?:)?\/\//i.test(c) || c.startsWith('/') || c.startsWith('./') || c.startsWith('../') || c.startsWith('assets/')) return c;
     return MEDIA_R2_BASE + c;
   }
-  const DATA_URL = 'data/media-archive.json?v=20261224_0800';
+  const DATA_URL = 'data/media-archive.json?v=20261224_0819';
   const BASKET_KEY = 'onerland_clip_basket';
   const TAG_TOP = 12;
 
@@ -113,6 +113,8 @@
         const list = Array.isArray(data) ? data : (Array.isArray(data && data.items) ? data.items : []);
         state.items = list.map(normalizeItem).filter(Boolean)
           .filter(item => item.platform !== 'youtube')
+          /* 平台来源规则：B站只进小日常不进封面墙（含历史误入库兜底屏蔽，原始数据不动） */
+          .filter(item => item.platform !== 'bilibili' && !/bilibili\.com|b23\.tv/i.test(item.url))
           /* 展示层屏蔽：来源账号不是成员本人 / ONER 官方的不上墙（原始数据不动） */
           .filter(item => !(window.ONER_OFFICIAL && window.ONER_OFFICIAL.isBlocked(item)));
         state.loaded = true;
