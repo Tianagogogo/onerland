@@ -6342,7 +6342,7 @@ if (typeof document !== 'undefined') {
   }
 }
 
-// ================= 📤 本机数据一键导出 / 📥 恢复（全部 onerland_ 前缀键） =================
+// ================= 📤 全量备份一键导出 / 📥 恢复（全部 onerland_ 键 + 票夹 IndexedDB） =================
 function collectOnerlandLocalData() {
   const data = {};
   try {
@@ -6381,7 +6381,7 @@ async function exportLocalBackup() {
     data,
     wallet
   };
-  const fileName = `onerland-backup-${stamp}.json`;
+  const fileName = `onerland-full-backup-${stamp}.json`;
   try {
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -6392,8 +6392,8 @@ async function exportLocalBackup() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    if (typeof showToast === 'function') showToast(`已导出本机数据 ${count} 项 + 票夹 ${wallet.length} 张`);
-    setLocalBackupHint(`✅ 已导出本机数据 ${count} 项 · 票夹 ${wallet.length} 张 · ${fileName}`);
+    if (typeof showToast === 'function') showToast(`已导出全量备份：本机数据 ${count} 项 + 票夹 ${wallet.length} 张`);
+    setLocalBackupHint(`✅ 已导出全量备份：本机数据 ${count} 项 · 票夹 ${wallet.length} 张 · ${fileName}`);
   } catch (e) {
     toastError('导出失败：' + (e && e.message ? e.message : '未知错误'));
   }

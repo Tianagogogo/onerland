@@ -6,9 +6,9 @@
   <meta name="color-scheme" content="light" />
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261224_0757"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261224_0757" />
-  <link rel="stylesheet" href="./css/mini-phone.css?v=20261224_0757" />
+  <script src="./js/vendor/tailwind.js?v=20261224_0800"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261224_0800" />
+  <link rel="stylesheet" href="./css/mini-phone.css?v=20261224_0800" />
   <link rel="manifest" href="./manifest.json" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
@@ -36,9 +36,9 @@
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261224_0757" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261224_0800" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261224_0757" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261224_0800" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -981,7 +981,7 @@
         </div>
         <div id="auth-logged-in" class="hidden space-y-2">
           <p class="text-[11px] text-slate-600">当前账号：<span id="auth-account-email" class="font-semibold text-slate-900"></span></p>
-          <p class="text-[11px] text-slate-400 leading-relaxed">登录后手机与电脑共用同一身份：昵称会跟随账号自动同步，搭子、评论的归属也自动跟随账号。卡册、足迹等记录仍只存本机，换设备请用下方「导出本机数据 / 恢复数据」。</p>
+          <p class="text-[11px] text-slate-400 leading-relaxed">登录后手机与电脑共用同一身份：昵称会跟随账号自动同步，搭子、评论的归属也自动跟随账号。卡册、足迹等记录仍只存本机，换设备请用下方「导出全量备份 / 恢复数据」。</p>
           <div class="flex items-center gap-2">
             <button type="button" onclick="syncNicknameWithAccount({ toast: true, preferRemote: true })" class="px-3 py-1.5 rounded-lg liquid-silver-btn text-[11px] font-semibold">☁️ 同步账号昵称</button>
             <button type="button" onclick="signOutAccount()" class="px-3 py-1.5 rounded-lg liquid-silver-btn text-[11px] font-semibold text-rose-600">退出登录</button>
@@ -1002,12 +1002,13 @@
       <div class="pt-2.5 border-t border-slate-200 space-y-1.5">
         <p class="text-[11px] font-semibold text-slate-700">📤 本机数据备份（清理缓存或换手机前请先导出）：</p>
         <div class="flex items-center gap-2 flex-wrap">
-          <button type="button" onclick="exportLocalBackup()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold" title="导出全部 onerland_ 本机数据 + 票夹（含票根图）">📤 导出本机数据</button>
-          <button type="button" onclick="triggerLocalBackupImport()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold" title="支持本机数据全量备份，也兼容旧版本机数据 / 全部备份 / 扫码迁移文件">📥 恢复数据</button>
+          <button type="button" onclick="exportLocalBackup()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold" title="全量备份：导出全部 onerland_ 本机数据 + 票夹（含票根图）">📤 导出全量备份</button>
+          <button type="button" onclick="triggerLocalBackupImport()" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold" title="恢复全量备份，也兼容旧版本机数据 / 全部备份 / 扫码迁移文件">📥 恢复数据</button>
+          <button type="button" id="admin-beta-migrate-entry" class="px-3 py-1.5 rounded-lg liquid-silver-btn font-semibold" onclick="AdminBeta&&AdminBeta.open('migrate')" title="扫码迁移只搬票夹和足迹，不是全量备份；全量数据请用左侧「导出全量备份」">📲 扫码迁移（票夹＋足迹）</button>
         </div>
         <input id="local-backup-input" type="file" accept="application/json,.json" class="hidden"
           onchange="importLocalBackupFromFile(this.files && this.files[0])" />
-        <p class="text-[11px] text-slate-400 leading-relaxed">全量备份包含昵称、主推对象、观演足迹、计划前往、纪念日、私人安检笔记、搭子备注、卡册账本清单等全部本机数据，以及票夹（含票根图）；访客也可用，文件只保存在你自己设备上。</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">全量备份包含昵称、主推对象、观演足迹、计划前往、纪念日、私人安检笔记、搭子备注、卡册账本清单等全部本机数据，以及票夹（含票根图）；访客也可用，文件只保存在你自己设备上。「扫码迁移」只搬票夹和足迹，不是全量备份。</p>
         <p id="local-backup-hint" class="text-[11px] text-emerald-600"></p>
       </div>
       <div id="admin-exit-row" class="hidden items-center justify-start gap-2 pt-1">
@@ -1575,68 +1576,68 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script defer src="./js/config.js?v=20261224_0757"></script>
-  <script defer src="./js/net-guard.js?v=20261224_0757"></script>
-  <script defer src="./js/kill-switch.js?v=20261224_0757"></script>
-  <script defer src="./js/ocr-loader.js?v=20261224_0757"></script>
-  <script defer src="./js/poster-local.js?v=20261224_0757"></script>
-  <script defer src="./js/store.js?v=20261224_0757"></script>
-  <script defer src="./js/icons.js?v=20261224_0757"></script>
-  <script defer src="./js/weather.js?v=20261224_0757"></script>
-  <script defer src="./js/home-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/shows-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/rolling-digits.js?v=20261224_0757"></script>
-  <script defer src="./js/segmented-thumb.js?v=20261224_0757"></script>
-  <script defer src="./js/perf-images.js?v=20261224_0757"></script>
-  <script defer src="./js/flip.js?v=20261224_0757"></script>
-  <script defer src="./js/reveal.js?v=20261224_0757"></script>
-  <script defer src="./js/ripple.js?v=20261224_0757"></script>
-  <script defer src="./js/press-feedback.js?v=20261224_0757"></script>
-  <script defer src="./js/number-ticker.js?v=20261224_0757"></script>
-  <script defer src="./js/scroll-progress.js?v=20261224_0757"></script>
-  <script defer src="./js/magnet.js?v=20261224_0757"></script>
-  <script defer src="./js/daily-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/almanac-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/oracle-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/woodfish-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/collection-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/ticket-seat-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/parser.js?v=20261224_0757"></script>
-  <script defer src="./js/china-map-data.js?v=20261224_0757"></script>
-  <script defer src="./js/footprint-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/photo-album.js?v=20261224_0757"></script>
-  <script defer src="./js/setlist-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/ticket-wallet.js?v=20261224_0757"></script>
-  <script defer src="./js/ticket-wallet-sync.js?v=20261224_0757"></script>
-  <script defer src="./js/admin-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/auth-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/footprint-sync.js?v=20261224_0757"></script>
-  <script defer src="./js/travel-helper.js?v=20261224_0757"></script>
-  <script defer src="./js/chant-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/led-banner.js?v=20261224_0757"></script>
-  <script defer src="./js/brand-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/fandom-sync.js?v=20261224_0757"></script>
-  <script defer src="./js/feedback-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/quick-nav.js?v=20261224_0757"></script>
-  <script defer src="./js/site-notice.js?v=20261224_0757"></script>
-  <script defer src="./js/admin-pending.js?v=20261224_0757"></script>
-  <script defer src="./js/postcard-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/official-accounts.js?v=20261224_0757"></script>
-  <script defer src="./js/mini-phone.js?v=20261224_0757"></script>
-  <script defer src="./js/media-archive.js?v=20261224_0757"></script>
-  <script defer src="./js/music-archive.js?v=20261224_0757"></script>
-  <script defer src="./js/assistant-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/install-hint.js?v=20261224_0757"></script>
-  <script defer src="./js/onboarding-ui.js?v=20261224_0757"></script>
-  <script defer src="./js/vendor-loader.js?v=20261224_0757"></script>
-  <script defer src="./js/tool-mode.js?v=20261224_0757"></script>
-  <script defer src="./js/pure-tools.js?v=20261224_0757"></script>
-  <script defer src="./js/image-tools.js?v=20261224_0757"></script>
-  <script defer src="./js/media-tools.js?v=20261224_0757"></script>
-  <script defer src="./js/site-domain.js?v=20261224_0757"></script>
-  <script defer src="./js/admin-beta-common.js?v=20261224_0757"></script>
-  <script defer src="./js/admin-beta-migrate.js?v=20261224_0757"></script>
-  <script defer src="./js/pull-refresh.js?v=20261224_0757"></script>
+  <script defer src="./js/config.js?v=20261224_0800"></script>
+  <script defer src="./js/net-guard.js?v=20261224_0800"></script>
+  <script defer src="./js/kill-switch.js?v=20261224_0800"></script>
+  <script defer src="./js/ocr-loader.js?v=20261224_0800"></script>
+  <script defer src="./js/poster-local.js?v=20261224_0800"></script>
+  <script defer src="./js/store.js?v=20261224_0800"></script>
+  <script defer src="./js/icons.js?v=20261224_0800"></script>
+  <script defer src="./js/weather.js?v=20261224_0800"></script>
+  <script defer src="./js/home-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/shows-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/rolling-digits.js?v=20261224_0800"></script>
+  <script defer src="./js/segmented-thumb.js?v=20261224_0800"></script>
+  <script defer src="./js/perf-images.js?v=20261224_0800"></script>
+  <script defer src="./js/flip.js?v=20261224_0800"></script>
+  <script defer src="./js/reveal.js?v=20261224_0800"></script>
+  <script defer src="./js/ripple.js?v=20261224_0800"></script>
+  <script defer src="./js/press-feedback.js?v=20261224_0800"></script>
+  <script defer src="./js/number-ticker.js?v=20261224_0800"></script>
+  <script defer src="./js/scroll-progress.js?v=20261224_0800"></script>
+  <script defer src="./js/magnet.js?v=20261224_0800"></script>
+  <script defer src="./js/daily-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/almanac-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/oracle-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/woodfish-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/collection-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/ticket-seat-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/parser.js?v=20261224_0800"></script>
+  <script defer src="./js/china-map-data.js?v=20261224_0800"></script>
+  <script defer src="./js/footprint-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/photo-album.js?v=20261224_0800"></script>
+  <script defer src="./js/setlist-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/ticket-wallet.js?v=20261224_0800"></script>
+  <script defer src="./js/ticket-wallet-sync.js?v=20261224_0800"></script>
+  <script defer src="./js/admin-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/auth-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/footprint-sync.js?v=20261224_0800"></script>
+  <script defer src="./js/travel-helper.js?v=20261224_0800"></script>
+  <script defer src="./js/chant-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/led-banner.js?v=20261224_0800"></script>
+  <script defer src="./js/brand-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/fandom-sync.js?v=20261224_0800"></script>
+  <script defer src="./js/feedback-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/quick-nav.js?v=20261224_0800"></script>
+  <script defer src="./js/site-notice.js?v=20261224_0800"></script>
+  <script defer src="./js/admin-pending.js?v=20261224_0800"></script>
+  <script defer src="./js/postcard-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/official-accounts.js?v=20261224_0800"></script>
+  <script defer src="./js/mini-phone.js?v=20261224_0800"></script>
+  <script defer src="./js/media-archive.js?v=20261224_0800"></script>
+  <script defer src="./js/music-archive.js?v=20261224_0800"></script>
+  <script defer src="./js/assistant-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/install-hint.js?v=20261224_0800"></script>
+  <script defer src="./js/onboarding-ui.js?v=20261224_0800"></script>
+  <script defer src="./js/vendor-loader.js?v=20261224_0800"></script>
+  <script defer src="./js/tool-mode.js?v=20261224_0800"></script>
+  <script defer src="./js/pure-tools.js?v=20261224_0800"></script>
+  <script defer src="./js/image-tools.js?v=20261224_0800"></script>
+  <script defer src="./js/media-tools.js?v=20261224_0800"></script>
+  <script defer src="./js/site-domain.js?v=20261224_0800"></script>
+  <script defer src="./js/admin-beta-common.js?v=20261224_0800"></script>
+  <script defer src="./js/admin-beta-migrate.js?v=20261224_0800"></script>
+  <script defer src="./js/pull-refresh.js?v=20261224_0800"></script>
   <script>
     // 业务脚本已改为 defer，启动逻辑必须等它们执行完（DOMContentLoaded 之前）再跑
     document.addEventListener('DOMContentLoaded', function () {
@@ -1722,6 +1723,6 @@
       <div id="anniversary-manager-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
     </div>
   </div>
-  <script defer src="./onerland-snow.js?v=20261224_0757"></script>
+  <script defer src="./onerland-snow.js?v=20261224_0800"></script>
 </body>
 </html>

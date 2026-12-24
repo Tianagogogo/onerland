@@ -325,7 +325,7 @@
   }
 
   if (window.AdminBeta) {
-    AdminBeta.register({ id: 'migrate', label: '📲 扫码迁移', render });
+    AdminBeta.register({ id: 'migrate', label: '📲 扫码迁移（票夹＋足迹）', render });
     document.addEventListener('admin-beta-change', syncBackupEntry);
     document.addEventListener('onerland:auth-change', syncBackupEntry);
     document.addEventListener('DOMContentLoaded', syncBackupEntry);

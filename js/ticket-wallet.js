@@ -212,7 +212,7 @@
           <button type="button" onclick="event.stopPropagation();syncTicketToAnniversary()" class="tour-action-btn tour-action-btn--mini font-semibold">🔗 同步纪念日</button>
           <button type="button" onclick="event.stopPropagation();linkTicketToCollection('checklist')" class="tour-action-btn tour-action-btn--mini font-semibold">🧳 去清单</button>
           <button type="button" onclick="event.stopPropagation();linkTicketToCollection('ledger')" class="tour-action-btn tour-action-btn--mini font-semibold">💰 去账本</button>
-          <button type="button" onclick="event.stopPropagation();AdminBeta&&AdminBeta.open('migrate')" class="tour-action-btn tour-action-btn--mini font-semibold" title="票夹 / 足迹扫码迁移（只搬票夹和足迹，换设备时扫二维码或导入迁移文件）">📲 扫码迁移</button>
+          <button type="button" onclick="event.stopPropagation();AdminBeta&&AdminBeta.open('migrate')" class="tour-action-btn tour-action-btn--mini font-semibold" title="扫码迁移只搬票夹和足迹，不是全量备份；全量数据请到身份设置里用「导出全量备份」">📲 扫码迁移（票夹＋足迹）</button>
         </div>
       </div>
       <div id="tw-pane-make" class="tw-pane hidden">

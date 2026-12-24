@@ -38,7 +38,7 @@
     modal.setAttribute('aria-label', 'ONERLAND 扫码迁移');
     modal.innerHTML = `<div class="ab-shell chronicle-card">
       <div class="ab-head">
-        <div><h3 class="ab-title">📲 扫码迁移</h3><p class="ab-sub">票夹与足迹二维码 / 文件迁移，数据只在本机合并，不上传云端</p></div>
+        <div><h3 class="ab-title">📲 扫码迁移（票夹＋足迹）</h3><p class="ab-sub">只搬票夹与足迹，不是全量备份；二维码 / 文件迁移，数据只在本机合并，不上传云端</p></div>
         <button type="button" class="ab-close" data-ab-close aria-label="关闭">✕</button>
       </div>
       <div class="ab-tabs" role="tablist"></div>
