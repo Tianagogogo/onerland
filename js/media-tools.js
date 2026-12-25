@@ -196,7 +196,7 @@
     return selfieSegLibPromise;
   }
 
-  // ---------- 视频处理工具懒加载（国内镜像优先 + 海外回退；大文件绝不进静态目录） ----------
+  // ---------- 视频处理工具懒加载（国内镜像优先 + 海外回退；25MB+ 大文件按需下载并缓存到 IndexedDB） ----------
   const FFMPEG_ESM_BASES = [
     'https://registry.npmmirror.com/@ffmpeg/ffmpeg/0.12.15/files/dist/esm/',
     'https://unpkg.zhimg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm/',
@@ -207,36 +207,175 @@
     'https://unpkg.zhimg.com/@ffmpeg/core@0.12.10/dist/esm/',
     'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/'
   ];
+  // 固定版本资产清单（size 为实际字节数，用于首次下载真实百分比；任意镜像文件内容一致）
+  const FFMPEG_ASSET_VERSION = 'ffmpeg-0.12.15_core-0.12.10';
+  const FFMPEG_ASSETS = [
+    { path: 'utils.js', group: 'esm', size: 138 },
+    { path: 'const.js', group: 'esm', size: 1016 },
+    { path: 'errors.js', group: 'esm', size: 332 },
+    { path: 'types.js', group: 'esm', size: 295 },
+    { path: 'worker.js', group: 'esm', size: 5085 },
+    { path: 'index.js', group: 'esm', size: 58 },
+    { path: 'classes.js', group: 'esm', size: 9747 },
+    { path: 'ffmpeg-core.js', group: 'core', size: 111804 },
+    { path: 'ffmpeg-core.wasm', group: 'core', size: 32232419 }
+  ];
+  const FFMPEG_ASSET_TOTAL = FFMPEG_ASSETS.reduce((n, a) => n + a.size, 0);
+  const MEDIA_CACHE_DB = 'onerland_media_tools_v1';
+  const MEDIA_CACHE_STORE = 'assets';
+  let mediaCacheDbPromise = null;
+  function openMediaCacheDb() {
+    if (mediaCacheDbPromise) return mediaCacheDbPromise;
+    mediaCacheDbPromise = new Promise(resolve => {
+      if (typeof indexedDB === 'undefined') { resolve(null); return; }
+      try {
+        const req = indexedDB.open(MEDIA_CACHE_DB, 1);
+        req.onupgradeneeded = () => {
+          try {
+            if (!req.result.objectStoreNames.contains(MEDIA_CACHE_STORE)) req.result.createObjectStore(MEDIA_CACHE_STORE);
+          } catch (e) {}
+        };
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    return mediaCacheDbPromise;
+  }
+  function mediaCacheGet(key) {
+    return openMediaCacheDb().then(db => new Promise(resolve => {
+      if (!db) { resolve(null); return; }
+      try {
+        const tx = db.transaction(MEDIA_CACHE_STORE, 'readonly');
+        const req = tx.objectStore(MEDIA_CACHE_STORE).get(key);
+        req.onsuccess = () => resolve(req.result && req.result.byteLength ? req.result : null);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    })).catch(() => null);
+  }
+  function mediaCachePut(key, buf) {
+    return openMediaCacheDb().then(db => new Promise(resolve => {
+      if (!db || !buf) { resolve(false); return; }
+      try {
+        const tx = db.transaction(MEDIA_CACHE_STORE, 'readwrite');
+        tx.objectStore(MEDIA_CACHE_STORE).put(buf, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch (e) { resolve(false); }
+    })).catch(() => false);
+  }
+  async function fetchFFmpegAsset(url, onBytes) {
+    const res = await fetch(url, { mode: 'cors' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.body || typeof res.body.getReader !== 'function') {
+      const buf = await res.arrayBuffer();
+      onBytes(buf.byteLength);
+      return buf;
+    }
+    const reader = res.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    while (true) {
+      const step = await reader.read();
+      if (step.done) break;
+      const chunk = step.value;
+      if (!chunk || !chunk.byteLength) continue;
+      chunks.push(chunk);
+      loaded += chunk.byteLength;
+      onBytes(loaded);
+    }
+    const out = new Uint8Array(loaded);
+    let offset = 0;
+    for (const ch of chunks) { out.set(ch, offset); offset += ch.byteLength; }
+    return out.buffer;
+  }
   const ffmpegState = { instance: null, loaded: false, loading: null, onProgress: null, onLog: null };
-  async function buildFFmpegBlobs() {
+  async function buildFFmpegBlobs(onProgress) {
     let lastErr = null;
+    const loadedByPath = {};
+    let cacheHits = 0;
+    const emit = extra => {
+      if (typeof onProgress !== 'function') return;
+      let loaded = 0;
+      FFMPEG_ASSETS.forEach(a => { loaded += Math.min(a.size, loadedByPath[a.path] || 0); });
+      loaded = Math.min(FFMPEG_ASSET_TOTAL, loaded);
+      const percent = Math.min(100, Math.round(loaded / FFMPEG_ASSET_TOTAL * 100));
+      try { onProgress(Object.assign({ loaded, total: FFMPEG_ASSET_TOTAL, percent, cacheHits, allCached: cacheHits === FFMPEG_ASSETS.length }, extra || {})); } catch (e) {}
+    };
+    async function acquireAsset(asset, base) {
+      const key = FFMPEG_ASSET_VERSION + ':' + asset.path;
+      const cached = await mediaCacheGet(key);
+      if (cached) {
+        cacheHits += 1;
+        loadedByPath[asset.path] = cached.byteLength;
+        emit({ status: 'cache', file: asset.path, attempt: 0 });
+        return cached;
+      }
+      let lastLocalErr = null;
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        loadedByPath[asset.path] = 0;
+        emit({ status: attempt > 1 ? 'retry' : 'download', file: asset.path, attempt });
+        try {
+          const buf = await fetchFFmpegAsset(base + asset.path, bytes => {
+            loadedByPath[asset.path] = bytes;
+            emit({ status: 'download', file: asset.path, attempt });
+          });
+          loadedByPath[asset.path] = buf.byteLength;
+          emit({ status: 'download', file: asset.path, attempt });
+          await mediaCachePut(key, buf);
+          return buf;
+        } catch (err) {
+          lastLocalErr = err;
+          loadedByPath[asset.path] = 0;
+          if (attempt < 2) await new Promise(r => setTimeout(r, 500));
+        }
+      }
+      throw lastLocalErr;
+    }
     for (let i = 0; i < FFMPEG_ESM_BASES.length; i++) {
       const esmBase = FFMPEG_ESM_BASES[i];
       const coreBase = CORE_ESM_BASES[Math.min(i, CORE_ESM_BASES.length - 1)];
       try {
-        const fetchText = async p => { const r = await fetch(esmBase + p); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); };
-        const toBlobURL = async (u, mime) => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: mime })); };
-        const [constSrc, errSrc, workerSrc] = await Promise.all([fetchText('const.js'), fetchText('errors.js'), fetchText('worker.js')]);
-        const constURL = URL.createObjectURL(new Blob([constSrc], { type: 'text/javascript' }));
-        const errURL = URL.createObjectURL(new Blob([errSrc], { type: 'text/javascript' }));
-        const patched = workerSrc.replace('"./const.js"', JSON.stringify(constURL)).replace('"./errors.js"', JSON.stringify(errURL));
-        const [classWorkerURL, coreURL, wasmURL, mod] = await Promise.all([
-          Promise.resolve(URL.createObjectURL(new Blob([patched], { type: 'text/javascript' }))),
-          toBlobURL(`${coreBase}ffmpeg-core.js`, 'text/javascript'),
-          toBlobURL(`${coreBase}ffmpeg-core.wasm`, 'application/wasm'),
-          import(/* webpackIgnore: true */ `${esmBase}index.js`)
-        ]);
+        const bufs = {};
+        for (const asset of FFMPEG_ASSETS) {
+          bufs[asset.path] = await acquireAsset(asset, asset.group === 'core' ? coreBase : esmBase);
+        }
+        const dec = new TextDecoder('utf-8');
+        const src = p => dec.decode(new Uint8Array(bufs[p]));
+        const makeURL = (data, mime) => URL.createObjectURL(new Blob([data], { type: mime }));
+        const constURL = makeURL(src('const.js'), 'text/javascript');
+        const errURL = makeURL(src('errors.js'), 'text/javascript');
+        const utilsURL = makeURL(src('utils.js'), 'text/javascript');
+        const typesURL = makeURL(src('types.js'), 'text/javascript');
+        const classesSrc = src('classes.js')
+          .replace(/["']\.\/const\.js["']/g, JSON.stringify(constURL))
+          .replace(/["']\.\/utils\.js["']/g, JSON.stringify(utilsURL))
+          .replace(/["']\.\/errors\.js["']/g, JSON.stringify(errURL));
+        const classesURL = makeURL(classesSrc, 'text/javascript');
+        const indexSrc = src('index.js')
+          .replace(/["']\.\/classes\.js["']/g, JSON.stringify(classesURL))
+          .replace(/["']\.\/types\.js["']/g, JSON.stringify(typesURL));
+        const indexURL = makeURL(indexSrc, 'text/javascript');
+        const workerSrc = src('worker.js')
+          .replace(/["']\.\/const\.js["']/g, JSON.stringify(constURL))
+          .replace(/["']\.\/errors\.js["']/g, JSON.stringify(errURL));
+        const classWorkerURL = makeURL(workerSrc, 'text/javascript');
+        const coreURL = makeURL(bufs['ffmpeg-core.js'], 'text/javascript');
+        const wasmURL = makeURL(bufs['ffmpeg-core.wasm'], 'application/wasm');
+        const mod = await import(/* webpackIgnore: true */ indexURL);
         if (!mod || !mod.FFmpeg) throw new Error('视频处理工具没准备好，请检查网络后重试');
+        emit({ status: 'done', file: '', attempt: 0 });
         return { classWorkerURL, coreURL, wasmURL, mod };
       } catch (e) { lastErr = e; }
     }
     throw new Error('视频处理工具加载失败：国内网络若加载失败可稍后重试或检查网络' + (lastErr && lastErr.message ? '（' + lastErr.message + '）' : ''));
   }
-  async function getFFmpeg() {
+  async function getFFmpeg(onLoadProgress) {
     if (ffmpegState.loaded && ffmpegState.instance) return ffmpegState.instance;
     if (ffmpegState.loading) return ffmpegState.loading;
     ffmpegState.loading = (async () => {
-      const { classWorkerURL, coreURL, wasmURL, mod } = await buildFFmpegBlobs();
+      const { classWorkerURL, coreURL, wasmURL, mod } = await buildFFmpegBlobs(onLoadProgress);
       const ff = new mod.FFmpeg();
       ff.on('progress', e => { if (typeof ffmpegState.onProgress === 'function') ffmpegState.onProgress(e); });
       ff.on('log', e => { if (typeof ffmpegState.onLog === 'function') ffmpegState.onLog(e); });
@@ -1627,7 +1766,7 @@
         <button type="button" class="it-tab" role="tab" aria-selected="false" data-av-tab="shot">视频截图</button>
       </div>
       <div id="mt-av-audio-pane">
-        <div class="it-panel mt-warn"><strong>提取音频：</strong>导出 M4A 无损原音轨，或转成兼容性更好的 MP3。首次使用需要下载约 25MB 工具，之后会自动缓存。</div>
+        <div class="it-panel mt-warn"><strong>提取音频：</strong>导出 M4A 无损原音轨，或转成兼容性更好的 MP3。首次使用需要下载约 31MB 工具，之后会自动缓存。</div>
         <div class="it-file-row">
           <label class="it-file-btn"><input type="file" id="mt-av-file" accept="video/*,audio/*" />选择视频或音频</label>
           <span class="it-muted" id="mt-av-file-name">先选文件</span>
@@ -1731,9 +1870,17 @@
       }
       if (engineStateEl) engineStateEl.textContent = '正在准备工具…';
       runBtn.textContent = '正在准备工具…';
-      setProgress(0, '首次使用正在准备工具（约 25 MB，之后自动缓存）…');
+      setProgress(0, '首次使用正在准备工具（约 31 MB，之后自动缓存）…');
       try {
-        const ff = await getFFmpeg();
+        const ff = await getFFmpeg(info => {
+          const status = info && info.status;
+          if (status === 'retry') {
+            setProgress(info.percent, `下载中断，正在重试（${info.file}，第 ${info.attempt} 次）… ${info.percent}%`);
+            return;
+          }
+          const label = status === 'cache' || info.allCached ? '正在读取本地缓存工具' : '首次使用正在下载工具（约 31 MB，之后自动缓存）';
+          setProgress(info.percent, `${label}… ${info.percent}%（${fmtBytes(info.loaded)} / ${fmtBytes(info.total)}）`);
+        });
         if (engineStateEl) engineStateEl.textContent = '工具已准备好';
         setProgress(0, '工具准备好了，继续提取音频…');
         return ff;
@@ -2452,9 +2599,18 @@
         }
         // Android Motion Photo / iPhone Live Photo 素材：点生成时自动加载 ffmpeg.wasm 并继续
         runBtn.textContent = '正在准备工具…';
-        setProgress(0, ffmpegState.loaded ? '工具准备好了，继续处理…' : '首次使用正在准备工具（约 25 MB，之后自动缓存）…');
+        setProgress(0, ffmpegState.loaded ? '工具准备好了，继续处理…' : '首次使用正在准备工具（约 31 MB，之后自动缓存）…');
         await tick();
-        const ff = await getFFmpeg();
+        const ff = await getFFmpeg(info => {
+          if (cancelled) return;
+          const status = info && info.status;
+          if (status === 'retry') {
+            setProgress(info.percent, `下载中断，正在重试（${info.file}，第 ${info.attempt} 次）… ${info.percent}%`);
+            return;
+          }
+          const label = status === 'cache' || info.allCached ? '正在读取本地缓存工具' : '首次使用正在下载工具（约 31 MB，之后自动缓存）';
+          setProgress(info.percent, `${label}… ${info.percent}%（${fmtBytes(info.loaded)} / ${fmtBytes(info.total)}）`);
+        });
         runBtn.textContent = '正在生成…';
         if (cancelled) return;
         ffmpegState.onProgress = e => {
