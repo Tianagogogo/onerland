@@ -51,7 +51,7 @@
 
   const TOOLS = [
     { key: 'light', icon: 'light', title: '补光灯', desc: '全屏纯色 · 应援色', aliases: '补光 灯 应援色 屏幕 亮 提亮 light', group: '演出现场' },
-    { key: 'ticket', icon: 'ticket', title: '抢票练习', desc: '抢票时钟 · 练手速 · 模拟练习', aliases: '抢票练习 抢票时钟 练手速 校时倒计时 卡点反应 秒表 抢票模拟练习 大麦 猫眼 携程 坤音商城 选票档 观演人 提交支付 计时打分 抢票 模拟 练习 ticket clock practice', group: '演出现场', adminOnly: true },
+    { key: 'ticket', icon: 'ticket', title: '抢票练习', desc: '抢票时钟 · 练手速 · 模拟练习', aliases: '抢票练习 抢票时钟 练手速 校时倒计时 卡点反应 秒表 抢票模拟练习 大麦 猫眼 携程 坤音商城 选票档 观演人 提交支付 计时打分 抢票 模拟 练习 ticket clock practice', group: '演出现场' },
     { key: 'aa', icon: 'aa', title: '多人 AA 结算器', desc: 'AA 分账 · 一键算转账', aliases: 'AA 分账 结算 转账 账本 聚餐 均摊 分摊', group: '实用效率' },
     { key: 'fx', icon: 'fx', title: '实时汇率换算', desc: '常用币种 · 输入即换算', aliases: '汇率 换算 货币 外币 换汇 日元 美元 港币 fx', group: '实用效率' },
     { key: 'qr', icon: 'qr', title: '二维码工具', desc: '生成美化 · 图片识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
@@ -59,7 +59,7 @@
     { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简 · 字数 · 用词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' },
     { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '集合节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true }
   ];
-  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'ticket'];
+  const ADMIN_ONLY_TOOL_KEYS = ['squad'];
 
   let modal = null;
   let currentModalKey = '';
