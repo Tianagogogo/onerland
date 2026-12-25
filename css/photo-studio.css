@@ -1,0 +1,48 @@
+/* ONERLAND 现场修图 · 冷白银灰全屏工作区 */
+.ps-overlay{position:fixed;inset:0;z-index:10050;display:flex;flex-direction:column;height:100dvh;background:#f2f0f0;color:#20242a;font-family:inherit;overscroll-behavior:none}
+.ps-overlay.hidden{display:none!important}
+body.ps-open{overflow:hidden!important;height:100dvh}
+.ps-top{display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:#faf9f9;border-bottom:1px solid #e3e1e1;flex:0 0 auto}
+.ps-icon-btn{width:40px;height:40px;border:1px solid #d8d6d6;border-radius:12px;background:#fff;color:#20242a;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto}
+.ps-icon-btn:active{background:#f2f0f0}
+.ps-icon-btn svg,.ps-tab-ico svg{width:22px;height:22px;display:block}
+.ps-title-wrap{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
+.ps-title{font-size:14px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-sub{font-size:12px;color:#6b7078;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-compare-btn{height:40px;padding:0 10px;border:1px solid #d8d6d6;border-radius:12px;background:#fff;font-size:12px;font-weight:600;color:#20242a;cursor:pointer;flex:0 0 auto;white-space:nowrap}
+.ps-compare-btn.is-down{background:#e8e6e6}
+.ps-strip{display:flex;gap:8px;padding:8px 10px;overflow-x:auto;background:#faf9f9;border-bottom:1px solid #e3e1e1;flex:0 0 auto;scrollbar-width:none}
+.ps-strip::-webkit-scrollbar{display:none}
+.ps-thumb{position:relative;width:56px;height:56px;border-radius:12px;border:2px solid transparent;background:#fff;overflow:hidden;flex:0 0 auto;cursor:pointer;padding:0}
+.ps-thumb.is-active{border-color:#20242a}
+.ps-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ps-thumb-empty{width:56px;height:56px;border:1px dashed #c9c7c7;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#6b7078;background:#fff;flex:0 0 auto}
+.ps-thumb-add{width:56px;height:56px;border:1px solid #d8d6d6;border-radius:12px;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#20242a;flex:0 0 auto;cursor:pointer}
+.ps-thumb-add svg{width:22px;height:22px}
+.ps-stage{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#efeded;overflow:hidden;touch-action:none}
+.ps-canvas{display:block;max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 8px 28px rgba(20,24,30,.14);background:#fff;touch-action:none}
+.ps-empty{width:100%;max-width:320px;padding:28px 18px;border:1px dashed #c9c7c7;border-radius:18px;background:#faf9f9;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ps-empty-ico{width:52px;height:52px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;color:#20242a;border:1px solid #e3e1e1}
+.ps-empty-ico svg{width:28px;height:28px}
+.ps-empty-title{font-size:15px;font-weight:700}
+.ps-empty-desc{font-size:12px;line-height:1.6;color:#6b7078}
+.ps-primary{height:42px;padding:0 18px;border:1px solid #20242a;border-radius:12px;background:#20242a;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+.ps-status{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 24px);padding:7px 12px;border-radius:999px;background:rgba(32,36,42,.82);color:#fff;font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;transition:opacity .18s}
+.ps-status.is-on{opacity:1}
+.ps-bottom{flex:0 0 auto;background:#faf9f9;border-top:1px solid #e3e1e1;padding-bottom:env(safe-area-inset-bottom,0px)}
+.ps-panel{max-height:30dvh;overflow-y:auto;padding:10px 12px 4px;display:grid;gap:10px}
+.ps-panel-title{font-size:12px;font-weight:700;color:#4b5058;letter-spacing:.02em}
+.ps-hint{font-size:12px;line-height:1.55;color:#6b7078}
+.ps-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ps-chip{min-height:34px;padding:0 12px;border:1px solid #d8d6d6;border-radius:10px;background:#fff;color:#20242a;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.ps-chip.is-on{background:#20242a;border-color:#20242a;color:#fff;font-weight:700}
+.ps-placeholder{padding:10px 12px;border:1px solid #e3e1e1;border-radius:12px;background:#f6f4f4;font-size:12px;line-height:1.6;color:#6b7078}
+.ps-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:6px 8px 8px;border-top:1px solid #e8e6e6}
+.ps-tab{min-width:0;height:54px;border:0;border-radius:12px;background:transparent;color:#6b7078;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;line-height:1.2;cursor:pointer;padding:0}
+.ps-tab.is-on{background:#fff;color:#20242a;font-weight:700;box-shadow:0 2px 8px rgba(20,24,30,.08)}
+.ps-tab-ico{display:flex;align-items:center;justify-content:center;height:24px}
+.ps-tab.is-on .ps-tab-ico svg{stroke-width:2}
+.ps-hidden{display:none!important}
+@media (min-width:700px){
+  .ps-overlay{max-width:520px;left:50%;transform:translateX(-50%);border-left:1px solid #e3e1e1;border-right:1px solid #e3e1e1}
+}
