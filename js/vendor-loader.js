@@ -2,14 +2,21 @@
 (function () {
   if (window.ONER_LIB) return;
 
+  const LOCAL_VENDOR = {
+    'jszip': './assets/vendor/jszip.min.js',
+    'heic2any': './assets/vendor/heic2any.min.js',
+    'exifr': './assets/vendor/exifr-lite.umd.js',
+    '@vladmandic/face-api': './assets/vendor/face-api.js'
+  };
   function buildUrls(name, ver, file) {
     const pkg = String(name || '').replace(/^\/+/, '');
     const f = String(file || '').replace(/^\/+/, '');
-    return [
+    const local = LOCAL_VENDOR[pkg];
+    return (local ? [local] : []).concat([
       `https://registry.npmmirror.com/${pkg}/${ver}/files/${f}`,
       `https://unpkg.zhimg.com/${pkg}@${ver}/${f}`,
       `https://cdn.jsdelivr.net/npm/${pkg}@${ver}/${f}`
-    ];
+    ]);
   }
 
   function loadScriptFallback(urls, globalName, timeout) {
