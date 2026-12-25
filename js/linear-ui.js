@@ -48,7 +48,20 @@
     '✨': S('<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="m19 16 .7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7Z"/>'),
     '❄': S('<path d="M12 2v20M4 6l16 12M20 6 4 18M9 4l3 3 3-3M9 20l3-3 3 3"/>'),
     '⏳': S('<path d="M6 3h12M6 21h12M7 3c0 4 2 6 5 8 3-2 5-4 5-8M7 21c0-4 2-6 5-8 3 2 5 4 5 8"/>'),
-    '🐟': S('<path d="M3 12c4-5 9-5 13 0-4 5-9 5-13 0Z"/><path d="m16 12 5-3v6Z"/>')
+    '🐟': S('<path d="M3 12c4-5 9-5 13 0-4 5-9 5-13 0Z"/><path d="m16 12 5-3v6Z"/>'),
+    '🧰': S('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>')
+    ,'✉': S('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')
+    ,'👤': S('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>')
+    ,'❓': S('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.9.7-1.7 1.2-1.7 2.2M12 17h.01"/>')
+    ,'🛠': S('<path d="m14.7 6.3 3 3a4 4 0 0 1-5 5l-6.4 6.4a1.8 1.8 0 0 1-2.5-2.5l6.4-6.4a4 4 0 0 1 5-5Z"/>')
+    ,'💬': S('<path d="M4 5h16v11H9l-5 4Z"/><path d="M8 9h8M8 12h5"/>')
+    ,'🆕': S('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>')
+    ,'📲': S('<rect x="6" y="2" width="11" height="20" rx="2"/><path d="M10 18h3M16 8h5M18 6l2 2-2 2"/>')
+    ,'🔄': S('<path d="M20 11a8 8 0 0 0-14.3-4M4 4v4h4M4 13a8 8 0 0 0 14.3 4M20 20v-4h-4"/>')
+    ,'💡': S('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/>')
+    ,'🔍': S('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>')
+    ,'📱': S('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/>')
+    ,'❔': S('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.9.7-1.7 1.2-1.7 2.2M12 17h.01"/>')
   };
   const KEYS = [];
   Object.keys(IC).forEach(function (k) {
@@ -61,24 +74,32 @@
   function svgFor(tok) {
     return IC[tok] || IC[tok.replace(/\uFE0F/g, '')] || '';
   }
-  const SKIP = 'script,style,noscript,textarea,input,select,svg,.sr-only,.visually-hidden,.daily-title,.daily-card-title,[data-keep-emoji]';
+  const SKIP = 'script,style,noscript,textarea,input,select,svg,.sr-only,.visually-hidden,[data-keep-emoji]';
+  const EMOJI_STRIP = /\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*/gu;
   let queued = false;
   function scan() {
     queued = false;
-    const roots = document.querySelectorAll('[id^="view-"][id$="-page"], #woodfish-modal');
+    const roots = [document.body];
     roots.forEach(function (root) {
-      if (root.classList.contains('hidden')) return;
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       const targets = [];
       let n;
       while ((n = walker.nextNode())) {
-        if (!n.nodeValue || !RE.test(n.nodeValue)) continue;
+        if (!n.nodeValue) continue;
+        RE.lastIndex = 0;
+        if (!RE.test(n.nodeValue)) continue;
         const p = n.parentElement;
-        if (!p || p.closest(SKIP)) continue;
+        if (!p) continue;
+        const isDataTitle = !!p.closest('.daily-title,.daily-card-title');
+        if (!isDataTitle && p.closest(SKIP)) continue;
         targets.push(n);
       }
       targets.forEach(function (node) {
         const text = node.nodeValue;
+        if (node.parentElement && node.parentElement.closest('.daily-title,.daily-card-title')) {
+          node.nodeValue = text.replace(EMOJI_STRIP, '').replace(/[ \t]{2,}/g, ' ').trim();
+          return;
+        }
         const frag = document.createDocumentFragment();
         let last = 0, m;
         RE.lastIndex = 0;
@@ -103,9 +124,8 @@
     clampFonts();
   }
   function clampFonts() {
-    const roots = document.querySelectorAll('[id^="view-"][id$="-page"], #woodfish-modal');
+    const roots = [document.body];
     roots.forEach(function (root) {
-      if (root.classList.contains('hidden')) return;
       root.querySelectorAll('*').forEach(function (el) {
         if (!el.textContent || !el.textContent.trim()) return;
         if (el.closest('svg, .sr-only, .visually-hidden')) return;
@@ -119,7 +139,18 @@
     queued = true;
     requestAnimationFrame(function () { setTimeout(scan, 30); });
   }
+  function cleanPlaceholders() {
+    document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach(function (el) {
+      const raw = el.getAttribute('placeholder') || '';
+      EMOJI_STRIP.lastIndex = 0;
+      if (!raw || !EMOJI_STRIP.test(raw)) { EMOJI_STRIP.lastIndex = 0; return; }
+      EMOJI_STRIP.lastIndex = 0;
+      el.setAttribute('placeholder', raw.replace(EMOJI_STRIP, '').replace(/^\s+/, ''));
+      if ((el.getAttribute('type') || '').toLowerCase() === 'search' || /search/i.test(el.id)) el.classList.add('ol-search-ico');
+    });
+  }
   function init() {
+    cleanPlaceholders();
     scan();
     clampFonts();
     const mo = new MutationObserver(schedule);

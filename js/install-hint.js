@@ -55,20 +55,20 @@
     const env = environment();
     if (env === 'native') {
       return {
-        text: '📲 添加 ONERLAND 到手机桌面，进场没网也能秒查应援词',
+        text: '添加 ONERLAND 到手机桌面，进场没网也能秒查应援词',
         actionLabel: '立即添加',
         action: 'install'
       };
     }
     if (env === 'embedded') {
       return {
-        text: '📲 点右上角 `···` 选择「在浏览器中打开」，即可添加到主屏幕离线使用',
+        text: '点右上角 `···` 选择「在浏览器中打开」，即可添加到主屏幕离线使用',
         actionLabel: '知道了',
         action: 'dismiss'
       };
     }
     return {
-      text: '📲 点浏览器工具栏「分享 ⍗」→「添加到主屏幕」，进场没网也能秒查应援词',
+      text: '点浏览器工具栏「分享 ⍗」→「添加到主屏幕」，进场没网也能秒查应援词',
       actionLabel: '知道了',
       action: 'dismiss'
     };
