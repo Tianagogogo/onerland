@@ -24041,3 +24041,5 @@ body {
   z-index: 1;
 }
 #chant-search-input.ol-search-ico { background-image: none !important; }
+
+.contributor-credits-empty, .contributor-credits-badge { font-size: 12px !important; }
