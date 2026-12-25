@@ -46,3 +46,24 @@ body.ps-open{overflow:hidden!important;height:100dvh}
 @media (min-width:700px){
   .ps-overlay{max-width:520px;left:50%;transform:translateX(-50%);border-left:1px solid #e3e1e1;border-right:1px solid #e3e1e1}
 }
+.ps-tools-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ps-icon-mini{width:36px;height:36px;border:1px solid #d8d6d6;border-radius:10px;background:#fff;color:#20242a;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto}
+.ps-icon-mini:disabled{opacity:.35}
+.ps-icon-mini svg{width:20px;height:20px}
+.ps-slider-row{display:grid;grid-template-columns:64px 1fr 36px;gap:8px;align-items:center;font-size:12px;color:#4b5058}
+.ps-slider-row input[type=range]{width:100%;accent-color:#20242a;min-height:24px}
+.ps-slider-val{text-align:right;font-variant-numeric:tabular-nums;color:#20242a}
+.ps-select{min-height:32px;border:1px solid #d8d6d6;border-radius:10px;background:#fff;color:#20242a;font-size:12px;padding:0 8px}
+.ps-layer{border:1px solid #e3e1e1;border-radius:12px;background:#fff;padding:8px 10px;display:grid;gap:8px}
+.ps-layer-head{display:flex;align-items:center;gap:6px;justify-content:space-between;font-size:12px;font-weight:700}
+.ps-layer-head .ps-row{gap:4px}
+.ps-layer-actions{display:flex;gap:4px}
+.ps-mini-btn{height:28px;padding:0 8px;border:1px solid #d8d6d6;border-radius:8px;background:#fff;font-size:12px;color:#20242a;cursor:pointer}
+.ps-mini-btn.is-off{opacity:.45}
+.ps-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#20242a}
+.ps-check input{width:18px;height:18px;accent-color:#20242a}
+.ps-progress{font-size:12px;line-height:1.5;color:#4b5058;min-height:18px}
+.ps-warn{padding:8px 10px;border:1px solid #d9c9a8;border-radius:10px;background:#fffaf0;font-size:12px;line-height:1.5;color:#6b5527}
+.ps-draft-box{position:absolute;display:none;border:2px dashed #20242a;background:rgba(32,36,42,.08);pointer-events:none;border-radius:4px}
+.ps-text-input{width:100%;min-height:34px;border:1px solid #d8d6d6;border-radius:10px;padding:0 10px;font-size:12px;color:#20242a;background:#fff;box-sizing:border-box}
+.ps-tab:disabled{opacity:.55;cursor:default}

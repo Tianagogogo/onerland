@@ -1823,7 +1823,8 @@
           </div>
           <div class="pt-row">
             <button type="button" class="pt-primary" id="mt-shot-grab" disabled>抓取原画帧</button>
-            <button type="button" class="pt-primary" id="mt-shot-save" disabled>直接下载全部 (0张)</button>
+            <button type="button" class="pt-primary" id="mt-shot-save" disabled>保存截图 (0张)</button>
+            <button type="button" class="pt-secondary" id="mt-shot-studio" disabled>去修图</button>
             <button type="button" class="pt-secondary it-hidden" id="mt-shot-zip" disabled>打包 ZIP</button>
           </div>
           <span class="it-muted" id="mt-shot-status">选好视频后拖动进度条找画面，再点「抓取原画帧」，按原画质保存。</span>
@@ -1985,6 +1986,7 @@
     const shotFmt = $('#mt-shot-format', body);
     const shotGrab = $('#mt-shot-grab', body);
     const shotSave = $('#mt-shot-save', body);
+    const shotStudio = $('#mt-shot-studio', body);
     const shotZip = $('#mt-shot-zip', body);
     const shotStatus = $('#mt-shot-status', body);
     const shotList = $('#mt-shot-list', body);
@@ -2066,7 +2068,8 @@
     function updateShotButtons() {
       const n = shotResults.length;
       shotSave.disabled = !n;
-      shotSave.textContent = (window.onerlandSaveAllLabel || (x => `直接下载全部 (${x}张)`))(n);
+      shotSave.textContent = n ? `保存截图 (${n}张)` : '保存截图 (0张)';
+      if (shotStudio) { shotStudio.disabled = !n; shotStudio.textContent = n > 1 ? `带 ${n} 张去修图` : '去修图'; }
       shotZip.disabled = n < 2;
       shotZip.classList.toggle('it-hidden', n < 2);
     }
@@ -2214,6 +2217,13 @@
         items.forEach(it => { downloadBlob(it.blob, it.fileName); });
         if (items.length === 1) preview(items[0].url, { title: '视频截图预览', hint: '长按图片保存', fileName: items[0].fileName, alt: '视频截图' });
       }
+    });
+    if (shotStudio) shotStudio.addEventListener('click', () => {
+      if (!shotResults.length) return toast('请先点击「抓取原画帧」');
+      if (typeof window.openPhotoStudioWithFiles !== 'function') return toast('现场修图还没准备好，请稍后重试');
+      if (typeof window.PhotoStudio !== 'undefined' && !PhotoStudio.isAdminAllowed()) return toast('现场修图内测中，暂未开放');
+      const files = shotResults.map(r => new File([r.blob], r.fileName, { type: r.blob.type || 'image/png' }));
+      window.openPhotoStudioWithFiles(files);
     });
     shotZip.addEventListener('click', async () => {
       if (shotResults.length < 2) return toast('单张结果已直接保存，无需打包 ZIP');

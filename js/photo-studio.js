@@ -1,44 +1,95 @@
-/* ONERLAND 现场修图 · 入口骨架（T1：全屏工作区 + 5 Tab + 本地导入） */
+/* ONERLAND 现场修图 · 非破坏本地修图工作区（管理员内测） */
 (function () {
   if (window.PhotoStudio) return;
-  const TAB_DEFS = [
-    { key: 'crop', label: '比例', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v15h15"/><path d="M3 6h15v15"/></svg>', title: '比例与裁切', hint: '预设比例、自由裁切、旋转 90°、水平/垂直翻转与居中重置。' },
-    { key: 'color', label: '调色', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>', title: '调色', hint: '去偏色、曝光、高光、阴影、HSL 与曲线，全部本地计算。' },
-    { key: 'censor', label: '打码', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2v2H7zM11 13h2v2h-2zM15 9h2v2h-2z"/></svg>', title: '打码', hint: '人脸检测、框选、吸色盖字、头像快遮与自由涂抹。' },
-    { key: 'watermark', label: '水印', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 15 6l3 3L7 20H4z"/><path d="M13 8l3 3"/><path d="M4 20h16"/></svg>', title: '水印', hint: '最多 2 层文字或 Logo，支持拖拽、缩放、旋转、平铺与混合模式。' },
-    { key: 'export', label: '导出', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>', title: '导出', hint: 'JPG / PNG / WebP、目标体积、EXIF 隐私白名单与批量打包。' }
+  const TABS = [
+    { key: 'crop', label: '比例', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v15h15"/><path d="M3 6h15v15"/></svg>', title: '比例与裁切' },
+    { key: 'color', label: '调色', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>', title: '调色' },
+    { key: 'censor', label: '打码', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2v2H7zM11 13h2v2h-2zM15 9h2v2h-2z"/></svg>', title: '打码' },
+    { key: 'watermark', label: '水印', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 15 6l3 3L7 20H4z"/><path d="M13 8l3 3"/><path d="M4 20h16"/></svg>', title: '水印' },
+    { key: 'export', label: '导出', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>', title: '导出' }
   ];
-  const state = { open: false, activeTab: 'crop', items: [], activeIndex: 0, objectUrls: [] };
+  const BLENDS = ['source-over', 'multiply', 'screen', 'overlay', 'soft-light'];
+  const PREVIEW_MAX = 1200;
+  const state = { open: false, activeTab: 'crop', items: [], activeIndex: 0, exporting: false, failed: [], usedNames: {}, previewTimer: 0, logo: null, lastProgress: '' };
 
-  function studioAdminAllowed() {
-    return Boolean(window.AppState && (AppState.isAdmin || AppState.isAdminPasswordVerified));
-  }
+  function studioAdminAllowed() { return Boolean(window.AppState && (AppState.isAdmin || AppState.isAdminPasswordVerified)); }
   function toast(msg) {
     if (typeof window.toast === 'function') { try { window.toast(msg); return; } catch (_) {} }
     const el = document.getElementById('ps-status');
     if (!el) return;
-    el.textContent = msg;
-    el.classList.add('is-on');
-    clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove('is-on'), 2200);
+    el.textContent = msg; el.classList.add('is-on');
+    clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('is-on'), 2400);
   }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function tick() { return new Promise(r => setTimeout(r, 0)); }
+  function activeItem() { return state.items[state.activeIndex] || null; }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function timestamp() { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`; }
+
+  function defaultState() {
+    return {
+      geo: { rotate: 0, flipX: false, flipY: false, aspect: 'orig', crop: { x: 0, y: 0, w: 1, h: 1 } },
+      color: { tint: 'none', tintStrength: 100, exposure: 0, highlights: 0, shadows: 0, hsl: { h: 0, s: 0, l: 0 }, curvePoints: [[0, 0], [1, 1]] },
+      sharpen: { amount: 0, radius: 1, threshold: 4 },
+      censor: { rects: [], tool: 'rect', style: 'mosaic' },
+      wm: { layers: [], active: -1 },
+      export:{ format: 'jpg', quality: 0.9, target: 'none', clearPrivacy: false, keepGps: false }
+    };
+  }
+  function cloneState(s) { return JSON.parse(JSON.stringify(s)); }
+
+  // ---------- 几何坐标映射（原图归一化 -> 输出归一化） ----------
+  function rotateNorm(u, v, deg) {
+    if (deg === 90) return [1 - v, u];
+    if (deg === 180) return [1 - u, 1 - v];
+    if (deg === 270) return [v, 1 - u];
+    return [u, v];
+  }
+  function invRotateNorm(x, y, deg) {
+    if (deg === 90) return [y, 1 - x];
+    if (deg === 180) return [1 - x, 1 - y];
+    if (deg === 270) return [1 - y, x];
+    return [x, y];
+  }
+  function origToOutput(u, v, geo) {
+    let [x, y] = rotateNorm(u, v, geo.rotate || 0);
+    if (geo.flipX) x = 1 - x;
+    if (geo.flipY) y = 1 - y;
+    const c = geo.crop || { x: 0, y: 0, w: 1, h: 1 };
+    return [(x - c.x) / c.w, (y - c.y) / c.h];
+  }
+  function outputToOrig(u, v, geo) {
+    const c = geo.crop || { x: 0, y: 0, w: 1, h: 1 };
+    let x = u * c.w + c.x, y = v * c.h + c.y;
+    if (geo.flipX) x = 1 - x;
+    if (geo.flipY) y = 1 - y;
+    return invRotateNorm(x, y, geo.rotate || 0);
+  }
+  function geoDims(item, geo) {
+    const rot = (geo && geo.rotate || 0) % 180;
+    return rot === 90 ? { w: item.height, h: item.width } : { w: item.width, h: item.height };
+  }
+  function outputDims(item, s) {
+    const d = geoDims(item, s.geo); const c = s.geo.crop;
+    return { w: Math.max(1, Math.round(d.w * c.w)), h: Math.max(1, Math.round(d.h * c.h)) };
   }
 
+  // ---------- DOM ----------
   function ensureDom() {
     if (document.getElementById('ps-overlay')) return;
     const el = document.createElement('div');
-    el.id = 'ps-overlay';
-    el.className = 'ps-overlay hidden';
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', '现场修图');
+    el.id = 'ps-overlay'; el.className = 'ps-overlay hidden';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '现场修图');
     el.innerHTML = `
       <div class="ps-top">
         <button type="button" class="ps-icon-btn" id="ps-close" aria-label="关闭现场修图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
         <div class="ps-title-wrap"><div class="ps-title" id="ps-title">现场修图</div><div class="ps-sub" id="ps-sub">全部在本机处理 · 不上传原图</div></div>
-        <button type="button" class="ps-compare-btn" id="ps-compare" aria-label="按住对比原图">按住对比</button>
+        <div class="ps-tools-row">
+          <button type="button" class="ps-icon-mini" id="ps-undo" aria-label="撤销" title="撤销" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/></svg></button>
+          <button type="button" class="ps-icon-mini" id="ps-redo" aria-label="重做" title="重做" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 7 5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12"/></svg></button>
+          <button type="button" class="ps-compare-btn" id="ps-compare" aria-label="按住对比原图">按住对比</button>
+        </div>
       </div>
       <div class="ps-strip" id="ps-strip" aria-label="照片列表"></div>
       <div class="ps-stage" id="ps-stage">
@@ -49,6 +100,7 @@
           <button type="button" class="ps-primary" id="ps-pick">选择照片</button>
         </div>
         <canvas class="ps-canvas ps-hidden" id="ps-canvas"></canvas>
+        <div class="ps-draft-box" id="ps-draft"></div>
         <div class="ps-status" id="ps-status" role="status" aria-live="polite"></div>
       </div>
       <div class="ps-bottom">
@@ -56,155 +108,747 @@
         <div class="ps-tabs" id="ps-tabs" role="tablist" aria-label="修图工具"></div>
       </div>
       <input type="file" id="ps-file" accept="image/*,.heic,.heif" multiple class="ps-hidden" />
+      <input type="file" id="ps-logo-file" accept="image/*" class="ps-hidden" />
     `;
     document.body.appendChild(el);
     document.getElementById('ps-close').addEventListener('click', close);
     document.getElementById('ps-pick').addEventListener('click', () => document.getElementById('ps-file').click());
-    document.getElementById('ps-file').addEventListener('change', ev => {
-      const files = Array.from(ev.target.files || []);
-      ev.target.value = '';
-      if (files.length) addFiles(files);
-    });
-    document.getElementById('ps-tabs').addEventListener('click', ev => {
-      const btn = ev.target.closest('[data-ps-tab]');
-      if (!btn) return;
-      state.activeTab = btn.dataset.psTab;
-      renderAll();
-    });
+    document.getElementById('ps-file').addEventListener('change', ev => { const files = Array.from(ev.target.files || []); ev.target.value = ''; if (files.length) addFiles(files); });
+    document.getElementById('ps-logo-file').addEventListener('change', ev => { const f = (ev.target.files || [])[0]; ev.target.value = ''; if (f) loadLogo(f); });
+    document.getElementById('ps-tabs').addEventListener('click', ev => { const b = ev.target.closest('[data-ps-tab]'); if (!b) return; state.activeTab = b.dataset.psTab; renderAll(); });
+    document.getElementById('ps-undo').addEventListener('click', undo);
+    document.getElementById('ps-redo').addEventListener('click', redo);
     const cmp = document.getElementById('ps-compare');
-    const down = () => { if (state.items.length) cmp.classList.add('is-down'); };
-    const up = () => cmp.classList.remove('is-down');
-    cmp.addEventListener('pointerdown', down);
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => cmp.addEventListener(n, up));
-    window.addEventListener('blur', up);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) up(); });
-    ['dragover', 'drop'].forEach(n => document.getElementById('ps-stage').addEventListener(n, ev => {
+    const down = ev => { ev.preventDefault(); if (activeItem()) showCompare(true); };
+    const up = () => showCompare(false);
+    cmp.addEventListener('pointerdown', down); ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => cmp.addEventListener(n, up));
+    window.addEventListener('blur', up); document.addEventListener('visibilitychange', () => { if (document.hidden) up(); });
+    const stage = document.getElementById('ps-stage');
+    ['dragover', 'drop'].forEach(n => stage.addEventListener(n, ev => {
       ev.preventDefault();
-      if (n === 'drop') {
-        const files = Array.from(ev.dataTransfer && ev.dataTransfer.files || []).filter(f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name));
-        if (files.length) addFiles(files);
-      }
+      if (n === 'drop') { const fs = Array.from(ev.dataTransfer && ev.dataTransfer.files || []).filter(f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name)); if (fs.length) addFiles(fs); }
     }));
-  }
-
-  function addFiles(files) {
-    let added = 0;
-    files.forEach(file => {
-      if (!file || !file.size || !(/^image\//.test(file.type) || /\.(heic|heif)$/i.test(file.name))) return;
-      let url = '';
-      try { url = URL.createObjectURL(file); state.objectUrls.push(url); } catch (_) {}
-      state.items.push({ id: `ps-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, file, name: file.name || '未命名图片', url });
-      added++;
-    });
-    if (!added) { toast('请选择有效的图片文件'); return; }
-    if (state.items.length > 30) toast('单批超过 30 张，建议分批处理');
-    state.activeIndex = state.items.length - added;
-    renderAll();
-    drawActive();
-  }
-
-  function drawActive() {
-    const item = state.items[state.activeIndex];
     const canvas = document.getElementById('ps-canvas');
-    const empty = document.getElementById('ps-empty');
-    if (!item) { canvas.classList.add('ps-hidden'); empty.classList.remove('ps-hidden'); return; }
-    empty.classList.add('ps-hidden');
-    canvas.classList.remove('ps-hidden');
-    const img = new Image();
-    img.onload = () => {
-      const maxW = 800, maxH = 800;
-      const scale = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
-      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    };
-    img.onerror = () => { toast('图片解码失败，HEIC 将在后续阶段接入自托管解码'); };
-    img.src = item.url;
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('contextmenu', ev => ev.preventDefault());
   }
 
-  function renderStrip() {
-    const strip = document.getElementById('ps-strip');
-    if (!strip) return;
-    const parts = state.items.map((item, idx) => `<button type="button" class="ps-thumb${idx === state.activeIndex ? ' is-active' : ''}" data-ps-thumb="${idx}" aria-label="第 ${idx + 1} 张 ${esc(item.name)}" title="${esc(item.name)}"><img src="${item.url}" alt="" /></button>`);
-    if (!state.items.length) parts.push('<div class="ps-thumb-empty" aria-label="尚未选择照片">空</div>');
-    strip.innerHTML = parts.join('') + '<button type="button" class="ps-thumb-add" id="ps-add-more" aria-label="继续添加照片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>';
-    strip.querySelectorAll('[data-ps-thumb]').forEach(btn => btn.addEventListener('click', () => { state.activeIndex = Number(btn.dataset.psThumb) || 0; renderAll(); drawActive(); }));
-    const add = document.getElementById('ps-add-more');
-    if (add) add.addEventListener('click', () => document.getElementById('ps-file').click());
+  // ---------- 导入 / 解码 / EXIF ----------
+  async function decodeBlob(file) {
+    const isHeic = /heic|heif/i.test(file.type || '') || /\.(heic|heif)$/i.test(file.name || '');
+    try {
+      if (typeof createImageBitmap === 'function') return await createImageBitmap(file);
+    } catch (e) { if (!isHeic) { /* 回退 Image */ } }
+    if (isHeic) {
+      const urls = ['./assets/vendor/heic2any.min.js', 'https://registry.npmmirror.com/heic2any/0.0.4/files/dist/heic2any.min.js', 'https://unpkg.zhimg.com/heic2any@0.0.4/dist/heic2any.min.js', 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'];
+      let lib = window.heic2any;
+      if (!lib) {
+        await new Promise((res, rej) => { let i = 0; const next = () => { if (i >= urls.length) return rej(new Error('HEIC 解码库加载失败')); const s = document.createElement('script'); s.src = urls[i++]; s.async = true; s.onload = () => window.heic2any ? res() : next(); s.onerror = () => { s.remove(); next(); }; document.head.appendChild(s); }; next(); });
+        lib = window.heic2any;
+      }
+      const out = await lib({ blob: file, toType: 'image/jpeg', quality: 0.95, multiple: false });
+      if (typeof createImageBitmap === 'function') { try { return await createImageBitmap(out); } catch (_) {} }
+      return await loadHtmlImage(URL.createObjectURL(out));
+    }
+    return await loadHtmlImage(URL.createObjectURL(file));
+  }
+  function loadHtmlImage(url) {
+    return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('图片解码失败')); }; img.src = url; });
+  }
+  async function readJpegExif(item) {
+    try {
+      if (!/jpe?g/i.test(item.mime) && !/\.jpe?g$/i.test(item.name)) return;
+      const buf = await item.file.arrayBuffer();
+      const parsed = window.ONER_EXIF ? ONER_EXIF.parseJpeg(new Uint8Array(buf)) : null;
+      item.exifFields = parsed && parsed.fields ? parsed.fields : {};
+      item.exifGps = parsed && parsed.gps ? parsed.gps : null;
+    } catch (_) { item.exifFields = {}; item.exifGps = null; }
+  }
+  async function addFiles(files) {
+    const arr = Array.from(files || []).filter(f => f && f.size && (/^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name)));
+    if (!arr.length) { toast('请选择有效的图片文件'); return; }
+    if (state.items.length + arr.length > 30) toast('单批超过 30 张，建议分批处理');
+    for (const file of arr) {
+      try {
+        const bitmap = await decodeBlob(file);
+        const w = bitmap.width || bitmap.naturalWidth || 1, h = bitmap.height || bitmap.naturalHeight || 1;
+        const item = { id: `ps-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, file, name: file.name || '未命名图片', mime: file.type || (/\.png$/i.test(file.name) ? 'image/png' : 'image/jpeg'), bitmap, width: w, height: h, state: defaultState(), history: [], historyIndex: -1, historyKey: '', historyTs: 0 };
+        await readJpegExif(item);
+        historyPush(item, '初始', '', true);
+        state.items.push(item);
+        state.activeIndex = state.items.length - 1;
+        renderAll();
+        schedulePreview();
+      } catch (err) { toast(`「${file.name || '图片'}」解码失败：${err && err.message ? err.message : '不支持'}${/heic|heif/i.test(file.name || '') ? '（HEIC 库加载失败）' : ''}`); }
+      await tick();
+    }
+  }
+  async function loadLogo(file) {
+    try {
+      const img = await decodeBlob(file);
+      state.logo = { img, name: file.name || 'Logo' };
+      const item = activeItem(); if (!item) return;
+      addWatermarkLayer('logo');
+    } catch (err) { toast('Logo 解码失败'); }
+  }
+  function addWatermarkLayer(type, text) {
+    const item = activeItem(); if (!item) return;
+    if (item.state.wm.layers.length >= 2) { toast('最多添加 2 层水印'); return; }
+    const layer = { id: `wm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, type: type || 'text', text: text || 'ONERLAND', x: 0.5, y: 0.84, scale: 1, rotation: 0, opacity: 0.85, blend: 'source-over', tile: false, gap: 1.4, visible: true };
+    item.state.wm.layers.push(layer); item.state.wm.active = item.state.wm.layers.length - 1;
+    commit(item, '添加水印'); renderPanel(); schedulePreview();
   }
 
-  function renderTabs() {
-    const tabs = document.getElementById('ps-tabs');
-    if (!tabs) return;
-    tabs.innerHTML = TAB_DEFS.map(t => `<button type="button" role="tab" aria-selected="${state.activeTab === t.key}" class="ps-tab${state.activeTab === t.key ? ' is-on' : ''}" data-ps-tab="${t.key}"><span class="ps-tab-ico">${t.icon}</span><span>${t.label}</span></button>`).join('');
+  // ---------- 历史 ----------
+  function historyPush(item, label, mergeKey, force) {
+    const snap = JSON.stringify(item.state), h = item.history, now = Date.now();
+    if (!force && mergeKey && item.historyIndex >= 0) {
+      const top = h[item.historyIndex];
+      if (top && top.mergeKey === mergeKey && now - top.ts < 600) { top.state = snap; top.ts = now; return; }
+    }
+    if (item.historyIndex < h.length - 1) h.splice(item.historyIndex + 1);
+    h.push({ label: label || '编辑', mergeKey: mergeKey || '', ts: now, state: snap });
+    if (h.length > 30) h.shift();
+    item.historyIndex = h.length - 1;
+    updateHistoryButtons();
+  }
+  function commit(item, label, mergeKey) { historyPush(item, label, mergeKey); schedulePreview(); updateHistoryButtons(); }
+  function updateHistoryButtons() {
+    const item = activeItem(); const u = document.getElementById('ps-undo'), r = document.getElementById('ps-redo');
+    if (!u || !r) return;
+    u.disabled = !item || item.historyIndex <= 0; r.disabled = !item || item.historyIndex >= item.history.length - 1;
+  }
+  function undo() { const item = activeItem(); if (!item || item.historyIndex <= 0) return; item.historyIndex--; item.state = JSON.parse(item.history[item.historyIndex].state); renderAll(); schedulePreview(); }
+  function redo() { const item = activeItem(); if (!item || item.historyIndex >= item.history.length - 1) return; item.historyIndex++; item.state = JSON.parse(item.history[item.historyIndex].state); renderAll(); schedulePreview(); }
+
+  // ---------- 渲染管线 ----------
+  function drawOrientedCanvas(item, geo, maxDim) {
+    const srcW = item.width, srcH = item.height, deg = ((geo.rotate || 0) % 360 + 360) % 360;
+    const swap = deg === 90 || deg === 270, ow = swap ? srcH : srcW, oh = swap ? srcW : srcH;
+    const scale = maxDim > 0 ? Math.min(1, maxDim / Math.max(ow, oh)) : 1;
+    const cw = Math.max(1, Math.round(ow * scale)), ch = Math.max(1, Math.round(oh * scale));
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const ctx = c.getContext('2d');
+    ctx.save();
+    if (deg === 90) { ctx.translate(cw, 0); ctx.rotate(Math.PI / 2); }
+    else if (deg === 180) { ctx.translate(cw, ch); ctx.rotate(Math.PI); }
+    else if (deg === 270) { ctx.translate(0, ch); ctx.rotate(-Math.PI / 2); }
+    if (geo.flipX) { ctx.translate(cw, 0); ctx.scale(-1, 1); }
+    if (geo.flipY) { ctx.translate(0, ch); ctx.scale(1, -1); }
+    const dw = swap ? ch : cw, dh = swap ? cw : ch;
+    ctx.drawImage(item.bitmap, 0, 0, dw, dh);
+    ctx.restore();
+    return c;
+  }
+  function renderCensor(ctx, item, s, W, H) {
+    const rects = s.censor && s.censor.rects || [];
+    rects.forEach(rc => {
+      const pts = [[rc.x, rc.y], [rc.x + rc.w, rc.y], [rc.x + rc.w, rc.y + rc.h], [rc.x, rc.y + rc.h]].map(p => origToOutput(p[0], p[1], s.geo));
+      const xs = pts.map(p => p[0] * W), ys = pts.map(p => p[1] * H);
+      const x = Math.max(0, Math.floor(Math.min.apply(null, xs))), y = Math.max(0, Math.floor(Math.min.apply(null, ys)));
+      const x2 = Math.min(W, Math.ceil(Math.max.apply(null, xs))), y2 = Math.min(H, Math.ceil(Math.max.apply(null, ys)));
+      const rw = x2 - x, rh = y2 - y; if (rw < 1 || rh < 1) return;
+      const style = rc.style || 'mosaic';
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, rw, rh); ctx.clip();
+      if (style === 'solid') { ctx.fillStyle = rc.color || '#f1f5f9'; ctx.fillRect(x, y, rw, rh); }
+      else if (style === 'blur') { const br = Math.max(2, Math.min(W, H) * 0.025); ctx.filter = `blur(${br}px)`; ctx.drawImage(ctx.canvas, x, y, rw, rh, x, y, rw, rh); ctx.filter = 'none'; }
+      else {
+        const factor = Math.max(6, Math.round(Math.min(W, H) / 70));
+        const sw = Math.max(1, Math.ceil(rw / factor)), sh = Math.max(1, Math.ceil(rh / factor));
+        const small = document.createElement('canvas'); small.width = sw; small.height = sh;
+        const sctx = small.getContext('2d'); sctx.drawImage(ctx.canvas, x, y, rw, rh, 0, 0, sw, sh);
+        ctx.imageSmoothingEnabled = false; ctx.drawImage(small, 0, 0, sw, sh, x, y, sw * factor, sh * factor); ctx.imageSmoothingEnabled = true;
+        small.width = 0; small.height = 0;
+      }
+      ctx.restore();
+    });
+  }
+  function drawWatermarkText(ctx, layer, px, py, minDim) {
+    const fs = Math.max(10, minDim * 0.07 * (layer.scale || 1));
+    ctx.font = `700 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(layer.text || '').width;
+    if (layer.tile) {
+      const stepX = Math.max(20, tw + fs * (layer.gap || 1.4)), stepY = Math.max(20, fs * 2.6);
+      ctx.save(); ctx.rotate((layer.rotation || 0) * Math.PI / 180);
+      for (let y = -ctx.canvas.height; y < ctx.canvas.height * 2; y += stepY) for (let x = -ctx.canvas.width; x < ctx.canvas.width * 2; x += stepX) {
+        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = Math.max(1, fs * 0.08); ctx.strokeText(layer.text || '', x, y);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(layer.text || '', x, y);
+      }
+      ctx.restore();
+    } else {
+      ctx.save(); ctx.translate(px, py); ctx.rotate((layer.rotation || 0) * Math.PI / 180);
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = Math.max(1, fs * 0.08); ctx.strokeText(layer.text || '', 0, 0);
+      ctx.fillStyle = '#ffffff'; ctx.fillText(layer.text || '', 0, 0); ctx.restore();
+    }
+  }
+  function drawWatermarks(ctx, item, s, W, H) {
+    const layers = s.wm && s.wm.layers || [];
+    const minDim = Math.min(W, H);
+    layers.forEach(layer => {
+      if (!layer.visible) return;
+      const [u, v] = origToOutput(layer.x == null ? 0.5 : layer.x, layer.y == null ? 0.84 : layer.y, s.geo);
+      const px = u * W, py = v * H;
+      ctx.save();
+      ctx.globalAlpha = clamp(layer.opacity == null ? 0.85 : +layer.opacity, 0, 1);
+      ctx.globalCompositeOperation = BLENDS.includes(layer.blend) ? layer.blend : 'source-over';
+      if (layer.type === 'logo') {
+        if (!state.logo || !state.logo.img) { ctx.restore(); return; }
+        const img = state.logo.img, iw = img.width || img.naturalWidth || 1, ih = img.height || img.naturalHeight || 1;
+        const dw = minDim * 0.28 * (layer.scale || 1), dh = dw * (ih / iw);
+        if (layer.tile) {
+          const stepX = dw + minDim * 0.06 * (layer.gap || 1.4), stepY = dh + minDim * 0.06 * (layer.gap || 1.4);
+          ctx.save(); ctx.rotate((layer.rotation || 0) * Math.PI / 180);
+          for (let y = -ctx.canvas.height; y < ctx.canvas.height * 2; y += stepY) for (let x = -ctx.canvas.width; x < ctx.canvas.width * 2; x += stepX) ctx.drawImage(img, x - dw / 2, y - dh / 2, dw, dh);
+          ctx.restore();
+        } else {
+          ctx.translate(px, py); ctx.rotate((layer.rotation || 0) * Math.PI / 180); ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+        }
+      } else drawWatermarkText(ctx, layer, px, py, minDim);
+      ctx.restore();
+    });
+  }
+  function renderPhoto(item, maxDim) {
+    const s = item.state;
+    const rotated = drawOrientedCanvas(item, s.geo, maxDim > 0 ? Math.max(item.width, item.height) : 0);
+    const c = s.geo.crop;
+    const sx = Math.round(c.x * rotated.width), sy = Math.round(c.y * rotated.height);
+    const sw = Math.max(1, Math.round(c.w * rotated.width)), sh = Math.max(1, Math.round(c.h * rotated.height));
+    const scale = maxDim > 0 ? Math.min(1, maxDim / Math.max(sw, sh)) : 1;
+    const outW = Math.max(1, Math.round(sw * scale)), outH = Math.max(1, Math.round(sh * scale));
+    const canvas = document.createElement('canvas'); canvas.width = outW; canvas.height = outH;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(rotated, sx, sy, sw, sh, 0, 0, outW, outH);
+    rotated.width = 0; rotated.height = 0;
+    try {
+      const img = ctx.getImageData(0, 0, outW, outH);
+      ONER_COLOR.applyColorToImageData(img, s.color);
+      ctx.putImageData(img, 0, 0);
+    } catch (_) {}
+    if (s.sharpen && +s.sharpen.amount > 0) ONER_COLOR.applyUSM(canvas, s.sharpen);
+    renderCensor(ctx, item, s, outW, outH);
+    drawWatermarks(ctx, item, s, outW, outH);
+    return { canvas, width: outW, height: outH, sourceW: sw, sourceH: sh };
+  }
+  function schedulePreview() {
+    clearTimeout(state.previewTimer);
+    state.previewTimer = setTimeout(renderPreview, 30);
+  }
+  function renderPreview() {
+    const item = activeItem(); const disp = document.getElementById('ps-canvas'), empty = document.getElementById('ps-empty');
+    if (!disp || !empty) return;
+    if (!item || !item.bitmap) { disp.classList.add('ps-hidden'); empty.classList.remove('ps-hidden'); updateHistoryButtons(); return; }
+    empty.classList.add('ps-hidden'); disp.classList.remove('ps-hidden');
+    try {
+      const r = renderPhoto(item, PREVIEW_MAX);
+      disp.width = r.width; disp.height = r.height;
+      const ctx = disp.getContext('2d'); ctx.clearRect(0, 0, r.width, r.height); ctx.drawImage(r.canvas, 0, 0);
+      r.canvas.width = 0; r.canvas.height = 0;
+    } catch (err) { toast('预览失败：' + (err && err.message ? err.message : '请重试')); }
+    updateHistoryButtons();
+  }
+  function showCompare(on) {
+    const item = activeItem(); const disp = document.getElementById('ps-canvas'); if (!item || !disp) return;
+    if (on) {
+      const w = disp.width, h = disp.height; const ctx = disp.getContext('2d'); ctx.clearRect(0, 0, w, h);
+      const scale = Math.min(w / item.width, h / item.height); const dw = item.width * scale, dh = item.height * scale;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(item.bitmap, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    } else renderPreview();
   }
 
+  // ---------- 拖拽交互 ----------
+  let drag = null, brushLast = 0;
+  function canvasPoint(ev) {
+    const c = document.getElementById('ps-canvas'); const r = c.getBoundingClientRect();
+    return { u: clamp((ev.clientX - r.left) / Math.max(1, r.width), 0, 1), v: clamp((ev.clientY - r.top) / Math.max(1, r.height), 0, 1), rect: r, cw: c.width, ch: c.height };
+  }
+  function showDraft(u0, v0, u1, v1) {
+    const box = document.getElementById('ps-draft'), c = document.getElementById('ps-canvas'), stage = document.getElementById('ps-stage');
+    if (!box || !c) return;
+    const cr = c.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    box.style.display = 'block';
+    box.style.left = `${cr.left - sr.left + Math.min(u0, u1) * cr.width}px`;
+    box.style.top = `${cr.top - sr.top + Math.min(v0, v1) * cr.height}px`;
+    box.style.width = `${Math.abs(u1 - u0) * cr.width}px`;
+    box.style.height = `${Math.abs(v1 - v0) * cr.height}px`;
+  }
+  function hideDraft() { const b = document.getElementById('ps-draft'); if (b) b.style.display = 'none'; }
+  function onPointerDown(ev) {
+    const item = activeItem(); if (!item || state.exporting) return;
+    const p = canvasPoint(ev); ev.preventDefault();
+    try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (_) {}
+    if (state.activeTab === 'crop') { drag = { kind: 'crop', u0: p.u, v0: p.v, u1: p.u, v1: p.v }; showDraft(p.u, p.v, p.u, p.v); }
+    else if (state.activeTab === 'censor') {
+      const tool = item.state.censor.tool || 'rect';
+      if (tool === 'face') return;
+      if (tool === 'brush') { drag = { kind: 'brush', last: Date.now() }; addBrushRect(item, p); return; }
+      drag = { kind: 'censor', tool, u0: p.u, v0: p.v, u1: p.u, v1: p.v }; showDraft(p.u, p.v, p.u, p.v);
+    } else if (state.activeTab === 'watermark') {
+      const layers = item.state.wm.layers || []; if (!layers.length) { toast('先添加一层水印'); return; }
+      let idx = item.state.wm.active >= 0 && item.state.wm.active < layers.length ? item.state.wm.active : layers.length - 1;
+      let best = 1e9;
+      layers.forEach((ly, i) => { const q = origToOutput(ly.x, ly.y, item.state.geo); const d = Math.hypot(q[0] - p.u, q[1] - p.v); if (d < best) { best = d; idx = i; } });
+      item.state.wm.active = idx; drag = { kind: 'wm', idx };
+      renderPanel();
+    }
+  }
+  function addBrushRect(item, p) {
+    const now = Date.now(); if (now - brushLast < 24) return; brushLast = now;
+    const r = 0.022; const a = outputToOrig(clamp(p.u - r, 0, 1), clamp(p.v - r, 0, 1), item.state.geo), b = outputToOrig(clamp(p.u + r, 0, 1), clamp(p.v + r, 0, 1), item.state.geo);
+    const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.max(0.005, Math.abs(b[0] - a[0])), h = Math.max(0.005, Math.abs(b[1] - a[1]));
+    item.state.censor.rects.push({ x, y, w, h, style: item.state.censor.style || 'mosaic' });
+    schedulePreview();
+  }
+  function onPointerMove(ev) {
+    const item = activeItem(); if (!item || !drag) return;
+    const p = canvasPoint(ev);
+    if (drag.kind === 'brush') { addBrushRect(item, p); return; }
+    ev.preventDefault();
+    drag.u1 = p.u; drag.v1 = p.v; drag.cw = p.cw; drag.ch = p.ch;
+    if (drag.kind === 'crop' || drag.kind === 'censor') {
+      let u0 = drag.u0, v0 = drag.v0, u1 = drag.u1, v1 = drag.v1;
+      const tool = drag.tool || '';
+      if (drag.kind === 'censor' && (tool === 'solid' || tool === 'avatar')) {
+        const sq = Math.min(Math.abs(u1 - u0) * p.cw, Math.abs(v1 - v0) * p.ch);
+        u1 = u0 + Math.sign(u1 - u0 || 1) * sq / p.cw; v1 = v0 + Math.sign(v1 - v0 || 1) * sq / p.ch;
+      }
+      if (drag.kind === 'crop' && item.state.geo.aspect && item.state.geo.aspect !== 'orig' && item.state.geo.aspect !== 'free') {
+        const parts = item.state.geo.aspect.split(':').map(Number), ratio = parts[0] / parts[1];
+        const du = Math.abs(u1 - u0), dv = Math.max(0.06, Math.abs(v1 - v0)); const duFix = clamp(ratio * dv * p.ch / p.cw, 0.02, 1);
+        u1 = u0 + Math.sign(u1 - u0 || 1) * duFix;
+      }
+      showDraft(u0, v0, u1, v1);
+    } else if (drag.kind === 'wm') {
+      const ly = item.state.wm.layers[drag.idx]; if (!ly) return;
+      const [ox, oy] = outputToOrig(p.u, p.v, item.state.geo); ly.x = clamp(ox, -0.2, 1.2); ly.y = clamp(oy, -0.2, 1.2);
+      schedulePreview();
+    }
+  }
+  function sampleBorderColor(p) {
+    const c = document.getElementById('ps-canvas'); if (!c) return '#f1f5f9';
+    try {
+      const ctx = c.getContext('2d'); const x = Math.round(Math.min(p.u0, p.u1) * c.width), y = Math.round(Math.min(p.v0, p.v1) * c.height);
+      const w = Math.max(1, Math.round(Math.abs(p.u1 - p.u0) * c.width)), h = Math.max(1, Math.round(Math.abs(p.v1 - p.v0) * c.height));
+      const pts = [[x + w / 2, Math.max(0, y - 2)], [x + w / 2, Math.min(c.height - 1, y + h + 2)], [Math.max(0, x - 2), y + h / 2], [Math.min(c.width - 1, x + w + 2), y + h / 2]];
+      let r = 0, g = 0, b = 0, n = 0; pts.forEach(pt => { const d = ctx.getImageData(Math.floor(pt[0]), Math.floor(pt[1]), 1, 1).data; r += d[0]; g += d[1]; b += d[2]; n++; });
+      return `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`;
+    } catch (_) { return '#f1f5f9'; }
+  }
+  function onPointerUp(ev) {
+    const item = activeItem(); if (!item || !drag) return;
+    const d = drag; drag = null; hideDraft();
+    if (d.kind === 'brush') { commit(item, '涂抹打码'); return; }
+    const u0 = Math.min(d.u0, d.u1), u1 = Math.max(d.u0, d.u1), v0 = Math.min(d.v0, d.v1), v1 = Math.max(d.v0, d.v1);
+    if (u1 - u0 < 0.012 || v1 - v0 < 0.012) return;
+    if (d.kind === 'censor') {
+      const a = outputToOrig(u0, v0, item.state.geo), b = outputToOrig(u1, v1, item.state.geo);
+      const x = clamp(Math.min(a[0], b[0]), 0, 1), y = clamp(Math.min(a[1], b[1]), 0, 1);
+      const w = clamp(Math.max(Math.abs(b[0] - a[0]), 0.006), 0.006, 1 - x), h = clamp(Math.max(Math.abs(b[1] - a[1]), 0.006), 0.006, 1 - y);
+      let style = item.state.censor.style || 'mosaic'; if (d.tool === 'solid' || d.tool === 'avatar') style = 'solid';
+      const rc = { x, y, w, h, style }; if (style === 'solid') rc.color = d.tool === 'avatar' ? '#f1f5f9' : sampleBorderColor({ u0: u0, v0: v0, u1: u1, v1: v1 });
+      item.state.censor.rects.push(rc); commit(item, '添加打码'); renderPanel(); return;
+    }
+    if (d.kind === 'crop') {
+      const g = item.state.geo;
+      let du = u1 - u0, dv = v1 - v0;
+      if (g.aspect && g.aspect !== 'orig' && g.aspect !== 'free') {
+        const parts = g.aspect.split(':').map(Number), ratio = parts[0] / parts[1]; const cw = d.cw || 800, ch = d.ch || 600;
+        du = clamp(ratio * dv * ch / cw, 0.05, 1); if (du > 1) { dv = du * cw / (ratio * ch); du = 1; }
+        const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2; u0 = clamp(cu - du / 2, 0, 1 - du); v0 = clamp(cv - dv / 2, 0, 1 - dv); u1 = u0 + du; v1 = v0 + dv;
+      }
+      du = Math.max(0.05, u1 - u0); dv = Math.max(0.05, v1 - v0);
+      const old = g.crop;
+      g.crop = { x: clamp(old.x + u0 * old.w, 0, 1), y: clamp(old.y + v0 * old.h, 0, 1), w: clamp(du * old.w, 0.05, 1), h: clamp(dv * old.h, 0.05, 1) };
+      commit(item, '自由裁切'); renderPanel(); return;
+    }
+    if (d.kind === 'wm') { commit(item, '移动水印'); }
+  }
+  function applyAspect(item, key) {
+    const g = item.state.geo;
+    if (key === 'orig' || key === 'free') { g.crop = { x: 0, y: 0, w: 1, h: 1 }; g.aspect = key; }
+    else {
+      const parts = key.split(':').map(Number), ratio = parts[0] / parts[1];
+      const d = geoDims(item, g); const srcRatio = d.w / d.h;
+      let w = 1, h = 1;
+      if (srcRatio > ratio) w = ratio / srcRatio; else h = srcRatio / ratio;
+      w = clamp(w, 0.05, 1); h = clamp(h, 0.05, 1);
+      g.crop = { x: (1 - w) / 2, y: (1 - h) / 2, w, h }; g.aspect = key;
+    }
+    commit(item, '比例 ' + key); renderPanel(); renderPreview();
+  }
+  function resetGeo(item) { item.state.geo = { rotate: 0, flipX: false, flipY: false, aspect: 'orig', crop: { x: 0, y: 0, w: 1, h: 1 } }; commit(item, '重置几何'); renderPanel(); renderPreview(); }
+
+  // ---------- 人脸检测 ----------
+  function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]); }
+  async function runFaceDetect() {
+    const item = activeItem(); if (!item) return;
+    try {
+      toast('正在本机识别人脸…');
+      let faceapi = window.faceapi;
+      if (!faceapi) {
+        const local = './assets/vendor/face-api.js';
+        const cdns = window.ONER_LIB ? ONER_LIB.buildUrls('@vladmandic/face-api', '1.7.15', 'dist/face-api.js') : [];
+        faceapi = await withTimeout(loadScriptList([local].concat(cdns), 'faceapi'), 8000);
+      }
+      if (!faceapi) throw new Error('detector unavailable');
+      await withTimeout(faceapi.nets.tinyFaceDetector.loadFromUri('./assets/vendor/face-api-model'), 8000);
+      const preview = renderPhoto(item, 800);
+      const dets = await withTimeout(faceapi.detectAllFaces(preview.canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 })), 8000);
+      const W = preview.width, H = preview.height; let added = 0;
+      dets.forEach(det => {
+        const b = det.box || det; const x0 = b.x / W, y0 = b.y / H, x1 = (b.x + b.width) / W, y1 = (b.y + b.height) / H;
+        const c1 = outputToOrig(clamp(x0, 0, 1), clamp(y0, 0, 1), item.state.geo), c2 = outputToOrig(clamp(x1, 0, 1), clamp(y1, 0, 1), item.state.geo);
+        const x = clamp(Math.min(c1[0], c2[0]), 0, 1), y = clamp(Math.min(c1[1], c2[1]), 0, 1), w = clamp(Math.abs(c2[0] - c1[0]), 0.006, 1 - x), h = clamp(Math.abs(c2[1] - c1[1]), 0.006, 1 - y);
+        item.state.censor.rects.push({ x, y, w, h, style: 'mosaic' }); added++;
+      });
+      preview.canvas.width = 0; preview.canvas.height = 0;
+      if (added) { commit(item, '人脸检测打码'); renderPanel(); } else toast('未检测到人脸，可手动框选或涂抹');
+    } catch (err) { toast('人脸检测不可用，请手动框选或涂抹'); }
+  }
+  function loadScriptList(urls, globalName, timeout) {
+    return new Promise((resolve, reject) => {
+      if (globalName && window[globalName]) return resolve(window[globalName]);
+      let idx = 0; const seen = new Set();
+      function next() {
+        while (idx < urls.length && seen.has(urls[idx])) idx++;
+        if (idx >= urls.length) return reject(new Error('load failed'));
+        const url = urls[idx++]; seen.add(url);
+        const s = document.createElement('script'); s.src = url; s.async = true; let done = false;
+        const timer = setTimeout(() => { if (done) return; done = true; s.remove(); next(); }, timeout || 8000);
+        s.onload = () => { if (done) return; done = true; clearTimeout(timer); if (globalName && !window[globalName]) { s.remove(); return next(); } resolve(globalName ? window[globalName] : true); };
+        s.onerror = () => { if (done) return; done = true; clearTimeout(timer); s.remove(); next(); };
+        document.head.appendChild(s);
+      }
+      next();
+    });
+  }
+
+  // ---------- 导出 ----------
+  function canvasToBlob(canvas, type, quality) { return new Promise((resolve, reject) => { try { canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob 返回空')), type, quality); } catch (e) { reject(e); } }); }
+  function applyExifToJpeg(bytes, item, s, w, h) {
+    if (!window.ONER_EXIF) return bytes;
+    if (s.export.clearPrivacy) return ONER_EXIF.stripJpeg(bytes);
+    const fields = item.exifFields || {};
+    const includeGps = Boolean(item.exifGps && s.export.keepGps);
+    return ONER_EXIF.buildJpegWithExif(bytes, { fields, gps: includeGps ? item.exifGps : null, includeGps, width: w, height: h });
+  }
+  async function encodeAtQuality(item, canvas, stateSnap, format, q, w, h) {
+    const type = format === 'png' ? 'image/png' : format === 'webp' ? 'image/webp' : 'image/jpeg';
+    let blob = await canvasToBlob(canvas, type, format === 'png' ? undefined : q);
+    if (format === 'webp' && blob.type && blob.type !== 'image/webp') { blob = await canvasToBlob(canvas, 'image/jpeg', q); format = 'jpg'; }
+    if (format === 'jpg') {
+      try { const bytes = new Uint8Array(await blob.arrayBuffer()); const out = applyExifToJpeg(bytes, item, stateSnap, w, h); blob = new Blob([out], { type: 'image/jpeg' }); } catch (_) {}
+    }
+    return { blob, format };
+  }
+  async function exportItem(item, opts) {
+    const s = cloneState(item.state);
+    if (item.exifReady) await item.exifReady; else await readJpegExif(item);
+    const dims = outputDims(item, s); const maxOut = Math.max(dims.w, dims.h);
+    const exp = s.export || {}; const format = exp.format || 'jpg';
+    const target = exp.target && exp.target !== 'none' ? Number(exp.target) * 1024 : 0;
+    let canvas = null, r = null, downscaledByLimit = false, usedDim = maxOut;
+    for (let attempt = 0; attempt <= 4; attempt++) {
+      const cap = Math.max(200, Math.round(maxOut * Math.pow(0.8, attempt)));
+      try {
+        r = renderPhoto(item, cap >= maxOut ? 0 : cap);
+        canvas = r.canvas; usedDim = Math.max(canvas.width, canvas.height);
+        if (usedDim < maxOut) downscaledByLimit = true;
+        const probe = await encodeAtQuality(item, canvas, s, format, format === 'png' ? undefined : (exp.quality || 0.9), canvas.width, canvas.height);
+        if (probe.blob && probe.blob.size > 0) break;
+        throw new Error('导出空文件');
+      } catch (err) {
+        if (canvas) { canvas.width = 0; canvas.height = 0; canvas = null; }
+        if (attempt === 4) throw err;
+        downscaledByLimit = true;
+      }
+    }
+    let { blob, format: outFormat } = await encodeAtQuality(item, canvas, s, format, format === 'png' ? undefined : (exp.quality || 0.9), canvas.width, canvas.height);
+    let exceededTarget = false;
+    if (target) {
+      if (outFormat === 'png') {
+        let round = 0;
+        while (blob.size > target && round < 3) { round++; const nextCanvas = scaleCanvas(canvas, 0.85); canvas.width = 0; canvas.height = 0; canvas = nextCanvas; downscaledByLimit = true; blob = (await encodeAtQuality(item, canvas, s, outFormat, undefined, canvas.width, canvas.height)).blob; }
+        if (blob.size > target) exceededTarget = true;
+      } else if (blob.size > target) {
+        let best = blob, round = 0;
+        let lo = 0.35, hi = 0.95;
+        for (let i = 0; i < 8; i++) {
+          const mid = (lo + hi) / 2; const cand = await encodeAtQuality(item, canvas, s, outFormat, mid, canvas.width, canvas.height);
+          if (cand.blob.size <= target) { best = cand.blob; lo = mid; } else hi = mid;
+        }
+        blob = best;
+        while (blob.size > target && round < 3) {
+          round++; const nextCanvas = scaleCanvas(canvas, 0.85); canvas.width = 0; canvas.height = 0; canvas = nextCanvas; downscaledByLimit = true;
+          const cand = await encodeAtQuality(item, canvas, s, outFormat, 0.35, canvas.width, canvas.height); blob = cand.blob;
+          if (blob.size <= target) break;
+        }
+        if (blob.size > target) exceededTarget = true;
+      }
+    }
+    const W = canvas.width, H = canvas.height; canvas.width = 0; canvas.height = 0;
+    const ext = outFormat === 'png' ? 'png' : outFormat === 'webp' ? 'webp' : 'jpg';
+    const name = makeName(item, ext);
+    return { blob, name, ext, width: W, height: H, downscaledByLimit, exceededTarget, originalWidth: dims.w, originalHeight: dims.h };
+  }
+  function scaleCanvas(src, ratio) {
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(src.width * ratio)); c.height = Math.max(1, Math.round(src.height * ratio));
+    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, c.width, c.height); return c;
+  }
+  function makeName(item, ext) {
+    const base = (item.name || 'image').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_') || 'image';
+    const root = `${base}_oner_${timestamp()}`;
+    const key = k => state.usedNames[k] || 0;
+    let name = `${root}.${ext}`;
+    if (key(name)) { const n = key(`${root}.${ext}`); name = `${root}_${n}.${ext}`; }
+    state.usedNames[name] = (state.usedNames[name] || 0) + 1; state.usedNames[`${root}.${ext}`] = key(`${root}.${ext}`) + 1;
+    return name;
+  }
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  function setProgress(text) { state.lastProgress = text || ''; const el = document.getElementById('ps-progress'); if (el) el.textContent = state.lastProgress; }
+  async function loadJSZip() {
+    if (window.JSZip) return window.JSZip;
+    const urls = ['./assets/vendor/jszip.min.js', 'https://registry.npmmirror.com/jszip/3.10.1/files/dist/jszip.min.js', 'https://unpkg.zhimg.com/jszip@3.10.1/dist/jszip.min.js', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'];
+    const JSZip = await loadScriptList(urls, 'JSZip', 8000);
+    return JSZip || window.JSZip;
+  }
+  async function exportCurrent() {
+    const item = activeItem(); if (!item || state.exporting) return;
+    state.exporting = true;
+    try { toast('正在导出…'); const res = await exportItem(item); downloadBlob(res.blob, res.name); toast(`已导出 ${res.name}`); }
+    catch (err) { toast('导出失败：' + (err && err.message ? err.message : '请重试')); }
+    finally { state.exporting = false; }
+  }
+  async function exportAll() {
+    if (!state.items.length || state.exporting) return;
+    state.exporting = true; state.failed = [];
+    const total = state.items.length; const doneBlobs = []; let zip = null;
+    try {
+      setProgress(`已完成 0 / ${total}`);
+      try { const JSZip = await loadJSZip(); if (JSZip) zip = new JSZip(); } catch (_) { zip = null; }
+      for (let i = 0; i < total; i++) {
+        const item = state.items[i];
+        try {
+          const res = await exportItem(item); doneBlobs.push(res);
+          if (zip) zip.file(res.name, res.blob);
+          setProgress(`已完成 ${i + 1} / ${total}`);
+        } catch (err) { state.failed.push({ item, error: err && err.message ? err.message : '失败' }); setProgress(`已完成 ${i + 1} / ${total} · 失败 ${state.failed.length}`); }
+        await tick();
+      }
+      if (zip && doneBlobs.length) {
+        try { const zblob = await zip.generateAsync({ type: 'blob' }); downloadBlob(zblob, `onerland_studio_${timestamp()}.zip`); setProgress(`已完成 ${total} / ${total} · ZIP 已生成${state.failed.length ? `，失败 ${state.failed.length} 张可重试` : ''}`); }
+        catch (zipErr) {
+          toast('打包失败，已改为逐张保存');
+          for (let i = 0; i < doneBlobs.length; i++) { downloadBlob(doneBlobs[i].blob, doneBlobs[i].name); await new Promise(r => setTimeout(r, 350)); }
+          setProgress(`已完成 ${total} / ${total} · 已逐张保存`);
+        }
+      } else if (doneBlobs.length) {
+        toast('打包组件不可用，已改为逐张保存');
+        for (let i = 0; i < doneBlobs.length; i++) { downloadBlob(doneBlobs[i].blob, doneBlobs[i].name); await new Promise(r => setTimeout(r, 350)); }
+        setProgress(`已完成 ${total} / ${total} · 已逐张保存`);
+      }
+      if (state.failed.length) toast(`${state.failed.length} 张失败，已保留失败项可重试`);
+      renderPanel();
+    } finally { state.exporting = false; renderPanel(); }
+  }
+  async function retryFailed() {
+    if (!state.failed.length || state.exporting) return;
+    state.exporting = true; const remain = [];
+    try {
+      for (const row of state.failed) {
+        try { const res = await exportItem(row.item); downloadBlob(res.blob, res.name); await new Promise(r => setTimeout(r, 350)); }
+        catch (err) { remain.push(row); }
+      }
+      state.failed = remain; toast(remain.length ? `仍有 ${remain.length} 张失败` : '失败项已重试完成');
+    } finally { state.exporting = false; renderPanel(); }
+  }
+
+  // ---------- 面板渲染 ----------
+  function slider(label, field, min, max, step, val, unit) {
+    return `<label class="ps-slider-row"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-ps-field="${field}" /><span class="ps-slider-val" data-ps-val="${field}">${val}${unit || ''}</span></label>`;
+  }
   function renderPanel() {
-    const panel = document.getElementById('ps-panel');
-    const def = TAB_DEFS.find(t => t.key === state.activeTab) || TAB_DEFS[0];
-    if (!panel) return;
-    const item = state.items[state.activeIndex];
+    const panel = document.getElementById('ps-panel'); if (!panel) return;
+    const def = TABS.find(t => t.key === state.activeTab) || TABS[0];
+    const item = activeItem(); const s = item ? item.state : null;
     const guard = item ? '' : '<div class="ps-placeholder">先选择照片，再使用本页工具。</div>';
     let body = '';
-    if (state.activeTab === 'crop') {
-      body = `<div class="ps-row">${['原图', '自由', '1:1', '3:4', '4:3', '9:16', '16:9'].map((x, i) => `<button type="button" class="ps-chip${i === 0 ? ' is-on' : ''}">${x}</button>`).join('')}</div>
-        <div class="ps-row">${['左转 90°', '右转 90°', '水平翻转', '垂直翻转', '居中重置'].map(x => `<button type="button" class="ps-chip">${x}</button>`).join('')}</div>`;
+    if (!s) body = '';
+    else if (state.activeTab === 'crop') {
+      const aspects = [['orig', '原图'], ['free', '自由'], ['1:1', '1:1'], ['3:4', '3:4'], ['4:3', '4:3'], ['9:16', '9:16'], ['16:9', '16:9']];
+      body = `<div class="ps-row">${aspects.map(a => `<button type="button" class="ps-chip${s.geo.aspect === a[0] ? ' is-on' : ''}" data-ps-aspect="${a[0]}">${a[1]}</button>`).join('')}</div>
+        <div class="ps-row">${[['-90', '左转 90°'], ['90', '右转 90°']].map(a => `<button type="button" class="ps-chip" data-ps-rotate="${a[0]}">${a[1]}</button>`).join('')}<button type="button" class="ps-chip${s.geo.flipX ? ' is-on' : ''}" data-ps-flip="x">水平翻转</button><button type="button" class="ps-chip${s.geo.flipY ? ' is-on' : ''}" data-ps-flip="y">垂直翻转</button><button type="button" class="ps-chip" data-ps-reset-geo="1">居中重置</button><button type="button" class="ps-chip" data-ps-apply-all="geo">应用到全部</button></div>
+        <div class="ps-hint">${s.geo.aspect === 'orig' || s.geo.aspect === 'free' ? '在画布上拖拽可自由裁切；' : `已锁定 ${s.geo.aspect}，在画布上拖拽可移动裁切范围；`}旋转/翻转后打码与水印按原图坐标自动重映射。</div>`;
     } else if (state.activeTab === 'color') {
-      body = `<div class="ps-row">${['原色', '中性去黄', '减紫', '减蓝', '舞台暖白'].map((x, i) => `<button type="button" class="ps-chip${i === 0 ? ' is-on' : ''}">${x}</button>`).join('')}</div>
-        <div class="ps-placeholder">去偏色强度、曝光、高光、阴影、HSL 与曲线控制将在 T2 接入。</div>`;
+      const tints = [['none', '原色'], ['deyelllow', '中性去黄'], ['depurple', '减紫'], ['deblue', '减蓝'], ['stagewhite', '舞台暖白']];
+      body = `<div class="ps-row">${tints.map(t => `<button type="button" class="ps-chip${s.color.tint === t[0] ? ' is-on' : ''}" data-ps-tint="${t[0]}">${t[1]}</button>`).join('')}</div>
+        ${slider('强度', 'tintStrength', 0, 100, 1, s.color.tintStrength, '')}
+        ${slider('曝光', 'exposure', -2, 2, 0.05, s.color.exposure, '')}
+        ${slider('高光', 'highlights', -100, 100, 1, s.color.highlights, '')}
+        ${slider('阴影', 'shadows', -100, 100, 1, s.color.shadows, '')}
+        ${slider('色相', 'hslH', -30, 30, 1, s.color.hsl.h, '°')}
+        ${slider('饱和', 'hslS', -100, 100, 1, s.color.hsl.s, '')}
+        ${slider('明度', 'hslL', -100, 100, 1, s.color.hsl.l, '')}
+        <div class="ps-panel-title">USM 锐化（非 AI）</div>
+        ${slider('强度', 'usmAmount', 0, 1.5, 0.05, s.sharpen.amount, '')}
+        ${slider('半径', 'usmRadius', 0.5, 2.5, 0.1, s.sharpen.radius, '')}
+        ${slider('阈值', 'usmThreshold', 0, 30, 1, s.sharpen.threshold, '')}
+        <div class="ps-row"><button type="button" class="ps-chip" data-ps-apply-all="color">应用到全部</button></div>`;
     } else if (state.activeTab === 'censor') {
-      body = `<div class="ps-row">${['人脸检测', '框选', '吸色盖字', '头像快遮', '自由涂抹'].map((x, i) => `<button type="button" class="ps-chip${i === 0 ? ' is-on' : ''}">${x}</button>`).join('')}</div>
-        <div class="ps-row">${['马赛克', '高斯模糊', '纯色'].map((x, i) => `<button type="button" class="ps-chip${i === 0 ? ' is-on' : ''}">${x}</button>`).join('')}</div>`;
+      const tools = [['rect', '框选'], ['solid', '吸色盖字'], ['avatar', '头像快遮'], ['brush', '自由涂抹'], ['face', '人脸检测']];
+      const styles = [['mosaic', '马赛克'], ['blur', '高斯模糊'], ['solid', '纯色']];
+      body = `<div class="ps-row">${tools.map(t => `<button type="button" class="ps-chip${s.censor.tool === t[0] ? ' is-on' : ''}" data-ps-ctool="${t[0]}">${t[1]}</button>`).join('')}</div>
+        <div class="ps-row">${styles.map(t => `<button type="button" class="ps-chip${s.censor.style === t[0] ? ' is-on' : ''}" data-ps-cstyle="${t[0]}">${t[1]}</button>`).join('')}</div>
+        <div class="ps-row"><span class="ps-hint">已加打码 ${s.censor.rects.length} 处</span><button type="button" class="ps-chip" data-ps-clear-censor="1">清空打码</button></div>
+        <div class="ps-hint">${s.censor.tool === 'face' ? '点上方「人脸检测」在本机识别，模型已缓存可离线使用；检测框不跨图套用。' : '在画布拖拽添加打码；先裁切/旋转/翻转再打码或先打码再改几何，输出坐标都会自动对齐。'}</div>`;
     } else if (state.activeTab === 'watermark') {
-      body = `<div class="ps-row">${['文字水印', 'Logo 水印', '＋ 添加水印层'].map((x, i) => `<button type="button" class="ps-chip${i === 2 ? '' : ''}">${x}</button>`).join('')}</div>
-        <div class="ps-placeholder">最多 2 层，支持混合模式、透明度、旋转、平铺与拖拽锚点（T4 接入）。</div>`;
+      const layers = s.wm.layers || [];
+      const cards = layers.map((ly, i) => `<div class="ps-layer" data-ps-layer="${i}">
+        <div class="ps-layer-head"><span>${ly.type === 'logo' ? `Logo · ${esc(state.logo ? state.logo.name : '未上传')}` : `文字 · ${esc(ly.text || '')}`}</span><span class="ps-layer-actions"><button type="button" class="ps-mini-btn${ly.visible ? '' : ' is-off'}" data-wm-act="visible" data-wm-idx="${i}">${ly.visible ? '显示' : '隐藏'}</button><button type="button" class="ps-mini-btn" data-wm-act="up" data-wm-idx="${i}" ${i === 0 ? 'disabled' : ''}>上移</button><button type="button" class="ps-mini-btn" data-wm-act="down" data-wm-idx="${i}" ${i === layers.length - 1 ? 'disabled' : ''}>下移</button><button type="button" class="ps-mini-btn" data-wm-act="del" data-wm-idx="${i}">删除</button></span></div>
+        ${ly.type === 'text' ? `<input type="text" class="ps-text-input" maxlength="40" value="${esc(ly.text || '')}" data-wm-field="text" data-wm-idx="${i}" placeholder="水印文字" />` : ''}
+        <div class="ps-row"><label class="ps-check">混合模式 <select class="ps-select" data-wm-field="blend" data-wm-idx="${i}">${BLENDS.map(b => `<option value="${b}" ${ly.blend === b ? 'selected' : ''}>${({ 'source-over': '正常', multiply: '正片叠底', screen: '滤色', overlay: '叠加', 'soft-light': '柔光' })[b]}</option>`).join('')}</select></label><label class="ps-check"><input type="checkbox" data-wm-field="tile" data-wm-idx="${i}" ${ly.tile ? 'checked' : ''}/>平铺</label></div>
+        <label class="ps-slider-row"><span>透明</span><input type="range" min="0" max="1" step="0.05" value="${ly.opacity}" data-wm-field="opacity" data-wm-idx="${i}" /><span class="ps-slider-val">${Math.round(Number(ly.opacity) * 100)}%</span></label>
+        <label class="ps-slider-row"><span>缩放</span><input type="range" min="0.3" max="3" step="0.05" value="${ly.scale}" data-wm-field="scale" data-wm-idx="${i}" /><span class="ps-slider-val">${Number(ly.scale).toFixed(2)}×</span></label>
+        <label class="ps-slider-row"><span>旋转</span><input type="range" min="-180" max="180" step="1" value="${ly.rotation || 0}" data-wm-field="rotation" data-wm-idx="${i}" /><span class="ps-slider-val">${Math.round(ly.rotation || 0)}°</span></label>
+      </div>`).join('');
+      body = `<div class="ps-row"><button type="button" class="ps-chip" data-ps-wm-add="text">＋ 文字水印</button><button type="button" class="ps-chip" data-ps-wm-add="logo">＋ Logo 水印</button><span class="ps-hint">${layers.length} / 2 层</span><button type="button" class="ps-chip" data-ps-apply-all="wm" ${layers.length ? '' : 'disabled'}>应用到全部</button></div>
+        ${layers.length ? cards : '<div class="ps-placeholder">最多 2 层水印。添加后可拖拽画布锚点移动；支持显隐、调序、平铺、透明度、缩放、旋转与 5 种混合模式。</div>'}`;
     } else {
-      body = `<div class="ps-row">${['JPG', 'PNG', 'WebP'].map((x, i) => `<button type="button" class="ps-chip${i === 0 ? ' is-on' : ''}">${x}</button>`).join('')}</div>
-        <div class="ps-placeholder">不限制体积 · 清除隐私信息默认关闭 · 仅 JPEG 按白名单重建元数据</div>
-        <div class="ps-row"><button type="button" class="ps-primary">导出当前</button><button type="button" class="ps-chip">导出全部${state.items.length > 1 ? `（${state.items.length} 张）` : ''}</button></div>`;
+      const formats = [['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP']];
+      const targets = [['none', '不限'], ['200', '≤200KB'], ['500', '≤500KB'], ['1000', '≤1MB'], ['2000', '≤2MB']];
+      const isPng = s.export.format === 'png';
+      const hasGps = Boolean(item && item.exifGps);
+      body = `<div class="ps-row">${formats.map(f => `<button type="button" class="ps-chip${s.export.format === f[0] ? ' is-on' : ''}" data-ps-format="${f[0]}">${f[1]}</button>`).join('')}</div>
+        <div class="ps-row"><span class="ps-hint">${isPng ? 'PNG 无损，忽略质量；控体积请改 JPG/WebP' : '质量 ' + Math.round((s.export.quality || 0.9) * 100) + '%'}</span></div>
+        ${isPng ? '' : slider('质量', 'quality', 0.35, 0.95, 0.01, s.export.quality, '')}
+        <div class="ps-row">${targets.map(t => `<button type="button" class="ps-chip${s.export.target === t[0] ? ' is-on' : ''}" data-ps-target="${t[0]}">${t[1]}</button>`).join('')}</div>
+        <label class="ps-check"><input type="checkbox" data-ps-export="clearPrivacy" ${s.export.clearPrivacy ? 'checked' : ''}/>清除隐私信息（去除全部 EXIF）</label>
+        ${hasGps && !s.export.clearPrivacy ? `<div class="ps-warn">原图含 GPS 定位信息。关闭「清除隐私信息」时默认不保留 GPS；如确需保留请勾选：<label class="ps-check"><input type="checkbox" data-ps-export="keepGps" ${s.export.keepGps ? 'checked' : ''}/>我已知情，保留 GPS</label></div>` : ''}
+        <div class="ps-hint">仅 JPEG 按白名单重建 EXIF（Orientation=1、尺寸更新、剥离 MakerNote/缩略图/旧 ICC/未知字段）；PNG / WebP / HEIC 重编码不保留原元数据。</div>
+        <div class="ps-row"><button type="button" class="ps-primary" data-ps-export-current="1" ${state.exporting ? 'disabled' : ''}>导出当前</button><button type="button" class="ps-chip" data-ps-export-all="1" ${state.exporting || state.items.length < 1 ? 'disabled' : ''}>导出全部${state.items.length > 1 ? `（${state.items.length} 张）` : ''}</button>${state.failed.length ? '<button type="button" class="ps-chip" data-ps-retry-failed="1">重试失败项（' + state.failed.length + '）</button>' : ''}</div>
+        <div class="ps-progress" id="ps-progress">${esc(state.lastProgress || '')}</div>`;
     }
-    panel.innerHTML = `<div class="ps-panel-title">${def.title}</div><div class="ps-hint">${def.hint}</div>${guard}${body}`;
+    panel.innerHTML = `<div class="ps-panel-title">${def.title}</div>${guard}${body}`;
+    bindPanel();
+    updateHistoryButtons();
   }
+  function bindPanel() {
+    const panel = document.getElementById('ps-panel'); if (!panel) return;
+    const item = activeItem();
+    if (!item) return;
+    panel.querySelectorAll('[data-ps-aspect]').forEach(b => b.addEventListener('click', () => applyAspect(item, b.dataset.psAspect)));
+    panel.querySelectorAll('[data-ps-rotate]').forEach(b => b.addEventListener('click', () => { item.state.geo.rotate = ((item.state.geo.rotate + Number(b.dataset.psRotate)) % 360 + 360) % 360; item.state.geo.crop = { x: 0, y: 0, w: 1, h: 1 }; item.state.geo.aspect = 'orig'; commit(item, '旋转'); renderPanel(); renderPreview(); }));
+    panel.querySelectorAll('[data-ps-flip]').forEach(b => b.addEventListener('click', () => { if (b.dataset.psFlip === 'x') item.state.geo.flipX = !item.state.geo.flipX; else item.state.geo.flipY = !item.state.geo.flipY; commit(item, '翻转'); renderPanel(); renderPreview(); }));
+    const resetGeo = panel.querySelector('[data-ps-reset-geo]'); if (resetGeo) resetGeo.addEventListener('click', () => resetGeoFn(item));
+    panel.querySelectorAll('[data-ps-tint]').forEach(b => b.addEventListener('click', () => { item.state.color.tint = b.dataset.psTint; commit(item, '去偏色'); renderPanel(); renderPreview(); }));
+    panel.querySelectorAll('[data-ps-ctool]').forEach(b => b.addEventListener('click', () => { item.state.censor.tool = b.dataset.psCTool; renderPanel(); if (b.dataset.psCTool === 'face') runFaceDetect(); }));
+    panel.querySelectorAll('[data-ps-cstyle]').forEach(b => b.addEventListener('click', () => { item.state.censor.style = b.dataset.psCStyle; renderPanel(); }));
+    const clearC = panel.querySelector('[data-ps-clear-censor]'); if (clearC) clearC.addEventListener('click', () => { item.state.censor.rects = []; commit(item, '清空打码'); renderPanel(); renderPreview(); });
+    const applyAllColor = panel.querySelector('[data-ps-apply-all="color"]'); if (applyAllColor) applyAllColor.addEventListener('click', () => { const c = cloneState(item.state.color); state.items.forEach(it => { if (it !== item) { it.state.color = cloneState(c); historyPush(it, '套用调色', '', false); } }); toast('已把调色参数套用到全部照片'); });
+    const applyAllGeo = panel.querySelector('[data-ps-apply-all="geo"]'); if (applyAllGeo) applyAllGeo.addEventListener('click', () => { const g = cloneState(item.state.geo); state.items.forEach(it => { if (it !== item) { it.state.geo = cloneState(g); historyPush(it, '套用比例', '', false); } }); toast('已把比例裁切套用到全部照片'); });
+    const applyAllWm = panel.querySelector('[data-ps-apply-all="wm"]'); if (applyAllWm) applyAllWm.addEventListener('click', () => { const ly = cloneState(item.state.wm.layers); state.items.forEach(it => { if (it !== item) { it.state.wm.layers = cloneState(ly); it.state.wm.active = -1; historyPush(it, '套用水印', '', false); } }); toast('已把水印套用到全部照片（人脸打码不跨图套用）'); });
+    panel.querySelectorAll('[data-ps-wm-add]').forEach(b => b.addEventListener('click', () => { const t = b.dataset.psWmAdd; if (t === 'text') addWatermarkLayer('text'); else document.getElementById('ps-logo-file').click(); }));
+    panel.querySelectorAll('[data-wm-act]').forEach(b => b.addEventListener('click', () => {
+      const i = Number(b.dataset.wmIdx), layers = item.state.wm.layers, act = b.dataset.wmAct;
+      if (act === 'visible') layers[i].visible = !layers[i].visible;
+      else if (act === 'del') { layers.splice(i, 1); item.state.wm.active = Math.min(i, layers.length - 1); }
+      else if (act === 'up' && i > 0) { const t = layers[i - 1]; layers[i - 1] = layers[i]; layers[i] = t; item.state.wm.active = i - 1; }
+      else if (act === 'down' && i < layers.length - 1) { const t = layers[i + 1]; layers[i + 1] = layers[i]; layers[i] = t; item.state.wm.active = i + 1; }
+      commit(item, '调整水印'); renderPanel(); renderPreview();
+    }));
+    panel.querySelectorAll('[data-wm-field]').forEach(inp => {
+      const field = inp.dataset.wmField, i = Number(inp.dataset.wmIdx), ly = item.state.wm.layers[i]; if (!ly) return;
+      const handler = () => {
+        if (field === 'text') ly.text = inp.value;
+        else if (field === 'blend') ly.blend = inp.value;
+        else if (field === 'tile') ly.tile = inp.checked;
+        else ly[field] = Number(inp.value);
+        if (field !== 'text' && field !== 'blend' && field !== 'tile') {
+          const val = inp.parentElement.querySelector('.ps-slider-val'); if (val) val.textContent = field === 'opacity' ? Math.round(Number(ly.opacity) * 100) + '%' : field === 'scale' ? Number(ly.scale).toFixed(2) + '×' : Math.round(ly.rotation || 0) + '°';
+        }
+        commit(item, '调整水印', 'wm-' + field + '-' + i);
+        schedulePreview();
+      };
+      inp.addEventListener('input', handler); inp.addEventListener('change', handler);
+    });
+    panel.querySelectorAll('[data-ps-field]').forEach(inp => {
+      const field = inp.dataset.psField;
+      inp.addEventListener('input', () => {
+        const v = Number(inp.value); const s = item.state;
+        if (field === 'tintStrength') s.color.tintStrength = v;
+        else if (field === 'exposure') s.color.exposure = v;
+        else if (field === 'highlights') s.color.highlights = v;
+        else if (field === 'shadows') s.color.shadows = v;
+        else if (field === 'hslH') s.color.hsl.h = v;
+        else if (field === 'hslS') s.color.hsl.s = v;
+        else if (field === 'hslL') s.color.hsl.l = v;
+        else if (field === 'usmAmount') s.sharpen.amount = v;
+        else if (field === 'usmRadius') s.sharpen.radius = v;
+        else if (field === 'usmThreshold') s.sharpen.threshold = v;
+        else if (field === 'quality') { s.export.quality = v; const hint = inp.parentElement.previousElementSibling; }
+        const lbl = panel.querySelector(`[data-ps-val="${field}"]`); if (lbl) lbl.textContent = (field === 'quality' ? Math.round(v * 100) + '%' : v + (inp.dataset.psUnit || ''));
+        commit(item, '调整 ' + field, 'field-' + field);
+      });
+    });
+    panel.querySelectorAll('[data-ps-export]').forEach(inp => inp.addEventListener('change', () => { const k = inp.dataset.psExport; item.state.export[k] = inp.checked; if (k === 'clearPrivacy' && inp.checked) item.state.export.keepGps = false; commit(item, '导出设置'); renderPanel(); }));
+    panel.querySelectorAll('[data-ps-format]').forEach(b => b.addEventListener('click', () => { item.state.export.format = b.dataset.psFormat; commit(item, '导出格式'); renderPanel(); }));
+    panel.querySelectorAll('[data-ps-target]').forEach(b => b.addEventListener('click', () => { item.state.export.target = b.dataset.psTarget; commit(item, '目标体积'); renderPanel(); }));
+    const exCur = panel.querySelector('[data-ps-export-current]'); if (exCur) exCur.addEventListener('click', exportCurrent);
+    const exAll = panel.querySelector('[data-ps-export-all]'); if (exAll) exAll.addEventListener('click', exportAll);
+    const retry = panel.querySelector('[data-ps-retry-failed]'); if (retry) retry.addEventListener('click', retryFailed);
+  }
+  function resetGeoFn(item) { resetGeo(item); }
 
+  // ---------- 主界面 ----------
   function renderHeader() {
-    const item = state.items[state.activeIndex];
-    const title = document.getElementById('ps-title');
-    const sub = document.getElementById('ps-sub');
-    const main = document.getElementById('ps-title');
-    if (!title || !sub) return;
-    if (main) main.textContent = '现场修图';
-    sub.textContent = item ? `${state.activeIndex + 1} / ${state.items.length} · ${item.name}` : '全部在本机处理 · 不上传原图';
+    const item = activeItem(); const sub = document.getElementById('ps-sub'); if (!sub) return;
+    sub.textContent = item ? `${state.activeIndex + 1} / ${state.items.length} · ${item.name} · ${item.width}×${item.height}` : '全部在本机处理 · 不上传原图';
   }
-
+  function renderStrip() {
+    const strip = document.getElementById('ps-strip'); if (!strip) return;
+    const parts = state.items.map((it, idx) => `<button type="button" class="ps-thumb${idx === state.activeIndex ? ' is-active' : ''}" data-ps-thumb="${idx}" aria-label="第 ${idx + 1} 张 ${esc(it.name)}" title="${esc(it.name)}"><img src="${it.url || (it.thumbUrl || '')}" alt="" /></button>`);
+    if (!state.items.length) parts.push('<div class="ps-thumb-empty" aria-label="尚未选择照片">空</div>');
+    strip.innerHTML = parts.join('') + '<button type="button" class="ps-thumb-add" id="ps-add-more" aria-label="继续添加照片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>';
+    strip.querySelectorAll('[data-ps-thumb]').forEach(b => b.addEventListener('click', () => { state.activeIndex = Number(b.dataset.psThumb) || 0; drag = null; hideDraft(); renderAll(); renderPreview(); }));
+    const add = document.getElementById('ps-add-more'); if (add) add.addEventListener('click', () => document.getElementById('ps-file').click());
+  }
+  function thumbUrlFor(item) {
+    if (item.thumbUrl) return item.thumbUrl;
+    try {
+      const c = document.createElement('canvas'); const s = Math.min(1, 160 / Math.max(item.width, item.height)); c.width = Math.max(1, Math.round(item.width * s)); c.height = Math.max(1, Math.round(item.height * s));
+      c.getContext('2d').drawImage(item.bitmap, 0, 0, c.width, c.height);
+      item.thumbUrl = c.toDataURL('image/jpeg', 0.8); c.width = 0; c.height = 0;
+    } catch (_) { item.thumbUrl = ''; }
+    return item.thumbUrl;
+  }
+  function renderTabs() {
+    const tabs = document.getElementById('ps-tabs'); if (!tabs) return;
+    tabs.innerHTML = TABS.map(t => `<button type="button" role="tab" aria-selected="${state.activeTab === t.key}" class="ps-tab${state.activeTab === t.key ? ' is-on' : ''}" data-ps-tab="${t.key}"><span class="ps-tab-ico">${t.icon}</span><span>${t.label}</span></button>`).join('');
+  }
   function renderAll() {
-    renderHeader();
-    renderStrip();
-    renderTabs();
-    renderPanel();
+    ensureDom();
+    state.items.forEach(it => { if (!it.url) it.url = thumbUrlFor(it); });
+    renderHeader(); renderStrip(); renderTabs(); renderPanel(); updateHistoryButtons();
   }
-
   function open(opts) {
     if (!studioAdminAllowed()) { toast('现场修图内测中，暂未开放'); return false; }
-    ensureDom();
-    state.open = true;
-    document.body.classList.add('ps-open');
-    const overlay = document.getElementById('ps-overlay');
-    overlay.classList.remove('hidden');
-    renderAll();
-    drawActive();
-    if (opts && Array.isArray(opts.files) && opts.files.length) addFiles(opts.files);
+    ensureDom(); state.open = true; document.body.classList.add('ps-open');
+    const overlay = document.getElementById('ps-overlay'); overlay.classList.remove('hidden');
+    renderAll(); renderPreview();
+    if (opts && Array.isArray(opts.files) && opts.files.length) addFiles(opts.files.map(f => f instanceof File ? f : new File([f], f.name || `screenshot_${Date.now()}.png`, { type: f.type || 'image/png' })));
     return true;
   }
-
   function close() {
-    state.open = false;
-    const overlay = document.getElementById('ps-overlay');
-    if (overlay) overlay.classList.add('hidden');
+    state.open = false; drag = null; hideDraft();
+    const overlay = document.getElementById('ps-overlay'); if (overlay) overlay.classList.add('hidden');
     document.body.classList.remove('ps-open');
   }
-
   function openPhotoStudio() { return open(); }
   function openPhotoStudioWithFiles(files) { return open({ files: Array.isArray(files) ? files : [] }); }
 
@@ -212,17 +856,13 @@
   window.openPhotoStudioWithFiles = openPhotoStudioWithFiles;
   window.closePhotoStudio = close;
   window.PhotoStudio = {
-    open: openPhotoStudio,
-    openWithFiles: openPhotoStudioWithFiles,
-    close,
+    open: openPhotoStudio, openWithFiles: openPhotoStudioWithFiles, close,
     isAdminAllowed: studioAdminAllowed,
-    _state: state,
-    _tabs: TAB_DEFS.map(t => t.key)
+    _engine: { defaultState, origToOutput, outputToOrig, rotateNorm, invRotateNorm, renderPhoto, exportItem, applyAspect, geoDims, outputDims },
+    _state: state, _tabs: TABS.map(t => t.key)
   };
   if (typeof document !== 'undefined') {
-    document.addEventListener('DOMContentLoaded', () => {
-      if (studioAdminAllowed()) ensureDom();
-    });
+    document.addEventListener('DOMContentLoaded', () => { if (studioAdminAllowed()) ensureDom(); });
     document.addEventListener('admin-beta-change', () => { if (studioAdminAllowed()) ensureDom(); });
   }
 })();
