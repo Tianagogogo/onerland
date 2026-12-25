@@ -23894,3 +23894,103 @@ body.ab-modal-open { overflow: hidden; }
 .anniv-v2-actions.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .anniv-v2-btn { height: 38px; padding: 0 4px; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; color: #334155; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
 .anniv-v2-btn:active { transform: scale(0.97); }
+
+
+/* ===== 064 第6项 第一轮：全站视觉统一（冷银灰底 / 三档字号无 12px 以下 / 线性图标 / 单悬浮球） ===== */
+:root {
+  --fs-micro: 12px;
+  --fs-xs: 12px;
+  --fs-sm: 12px;
+  --fs-md: 12px;
+  --fs-base: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --ui-primary-bg: #1e293b;
+  --ui-primary-fg: #ffffff;
+  --ui-secondary-bg: #ffffff;
+  --ui-secondary-border: #cbd5e1;
+  --ui-secondary-fg: #334155;
+  --ui-ghost-fg: #64748b;
+}
+body {
+  background-color: #edf1f5;
+  background-image: linear-gradient(180deg, #f7f9fc 0%, #e9eef4 100%);
+}
+/* 字号下限 12px：任意 <12px 的 Tailwind 工具类与显式小字号类统一抬到 12px */
+[class*="text-[9px]"], [class*="text-[9.5px]"], [class*="text-[10px]"], [class*="text-[10.5px]"], [class*="text-[11px]"], [class*="text-[11.5px]"],
+.chant-filter-count, .daily-channel-chip, .view-admin-shortcut-btn, .fp-tool-btn, .almanac-entry-pill, .plan-chip, .footprint-chip, .tour-top-badge, .perks-title-badge, .venue-copy-ico,
+.chant-filter-label, .chant-filter-chip, .daily-year-chip, .fp-map-mode-btn, .micro-timeline-head-sub, .micro-timeline-all-btn, .timeline-artist-badge, .tl-state-chip,
+.tl-sale-status, .tl-sale-status-text, .tl-sale-status-days, .tour-action-btn--mini, .seg-btn, .show-card-artist-badge, .sale-round-name, .sale-round-time, .sale-round-time-short, .sale-round-platform,
+.fp-album-import-hint, .fp-city-label-toggle, .fp-story-neu-btn { font-size: 12px !important; }
+/* 按钮三级：主操作=深冷灰实心，次操作=白底冷银描边，轻操作=无底描边 */
+.tour-action-btn, .almanac-entry-pill, .tl-quick-btn {
+  background: var(--ui-secondary-bg);
+  border-color: var(--ui-secondary-border);
+  color: var(--ui-secondary-fg);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.tour-action-btn.is-active, .tour-action-btn[aria-expanded="true"], .seg-btn.is-active, .nav-pill-active {
+  background: var(--ui-primary-bg);
+  border-color: var(--ui-primary-bg);
+  color: var(--ui-primary-fg);
+}
+/* 线性图标统一容器 */
+.ol-ico { width: 1em; height: 1em; display: inline-block; vertical-align: -0.12em; margin-right: .22em; flex: 0 0 auto; }
+/* 第6项：单悬浮球（飘雪 / 木鱼合并） */
+.woodfish-fab-wrap, .woodfish-restore { display: none !important; }
+#snow-toggle-btn {
+  background: rgba(248, 250, 252, 0.94) !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16) !important;
+}
+#snow-toggle-btn.is-menu-open { color: #0f172a !important; border-color: #94a3b8 !important; }
+.fab-merged-menu {
+  position: fixed;
+  z-index: 10001;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 126px;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.fab-merged-menu.is-open { display: flex; }
+.fab-merged-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fab-merged-item:active { background: #e2e8f0; }
+.fab-merged-dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+/* 第6项：红色只留给提醒/警示；筛选激活态与投稿主按钮改深冷灰 */
+.daily-channel-chip.is-active, .daily-year-chip.is-active, .daily-month-chip.is-active,
+.daily-tag-filter.is-active, .daily-tag-chip.is-active {
+  background: var(--ui-primary-bg) !important;
+  border-color: var(--ui-primary-bg) !important;
+  color: var(--ui-primary-fg) !important;
+}
+#daily-header-actions .daily-submit-entry,
+#daily-header-actions .daily-submit-entry:hover,
+#daily-header-actions .daily-submit-entry:active {
+  background-color: var(--ui-primary-bg) !important;
+  background-image: none !important;
+  border-color: var(--ui-primary-bg) !important;
+  color: var(--ui-primary-fg) !important;
+}
