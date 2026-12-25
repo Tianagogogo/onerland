@@ -703,7 +703,7 @@
     } else if (state.activeTab === 'censor') {
       const tools = [['rect', '框选'], ['solid', '吸色盖字'], ['avatar', '头像快遮'], ['brush', '自由涂抹'], ['face', '人脸检测']];
       const styles = [['mosaic', '马赛克'], ['blur', '高斯模糊'], ['solid', '纯色']];
-      body = `<div class="ps-row">${tools.map(t => `<button type="button" class="ps-chip${s.censor.tool === t[0] ? ' is-on' : ''}" data-ps-ctool="${t[0]}">${t[1]}</button>`).join('')}</div>
+      body = `<div class="ps-row ps-ctool-row">${tools.map(t => `<button type="button" class="ps-chip${s.censor.tool === t[0] ? ' is-on' : ''}" data-ps-ctool="${t[0]}">${t[1]}</button>`).join('')}</div>
         <div class="ps-row">${styles.map(t => `<button type="button" class="ps-chip${s.censor.style === t[0] ? ' is-on' : ''}" data-ps-cstyle="${t[0]}">${t[1]}</button>`).join('')}</div>
         <div class="ps-row"><span class="ps-hint">已加打码 ${s.censor.rects.length} 处</span><button type="button" class="ps-chip" data-ps-clear-censor="1">清空打码</button></div>
         <div class="ps-hint">${s.censor.tool === 'face' ? '点上方「人脸检测」在本机识别，模型已缓存可离线使用；检测框不跨图套用。' : '在画布拖拽添加打码；先裁切/旋转/翻转再打码或先打码再改几何，输出坐标都会自动对齐。'}</div>`;

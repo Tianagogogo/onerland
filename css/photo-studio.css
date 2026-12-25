@@ -47,6 +47,8 @@ body.ps-open{overflow:hidden!important;height:100dvh}
   .ps-overlay{max-width:520px;left:50%;transform:translateX(-50%);border-left:1px solid #e3e1e1;border-right:1px solid #e3e1e1}
 }
 .ps-tools-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ps-ctool-row{flex-wrap:nowrap;gap:4px}
+.ps-ctool-row .ps-chip{flex:1 1 0;min-width:0;padding:0 3px;font-size:11px;justify-content:center;white-space:nowrap}
 .ps-icon-mini{width:36px;height:36px;border:1px solid #d8d6d6;border-radius:10px;background:#fff;color:#20242a;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto}
 .ps-icon-mini:disabled{opacity:.35}
 .ps-icon-mini svg{width:20px;height:20px}
