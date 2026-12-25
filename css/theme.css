@@ -23847,3 +23847,15 @@ body.ab-modal-open { overflow: hidden; }
   .ab-body { padding: 12px 12px 16px; }
   .ab-two-col { grid-template-columns: 1fr; }
 }
+
+
+/* ===== 064 第5项首页小修：标题城市站整体换行 / 时光提醒提示可点后隐藏 / 鸣谢无名单收一行 / 飘雪按钮滑动收起 ===== */
+.show-title-city { white-space: nowrap; }
+.anniv-edit-hint { padding: 0; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+.anniv-edit-hint:active { opacity: .65; }
+.contributor-credits-empty { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#snow-toggle-btn.is-scroll-collapsed {
+  transform: translateX(var(--snow-hide-x, 64px)) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

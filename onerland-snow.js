@@ -255,16 +255,16 @@
     button.setAttribute('aria-label', '打开或关闭飘雪');
     button.style.cssText =
       'position:fixed;right:28px;bottom:88px;' +
-      'width:38px;height:38px;border-radius:999px;' +
+      'width:44px;height:44px;border-radius:999px;' +
       'border:1px solid rgba(255,255,255,0.35);' +
       'background:rgba(20,24,36,0.38);' +
       '-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);' +
-      'color:#fff;font-size:18px;line-height:1;' +
+      'color:#fff;font-size:20px;line-height:1;' +
       'display:flex;align-items:center;justify-content:center;' +
       'cursor:pointer;pointer-events:auto;' +
       'z-index:' + CONFIG.buttonZIndex + ';' +
       'box-shadow:0 4px 16px rgba(0,0,0,0.18);' +
-      'padding:0;margin:0;transition:opacity .2s ease, transform .15s ease;';
+      'padding:0;margin:0;transition:opacity .2s ease, transform .22s ease;';
     button.addEventListener('click', function () {
       // 拖拽松手后的合成 click 不切换雪
       if (Date.now() < drag.suppressUntil) return;
@@ -278,6 +278,35 @@
     refreshButton();
     bindSnowDrag();
     restoreSnowPos();
+    bindSnowScrollCollapse();
+  }
+
+  /* 页面下滑时贴边滑动收起，上滑/回顶时滑回 */
+  var scrollState = { lastY: 0, hidden: false, ticking: false };
+  function setScrollCollapsed(hidden) {
+    if (!button || scrollState.hidden === hidden) return;
+    scrollState.hidden = hidden;
+    var rect = button.getBoundingClientRect();
+    var hideX = rect.left + rect.width / 2 < window.innerWidth / 2 ? -64 : 64;
+    button.style.setProperty('--snow-hide-x', hideX + 'px');
+    button.classList.toggle('is-scroll-collapsed', hidden);
+  }
+  function bindSnowScrollCollapse() {
+    scrollState.lastY = window.scrollY || window.pageYOffset || 0;
+    window.addEventListener('scroll', function () {
+      if (scrollState.ticking) return;
+      scrollState.ticking = true;
+      window.requestAnimationFrame(function () {
+        scrollState.ticking = false;
+        if (drag.active) return;
+        var y = window.scrollY || window.pageYOffset || 0;
+        var dy = y - scrollState.lastY;
+        if (y < 80) setScrollCollapsed(false);
+        else if (dy > 10) setScrollCollapsed(true);
+        else if (dy < -10) setScrollCollapsed(false);
+        scrollState.lastY = y;
+      });
+    }, { passive: true });
   }
 
   /* --------------------------------------------------------

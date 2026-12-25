@@ -42,7 +42,7 @@ function renderContributorCredits() {
 
   const rows = Array.isArray(contributorCreditsState.rows) ? contributorCreditsState.rows : [];
   if (!rows.length) {
-    box.innerHTML = '<span class="contributor-credits-empty">虚位以待，欢迎投喂物料或反馈建议一起共建 ONERLAND～</span>';
+    box.innerHTML = '<span class="contributor-credits-empty">虚位以待，欢迎投喂物料或反馈建议共建 ONERLAND～</span>';
     if (countEl) countEl.textContent = contributorCreditsState.error ? '稍后再来' : '待点亮';
     return;
   }
@@ -114,8 +114,19 @@ async function loadContributorCredits(force) {
 
 // 时光提醒的内联编辑态：一次只编辑一项
 const anniversaryEditState = { field: null, cancel: false };
+const ANNIV_EDIT_HINT_KEY = 'onerland_anniv_edit_hint_hidden_v1';
+function isAnnivEditHintHidden() {
+  try { return localStorage.getItem(ANNIV_EDIT_HINT_KEY) === '1'; } catch (e) { return false; }
+}
+function dismissAnnivEditHint() {
+  try { localStorage.setItem(ANNIV_EDIT_HINT_KEY, '1'); } catch (e) {}
+  renderAnniversaryCard();
+}
 
 function startAnniversaryEdit(field) {
+  if (!isAnnivEditHintHidden()) {
+    try { localStorage.setItem(ANNIV_EDIT_HINT_KEY, '1'); } catch (e) {}
+  }
   anniversaryEditState.field = field;
   anniversaryEditState.cancel = false;
   renderAnniversaryCard();
@@ -326,7 +337,7 @@ function renderAnniversaryCard() {
           <div class="anniv-greeting flex items-center gap-2 text-xs text-slate-500 flex-wrap">
             <span class="theme-pill" style="background:${accent.bg}">✨ 时光提醒</span>
             <span class="inline-flex items-center gap-1">你好，${nicknameHtml}</span>
-            <span class="text-[10px] text-slate-400">（点击昵称 / 对象 / 动作词可改）</span>
+            ${isAnnivEditHintHidden() ? '' : `<button type="button" class="anniv-edit-hint text-[10px] text-slate-400" title="点击后不再显示此提示" onclick="dismissAnnivEditHint()">（点击昵称 / 对象 / 动作词可改）</button>`}
           </div>
           <div class="anniv-main-line text-base sm:text-lg font-bold text-slate-900 leading-relaxed">
             与 <button type="button" class="anniv-editable anniv-target-btn" title="点击切换关联对象"
@@ -953,6 +964,13 @@ function renderUpcomingMiniTimeline() {
           : '';
     const displayHomeTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title || item.city) : (item.title || item.city);
     const safeTitle = String(displayHomeTitle || '').replace(/['"<>]/g, '');
+    const titleHtml = (() => {
+      const m = safeTitle.match(/^(.*?)([·・][^·・]{1,10}站)$/);
+      if (m) {
+        return `${escapeContributorText(m[1])}<span class="show-title-city">${escapeContributorText(m[2])}<span class="title-chevron" aria-hidden="true">›</span></span>`;
+      }
+      return `${escapeContributorText(safeTitle)}<span class="title-chevron" aria-hidden="true">›</span>`;
+    })();
     const weatherCity = String(typeof window.extractCleanCity === 'function'
       ? window.extractCleanCity({ city: item.city, title: item.title, venue: item.venue })
       : item.city || '').replace(/['"<>]/g, '');
@@ -1027,7 +1045,7 @@ function renderUpcomingMiniTimeline() {
               </div>
             </div>
             <div class="show-card-title-row">
-              <div class="timeline-card-title show-card-title title-clickable font-bold text-sm text-slate-900 leading-snug break-words" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${escapeContributorText(safeTitle)}" data-info-venue="${escapeContributorText(item.venue || '')}" data-info-price="${escapeContributorText(homePriceText)}" data-info-date="${escapeContributorText(item.date || '')}" data-info-slot="${escapeContributorText(item.slot || '')}" data-info-cloud-id="${escapeContributorText(item.cloudId == null ? '' : item.cloudId)}">${safeTitle}<span class="title-chevron" aria-hidden="true">›</span></div>
+              <div class="timeline-card-title show-card-title title-clickable font-bold text-sm text-slate-900 leading-snug break-words" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${escapeContributorText(safeTitle)}" data-info-venue="${escapeContributorText(item.venue || '')}" data-info-price="${escapeContributorText(homePriceText)}" data-info-date="${escapeContributorText(item.date || '')}" data-info-slot="${escapeContributorText(item.slot || '')}" data-info-cloud-id="${escapeContributorText(item.cloudId == null ? '' : item.cloudId)}">${titleHtml}</div>
               ${(!isVenueFreeShow(item) && typeof hasShowPerks === 'function' && hasShowPerks(item.perks)) ? `<button type="button" class="perks-title-badge" data-tl-action="perks" data-tl-idx="${idx}" aria-expanded="false">🎟️ 限定福利</button>` : ''}
             </div>
             <div class="timeline-card-meta text-xs text-slate-500 mt-1">
