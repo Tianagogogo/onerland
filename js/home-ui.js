@@ -293,86 +293,74 @@ function renderAnniversaryCard() {
     : `与 ${targetLabel} 暂无待开演场次 · 期待下一次线下奔赴`;
 
   const microList = getMergedAnniversaryList().filter(ev => !inToolMode || !ev.official).slice(0, 3);
-  // 紧凑单一文案：距{人名}{后缀} {天数} · …天（数字保留各自高亮色）
   const countdownLabel = typeof AppState !== 'undefined' && AppState.anniversary && typeof AppState.anniversary.countdownLabel === 'string'
     ? AppState.anniversary.countdownLabel
     : '生日';
-  const microItems = microList.map(ev => {
+  const microItemsBase = microList.map(ev => {
     const color = getAnniversaryAccentColor(ev);
     const rawFullTitle = String(ev.title || '').trim();
     const isBirthday = /生日$/.test(rawFullTitle);
-    const rawTitle = rawFullTitle.replace(/^距\s*/, '').replace(/生日$/, '').trim();
+    const rawTitle = rawFullTitle.replace(/^距\s*/, '').replace(/生日$/, '').trim() || '纪念日';
     const diff = Number(ev.diffDays);
+    const suffix = isBirthday ? (countdownLabel.trim() || '生日') : '';
     return {
-      name: rawTitle || '纪念日',
-      label: isBirthday ? countdownLabel.trim() : '',
+      name: rawTitle,
+      fullLabel: `${rawTitle}${suffix}`,
       days: Number.isFinite(diff) ? diff : 0,
       color
     };
   });
-  const microTitle = microItems.map(it => `距${it.name}${it.label || ''} ${it.days} 天`).join(' · ');
-  const microHtml = microItems.length
-    ? `<span class="anniv-day-item anniv-day-item--compact" title="${escapeAnnivAttr(microTitle)}"><span class="anniv-day-prefix">距</span>${microItems.map(it =>
-        `${escapeAnnivText(it.name)}${it.label ? `<span class="anniv-day-label">${escapeAnnivText(it.label)}</span>` : ''} <strong class="anniv-days" style="color:${it.color}">${it.days}</strong>`
-      ).join(' <span class="anniv-day-sep">·</span> ')}<span class="anniv-day-suffix">天</span></span>`
-    : '<span class="text-[11px] text-slate-400">暂无纪念日</span>';
+  const nearestDiff = microItemsBase.length ? Math.min(...microItemsBase.map(it => it.days)) : 0;
+  let nearestMarked = false;
+  const microItems = microItemsBase.map(it => {
+    const isNearest = !nearestMarked && it.days === nearestDiff;
+    if (isNearest) nearestMarked = true;
+    return { ...it, isNearest };
+  });
 
   const editingField = anniversaryEditState.field;
   const nicknameHtml = editingField === 'fanNickname'
     ? `<input data-anniv-input="fanNickname" class="anniv-inline-input w-24" enterkeyhint="done" autocomplete="off" value="${escapeAnnivAttr(nickname)}"
          onkeydown="if(event.key==='Enter'){this.blur();} if(event.key==='Escape'){cancelAnniversaryEdit();}"
          onblur="commitAnniversaryEdit('fanNickname', this.value)" />`
-    : `<button type="button" class="anniv-editable" title="点击修改昵称" onclick="startAnniversaryEdit('fanNickname')">${escapeAnnivText(nickname)}</button>`;
+    : `<button type="button" class="anniv-editable anniv-v2-nick" title="点击修改昵称" onclick="startAnniversaryEdit('fanNickname')">${escapeAnnivText(nickname)}</button>`;
 
   const actionHtml = editingField === 'actionWord'
     ? `<input data-anniv-input="actionWord" class="anniv-inline-input w-24" enterkeyhint="done" autocomplete="off" value="${escapeAnnivAttr(actionWord)}"
          onkeydown="if(event.key==='Enter'){this.blur();} if(event.key==='Escape'){cancelAnniversaryEdit();}"
          onblur="commitAnniversaryEdit('actionWord', this.value)" />`
-    : `<button type="button" class="anniv-editable" title="点击修改动作词（如 同行 / 初遇 / 双向奔赴）" onclick="startAnniversaryEdit('actionWord')">${escapeAnnivText(actionWord)}</button>`;
+    : `<button type="button" class="anniv-editable anniv-v2-action" title="点击修改动作词（如 同行 / 初遇 / 双向奔赴）" onclick="startAnniversaryEdit('actionWord')">${escapeAnnivText(actionWord)}</button>`;
 
   box.innerHTML = `
-    <div class="anniv-card p-4 sm:p-5 rounded-2xl chronicle-card space-y-3" style="--anniv-accent:${accent.solid};--anniv-accent-bg:${accent.bg}">
-      <div class="flex items-start justify-between gap-3 flex-wrap">
-        <div class="space-y-1.5 min-w-0">
-          <div class="anniv-greeting flex items-center gap-2 text-xs text-slate-500 flex-wrap">
-            <span class="theme-pill" style="background:${accent.bg}">✨ 时光提醒</span>
-            <span class="inline-flex items-center gap-1">你好，${nicknameHtml}</span>
-            ${isAnnivEditHintHidden() ? '' : `<button type="button" class="anniv-edit-hint text-[10px] text-slate-400" title="点击后不再显示此提示" onclick="dismissAnnivEditHint()">（点击昵称 / 对象 / 动作词可改）</button>`}
-          </div>
-          <div class="anniv-main-line text-base sm:text-lg font-bold text-slate-900 leading-relaxed">
-            与 <button type="button" class="anniv-editable anniv-target-btn" title="点击切换关联对象"
-              style="${targetStyle}"
-              onclick="openAnniversaryTargetPicker(event)">${escapeAnnivText(targetLabel)}</button>
-            ${actionHtml}
-            的第 <button type="button" class="anniv-hot-number"
-              style="${gradientTextStyle || `color:${accent.solid}`}"
-              title="点击管理入坑 / 纪念日期 · 正数或倒计时 · 生日与自定义纪念日"
-              aria-label="打开时光提醒与纪念日管理"
-              onclick="openAnniversaryManager()">${annivTickerEnabled ? `<span data-tick-value="${meetDays}">0</span>` : meetDays}</button> 天
-            <span class="text-slate-400">·</span>
-            已点亮线下 <button type="button" class="anniv-hot-number"
-              style="${gradientTextStyle || `color:${accent.solid}`}"
-              title="点击查看我的线下足迹，快速点亮或补录观演记录"
-              aria-label="打开我的线下足迹"
-              onclick="switchMainTab('footprint')">${(typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints).length}</button> 面
-          </div>
-          ${milestoneNote ? `<p class="anniv-milestone-line text-[10px] text-slate-400">${milestoneNote}</p>` : ''}
-          <p class="anniv-meet-line text-xs text-slate-600">${meetText}</p>
-        </div>
-        <div class="anniv-shortcuts flex items-center gap-1.5 shrink-0 flex-wrap">
-          <button type="button" onclick="switchMainTab('footprint')" class="tour-action-btn tour-action-btn--mini">🎫 纪念票根</button>
-          ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="tour-action-btn tour-action-btn--mini">🔮 今日黄历与签运</button>` : ''}
-          <button type="button" onclick="openChantDictModal()" class="tour-action-btn tour-action-btn--mini">📣 应援宝典</button>
-          <button type="button" onclick="openBrandModal()" class="tour-action-btn tour-action-btn--mini brand-entry-btn">💼 商务档案</button>
-          <button type="button" onclick="switchMainTab('daily')" class="tour-action-btn tour-action-btn--mini home-media-entry" title="物料封面墙：按账号 / 平台 / 标签找图，直接进剪辑">🎬 物料墙</button>
-        </div>
+    <div class="anniv-card anniv-v2 rounded-2xl chronicle-card" style="--anniv-accent:${accent.solid};--anniv-accent-bg:${accent.bg}">
+      <div class="anniv-v2-head">
+        <div class="anniv-v2-hello">你好，${nicknameHtml}</div>
+        <button type="button" class="anniv-v2-manage" onclick="openAnniversaryManager()">管理 ›</button>
       </div>
-
-      <button type="button" onclick="openAnniversaryManager()"
-        class="anniv-bottom-bar w-full flex flex-wrap items-center gap-x-2 gap-y-1 pt-2.5 border-t border-slate-300/60 text-left hover:opacity-80 transition-opacity">
-        <span class="anniv-day-strip flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 overflow-x-auto flex-1 min-w-0 basis-full sm:basis-auto">${microHtml}</span>
-        <span class="anniv-manage-link shrink-0 text-[11px] text-slate-400 w-full text-right sm:w-auto">管理 ›</span>
-      </button>
+      <div class="anniv-v2-meet-label">今天是你和 <button type="button" class="anniv-v2-target" style="color:${accent.solid}" title="点击切换关联对象" onclick="openAnniversaryTargetPicker(event)">${escapeAnnivText(targetLabel)}</button> ${actionHtml} 的第</div>
+      <div class="anniv-v2-days-row">
+        <button type="button" class="anniv-v2-days" title="点击管理入坑 / 纪念日期 · 正数或倒计时 · 生日与自定义纪念日" aria-label="打开时光提醒与纪念日管理" onclick="openAnniversaryManager()">${annivTickerEnabled ? `<span data-tick-value="${meetDays}">0</span>` : meetDays}</button>
+        <span class="anniv-v2-days-unit">天</span>
+      </div>
+      <div class="anniv-v2-foot">
+        <button type="button" class="anniv-v2-fp" title="点击查看我的线下足迹，快速点亮或补录观演记录" onclick="switchMainTab('footprint')">已点亮线下 <strong>${(typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints).length}</strong> 面</button>
+        ${milestoneNote ? `<span class="anniv-v2-milestone">${milestoneNote}</span>` : ''}
+      </div>
+      <div class="anniv-v2-divider"></div>
+      <div class="anniv-v2-birthdays">
+        ${microItems.length ? microItems.map(it => `
+          <div class="anniv-v2-bday${it.isNearest ? ' is-nearest' : ''}" style="--bday-color:${it.color}">
+            <div class="anniv-v2-bday-num">${it.days}</div>
+            <div class="anniv-v2-bday-label">${escapeAnnivText(it.fullLabel)}${it.isNearest ? ' · 最近' : ''}</div>
+          </div>`).join('') : '<span class="anniv-v2-empty">暂无纪念日</span>'}
+      </div>
+      <div class="anniv-v2-actions${inToolMode ? ' is-five' : ''}">
+        <button type="button" onclick="switchMainTab('footprint')" class="anniv-v2-btn">纪念票根</button>
+        <button type="button" onclick="openChantDictModal()" class="anniv-v2-btn">应援宝典</button>
+        <button type="button" onclick="openBrandModal()" class="anniv-v2-btn brand-entry-btn">商务档案</button>
+        <button type="button" onclick="switchMainTab('daily')" class="anniv-v2-btn home-media-entry" title="物料封面墙：按账号 / 平台 / 标签找图，直接进剪辑">物料墙</button>
+        ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="anniv-v2-btn">今日黄历</button>` : ''}
+      </div>
     </div>
   `;
 }

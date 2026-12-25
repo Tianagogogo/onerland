@@ -23859,3 +23859,38 @@ body.ab-modal-open { overflow: hidden; }
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+
+/* ===== 064 第4项：首页时光提醒卡片改版（按满满参考图，v2 作用域样式） ===== */
+#home-anniversary-box .anniv-card.anniv-v2 {
+  padding: 18px 18px 16px !important;
+  row-gap: 0 !important;
+  border-radius: 24px;
+}
+.anniv-v2-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.anniv-v2-hello { font-size: 16px; font-weight: 700; color: #1f2937; line-height: 1.3; min-width: 0; }
+.anniv-v2-nick { border: 0; border-bottom: 1.5px dashed #9ca3af; border-radius: 0; background: none; padding: 0 0 1px; font: inherit; font-weight: 700; color: #1f2937; }
+.anniv-v2-manage { flex: 0 0 auto; border: 0; background: none; padding: 2px 0; font-size: 14px; font-weight: 500; color: #64748b; white-space: nowrap; }
+.anniv-v2-meet-label { margin-top: 10px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px; font-size: 12.5px; line-height: 1.45; color: #64748b; }
+.anniv-v2-target, .anniv-v2-action { border: 0; background: none; padding: 0; font: inherit; color: inherit; }
+.anniv-v2-target { font-weight: 700; }
+.anniv-v2-action { color: #475569; font-weight: 500; }
+.anniv-v2-days-row { display: flex; align-items: baseline; gap: 8px; margin-top: 0; }
+.anniv-v2-days { border: 0; background: none; padding: 0; color: var(--c-brand); font-size: clamp(56px, 17vw, 72px); font-weight: 800; line-height: 1.04; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.anniv-v2-days-unit { margin-left: 2px; font-size: 16px; font-weight: 600; color: #334155; }
+.anniv-v2-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; line-height: 1.4; color: #64748b; }
+.anniv-v2-fp { border: 0; background: none; padding: 0; font: inherit; color: inherit; }
+.anniv-v2-fp strong { font-weight: 600; color: #334155; }
+.anniv-v2-milestone { font-size: 10.5px; color: #94a3b8; }
+.anniv-v2-divider { height: 1px; background: #e2e8f0; margin: 14px 0; }
+.anniv-v2-birthdays { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.anniv-v2-bday { min-width: 0; }
+.anniv-v2-bday-num { display: inline-block; padding-bottom: 5px; border-bottom: 3px solid transparent; font-size: 30px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; color: var(--bday-color); font-variant-numeric: tabular-nums; }
+.anniv-v2-bday.is-nearest .anniv-v2-bday-num { border-bottom-color: var(--bday-color); }
+.anniv-v2-bday-label { margin-top: 4px; font-size: 12px; line-height: 1.35; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.anniv-v2-bday.is-nearest .anniv-v2-bday-label { color: var(--bday-color); font-weight: 600; }
+.anniv-v2-empty { grid-column: 1 / -1; font-size: 12px; color: #94a3b8; }
+.anniv-v2-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.anniv-v2-actions.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.anniv-v2-btn { height: 38px; padding: 0 4px; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; color: #334155; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+.anniv-v2-btn:active { transform: scale(0.97); }
