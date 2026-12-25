@@ -869,9 +869,11 @@ function homeTimelineSaleStatusHtml(item, options) {
     const idxArg = Number.isInteger(opts.idx) ? opts.idx : -1;
     return `<button type="button" class="tl-sale-status tl-sale-status--countdown tl-sale-status--action" title="本轮开票 ${escapeContributorText(String(nextRound.sale_time))}｜点一下存进系统日历（开票前 15 / 3 分钟提醒）" onclick="event.stopPropagation(); handleHomeTimelineSaleReminder(${idxArg})">
       <span class="tl-sale-status-text">⏳ 距【${escapeContributorText(homeSaleRoundPlainName(nextRound))}】开票还有</span>
-      <span class="countdown-badge tl-sale-countdown font-mono" data-countdown-plain="1" data-time="${escapeContributorText(String(nextRound.sale_time))}"></span>
-      ${platform ? `<span class="tl-sale-status-platform" title="${escapeContributorText(platform)}">· ${escapeContributorText(platform)}</span>` : ''}
-      <span class="tl-sale-remind-cue" aria-hidden="true">📅<span class="tl-sale-remind-txt"> 存提醒</span></span>
+      <span class="tl-sale-status-subline">
+        <span class="countdown-badge tl-sale-countdown font-mono" data-countdown-plain="1" data-time="${escapeContributorText(String(nextRound.sale_time))}"></span>
+        ${platform ? `<span class="tl-sale-status-platform" title="${escapeContributorText(platform)}">· ${escapeContributorText(platform)}</span>` : ''}
+        <span class="tl-sale-remind-cue" aria-hidden="true">📅<span class="tl-sale-remind-txt"> 存提醒</span></span>
+      </span>
     </button>`;
   }
 
