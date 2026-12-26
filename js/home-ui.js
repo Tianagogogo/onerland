@@ -995,7 +995,13 @@ function buildHomeTimelineList() {
   const push = rec => {
     const date = String(rec.date || '').slice(0, 10);
     if (!date) return;
-    const key = `${rec.artist || ''}|${rec.city || ''}|${date}`;
+    const cloudId = rec.cloudId == null ? '' : String(rec.cloudId).trim();
+    const isCloudTicket = Boolean(cloudId) && !cloudId.startsWith('fp-');
+    // 去重键必须含日期：同场馆/同标题的不同日期是两场，绝不能合并。
+    // 云端 ticket 再用自身 id 区分，避免同日同城加场被时间轴吞掉。
+    const key = isCloudTicket
+      ? `cloud:${cloudId}|date:${date}`
+      : `${rec.artist || ''}|${rec.city || ''}|${date}`;
     const exist = map.get(key);
     if (!exist) {
       map.set(key, { ...rec, date });
@@ -1077,17 +1083,32 @@ function buildHomeTimelineList() {
     });
   });
 
-  // 去重删空：同日期 + 同场馆（或同标题）只保留信息最完整的一条，优先有海报 / 有开票轮次 / 云端记录。
+  // 去重删空：去重键必须含完整日期（YYYY-MM-DD）。同场馆/同标题但日期不同 = 两场，绝不合并；
+  // 两条不同 id 的云端 tickets 也不在时间轴层互删；仅合并同日期下的空足迹/重复空卡。
+  const timelineDateKey = rec => {
+    const m = String(rec && (rec.date || rec.show_date || rec.showDate) || '').match(/\d{4}-\d{2}-\d{2}/);
+    return m ? m[0] : '';
+  };
+  const timelineCloudId = rec => {
+    const id = rec && rec.cloudId != null ? String(rec.cloudId).trim() : '';
+    return id && !id.startsWith('fp-') ? id : '';
+  };
   const completeness = rec => (rec.posterUrl ? 1000 : 0)
     + (Array.isArray(rec.rounds) ? rec.rounds.length * 10 : 0)
-    + (rec.cloudId && !String(rec.cloudId).startsWith('fp-') ? 5 : 0)
+    + (timelineCloudId(rec) ? 5 : 0)
     + (rec.venue ? 2 : 0);
   const deduped = [];
   [...map.values()]
     .sort((a, b) => completeness(b) - completeness(a))
     .forEach(rec => {
-      const duplicate = deduped.some(kept => {
-        if (String(kept.date || '') !== String(rec.date || '')) return false;
+      const recDate = timelineDateKey(rec);
+      const recCloudId = timelineCloudId(rec);
+      const duplicate = Boolean(recDate) && deduped.some(kept => {
+        // 去重键第一段：日期必须非空且完全相同，不同日期直接放行。
+        if (timelineDateKey(kept) !== recDate) return false;
+        const keptCloudId = timelineCloudId(kept);
+        // 两条不同云端 ticket 均视为真实场次，不合并。
+        if (keptCloudId && recCloudId && keptCloudId !== recCloudId) return false;
         const sameVenue = kept.venue && rec.venue && normText(kept.venue) === normText(rec.venue);
         const sameTitle = kept.title && rec.title && normText(kept.title) === normText(rec.title);
         return sameVenue || sameTitle;
