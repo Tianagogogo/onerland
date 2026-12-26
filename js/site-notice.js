@@ -1,6 +1,7 @@
 // ================= 站点临时公告（进站即见的顶部横幅，可折叠 / 可关闭） =================
 // 关闭仅对本次会话生效；换 id 即视为新公告，会重新提示。
 const SITE_NOTICE = {
+  enabled: false, // 2026-12-26 Supabase 已恢复，撤下首页临时公告；再遇云端故障可改回 true
   id: 'quota-20261204',
   restoreAt: '2026-12-26T00:00:00+08:00',
   title: '站点临时公告 · 云端额度恢复中',
@@ -52,6 +53,10 @@ function quotaNoticeHtml() {
 function renderQuotaNotice() {
   const el = document.getElementById('quota-notice');
   if (!el) return;
+  if (!SITE_NOTICE.enabled) {
+    el.classList.add('hidden');
+    return;
+  }
   try {
     if (sessionStorage.getItem(NOTICE_CLOSED_KEY) === SITE_NOTICE.id) quotaNoticeClosed = true;
   } catch (e) {}
@@ -114,8 +119,8 @@ document.addEventListener('DOMContentLoaded', renderQuotaNotice);
 document.addEventListener('onerland:auth-change', renderQuotaNotice);
 
 // ================= 只读模式：点到云端写入功能时的即时提示 =================
-// 恢复云端后把 READ_ONLY_MODE 改为 false 即可整体失效（横幅那头也照旧显示）。
-const READ_ONLY_MODE = true;
+// 2026-12-26 Supabase 已恢复，关闭只读拦截；再遇云端故障时把 READ_ONLY_MODE 改回 true。
+const READ_ONLY_MODE = false;
 
 function ensureNoticeToast() {
   let el = document.getElementById('site-notice-toast');
