@@ -25730,3 +25730,47 @@ body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assis
     display: none !important;
   }
 }
+
+/* 第七轮：删掉时光卡与近期演出之间的横线，改用留白分隔 */
+body.home-v5-active #home-timeline-block {
+  margin-top: 24px !important;
+}
+body.home-v5-active #home-timeline-block .micro-timeline-header::before {
+  content: none !important;
+  display: none !important;
+}
+@media (max-width: 639.98px) {
+  body.home-v5-active #home-timeline-block {
+    margin-top: 18px !important;
+  }
+}
+
+/* 第七轮补充：特别鸣谢折叠胶囊按文字自适应，位数增加时自动撑开不溢出 */
+body.home-v5-active #home-contributor-credits .contributor-credits-more {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: max-content !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 32px !important;
+  margin: 6px auto 0 !important;
+  padding: 7px 16px !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: #4a5567 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.95), 0 1px 3px rgba(15, 23, 42, 0.07) !important;
+}
+@media (max-width: 639.98px) {
+  body.home-v5-active #home-contributor-credits .contributor-credits-more {
+    min-height: 30px !important;
+    padding: 6px 14px !important;
+  }
+}
