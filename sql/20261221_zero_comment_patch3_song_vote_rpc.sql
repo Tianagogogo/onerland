@@ -2,8 +2,8 @@
 -- ONERLAND · 零公开留言功能补丁 3/3：想听歌单投票切换 RPC
 -- 文件：sql/20261221_zero_comment_patch3_song_vote_rpc.sql
 -- 前置：20261221_zero_comment_features.sql
--- 说明：仅允许 8 首官方曲目白名单；同一 voter_hash 同场只保留 1 首：
---       点同一首=取消，点另一首=改票（先删旧票再写新票）。
+-- 说明：白名单不再硬编码，改由 public.show_song_catalog（由 assets/setlists.json 同步生成）校验；
+--       同一 voter_hash 同场只保留 1 首：点同一首=取消，点另一首=改票（先删旧票再写新票）。
 --       聚合读取继续用 get_show_song_votes，不暴露 voter_hash。
 -- 幂等：可重复执行。
 -- ============================================================
@@ -30,9 +30,12 @@ begin
   if v_voter !~ '^[A-Za-z0-9_-]{8,64}$' then
     raise exception 'INVALID_VOTER_HASH' using errcode = '22023';
   end if;
-  if v_song not in (
-    'wannengren', 'moshengren', 'woduoxihuan', 'ruguoniganshoushen',
-    'yan', 'angel', 'imsorry', 'xihuan'
+  if v_song !~ '^song_[0-9a-f]{8}$' then
+    raise exception 'INVALID_SONG_KEY' using errcode = '22023';
+  end if;
+  if not exists (
+    select 1 from public.show_song_catalog c
+    where c.song_key = v_song and c.active = true
   ) then
     raise exception 'INVALID_SONG_KEY' using errcode = '22023';
   end if;

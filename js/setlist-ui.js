@@ -2,7 +2,7 @@
 // 数据来源：assets/setlists.json（由《ONER演出歌曲汇总 2018-2026.xlsx》离线生成）
 // 纯静态、按需加载：进站不请求，第一次点「歌单」才拉一次（约 70KB），不消耗 Supabase 额度。
 (function () {
-  const DATA_URL = 'assets/setlists.json?v=20261216_1029';
+  const DATA_URL = 'assets/setlists.json?v=20261226_2255';
   const CACHE_KEY = 'onerland_setlist_db_v1';
   let dbPromise = null;
   let dbCache = null;
@@ -22,6 +22,58 @@
   function normTitle(text) {
     return String(text || '').replace(/[\s·・\-—_()（）【】\[\]|/]/g, '').toLowerCase();
   }
+
+  // ===== 想听歌单共用曲库：曲目 key / 三类分区均从 assets/setlists.json 的 songs 派生 =====
+  // 注意：scripts/sync-song-catalog.mjs 使用同一套 FNV-1a 规则与分类规则生成云端目录白名单。
+  const SONG_CATEGORY_LABELS = { group: '团曲（ONER）', solo: '单人', duo: '双人' };
+  function setlistSongKey(title) {
+    const norm = String(title == null ? '' : title).replace(/\s+/g, ' ').trim();
+    let h = 0x811c9dc5;
+    for (let i = 0; i < norm.length; i++) {
+      h ^= norm.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return 'song_' + h.toString(16).padStart(8, '0');
+  }
+  function setlistSongCategory(tag) {
+    const t = String(tag || '').trim();
+    if (!t || /^(团歌|族歌)/.test(t)) return 'group';
+    if (/solo$/i.test(t)) return 'solo';
+    if (/双人曲|x|跨代合作/i.test(t)) return 'duo';
+    return 'group';
+  }
+  function buildSongLibrary() {
+    const list = [];
+    const seen = new Set();
+    ((dbCache && dbCache.songs) || []).forEach(s => {
+      const title = String(s && s.title || '').trim();
+      if (!title) return;
+      const key = setlistSongKey(title);
+      if (seen.has(key)) return;
+      seen.add(key);
+      const category = setlistSongCategory(s.tag);
+      list.push({
+        key,
+        title,
+        tag: String(s.tag || ''),
+        category,
+        categoryLabel: SONG_CATEGORY_LABELS[category],
+        count: Number(s.count || 0),
+        lastDate: String(s.lastDate || '').slice(0, 10),
+        lastShow: String(s.lastShow || '')
+      });
+    });
+    return list;
+  }
+  async function loadSetlistSongLibrary() {
+    await loadDb();
+    mergeCloudSetlists();
+    return buildSongLibrary();
+  }
+  window.loadSetlistSongLibrary = loadSetlistSongLibrary;
+  window.getSetlistSongLibrarySync = () => buildSongLibrary();
+  window.setlistSongKey = setlistSongKey;
+  window.setlistSongCategory = setlistSongCategory;
 
   /** 跨数据源匹配用：去掉首尾空格与全部中英文符号，只留字母数字汉字 */
   function matchKey(text) {

@@ -23680,8 +23680,17 @@ body:not(.zero-admin-mode) [data-admin-only] { display: none !important; }
   font-weight: 800;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 2px 8px rgba(15,23,42,.08);
 }
-.zero-song-list { display: grid; gap: 9px; }
+.zero-song-toolbar { display: flex; flex-direction: column; gap: 8px; }
+.zero-song-seg { display: grid; grid-template-columns: 1.25fr 1fr 1fr; width: 100%; box-sizing: border-box; }
+.zero-song-seg .nav-pill { width: 100%; padding: 0 4px; font-size: 11.5px; font-weight: 700; }
+.zero-song-seg .nav-pill.nav-pill-active { color: var(--c-slate-900, #0f172a); font-weight: 800; }
+.zero-song-search { width: 100%; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(148,163,184,.45); background: #fff; color: #334155; font-size: 12px; box-sizing: border-box; outline: none; }
+.zero-song-search:focus { border-color: rgba(71,85,105,.65); box-shadow: 0 0 0 3px rgba(148,163,184,.16); }
+.zero-song-list { display: grid; gap: 9px; max-height: min(46vh, 420px); overflow-y: auto; padding-right: 2px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.zero-song-empty { text-align: center; padding: 12px 0; }
 .zero-song-row { display: grid; gap: 5px; }
+.zero-song-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.zero-song-tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px; background: rgba(148,163,184,.16); color: #64748b; font-size: 10px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .zero-song-btn {
   display: flex;
   align-items: center;
