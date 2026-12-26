@@ -156,7 +156,7 @@ function syncHomeV5Chrome() {
     homeV5ChromeState.movedButtons = [];
     homeV5ChromeState.adminToolsEl = header.querySelector('.micro-timeline-header > div.flex.items-center') || null;
 
-    header.insertBefore(quick, headRow);
+    // 助手三入口 v5 下由 renderAnniversaryCard 放到时光卡底部；这里只负责迁入黄历/卡册按钮
     header.appendChild(allBtn);
     quick.classList.add('home-v5-assistant-row');
 
@@ -179,15 +179,15 @@ function syncHomeV5Chrome() {
       homeV5ChromeState.movedButtons.push({ el: assistantBtn, parent: quick, next: assistantBtn.nextSibling, oldHtml: assistantBtn.innerHTML, stayInQuick: true });
     }
     if (assistantBtn) {
-      assistantBtn.innerHTML = `${homeV5AssistantIcon('bot')}<span>站内小助手</span>`;
+      assistantBtn.innerHTML = `${homeV5AssistantIcon('bot')}<span class="assistant-label-full">站内小助手</span><span class="assistant-label-short">小助手</span>`;
       assistantBtn.classList.add('home-v5-assistant-pill');
     }
     if (almanacBtn) {
-      almanacBtn.innerHTML = `${homeV5AssistantIcon('crystal')}<span>今日黄历与签运</span>`;
+      almanacBtn.innerHTML = `${homeV5AssistantIcon('crystal')}<span class="assistant-label-full">今日黄历与签运</span><span class="assistant-label-short">黄历</span>`;
       almanacBtn.classList.add('home-v5-assistant-pill', 'almanac-pill');
     }
     if (collectionBtn) {
-      collectionBtn.innerHTML = `${homeV5AssistantIcon('bag')}<span>卡册·票夹</span>`;
+      collectionBtn.innerHTML = `${homeV5AssistantIcon('bag')}<span class="assistant-label-full">卡册 · 票夹</span><span class="assistant-label-short">卡册</span>`;
       collectionBtn.classList.add('home-v5-assistant-pill', 'almanac-pill');
     }
     if (titleEl) titleEl.textContent = '近期演出';
@@ -279,7 +279,17 @@ function renderContributorCredits() {
   const total = badges.length;
   const expanded = contributorCreditsState.expanded === true;
   const collapsedLimit = 6;
-  if (total > collapsedLimit) {
+  const isHomeV5 = document.body.classList.contains('home-v5-active');
+  if (isHomeV5) {
+    // v5：默认两行展示 + 展开全部；展开后完整铺开
+    const canCollapse = total > collapsedLimit;
+    const listCls = canCollapse && !expanded ? ' is-collapsed' : ' is-expanded';
+    const listHtml = `<span class="contributor-credits-list${listCls}"><span class="contributor-credits-label">特别鸣谢 · </span>${badges.join('')}</span>`;
+    const moreHtml = canCollapse
+      ? `<button type="button" class="contributor-credits-more" aria-expanded="${expanded}" onclick="toggleContributorCreditsExpanded()">${expanded ? '收起 ▴' : `展开全部 ${total} 位 ▾`}</button>`
+      : '';
+    box.innerHTML = `${listHtml}${moreHtml}`;
+  } else if (total > collapsedLimit) {
     const visible = expanded ? badges : badges.slice(0, collapsedLimit);
     box.innerHTML = `${visible.join('')}
       <button type="button" class="contributor-credits-more" aria-expanded="${expanded}" onclick="toggleContributorCreditsExpanded()">${expanded ? '收起 ▴' : `展开全部 ${total} 位 ▾`}</button>`;
@@ -552,6 +562,11 @@ function renderAnniversaryCard() {
          onblur="commitAnniversaryEdit('actionWord', this.value)" />`
     : `<button type="button" class="anniv-editable anniv-v2-action" title="点击修改动作词（如 同行 / 初遇 / 双向奔赴）" onclick="startAnniversaryEdit('actionWord')">${escapeAnnivText(actionWord)}</button>`;
 
+  // v5 试用时助手三入口驻留时光卡底部；重绘前先摘出，重建后再放回
+  const quickNode = document.getElementById('home-quick-tools-mobile');
+  const quickWasInBox = Boolean(quickNode && box.contains(quickNode));
+  if (quickWasInBox) quickNode.remove();
+
   box.innerHTML = `
     <div class="anniv-card anniv-v2 rounded-2xl chronicle-card" style="--anniv-accent:${accent.solid};--anniv-accent-bg:${accent.bg}">
       <div class="anniv-v2-head">
@@ -584,6 +599,11 @@ function renderAnniversaryCard() {
       </div>
     </div>
   `;
+
+  if (quickNode && document.body.classList.contains('home-v5-active') && quickNode.classList.contains('home-v5-assistant-row')) {
+    const annivCard = box.querySelector('.anniv-card');
+    if (annivCard) annivCard.appendChild(quickNode);
+  }
 }
 
 // 主标题里的对象名：点击弹出简洁菜单，单选切换后实时持久化
@@ -1151,7 +1171,9 @@ function homeTimelineSaleStatusHtml(item, options) {
   const state = (typeof getEventStatus === 'function')
     ? getEventStatus({ ...item, show_date: item.date || item.show_date }, now)
     : null;
-  const daysText = homeDaysToShowText(item, now);
+  const daysTextRaw = homeDaysToShowText(item, now);
+  // 今日开演只在卡片顶部状态药丸提示，底部开票栏不再重复红字
+  const daysText = daysTextRaw === '今日开演' ? '' : daysTextRaw;
 
   // ① 还有未到点的开票轮次：动态抢票倒计时（取最近一轮，与卡片明细的最新一轮优先一致）
   const nextRound = state && state.nextRound ? state.nextRound : null;
@@ -1309,11 +1331,11 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
     return `
       <div class="p-3.5 rounded-xl metal-card timeline-card home-v5-card relative flex flex-col gap-2.5 ${item === pinned ? 'timeline-card-next' : ''} ${isCanceled ? 'timeline-card--canceled' : ''} ${isPostponed ? 'timeline-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass(batchKind, item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
         ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml(batchKind, item.cloudId) : '')}
+        <div class="home-v5-title timeline-card-title show-card-title title-clickable" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${escapeContributorText(safeTitle)}" data-info-venue="${escapeContributorText(item.venue || '')}" data-info-price="${escapeContributorText(homePriceText)}" data-info-date="${escapeContributorText(item.date || '')}" data-info-slot="${escapeContributorText(item.slot || '')}" data-info-cloud-id="${escapeContributorText(item.cloudId == null ? '' : item.cloudId)}">${titleHtml}</div>
         <div class="home-v5-main">
           <div class="home-v5-poster poster-square-box tour-poster-wrap ${isCanceled ? ' is-cancelled' : ''}">
             ${posterInner}
             ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
-            <div class="home-v5-poster-actions">${planPillHtml}${footprintPillHtml}</div>
           </div>
           <div class="home-v5-info timeline-card-body">
             <div class="home-v5-eyebrow">
@@ -1321,7 +1343,6 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
               ${lifecycleChip}
               ${statusChip ? `<span class="home-v5-status">${statusChip}</span>` : ''}
             </div>
-            <div class="home-v5-title timeline-card-title show-card-title title-clickable" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${escapeContributorText(safeTitle)}" data-info-venue="${escapeContributorText(item.venue || '')}" data-info-price="${escapeContributorText(homePriceText)}" data-info-date="${escapeContributorText(item.date || '')}" data-info-slot="${escapeContributorText(item.slot || '')}" data-info-cloud-id="${escapeContributorText(item.cloudId == null ? '' : item.cloudId)}">${titleHtml}</div>
             <div class="home-v5-meta timeline-card-meta">
               ${isCanceled
                 ? `<span class="timeline-meta-line timeline-meta-date show-canceled-date">${item.date} ${weekday}</span>`
@@ -1333,6 +1354,7 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
               ${showtimeRowHtml}
               ${homePriceHtml}
             </div>
+            <div class="home-v5-poster-actions">${planPillHtml}${footprintPillHtml}</div>
           </div>
         </div>
         <div class="home-v5-sale">${homeTimelineSaleStatusHtml(item, { isCanceled, idx })}</div>

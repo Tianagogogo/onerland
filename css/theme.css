@@ -25314,3 +25314,419 @@ body.home-v5-active .home-v5-progress-fill {
   filter: drop-shadow(0 1px 1.5px rgba(15, 23, 42, 0.16)) !important;
 }
 .ptr-dust { display: none !important; }
+
+/* ===== 首页 v5 第四轮反馈修正：鸣谢两行/助手进时光卡/标题整行/限定福利左右/想在海报下 ===== */
+/* 鸣谢：v5 默认两行名单 + 展开按钮，展开后完整显示 */
+body.home-v5-active #home-contributor-credits .contributor-credits-badges {
+  display: block !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  text-align: center;
+  line-height: 1.65 !important;
+}
+body.home-v5-active #home-contributor-credits .contributor-credits-badges::before { content: none !important; }
+body.home-v5-active #home-contributor-credits .contributor-credits-list {
+  display: block;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.65;
+}
+body.home-v5-active #home-contributor-credits .contributor-credits-list.is-collapsed {
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+body.home-v5-active #home-contributor-credits .contributor-credits-label {
+  font-weight: 700;
+  color: #475569;
+}
+body.home-v5-active #home-contributor-credits .contributor-credits-badge {
+  white-space: nowrap !important;
+}
+body.home-v5-active #home-contributor-credits .contributor-credits-more {
+  display: block !important;
+  width: max-content;
+  margin: 4px auto 0 !important;
+  padding: 0 !important;
+  line-height: 1.5 !important;
+}
+
+/* 助手三入口：移到时光卡底部居中并收紧 */
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  grid-column: 1 / -1;
+  order: 99;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 10px auto 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+}
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill,
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 8px !important;
+  gap: 3px !important;
+  font-size: 11px !important;
+  border-color: #d5dce6 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill svg,
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill svg {
+  width: 13px !important;
+  height: 13px !important;
+}
+
+/* 演出卡：限定福利左/状态右整行；完整标题横跨一行；想去足迹移到海报下方靠左 */
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card {
+  gap: 0 !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card > .home-v5-eyebrow {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  width: 100%;
+  min-height: 20px !important;
+  margin: 0 0 4px !important;
+  white-space: nowrap;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card > .home-v5-title {
+  display: block !important;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 0 10px !important;
+  font-size: 18px !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  -webkit-line-clamp: unset !important;
+  -webkit-box-orient: initial !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card > .home-v5-title .show-title-city {
+  white-space: nowrap !important;
+}
+body.home-v5-active #home-upcoming-timeline .home-v5-poster-col {
+  flex: 0 0 112px !important;
+  width: 112px !important;
+  min-width: 112px !important;
+  max-width: 112px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 6px !important;
+}
+body.home-v5-active #home-upcoming-timeline .home-v5-poster-col .home-v5-poster.poster-square-box {
+  flex: 0 0 152px !important;
+  align-self: flex-start !important;
+}
+body.home-v5-active #home-upcoming-timeline .home-v5-poster-col .home-v5-poster-actions {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  z-index: auto !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+  gap: 3px !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+body.home-v5-active #home-upcoming-timeline .home-v5-poster-col .home-v5-poster-actions .plan-chip.tour-top-badge {
+  height: 23px !important;
+  min-height: 23px !important;
+  max-height: 23px !important;
+  padding: 0 5px !important;
+  gap: 2px !important;
+  border: 1px solid #dbe3ee !important;
+  background: #fff !important;
+  color: #334155 !important;
+  font-size: 10.5px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+body.home-v5-active #home-upcoming-timeline .home-v5-poster-col .home-v5-poster-actions .plan-chip.tour-top-badge.is-active {
+  background: #1e293b !important;
+  border-color: #1e293b !important;
+  color: #fff !important;
+}
+body.home-v5-active #home-upcoming-timeline .home-v5-poster-col .home-v5-pill-ico {
+  width: 11px !important;
+  height: 11px !important;
+}
+body.home-v5-active #home-upcoming-timeline .home-v5-poster-col .home-v5-pill-label {
+  font-size: 10.5px !important;
+}
+body.home-v5-active #home-upcoming-timeline .home-v5-card .home-v5-info { padding-top: 0 !important; }
+body.home-v5-active #home-upcoming-timeline .home-v5-card .home-v5-meta { margin-top: 0 !important; }
+@media (max-width: 359.98px) {
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row {
+    gap: 2px !important;
+  }
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill,
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill {
+    padding: 0 4px !important;
+    gap: 2px !important;
+    font-size: 10px !important;
+  }
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill svg,
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill svg {
+    width: 12px !important;
+    height: 12px !important;
+  }
+}
+
+/* 本轮补充：标题回到限定福利行下方；桌面鸣谢折叠态固定两行宽度并保留展开 */
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card > .home-v5-title {
+  order: 0 !important;
+}
+body.home-v5-active #home-contributor-credits .contributor-credits-list.is-collapsed {
+  max-width: 430px;
+  margin-left: auto;
+  margin-right: auto;
+}
+body.home-v5-active #home-contributor-credits .contributor-credits-badge {
+  padding: 0 4px !important;
+}
+
+/* ===== 首页 v5 第五轮反馈修正：标题置顶/右侧顺序/助手三入口去胶囊底 ===== */
+/* 助手三入口：回到时光卡下方，纯文字居中，细分隔线，无胶囊底与图标 */
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  gap: 0 !important;
+  width: auto !important;
+  max-width: 100% !important;
+  margin: 16px auto 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill,
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  color: #64748b !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+}
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill:first-child {
+  padding-left: 0 !important;
+}
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill:last-child {
+  padding-right: 0 !important;
+}
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill + .home-v5-assistant-pill {
+  border-left: 1px solid #cbd5e1 !important;
+}
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill svg {
+  display: none !important;
+}
+
+/* 演出卡：完整标题最上横跨一行；海报左，右侧依次 限定福利/状态、日期天气场馆、想去足迹 */
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card > .home-v5-title {
+  order: 0 !important;
+  margin: 0 0 10px !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info > .home-v5-eyebrow {
+  width: 100% !important;
+  margin: 0 0 6px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  min-height: 20px !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info > .home-v5-meta {
+  width: 100% !important;
+  margin: 0 !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info > .home-v5-poster-actions {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  z-index: auto !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  width: auto !important;
+  margin: 8px 0 0 !important;
+  padding: 0 !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info > .home-v5-poster-actions .plan-chip.tour-top-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  max-height: 26px !important;
+  padding: 0 8px !important;
+  border: 1px solid #dbe3ee !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: #334155 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info > .home-v5-poster-actions .plan-chip.tour-top-badge.is-active {
+  background: #1e293b !important;
+  border-color: #1e293b !important;
+  color: #fff !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info > .home-v5-poster-actions .home-v5-pill-ico {
+  width: 12px !important;
+  height: 12px !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info > .home-v5-poster-actions .home-v5-pill-label {
+  font-size: 11px !important;
+}
+@media (max-width: 639.98px) {
+  body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill,
+  body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill {
+    padding: 0 12px !important;
+    font-size: 12px !important;
+  }
+}
+
+/* 本轮顺序修正：助手行回到时光卡与近期演出之间；右栏按状态/日期/药丸排序 */
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row {
+  order: 0 !important;
+  flex: 0 0 auto !important;
+  align-self: center !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info > .home-v5-meta {
+  order: 0 !important;
+}
+body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card .home-v5-info > .home-v5-poster-actions {
+  order: 0 !important;
+}
+
+/* ===== 第六轮：助手三入口照桌面/手机参考图落地（桌面粉布三列、手机三等分短文案） ===== */
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, auto) !important;
+  align-items: center !important;
+  justify-content: center !important;
+  justify-items: center !important;
+  column-gap: 44px !important;
+  row-gap: 0 !important;
+  grid-column: 1 / -1;
+  order: 99 !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: 100% !important;
+  margin: 12px auto 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill,
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  color: #64748b !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+}
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill + .home-v5-assistant-pill {
+  border-left: 0 !important;
+}
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill svg,
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill svg {
+  display: block !important;
+  width: 16px !important;
+  height: 16px !important;
+  flex: 0 0 auto !important;
+  color: #64748b !important;
+}
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .assistant-label-short {
+  display: none !important;
+}
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .assistant-label-full {
+  display: inline !important;
+}
+@media (max-width: 639.98px) {
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row {
+    grid-template-columns: repeat(3, 1fr) !important;
+    justify-content: center !important;
+    column-gap: 0 !important;
+    width: 100% !important;
+    padding: 0 2px !important;
+    margin-top: 14px !important;
+  }
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill,
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill {
+    gap: 4px !important;
+    font-size: 13px !important;
+  }
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill svg,
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .assistant-label-full {
+    display: inline !important;
+  }
+  body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .assistant-label-short {
+    display: none !important;
+  }
+}
