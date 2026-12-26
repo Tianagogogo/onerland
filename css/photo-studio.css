@@ -30,7 +30,7 @@ body.ps-open{overflow:hidden!important;height:100dvh}
 .ps-status{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 24px);padding:7px 12px;border-radius:999px;background:rgba(32,36,42,.82);color:#fff;font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;transition:opacity .18s}
 .ps-status.is-on{opacity:1}
 .ps-bottom{flex:0 0 auto;background:#faf9f9;border-top:1px solid #e3e1e1;padding-bottom:env(safe-area-inset-bottom,0px)}
-.ps-panel{max-height:30dvh;overflow-y:auto;padding:10px 12px 4px;display:grid;gap:10px}
+.ps-panel{max-height:30dvh;overflow-y:auto;padding:10px 12px 4px;display:grid;align-content:start;gap:10px}
 .ps-panel-title{font-size:12px;font-weight:700;color:#4b5058;letter-spacing:.02em}
 .ps-hint{font-size:12px;line-height:1.55;color:#6b7078}
 .ps-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -64,12 +64,12 @@ body.ps-open{overflow:hidden!important;height:100dvh}
 .ps-slider-row input[type=range]{width:100%;accent-color:#20242a;min-height:24px}
 .ps-slider-val{text-align:right;font-variant-numeric:tabular-nums;color:#20242a}
 .ps-select{min-height:32px;border:1px solid #d8d6d6;border-radius:10px;background:#fff;color:#20242a;font-size:12px;padding:0 8px}
-.ps-layer{border:1px solid #e3e1e1;border-radius:12px;background:#fff;padding:8px 10px;display:grid;gap:8px}
-.ps-layer-head{display:flex;align-items:flex-start;gap:6px;justify-content:space-between;font-size:12px;font-weight:700}
-.ps-layer-head>span:first-child{flex:1 1 auto;min-width:0;line-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ps-layer{border:1px solid #e3e1e1;border-radius:12px;background:#fff;padding:8px 10px;display:grid;gap:8px;min-width:0}
+.ps-layer-head{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;justify-content:space-between;font-size:12px;font-weight:700;min-width:0;width:100%;box-sizing:border-box}
+.ps-layer-title,.ps-layer-head>span:first-child{flex:1 1 0%;min-width:0;max-width:100%;line-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .ps-layer-head .ps-row{gap:4px}
-.ps-layer-actions{display:grid;grid-template-columns:repeat(4,36px);gap:4px;flex:0 0 auto}
-.ps-mini-btn{width:36px;height:28px;padding:0;border:1px solid #d8d6d6;border-radius:8px;background:#fff;font-size:11px;color:#20242a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1}
+.ps-layer-actions{display:grid;grid-template-columns:repeat(4,36px);grid-auto-flow:column;gap:4px;flex:0 0 156px;width:156px;min-width:156px;max-width:156px;white-space:nowrap}
+.ps-mini-btn{width:36px;min-width:36px;max-width:36px;height:28px;padding:0;border:1px solid #d8d6d6;border-radius:8px;background:#fff;font-size:11px;color:#20242a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1;flex:0 0 36px}
 .ps-mini-btn.is-off{opacity:.45}
 .ps-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#20242a}
 .ps-check input{width:18px;height:18px;accent-color:#20242a}
@@ -79,7 +79,7 @@ body.ps-open{overflow:hidden!important;height:100dvh}
 .ps-text-input{width:100%;min-height:34px;border:1px solid #d8d6d6;border-radius:10px;padding:0 10px;font-size:12px;color:#20242a;background:#fff;box-sizing:border-box}
 .ps-tab:disabled{opacity:.55;cursor:default}
 /* T7 调色面板分区 / 曲线 / 水印文字参数 */
-.ps-panel{max-height:38dvh}
+@media (max-width:899.98px){.ps-panel{max-height:38dvh}}
 .ps-sect{display:grid;gap:8px;padding:9px 10px;border:1px solid #e3e1e1;border-radius:12px;background:#fff}
 .ps-sect-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:#20242a}
 .ps-sect-head.is-toggle{cursor:pointer;min-height:30px;user-select:none;-webkit-user-select:none}
@@ -89,12 +89,13 @@ body.ps-open{overflow:hidden!important;height:100dvh}
 .ps-sect-arrow{font-size:11px;font-weight:600;color:#6b7078;white-space:nowrap}
 .ps-sect-body{display:grid;gap:8px}
 .ps-subhead{font-size:11px;font-weight:700;color:#6b7078;margin-top:2px}
-.ps-curve-ch-row .ps-chip-sm{flex:1 1 0;justify-content:center}
 .ps-sect-tag{padding:2px 7px;border-radius:999px;background:#20242a;color:#fff;font-size:10px;line-height:1.5}
-.ps-sect-sharpen{border-color:#20242a;box-shadow:0 2px 10px rgba(20,24,30,.08)}
+.ps-sect-denoise{border-color:#20242a;box-shadow:0 2px 10px rgba(20,24,30,.08)}
 .ps-chip-sm{min-height:30px;padding:0 8px;font-size:11px}
 .ps-hsl-row{gap:4px}
 .ps-hsl-row .ps-chip-sm{flex:1 1 28%;justify-content:center}
+.ps-row.ps-curve-ch-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex-wrap:nowrap}
+.ps-row.ps-curve-ch-row .ps-chip-sm{flex:1 1 auto;width:auto;min-width:0;padding:0 4px;justify-content:center;white-space:nowrap}
 .ps-curve-wrap{border:1px solid #e3e1e1;border-radius:10px;overflow:hidden;background:#f6f4f4}
 .ps-curve{display:block;width:100%;height:140px;touch-action:none;cursor:crosshair}
 .ps-curve circle{cursor:grab}

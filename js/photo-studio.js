@@ -35,7 +35,7 @@
     return c.curves;
   }
   const PREVIEW_MAX = 1200;
-  const state = { open: false, activeTab: 'crop', items: [], activeIndex: 0, exporting: false, failed: [], usedNames: {}, previewTimer: 0, logo: null, lastProgress: '', colorOpen: { light: false, hsl: false, curve: false, tint: false } };
+  const state = { open: false, activeTab: 'crop', items: [], activeIndex: 0, exporting: false, failed: [], usedNames: {}, previewTimer: 0, logo: null, lastProgress: '', colorOpen: { light: false, hsl: false, curve: false, tint: false, sharpen: false } };
 
   function studioAdminAllowed() { return Boolean(window.AppState && (AppState.isAdmin || AppState.isAdminPasswordVerified)); }
   function toast(msg) {
@@ -983,14 +983,14 @@
       const curves = ensureColorCurves(s.color);
       const curveCh = s.color.curveChannel || 'rgb';
       const curvePts = curves[curveCh] || defaultCurvePoints();
-      const colorOpen = state.colorOpen || (state.colorOpen = { light: false, hsl: false, curve: false, tint: false });
+      const colorOpen = state.colorOpen || (state.colorOpen = { light: false, hsl: false, curve: false, tint: false, sharpen: false });
+      if (colorOpen.sharpen == null) colorOpen.sharpen = false;
       const dots = curvePts.map((p, i) => `<circle data-curve-idx="${i}" cx="${(clamp(+p[0] || 0, 0, 1) * 240).toFixed(1)}" cy="${((1 - clamp(+p[1] || 0, 0, 1)) * 140).toFixed(1)}" r="${i === 0 || i === curvePts.length - 1 ? '6' : '7'}" fill="${i === 0 || i === curvePts.length - 1 ? '#6b7078' : '#20242a'}" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('');
-      body = `<div class="ps-sect ps-sect-sharpen">
-          <div class="ps-sect-head"><span>✨ 锐化 · USM 实时</span><span class="ps-sect-head-right"><span class="ps-sect-tag">置顶常开</span></span></div>
+      body = `<div class="ps-sect ps-sect-denoise">
+          <div class="ps-sect-head"><span>去杂色</span><span class="ps-sect-head-right"><span class="ps-sect-tag">置顶常开</span></span></div>
           <div class="ps-sect-body">
-            ${slider('锐化强度', 'usmAmount', 0, 1.5, 0.05, s.sharpen.amount, '')}
-            ${slider('半径', 'usmRadius', 0.5, 2.5, 0.1, s.sharpen.radius, '')}
-            ${slider('阈值', 'usmThreshold', 0, 30, 1, s.sharpen.threshold, '')}
+            <div class="ps-row">${tints.map(t => `<button type="button" class="ps-chip${s.color.tint === t[0] ? ' is-on' : ''}" data-ps-tint="${t[0]}">${t[1]}</button>`).join('')}</div>
+            ${slider('强度', 'tintStrength', 0, 100, 1, s.color.tintStrength, '')}
           </div>
         </div>
         <div class="ps-sect${colorOpen.light ? ' is-open' : ''}">
@@ -1030,11 +1030,12 @@
             <div class="ps-row"><span class="ps-hint">双击中间圆点可删除</span><button type="button" class="ps-chip ps-chip-sm" data-ps-curve-reset="1">重置当前通道</button></div>
           </div>` : ''}
         </div>
-        <div class="ps-sect${colorOpen.tint ? ' is-open' : ''}">
-          <div class="ps-sect-head is-toggle" data-ps-sect-toggle="tint" role="button" tabindex="0" aria-expanded="${colorOpen.tint ? 'true' : 'false'}"><span>去偏色</span><span class="ps-sect-head-right"><span class="ps-sect-arrow">${colorOpen.tint ? '收起 ▾' : '展开 ▸'}</span></span></div>
-          ${colorOpen.tint ? `<div class="ps-sect-body">
-            <div class="ps-row">${tints.map(t => `<button type="button" class="ps-chip${s.color.tint === t[0] ? ' is-on' : ''}" data-ps-tint="${t[0]}">${t[1]}</button>`).join('')}</div>
-            ${slider('强度', 'tintStrength', 0, 100, 1, s.color.tintStrength, '')}
+        <div class="ps-sect ps-sect-sharpen${colorOpen.sharpen ? ' is-open' : ''}">
+          <div class="ps-sect-head is-toggle" data-ps-sect-toggle="sharpen" role="button" tabindex="0" aria-expanded="${colorOpen.sharpen ? 'true' : 'false'}"><span>✨ 锐化 · USM 实时</span><span class="ps-sect-head-right"><span class="ps-sect-arrow">${colorOpen.sharpen ? '收起 ▾' : '展开 ▸'}</span></span></div>
+          ${colorOpen.sharpen ? `<div class="ps-sect-body">
+            ${slider('锐化强度', 'usmAmount', 0, 1.5, 0.05, s.sharpen.amount, '')}
+            ${slider('半径', 'usmRadius', 0.5, 2.5, 0.1, s.sharpen.radius, '')}
+            ${slider('阈值', 'usmThreshold', 0, 30, 1, s.sharpen.threshold, '')}
           </div>` : ''}
         </div>
         <div class="ps-row"><button type="button" class="ps-chip" data-ps-apply-all="color">应用到全部</button></div>`;
@@ -1056,8 +1057,10 @@
         <div class="ps-hint">${toolHints[tool] || toolHints.rect}</div>`;
     } else if (state.activeTab === 'watermark') {
       const layers = s.wm.layers || [];
-      const cards = layers.map((ly, i) => `<div class="ps-layer" data-ps-layer="${i}">
-        <div class="ps-layer-head"><span>${ly.type === 'logo' ? `Logo · ${esc(state.logo ? state.logo.name : '未上传')}` : `文字 · ${esc(ly.text || '')}`}</span><span class="ps-layer-actions"><button type="button" class="ps-mini-btn${ly.visible ? '' : ' is-off'}" data-wm-act="visible" data-wm-idx="${i}">${ly.visible ? '显示' : '隐藏'}</button><button type="button" class="ps-mini-btn" data-wm-act="up" data-wm-idx="${i}" ${i === 0 ? 'disabled' : ''}>上移</button><button type="button" class="ps-mini-btn" data-wm-act="down" data-wm-idx="${i}" ${i === layers.length - 1 ? 'disabled' : ''}>下移</button><button type="button" class="ps-mini-btn" data-wm-act="del" data-wm-idx="${i}">删除</button></span></div>
+      const cards = layers.map((ly, i) => {
+        const layerTitle = ly.type === 'logo' ? `Logo · ${state.logo ? state.logo.name : '未上传'}` : `文字 · ${ly.text || ''}`;
+        return `<div class="ps-layer" data-ps-layer="${i}">
+        <div class="ps-layer-head"><span class="ps-layer-title" title="${esc(layerTitle)}">${esc(layerTitle)}</span><span class="ps-layer-actions"><button type="button" class="ps-mini-btn${ly.visible ? '' : ' is-off'}" data-wm-act="visible" data-wm-idx="${i}">${ly.visible ? '显示' : '隐藏'}</button><button type="button" class="ps-mini-btn" data-wm-act="up" data-wm-idx="${i}" ${i === 0 ? 'disabled' : ''}>上移</button><button type="button" class="ps-mini-btn" data-wm-act="down" data-wm-idx="${i}" ${i === layers.length - 1 ? 'disabled' : ''}>下移</button><button type="button" class="ps-mini-btn" data-wm-act="del" data-wm-idx="${i}">删除</button></span></div>
         ${ly.type === 'text' ? `<input type="text" class="ps-text-input" maxlength="40" value="${esc(ly.text || '')}" data-wm-field="text" data-wm-idx="${i}" placeholder="水印文字" />
         <div class="ps-row">
           <label class="ps-color-wrap">颜色 <input type="color" value="${esc(ly.color || '#ffffff')}" data-wm-field="color" data-wm-idx="${i}" /></label>
@@ -1074,7 +1077,7 @@
         <label class="ps-slider-row"><span>透明</span><input type="range" min="0" max="1" step="0.05" value="${ly.opacity}" data-wm-field="opacity" data-wm-idx="${i}" /><span class="ps-slider-val">${Math.round(Number(ly.opacity) * 100)}%</span></label>
         <label class="ps-slider-row"><span>缩放</span><input type="range" min="0.2" max="5" step="0.05" value="${ly.scale}" data-wm-field="scale" data-wm-idx="${i}" /><span class="ps-slider-val">${Number(ly.scale).toFixed(2)}×</span></label>
         <label class="ps-slider-row"><span>旋转</span><input type="range" min="-180" max="180" step="1" value="${ly.rotation || 0}" data-wm-field="rotation" data-wm-idx="${i}" /><span class="ps-slider-val">${Math.round(ly.rotation || 0)}°</span></label>
-      </div>`).join('');
+      </div>`; }).join('');
       body = `<div class="ps-row"><button type="button" class="ps-chip" data-ps-wm-add="text">＋ 文字水印</button><button type="button" class="ps-chip" data-ps-wm-add="logo">＋ Logo 水印</button><span class="ps-hint">${layers.length} / 2 层</span><button type="button" class="ps-chip" data-ps-apply-all="wm" ${layers.length ? '' : 'disabled'}>应用到全部</button></div>
         ${layers.length ? cards : '<div class="ps-placeholder">最多 2 层水印。图片/文字水印都可直接在画布上拖动位置、拖右下角圆点缩放；文字水印支持颜色、字体、字重、斜体、描边、阴影、字间距。</div>'}`;
     } else {
@@ -1104,7 +1107,7 @@
     panel.querySelectorAll('[data-ps-rotate]').forEach(b => b.addEventListener('click', () => { item.state.geo.rotate = ((item.state.geo.rotate + Number(b.dataset.psRotate)) % 360 + 360) % 360; item.state.geo.crop = { x: 0, y: 0, w: 1, h: 1 }; item.state.geo.aspect = 'orig'; commit(item, '旋转'); renderPanel(); renderPreview(); }));
     panel.querySelectorAll('[data-ps-flip]').forEach(b => b.addEventListener('click', () => { if (b.dataset.psFlip === 'x') item.state.geo.flipX = !item.state.geo.flipX; else item.state.geo.flipY = !item.state.geo.flipY; commit(item, '翻转'); renderPanel(); renderPreview(); }));
     const resetGeo = panel.querySelector('[data-ps-reset-geo]'); if (resetGeo) resetGeo.addEventListener('click', () => resetGeoFn(item));
-    panel.querySelectorAll('[data-ps-tint]').forEach(b => b.addEventListener('click', () => { item.state.color.tint = b.dataset.psTint; commit(item, '去偏色'); renderPanel(); renderPreview(); }));
+    panel.querySelectorAll('[data-ps-tint]').forEach(b => b.addEventListener('click', () => { item.state.color.tint = b.dataset.psTint; commit(item, '去杂色'); renderPanel(); renderPreview(); }));
     panel.querySelectorAll('[data-ps-ctool]').forEach(b => b.addEventListener('click', () => { item.state.censor.tool = b.dataset.psCtool; renderPanel(); if (b.dataset.psCtool === 'face') runFaceDetect(); }));
     panel.querySelectorAll('[data-ps-cstyle]').forEach(b => b.addEventListener('click', () => { item.state.censor.style = b.dataset.psCstyle; renderPanel(); }));
     const censorColor = panel.querySelector('[data-ps-censor-color]'); if (censorColor) censorColor.addEventListener('input', () => { item.state.censor.solidColor = censorColor.value; commit(item, '纯色颜色', 'field-censor-color'); });
@@ -1183,7 +1186,7 @@
           const val = inp.parentElement.querySelector('.ps-slider-val'); if (val) val.textContent = field === 'opacity' ? Math.round(Number(ly.opacity) * 100) + '%' : field === 'scale' ? Number(ly.scale).toFixed(2) + '×' : field === 'letterSpacing' ? Number(ly.letterSpacing).toFixed(2) + 'em' : Math.round(ly.rotation || 0) + '°';
         }
         if (field === 'text') {
-          const head = inp.closest('.ps-layer') && inp.closest('.ps-layer').querySelector('.ps-layer-head span'); if (head) head.textContent = '文字 · ' + (ly.text || '');
+          const head = inp.closest('.ps-layer') && inp.closest('.ps-layer').querySelector('.ps-layer-title'); if (head) { head.textContent = '文字 · ' + (ly.text || ''); head.title = head.textContent; }
         }
         commit(item, '调整水印', 'wm-' + field + '-' + i);
         schedulePreview();
