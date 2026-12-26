@@ -2517,7 +2517,238 @@
       try { v.load(); } catch (e) {}
     });
   }
-  function openLive(body) {
+// ===== iPhone 实况照片配对元数据（JPG MakerNote + MOV content.identifier + still-image-time 轨）=====
+  const LP_STILL_KEY = 'com.apple.quicktime.still-image-time';
+  const LP_STILL_TYPE = 'com.apple.metadata.datatype.int8';
+  const lpEnc = new TextEncoder();
+  const lpDec = new TextDecoder();
+  function lpCat() {
+    let total = 0; for (let i = 0; i < arguments.length; i++) total += arguments[i].length;
+    const out = new Uint8Array(total); let off = 0;
+    for (let i = 0; i < arguments.length; i++) { out.set(arguments[i], off); off += arguments[i].length; }
+    return out;
+  }
+  function lpU8() { return Uint8Array.from(arguments); }
+  function lpU16(n) { return new Uint8Array([(n >>> 8) & 255, n & 255]); }
+  function lpU32(n) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n >>> 0); return b; }
+  function lpI32(n) { const b = new Uint8Array(4); new DataView(b.buffer).setInt32(0, n | 0); return b; }
+  function lpAscii(s) { return lpEnc.encode(String(s)); }
+  function lpBox(type, ...parts) { const body = lpCat(...parts); return lpCat(lpU32(body.length + 8), lpAscii(type), body); }
+  function lpFullBox(type, version, flags, ...parts) { return lpBox(type, lpU32((((version & 255) << 24) | (flags & 0xffffff)) >>> 0), ...parts); }
+  function lpView(bytes) { return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); }
+  function lpReadBoxes(bytes, start, end) {
+    start = start == null ? 0 : start; end = end == null ? bytes.length : end;
+    const view = lpView(bytes); const out = []; let off = start;
+    while (off + 8 <= end) {
+      let size = view.getUint32(off);
+      const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
+      let header = 8;
+      if (size === 1) { size = Number(view.getBigUint64(off + 8)); header = 16; }
+      else if (size === 0) size = end - off;
+      if (size < 8 || off + size > end) break;
+      out.push({ type, start: off, end: off + size, payloadStart: off + header });
+      off += size;
+    }
+    return out;
+  }
+  function lpChildren(bytes, b) { return lpReadBoxes(bytes, b.payloadStart, b.end); }
+  function lpChildOf(bytes, b, type) { return lpChildren(bytes, b).find(x => x.type === type) || null; }
+  function lpReadMvhd(bytes, moov) {
+    const b = lpChildOf(bytes, moov, 'mvhd'); if (!b) return null;
+    const view = lpView(bytes); const p = b.payloadStart; const v = bytes[p]; let creation, timescale, duration;
+    if (v === 1) { creation = Number(view.getBigUint64(p + 4)); timescale = view.getUint32(p + 20); duration = Number(view.getBigUint64(p + 24)); }
+    else { creation = view.getUint32(p + 4); timescale = view.getUint32(p + 12); duration = view.getUint32(p + 16); }
+    return { version: v, creation, timescale, duration, nextTrackId: view.getUint32(b.end - 4) };
+  }
+  function lpReadTrak(bytes, trak) {
+    const view = lpView(bytes); const kids = lpChildren(bytes, trak);
+    const tkhd = kids.find(b => b.type === 'tkhd'); const mdia = kids.find(b => b.type === 'mdia');
+    if (!tkhd || !mdia) return null;
+    const hdlr = lpChildOf(bytes, mdia, 'hdlr'); if (!hdlr) return null;
+    const p = tkhd.payloadStart; const v = bytes[p];
+    return {
+      trackId: view.getUint32(p + (v === 1 ? 20 : 12)),
+      handler: String.fromCharCode(bytes[hdlr.payloadStart + 8], bytes[hdlr.payloadStart + 9], bytes[hdlr.payloadStart + 10], bytes[hdlr.payloadStart + 11])
+    };
+  }
+  function lpBuildMetaBox(key, value) {
+    const kb = lpAscii(key); const kEntry = lpCat(lpU32(8 + 4 + kb.length), lpAscii('mdta'), kb);
+    const dataBox = lpBox('data', lpU32(1), lpU32(0), lpAscii(value));
+    const ilst = lpBox('ilst', lpCat(lpU32(dataBox.length + 8), lpU32(1), dataBox));
+    const keys = lpFullBox('keys', 0, 0, lpU32(1), kEntry);
+    const hdlr = lpFullBox('hdlr', 0, 0, lpU32(0), lpAscii('mdta'), lpU32(0), lpU32(0), lpU32(0), lpU8(0));
+    return lpFullBox('meta', 0, 0, hdlr, keys, ilst);
+  }
+  function lpRebuildMeta(bytes, meta, dropKeys) {
+    const looksBox = off => {
+      if (off + 8 > meta.end) return false;
+      const view = lpView(bytes); const size = view.getUint32(off);
+      if (size < 8 || off + size > meta.end) return false;
+      for (let i = 4; i < 8; i++) { const c = bytes[off + i]; if (c < 0x20 || c > 0x7e) return false; }
+      return true;
+    };
+    let ps = meta.payloadStart; if (!looksBox(ps) && looksBox(ps + 4)) ps += 4;
+    const kids = lpReadBoxes(bytes, ps, meta.end);
+    const hdlr = kids.find(k => k.type === 'hdlr'); const keysBox = kids.find(k => k.type === 'keys'); const ilstBox = kids.find(k => k.type === 'ilst');
+    if (!keysBox || !ilstBox) return null;
+    const view = lpView(bytes); const names = []; const rawKeys = [];
+    let off = keysBox.payloadStart + 8;
+    while (off + 8 <= keysBox.end) {
+      const size = view.getUint32(off); if (size < 8 || off + size > keysBox.end) break;
+      rawKeys.push(bytes.subarray(off, off + size)); names.push(lpDec.decode(bytes.subarray(off + 8, off + size))); off += size;
+    }
+    const remap = new Map(); const keptKeys = [];
+    names.forEach((name, i) => { if (!dropKeys.has(name)) { remap.set(i + 1, keptKeys.length + 1); keptKeys.push(rawKeys[i]); } });
+    const keptItems = [];
+    lpReadBoxes(bytes, ilstBox.payloadStart, ilstBox.end).forEach(item => {
+      const nIdx = remap.get(view.getUint32(item.start + 4)); if (!nIdx) return;
+      const raw = bytes.slice(item.start, item.end); new DataView(raw.buffer).setUint32(4, nIdx); keptItems.push(raw);
+    });
+    const keysNew = lpFullBox('keys', 0, 0, lpU32(keptKeys.length), ...keptKeys);
+    const ilstNew = lpBox('ilst', ...keptItems);
+    const hdlrBox = hdlr ? bytes.slice(hdlr.start, hdlr.end) : lpBox('hdlr', lpU32(0), lpAscii('mdta'), lpU32(0), lpU32(0), lpU32(0), lpU8(0));
+    return lpFullBox('meta', 0, 0, hdlrBox, keysNew, ilstNew);
+  }
+  function lpBuildStillTrack(o) {
+    const matrix = lpCat(lpU32(0x00010000), lpU32(0), lpU32(0), lpU32(0), lpU32(0x00010000), lpU32(0), lpU32(0), lpU32(0), lpU32(0x40000000));
+    const tkhd = lpFullBox('tkhd', 0, 0x000007, lpU32(o.creationTime), lpU32(o.creationTime), lpU32(o.trackId), lpU32(0), lpU32(o.duration), lpU32(0), lpU32(0), lpU16(0), lpU16(0), lpU16(0x0100), lpU16(0), matrix, lpU32(0), lpU32(0));
+    const t = Math.max(0, Math.min(o.stillTicks, o.duration - 1));
+    const edits = (o.stillTicks > 0 && o.duration > 0)
+      ? [lpU32(t), lpI32(-1), lpU32(0x00010000), lpU32(Math.max(0, o.duration - t)), lpU32(0), lpU32(0x00010000)]
+      : [lpU32(o.duration), lpU32(0), lpU32(0x00010000)];
+    const edts = lpBox('edts', lpFullBox('elst', 0, 0, lpU32(edits.length / 3), ...edits));
+    const tref = lpBox('tref', lpBox('cdsc', lpU32(o.videoTrackId)), lpBox('cdep', lpU32(o.videoTrackId)));
+    const mdhd = lpFullBox('mdhd', 0, 0, lpU32(o.creationTime), lpU32(o.creationTime), lpU32(o.timescale), lpU32(o.duration), lpU16(0x55c4), lpU16(0));
+    const handlerName = 'Core Media Metadata';
+    const hdlr = lpFullBox('hdlr', 0, 0, lpAscii('mhlr'), lpAscii('meta'), lpAscii('appl'), lpU32(0), lpU32(0), lpU8(handlerName.length), lpAscii(handlerName));
+    const gmin = lpBox('gmin', lpU8(0), lpU8(0, 0, 0), lpU16(64), lpU16(0x8000), lpU16(0x8000), lpU16(0x8000), lpU16(0), lpU16(0));
+    const dinf = lpBox('dinf', lpFullBox('dref', 0, 0, lpU32(1), lpFullBox('url ', 0, 1)));
+    const keyd = lpBox('keyd', lpAscii('mdta'), lpAscii(LP_STILL_KEY));
+    const dtyp = lpBox('dtyp', lpU32(1), lpAscii(LP_STILL_TYPE));
+    const keyAtom = lpCat(lpU32(8 + keyd.length + dtyp.length), lpU32(1), keyd, dtyp);
+    const mebx = lpBox('mebx', new Uint8Array(6), lpU16(1), lpBox('keys', keyAtom));
+    const stsd = lpFullBox('stsd', 0, 0, lpU32(1), mebx);
+    const stts = lpFullBox('stts', 0, 0, lpU32(1), lpU32(1), lpU32(o.duration));
+    const stsc = lpFullBox('stsc', 0, 0, lpU32(1), lpU32(1), lpU32(1), lpU32(1));
+    const sample = lpCat(lpU32(9), lpU32(1), lpU8(0xff));
+    const stsz = lpFullBox('stsz', 0, 0, lpU32(sample.length), lpU32(1));
+    const stco = lpFullBox('stco', 0, 0, lpU32(1), lpU32(o.chunkOffset));
+    const stbl = lpBox('stbl', stsd, stts, stsc, stsz, stco);
+    const minf = lpBox('minf', lpBox('gmhd', gmin), dinf, stbl);
+    const mdia = lpBox('mdia', mdhd, hdlr, minf);
+    return lpBox('trak', tkhd, edts, tref, mdia);
+  }
+  function lpInjectLivePhoto(movBytes, opts) {
+    opts = opts || {};
+    const uuid = opts.uuid || '';
+    const top = lpReadBoxes(movBytes);
+    const moov = top.find(b => b.type === 'moov');
+    if (!moov) throw new Error('MOV 里没有 moov');
+    if (moov.end !== movBytes.length) throw new Error('MOV 结构不符合预期，无法写入配对信息');
+    const mvhd = lpReadMvhd(movBytes, moov);
+    if (!mvhd || !mvhd.timescale) throw new Error('无法读取 MOV 时间基');
+    const kids = lpChildren(movBytes, moov);
+    const infos = kids.filter(b => b.type === 'trak').map(t => lpReadTrak(movBytes, t)).filter(Boolean);
+    const videoTrak = infos.find(t => t.handler === 'vide');
+    if (!videoTrak) throw new Error('MOV 里没有视频轨');
+    let maxTrackId = 0; infos.forEach(t => { if (t.trackId > maxTrackId) maxTrackId = t.trackId; });
+    const newTrackId = Math.max(maxTrackId + 1, mvhd.nextTrackId || 0);
+    let metaBoxBytes = null;
+    const udta = kids.find(b => b.type === 'udta');
+    if (udta) { const m = lpChildren(movBytes, udta).find(x => x.type === 'meta'); if (m) metaBoxBytes = movBytes.slice(m.start, m.end); }
+    if (!metaBoxBytes) { const m = kids.find(b => b.type === 'meta'); if (m) metaBoxBytes = movBytes.slice(m.start, m.end); }
+    if (metaBoxBytes) {
+      try {
+        const mb = lpReadBoxes(metaBoxBytes)[0];
+        if (mb && lpDec.decode(metaBoxBytes).includes('com.apple.quicktime.content.identifier')) {
+          const rebuilt = lpRebuildMeta(metaBoxBytes, mb, new Set(['major_brand', 'minor_version', 'compatible_brands']));
+          if (rebuilt) metaBoxBytes = rebuilt;
+        } else if (uuid) metaBoxBytes = lpBuildMetaBox('com.apple.quicktime.content.identifier', uuid);
+      } catch (e) { if (uuid) metaBoxBytes = lpBuildMetaBox('com.apple.quicktime.content.identifier', uuid); }
+    } else if (uuid) metaBoxBytes = lpBuildMetaBox('com.apple.quicktime.content.identifier', uuid);
+    const stillTicks = Math.round(Math.max(0, Number(opts.stillTimeSec) || 0) * mvhd.timescale);
+    const prefix = movBytes.subarray(0, moov.start);
+    const sampleMdat = lpBox('mdat', lpCat(lpU32(9), lpU32(1), lpU8(0xff)));
+    const assemble = chunkOffset => {
+      const newTrak = lpBuildStillTrack({ trackId: newTrackId, videoTrackId: videoTrak.trackId, timescale: mvhd.timescale, duration: mvhd.duration, stillTicks, creationTime: mvhd.creation || 0, chunkOffset });
+      const outKids = []; let trakInserted = false;
+      kids.forEach(k => {
+        if (k.type === 'meta') return;
+        if (k.type === 'udta') {
+          const rest = lpChildren(movBytes, k).filter(c => c.type !== 'meta');
+          if (!trakInserted) { outKids.push(newTrak); trakInserted = true; }
+          if (rest.length) outKids.push(lpBox('udta', ...rest.map(c => movBytes.subarray(c.start, c.end))));
+          return;
+        }
+        if (k.type === 'trak') { outKids.push(movBytes.subarray(k.start, k.end)); return; }
+        if (k.type === 'mvhd') {
+          const mv = movBytes.slice(k.start, k.end); lpView(mv).setUint32(mv.length - 4, newTrackId + 1); outKids.push(mv); return;
+        }
+        outKids.push(movBytes.subarray(k.start, k.end));
+      });
+      if (!trakInserted) outKids.push(newTrak);
+      if (metaBoxBytes) outKids.push(metaBoxBytes);
+      return lpBox('moov', ...outKids);
+    };
+    const draft = assemble(0);
+    const moovBytes = assemble(prefix.length + draft.length + 8);
+    if (moovBytes.length !== draft.length) throw new Error('MOV 配对轨道写入失败');
+    return lpCat(prefix, moovBytes, sampleMdat);
+  }
+  function lpSerializeIfd(entries, ifdStart) {
+    const list = entries.slice().sort((a, b) => a.tag - b.tag); const n = list.length;
+    const headerLen = 2 + n * 12 + 4; const table = []; const extra = []; let cursor = ifdStart + headerLen;
+    const sizes = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1 };
+    list.forEach(e => {
+      const count = e.data.length / sizes[e.type]; let vf;
+      if (e.data.length <= 4) { const pad = new Uint8Array(4); pad.set(e.data); vf = pad; }
+      else { vf = lpU32(cursor); const padded = e.data.length % 2 ? lpCat(e.data, new Uint8Array(1)) : e.data; extra.push(padded); cursor += padded.length; }
+      table.push(lpCat(lpU16(e.tag), lpU16(e.type), lpU32(count), vf));
+    });
+    return lpCat(lpU16(n), ...table, lpU32(0), ...extra);
+  }
+  function lpBuildExifApp1(uuid) {
+    const idBytes = lpAscii(uuid + '\0');
+    const header = lpCat(lpAscii('Apple iOS'), new Uint8Array([0x00, 0x00, 0x01]), lpAscii('MM'));
+    const makerNote = lpCat(header, lpU16(1), lpCat(lpU16(0x0011), lpU16(2), lpU32(idBytes.length), lpU32(header.length + 2 + 12 + 4)), lpU32(0), idBytes);
+    const makeIfd0 = exifStart => [
+      { tag: 0x0112, type: 3, data: lpU16(1) },
+      { tag: 0x0131, type: 2, data: lpAscii('ONERLAND\0') },
+      { tag: 0x8769, type: 4, data: lpU32(exifStart) }
+    ];
+    const exifEntries = () => [
+      { tag: 0x9000, type: 7, data: lpAscii('0232') },
+      { tag: 0xa001, type: 3, data: lpU16(1) },
+      { tag: 0x927c, type: 7, data: makerNote }
+    ];
+    const ifd0Start = 8;
+    const size0 = lpSerializeIfd(makeIfd0(0), ifd0Start).length;
+    const exifStart = ifd0Start + size0;
+    const ifd0 = lpSerializeIfd(makeIfd0(exifStart), ifd0Start);
+    const exifIfd = lpSerializeIfd(exifEntries(), exifStart);
+    const tiff = lpCat(lpAscii('MM'), lpU16(0x002a), lpU32(8), ifd0, exifIfd);
+    const payload = lpCat(lpAscii('Exif\0\0'), tiff);
+    return lpCat(lpU8(0xff, 0xe1), lpU16(payload.length + 2), payload);
+  }
+  function lpInsertExifIntoJpeg(jpegBytes, app1) {
+    if (jpegBytes[0] !== 0xff || jpegBytes[1] !== 0xd8) throw new Error('封面不是 JPEG 数据');
+    let off = 2; let insertAt = 2;
+    while (off + 4 <= jpegBytes.length) {
+      if (jpegBytes[off] !== 0xff) break;
+      const marker = jpegBytes[off + 1];
+      if (marker === 0xda || marker === 0xd9) break;
+      const segLen = (jpegBytes[off + 2] << 8) | jpegBytes[off + 3];
+      const segEnd = off + 2 + segLen;
+      if (marker === 0xe0) insertAt = segEnd;
+      if (marker === 0xe1) {
+        const isExif = jpegBytes[off + 4] === 0x45 && jpegBytes[off + 5] === 0x78 && jpegBytes[off + 6] === 0x69 && jpegBytes[off + 7] === 0x66;
+        if (isExif) return lpCat(jpegBytes.subarray(0, off), app1, jpegBytes.subarray(segEnd));
+      }
+      off = segEnd;
+    }
+    return lpCat(jpegBytes.subarray(0, insertAt), app1, jpegBytes.subarray(insertAt));
+  }
+    function openLive(body) {
     body.innerHTML = `${localNote()}
       <div class="it-tabs mt-live-tabs" id="mt-live-modes">
         <button type="button" class="it-tab is-on" data-live-mode="mp4jpg">安卓动态图</button>
@@ -2590,7 +2821,7 @@
       fileInput.accept = mode === 'gif' ? 'video/*,image/*' : 'video/*';
       fileInput.multiple = mode === 'gif';
       if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">安卓动态照片：手机相册里可能不动，发到微博 / 小红书能动。</span><span class="mt-live-tip-sub">不同品牌相册支持略有差异，先发微博或小红书确认动态效果。</span>';
-      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出封面 + MOV 素材，下载后会自动唤起 iPhone 快捷指令继续转换。</span><span class="mt-live-tip-sub">需先在 iPhone 快捷指令里添加名为「ONERLAND 实况转换」的快捷指令。</span>';
+      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出 JPG + MOV 实况素材，写入同一串 UUID；iPhone 分享到相册自动配对成实况照片，无需安装 App。</span><span class="mt-live-tip-sub">点「保存到相册（2 项）」，在系统分享面板选「存储 2 个项目」。</span>';
       else tipEl.innerHTML = '支持视频或连拍图片（可多选）；可调裁剪形状、开始时间、时长、帧率与底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB），导出后长按保存或下载。';
       cleanupResult();
       setProgress(0, files.length ? `已选择 ${files.length} 个文件` : '先选一段视频');
@@ -2714,40 +2945,44 @@
           });
         } else {
           setProgress(15, '正在生成 iPhone 实况素材…');
-          code = await ff.exec(['-y', ...trimInputArgs, '-i', inName, ...trimOutputArgs, ...cropArgs, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'live.mov']);
-          if (cancelled) return;
-          if (code !== 0) throw new Error('MOV 转码失败（退出码 ' + code + '）');
-          const movBytes = await ff.readFile('live.mov');
-          await ff.deleteFile(inName).catch(() => {});
-          await ff.deleteFile('live.mov').catch(() => {});
           const uuid = (window.crypto && typeof window.crypto.randomUUID === 'function')
             ? window.crypto.randomUUID()
-            : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
+            : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+                const r = Math.random() * 16 | 0;
+                return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+              });
+          code = await ff.exec(['-y', ...trimInputArgs, '-i', inName, ...trimOutputArgs, ...cropArgs, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+use_metadata_tags', '-metadata', `com.apple.quicktime.content.identifier=${uuid}`, '-f', 'mov', 'live.mov']);
+          if (cancelled) return;
+          if (code !== 0) throw new Error('MOV 转码失败（退出码 ' + code + '）');
+          const rawMovBytes = await ff.readFile('live.mov');
+          await ff.deleteFile(inName).catch(() => {});
+          await ff.deleteFile('live.mov').catch(() => {});
+          const movBytes = lpInjectLivePhoto(rawMovBytes, { uuid, stillTimeSec: 0 });
+          const coverJpegBytes = lpInsertExifIntoJpeg(coverBytes, lpBuildExifApp1(uuid));
           const base = `LIVE_${uuid}`;
-          const coverBlob = new Blob([coverBytes], { type: 'image/jpeg' });
-          const movBlob = new Blob([movBytes], { type: 'video/quicktime' });
+          const coverBlob = new File([coverJpegBytes], `${base}.jpg`, { type: 'image/jpeg' });
+          const movBlob = new File([movBytes], `${base}.mov`, { type: 'video/quicktime' });
           const coverUrl = URL.createObjectURL(coverBlob); const movUrl = URL.createObjectURL(movBlob);
           outUrls.push(coverUrl, movUrl);
-          setProgress(100, `iPhone 实况素材已生成 · 配对编号：${uuid.slice(0, 8)}…`);
+          setProgress(100, `iPhone 实况照片已生成 · 配对编号：${uuid.slice(0, 8)}…`);
           resultEl.classList.remove('it-hidden');
           resultEl.innerHTML = `<div class="pt-label">配对编号：${esc(uuid)}</div>
             <div class="mt-live-pair">
               <img src="${coverUrl}" alt="实况封面" />
               <video controls playsinline src="${movUrl}"></video>
             </div>
-            <div class="mt-warn it-muted">导出封面和视频素材；点「下载并自动触发转换」会下载同名 JPG + MOV 后自动唤起快捷指令。</div>
+            <div class="mt-warn it-muted">JPG 与 MOV 已写入同一串 UUID。iPhone 上点「保存到相册（2 项）」，系统分享面板选「存储 2 个项目」，相册会自动配对成实况照片。</div>
             <div class="mt-live-ios-auto">
-              <div class="pt-label">iPhone 快捷指令自动化</div>
-              <div class="it-muted">下载封面 + MOV 后自动打开「ONERLAND 实况转换」快捷指令继续合成实况照片。</div>
-              <button type="button" class="pt-primary" id="mt-live-ios-auto-run">下载并自动触发转换</button>
+              <div class="pt-label">iPhone 保存到相册</div>
+              <div class="it-muted">同 UUID 自动配对，不用装 App，也不用配置快捷指令。</div>
+              <button type="button" class="pt-primary" id="mt-live-ios-save">保存到相册（2 项）</button>
               <details class="mt-live-ios-guide">
-                <summary>首次使用：快捷指令怎么配</summary>
+                <summary>保存步骤</summary>
                 <ol>
-                  <li>打开 iPhone「快捷指令」→ 新建快捷指令，命名为「ONERLAND 实况转换」。</li>
-                  <li>添加「获取文件」动作：位置选「下载」文件夹，按修改日期最新在前，取最近 2 个，筛选名称以 <code>LIVE_</code> 开头。</li>
-                  <li>添加已安装的实况照片转换 App 的「保存为实况照片」动作，把刚取到的 JPG 封面与 MOV 视频传给它（系统快捷指令本身不直接生成实况照片）。</li>
-                  <li>回到本页点「下载并自动触发转换」：先下载封面与 MOV，再自动运行该快捷指令。</li>
-                  <li>想完全自动：在快捷指令「自动化」中新建「文件 / 文件夹」触发（需系统支持），选择运行「ONERLAND 实况转换」。</li>
+                  <li>点上方「保存到相册（2 项）」，iPhone 会弹出系统分享面板。</li>
+                  <li>在分享面板点「存储 2 个项目」（或「存储到照片」）。</li>
+                  <li>相册会按同一串 UUID 自动把 JPG + MOV 配成一张实况照片，长按即可播放。</li>
+                  <li>如果浏览器不支持一次分享 2 个文件，会改为下载同名 JPG + MOV；请在「文件」里全选两项后共享到照片。</li>
                 </ol>
               </details>
             </div>
@@ -2759,14 +2994,24 @@
             </div>`;
           $('#mt-live-dl-cover', body).addEventListener('click', () => downloadBlob(coverBlob, `${base}.jpg`));
           $('#mt-live-dl-mov', body).addEventListener('click', () => downloadBlob(movBlob, `${base}.mov`));
-          $('#mt-live-ios-auto-run', body).addEventListener('click', () => {
+          $('#mt-live-ios-save', body).addEventListener('click', async () => {
+            const shareFiles = [coverBlob, movBlob];
+            let canShareFiles = false;
+            try {
+              canShareFiles = typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: shareFiles });
+            } catch (e) {}
+            if (canShareFiles) {
+              try {
+                await navigator.share({ files: shareFiles, title: 'ONERLAND 实况照片' });
+                toast('已交给系统分享面板，请点「存储 2 个项目」');
+                return;
+              } catch (err) {
+                if (err && err.name === 'AbortError') return;
+              }
+            }
             downloadBlob(coverBlob, `${base}.jpg`);
             setTimeout(() => downloadBlob(movBlob, `${base}.mov`), 320);
-            const ua = navigator.userAgent || '';
-            const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-            if (!isIOS) { toast('已下载 JPG + MOV；在 iPhone 上打开会自动唤起快捷指令'); return; }
-            toast('已下载封面 + MOV，正在唤起「ONERLAND 实况转换」…');
-            setTimeout(() => { window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('ONERLAND 实况转换'); }, 1100);
+            toast('当前浏览器不支持多文件分享，已下载同名 JPG + MOV；请在「文件」里全选两项共享到照片');
           });
           $('#mt-live-dl-zip', body).addEventListener('click', async () => {
             const zbtn = $('#mt-live-dl-zip', body); const old = zbtn.textContent;
@@ -2783,10 +3028,9 @@
             finally { zbtn.disabled = false; zbtn.textContent = old; }
           });
           $('#mt-live-preview-cover', body).addEventListener('click', () => preview(coverUrl, {
-            title: 'iPhone 实况封面', hint: '长按保存封面 / 请使用上方按钮下载配对 MOV',
+            title: 'iPhone 实况封面', hint: '长按保存封面 / 请使用上方按钮保存 JPG + MOV 实况素材',
             fileName: `${base}.jpg`, alt: '实况封面'
-          }));
-        }
+          }));        }
       } catch (err) {
         if (cancelled || (err && err.message === 'cancelled')) return;
         setProgress(0, /加载|加载失败|fetch|Worker/i.test(err && err.message || '')
