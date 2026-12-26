@@ -92,6 +92,9 @@
     const temp = Math.max(-100, Math.min(100, +c.temperature || 0)) / 100;
     const contrast = Math.max(-100, Math.min(100, +c.contrast || 0)) / 100;
     const satAdj = Math.max(-100, Math.min(100, +c.saturation || 0)) / 100;
+    const brightR = Math.max(-100, Math.min(100, +c.brightR || 0)) / 100;
+    const brightG = Math.max(-100, Math.min(100, +c.brightG || 0)) / 100;
+    const brightB = Math.max(-100, Math.min(100, +c.brightB || 0)) / 100;
     const hsl = c.hsl || {};
     const hAdj = +hsl.h || 0, sAdj = +hsl.s || 0, lAdj = +hsl.l || 0;
     const needGlobalHsl = hAdj !== 0 || sAdj !== 0 || lAdj !== 0;
@@ -101,9 +104,15 @@
       return { center: band.center, half: band.half, h: +v.h || 0, s: +v.s || 0, l: +v.l || 0 };
     }).filter(b => b.h !== 0 || b.s !== 0 || b.l !== 0);
     const needHsl = needGlobalHsl || activeBands.length > 0;
-    const needCurve = Array.isArray(c.curvePoints) && c.curvePoints.length >= 2 && !isIdentityCurve(c.curvePoints);
-    const curveR = needCurve ? buildCurveLut(c.curvePoints) : null;
-    const lutAll = needCurve && Array.isArray(c.curvePointsAll) && !isIdentityCurve(c.curvePointsAll) ? buildCurveLut(c.curvePointsAll) : null;
+    const curveSets = c.curves && typeof c.curves === 'object' ? c.curves : null;
+    const makeLut = pts => (Array.isArray(pts) && pts.length >= 2 && !isIdentityCurve(pts)) ? buildCurveLut(pts) : null;
+    const curveRgbPts = curveSets && Array.isArray(curveSets.rgb) ? curveSets.rgb : c.curvePoints;
+    const lutRgb = makeLut(curveRgbPts);
+    const lutR = curveSets ? makeLut(curveSets.r) : null;
+    const lutG = curveSets ? makeLut(curveSets.g) : null;
+    const lutB = curveSets ? makeLut(curveSets.b) : null;
+    const lutAll = curveSets ? null : (Array.isArray(c.curvePointsAll) ? makeLut(c.curvePointsAll) : null);
+    const needCurve = !!(lutRgb || lutR || lutG || lutB || lutAll);
     const tintR = 1 + (tint[0] - 1) * ts, tintG = 1 + (tint[1] - 1) * ts, tintB = 1 + (tint[2] - 1) * ts;
     const tempR = 1 + 0.20 * temp, tempG = 1 + 0.035 * temp, tempB = 1 - 0.20 * temp;
     const contrastFactor = 1 + contrast * 0.8;
@@ -116,8 +125,11 @@
       r *= 1 + (tintR - 1) * wProt; g *= 1 + (tintG - 1) * wProt; b *= 1 + (tintB - 1) * wProt;
       // 2. 色温（暖→加红减蓝，冷→减红加蓝）
       if (temp !== 0) { r *= tempR; g *= tempG; b *= tempB; }
-      // 3. 曝光
+      // 3. 曝光 + 红绿蓝分通道亮度
       if (evMul !== 1) { r *= evMul; g *= evMul; b *= evMul; }
+      if (brightR) r *= 1 + brightR * 0.8;
+      if (brightG) g *= 1 + brightG * 0.8;
+      if (brightB) b *= 1 + brightB * 0.8;
       // 4. 对比度（以 0.5 中点为轴，S 曲线近似）
       if (contrast !== 0) { r = (r - 0.5) * contrastFactor + 0.5; g = (g - 0.5) * contrastFactor + 0.5; b = (b - 0.5) * contrastFactor + 0.5; }
       // 5. 高光 / 阴影
@@ -154,11 +166,14 @@
         }
         [r, g, b] = hslToRgb(h, s, l);
       }
-      // 8. 曲线（RGB 通道 LUT）
+      // 8. 曲线（RGB 总通道 + 红/绿/蓝分通道 LUT）
       if (needCurve) {
         let R = Math.round(clamp01(r) * 255), G = Math.round(clamp01(g) * 255), B = Math.round(clamp01(b) * 255);
         if (lutAll) { R = lutAll[R]; G = lutAll[G]; B = lutAll[B]; }
-        R = curveR[R]; G = curveR[G]; B = curveR[B];
+        if (lutRgb) { R = lutRgb[R]; G = lutRgb[G]; B = lutRgb[B]; }
+        if (lutR) R = lutR[R];
+        if (lutG) G = lutG[G];
+        if (lutB) B = lutB[B];
         data[i] = R; data[i + 1] = G; data[i + 2] = B;
       } else {
         data[i] = Math.round(clamp01(r) * 255); data[i + 1] = Math.round(clamp01(g) * 255); data[i + 2] = Math.round(clamp01(b) * 255);

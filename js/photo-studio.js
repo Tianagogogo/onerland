@@ -24,8 +24,18 @@
     HSL_CHANNELS.forEach(x => { if (x[0] !== 'global') out[x[0]] = { h: 0, s: 0, l: 0 }; });
     return out;
   }
+  const CURVE_CHANNELS = [['rgb', 'RGB'], ['r', '红'], ['g', '绿'], ['b', '蓝']];
+  function defaultCurvePoints() { return [[0, 0], [0.25, 0.25], [0.5, 0.5], [0.75, 0.75], [1, 1]]; }
+  function defaultColorCurves() { return { rgb: defaultCurvePoints(), r: defaultCurvePoints(), g: defaultCurvePoints(), b: defaultCurvePoints() }; }
+  function ensureColorCurves(c) {
+    if (!c.curves || typeof c.curves !== 'object') c.curves = defaultColorCurves();
+    ['rgb', 'r', 'g', 'b'].forEach(k => { if (!Array.isArray(c.curves[k]) || c.curves[k].length < 2) c.curves[k] = defaultCurvePoints(); });
+    if (!CURVE_CHANNELS.some(x => x[0] === c.curveChannel)) c.curveChannel = 'rgb';
+    if (!Array.isArray(c.curvePoints) || c.curvePoints.length < 2) c.curvePoints = c.curves.rgb;
+    return c.curves;
+  }
   const PREVIEW_MAX = 1200;
-  const state = { open: false, activeTab: 'crop', items: [], activeIndex: 0, exporting: false, failed: [], usedNames: {}, previewTimer: 0, logo: null, lastProgress: '' };
+  const state = { open: false, activeTab: 'crop', items: [], activeIndex: 0, exporting: false, failed: [], usedNames: {}, previewTimer: 0, logo: null, lastProgress: '', colorOpen: { light: false, hsl: false, curve: false, tint: false } };
 
   function studioAdminAllowed() { return Boolean(window.AppState && (AppState.isAdmin || AppState.isAdminPasswordVerified)); }
   function toast(msg) {
@@ -45,7 +55,7 @@
   function defaultState() {
     return {
       geo: { rotate: 0, flipX: false, flipY: false, aspect: 'orig', crop: { x: 0, y: 0, w: 1, h: 1 } },
-      color: { tint: 'none', tintStrength: 100, exposure: 0, highlights: 0, shadows: 0, temperature: 0, contrast: 0, saturation: 0, hsl: { h: 0, s: 0, l: 0 }, hslChannel: 'global', hslChannels: defaultHslChannels(), curvePoints: [[0, 0], [0.25, 0.25], [0.5, 0.5], [0.75, 0.75], [1, 1]] },
+      color: { tint: 'none', tintStrength: 100, exposure: 0, highlights: 0, shadows: 0, temperature: 0, contrast: 0, saturation: 0, brightR: 0, brightG: 0, brightB: 0, hsl: { h: 0, s: 0, l: 0 }, hslChannel: 'global', hslChannels: defaultHslChannels(), curveChannel: 'rgb', curves: defaultColorCurves(), curvePoints: defaultCurvePoints() },
       sharpen: { amount: 0, radius: 1, threshold: 4 },
       censor: { rects: [], tool: 'rect', style: 'mosaic', brushSize: 32, solidColor: '#f1f5f9' },
       wm: { layers: [], active: -1 },
@@ -149,6 +159,12 @@
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+    // 桌面鼠标 / 手机触摸拖动水印：若指针捕获失效，由 window 兜底继续追踪
+    ['pointermove', 'pointerup', 'pointercancel'].forEach(n => window.addEventListener(n, ev => {
+      if (!drag || (drag.kind !== 'wm' && drag.kind !== 'wm-scale')) return;
+      if (ev.target === canvas || canvas.contains(ev.target)) return;
+      if (n === 'pointermove') onPointerMove(ev); else onPointerUp(ev);
+    }, { passive: false }));
   }
 
   // ---------- 导入 / 解码 / EXIF ----------
@@ -630,7 +646,7 @@
       const box = watermarkBox(item, layers[picked], cw, ch);
       const off = box ? [(box.cx - px) / cw, (box.cy - py) / ch] : [0, 0];
       drag = { kind: 'wm', idx: picked, offU: off[0], offV: off[1] };
-      renderPanel(); schedulePreview();
+      schedulePreview();
     }
   }
   function onPointerMove(ev) {
@@ -964,44 +980,62 @@
       const chKey = s.color.hslChannel || 'global';
       const chObj = chKey === 'global' ? s.color.hsl : ((s.color.hslChannels || {})[chKey] || { h: 0, s: 0, l: 0 });
       const chLabel = (HSL_CHANNELS.find(x => x[0] === chKey) || ['', '全图'])[1];
-      const curvePts = Array.isArray(s.color.curvePoints) && s.color.curvePoints.length >= 2 ? s.color.curvePoints : [[0, 0], [1, 1]];
+      const curves = ensureColorCurves(s.color);
+      const curveCh = s.color.curveChannel || 'rgb';
+      const curvePts = curves[curveCh] || defaultCurvePoints();
+      const colorOpen = state.colorOpen || (state.colorOpen = { light: false, hsl: false, curve: false, tint: false });
       const dots = curvePts.map((p, i) => `<circle data-curve-idx="${i}" cx="${(clamp(+p[0] || 0, 0, 1) * 240).toFixed(1)}" cy="${((1 - clamp(+p[1] || 0, 0, 1)) * 140).toFixed(1)}" r="${i === 0 || i === curvePts.length - 1 ? '6' : '7'}" fill="${i === 0 || i === curvePts.length - 1 ? '#6b7078' : '#20242a'}" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('');
       body = `<div class="ps-sect ps-sect-sharpen">
-          <div class="ps-sect-head"><span>✨ 锐化 · USM 实时</span><span class="ps-sect-tag">置顶</span></div>
-          ${slider('锐化强度', 'usmAmount', 0, 1.5, 0.05, s.sharpen.amount, '')}
-          ${slider('半径', 'usmRadius', 0.5, 2.5, 0.1, s.sharpen.radius, '')}
-          ${slider('阈值', 'usmThreshold', 0, 30, 1, s.sharpen.threshold, '')}
+          <div class="ps-sect-head"><span>✨ 锐化 · USM 实时</span><span class="ps-sect-head-right"><span class="ps-sect-tag">置顶常开</span></span></div>
+          <div class="ps-sect-body">
+            ${slider('锐化强度', 'usmAmount', 0, 1.5, 0.05, s.sharpen.amount, '')}
+            ${slider('半径', 'usmRadius', 0.5, 2.5, 0.1, s.sharpen.radius, '')}
+            ${slider('阈值', 'usmThreshold', 0, 30, 1, s.sharpen.threshold, '')}
+          </div>
         </div>
-        <div class="ps-sect">
-          <div class="ps-sect-head"><span>光效与色彩</span></div>
-          ${slider('饱和度', 'saturation', -100, 100, 1, s.color.saturation || 0, '')}
-          ${slider('对比度', 'contrast', -100, 100, 1, s.color.contrast || 0, '')}
-          ${slider('色温', 'temperature', -100, 100, 1, s.color.temperature || 0, '')}
-          ${slider('曝光', 'exposure', -2, 2, 0.05, s.color.exposure, '')}
-          ${slider('高光', 'highlights', -100, 100, 1, s.color.highlights, '')}
-          ${slider('阴影', 'shadows', -100, 100, 1, s.color.shadows, '')}
+        <div class="ps-sect${colorOpen.light ? ' is-open' : ''}">
+          <div class="ps-sect-head is-toggle" data-ps-sect-toggle="light" role="button" tabindex="0" aria-expanded="${colorOpen.light ? 'true' : 'false'}"><span>光效与色彩</span><span class="ps-sect-head-right"><span class="ps-sect-arrow">${colorOpen.light ? '收起 ▾' : '展开 ▸'}</span></span></div>
+          ${colorOpen.light ? `<div class="ps-sect-body">
+            ${slider('饱和度', 'saturation', -100, 100, 1, s.color.saturation || 0, '')}
+            ${slider('对比度', 'contrast', -100, 100, 1, s.color.contrast || 0, '')}
+            ${slider('色温', 'temperature', -100, 100, 1, s.color.temperature || 0, '')}
+            ${slider('曝光', 'exposure', -2, 2, 0.05, s.color.exposure, '')}
+            ${slider('高光', 'highlights', -100, 100, 1, s.color.highlights, '')}
+            ${slider('阴影', 'shadows', -100, 100, 1, s.color.shadows, '')}
+            <div class="ps-subhead">亮度 · 红 / 绿 / 蓝独立可调</div>
+            ${slider('红亮度', 'brightR', -100, 100, 1, s.color.brightR || 0, '')}
+            ${slider('绿亮度', 'brightG', -100, 100, 1, s.color.brightG || 0, '')}
+            ${slider('蓝亮度', 'brightB', -100, 100, 1, s.color.brightB || 0, '')}
+          </div>` : ''}
         </div>
-        <div class="ps-sect">
-          <div class="ps-sect-head"><span>HSL · ${chLabel}</span><span class="ps-hint">按色相分区微调</span></div>
-          <div class="ps-row ps-hsl-row">${HSL_CHANNELS.map(c => `<button type="button" class="ps-chip ps-chip-sm${chKey === c[0] ? ' is-on' : ''}" data-ps-hsl-ch="${c[0]}">${c[1]}</button>`).join('')}</div>
-          ${slider('色相', 'hslH', -60, 60, 1, chObj.h || 0, '°')}
-          ${slider('饱和', 'hslS', -100, 100, 1, chObj.s || 0, '')}
-          ${slider('明度', 'hslL', -100, 100, 1, chObj.l || 0, '')}
+        <div class="ps-sect${colorOpen.hsl ? ' is-open' : ''}">
+          <div class="ps-sect-head is-toggle" data-ps-sect-toggle="hsl" role="button" tabindex="0" aria-expanded="${colorOpen.hsl ? 'true' : 'false'}"><span>HSL · ${chLabel}</span><span class="ps-sect-head-right"><span class="ps-hint">按色相分区微调</span><span class="ps-sect-arrow">${colorOpen.hsl ? '收起 ▾' : '展开 ▸'}</span></span></div>
+          ${colorOpen.hsl ? `<div class="ps-sect-body">
+            <div class="ps-row ps-hsl-row">${HSL_CHANNELS.map(c => `<button type="button" class="ps-chip ps-chip-sm${chKey === c[0] ? ' is-on' : ''}" data-ps-hsl-ch="${c[0]}">${c[1]}</button>`).join('')}</div>
+            ${slider('色相', 'hslH', -60, 60, 1, chObj.h || 0, '°')}
+            ${slider('饱和', 'hslS', -100, 100, 1, chObj.s || 0, '')}
+            ${slider('明度', 'hslL', -100, 100, 1, chObj.l || 0, '')}
+          </div>` : ''}
         </div>
-        <div class="ps-sect">
-          <div class="ps-sect-head"><span>曲线</span><span class="ps-hint">拖圆点 · 点空白加控制点</span></div>
-          <div class="ps-curve-wrap"><svg id="ps-curve-svg" class="ps-curve" viewBox="0 0 240 140" preserveAspectRatio="none" aria-label="曲线调整">
-            <rect x="0" y="0" width="240" height="140" fill="#f6f4f4"/>
-            <path d="M0 140 L240 0" stroke="#d8d6d6" stroke-width="1" stroke-dasharray="4 4" fill="none" vector-effect="non-scaling-stroke"/>
-            <path id="ps-curve-path" d="${buildCurveSvgPath(curvePts)}" stroke="#20242a" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
-            ${dots}
-          </svg></div>
-          <div class="ps-row"><span class="ps-hint">双击中间圆点可删除</span><button type="button" class="ps-chip ps-chip-sm" data-ps-curve-reset="1">重置曲线</button></div>
+        <div class="ps-sect${colorOpen.curve ? ' is-open' : ''}">
+          <div class="ps-sect-head is-toggle" data-ps-sect-toggle="curve" role="button" tabindex="0" aria-expanded="${colorOpen.curve ? 'true' : 'false'}"><span>曲线 · ${curveCh === 'rgb' ? 'RGB' : curveCh.toUpperCase()}</span><span class="ps-sect-head-right"><span class="ps-hint">拖圆点 · 点空白加控制点</span><span class="ps-sect-arrow">${colorOpen.curve ? '收起 ▾' : '展开 ▸'}</span></span></div>
+          ${colorOpen.curve ? `<div class="ps-sect-body">
+            <div class="ps-row ps-hsl-row ps-curve-ch-row">${CURVE_CHANNELS.map(c => `<button type="button" class="ps-chip ps-chip-sm${curveCh === c[0] ? ' is-on' : ''}" data-ps-curve-ch="${c[0]}">${c[1]}</button>`).join('')}</div>
+            <div class="ps-curve-wrap"><svg id="ps-curve-svg" class="ps-curve" viewBox="0 0 240 140" preserveAspectRatio="none" aria-label="曲线调整">
+              <rect x="0" y="0" width="240" height="140" fill="#f6f4f4"/>
+              <path d="M0 140 L240 0" stroke="#d8d6d6" stroke-width="1" stroke-dasharray="4 4" fill="none" vector-effect="non-scaling-stroke"/>
+              <path id="ps-curve-path" d="${buildCurveSvgPath(curvePts)}" stroke="#20242a" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+              ${dots}
+            </svg></div>
+            <div class="ps-row"><span class="ps-hint">双击中间圆点可删除</span><button type="button" class="ps-chip ps-chip-sm" data-ps-curve-reset="1">重置当前通道</button></div>
+          </div>` : ''}
         </div>
-        <div class="ps-sect">
-          <div class="ps-sect-head"><span>去偏色</span></div>
-          <div class="ps-row">${tints.map(t => `<button type="button" class="ps-chip${s.color.tint === t[0] ? ' is-on' : ''}" data-ps-tint="${t[0]}">${t[1]}</button>`).join('')}</div>
-          ${slider('强度', 'tintStrength', 0, 100, 1, s.color.tintStrength, '')}
+        <div class="ps-sect${colorOpen.tint ? ' is-open' : ''}">
+          <div class="ps-sect-head is-toggle" data-ps-sect-toggle="tint" role="button" tabindex="0" aria-expanded="${colorOpen.tint ? 'true' : 'false'}"><span>去偏色</span><span class="ps-sect-head-right"><span class="ps-sect-arrow">${colorOpen.tint ? '收起 ▾' : '展开 ▸'}</span></span></div>
+          ${colorOpen.tint ? `<div class="ps-sect-body">
+            <div class="ps-row">${tints.map(t => `<button type="button" class="ps-chip${s.color.tint === t[0] ? ' is-on' : ''}" data-ps-tint="${t[0]}">${t[1]}</button>`).join('')}</div>
+            ${slider('强度', 'tintStrength', 0, 100, 1, s.color.tintStrength, '')}
+          </div>` : ''}
         </div>
         <div class="ps-row"><button type="button" class="ps-chip" data-ps-apply-all="color">应用到全部</button></div>`;
     } else if (state.activeTab === 'censor') {
@@ -1076,36 +1110,53 @@
     const censorColor = panel.querySelector('[data-ps-censor-color]'); if (censorColor) censorColor.addEventListener('input', () => { item.state.censor.solidColor = censorColor.value; commit(item, '纯色颜色', 'field-censor-color'); });
     const clearC = panel.querySelector('[data-ps-clear-censor]'); if (clearC) clearC.addEventListener('click', () => { item.state.censor.rects = []; commit(item, '清空打码'); renderPanel(); renderPreview(); });
     panel.querySelectorAll('[data-ps-hsl-ch]').forEach(b => b.addEventListener('click', () => { item.state.color.hslChannel = b.dataset.psHslCh; renderPanel(); }));
-    const curveReset = panel.querySelector('[data-ps-curve-reset]'); if (curveReset) curveReset.addEventListener('click', () => { item.state.color.curvePoints = [[0, 0], [0.25, 0.25], [0.5, 0.5], [0.75, 0.75], [1, 1]]; commit(item, '重置曲线'); renderPanel(); schedulePreview(); });
+    panel.querySelectorAll('[data-ps-sect-toggle]').forEach(h => {
+      const toggle = () => { const k = h.dataset.psSectToggle; state.colorOpen[k] = !state.colorOpen[k]; renderPanel(); };
+      h.addEventListener('click', toggle);
+      h.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
+    });
+    panel.querySelectorAll('[data-ps-curve-ch]').forEach(b => b.addEventListener('click', () => { item.state.color.curveChannel = b.dataset.psCurveCh; renderPanel(); }));
+    const curveReset = panel.querySelector('[data-ps-curve-reset]');
+    if (curveReset) curveReset.addEventListener('click', () => {
+      const curves = ensureColorCurves(item.state.color); const ch = item.state.color.curveChannel || 'rgb';
+      curves[ch] = defaultCurvePoints(); if (ch === 'rgb') item.state.color.curvePoints = curves[ch];
+      commit(item, '重置曲线'); renderPanel(); schedulePreview();
+    });
     const curveSvg = panel.querySelector('#ps-curve-svg');
     if (curveSvg) {
       let curveDrag = null;
+      const curveChannel = () => ensureColorCurves(item.state.color) && (item.state.color.curveChannel || 'rgb');
+      const curvePts = () => ensureColorCurves(item.state.color)[curveChannel()];
       const getPt = ev => { const r = curveSvg.getBoundingClientRect(); return [clamp((ev.clientX - r.left) / Math.max(1, r.width), 0, 1), clamp(1 - (ev.clientY - r.top) / Math.max(1, r.height), 0, 1)]; };
       curveSvg.addEventListener('pointerdown', ev => {
-        const pts = item.state.color.curvePoints || []; if (pts.length < 2) return;
+        const pts = curvePts(); if (!pts || pts.length < 2) return;
         const r = curveSvg.getBoundingClientRect(); const mx = ev.clientX - r.left, my = ev.clientY - r.top;
         let hit = -1, best = 24;
         pts.forEach((p, i) => { const dx = (+p[0] || 0) * r.width - mx, dy = (1 - (+p[1] || 0)) * r.height - my; const d = Math.hypot(dx, dy); if (d < best) { best = d; hit = i; } });
         if (hit < 0) {
           const arr = pts.map(p => [+p[0] || 0, +p[1] || 0]); arr.push(getPt(ev)); arr.sort((a, b) => a[0] - b[0]);
           if (arr.length > 7) arr.splice(Math.floor(arr.length / 2), 1);
-          item.state.color.curvePoints = arr; commit(item, '曲线', 'field-curve'); renderPanel(); schedulePreview(); return;
+          const ch = curveChannel(); item.state.color.curves[ch] = arr; if (ch === 'rgb') item.state.color.curvePoints = arr;
+          commit(item, '曲线', 'field-curve'); renderPanel(); schedulePreview(); return;
         }
         ev.preventDefault(); try { curveSvg.setPointerCapture(ev.pointerId); } catch (_) {}
         curveDrag = { idx: hit };
       });
       curveSvg.addEventListener('pointermove', ev => {
-        if (!curveDrag) return; const pts = item.state.color.curvePoints; const p = getPt(ev); const i = curveDrag.idx;
+        if (!curveDrag) return; const pts = curvePts(); const p = getPt(ev); const i = curveDrag.idx;
         if (i === 0) p[0] = 0; else if (i === pts.length - 1) p[0] = 1; else p[0] = clamp(p[0], (+pts[i - 1][0] || 0) + 0.02, (+pts[i + 1][0] || 1) - 0.02);
-        p[1] = clamp(p[1], 0, 1); pts[i] = p; syncCurveSvg(curveSvg, pts); schedulePreview();
+        p[1] = clamp(p[1], 0, 1); pts[i] = p;
+        const ch = curveChannel(); item.state.color.curves[ch] = pts; if (ch === 'rgb') item.state.color.curvePoints = pts;
+        syncCurveSvg(curveSvg, pts); schedulePreview();
       });
       const endCurve = () => { if (!curveDrag) return; curveDrag = null; commit(item, '曲线', 'field-curve'); renderPanel(); };
       curveSvg.addEventListener('pointerup', endCurve); curveSvg.addEventListener('pointercancel', endCurve);
       curveSvg.addEventListener('dblclick', ev => {
         const c = ev.target.closest && ev.target.closest('[data-curve-idx]'); if (!c) return;
-        const i = Number(c.dataset.curveIdx), pts = item.state.color.curvePoints || [];
+        const i = Number(c.dataset.curveIdx), pts = curvePts() || [];
         if (i <= 0 || i >= pts.length - 1) return;
-        pts.splice(i, 1); commit(item, '删除曲线点'); renderPanel(); schedulePreview();
+        pts.splice(i, 1); const ch = curveChannel(); item.state.color.curves[ch] = pts; if (ch === 'rgb') item.state.color.curvePoints = pts;
+        commit(item, '删除曲线点'); renderPanel(); schedulePreview();
       });
     }
     const applyAllColor = panel.querySelector('[data-ps-apply-all="color"]'); if (applyAllColor) applyAllColor.addEventListener('click', () => { const c = cloneState(item.state.color); state.items.forEach(it => { if (it !== item) { it.state.color = cloneState(c); historyPush(it, '套用调色', '', false); } }); toast('已把调色参数套用到全部照片'); });
@@ -1152,6 +1203,9 @@
         else if (field === 'temperature') s.color.temperature = v;
         else if (field === 'contrast') s.color.contrast = v;
         else if (field === 'saturation') s.color.saturation = v;
+        else if (field === 'brightR') s.color.brightR = v;
+        else if (field === 'brightG') s.color.brightG = v;
+        else if (field === 'brightB') s.color.brightB = v;
         else if (field === 'hslH') band.h = v;
         else if (field === 'hslS') band.s = v;
         else if (field === 'hslL') band.l = v;
