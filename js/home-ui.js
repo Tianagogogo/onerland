@@ -1,4 +1,225 @@
+// ================= 首页 v5 管理员试用（访客保持现站；入口与直调均拦截） =================
+const HOME_V5_TRIAL_KEY = 'onerland_home_v5_admin_trial_v1';
+const homeV5ChromeState = {
+  active: false,
+  quickOrigParent: null,
+  quickOrigNext: null,
+  allOrigParent: null,
+  allOrigNext: null,
+  movedButtons: [],
+  titleOldText: '',
+  subOldText: '',
+  allOldText: '',
+  toggleBtn: null,
+  adminToolsEl: null,
+  adminToolsMoved: false
+};
+
+function homeV5AdminAllowed() {
+  return Boolean(typeof AppState !== 'undefined' && AppState && (AppState.isAdmin || AppState.isAdminPasswordVerified));
+}
+
+function homeV5TrialStored() {
+  try { return localStorage.getItem(HOME_V5_TRIAL_KEY); } catch (e) { return ''; }
+}
+
+function isHomeV5TrialEnabled() {
+  if (!homeV5AdminAllowed()) return false;
+  if (typeof isToolMode === 'function' && isToolMode()) return false;
+  return homeV5TrialStored() !== '0';
+}
+
+function homeV5Toast(msg) {
+  if (typeof showToast === 'function') showToast(msg);
+}
+
+function openHomeV5Preview() {
+  if (!homeV5AdminAllowed()) {
+    homeV5Toast('首页 v5 仅管理员可试用');
+    return false;
+  }
+  try { localStorage.setItem(HOME_V5_TRIAL_KEY, '1'); } catch (e) { /* ignore */ }
+  renderHomeDashboard();
+  homeV5Toast('已进入首页 v5 管理员试用');
+  return true;
+}
+
+function closeHomeV5Preview() {
+  if (!homeV5AdminAllowed()) return false;
+  try { localStorage.setItem(HOME_V5_TRIAL_KEY, '0'); } catch (e) { /* ignore */ }
+  renderHomeDashboard();
+  homeV5Toast('已切回现站首页');
+  return true;
+}
+
+function toggleHomeV5Trial() {
+  if (!homeV5AdminAllowed()) {
+    homeV5Toast('首页 v5 仅管理员可试用');
+    return false;
+  }
+  return isHomeV5TrialEnabled() ? closeHomeV5Preview() : openHomeV5Preview();
+}
+
+// 直调 URL 入口：非管理员直接拦截并清理参数，不进入 v5；管理员可用 ?home_v5=0 退出试用
+function guardHomeV5UrlEntry() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('home_v5')) return;
+    const raw = url.searchParams.get('home_v5');
+    if (homeV5AdminAllowed()) {
+      if (raw === '0') {
+        localStorage.setItem(HOME_V5_TRIAL_KEY, '0');
+        url.searchParams.delete('home_v5');
+        window.history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+        return;
+      }
+      localStorage.setItem(HOME_V5_TRIAL_KEY, '1');
+      return;
+    }
+    url.searchParams.delete('home_v5');
+    const next = url.pathname + (url.search || '') + (url.hash || '');
+    window.history.replaceState(null, '', next);
+    homeV5Toast('首页 v5 仅管理员可试用');
+  } catch (e) { /* ignore */ }
+}
+
+function homeV5AssistantIcon(key) {
+  const map = {
+    bot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/></svg>',
+    crystal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="11" r="6"/><path d="M12 21h.01M5 21h14M12 2v1"/></svg>',
+    bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v11H6Z"/><path d="M9 9V7a3 3 0 0 1 6 0v2M6 14h12"/></svg>'
+  };
+  return map[key] || '';
+}
+
+function syncHomeV5Chrome() {
+  const on = isHomeV5TrialEnabled();
+  document.body.classList.toggle('home-v5-active', on);
+  const quick = document.getElementById('home-quick-tools-mobile');
+  const block = document.getElementById('home-timeline-block');
+  const header = block ? block.querySelector('.micro-timeline-header') : null;
+  const headRow = header ? header.querySelector('.micro-timeline-head-row') : null;
+  const allBtn = header ? header.querySelector('.micro-timeline-all-btn') : null;
+  const titleEl = header ? header.querySelector('.micro-timeline-head-main h2') : null;
+  const subEl = header ? header.querySelector('.micro-timeline-head-sub') : null;
+
+  if (!on) {
+    if (homeV5ChromeState.active) {
+      // 还原 DOM 位置与原有文案，访客/旧版完全保持现站
+      if (allBtn && homeV5ChromeState.allOrigParent) {
+        const ref = homeV5ChromeState.allOrigNext && homeV5ChromeState.allOrigNext.parentNode === homeV5ChromeState.allOrigParent ? homeV5ChromeState.allOrigNext : null;
+        homeV5ChromeState.allOrigParent.insertBefore(allBtn, ref);
+      }
+      homeV5ChromeState.movedButtons.forEach(item => {
+        const el = item.el;
+        const parent = item.parent;
+        if (!el || !parent) return;
+        const ref = item.next && item.next.parentNode === parent ? item.next : null;
+        parent.insertBefore(el, ref);
+        if (item.oldHtml != null) el.innerHTML = item.oldHtml;
+        el.classList.remove('home-v5-assistant-pill');
+      });
+      homeV5ChromeState.movedButtons = [];
+      if (quick && homeV5ChromeState.quickOrigParent) {
+        const ref = homeV5ChromeState.quickOrigNext && homeV5ChromeState.quickOrigNext.parentNode === homeV5ChromeState.quickOrigParent ? homeV5ChromeState.quickOrigNext : null;
+        homeV5ChromeState.quickOrigParent.insertBefore(quick, ref);
+      }
+      quick && quick.classList.remove('home-v5-assistant-row');
+      if (titleEl && homeV5ChromeState.titleOldText) titleEl.textContent = homeV5ChromeState.titleOldText;
+      if (subEl && homeV5ChromeState.subOldText) subEl.textContent = homeV5ChromeState.subOldText;
+      if (allBtn && homeV5ChromeState.allOldText) allBtn.textContent = homeV5ChromeState.allOldText;
+      if (homeV5ChromeState.adminToolsEl) homeV5ChromeState.adminToolsEl.classList.remove('home-v5-admin-tools');
+      homeV5ChromeState.active = false;
+    }
+    // 访客没有任何 v5 入口
+    if (homeV5ChromeState.toggleBtn) {
+      homeV5ChromeState.toggleBtn.remove();
+      homeV5ChromeState.toggleBtn = null;
+    }
+    if (homeV5AdminAllowed() && header) {
+      ensureHomeV5ToggleEntry(header, false);
+    }
+    return;
+  }
+
+  if (!quick || !block || !header || !headRow || !allBtn) return;
+
+  if (!homeV5ChromeState.active) {
+    homeV5ChromeState.active = true;
+    homeV5ChromeState.quickOrigParent = quick.parentNode;
+    homeV5ChromeState.quickOrigNext = quick.nextSibling;
+    homeV5ChromeState.allOrigParent = allBtn.parentNode;
+    homeV5ChromeState.allOrigNext = allBtn.nextSibling;
+    homeV5ChromeState.titleOldText = titleEl ? titleEl.textContent : '';
+    homeV5ChromeState.subOldText = subEl ? subEl.textContent : '';
+    homeV5ChromeState.allOldText = allBtn.textContent;
+    homeV5ChromeState.movedButtons = [];
+    homeV5ChromeState.adminToolsEl = header.querySelector('.micro-timeline-header > div.flex.items-center') || null;
+
+    header.insertBefore(quick, headRow);
+    header.appendChild(allBtn);
+    quick.classList.add('home-v5-assistant-row');
+
+    // 助手三按钮：小助手原本就在 quick 中，黄历/卡册从标题右侧迁入（手机端原本就可能在 quick 中）
+    const moveBtn = (el) => {
+      if (!el) return;
+      if (el.parentNode !== quick) {
+        homeV5ChromeState.movedButtons.push({ el, parent: el.parentNode, next: el.nextSibling, oldHtml: el.innerHTML });
+        quick.appendChild(el);
+      } else if (!homeV5ChromeState.movedButtons.some(item => item.el === el)) {
+        homeV5ChromeState.movedButtons.push({ el, parent: quick, next: el.nextSibling, oldHtml: el.innerHTML, stayInQuick: true });
+      }
+    };
+    const almanacBtn = document.querySelector('#view-home-page button[onclick*="openAlmanacModal"]');
+    const collectionBtn = document.querySelector('#view-home-page button[onclick*="openCollectionModal"]');
+    moveBtn(almanacBtn);
+    moveBtn(collectionBtn);
+    const assistantBtn = quick.querySelector('.assistant-home-entry');
+    if (assistantBtn && !homeV5ChromeState.movedButtons.some(item => item.el === assistantBtn)) {
+      homeV5ChromeState.movedButtons.push({ el: assistantBtn, parent: quick, next: assistantBtn.nextSibling, oldHtml: assistantBtn.innerHTML, stayInQuick: true });
+    }
+    if (assistantBtn) {
+      assistantBtn.innerHTML = `${homeV5AssistantIcon('bot')}<span>站内小助手</span>`;
+      assistantBtn.classList.add('home-v5-assistant-pill');
+    }
+    if (almanacBtn) {
+      almanacBtn.innerHTML = `${homeV5AssistantIcon('crystal')}<span>今日黄历与签运</span>`;
+      almanacBtn.classList.add('home-v5-assistant-pill', 'almanac-pill');
+    }
+    if (collectionBtn) {
+      collectionBtn.innerHTML = `${homeV5AssistantIcon('bag')}<span>卡册·票夹</span>`;
+      collectionBtn.classList.add('home-v5-assistant-pill', 'almanac-pill');
+    }
+    if (titleEl) titleEl.textContent = '近期演出';
+    if (subEl) subEl.textContent = '由近到远';
+    allBtn.textContent = '全部演出 ›';
+    if (homeV5ChromeState.adminToolsEl) homeV5ChromeState.adminToolsEl.classList.add('home-v5-admin-tools');
+  }
+  ensureHomeV5ToggleEntry(header, true);
+}
+
+function ensureHomeV5ToggleEntry(header, active) {
+  // v5 试用中不显示切换入口，保持首页干净；管理员试用入口只在现站首页出现，访客完全不可见。
+  if (!homeV5AdminAllowed() || active) {
+    if (homeV5ChromeState.toggleBtn) homeV5ChromeState.toggleBtn.remove();
+    homeV5ChromeState.toggleBtn = null;
+    return;
+  }
+  if (!homeV5ChromeState.toggleBtn || !document.body.contains(homeV5ChromeState.toggleBtn)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'home-v5-trial-toggle';
+    btn.className = 'home-v5-trial-toggle';
+    btn.addEventListener('click', () => toggleHomeV5Trial());
+    header.appendChild(btn);
+    homeV5ChromeState.toggleBtn = btn;
+  }
+  homeV5ChromeState.toggleBtn.textContent = '试用新版首页 v5';
+  homeV5ChromeState.toggleBtn.setAttribute('aria-label', '试用新版首页 v5');
+}
+
 function renderHomeDashboard() {
+  syncHomeV5Chrome();
   renderAnniversaryCard();
   if (typeof isToolMode === 'function' && isToolMode()) {
     if (typeof window.renderRecentTools === 'function') {
@@ -345,6 +566,7 @@ function renderAnniversaryCard() {
       <div class="anniv-v2-foot">
         <button type="button" class="anniv-v2-fp" title="点击查看我的线下足迹，快速点亮或补录观演记录" onclick="switchMainTab('footprint')">已点亮线下 <strong>${(typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints).length}</strong> 面</button>
         ${milestoneNote ? `<span class="anniv-v2-milestone">${milestoneNote}</span>` : ''}
+        ${typeof isHomeV5TrialEnabled === 'function' && isHomeV5TrialEnabled() ? '<span class="anniv-v5-archive-tag" title="ONERLAND 档案编号（CSS 标签）">档案编号 · ON-001</span>' : ''}
       </div>
       <div class="anniv-v2-divider"></div>
       <div class="anniv-v2-birthdays">
@@ -902,6 +1124,155 @@ function homeTimelineSaleStatusHtml(item, options) {
   </div>`;
 }
 
+function homeV5QuickIcon(action) {
+  const map = {
+    traffic: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h2l2-2h4l2 2h2v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm9 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM18 11H6V6h12v5z"/></svg>',
+    travel: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>',
+    security: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>',
+    buddy: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>',
+    checkin: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>'
+  };
+  return map[action] || '';
+}
+
+function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCanceledShow) {
+  return list.map((item, idx) => {
+    const displayArtist = item.artist === 'ONER' || String(item.city).includes('极尽声色') ? 'ONER' : item.artist;
+    const badge = (ARTIST_COLORS[displayArtist] || ARTIST_COLORS['ONER']).bg;
+    const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));
+    const isPostponed = typeof isShowPostponed === 'function' && isShowPostponed(item);
+    const isRescheduled = typeof isShowRescheduled === 'function' && isShowRescheduled(item);
+    const lifecycleChip = isCanceled
+      ? `<span class="tour-status-badge is-cancelled">已取消</span>`
+      : isRescheduled
+        ? `<span class="show-status-chip show-status-chip--rescheduled">已改期${(typeof isShowEnded === 'function' && isShowEnded(item)) ? ' · 已落幕' : ''}</span>`
+        : isPostponed
+          ? `<span class="show-status-chip show-status-chip--postponed">已延期</span>`
+          : '';
+    const displayHomeTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title || item.city) : (item.title || item.city);
+    const safeTitle = String(displayHomeTitle || '').replace(/['"<>]/g, '');
+    const titleHtml = (() => {
+      const m = safeTitle.match(/^(.*?)([·・][^·・]{1,10}站)$/);
+      if (m) {
+        return `${escapeContributorText(m[1])}<span class="show-title-city">${escapeContributorText(m[2])}</span>`;
+      }
+      return escapeContributorText(safeTitle);
+    })();
+    const weatherCity = String(typeof window.extractCleanCity === 'function'
+      ? window.extractCleanCity({ city: item.city, title: item.title, venue: item.venue })
+      : item.city || '').replace(/['"<>]/g, '');
+    const batchKind = item.isArchive ? 'archive' : 'ticket';
+    const weekday = typeof showWeekdayLabel === 'function'
+      ? showWeekdayLabel(item.date || item.show_date || item.showDate || '')
+      : '';
+    const itemDayTs = tsOf(item);
+    const isEnded = !isNaN(itemDayTs) && itemDayTs < todayTs;
+    const isToday = String(item.date || '').slice(0, 10) === todayCN;
+    const slotState = typeof getShowSlotState === 'function' ? getShowSlotState(item) : null;
+    const isLiveToday = Boolean(slotState && slotState.isToday && slotState.state === 'LIVE');
+    const isEndedToday = Boolean(slotState && slotState.isToday && slotState.state === 'ENDED_TODAY');
+    const isTodayShow = Boolean(slotState ? slotState.isToday : isToday);
+    const isUpcomingShow = typeof isShowUpcomingOrToday === 'function' && isShowUpcomingOrToday(item.date);
+    const planKey = (typeof planShowKeyOf === 'function')
+      ? planShowKeyOf(item.cloudId, item.venue || item.city, item.city, item.date)
+      : '';
+    const plannedShow = isUpcomingShow && typeof isShowPlanned === 'function' && isShowPlanned(planKey);
+    const statusChip = (isCanceled || isPostponed)
+      ? ''
+      : isLiveToday
+        ? `<span class="timeline-live-badge showtime-status-pill">正在开演</span>`
+        : isEndedToday
+          ? `<span class="tl-state-chip bg-white border border-slate-300 text-slate-600">今日已演</span>`
+          : isTodayShow
+            ? `<span class="tl-state-chip bg-white border border-slate-300 text-slate-700">今日开演</span>`
+            : (item === pinned)
+              ? `<span class="timeline-next-badge tl-state-chip">下一场</span>`
+              : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : '待开演'}</span>`;
+    const showtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}`, title: safeTitle, showId: item.cloudId || item.id });
+    const showtimeRowHtml = showtimePillHtml ? `<div class="showtime-meta-row">${showtimePillHtml}</div>` : '';
+    const homePriceText = String(item.prices || '').trim();
+    const homePriceHtml = homePriceText ? `<p class="home-price-row meta-expandable text-[11px] text-slate-600" data-full-text="${escapeContributorText(homePriceText)}" title="${escapeContributorText(homePriceText)}">${escapeContributorText(homePriceText)}</p>` : '';
+    const homeSeatUrl = String(item.seatUrl || '').trim();
+    const homeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
+    const homeVenueName = String(item.venue || '场馆待定');
+    const homeVenueArg = homeVenueName.replace(/['"<>]/g, '');
+    const homeLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(homeVenueName)}`;
+    const homeCanShowLive = isUpcomingShow && !isCanceled;
+    const homeHasVenue = Boolean(item.venue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
+    const homeSeatBtnHtml = (homeHasVenue && (homeSeatUrl || item.hasSeatMap))
+      ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${escapeContributorText(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(homeSeatUrl) : homeSeatUrl)}" class="tour-action-btn home-v5-btn home-v5-btn--primary">查看座位图</button>`
+      : '';
+    const homeLiveBtnHtml = (homeHasVenue && homeCanShowLive)
+      ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${homeLiveUrl}', '视野 live（非官方座位视野工具站）', '${homeVenueArg}')" class="tour-action-btn home-v5-btn">视野 live ↗</button>`
+      : '';
+    const planPillHtml = (isUpcomingShow && !isCanceled)
+      ? `<button type="button" class="plan-chip tour-top-badge tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 想去' : '+ 想去'}</button>`
+      : '';
+    const safeVenue = String(item.venue || '').replace(/['"<>]/g, '');
+    const safeDate = String(item.date || '').replace(/['"<>]/g, '');
+    const safeArtist = String(item.artist || 'ONER').replace(/['"<>]/g, '');
+    const homeShowKey = typeof buildShowKey === 'function' ? buildShowKey(item.venue || item.city, safeTitle) : '';
+    const footprintSaved = typeof findFootprintIndex === 'function' && findFootprintIndex({ showKey: homeShowKey, title: safeTitle, date: safeDate, venue: safeVenue }) >= 0;
+    const footprintPillHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${safeDate}', '${safeVenue}', '${safeArtist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
+    const mobileExtraHtml = `${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle, 'tour-action-btn tl-detail-btn') : ''}${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-reschedule-info="${String(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '').replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">初版海报</button>` : ''}`;
+    const mobileActionsHtml = mobileExtraHtml ? `<div class="tour-meta-actions timeline-meta-actions card-head-actions--mobile home-v5-extra">${mobileExtraHtml}</div>` : '';
+    const posterInner = (() => {
+      const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl;
+      return ps
+        ? `<img src="${ps}" alt="${safeTitle}" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" data-reschedule-info="${String(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '').replace(/"/g, '&quot;')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, '${safeTitle}', this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" />`
+        : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle, item.cloudId || item.id || '') : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`);
+    })();
+    const quickButtons = [];
+    if (!isVenueFreeShow(item)) {
+      quickButtons.push({ action: 'traffic', label: '交通', expanded: 'false', extra: '' });
+      quickButtons.push({ action: 'travel', label: '出行比价', expanded: '', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
+      quickButtons.push({ action: 'checkin', label: '同款打卡', expanded: '', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
+    }
+    if (item.venue && !isVenueFreeShow(item)) quickButtons.push({ action: 'security', label: '安检体验', expanded: 'false', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
+    quickButtons.push({ action: 'buddy', label: '找搭子', expanded: '', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
+    const quickHtml = quickButtons.map(q => `<button type="button" class="tl-quick-btn home-v5-tile" data-tl-action="${q.action}" data-tl-idx="${idx}" ${q.expanded ? `aria-expanded="${q.expanded}"` : ''} ${q.extra}><span class="home-v5-tile-ic">${homeV5QuickIcon(q.action)}</span><span class="home-v5-tile-label">${q.label}</span></button>`).join('');
+    const eyebrowMain = item === pinned && !isCanceled && !isPostponed && !isTodayShow && !isLiveToday && !isEndedToday
+      ? '<span class="home-v5-next">下一场</span>'
+      : `<span class="home-v5-eyebrow-state" style="background:${badge}">${escapeContributorText(displayArtist)}</span>`;
+    return `
+      <div class="p-3.5 rounded-xl metal-card timeline-card home-v5-card relative flex flex-col gap-2.5 ${item === pinned ? 'timeline-card-next' : ''} ${isCanceled ? 'timeline-card--canceled' : ''} ${isPostponed ? 'timeline-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass(batchKind, item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
+        ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml(batchKind, item.cloudId) : '')}
+        <div class="home-v5-main">
+          <div class="home-v5-poster poster-square-box tour-poster-wrap ${isCanceled ? ' is-cancelled' : ''}">
+            ${posterInner}
+            ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
+            <div class="home-v5-poster-actions">${planPillHtml}${footprintPillHtml}</div>
+          </div>
+          <div class="home-v5-info timeline-card-body">
+            <div class="home-v5-eyebrow">
+              ${eyebrowMain}
+              ${(!isVenueFreeShow(item) && typeof hasShowPerks === 'function' && hasShowPerks(item.perks)) ? `<button type="button" class="home-v5-perks perks-title-badge" data-tl-action="perks" data-tl-idx="${idx}" aria-expanded="false">· 限定福利</button>` : ''}
+              ${lifecycleChip}
+              ${statusChip ? `<span class="home-v5-status">${statusChip}</span>` : ''}
+            </div>
+            <div class="home-v5-title timeline-card-title show-card-title title-clickable" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" data-show-info data-info-title="${escapeContributorText(safeTitle)}" data-info-venue="${escapeContributorText(item.venue || '')}" data-info-price="${escapeContributorText(homePriceText)}" data-info-date="${escapeContributorText(item.date || '')}" data-info-slot="${escapeContributorText(item.slot || '')}" data-info-cloud-id="${escapeContributorText(item.cloudId == null ? '' : item.cloudId)}">${titleHtml}</div>
+            <div class="home-v5-meta timeline-card-meta">
+              ${isCanceled
+                ? `<span class="timeline-meta-line timeline-meta-date show-canceled-date">${item.date} ${weekday}</span>`
+                : `<button type="button" class="timeline-meta-line timeline-meta-date meta-date-ics v5-meta-line" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleHomeTimelineCalendarClick(${idx})"><svg class="v5-meta-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>${item.date} ${weekday}</button>`}
+              <span class="timeline-weather-badge" data-weather-badge data-weather-city="${weatherCity}" data-weather-date="${item.date}" hidden></span>
+              ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
+              ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
+              ${item.venue ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable v5-meta-line" data-full-text="${escapeContributorText(item.venue)}" title="${escapeContributorText(item.venue)}"><svg class="v5-meta-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>${escapeContributorText(item.venue)}</div>` : ''}
+              ${showtimeRowHtml}
+              ${homePriceHtml}
+            </div>
+          </div>
+        </div>
+        <div class="home-v5-sale">${homeTimelineSaleStatusHtml(item, { isCanceled, idx })}</div>
+        <div class="home-v5-actions">${homeSeatBtnHtml}${homeLiveBtnHtml}</div>
+        ${mobileActionsHtml}
+        <div class="tl-quick-bar home-v5-quick" data-tl-bar="${idx}">${quickHtml}</div>
+      </div>
+    `;
+  }).join('');
+}
+
 function renderUpcomingMiniTimeline() {
   const box = document.getElementById('home-upcoming-timeline');
   if (!box) return;
@@ -937,7 +1308,10 @@ function renderUpcomingMiniTimeline() {
     return;
   }
 
-  box.innerHTML = list.map((item, idx) => {
+  const useHomeV5 = typeof isHomeV5TrialEnabled === 'function' && isHomeV5TrialEnabled();
+  box.innerHTML = useHomeV5
+    ? renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCanceledShow)
+    : list.map((item, idx) => {
     const displayArtist = item.artist === 'ONER' || String(item.city).includes('极尽声色') ? 'ONER' : item.artist;
     const badge = (ARTIST_COLORS[displayArtist] || ARTIST_COLORS['ONER']).bg;
     const isCanceled = typeof isTourCancelled === 'function' ? isTourCancelled(item) : (typeof isShowCanceled === 'function' && isShowCanceled(item));
@@ -1099,7 +1473,9 @@ function setupHomeTimelineSwipeHint(count) {
   const hintEl = document.getElementById('home-upcoming-swipe-hint');
   const rail = document.getElementById('home-upcoming-timeline');
   if (!hintEl || !rail) return;
-  const isMobile = window.matchMedia && window.matchMedia('(max-width: 639.98px)').matches;
+  const isMobile = window.matchMedia && window.matchMedia(
+    (typeof isHomeV5TrialEnabled === 'function' && isHomeV5TrialEnabled()) ? '(max-width: 1023.98px)' : '(max-width: 639.98px)'
+  ).matches;
   if (rail._swipeHandler) {
     rail.removeEventListener('scroll', rail._swipeHandler);
     rail._swipeHandler = null;
@@ -1370,6 +1746,7 @@ function handleHomeTimelineAction(action, idx, btn) {
 
 // ================= 📱 手机端快捷工具上移：今日黄历 / 答案之书 / 卡册账本 置于微时间轴标题上方 =================
 function syncHomeQuickToolsPlacement() {
+  if (typeof isHomeV5TrialEnabled === 'function' && isHomeV5TrialEnabled()) return;
   const mobileBox = document.getElementById('home-quick-tools-mobile');
   if (!mobileBox) return;
   const allShowsBtn = document.querySelector('#view-home-page .micro-timeline-all-btn');
@@ -1407,3 +1784,21 @@ if (window.matchMedia) {
 window.addEventListener('resize', syncHomeQuickToolsPlacement);
 
 window.toggleContributorCreditsExpanded = toggleContributorCreditsExpanded;
+window.openHomeV5Preview = openHomeV5Preview;
+window.closeHomeV5Preview = closeHomeV5Preview;
+window.toggleHomeV5Trial = toggleHomeV5Trial;
+
+// 登录态 / 管理员态变化：重新应用 v5 门控与首页布局（不改变登录逻辑）
+document.addEventListener('onerland:auth-change', () => {
+  guardHomeV5UrlEntry();
+  try { if (typeof renderHomeDashboard === 'function') renderHomeDashboard(); } catch (e) { /* ignore */ }
+});
+document.addEventListener('admin-beta-change', () => {
+  guardHomeV5UrlEntry();
+  try { if (typeof renderHomeDashboard === 'function') renderHomeDashboard(); } catch (e) { /* ignore */ }
+});
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', guardHomeV5UrlEntry);
+} else {
+  guardHomeV5UrlEntry();
+}
