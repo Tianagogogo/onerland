@@ -21,8 +21,8 @@ select c.relname as table_name,
          when 'r' then 'SELECT' when 'a' then 'INSERT' when 'w' then 'UPDATE'
          when 'd' then 'DELETE' when '*' then 'ALL' end as cmd,
        (select string_agg(r.rolname, ', ')
-          from unnest(p.polroles) as oid
-          join pg_roles r on r.oid = oid) as roles,
+          from unnest(p.polroles) as role_oid
+          join pg_roles r on r.oid = role_oid) as roles,
        pg_get_expr(p.polqual, p.polrelid) as using_expr,
        pg_get_expr(p.polwithcheck, p.polrelid) as with_check_expr
   from pg_policy p
@@ -32,14 +32,14 @@ select c.relname as table_name,
  order by c.relname, p.polname;
 
 -- 3) 直接授权给 anon/authenticated 的表权限（INSERT/UPDATE/DELETE/SELECT）
-select c.relname as table_name,
+select table_name,
        grantee,
        string_agg(privilege_type, ', ' order by privilege_type) as privileges
   from information_schema.role_table_grants
  where table_schema = 'public'
    and grantee in ('anon', 'authenticated')
- group by c.relname, grantee
- order by c.relname, grantee;
+ group by table_name, grantee
+ order by table_name, grantee;
 
 -- 4) 重点表是否存在（ticket_proofs / content_version / feedback / 投稿 / 搭子请求）
 select table_name
@@ -65,7 +65,7 @@ select c.relname as table_name, t.tgname as trigger_name,
 select p.proname as function_name,
        pg_get_function_identity_arguments(p.oid) as args,
        (select string_agg(r.rolname, ', ')
-          from unnest(p.proacl) a
+          from aclexplode(p.proacl) a
           join pg_roles r on r.oid = a.grantee) as granted_to
   from pg_proc p
   join pg_namespace n on n.oid = p.pronamespace
@@ -79,11 +79,10 @@ select id, name, public, file_size_limit, allowed_mime_types
   from storage.buckets
  order by id;
 
-select b.name as bucket, p.polname,
-       case p.polcmd when 'r' then 'SELECT' when 'a' then 'INSERT'
-         when 'w' then 'UPDATE' when 'd' then 'DELETE' when '*' then 'ALL' end as cmd,
-       pg_get_expr(p.polqual, p.polrelid) as using_expr,
-       pg_get_expr(p.polwithcheck, p.polrelid) as with_check_expr
-  from storage.policies p
-  join storage.buckets b on b.id = p.bucket_id
- order by b.name, p.polname;
+select p.policyname, p.cmd,
+       array_to_string(p.roles, ', ') as roles,
+       p.qual as using_expr,
+       p.with_check as with_check_expr
+  from pg_policies p
+ where p.schemaname = 'storage' and p.tablename = 'objects'
+ order by p.policyname;
