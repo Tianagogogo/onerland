@@ -766,7 +766,7 @@
   const GUIDE_DEFAULT = [
     { id: 'album-universe', cat: 'album', name: '《宇宙蹦迪指南》' },
     { id: 'album-mirror', cat: 'album', name: '《镜象马戏团》' },
-    { id: 'album-extreme', cat: 'album', name: '《极尽声色》' },
+    { id: 'album-extreme', cat: 'album', name: '《Sweet Punch》' },
     { id: 'album-oner', cat: 'album', name: '《ONER》' },
     { id: 'album-ball', cat: 'album', name: '《舞会》' },
     { id: 'album-dragon', cat: 'album', name: '《九天狂龙》' },

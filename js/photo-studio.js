@@ -9,6 +9,21 @@
     { key: 'export', label: '导出', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>', title: '导出' }
   ];
   const BLENDS = ['source-over', 'multiply', 'screen', 'overlay', 'soft-light'];
+  const FONT_FAMILIES = {
+    system: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif',
+    hei: '"Hiragino Sans GB", "Heiti SC", "Microsoft YaHei", sans-serif',
+    song: '"Songti SC", "STSong", "SimSun", serif',
+    kai: '"Kaiti SC", "STKaiti", "KaiTi", "楷体", serif',
+    serif: 'Georgia, "Times New Roman", "Songti SC", serif'
+  };
+  const FONT_OPTIONS = [['system', '系统黑体'], ['hei', '冬青黑体'], ['song', '宋体'], ['kai', '楷体'], ['serif', '衬线英文']];
+  const FONT_WEIGHTS = [['300', '细体'], ['400', '常规'], ['700', '加粗'], ['900', '特粗']];
+  const HSL_CHANNELS = [['global', '全图'], ['red', '红'], ['orange', '橙'], ['yellow', '黄'], ['green', '绿'], ['aqua', '青'], ['blue', '蓝'], ['purple', '紫'], ['magenta', '品红']];
+  function defaultHslChannels() {
+    const out = {};
+    HSL_CHANNELS.forEach(x => { if (x[0] !== 'global') out[x[0]] = { h: 0, s: 0, l: 0 }; });
+    return out;
+  }
   const PREVIEW_MAX = 1200;
   const state = { open: false, activeTab: 'crop', items: [], activeIndex: 0, exporting: false, failed: [], usedNames: {}, previewTimer: 0, logo: null, lastProgress: '' };
 
@@ -30,9 +45,9 @@
   function defaultState() {
     return {
       geo: { rotate: 0, flipX: false, flipY: false, aspect: 'orig', crop: { x: 0, y: 0, w: 1, h: 1 } },
-      color: { tint: 'none', tintStrength: 100, exposure: 0, highlights: 0, shadows: 0, hsl: { h: 0, s: 0, l: 0 }, curvePoints: [[0, 0], [1, 1]] },
+      color: { tint: 'none', tintStrength: 100, exposure: 0, highlights: 0, shadows: 0, temperature: 0, contrast: 0, saturation: 0, hsl: { h: 0, s: 0, l: 0 }, hslChannel: 'global', hslChannels: defaultHslChannels(), curvePoints: [[0, 0], [0.25, 0.25], [0.5, 0.5], [0.75, 0.75], [1, 1]] },
       sharpen: { amount: 0, radius: 1, threshold: 4 },
-      censor: { rects: [], tool: 'rect', style: 'mosaic' },
+      censor: { rects: [], tool: 'rect', style: 'mosaic', brushSize: 32, solidColor: '#f1f5f9' },
       wm: { layers: [], active: -1 },
       export:{ format: 'jpg', quality: 0.9, target: 'none', clearPrivacy: false, keepGps: false }
     };
@@ -197,7 +212,7 @@
   function addWatermarkLayer(type, text) {
     const item = activeItem(); if (!item) return;
     if (item.state.wm.layers.length >= 2) { toast('最多添加 2 层水印'); return; }
-    const layer = { id: `wm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, type: type || 'text', text: text || 'ONERLAND', x: 0.5, y: 0.84, scale: 1, rotation: 0, opacity: 0.85, blend: 'source-over', tile: false, gap: 1.4, visible: true };
+    const layer = { id: `wm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, type: type || 'text', text: text || 'ONERLAND', x: 0.5, y: 0.84, scale: 1, rotation: 0, opacity: 0.85, blend: 'source-over', tile: false, gap: 1.4, visible: true, color: '#ffffff', fontFamily: 'system', fontWeight: 700, italic: false, stroke: true, shadow: false, letterSpacing: 0 };
     item.state.wm.layers.push(layer); item.state.wm.active = item.state.wm.layers.length - 1;
     commit(item, '添加水印'); renderPanel(); schedulePreview();
   }
@@ -243,46 +258,124 @@
     ctx.restore();
     return c;
   }
+  function newCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w || 1)); c.height = Math.max(1, Math.round(h || 1)); return c; }
+  function boxBlurRGBA(data, w, h, r) {
+    if (r <= 0 || w < 1 || h < 1) return;
+    const tmp = new Uint8ClampedArray(data.length); const win = r * 2 + 1;
+    function pass(src, dst, horizontal) {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let sr = 0, sg = 0, sb = 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = horizontal ? Math.min(w - 1, Math.max(0, x + k)) : x;
+          const yy = horizontal ? y : Math.min(h - 1, Math.max(0, y + k));
+          const p = (yy * w + xx) * 4; sr += src[p]; sg += src[p + 1]; sb += src[p + 2];
+        }
+        const q = (y * w + x) * 4; dst[q] = sr / win; dst[q + 1] = sg / win; dst[q + 2] = sb / win; dst[q + 3] = src[q + 3];
+      }
+    }
+    let a = data, b = tmp;
+    for (let n = 0; n < 3; n++) { pass(a, b, true); pass(b, a, false); }
+  }
+  // 对输出画布上的一个蒙版区域应用马赛克 / 真高斯模糊 / 纯色；蒙版外保持原样
+  function applyRegionEffect(ctx, bbox, pathFn, style, color, W, H) {
+    const x0 = Math.max(0, Math.floor(bbox.x)), y0 = Math.max(0, Math.floor(bbox.y));
+    const x1 = Math.min(W, Math.ceil(bbox.x + bbox.w)), y1 = Math.min(H, Math.ceil(bbox.y + bbox.h));
+    if (x1 - x0 < 1 || y1 - y0 < 1) return;
+    const pad = style === 'blur' ? Math.max(4, Math.ceil(Math.min(W, H) * 0.015)) : 0;
+    const sx = Math.max(0, x0 - pad), sy = Math.max(0, y0 - pad), ex = Math.min(W, x1 + pad), ey = Math.min(H, y1 + pad);
+    const cw = ex - sx, ch = ey - sy; if (cw < 1 || ch < 1) return;
+    const srcC = newCanvas(cw, ch), sctx = srcC.getContext('2d', { willReadFrequently: true });
+    sctx.drawImage(ctx.canvas, sx, sy, cw, ch, 0, 0, cw, ch);
+    const effC = newCanvas(cw, ch), ectx = effC.getContext('2d');
+    if (style === 'solid') {
+      ectx.fillStyle = color || '#f1f5f9'; ectx.fillRect(0, 0, cw, ch);
+    } else if (style === 'blur') {
+      const br = Math.max(2, Math.round(Math.min(W, H) * 0.012));
+      const im = sctx.getImageData(0, 0, cw, ch); boxBlurRGBA(im.data, cw, ch, br); ectx.putImageData(im, 0, 0);
+    } else {
+      const factor = Math.max(6, Math.round(Math.min(W, H) / 64));
+      const sw = Math.max(1, Math.ceil(cw / factor)), sh = Math.max(1, Math.ceil(ch / factor));
+      const small = newCanvas(sw, sh), sm = small.getContext('2d'); sm.imageSmoothingEnabled = true; sm.drawImage(srcC, 0, 0, cw, ch, 0, 0, sw, sh);
+      ectx.imageSmoothingEnabled = false; ectx.drawImage(small, 0, 0, sw, sh, 0, 0, cw, ch); small.width = 0; small.height = 0;
+    }
+    const mask = newCanvas(cw, ch), mctx = mask.getContext('2d');
+    mctx.save(); mctx.translate(-sx, -sy); mctx.fillStyle = '#fff'; mctx.strokeStyle = '#fff'; pathFn(mctx); mctx.restore();
+    ectx.globalCompositeOperation = 'destination-in'; ectx.drawImage(mask, 0, 0); ectx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(effC, sx, sy);
+    srcC.width = 0; effC.width = 0; mask.width = 0;
+  }
   function renderCensor(ctx, item, s, W, H) {
     const rects = s.censor && s.censor.rects || [];
     rects.forEach(rc => {
+      const style = rc.style || 'mosaic';
+      if (rc.type === 'stroke') {
+        const pts = (rc.points || []).map(p => { const q = origToOutput(p[0], p[1], s.geo); return [q[0] * W, q[1] * H]; });
+        if (!pts.length) return;
+        const widthPx = Math.max(1, (+rc.size || 0.032) * Math.min(W, H));
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        pts.forEach(p => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
+        const bbox = { x: x0 - widthPx / 2, y: y0 - widthPx / 2, w: (x1 - x0) + widthPx, h: (y1 - y0) + widthPx };
+        const pathFn = c => {
+          c.lineWidth = widthPx; c.lineCap = 'round'; c.lineJoin = 'round';
+          if (pts.length === 1) { c.beginPath(); c.arc(pts[0][0], pts[0][1], widthPx / 2, 0, Math.PI * 2); c.fill(); return; }
+          c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+          c.stroke();
+        };
+        applyRegionEffect(ctx, bbox, pathFn, style, rc.color, W, H);
+        return;
+      }
       const pts = [[rc.x, rc.y], [rc.x + rc.w, rc.y], [rc.x + rc.w, rc.y + rc.h], [rc.x, rc.y + rc.h]].map(p => origToOutput(p[0], p[1], s.geo));
       const xs = pts.map(p => p[0] * W), ys = pts.map(p => p[1] * H);
       const x = Math.max(0, Math.floor(Math.min.apply(null, xs))), y = Math.max(0, Math.floor(Math.min.apply(null, ys)));
       const x2 = Math.min(W, Math.ceil(Math.max.apply(null, xs))), y2 = Math.min(H, Math.ceil(Math.max.apply(null, ys)));
       const rw = x2 - x, rh = y2 - y; if (rw < 1 || rh < 1) return;
-      const style = rc.style || 'mosaic';
-      ctx.save(); ctx.beginPath(); ctx.rect(x, y, rw, rh); ctx.clip();
-      if (style === 'solid') { ctx.fillStyle = rc.color || '#f1f5f9'; ctx.fillRect(x, y, rw, rh); }
-      else if (style === 'blur') { const br = Math.max(2, Math.min(W, H) * 0.025); ctx.filter = `blur(${br}px)`; ctx.drawImage(ctx.canvas, x, y, rw, rh, x, y, rw, rh); ctx.filter = 'none'; }
-      else {
-        const factor = Math.max(6, Math.round(Math.min(W, H) / 70));
-        const sw = Math.max(1, Math.ceil(rw / factor)), sh = Math.max(1, Math.ceil(rh / factor));
-        const small = document.createElement('canvas'); small.width = sw; small.height = sh;
-        const sctx = small.getContext('2d'); sctx.drawImage(ctx.canvas, x, y, rw, rh, 0, 0, sw, sh);
-        ctx.imageSmoothingEnabled = false; ctx.drawImage(small, 0, 0, sw, sh, x, y, sw * factor, sh * factor); ctx.imageSmoothingEnabled = true;
-        small.width = 0; small.height = 0;
-      }
-      ctx.restore();
+      const pathFn = rc.shape === 'circle'
+        ? c => { c.beginPath(); c.ellipse(x + rw / 2, y + rh / 2, Math.max(1, rw / 2), Math.max(1, rh / 2), 0, 0, Math.PI * 2); c.fill(); }
+        : c => { c.beginPath(); c.rect(x, y, rw, rh); c.fill(); };
+      applyRegionEffect(ctx, { x, y, w: rw, h: rh }, pathFn, style, rc.color || (s.censor && s.censor.solidColor) || '#f1f5f9', W, H);
     });
+  }
+  function fontStack(key) { return FONT_FAMILIES[key] || FONT_FAMILIES.system; }
+  function watermarkFont(layer, fs) { return `${layer.italic ? 'italic ' : ''}${Number(layer.fontWeight) || 700} ${fs}px ${fontStack(layer.fontFamily)}`; }
+  function measureTextRun(layer, text, fs, spacing) {
+    const c = document.createElement('canvas').getContext('2d'); c.font = watermarkFont(layer, fs);
+    const str = String(text || ''); const chars = Array.from(str);
+    if (spacing <= 0) return c.measureText(str).width;
+    let w = 0; chars.forEach(ch => { w += c.measureText(ch).width; }); return w + spacing * Math.max(0, chars.length - 1);
+  }
+  function drawTextRun(ctx, layer, text, cx, cy, fs, spacing) {
+    const str = String(text || ''); if (!str) return;
+    const chars = Array.from(str); const strokeOn = layer.stroke !== false;
+    const fill = layer.color || '#ffffff';
+    if (strokeOn) { ctx.strokeStyle = layer.strokeColor || 'rgba(0,0,0,.55)'; ctx.lineWidth = Math.max(1, fs * 0.08); ctx.lineJoin = 'round'; }
+    ctx.fillStyle = fill;
+    if (layer.shadow) { ctx.shadowColor = 'rgba(0,0,0,.48)'; ctx.shadowBlur = Math.max(2, fs * 0.18); ctx.shadowOffsetY = Math.max(1, fs * 0.06); } else { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+    if (spacing <= 0) {
+      ctx.textAlign = 'center';
+      if (strokeOn) ctx.strokeText(str, cx, cy);
+      ctx.fillText(str, cx, cy);
+      return;
+    }
+    ctx.textAlign = 'left';
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const total = widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, chars.length - 1);
+    let x = cx - total / 2;
+    chars.forEach((ch, i) => { if (strokeOn) ctx.strokeText(ch, x, cy); ctx.fillText(ch, x, cy); x += widths[i] + spacing; });
   }
   function drawWatermarkText(ctx, layer, px, py, minDim) {
     const fs = Math.max(10, minDim * 0.07 * (layer.scale || 1));
-    ctx.font = `700 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const tw = ctx.measureText(layer.text || '').width;
+    ctx.font = watermarkFont(layer, fs); ctx.textBaseline = 'middle';
+    const str = layer.text || ''; const spacing = Math.max(0, +layer.letterSpacing || 0) * fs;
     if (layer.tile) {
+      const tw = measureTextRun(layer, str, fs, spacing);
       const stepX = Math.max(20, tw + fs * (layer.gap || 1.4)), stepY = Math.max(20, fs * 2.6);
       ctx.save(); ctx.rotate((layer.rotation || 0) * Math.PI / 180);
-      for (let y = -ctx.canvas.height; y < ctx.canvas.height * 2; y += stepY) for (let x = -ctx.canvas.width; x < ctx.canvas.width * 2; x += stepX) {
-        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = Math.max(1, fs * 0.08); ctx.strokeText(layer.text || '', x, y);
-        ctx.fillStyle = '#ffffff'; ctx.fillText(layer.text || '', x, y);
-      }
+      for (let y = -ctx.canvas.height; y < ctx.canvas.height * 2; y += stepY) for (let x = -ctx.canvas.width; x < ctx.canvas.width * 2; x += stepX) drawTextRun(ctx, layer, str, x, y, fs, spacing);
       ctx.restore();
     } else {
       ctx.save(); ctx.translate(px, py); ctx.rotate((layer.rotation || 0) * Math.PI / 180);
-      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = Math.max(1, fs * 0.08); ctx.strokeText(layer.text || '', 0, 0);
-      ctx.fillStyle = '#ffffff'; ctx.fillText(layer.text || '', 0, 0); ctx.restore();
+      drawTextRun(ctx, layer, str, 0, 0, fs, spacing); ctx.restore();
     }
   }
   function drawWatermarks(ctx, item, s, W, H) {
@@ -310,6 +403,45 @@
       } else drawWatermarkText(ctx, layer, px, py, minDim);
       ctx.restore();
     });
+  }
+  function watermarkBox(item, layer, W, H) {
+    const s = item && item.state; if (!s || !layer) return null;
+    const [u, v] = origToOutput(layer.x == null ? 0.5 : layer.x, layer.y == null ? 0.84 : layer.y, s.geo);
+    const cx = u * W, cy = v * H, minDim = Math.min(W, H), rot = (+layer.rotation || 0) * Math.PI / 180;
+    let hw = 0, hh = 0;
+    if (layer.type === 'logo') {
+      if (!state.logo || !state.logo.img) return null;
+      const img = state.logo.img, iw = img.width || img.naturalWidth || 1, ih = img.height || img.naturalHeight || 1;
+      const dw = minDim * 0.28 * (layer.scale || 1), dh = dw * (ih / iw); hw = dw / 2; hh = dh / 2;
+    } else {
+      const fs = Math.max(10, minDim * 0.07 * (layer.scale || 1));
+      const spacing = Math.max(0, +layer.letterSpacing || 0) * fs;
+      const tw = measureTextRun(layer, layer.text || '', fs, spacing);
+      hw = Math.max(tw / 2, fs * 0.5); hh = fs * 0.64;
+    }
+    return { cx, cy, hw, hh, rot };
+  }
+  function watermarkLocalPoint(box, px, py) {
+    const dx = px - box.cx, dy = py - box.cy, c = Math.cos(box.rot), s = Math.sin(box.rot);
+    return [dx * c + dy * s, -dx * s + dy * c];
+  }
+  function watermarkHandlePoint(box) {
+    const c = Math.cos(box.rot), s = Math.sin(box.rot);
+    return [box.cx + box.hw * c - box.hh * s, box.cy + box.hw * s + box.hh * c];
+  }
+  function drawWatermarkOverlay(ctx, item, W, H) {
+    if (!item || state.activeTab !== 'watermark') return;
+    const layers = item.state.wm.layers || []; const idx = item.state.wm.active;
+    if (idx < 0 || idx >= layers.length) return;
+    const box = watermarkBox(item, layers[idx], W, H); if (!box) return;
+    const r = Math.max(8, Math.min(W, H) * 0.024), lw = Math.max(1.5, Math.min(W, H) * 0.003);
+    ctx.save(); ctx.translate(box.cx, box.cy); ctx.rotate(box.rot);
+    ctx.setLineDash([Math.max(6, Math.min(W, H) * 0.012), Math.max(4, Math.min(W, H) * 0.008)]);
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = lw; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 4;
+    ctx.strokeRect(-box.hw, -box.hh, box.hw * 2, box.hh * 2);
+    ctx.setLineDash([]); ctx.beginPath(); ctx.arc(box.hw, box.hh, r, 0, Math.PI * 2); ctx.fillStyle = '#20242a'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(box.hw - r * 0.45, box.hh); ctx.lineTo(box.hw + r * 0.45, box.hh); ctx.moveTo(box.hw, box.hh - r * 0.45); ctx.lineTo(box.hw, box.hh + r * 0.45); ctx.stroke();
+    ctx.restore();
   }
   function renderPhoto(item, maxDim) {
     const s = item.state;
@@ -346,6 +478,7 @@
       const r = renderPhoto(item, PREVIEW_MAX);
       disp.width = r.width; disp.height = r.height;
       const ctx = disp.getContext('2d'); ctx.clearRect(0, 0, r.width, r.height); ctx.drawImage(r.canvas, 0, 0);
+      drawWatermarkOverlay(ctx, item, r.width, r.height);
       r.canvas.width = 0; r.canvas.height = 0;
     } catch (err) { toast('预览失败：' + (err && err.message ? err.message : '请重试')); }
     updateHistoryButtons();
@@ -427,29 +560,152 @@
       schedulePreview();
     }
   }
-  function sampleBorderColor(p) {
-    const c = document.getElementById('ps-canvas'); if (!c) return '#f1f5f9';
+  function sampleBorderColor(p, item) {
+    const c = document.getElementById('ps-canvas'); if (!c) return (item && item.state.censor.solidColor) || '#f1f5f9';
     try {
-      const ctx = c.getContext('2d'); const x = Math.round(Math.min(p.u0, p.u1) * c.width), y = Math.round(Math.min(p.v0, p.v1) * c.height);
-      const w = Math.max(1, Math.round(Math.abs(p.u1 - p.u0) * c.width)), h = Math.max(1, Math.round(Math.abs(p.v1 - p.v0) * c.height));
-      const pts = [[x + w / 2, Math.max(0, y - 2)], [x + w / 2, Math.min(c.height - 1, y + h + 2)], [Math.max(0, x - 2), y + h / 2], [Math.min(c.width - 1, x + w + 2), y + h / 2]];
-      let r = 0, g = 0, b = 0, n = 0; pts.forEach(pt => { const d = ctx.getImageData(Math.floor(pt[0]), Math.floor(pt[1]), 1, 1).data; r += d[0]; g += d[1]; b += d[2]; n++; });
+      const ctx = c.getContext('2d'); const cw = c.width, ch = c.height;
+      const x = Math.round(Math.min(p.u0, p.u1) * cw), y = Math.round(Math.min(p.v0, p.v1) * ch);
+      const w = Math.max(1, Math.round(Math.abs(p.u1 - p.u0) * cw)), h = Math.max(1, Math.round(Math.abs(p.v1 - p.v0) * ch));
+      const pts = [];
+      for (let i = 1; i <= 5; i++) {
+        const fx = i / 6;
+        pts.push([x + w * fx, Math.max(0, y - 2)], [x + w * fx, Math.min(ch - 1, y + h + 2)]);
+        pts.push([Math.max(0, x - 2), y + h * fx], [Math.min(cw - 1, x + w + 2), y + h * fx]);
+      }
+      let r = 0, g = 0, b = 0, n = 0;
+      pts.forEach(pt => {
+        const px = Math.min(cw - 1, Math.max(0, Math.floor(pt[0]))), py = Math.min(ch - 1, Math.max(0, Math.floor(pt[1])));
+        const d = ctx.getImageData(px, py, 1, 1).data; if (d[3] > 0) { r += d[0]; g += d[1]; b += d[2]; n++; }
+      });
+      if (!n) return (item && item.state.censor.solidColor) || '#f1f5f9';
       return `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`;
-    } catch (_) { return '#f1f5f9'; }
+    } catch (_) { return (item && item.state.censor.solidColor) || '#f1f5f9'; }
+  }
+  function onPointerDown(ev) {
+    const item = activeItem(); if (!item || state.exporting) return;
+    const p = canvasPoint(ev); ev.preventDefault();
+    try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (_) {}
+    const geo = item.state.geo;
+    if (state.activeTab === 'crop') { drag = { kind: 'crop', u0: p.u, v0: p.v, u1: p.u, v1: p.v }; showDraft(p.u, p.v, p.u, p.v); }
+    else if (state.activeTab === 'censor') {
+      const tool = item.state.censor.tool || 'rect';
+      if (tool === 'face') return;
+      if (tool === 'brush') {
+        const q = outputToOrig(p.u, p.v, geo);
+        const rec = { type: 'stroke', points: [[q[0], q[1]]], size: clamp((+item.state.censor.brushSize || 32) / 1000, 0.004, 0.12), style: item.state.censor.style || 'mosaic', color: item.state.censor.solidColor || '#f1f5f9' };
+        item.state.censor.rects.push(rec); drag = { kind: 'brush', record: rec }; schedulePreview(); return;
+      }
+      if (tool === 'avatar') {
+        const q = outputToOrig(p.u, p.v, geo);
+        drag = { kind: 'avatar', center: [q[0], q[1]], cu: p.u, cv: p.v, cw: p.cw, ch: p.ch, r: 0 };
+        return;
+      }
+      drag = { kind: 'censor', tool, u0: p.u, v0: p.v, u1: p.u, v1: p.v }; showDraft(p.u, p.v, p.u, p.v);
+    } else if (state.activeTab === 'watermark') {
+      const layers = item.state.wm.layers || []; if (!layers.length) { toast('先添加一层水印'); return; }
+      const c = document.getElementById('ps-canvas'); const cw = Math.max(1, c.width), ch = Math.max(1, c.height);
+      const px = p.u * cw, py = p.v * ch; const tol = Math.max(14, Math.min(cw, ch) * 0.045);
+      let activeIdx = item.state.wm.active >= 0 && item.state.wm.active < layers.length ? item.state.wm.active : layers.length - 1;
+      const aBox = watermarkBox(item, layers[activeIdx], cw, ch);
+      if (aBox) {
+        const hp = watermarkHandlePoint(aBox);
+        if (Math.hypot(px - hp[0], py - hp[1]) <= tol) {
+          item.state.wm.active = activeIdx;
+          drag = { kind: 'wm-scale', idx: activeIdx, startScale: +layers[activeIdx].scale || 1, center: [aBox.cx, aBox.cy], startDist: Math.max(1, Math.hypot(px - aBox.cx, py - aBox.cy)) };
+          return;
+        }
+      }
+      let picked = -1;
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const box = watermarkBox(item, layers[i], cw, ch); if (!box) continue;
+        const lp = watermarkLocalPoint(box, px, py);
+        if (Math.abs(lp[0]) <= box.hw + tol * 0.6 && Math.abs(lp[1]) <= box.hh + tol * 0.6) { picked = i; break; }
+      }
+      if (picked < 0) {
+        let best = 1e9;
+        layers.forEach((ly, i) => { const q = origToOutput(ly.x, ly.y, geo); const d = Math.hypot(q[0] - p.u, q[1] - p.v); if (d < best) { best = d; picked = i; } });
+      }
+      if (picked < 0 || !layers[picked]) return;
+      item.state.wm.active = picked;
+      const box = watermarkBox(item, layers[picked], cw, ch);
+      const off = box ? [(box.cx - px) / cw, (box.cy - py) / ch] : [0, 0];
+      drag = { kind: 'wm', idx: picked, offU: off[0], offV: off[1] };
+      renderPanel(); schedulePreview();
+    }
+  }
+  function onPointerMove(ev) {
+    const item = activeItem(); if (!item || !drag) return;
+    const p = canvasPoint(ev); const geo = item.state.geo;
+    if (drag.kind === 'brush') {
+      const q = outputToOrig(p.u, p.v, geo); const pts = drag.record.points; const last = pts[pts.length - 1];
+      const lo = origToOutput(last[0], last[1], geo);
+      if (Math.hypot(lo[0] - p.u, lo[1] - p.v) > 0.0025) { pts.push([q[0], q[1]]); schedulePreview(); }
+      return;
+    }
+    if (drag.kind === 'avatar') {
+      const minD = Math.max(1, Math.min(p.cw, p.ch));
+      drag.r = clamp(Math.hypot((p.u - drag.cu) * p.cw, (p.v - drag.cv) * p.ch) / minD, 0.025, 0.7);
+      const rx = drag.r * minD / Math.max(1, p.cw), ry = drag.r * minD / Math.max(1, p.ch);
+      showDraft(drag.cu - rx, drag.cv - ry, drag.cu + rx, drag.cv + ry);
+      return;
+    }
+    if (drag.kind === 'wm-scale') {
+      const c = document.getElementById('ps-canvas'); const px = p.u * c.width, py = p.v * c.height;
+      const ly = item.state.wm.layers[drag.idx]; if (!ly) return;
+      const dist = Math.hypot(px - drag.center[0], py - drag.center[1]);
+      ly.scale = clamp(drag.startScale * (dist / Math.max(1, drag.startDist)), 0.2, 5);
+      ev.preventDefault(); schedulePreview(); return;
+    }
+    if (drag.kind === 'wm') {
+      const ly = item.state.wm.layers[drag.idx]; if (!ly) return;
+      ev.preventDefault();
+      const [ox, oy] = outputToOrig(clamp(p.u + drag.offU, -0.25, 1.25), clamp(p.v + drag.offV, -0.25, 1.25), geo);
+      ly.x = clamp(ox, -0.25, 1.25); ly.y = clamp(oy, -0.25, 1.25);
+      schedulePreview(); return;
+    }
+    if (!drag.u0 && drag.u0 !== 0) return;
+    drag.u1 = p.u; drag.v1 = p.v; drag.cw = p.cw; drag.ch = p.ch;
+    ev.preventDefault();
+    if (drag.kind === 'censor' || drag.kind === 'crop') {
+      let u0 = drag.u0, v0 = drag.v0, u1 = drag.u1, v1 = drag.v1;
+      if (drag.kind === 'crop' && item.state.geo.aspect && item.state.geo.aspect !== 'orig' && item.state.geo.aspect !== 'free') {
+        const parts = item.state.geo.aspect.split(':').map(Number), ratio = parts[0] / parts[1];
+        const dv = Math.max(0.06, Math.abs(v1 - v0)); const duFix = clamp(ratio * dv * p.ch / p.cw, 0.02, 1);
+        u1 = u0 + Math.sign(u1 - u0 || 1) * duFix;
+      }
+      showDraft(u0, v0, u1, v1);
+    }
   }
   function onPointerUp(ev) {
     const item = activeItem(); if (!item || !drag) return;
     const d = drag; drag = null; hideDraft();
-    if (d.kind === 'brush') { commit(item, '涂抹打码'); return; }
+    if (d.kind === 'brush') { commit(item, '涂抹打码'); renderPanel(); return; }
+    if (d.kind === 'wm') { commit(item, '移动水印'); renderPanel(); schedulePreview(); return; }
+    if (d.kind === 'wm-scale') { commit(item, '缩放水印'); renderPanel(); schedulePreview(); return; }
+    if (d.kind === 'avatar') {
+      const r = d.r || 0.07; const cw = d.cw || 800, ch = d.ch || 600, minD = Math.min(cw, ch);
+      const rx = r * minD / cw, ry = r * minD / ch;
+      const a = outputToOrig(clamp(d.cu - rx, 0, 1), clamp(d.cv - ry, 0, 1), item.state.geo), b = outputToOrig(clamp(d.cu + rx, 0, 1), clamp(d.cv + ry, 0, 1), item.state.geo);
+      const x = clamp(Math.min(a[0], b[0]), 0, 1), y = clamp(Math.min(a[1], b[1]), 0, 1);
+      const w = clamp(Math.abs(b[0] - a[0]), 0.01, 1 - x), h = clamp(Math.abs(b[1] - a[1]), 0.01, 1 - y);
+      const style = item.state.censor.style || 'mosaic';
+      const rc = { x, y, w, h, shape: 'circle', style };
+      if (style === 'solid') rc.color = item.state.censor.solidColor || '#f1f5f9';
+      item.state.censor.rects.push(rc); commit(item, '头像快遮'); renderPanel(); schedulePreview(); return;
+    }
+    if (!d.u0 && d.u0 !== 0) return;
     const u0 = Math.min(d.u0, d.u1), u1 = Math.max(d.u0, d.u1), v0 = Math.min(d.v0, d.v1), v1 = Math.max(d.v0, d.v1);
     if (u1 - u0 < 0.012 || v1 - v0 < 0.012) return;
     if (d.kind === 'censor') {
       const a = outputToOrig(u0, v0, item.state.geo), b = outputToOrig(u1, v1, item.state.geo);
       const x = clamp(Math.min(a[0], b[0]), 0, 1), y = clamp(Math.min(a[1], b[1]), 0, 1);
       const w = clamp(Math.max(Math.abs(b[0] - a[0]), 0.006), 0.006, 1 - x), h = clamp(Math.max(Math.abs(b[1] - a[1]), 0.006), 0.006, 1 - y);
-      let style = item.state.censor.style || 'mosaic'; if (d.tool === 'solid' || d.tool === 'avatar') style = 'solid';
-      const rc = { x, y, w, h, style }; if (style === 'solid') rc.color = d.tool === 'avatar' ? '#f1f5f9' : sampleBorderColor({ u0: u0, v0: v0, u1: u1, v1: v1 });
-      item.state.censor.rects.push(rc); commit(item, '添加打码'); renderPanel(); return;
+      const isSample = d.tool === 'solid';
+      const style = isSample ? 'solid' : (item.state.censor.style || 'mosaic');
+      const rc = { x, y, w, h, style };
+      if (isSample) { rc.color = sampleBorderColor({ u0: u0, v0: v0, u1: u1, v1: v1 }, item); rc.sampled = true; }
+      else if (style === 'solid') rc.color = item.state.censor.solidColor || '#f1f5f9';
+      item.state.censor.rects.push(rc); commit(item, isSample ? '吸色盖字' : '添加打码'); renderPanel(); schedulePreview(); return;
     }
     if (d.kind === 'crop') {
       const g = item.state.geo;
@@ -464,7 +720,6 @@
       g.crop = { x: clamp(old.x + u0 * old.w, 0, 1), y: clamp(old.y + v0 * old.h, 0, 1), w: clamp(du * old.w, 0.05, 1), h: clamp(dv * old.h, 0.05, 1) };
       commit(item, '自由裁切'); renderPanel(); return;
     }
-    if (d.kind === 'wm') { commit(item, '移动水印'); }
   }
   function applyAspect(item, key) {
     const g = item.state.geo;
@@ -502,7 +757,10 @@
         const b = det.box || det; const x0 = b.x / W, y0 = b.y / H, x1 = (b.x + b.width) / W, y1 = (b.y + b.height) / H;
         const c1 = outputToOrig(clamp(x0, 0, 1), clamp(y0, 0, 1), item.state.geo), c2 = outputToOrig(clamp(x1, 0, 1), clamp(y1, 0, 1), item.state.geo);
         const x = clamp(Math.min(c1[0], c2[0]), 0, 1), y = clamp(Math.min(c1[1], c2[1]), 0, 1), w = clamp(Math.abs(c2[0] - c1[0]), 0.006, 1 - x), h = clamp(Math.abs(c2[1] - c1[1]), 0.006, 1 - y);
-        item.state.censor.rects.push({ x, y, w, h, style: 'mosaic' }); added++;
+        const fstyle = item.state.censor.style || 'mosaic';
+        const frec = { x, y, w, h, style: fstyle, source: 'face' };
+        if (fstyle === 'solid') frec.color = item.state.censor.solidColor || '#f1f5f9';
+        item.state.censor.rects.push(frec); added++;
       });
       preview.canvas.width = 0; preview.canvas.height = 0;
       if (added) { commit(item, '人脸检测打码'); renderPanel(); } else toast('未检测到人脸，可手动框选或涂抹');
@@ -671,7 +929,23 @@
 
   // ---------- 面板渲染 ----------
   function slider(label, field, min, max, step, val, unit) {
-    return `<label class="ps-slider-row"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-ps-field="${field}" /><span class="ps-slider-val" data-ps-val="${field}">${val}${unit || ''}</span></label>`;
+    return `<label class="ps-slider-row"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-ps-field="${field}" data-ps-unit="${unit || ''}" /><span class="ps-slider-val" data-ps-val="${field}">${val}${unit || ''}</span></label>`;
+  }
+  function buildCurveSvgPath(points) {
+    try {
+      const lut = ONER_COLOR.buildCurveLut(points || [[0, 0], [1, 1]]); let d = '';
+      for (let i = 0; i <= 40; i++) { const x = i / 40; const px = Math.round(x * 240), py = (140 - (lut[Math.round(x * 255)] / 255) * 140).toFixed(1); d += `${i ? 'L' : 'M'}${px} ${py} `; }
+      return d.trim();
+    } catch (_) { return 'M0 140 L240 0'; }
+  }
+  function syncCurveSvg(svg, points) {
+    if (!svg) return;
+    const path = svg.querySelector('#ps-curve-path'); if (path) path.setAttribute('d', buildCurveSvgPath(points));
+    svg.querySelectorAll('[data-curve-idx]').forEach(circle => {
+      const i = Number(circle.dataset.curveIdx), p = points[i]; if (!p) return;
+      circle.setAttribute('cx', (clamp(+p[0] || 0, 0, 1) * 240).toFixed(1));
+      circle.setAttribute('cy', ((1 - clamp(+p[1] || 0, 0, 1)) * 140).toFixed(1));
+    });
   }
   function renderPanel() {
     const panel = document.getElementById('ps-panel'); if (!panel) return;
@@ -687,38 +961,88 @@
         <div class="ps-hint">${s.geo.aspect === 'orig' || s.geo.aspect === 'free' ? '在画布上拖拽可自由裁切；' : `已锁定 ${s.geo.aspect}，在画布上拖拽可移动裁切范围；`}旋转/翻转后打码与水印按原图坐标自动重映射。</div>`;
     } else if (state.activeTab === 'color') {
       const tints = [['none', '原色'], ['deyelllow', '中性去黄'], ['depurple', '减紫'], ['deblue', '减蓝'], ['stagewhite', '舞台暖白']];
-      body = `<div class="ps-row">${tints.map(t => `<button type="button" class="ps-chip${s.color.tint === t[0] ? ' is-on' : ''}" data-ps-tint="${t[0]}">${t[1]}</button>`).join('')}</div>
-        ${slider('强度', 'tintStrength', 0, 100, 1, s.color.tintStrength, '')}
-        ${slider('曝光', 'exposure', -2, 2, 0.05, s.color.exposure, '')}
-        ${slider('高光', 'highlights', -100, 100, 1, s.color.highlights, '')}
-        ${slider('阴影', 'shadows', -100, 100, 1, s.color.shadows, '')}
-        ${slider('色相', 'hslH', -30, 30, 1, s.color.hsl.h, '°')}
-        ${slider('饱和', 'hslS', -100, 100, 1, s.color.hsl.s, '')}
-        ${slider('明度', 'hslL', -100, 100, 1, s.color.hsl.l, '')}
-        <div class="ps-panel-title">USM 锐化（非 AI）</div>
-        ${slider('强度', 'usmAmount', 0, 1.5, 0.05, s.sharpen.amount, '')}
-        ${slider('半径', 'usmRadius', 0.5, 2.5, 0.1, s.sharpen.radius, '')}
-        ${slider('阈值', 'usmThreshold', 0, 30, 1, s.sharpen.threshold, '')}
+      const chKey = s.color.hslChannel || 'global';
+      const chObj = chKey === 'global' ? s.color.hsl : ((s.color.hslChannels || {})[chKey] || { h: 0, s: 0, l: 0 });
+      const chLabel = (HSL_CHANNELS.find(x => x[0] === chKey) || ['', '全图'])[1];
+      const curvePts = Array.isArray(s.color.curvePoints) && s.color.curvePoints.length >= 2 ? s.color.curvePoints : [[0, 0], [1, 1]];
+      const dots = curvePts.map((p, i) => `<circle data-curve-idx="${i}" cx="${(clamp(+p[0] || 0, 0, 1) * 240).toFixed(1)}" cy="${((1 - clamp(+p[1] || 0, 0, 1)) * 140).toFixed(1)}" r="${i === 0 || i === curvePts.length - 1 ? '6' : '7'}" fill="${i === 0 || i === curvePts.length - 1 ? '#6b7078' : '#20242a'}" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('');
+      body = `<div class="ps-sect ps-sect-sharpen">
+          <div class="ps-sect-head"><span>✨ 锐化 · USM 实时</span><span class="ps-sect-tag">置顶</span></div>
+          ${slider('锐化强度', 'usmAmount', 0, 1.5, 0.05, s.sharpen.amount, '')}
+          ${slider('半径', 'usmRadius', 0.5, 2.5, 0.1, s.sharpen.radius, '')}
+          ${slider('阈值', 'usmThreshold', 0, 30, 1, s.sharpen.threshold, '')}
+        </div>
+        <div class="ps-sect">
+          <div class="ps-sect-head"><span>光效与色彩</span></div>
+          ${slider('饱和度', 'saturation', -100, 100, 1, s.color.saturation || 0, '')}
+          ${slider('对比度', 'contrast', -100, 100, 1, s.color.contrast || 0, '')}
+          ${slider('色温', 'temperature', -100, 100, 1, s.color.temperature || 0, '')}
+          ${slider('曝光', 'exposure', -2, 2, 0.05, s.color.exposure, '')}
+          ${slider('高光', 'highlights', -100, 100, 1, s.color.highlights, '')}
+          ${slider('阴影', 'shadows', -100, 100, 1, s.color.shadows, '')}
+        </div>
+        <div class="ps-sect">
+          <div class="ps-sect-head"><span>HSL · ${chLabel}</span><span class="ps-hint">按色相分区微调</span></div>
+          <div class="ps-row ps-hsl-row">${HSL_CHANNELS.map(c => `<button type="button" class="ps-chip ps-chip-sm${chKey === c[0] ? ' is-on' : ''}" data-ps-hsl-ch="${c[0]}">${c[1]}</button>`).join('')}</div>
+          ${slider('色相', 'hslH', -60, 60, 1, chObj.h || 0, '°')}
+          ${slider('饱和', 'hslS', -100, 100, 1, chObj.s || 0, '')}
+          ${slider('明度', 'hslL', -100, 100, 1, chObj.l || 0, '')}
+        </div>
+        <div class="ps-sect">
+          <div class="ps-sect-head"><span>曲线</span><span class="ps-hint">拖圆点 · 点空白加控制点</span></div>
+          <div class="ps-curve-wrap"><svg id="ps-curve-svg" class="ps-curve" viewBox="0 0 240 140" preserveAspectRatio="none" aria-label="曲线调整">
+            <rect x="0" y="0" width="240" height="140" fill="#f6f4f4"/>
+            <path d="M0 140 L240 0" stroke="#d8d6d6" stroke-width="1" stroke-dasharray="4 4" fill="none" vector-effect="non-scaling-stroke"/>
+            <path id="ps-curve-path" d="${buildCurveSvgPath(curvePts)}" stroke="#20242a" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+            ${dots}
+          </svg></div>
+          <div class="ps-row"><span class="ps-hint">双击中间圆点可删除</span><button type="button" class="ps-chip ps-chip-sm" data-ps-curve-reset="1">重置曲线</button></div>
+        </div>
+        <div class="ps-sect">
+          <div class="ps-sect-head"><span>去偏色</span></div>
+          <div class="ps-row">${tints.map(t => `<button type="button" class="ps-chip${s.color.tint === t[0] ? ' is-on' : ''}" data-ps-tint="${t[0]}">${t[1]}</button>`).join('')}</div>
+          ${slider('强度', 'tintStrength', 0, 100, 1, s.color.tintStrength, '')}
+        </div>
         <div class="ps-row"><button type="button" class="ps-chip" data-ps-apply-all="color">应用到全部</button></div>`;
     } else if (state.activeTab === 'censor') {
       const tools = [['rect', '框选'], ['solid', '吸色盖字'], ['avatar', '头像快遮'], ['brush', '自由涂抹'], ['face', '人脸检测']];
       const styles = [['mosaic', '马赛克'], ['blur', '高斯模糊'], ['solid', '纯色']];
+      const tool = s.censor.tool || 'rect';
+      const toolHints = {
+        rect: '框选：拖拽选区，按上方样式生效（马赛克 / 高斯模糊 / 纯色）。',
+        solid: '吸色盖字：框住文字，自动吸取选区外圈颜色盖住，效果与周围一致。',
+        avatar: '头像快遮：在头像上点一下即可圆形遮住，拖拽可调圆形大小；按上方样式生效。',
+        brush: '自由涂抹：按住拖动涂抹，粗细可调；按上方样式生效。',
+        face: '人脸检测：点上方「人脸检测」本机识别，检测到的人脸按上方样式打码；不跨图套用。'
+      };
       body = `<div class="ps-row ps-ctool-row">${tools.map(t => `<button type="button" class="ps-chip${s.censor.tool === t[0] ? ' is-on' : ''}" data-ps-ctool="${t[0]}">${t[1]}</button>`).join('')}</div>
-        <div class="ps-row">${styles.map(t => `<button type="button" class="ps-chip${s.censor.style === t[0] ? ' is-on' : ''}" data-ps-cstyle="${t[0]}">${t[1]}</button>`).join('')}</div>
+        <div class="ps-row">${styles.map(t => `<button type="button" class="ps-chip${s.censor.style === t[0] ? ' is-on' : ''}" data-ps-cstyle="${t[0]}">${t[1]}</button>`).join('')}${s.censor.style === 'solid' ? `<label class="ps-color-wrap">纯色 <input type="color" value="${esc(s.censor.solidColor || '#f1f5f9')}" data-ps-censor-color="1" /></label>` : ''}</div>
+        ${tool === 'brush' ? slider('画笔粗细', 'brushSize', 4, 96, 1, s.censor.brushSize || 32, 'px') : ''}
         <div class="ps-row"><span class="ps-hint">已加打码 ${s.censor.rects.length} 处</span><button type="button" class="ps-chip" data-ps-clear-censor="1">清空打码</button></div>
-        <div class="ps-hint">${s.censor.tool === 'face' ? '点上方「人脸检测」在本机识别，模型已缓存可离线使用；检测框不跨图套用。' : '在画布拖拽添加打码；先裁切/旋转/翻转再打码或先打码再改几何，输出坐标都会自动对齐。'}</div>`;
+        <div class="ps-hint">${toolHints[tool] || toolHints.rect}</div>`;
     } else if (state.activeTab === 'watermark') {
       const layers = s.wm.layers || [];
       const cards = layers.map((ly, i) => `<div class="ps-layer" data-ps-layer="${i}">
         <div class="ps-layer-head"><span>${ly.type === 'logo' ? `Logo · ${esc(state.logo ? state.logo.name : '未上传')}` : `文字 · ${esc(ly.text || '')}`}</span><span class="ps-layer-actions"><button type="button" class="ps-mini-btn${ly.visible ? '' : ' is-off'}" data-wm-act="visible" data-wm-idx="${i}">${ly.visible ? '显示' : '隐藏'}</button><button type="button" class="ps-mini-btn" data-wm-act="up" data-wm-idx="${i}" ${i === 0 ? 'disabled' : ''}>上移</button><button type="button" class="ps-mini-btn" data-wm-act="down" data-wm-idx="${i}" ${i === layers.length - 1 ? 'disabled' : ''}>下移</button><button type="button" class="ps-mini-btn" data-wm-act="del" data-wm-idx="${i}">删除</button></span></div>
-        ${ly.type === 'text' ? `<input type="text" class="ps-text-input" maxlength="40" value="${esc(ly.text || '')}" data-wm-field="text" data-wm-idx="${i}" placeholder="水印文字" />` : ''}
+        ${ly.type === 'text' ? `<input type="text" class="ps-text-input" maxlength="40" value="${esc(ly.text || '')}" data-wm-field="text" data-wm-idx="${i}" placeholder="水印文字" />
+        <div class="ps-row">
+          <label class="ps-color-wrap">颜色 <input type="color" value="${esc(ly.color || '#ffffff')}" data-wm-field="color" data-wm-idx="${i}" /></label>
+          <label class="ps-check">字体 <select class="ps-select" data-wm-field="fontFamily" data-wm-idx="${i}">${FONT_OPTIONS.map(f => `<option value="${f[0]}" ${(ly.fontFamily || 'system') === f[0] ? 'selected' : ''}>${f[1]}</option>`).join('')}</select></label>
+          <label class="ps-check">字重 <select class="ps-select" data-wm-field="fontWeight" data-wm-idx="${i}">${FONT_WEIGHTS.map(f => `<option value="${f[0]}" ${String(ly.fontWeight || 700) === f[0] ? 'selected' : ''}>${f[1]}</option>`).join('')}</select></label>
+        </div>
+        <div class="ps-row ps-wm-shape-row">
+          <label class="ps-check"><input type="checkbox" data-wm-field="italic" data-wm-idx="${i}" ${ly.italic ? 'checked' : ''}/>斜体</label>
+          <label class="ps-check"><input type="checkbox" data-wm-field="stroke" data-wm-idx="${i}" ${ly.stroke !== false ? 'checked' : ''}/>描边</label>
+          <label class="ps-check"><input type="checkbox" data-wm-field="shadow" data-wm-idx="${i}" ${ly.shadow ? 'checked' : ''}/>阴影</label>
+        </div>
+        <label class="ps-slider-row"><span>字间距</span><input type="range" min="0" max="0.5" step="0.02" value="${Number(ly.letterSpacing || 0)}" data-wm-field="letterSpacing" data-wm-idx="${i}" /><span class="ps-slider-val">${Number(ly.letterSpacing || 0).toFixed(2)}em</span></label>` : ''}
         <div class="ps-row"><label class="ps-check">混合模式 <select class="ps-select" data-wm-field="blend" data-wm-idx="${i}">${BLENDS.map(b => `<option value="${b}" ${ly.blend === b ? 'selected' : ''}>${({ 'source-over': '正常', multiply: '正片叠底', screen: '滤色', overlay: '叠加', 'soft-light': '柔光' })[b]}</option>`).join('')}</select></label><label class="ps-check"><input type="checkbox" data-wm-field="tile" data-wm-idx="${i}" ${ly.tile ? 'checked' : ''}/>平铺</label></div>
         <label class="ps-slider-row"><span>透明</span><input type="range" min="0" max="1" step="0.05" value="${ly.opacity}" data-wm-field="opacity" data-wm-idx="${i}" /><span class="ps-slider-val">${Math.round(Number(ly.opacity) * 100)}%</span></label>
-        <label class="ps-slider-row"><span>缩放</span><input type="range" min="0.3" max="3" step="0.05" value="${ly.scale}" data-wm-field="scale" data-wm-idx="${i}" /><span class="ps-slider-val">${Number(ly.scale).toFixed(2)}×</span></label>
+        <label class="ps-slider-row"><span>缩放</span><input type="range" min="0.2" max="5" step="0.05" value="${ly.scale}" data-wm-field="scale" data-wm-idx="${i}" /><span class="ps-slider-val">${Number(ly.scale).toFixed(2)}×</span></label>
         <label class="ps-slider-row"><span>旋转</span><input type="range" min="-180" max="180" step="1" value="${ly.rotation || 0}" data-wm-field="rotation" data-wm-idx="${i}" /><span class="ps-slider-val">${Math.round(ly.rotation || 0)}°</span></label>
       </div>`).join('');
       body = `<div class="ps-row"><button type="button" class="ps-chip" data-ps-wm-add="text">＋ 文字水印</button><button type="button" class="ps-chip" data-ps-wm-add="logo">＋ Logo 水印</button><span class="ps-hint">${layers.length} / 2 层</span><button type="button" class="ps-chip" data-ps-apply-all="wm" ${layers.length ? '' : 'disabled'}>应用到全部</button></div>
-        ${layers.length ? cards : '<div class="ps-placeholder">最多 2 层水印。添加后可拖拽画布锚点移动；支持显隐、调序、平铺、透明度、缩放、旋转与 5 种混合模式。</div>'}`;
+        ${layers.length ? cards : '<div class="ps-placeholder">最多 2 层水印。图片/文字水印都可直接在画布上拖动位置、拖右下角圆点缩放；文字水印支持颜色、字体、字重、斜体、描边、阴影、字间距。</div>'}`;
     } else {
       const formats = [['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP']];
       const targets = [['none', '不限'], ['200', '≤200KB'], ['500', '≤500KB'], ['1000', '≤1MB'], ['2000', '≤2MB']];
@@ -747,9 +1071,43 @@
     panel.querySelectorAll('[data-ps-flip]').forEach(b => b.addEventListener('click', () => { if (b.dataset.psFlip === 'x') item.state.geo.flipX = !item.state.geo.flipX; else item.state.geo.flipY = !item.state.geo.flipY; commit(item, '翻转'); renderPanel(); renderPreview(); }));
     const resetGeo = panel.querySelector('[data-ps-reset-geo]'); if (resetGeo) resetGeo.addEventListener('click', () => resetGeoFn(item));
     panel.querySelectorAll('[data-ps-tint]').forEach(b => b.addEventListener('click', () => { item.state.color.tint = b.dataset.psTint; commit(item, '去偏色'); renderPanel(); renderPreview(); }));
-    panel.querySelectorAll('[data-ps-ctool]').forEach(b => b.addEventListener('click', () => { item.state.censor.tool = b.dataset.psCTool; renderPanel(); if (b.dataset.psCTool === 'face') runFaceDetect(); }));
-    panel.querySelectorAll('[data-ps-cstyle]').forEach(b => b.addEventListener('click', () => { item.state.censor.style = b.dataset.psCStyle; renderPanel(); }));
+    panel.querySelectorAll('[data-ps-ctool]').forEach(b => b.addEventListener('click', () => { item.state.censor.tool = b.dataset.psCtool; renderPanel(); if (b.dataset.psCtool === 'face') runFaceDetect(); }));
+    panel.querySelectorAll('[data-ps-cstyle]').forEach(b => b.addEventListener('click', () => { item.state.censor.style = b.dataset.psCstyle; renderPanel(); }));
+    const censorColor = panel.querySelector('[data-ps-censor-color]'); if (censorColor) censorColor.addEventListener('input', () => { item.state.censor.solidColor = censorColor.value; commit(item, '纯色颜色', 'field-censor-color'); });
     const clearC = panel.querySelector('[data-ps-clear-censor]'); if (clearC) clearC.addEventListener('click', () => { item.state.censor.rects = []; commit(item, '清空打码'); renderPanel(); renderPreview(); });
+    panel.querySelectorAll('[data-ps-hsl-ch]').forEach(b => b.addEventListener('click', () => { item.state.color.hslChannel = b.dataset.psHslCh; renderPanel(); }));
+    const curveReset = panel.querySelector('[data-ps-curve-reset]'); if (curveReset) curveReset.addEventListener('click', () => { item.state.color.curvePoints = [[0, 0], [0.25, 0.25], [0.5, 0.5], [0.75, 0.75], [1, 1]]; commit(item, '重置曲线'); renderPanel(); schedulePreview(); });
+    const curveSvg = panel.querySelector('#ps-curve-svg');
+    if (curveSvg) {
+      let curveDrag = null;
+      const getPt = ev => { const r = curveSvg.getBoundingClientRect(); return [clamp((ev.clientX - r.left) / Math.max(1, r.width), 0, 1), clamp(1 - (ev.clientY - r.top) / Math.max(1, r.height), 0, 1)]; };
+      curveSvg.addEventListener('pointerdown', ev => {
+        const pts = item.state.color.curvePoints || []; if (pts.length < 2) return;
+        const r = curveSvg.getBoundingClientRect(); const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+        let hit = -1, best = 24;
+        pts.forEach((p, i) => { const dx = (+p[0] || 0) * r.width - mx, dy = (1 - (+p[1] || 0)) * r.height - my; const d = Math.hypot(dx, dy); if (d < best) { best = d; hit = i; } });
+        if (hit < 0) {
+          const arr = pts.map(p => [+p[0] || 0, +p[1] || 0]); arr.push(getPt(ev)); arr.sort((a, b) => a[0] - b[0]);
+          if (arr.length > 7) arr.splice(Math.floor(arr.length / 2), 1);
+          item.state.color.curvePoints = arr; commit(item, '曲线', 'field-curve'); renderPanel(); schedulePreview(); return;
+        }
+        ev.preventDefault(); try { curveSvg.setPointerCapture(ev.pointerId); } catch (_) {}
+        curveDrag = { idx: hit };
+      });
+      curveSvg.addEventListener('pointermove', ev => {
+        if (!curveDrag) return; const pts = item.state.color.curvePoints; const p = getPt(ev); const i = curveDrag.idx;
+        if (i === 0) p[0] = 0; else if (i === pts.length - 1) p[0] = 1; else p[0] = clamp(p[0], (+pts[i - 1][0] || 0) + 0.02, (+pts[i + 1][0] || 1) - 0.02);
+        p[1] = clamp(p[1], 0, 1); pts[i] = p; syncCurveSvg(curveSvg, pts); schedulePreview();
+      });
+      const endCurve = () => { if (!curveDrag) return; curveDrag = null; commit(item, '曲线', 'field-curve'); renderPanel(); };
+      curveSvg.addEventListener('pointerup', endCurve); curveSvg.addEventListener('pointercancel', endCurve);
+      curveSvg.addEventListener('dblclick', ev => {
+        const c = ev.target.closest && ev.target.closest('[data-curve-idx]'); if (!c) return;
+        const i = Number(c.dataset.curveIdx), pts = item.state.color.curvePoints || [];
+        if (i <= 0 || i >= pts.length - 1) return;
+        pts.splice(i, 1); commit(item, '删除曲线点'); renderPanel(); schedulePreview();
+      });
+    }
     const applyAllColor = panel.querySelector('[data-ps-apply-all="color"]'); if (applyAllColor) applyAllColor.addEventListener('click', () => { const c = cloneState(item.state.color); state.items.forEach(it => { if (it !== item) { it.state.color = cloneState(c); historyPush(it, '套用调色', '', false); } }); toast('已把调色参数套用到全部照片'); });
     const applyAllGeo = panel.querySelector('[data-ps-apply-all="geo"]'); if (applyAllGeo) applyAllGeo.addEventListener('click', () => { const g = cloneState(item.state.geo); state.items.forEach(it => { if (it !== item) { it.state.geo = cloneState(g); historyPush(it, '套用比例', '', false); } }); toast('已把比例裁切套用到全部照片'); });
     const applyAllWm = panel.querySelector('[data-ps-apply-all="wm"]'); if (applyAllWm) applyAllWm.addEventListener('click', () => { const ly = cloneState(item.state.wm.layers); state.items.forEach(it => { if (it !== item) { it.state.wm.layers = cloneState(ly); it.state.wm.active = -1; historyPush(it, '套用水印', '', false); } }); toast('已把水印套用到全部照片（人脸打码不跨图套用）'); });
@@ -765,12 +1123,16 @@
     panel.querySelectorAll('[data-wm-field]').forEach(inp => {
       const field = inp.dataset.wmField, i = Number(inp.dataset.wmIdx), ly = item.state.wm.layers[i]; if (!ly) return;
       const handler = () => {
-        if (field === 'text') ly.text = inp.value;
-        else if (field === 'blend') ly.blend = inp.value;
-        else if (field === 'tile') ly.tile = inp.checked;
+        if (field === 'text' || field === 'blend' || field === 'fontFamily' || field === 'color') ly[field] = inp.value;
+        else if (field === 'fontWeight') ly.fontWeight = Number(inp.value) || 700;
+        else if (field === 'tile' || field === 'italic' || field === 'stroke' || field === 'shadow') ly[field] = inp.checked;
         else ly[field] = Number(inp.value);
-        if (field !== 'text' && field !== 'blend' && field !== 'tile') {
-          const val = inp.parentElement.querySelector('.ps-slider-val'); if (val) val.textContent = field === 'opacity' ? Math.round(Number(ly.opacity) * 100) + '%' : field === 'scale' ? Number(ly.scale).toFixed(2) + '×' : Math.round(ly.rotation || 0) + '°';
+        const numeric = ['opacity', 'scale', 'rotation', 'letterSpacing'];
+        if (numeric.includes(field)) {
+          const val = inp.parentElement.querySelector('.ps-slider-val'); if (val) val.textContent = field === 'opacity' ? Math.round(Number(ly.opacity) * 100) + '%' : field === 'scale' ? Number(ly.scale).toFixed(2) + '×' : field === 'letterSpacing' ? Number(ly.letterSpacing).toFixed(2) + 'em' : Math.round(ly.rotation || 0) + '°';
+        }
+        if (field === 'text') {
+          const head = inp.closest('.ps-layer') && inp.closest('.ps-layer').querySelector('.ps-layer-head span'); if (head) head.textContent = '文字 · ' + (ly.text || '');
         }
         commit(item, '调整水印', 'wm-' + field + '-' + i);
         schedulePreview();
@@ -781,16 +1143,22 @@
       const field = inp.dataset.psField;
       inp.addEventListener('input', () => {
         const v = Number(inp.value); const s = item.state;
+        const ch = s.color.hslChannel || 'global';
+        const band = ch === 'global' ? s.color.hsl : (s.color.hslChannels[ch] || (s.color.hslChannels[ch] = { h: 0, s: 0, l: 0 }));
         if (field === 'tintStrength') s.color.tintStrength = v;
         else if (field === 'exposure') s.color.exposure = v;
         else if (field === 'highlights') s.color.highlights = v;
         else if (field === 'shadows') s.color.shadows = v;
-        else if (field === 'hslH') s.color.hsl.h = v;
-        else if (field === 'hslS') s.color.hsl.s = v;
-        else if (field === 'hslL') s.color.hsl.l = v;
+        else if (field === 'temperature') s.color.temperature = v;
+        else if (field === 'contrast') s.color.contrast = v;
+        else if (field === 'saturation') s.color.saturation = v;
+        else if (field === 'hslH') band.h = v;
+        else if (field === 'hslS') band.s = v;
+        else if (field === 'hslL') band.l = v;
         else if (field === 'usmAmount') s.sharpen.amount = v;
         else if (field === 'usmRadius') s.sharpen.radius = v;
         else if (field === 'usmThreshold') s.sharpen.threshold = v;
+        else if (field === 'brushSize') s.censor.brushSize = v;
         else if (field === 'quality') { s.export.quality = v; const hint = inp.parentElement.previousElementSibling; }
         const lbl = panel.querySelector(`[data-ps-val="${field}"]`); if (lbl) lbl.textContent = (field === 'quality' ? Math.round(v * 100) + '%' : v + (inp.dataset.psUnit || ''));
         commit(item, '调整 ' + field, 'field-' + field);
@@ -858,7 +1226,7 @@
   window.PhotoStudio = {
     open: openPhotoStudio, openWithFiles: openPhotoStudioWithFiles, close,
     isAdminAllowed: studioAdminAllowed,
-    _engine: { defaultState, origToOutput, outputToOrig, rotateNorm, invRotateNorm, renderPhoto, exportItem, applyAspect, geoDims, outputDims },
+    _engine: { defaultState, origToOutput, outputToOrig, rotateNorm, invRotateNorm, renderPhoto, exportItem, applyAspect, geoDims, outputDims, watermarkBox, watermarkHandlePoint, watermarkLocalPoint },
     _state: state, _tabs: TABS.map(t => t.key)
   };
   if (typeof document !== 'undefined') {

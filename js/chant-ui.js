@@ -46,11 +46,15 @@ const CHANT_LOCAL_KEY = 'onerland_fan_chants_v1';
 const CHANT_ALBUM_TAG_KEY = 'onerland_chant_album_tags_v1';
 const CHANT_ALBUM_UNIVERSE_GUIDE = '宇宙蹦迪指南';
 const CHANT_ALBUM_UNIVERSE_PARTY_LEGACY = '宇宙蹦迪派对';
-const CHANT_ALBUM_TAG_PRESETS = [CHANT_ALBUM_UNIVERSE_GUIDE, '极尽声色', '过敏', '舞会', '恶浪', '镜象马戏团', 'ONER', '单曲 / 舞台'];
+const CHANT_ALBUM_SWEET_PUNCH = 'Sweet Punch';
+const CHANT_ALBUM_LEGACY_JIJIN = '极尽声色';
+const CHANT_ALBUM_TAG_PRESETS = [CHANT_ALBUM_UNIVERSE_GUIDE, CHANT_ALBUM_SWEET_PUNCH, '过敏', '舞会', '恶浪', '镜象马戏团', 'ONER', '单曲 / 舞台'];
 
 function normalizeChantAlbumLabel(value) {
   const tag = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
-  return tag === CHANT_ALBUM_UNIVERSE_PARTY_LEGACY ? CHANT_ALBUM_UNIVERSE_GUIDE : tag;
+  if (tag === CHANT_ALBUM_UNIVERSE_PARTY_LEGACY) return CHANT_ALBUM_UNIVERSE_GUIDE;
+  if (tag === CHANT_ALBUM_LEGACY_JIJIN) return CHANT_ALBUM_SWEET_PUNCH;
+  return tag;
 }
 
 function chantAlbumMatches(value, target) {
@@ -333,7 +337,7 @@ function readChantAlbumTagStore() {
   try {
     const raw = localStorage.getItem(CHANT_ALBUM_TAG_KEY);
     const data = raw ? JSON.parse(raw) : [];
-    return Array.isArray(data) ? data.map(t => String(t || '').trim()).filter(Boolean) : [];
+    return Array.isArray(data) ? data.map(t => normalizeChantAlbumLabel(t)).filter(Boolean) : [];
   } catch (e) {
     return [];
   }
@@ -341,7 +345,8 @@ function readChantAlbumTagStore() {
 
 function writeChantAlbumTagStore(tags) {
   try {
-    localStorage.setItem(CHANT_ALBUM_TAG_KEY, JSON.stringify(Array.from(new Set(tags))));
+    const normalized = tags.map(t => normalizeChantAlbumLabel(t)).filter(Boolean);
+    localStorage.setItem(CHANT_ALBUM_TAG_KEY, JSON.stringify(Array.from(new Set(normalized))));
     return true;
   } catch (e) {
     return false;

@@ -66,6 +66,21 @@
     if (d >= half) return 0;
     return 0.5 * (1 + Math.cos(Math.PI * d / half));
   }
+  function isIdentityCurve(points) {
+    const pts = Array.isArray(points) ? points : [];
+    if (pts.length <= 2) return true;
+    return pts.every(p => Math.abs((+p[0] || 0) - (+p[1] || 0)) < 0.002);
+  }
+  const HSL_BANDS = [
+    { key: 'red', center: 0, half: 38 },
+    { key: 'orange', center: 30, half: 32 },
+    { key: 'yellow', center: 60, half: 34 },
+    { key: 'green', center: 120, half: 42 },
+    { key: 'aqua', center: 180, half: 40 },
+    { key: 'blue', center: 240, half: 44 },
+    { key: 'purple', center: 280, half: 38 },
+    { key: 'magenta', center: 320, half: 42 }
+  ];
   function applyColorToImageData(imageData, color) {
     const c = color || {};
     const data = imageData.data;
@@ -74,37 +89,72 @@
     const evMul = Math.pow(2, (+c.exposure || 0) * 0.65);
     const hi = (+c.highlights || 0) / 100 * 0.35;
     const sh = (+c.shadows || 0) / 100 * 0.35;
+    const temp = Math.max(-100, Math.min(100, +c.temperature || 0)) / 100;
+    const contrast = Math.max(-100, Math.min(100, +c.contrast || 0)) / 100;
+    const satAdj = Math.max(-100, Math.min(100, +c.saturation || 0)) / 100;
     const hsl = c.hsl || {};
     const hAdj = +hsl.h || 0, sAdj = +hsl.s || 0, lAdj = +hsl.l || 0;
-    const needHsl = hAdj !== 0 || sAdj !== 0 || lAdj !== 0;
-    const needCurve = c.curvePoints && c.curvePoints.length > 2;
+    const needGlobalHsl = hAdj !== 0 || sAdj !== 0 || lAdj !== 0;
+    const channels = c.hslChannels || {};
+    const activeBands = HSL_BANDS.map(band => {
+      const v = channels[band.key] || {};
+      return { center: band.center, half: band.half, h: +v.h || 0, s: +v.s || 0, l: +v.l || 0 };
+    }).filter(b => b.h !== 0 || b.s !== 0 || b.l !== 0);
+    const needHsl = needGlobalHsl || activeBands.length > 0;
+    const needCurve = Array.isArray(c.curvePoints) && c.curvePoints.length >= 2 && !isIdentityCurve(c.curvePoints);
     const curveR = needCurve ? buildCurveLut(c.curvePoints) : null;
-    const lutAll = needCurve && Array.isArray(c.curvePointsAll) ? buildCurveLut(c.curvePointsAll) : null;
+    const lutAll = needCurve && Array.isArray(c.curvePointsAll) && !isIdentityCurve(c.curvePointsAll) ? buildCurveLut(c.curvePointsAll) : null;
     const tintR = 1 + (tint[0] - 1) * ts, tintG = 1 + (tint[1] - 1) * ts, tintB = 1 + (tint[2] - 1) * ts;
+    const tempR = 1 + 0.20 * temp, tempG = 1 + 0.035 * temp, tempB = 1 - 0.20 * temp;
+    const contrastFactor = 1 + contrast * 0.8;
+    const satFactor = 1 + satAdj;
     for (let i = 0; i < data.length; i += 4) {
       let r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
       // 1. 去偏色（高饱和保护）
       const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
       const wProt = 1 - 0.6 * clamp01((mx - mn) / (mx + 1e-5));
       r *= 1 + (tintR - 1) * wProt; g *= 1 + (tintG - 1) * wProt; b *= 1 + (tintB - 1) * wProt;
-      // 2. 曝光
+      // 2. 色温（暖→加红减蓝，冷→减红加蓝）
+      if (temp !== 0) { r *= tempR; g *= tempG; b *= tempB; }
+      // 3. 曝光
       if (evMul !== 1) { r *= evMul; g *= evMul; b *= evMul; }
-      // 3. 高光 / 阴影
-      let Y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      // 4. 对比度（以 0.5 中点为轴，S 曲线近似）
+      if (contrast !== 0) { r = (r - 0.5) * contrastFactor + 0.5; g = (g - 0.5) * contrastFactor + 0.5; b = (b - 0.5) * contrastFactor + 0.5; }
+      // 5. 高光 / 阴影
+      const Y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       const hiW = smoothstep(0.45, 0.95, Y), shW = 1 - smoothstep(0.05, 0.55, Y);
       const delta = hi * hiW + sh * shW;
       if (delta !== 0) { r += delta; g += delta; b += delta; }
       r = clamp01(r); g = clamp01(g); b = clamp01(b);
-      // 4. HSL 余弦羽化
+      // 6. 全局饱和度
+      if (satAdj !== 0) {
+        const Ys = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        r = clamp01(Ys + (r - Ys) * satFactor); g = clamp01(Ys + (g - Ys) * satFactor); b = clamp01(Ys + (b - Ys) * satFactor);
+      }
+      // 7. HSL（全图 + 分色相通道余弦羽化）
       if (needHsl) {
         let [h, s, l] = rgbToHsl(r, g, b);
-        const wr = hslWeight(h, 15, 35), wy = hslWeight(h, 105, 55), wb = hslWeight(h, 245, 65);
-        const w = Math.min(1, wr + wy + wb);
-        h += hAdj * w; s = clamp01(s + (sAdj / 100) * w * (0.6 + 0.4 * s));
-        l = clamp01(l + (lAdj / 100) * w * (1 - Math.abs(2 * l - 1)) * 0.6);
+        if (needGlobalHsl) {
+          h += hAdj;
+          s = clamp01(s + (sAdj / 100) * (0.6 + 0.4 * s));
+          l = clamp01(l + (lAdj / 100) * (1 - Math.abs(2 * l - 1)) * 0.6);
+        }
+        if (activeBands.length) {
+          let dh = 0, ds = 0, dl = 0;
+          for (let bi = 0; bi < activeBands.length; bi++) {
+            const band = activeBands[bi];
+            const w = hslWeight(h, band.center, band.half);
+            if (w > 0) { dh += band.h * w; ds += (band.s / 100) * w; dl += (band.l / 100) * w; }
+          }
+          if (dh || ds || dl) {
+            h += dh;
+            s = clamp01(s + ds * (0.6 + 0.4 * s));
+            l = clamp01(l + dl * (1 - Math.abs(2 * l - 1)) * 0.6);
+          }
+        }
         [r, g, b] = hslToRgb(h, s, l);
       }
-      // 5. 曲线
+      // 8. 曲线（RGB 通道 LUT）
       if (needCurve) {
         let R = Math.round(clamp01(r) * 255), G = Math.round(clamp01(g) * 255), B = Math.round(clamp01(b) * 255);
         if (lutAll) { R = lutAll[R]; G = lutAll[G]; B = lutAll[B]; }
@@ -153,5 +203,5 @@
     ctx.putImageData(img, 0, 0);
     return canvas;
   }
-  window.ONER_COLOR = { TINTS, buildCurveLut, applyColorToImageData, applyUSM, rgbToHsl, hslToRgb, clamp01, smoothstep };
+  window.ONER_COLOR = { TINTS, buildCurveLut, applyColorToImageData, applyUSM, rgbToHsl, hslToRgb, clamp01, smoothstep, isIdentityCurve, HSL_BANDS };
 })();
