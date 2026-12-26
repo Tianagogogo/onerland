@@ -2,7 +2,7 @@
 // 数据来源：assets/setlists.json（由《ONER演出歌曲汇总 2018-2026.xlsx》离线生成）
 // 纯静态、按需加载：进站不请求，第一次点「歌单」才拉一次（约 70KB），不消耗 Supabase 额度。
 (function () {
-  const DATA_URL = 'assets/setlists.json?v=20261226_2316';
+  const DATA_URL = 'assets/setlists.json?v=20261226_2334';
   const CACHE_KEY = 'onerland_setlist_db_v1';
   let dbPromise = null;
   let dbCache = null;
@@ -11,12 +11,30 @@
   let onlyUnheard = false;
   let unlockFilter = 'all';
   let sortMode = '';
+  let songCategory = 'all';
   let adminShowsCache = null;
 
   function esc(text) {
     return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[ch]));
+  }
+
+  // Sweet Punch 歌名统一为「中文+英文」连写（与应援词库 / 歌单库同名）
+  const SWEET_PUNCH_TITLE_ALIASES = {
+    '木瓜papaya': '木瓜Papaya', '木瓜(papaya)': '木瓜Papaya', '木瓜': '木瓜Papaya',
+    '芭乐guava': '芭乐Guava', '芭乐(guava)': '芭乐Guava', '芭乐': '芭乐Guava',
+    '黑刺d200': '黑刺D200', '黑刺d200(durian)': '黑刺D200', '黑刺': '黑刺D200',
+    '冰椰coconut': '冰椰Coconut', '冰椰(coconut)': '冰椰Coconut', '冰椰': '冰椰Coconut',
+    '禁果forbidden': '禁果Forbidden', '禁果(forbidden)': '禁果Forbidden', '禁果': '禁果Forbidden',
+    '红hawthorn': '红Hawthorn', '红(hawthorn)': '红Hawthorn',
+    '月光之泪grape': '月光之泪Grape', '月光之泪(grape)': '月光之泪Grape', '月光之泪': '月光之泪Grape'
+  };
+  function normalizeSweetPunchTitle(value) {
+    const raw = String(value == null ? '' : value).trim();
+    if (!raw) return '';
+    const key = raw.toLowerCase().replace(/\s+/g, '').replace(/（/g, '(').replace(/）/g, ')');
+    return SWEET_PUNCH_TITLE_ALIASES[key] || raw;
   }
 
   function normTitle(text) {
@@ -46,7 +64,7 @@
     const list = [];
     const seen = new Set();
     ((dbCache && dbCache.songs) || []).forEach(s => {
-      const title = String(s && s.title || '').trim();
+      const title = normalizeSweetPunchTitle(s && s.title);
       if (!title) return;
       const key = setlistSongKey(title);
       if (seen.has(key)) return;
@@ -107,7 +125,7 @@
   function mergeCloudSetlists() {
     if (!dbCache) return;
     allAdminShows().forEach(raw => {
-      const songs = Array.isArray(raw.setlist) ? raw.setlist.filter(Boolean) : [];
+      const songs = Array.isArray(raw.setlist) ? raw.setlist.filter(Boolean).map(normalizeSweetPunchTitle) : [];
       if (!songs.length) return;
       const date = String(raw.date || '').slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
@@ -168,7 +186,7 @@
       city: String(meta.city || ''),
       venue: String(meta.venue || ''),
       status: String(meta.status || ''),
-      setlist: Array.isArray(meta.setlist) ? meta.setlist.filter(Boolean) : []
+      setlist: Array.isArray(meta.setlist) ? meta.setlist.filter(Boolean).map(normalizeSweetPunchTitle) : []
     };
   }
 
@@ -589,6 +607,7 @@
       const unlockedCount = dbCache.songs.filter(s => timesOf(s) > 0).length;
       if (title) title.textContent = `📚 全部歌曲（${dbCache.songs.length} 首）`;
       let rows = dbCache.songs.slice();
+      if (songCategory !== 'all') rows = rows.filter(s => setlistSongCategory(s.tag) === songCategory);
       if (unlockFilter === 'unlocked') rows = rows.filter(s => timesOf(s) > 0);
       if (unlockFilter === 'unheard' || onlyUnheard) rows = rows.filter(s => !timesOf(s));
       if (query) rows = rows.filter(s => `${s.title} ${s.lastShow} ${s.tag}`.toLowerCase().includes(query));
@@ -601,12 +620,14 @@
         .map(([key, label]) => `<button type="button" class="setlist-unlock-pill${unlockFilter === key ? ' is-active' : ''}" data-setlist-unlock="${key}">${label}</button>`).join('');
       const sortPills = [['rare', '稀有优先'], ['hot', '常唱优先']]
         .map(([key, label]) => `<button type="button" class="setlist-unlock-pill${sortMode === key ? ' is-active' : ''}" data-setlist-sort="${key}">${label}</button>`).join('');
-      const pills = `<div class="setlist-unlock-pills">${unlockPills}<span class="setlist-pill-sep"></span>${sortPills}</div>`;
+      const catPills = [['all', '全部曲目'], ['group', '团曲'], ['solo', '单人'], ['duo', '双人']]
+        .map(([key, label]) => `<button type="button" class="setlist-unlock-pill${songCategory === key ? ' is-active' : ''}" data-setlist-cat="${key}">${label}</button>`).join('');
+      const pills = `<div class="setlist-filter-sticky"><div class="setlist-unlock-pills setlist-cat-pills" role="group" aria-label="歌单分类">${catPills}</div><div class="setlist-unlock-pills">${unlockPills}<span class="setlist-pill-sep"></span>${sortPills}</div></div>`;
       body.innerHTML = pills + (rows.length ? rows.map(s => {
         const times = timesOf(s);
         return `<div class="setlist-song-row is-two-line${times ? ' is-heard' : ' is-locked'}">
           <span class="setlist-song-main">
-            <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, s.count)}${s.tag ? `<em>${esc(s.tag)}</em>` : ''}</span>
+            <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, s.count)}</span>
             <span class="setlist-song-meta">共唱 ${s.count} 次${s.lastDate ? ` · ${esc(s.lastDate)} ${esc(s.lastShow)}` : ''}</span>
           </span>
           <span class="setlist-song-side">
@@ -617,6 +638,9 @@
       }).join('') : `<p class="setlist-empty">没有匹配的歌曲。</p>`);
       body.querySelectorAll('[data-setlist-unlock]').forEach(btn => {
         btn.onclick = () => { unlockFilter = btn.dataset.setlistUnlock; render(); };
+      });
+      body.querySelectorAll('[data-setlist-cat]').forEach(btn => {
+        btn.onclick = () => { songCategory = btn.dataset.setlistCat; render(); };
       });
       body.querySelectorAll('[data-setlist-sort]').forEach(btn => {
         btn.onclick = () => { sortMode = sortMode === btn.dataset.setlistSort ? '' : btn.dataset.setlistSort; render(); };
@@ -802,6 +826,7 @@
     activeTab = 'shows';
     query = '';
     onlyUnheard = false;
+    songCategory = 'all';
     if (canEditSetlist()) await ensureAdminShows();
     mergeCloudSetlists();
     const input = document.getElementById('setlist-search');

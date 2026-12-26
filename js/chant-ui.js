@@ -57,6 +57,37 @@ function normalizeChantAlbumLabel(value) {
   return tag;
 }
 
+// Sweet Punch 歌名全站统一为「中文+英文」连写（与演出歌单库 / 歌词快照同名），不再混用「木瓜(Papaya)」括注
+const SWEET_PUNCH_TITLE_ALIASES = {
+  '木瓜papaya': '木瓜Papaya',
+  '木瓜(papaya)': '木瓜Papaya',
+  '木瓜': '木瓜Papaya',
+  '芭乐guava': '芭乐Guava',
+  '芭乐(guava)': '芭乐Guava',
+  '芭乐': '芭乐Guava',
+  '黑刺d200': '黑刺D200',
+  '黑刺d200(durian)': '黑刺D200',
+  '黑刺': '黑刺D200',
+  '冰椰coconut': '冰椰Coconut',
+  '冰椰(coconut)': '冰椰Coconut',
+  '冰椰': '冰椰Coconut',
+  '禁果forbidden': '禁果Forbidden',
+  '禁果(forbidden)': '禁果Forbidden',
+  '禁果': '禁果Forbidden',
+  '红hawthorn': '红Hawthorn',
+  '红(hawthorn)': '红Hawthorn',
+  '月光之泪grape': '月光之泪Grape',
+  '月光之泪(grape)': '月光之泪Grape',
+  '月光之泪': '月光之泪Grape'
+};
+function normalizeSweetPunchTitle(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return '';
+  const key = raw.toLowerCase().replace(/\s+/g, '').replace(/（/g, '(').replace(/）/g, ')');
+  return SWEET_PUNCH_TITLE_ALIASES[key] || raw;
+}
+window.normalizeSweetPunchTitle = normalizeSweetPunchTitle;
+
 function chantAlbumMatches(value, target) {
   const album = normalizeChantAlbumLabel(value);
   const filter = normalizeChantAlbumLabel(target);
@@ -320,7 +351,7 @@ function normalizeChantRecord(row) {
   const category = CHANT_CATEGORIES.includes(String(r.category || '').trim()) ? String(r.category).trim() : 'ONER团歌';
   return {
     id,
-    title: String(r.title || '').trim(),
+    title: normalizeSweetPunchTitle(r.title),
     category,
     album: normalizeChantAlbumLabel(r.album || r.note || ''),
     video: String(r.video_url || r.official_video_url || r.officialVideoUrl || r.video || '').trim(),
@@ -482,39 +513,48 @@ function chantRemoteErrorText(status, raw, code) {
 async function fetchChantRemoteSongs() {
   if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return { ok: false, rows: [], error: '未配置 SUPABASE_URL' };
   if (typeof fetch !== 'function') return { ok: false, rows: [], error: '当前浏览器不支持网络请求' };
-  const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
-  try {
-    const baseFields = 'id,title,category,album,video_url,content,created_at';
-    const fields = `${baseFields},audio_url`;
-    const endpoint = `${SUPABASE_URL}/rest/v1/${CHANT_TABLE}?select=${fields}&order=created_at.asc`;
-    let res = await fetch(endpoint, {
-      headers: chantRestHeaders(),
-      signal: controller ? controller.signal : undefined
-    });
-    let raw = '';
-    if (!res.ok) {
-      raw = await res.text().catch(() => '');
-      // 兼容尚未执行 audio_url 迁移的旧库：不因缺列导致整个应援词库读取失败
-      if (/audio_url/i.test(raw) && /(does not exist|schema cache|column)/i.test(raw)) {
-        res = await fetch(`${SUPABASE_URL}/rest/v1/${CHANT_TABLE}?select=${baseFields}&order=created_at.asc`, {
-          headers: chantRestHeaders(),
-          signal: controller ? controller.signal : undefined
-        });
-        raw = res.ok ? '' : await res.text().catch(() => '');
+  const baseFields = 'id,title,category,album,video_url,content,created_at';
+  const fields = `${baseFields},audio_url`;
+  const order = 'order=created_at.asc';
+  const urlWithFields = `${SUPABASE_URL}/rest/v1/${CHANT_TABLE}?select=${fields}&${order}`;
+  const urlBaseFields = `${SUPABASE_URL}/rest/v1/${CHANT_TABLE}?select=${baseFields}&${order}`;
+  let lastError = '';
+  // 云端偶发慢请求/抖动时自动重试一次，避免管理员一进来就被降级成只读静态备份
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+    try {
+      const fetchOnce = async url => fetch(url, {
+        headers: chantRestHeaders(),
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      });
+      let res = await fetchOnce(urlWithFields);
+      let raw = '';
+      if (!res.ok) {
+        raw = await res.text().catch(() => '');
+        // 兼容尚未执行 audio_url 迁移的旧库：不因缺列导致整个应援词库读取失败
+        if (/audio_url/i.test(raw) && /(does not exist|schema cache|column)/i.test(raw)) {
+          res = await fetchOnce(urlBaseFields);
+          raw = res.ok ? '' : await res.text().catch(() => '');
+        }
       }
+      if (res.ok) {
+        const rows = await res.json();
+        return { ok: true, rows: Array.isArray(rows) ? rows : [] };
+      }
+      lastError = chantRemoteErrorText(res.status, raw);
+      // 4xx（限流/超时除外）重试也没用，直接返回
+      if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) break;
+    } catch (e) {
+      const reason = e && e.name === 'AbortError' ? '请求超时（8 秒）' : (e && e.message) || '网络异常';
+      lastError = `无法访问 Supabase：${reason}`;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    if (timer) clearTimeout(timer);
-    if (!res.ok) {
-      return { ok: false, rows: [], error: chantRemoteErrorText(res.status, raw) };
-    }
-    const rows = await res.json();
-    return { ok: true, rows: Array.isArray(rows) ? rows : [] };
-  } catch (e) {
-    if (timer) clearTimeout(timer);
-    const reason = e && e.name === 'AbortError' ? '请求超时（4.5 秒）' : (e && e.message) || '网络异常';
-    return { ok: false, rows: [], error: `无法访问 Supabase：${reason}` };
+    if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 260));
   }
+  return { ok: false, rows: [], error: lastError || '云端应援词库读取失败' };
 }
 
 /** 读取仓库内的应援词静态快照（assets/chants_fallback.json，由每日同步脚本生成，只读） */

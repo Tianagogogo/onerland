@@ -233,88 +233,30 @@
   }
 
   /* --------------------------------------------------------
-   * 右下角开关按钮 ❄（低调半透明，不抢眼）
+   * 右下角飘雪独立开关按钮（点一下开/关，不再合并木鱼菜单）
    * -------------------------------------------------------- */
   var button = null;
 
+  var SNOW_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:20px;height:20px;display:block"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="M9.5 4.8 12 6.5l2.5-1.7M9.5 19.2 12 17.5l2.5 1.7M5 10.7l.6 2.9-2 2.1M19 10.7l-.6 2.9 2 2.1"/></svg>';
+
   function refreshButton() {
     if (!button) return;
-    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:20px;height:20px;display:block"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
-    button.setAttribute('aria-label', '打开快捷工具');
-    button.setAttribute('aria-haspopup', 'menu');
-    button.setAttribute('aria-expanded', menuOpen ? 'true' : 'false');
-    button.title = '快捷工具：飘雪 / 木鱼';
-    button.style.opacity = '0.9';
+    button.innerHTML = SNOW_ICON;
+    button.setAttribute('aria-label', enabled ? '关闭飘雪' : '打开飘雪');
+    button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    button.removeAttribute('aria-haspopup');
+    button.removeAttribute('aria-expanded');
+    button.title = enabled ? '飘雪：开（点击关闭）' : '飘雪：关（点击打开）';
+    button.classList.toggle('is-on', !!enabled);
+    button.classList.remove('is-menu-open');
     button.style.filter = 'none';
   }
 
-  var menuOpen = false;
-  var menuEl = null;
-
-  function syncMenuPosition() {
-    if (!menuEl || !button || !menuOpen) return;
-    var r = button.getBoundingClientRect();
-    var mw = menuEl.offsetWidth || 126;
-    var mh = menuEl.offsetHeight || 92;
-    var left = r.left + r.width / 2 - mw / 2;
-    left = Math.max(8, Math.min(window.innerWidth - mw - 8, left));
-    var top = r.top - mh - 10;
-    if (top < 10) top = r.bottom + 10;
-    menuEl.style.left = Math.round(left) + 'px';
-    menuEl.style.top = Math.round(top) + 'px';
-  }
-
-  function updateMenuLabels() {
-    if (!menuEl) return;
-    var sl = menuEl.querySelector('#fab-menu-snow-label');
-    if (sl) sl.textContent = enabled ? '飘雪 · 开' : '飘雪 · 关';
-  }
-
-  function closeMenu() {
-    if (!menuEl || !menuOpen) return;
-    menuOpen = false;
-    menuEl.classList.remove('is-open');
-    if (button) { button.setAttribute('aria-expanded', 'false'); button.classList.remove('is-menu-open'); }
-  }
-
-  function toggleMenu() {
-    if (!menuEl) return;
-    if (menuOpen) { closeMenu(); return; }
-    menuOpen = true;
-    updateMenuLabels();
-    menuEl.classList.add('is-open');
-    if (button) { button.setAttribute('aria-expanded', 'true'); button.classList.add('is-menu-open'); }
-    syncMenuPosition();
-  }
-
-  function ensureMenu() {
-    if (menuEl) return;
-    menuEl = document.createElement('div');
-    menuEl.id = 'fab-merged-menu';
-    menuEl.className = 'fab-merged-menu';
-    menuEl.setAttribute('role', 'menu');
-    menuEl.innerHTML = '<button type="button" class="fab-merged-item" role="menuitem" id="fab-menu-snow"><span class="fab-merged-dot" aria-hidden="true"></span><span id="fab-menu-snow-label">飘雪 · 开</span></button>' +
-      '<button type="button" class="fab-merged-item" role="menuitem" id="fab-menu-woodfish"><span class="fab-merged-dot" aria-hidden="true"></span><span>电子木鱼</span></button>';
-    document.body.appendChild(menuEl);
-    menuEl.querySelector('#fab-menu-snow').addEventListener('click', function () {
-      enabled = !enabled;
-      saveState(enabled);
-      refreshButton();
-      if (enabled) start(); else stop();
-      updateMenuLabels();
-      closeMenu();
-    });
-    menuEl.querySelector('#fab-menu-woodfish').addEventListener('click', function () {
-      closeMenu();
-      if (typeof window.openWoodfish === 'function') window.openWoodfish();
-      else { var wf = document.getElementById('woodfish-fab'); if (wf) wf.click(); }
-    });
-    document.addEventListener('pointerdown', function (e) {
-      if (!menuOpen) return;
-      if (menuEl && (menuEl.contains(e.target) || (button && button.contains(e.target)))) return;
-      closeMenu();
-    }, true);
-    window.addEventListener('resize', function () { if (menuOpen) syncMenuPosition(); });
+  function toggleSnow() {
+    enabled = !enabled;
+    saveState(enabled);
+    refreshButton();
+    if (enabled) start(); else stop();
   }
 
   function createButton() {
@@ -333,14 +275,13 @@
       'cursor:pointer;pointer-events:auto;' +
       'z-index:' + CONFIG.buttonZIndex + ';' +
       'box-shadow:0 4px 16px rgba(0,0,0,0.18);' +
-      'padding:0;margin:0;transition:opacity .2s ease, transform .22s ease;';
+      'padding:0;margin:0;transition:opacity .2s ease, transform .22s ease, color .2s ease;';
     button.addEventListener('click', function () {
-      // 拖拽松手后的合成 click 不打开菜单
+      // 拖拽松手后的合成 click 不误触开关
       if (Date.now() < drag.suppressUntil) return;
-      toggleMenu();
+      toggleSnow();
     });
     document.body.appendChild(button);
-    ensureMenu();
     refreshButton();
     bindSnowDrag();
     restoreSnowPos();
@@ -352,7 +293,6 @@
   function setScrollCollapsed(hidden) {
     if (!button || scrollState.hidden === hidden) return;
     scrollState.hidden = hidden;
-    if (hidden) closeMenu();
     var rect = button.getBoundingClientRect();
     var hideX = rect.left + rect.width / 2 < window.innerWidth / 2 ? -64 : 64;
     button.style.setProperty('--snow-hide-x', hideX + 'px');

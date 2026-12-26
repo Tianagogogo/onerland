@@ -180,6 +180,11 @@ function syncAuthState() {
       || (chantView && !chantView.classList.contains('hidden'));
     if (chantVisible && typeof renderChantPage === 'function') renderChantPage();
     if (typeof renderAdminChantBatchPanel === 'function') renderAdminChantBatchPanel();
+    // 若此前降级到只读静态备份，解锁管理员后强制回读云端，避免一直卡在「备份不可用」
+    if (canUseAdminTools && typeof loadChantSongs === 'function'
+      && (typeof chantState !== 'undefined' && chantState.error)) {
+      loadChantSongs(true);
+    }
   } catch (e) { /* ignore */ }
   // 💼 商务档案：解锁 / 锁定后立即刷新新增与卡片管理按钮
   try {

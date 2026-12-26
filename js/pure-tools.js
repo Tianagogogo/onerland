@@ -921,11 +921,14 @@
     const searchEl = $('#pt-song-search', body);
     const segEl = $('#pt-song-seg', body);
 
+    // 只给真正的特殊曲目（限定 / 跨代合作 / 成员合作）挂角标；普通团曲、单人、双人曲不再堆角标
     function songTagLabel(song) {
       const tag = String(song.tag || '').trim();
-      if (song.category === 'group') return tag === '团歌' ? '' : tag;
-      if (song.category === 'solo') return tag.replace(/solo$/i, '').trim();
-      return tag;
+      if (!tag) return '';
+      if (/限定/.test(tag)) return '限定';
+      if (/跨代合作/.test(tag)) return '跨代合作';
+      if (/[x×]/i.test(tag) && song.category !== 'solo') return tag;
+      return '';
     }
     function applyMine() {
       if (!listEl) return;
@@ -953,10 +956,14 @@
     function renderList() {
       if (!listEl) return;
       const kw = keyword.trim().toLowerCase();
+      const orderIndex = new Map(songLibraryCache.map((song, i) => [song.key, i]));
       const rows = songLibraryCache.filter(song => {
         if (song.category !== activeCat) return false;
         if (!kw) return true;
         return song.title.toLowerCase().includes(kw) || String(song.tag || '').toLowerCase().includes(kw);
+      }).sort((a, b) => {
+        const diff = (Number(songCounts[b.key]) || 0) - (Number(songCounts[a.key]) || 0);
+        return diff || (orderIndex.get(a.key) - orderIndex.get(b.key));
       });
       listEl.innerHTML = rows.map(song => {
         const tagLabel = songTagLabel(song);
@@ -1000,8 +1007,8 @@
           if (r && Object.prototype.hasOwnProperty.call(counts, r.song_key)) counts[r.song_key] = Number(r.vote_count) || 0;
         });
         songCounts = counts;
-        applyCounts();
-        applyMine();
+        // 票数高的曲目自动排到最上面；票数相同保持曲库原顺序
+        renderList();
         setZeroCloudMsg('pt-song-msg', `云端聚合已读取 · ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
         if (toastOn) toast('已刷新云端歌单');
       } catch (err) {

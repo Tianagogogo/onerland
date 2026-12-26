@@ -21896,6 +21896,21 @@ body {
   line-height: 1.7;
   color: var(--c-slate-500);
 }
+/* 歌单库：筛选 / 排序条置顶吸附，分类与排序不随长列表滚走 */
+.setlist-filter-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 -2px 4px;
+  padding: 2px 2px 6px;
+  background: #fff;
+  box-shadow: 0 6px 10px -8px rgba(15, 23, 42, 0.18);
+}
+.setlist-filter-sticky .setlist-unlock-pills { margin: 0 0 6px; }
+.setlist-filter-sticky .setlist-cat-pills { margin-bottom: 4px; }
+@media (max-width: 639.98px) {
+  .setlist-filter-sticky { background: #fff; }
+}
 /* 歌单库：条目两行布局，歌名独占一行不被挤 */
 .setlist-song-row.is-two-line { align-items: flex-start; gap: 10px; }
 .setlist-song-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -24054,15 +24069,15 @@ body {
 }
 /* 线性图标统一容器 */
 .ol-ico { width: 1em; height: 1em; display: inline-block; vertical-align: -0.12em; margin-right: .22em; flex: 0 0 auto; }
-/* 第6项：单悬浮球（飘雪 / 木鱼合并） */
-.woodfish-fab-wrap, .woodfish-restore { display: none !important; }
+/* 电子木鱼 / 飘雪各自独立悬浮入口：木鱼直接敲，飘雪按钮直接开关 */
 #snow-toggle-btn {
   background: rgba(248, 250, 252, 0.94) !important;
   border: 1px solid #cbd5e1 !important;
   color: #334155 !important;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16) !important;
+  box-shadow: 4px 4px 12px rgba(15, 23, 42, 0.14), -3px -3px 10px rgba(255, 255, 255, 0.9) !important;
 }
-#snow-toggle-btn.is-menu-open { color: #0f172a !important; border-color: #94a3b8 !important; }
+#snow-toggle-btn:not(.is-on) { color: #94a3b8 !important; }
+#snow-toggle-btn.is-on { color: #334155 !important; }
 .fab-merged-menu {
   position: fixed;
   z-index: 10001;
@@ -24184,6 +24199,9 @@ body.home-v5-active #view-home-page {
   color: var(--hv5-ink);
   box-sizing: border-box;
 }
+/* 切页隔离：v5 首页的 display:flex 不能盖过 .hidden，否则切到足迹/应援会与首页上下粘连 */
+body.home-v5-active #view-home-page.hidden { display: none !important; }
+
 body.home-v5-active #view-home-page > * + * {
   margin-top: 0 !important;
 }
