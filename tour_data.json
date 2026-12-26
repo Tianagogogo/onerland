@@ -21,7 +21,7 @@
         "platform": "大麦"
       }
     ],
-    "source_url": "https://weibo.com/6524267181/RxhVp59xT",
+    "source_url": "https://weibo.com/6524267181/RxoVXc1zQ",
     "related_urls": [
       "https://weibo.com/6400910760/RtbKdeznG",
       "https://weibo.com/6524267181/Rtjq3cnIv",
@@ -30,7 +30,8 @@
       "https://weibo.com/6392771552/RtbJU3luk",
       "https://weibo.com/6524267181/RuHGk5Flq",
       "https://weibo.com/6524267181/RuOFvCoHp",
-      "https://weibo.com/6524267181/RxhVp59xT"
+      "https://weibo.com/6524267181/RxhVp59xT",
+      "https://weibo.com/6524267181/RxoVXc1zQ"
     ],
     "_priority": 1
   },
@@ -306,11 +307,35 @@
         "round_name": "预售",
         "sale_time": "2026-12-21 17:20",
         "platform": "大麦"
+      },
+      {
+        "round_name": "二开",
+        "sale_time": "2026-12-25 17:20",
+        "platform": "大麦"
       }
     ],
-    "source_url": "https://weibo.com/6524267181/RwPFgrdYI",
+    "source_url": "https://weibo.com/6524267181/RxymgtcTD",
     "related_urls": [
-      "https://weibo.com/6524267181/RwPFgrdYI"
+      "https://weibo.com/6524267181/RwPFgrdYI",
+      "https://weibo.com/6524267181/RxymgtcTD"
+    ],
+    "_priority": 1
+  },
+  {
+    "artist": "ONER",
+    "city": "青岛站",
+    "venue": "青岛市民健身中心体育馆",
+    "show_date": "2021-01-02",
+    "rounds": [
+      {
+        "round_name": "二开",
+        "sale_time": "2020-12-25 17:20",
+        "platform": "大麦/猫眼/携程/坤音商城小程序"
+      }
+    ],
+    "source_url": "https://weibo.com/6524267181/Rxrn70yxP",
+    "related_urls": [
+      "https://weibo.com/6524267181/Rxrn70yxP"
     ],
     "_priority": 1
   }
