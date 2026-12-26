@@ -11,7 +11,9 @@ window.POSTER_LOCAL_MAP = {
   // 「极尽声色」北京站 12-05 / 12-06：记录重建后曾丢失海报路径，固定回官方存储图
   "132": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-12-05/1796056627428-bfsydz.jpg",
   "133": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2026-12-06/1796056630671-ugmz6i.jpg",
-  // 「极尽声色」青岛站（记录 269/270）：新版海报已迁至 R2，不再走本地覆盖
+  // 「极尽声色」青岛站（记录 269/270）：R2 新海报已同步站内 WebP，列表缩略图与灯箱均优先本地
+  "269": "assets/posters/269.webp",
+  "270": "assets/posters/270.webp",
   "32": "assets/posters/32.jpg",
   "33": "assets/posters/33.jpg",
   "35": "assets/posters/35.jpg",
