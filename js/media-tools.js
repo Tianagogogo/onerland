@@ -1340,7 +1340,7 @@
       </div>
       <div class="it-grid-stage"><canvas id="mt-a4-preview" class="mt-a4-preview"></canvas></div>
       <div class="it-muted" id="mt-a4-info">A4 纸；选好图片后会自动排版</div>
-      <div class="pt-row">
+      <div class="pt-row mt-a4-action-row">
         <button type="button" class="pt-primary" id="mt-a4-pdf">导出打印 PDF</button>
         <button type="button" class="pt-secondary" id="mt-a4-jpg">导出高清 JPG</button>
       </div>
@@ -1367,7 +1367,7 @@
           </div>
         </div>
         <div class="it-muted" id="mt-a4-idbg-status">先选一张证件照</div>
-        <div class="pt-row">
+        <div class="pt-row mt-a4-action-row mt-a4-action-row--3">
           <button type="button" class="pt-primary" id="mt-a4-idbg-run">换底色</button>
           <button type="button" class="pt-secondary" id="mt-a4-idbg-dl" disabled>直接下载原图</button>
           <button type="button" class="pt-secondary" id="mt-a4-idbg-to-layout" disabled>带入 6 寸相纸排版</button>
@@ -2283,6 +2283,12 @@
     out.set(mp4, 2 + app1.length + cover.length - 2);
     return out;
   }
+  function centerCropRect(vw, vh, ar) {
+    if (!(ar > 0) || !vw || !vh) return { sx: 0, sy: 0, sw: vw, sh: vh };
+    let sw = vw, sh = vw / ar;
+    if (sh > vh) { sh = vh; sw = vh * ar; }
+    return { sx: Math.max(0, (vw - sw) / 2), sy: Math.max(0, (vh - sh) / 2), sw, sh };
+  }
   function drawGifSubtitle(ctx, w, h, text) {
     const t = String(text || '').trim();
     if (!t) return;
@@ -2333,14 +2339,15 @@
         const start = Math.max(0, Math.min(Number(opts.start) || 0, Math.max(0, durTotal - 0.2)));
         const take = Math.max(0.2, Math.min(Number(opts.duration) || 3, Math.max(0.2, durTotal - start)));
         const frameCount = Math.min(80, Math.max(1, Math.floor(take * fps)));
-        const w = Math.max(2, Math.min(480, video.videoWidth || 320));
-        const h = Math.max(2, Math.round((video.videoHeight || 240) * w / Math.max(1, video.videoWidth || 320)));
+        const crop = centerCropRect(video.videoWidth || 320, video.videoHeight || 240, Number(opts.aspect) || 0);
+        const w = Math.max(2, Math.min(480, Math.round(crop.sw)));
+        const h = Math.max(2, Math.round(w * crop.sh / Math.max(1, crop.sw)));
         for (let i = 0; i < frameCount; i++) {
           await seekVideo(video, start + i / fps);
           const c = document.createElement('canvas'); c.width = w; c.height = h;
           const cx = c.getContext('2d');
           cx.fillStyle = '#0f172a'; cx.fillRect(0, 0, w, h);
-          cx.drawImage(video, 0, 0, w, h);
+          cx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
           drawGifSubtitle(cx, w, h, sub);
           frames.push(c);
           if (onProgress) onProgress((i + 1) / frameCount);
@@ -2358,18 +2365,25 @@
       }
       if (!imgs.length) throw new Error('请选择视频或至少一张连拍图片');
       try {
-        const w = Math.max(2, Math.min(480, imgs[0].img.naturalWidth || 320));
-        const h = Math.max(2, Math.round((imgs[0].img.naturalHeight || 240) * w / Math.max(1, imgs[0].img.naturalWidth || 320)));
+        const first = imgs[0].img;
+        const crop = centerCropRect(first.naturalWidth || 320, first.naturalHeight || 240, Number(opts.aspect) || 0);
+        const w = Math.max(2, Math.min(480, Math.round(crop.sw)));
+        const h = Math.max(2, Math.round(w * crop.sh / Math.max(1, crop.sw)));
         const maxFrames = Math.min(120, imgs.length);
         for (let i = 0; i < maxFrames; i++) {
           const c = document.createElement('canvas'); c.width = w; c.height = h;
           const cx = c.getContext('2d');
           cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h);
           const im = imgs[i].img;
-          const ir = im.naturalWidth / im.naturalHeight, tr = w / h;
-          let dw = w, dh = h;
-          if (ir > tr) dh = w / ir; else dw = h * ir;
-          cx.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          if (Number(opts.aspect) > 0) {
+            const cr = centerCropRect(im.naturalWidth, im.naturalHeight, Number(opts.aspect));
+            cx.drawImage(im, cr.sx, cr.sy, cr.sw, cr.sh, 0, 0, w, h);
+          } else {
+            const ir = im.naturalWidth / im.naturalHeight, tr = w / h;
+            let dw = w, dh = h;
+            if (ir > tr) dh = w / ir; else dw = h * ir;
+            cx.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          }
           drawGifSubtitle(cx, w, h, sub);
           frames.push(c);
           if (onProgress) onProgress((i + 1) / maxFrames);
@@ -2406,7 +2420,10 @@
     }
     return lastBlob;
   }
-  function captureVideoCoverBlob(file) {
+  function captureVideoCoverBlob(file, opts) {
+    opts = opts || {};
+    const startAt = Math.max(0, Number(opts.start) || 0);
+    const aspect = Number(opts.aspect) || 0;
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const v = document.createElement('video');
@@ -2432,11 +2449,13 @@
         if (settled) return;
         if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) { fail('视频尚未准备就绪，请换一个短视频重试'); return; }
         try {
-          const w = v.videoWidth, h = v.videoHeight;
+          const vw = v.videoWidth, vh = v.videoHeight;
+          const crop = centerCropRect(vw, vh, aspect);
+          const w = Math.max(2, Math.round(crop.sw / 2) * 2), h = Math.max(2, Math.round(crop.sh / 2) * 2);
           const c = document.createElement('canvas'); c.width = w; c.height = h;
           const cx = c.getContext('2d');
           cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h);
-          cx.drawImage(v, 0, 0, w, h);
+          cx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
           c.toBlob(blob => {
             if (blob && blob.size) finish(true, blob);
             else fail('封面生成失败，请换一段视频试试');
@@ -2445,7 +2464,9 @@
       };
       const seekAndDraw = () => {
         if (settled) return;
-        if (v.readyState >= 2) { drawFrame(); return; }
+        const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : startAt;
+        const seekTo = Math.max(0, Math.min(startAt, Math.max(0, dur - 0.05)));
+        if (seekTo <= 0 && v.readyState >= 2) { drawFrame(); return; }
         let seekDone = false;
         const onSeeked = () => {
           if (seekDone || settled) return; seekDone = true;
@@ -2453,7 +2474,7 @@
           drawFrame();
         };
         v.addEventListener('seeked', onSeeked);
-        try { v.currentTime = 0; } catch (e) { fail('跳转封面帧失败：' + (e && e.message ? e.message : '未知错误')); }
+        try { v.currentTime = seekTo; } catch (e) { fail('跳转封面帧失败：' + (e && e.message ? e.message : '未知错误')); }
       };
       const wakeDecoder = () => {
         if (settled) return;
@@ -2508,15 +2529,21 @@
         <span class="it-muted" id="mt-live-file-name">先选文件</span>
       </div>
       <div class="it-panel mt-warn" id="mt-live-tip"></div>
-      <div class="it-panel it-hidden" id="mt-live-gif-panel">
+      <div class="it-panel" id="mt-live-edit-panel">
         <div class="it-control-grid">
+          <label class="it-field"><span class="pt-label">裁剪形状</span><select id="mt-live-shape"><option value="orig" selected>原比例</option><option value="1:1">1:1 方形</option><option value="3:4">3:4 竖版</option><option value="4:3">4:3 横版</option><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 宽屏</option></select></label>
           <label class="it-field"><span class="pt-label">开始时间（秒）</span><input type="number" id="mt-live-start" min="0" step="0.1" value="0" inputmode="decimal" /></label>
           <label class="it-field"><span class="pt-label">截取时长（秒）</span><input type="number" id="mt-live-dur" min="0.3" step="0.5" value="3" inputmode="decimal" /></label>
+        </div>
+        <div class="it-muted">导入后可裁剪形状并截取时长：按画面中心裁切，开始时间与时长对动态照片 / 实况 / GIF 视频生效（连拍图片忽略时间）。</div>
+      </div>
+      <div class="it-panel it-hidden" id="mt-live-gif-panel">
+        <div class="it-control-grid">
           <label class="it-field"><span class="pt-label">帧率 FPS</span><select id="mt-live-fps"><option value="6">6 fps</option><option value="8" selected>8 fps</option><option value="10">10 fps</option><option value="12">12 fps</option></select></label>
           <label class="it-field"><span class="pt-label">压缩体积上限</span><select id="mt-live-max"><option value="1048576">≤ 1MB</option><option value="5242880" selected>≤ 5MB</option></select></label>
         </div>
         <label class="it-field"><span class="pt-label">底部字幕（可选，一句话）</span><input type="text" id="mt-live-subtitle" maxlength="40" placeholder="例如：笑死我了" /></label>
-        <div class="it-muted">GIF 模式可选视频或连拍图片；可调开始时间、时长、帧率和字幕。</div>
+        <div class="it-muted">GIF 模式可选视频或连拍图片；可调形状、开始时间、时长、帧率和字幕。</div>
       </div>
       <div class="pt-row">
         <button type="button" class="pt-primary" id="mt-live-run">开始生成</button>
@@ -2528,6 +2555,16 @@
 
     let mode = 'mp4jpg';
     let files = [];
+    const SHAPE_AR = { 'orig': 0, '1:1': 1, '3:4': 3 / 4, '4:3': 4 / 3, '9:16': 9 / 16, '16:9': 16 / 9 };
+    function liveEditOpts() {
+      const shapeKey = ($('#mt-live-shape', body) && $('#mt-live-shape', body).value) || 'orig';
+      return {
+        aspect: SHAPE_AR[shapeKey] || 0,
+        shapeKey,
+        start: Math.max(0, Number($('#mt-live-start', body) && $('#mt-live-start', body).value) || 0),
+        duration: Math.max(0.3, Number($('#mt-live-dur', body) && $('#mt-live-dur', body).value) || 3)
+      };
+    }
     let busy = false, cancelled = false;
     let outUrls = [];
     const fileInput = $('#mt-live-file', body);
@@ -2552,9 +2589,9 @@
       $('#mt-live-file-label', body).textContent = mode === 'gif' ? '选择视频 / 连拍图片' : '选择视频';
       fileInput.accept = mode === 'gif' ? 'video/*,image/*' : 'video/*';
       fileInput.multiple = mode === 'gif';
-      if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">转成安卓动态照片，不同品牌相册支持略有差异。</span>';
-      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出封面和视频素材，在 iPhone 上用快捷指令即可存成实况照片。</span>';
-      else tipEl.innerHTML = '支持视频或连拍图片（可多选）；可截取时长、帧率与底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB），导出后长按保存或下载。';
+      if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">安卓动态照片：手机相册里可能不动，发到微博 / 小红书能动。</span><span class="mt-live-tip-sub">不同品牌相册支持略有差异，先发微博或小红书确认动态效果。</span>';
+      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出封面 + MOV 素材，下载后会自动唤起 iPhone 快捷指令继续转换。</span><span class="mt-live-tip-sub">需先在 iPhone 快捷指令里添加名为「ONERLAND 实况转换」的快捷指令。</span>';
+      else tipEl.innerHTML = '支持视频或连拍图片（可多选）；可调裁剪形状、开始时间、时长、帧率与底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB），导出后长按保存或下载。';
       cleanupResult();
       setProgress(0, files.length ? `已选择 ${files.length} 个文件` : '先选一段视频');
     }
@@ -2593,9 +2630,11 @@
           runBtn.textContent = '正在生成…';
           setProgress(0, '正在截取画面…');
           const fps = Number($('#mt-live-fps', body).value) || 8;
+          const editOpts = liveEditOpts();
           const frames = await captureGifFrames(files, {
-            start: Number($('#mt-live-start', body).value) || 0,
-            duration: Number($('#mt-live-dur', body).value) || 3,
+            start: editOpts.start,
+            duration: editOpts.duration,
+            aspect: editOpts.aspect,
             fps,
             subtitle: $('#mt-live-subtitle', body).value || ''
           }, p => setProgress(p * 45, `正在截取帧… ${Math.round(p * 100)}%`));
@@ -2640,16 +2679,24 @@
         const inName = `input.${inExt}`;
         await ff.writeFile(inName, new Uint8Array(await files[0].arrayBuffer()));
         if (cancelled) return;
+        const editOpts = liveEditOpts();
         setProgress(8, '正在截取封面帧…');
         let coverBlob;
-        try { coverBlob = await captureVideoCoverBlob(files[0]); }
+        try { coverBlob = await captureVideoCoverBlob(files[0], { start: editOpts.start, aspect: editOpts.aspect }); }
         catch (coverErr) { throw new Error('封面帧生成失败：' + (coverErr && coverErr.message ? coverErr.message : '无法截取视频首帧')); }
         if (cancelled) return;
         const coverBytes = new Uint8Array(await coverBlob.arrayBuffer());
+        const trimInputArgs = ['-ss', String(editOpts.start)];
+        const trimOutputArgs = ['-t', String(editOpts.duration)];
+        const cropArgs = [];
+        if (editOpts.aspect > 0) {
+          const ar = editOpts.aspect.toFixed(6);
+          cropArgs.push('-vf', `crop=w='trunc(min(iw,ih*${ar})/2)*2':h='trunc(min(ih,iw/${ar})/2)*2'`);
+        }
         let code;
         if (mode === 'mp4jpg') {
           setProgress(15, '正在生成安卓动态照片…');
-          code = await ff.exec(['-y', '-i', inName, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'motion.mp4']);
+          code = await ff.exec(['-y', ...trimInputArgs, '-i', inName, ...trimOutputArgs, ...cropArgs, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'motion.mp4']);
           if (cancelled) return;
           if (code !== 0) throw new Error('视频转码失败（退出码 ' + code + '）');
           const mp4Bytes = await ff.readFile('motion.mp4');
@@ -2667,7 +2714,7 @@
           });
         } else {
           setProgress(15, '正在生成 iPhone 实况素材…');
-          code = await ff.exec(['-y', '-i', inName, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'live.mov']);
+          code = await ff.exec(['-y', ...trimInputArgs, '-i', inName, ...trimOutputArgs, ...cropArgs, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'live.mov']);
           if (cancelled) return;
           if (code !== 0) throw new Error('MOV 转码失败（退出码 ' + code + '）');
           const movBytes = await ff.readFile('live.mov');
@@ -2688,7 +2735,22 @@
               <img src="${coverUrl}" alt="实况封面" />
               <video controls playsinline src="${movUrl}"></video>
             </div>
-            <div class="mt-warn it-muted">导出封面和视频素材，在 iPhone 上用快捷指令即可存成实况照片。</div>
+            <div class="mt-warn it-muted">导出封面和视频素材；点「下载并自动触发转换」会下载同名 JPG + MOV 后自动唤起快捷指令。</div>
+            <div class="mt-live-ios-auto">
+              <div class="pt-label">iPhone 快捷指令自动化</div>
+              <div class="it-muted">下载封面 + MOV 后自动打开「ONERLAND 实况转换」快捷指令继续合成实况照片。</div>
+              <button type="button" class="pt-primary" id="mt-live-ios-auto-run">下载并自动触发转换</button>
+              <details class="mt-live-ios-guide">
+                <summary>首次使用：快捷指令怎么配</summary>
+                <ol>
+                  <li>打开 iPhone「快捷指令」→ 新建快捷指令，命名为「ONERLAND 实况转换」。</li>
+                  <li>添加「获取文件」动作：位置选「下载」文件夹，按修改日期最新在前，取最近 2 个，筛选名称以 <code>LIVE_</code> 开头。</li>
+                  <li>添加已安装的实况照片转换 App 的「保存为实况照片」动作，把刚取到的 JPG 封面与 MOV 视频传给它（系统快捷指令本身不直接生成实况照片）。</li>
+                  <li>回到本页点「下载并自动触发转换」：先下载封面与 MOV，再自动运行该快捷指令。</li>
+                  <li>想完全自动：在快捷指令「自动化」中新建「文件 / 文件夹」触发（需系统支持），选择运行「ONERLAND 实况转换」。</li>
+                </ol>
+              </details>
+            </div>
             <div class="pt-row">
               <button type="button" class="pt-primary" id="mt-live-dl-cover">下载封面 JPG</button>
               <button type="button" class="pt-primary" id="mt-live-dl-mov">下载 MOV</button>
@@ -2697,6 +2759,15 @@
             </div>`;
           $('#mt-live-dl-cover', body).addEventListener('click', () => downloadBlob(coverBlob, `${base}.jpg`));
           $('#mt-live-dl-mov', body).addEventListener('click', () => downloadBlob(movBlob, `${base}.mov`));
+          $('#mt-live-ios-auto-run', body).addEventListener('click', () => {
+            downloadBlob(coverBlob, `${base}.jpg`);
+            setTimeout(() => downloadBlob(movBlob, `${base}.mov`), 320);
+            const ua = navigator.userAgent || '';
+            const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            if (!isIOS) { toast('已下载 JPG + MOV；在 iPhone 上打开会自动唤起快捷指令'); return; }
+            toast('已下载封面 + MOV，正在唤起「ONERLAND 实况转换」…');
+            setTimeout(() => { window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('ONERLAND 实况转换'); }, 1100);
+          });
           $('#mt-live-dl-zip', body).addEventListener('click', async () => {
             const zbtn = $('#mt-live-dl-zip', body); const old = zbtn.textContent;
             zbtn.disabled = true; zbtn.textContent = '打包中…';

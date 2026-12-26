@@ -25831,3 +25831,25 @@ body.home-v5-active #home-contributor-credits .contributor-credits-more {
     padding: 6px 14px !important;
   }
 }
+
+
+/* 2026-12-26: A4 排版 / 证件照换底操作按钮等宽对齐、文字居中 */
+.mt-a4-action-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; align-items: stretch !important; width: 100% !important; }
+.mt-a4-action-row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.mt-a4-action-row > button { width: 100% !important; min-width: 0 !important; margin: 0 !important; padding-left: 6px !important; padding-right: 6px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; text-align: center !important; white-space: nowrap !important; box-sizing: border-box !important; }
+.mt-a4-action-row--3 > button { padding-left: 4px !important; padding-right: 4px !important; font-size: 11px !important; }
+@media (max-width: 420px) {
+  .mt-a4-action-row { gap: 6px !important; }
+}
+
+
+/* 2026-12-26: Live 图提醒、裁剪形状/时长与 iPhone 快捷指令自动化 */
+.mt-live-tip-inline { display: block; font-weight: 700; color: #334155; }
+.mt-live-tip-sub { display: block; margin-top: 3px; font-size: 11px; color: #64748b; }
+.mt-live-ios-auto { margin: 10px 0; padding: 10px; border-radius: 12px; background: rgba(239, 246, 255, .85); border: 1px solid rgba(147, 197, 253, .55); }
+.mt-live-ios-auto > .mt-live-ios-auto-run, .mt-live-ios-auto > button { width: 100%; margin: 8px 0 4px; display: flex; align-items: center; justify-content: center; text-align: center; }
+.mt-live-ios-guide { margin-top: 8px; font-size: 11px; color: #475569; }
+.mt-live-ios-guide summary { cursor: pointer; font-weight: 700; color: #334155; }
+.mt-live-ios-guide ol { margin: 6px 0 0; padding-left: 18px; line-height: 1.65; }
+.mt-live-ios-guide code { font-size: 10px; background: rgba(148, 163, 184, .2); padding: 1px 4px; border-radius: 4px; }
+#mt-live-edit-panel .it-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
