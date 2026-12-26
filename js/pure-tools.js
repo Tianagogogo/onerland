@@ -9,6 +9,8 @@
     reaction: 'pt_reaction_best_v1',
     chain: 'pt_chain_v1',
     squad: 'pt_squad_trip_v1',
+    status: 'pt_status_lights_v1',
+    song: 'pt_song_vote_v1',
     practice: 'pt_ticket_practice_best_v1'
   };
   // 预留共享账本云端同步开关：额度恢复前保持 false，严禁发起任何 Supabase 请求
@@ -42,6 +44,8 @@
     chain: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/>',
     copy: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/>',
     squad: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5"/><path d="M16 6h5v5"/><path d="m21 6-3 3-2-2"/>',
+    status: '<rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="7.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="16.5" r="1"/>',
+    song: '<path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>',
     ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 1 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 0-4Z"/><path d="M13 6v12"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.5-1.5"/>'
   };
@@ -57,14 +61,20 @@
     { key: 'qr', icon: 'qr', title: '二维码工具', desc: '生成美化 · 图片识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
     { key: 'chain', icon: 'chain', title: '接龙清理 & 抽人', desc: '去重 · 提取信息 · 抽人', aliases: '接龙 去重 抽奖 抽人 名单 提取 清理 接龙清理', group: '实用效率' },
     { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简 · 字数 · 用词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' },
-    { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '集合节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true }
+    { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '集合节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true },
+    { key: 'status', icon: 'status', title: '现场状态灯', desc: '排队 · 储物柜 · 周边 · 打车', aliases: '现场状态灯 排队 储物柜 周边 安检 散场 打车 状态灯 status', group: '演出现场', adminOnly: true },
+    { key: 'song', icon: 'song', title: '想听歌单投票', desc: '官方曲目 · 纯点选', aliases: '想听歌单投票 官方曲目 纯点选 歌单 投票 想听 song vote', group: '观演核心', adminOnly: true }
   ];
-  const ADMIN_ONLY_TOOL_KEYS = ['squad'];
+  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'status', 'song'];
 
   let modal = null;
   let currentModalKey = '';
   let searchFilterFn = null;
   let squadEditUnlocked = false;
+  let squadCloudHasPin = false;
+  let squadCloudProofHash = '';
+  let squadCloudLoadedCode = '';
+  let squadCloudSaveTimer = 0;
   let lightOverlay = null;
   let lightWakeLock = null;
   let clockTimer = 0;
@@ -155,6 +165,8 @@
     stopClockLoop();
     resetModalListeners();
     currentModalKey = '';
+    squadCloudLoadedCode = '';
+    if (squadCloudSaveTimer) { clearTimeout(squadCloudSaveTimer); squadCloudSaveTimer = 0; }
     modal.classList.add('hidden');
     unlockPageScroll();
   }
@@ -162,6 +174,110 @@
   function zeroCommentAdminAllowed() {
     if (!ZERO_COMMENT_ADMIN_ONLY) return true;
     return Boolean(window.AppState && (AppState.isAdminPasswordVerified || AppState.isAdmin));
+  }
+
+  // ---------- 零公开留言功能：Supabase 云端 RPC（仅走聚合/受控写入） ----------
+  function zeroCloudErrorText(err) {
+    const raw = String((err && err.message) || err || '');
+    const code = String((err && err.code) || '');
+    if (code === 'P0001' && /ROOM_PIN_REQUIRED|ROOM_PIN_MISMATCH/.test(raw)) return '房间口令不匹配，请先验证 4 位口令';
+    if (code === 'PGRST202' || /could not find the function|schema cache/i.test(raw)) return '云端 RPC 尚未就绪，请先执行对应 SQL 补丁';
+    return raw || '云端请求失败';
+  }
+  function zeroRpc(name, payload) {
+    if (typeof SUPABASE_URL === 'undefined' || typeof SB_HEADERS === 'undefined') {
+      return Promise.reject(new Error('Supabase 配置缺失'));
+    }
+    const fetcher = typeof window.fetchWrapper === 'function' ? window.fetchWrapper.bind(window) : window.fetch.bind(window);
+    return fetcher(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      headers: SB_HEADERS,
+      body: JSON.stringify(payload || {}),
+      cache: 'no-store'
+    }).then(async res => {
+      const raw = await res.text();
+      let data = null;
+      try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = raw; }
+      if (!res.ok) {
+        const msg = (data && (data.message || data.error || data.hint)) || `HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.code = data && data.code;
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    });
+  }
+  function zeroVoterHash() {
+    try {
+      if (typeof getVisitorHash === 'function') return getVisitorHash();
+    } catch (e) { /* ignore */ }
+    try {
+      let v = String(localStorage.getItem('onerland_visitor_hash_v1') || '').trim();
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(v)) {
+        v = 'zero-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem('onerland_visitor_hash_v1', v);
+      }
+      return v;
+    } catch (e) {
+      return 'zero-fallback-' + Date.now().toString(36);
+    }
+  }
+  function zeroShowOptions() {
+    const rows = [];
+    try {
+      const records = typeof getMergedShowRecords === 'function' ? getMergedShowRecords() : [];
+      const seen = {};
+      records.forEach(entry => {
+        if (!entry || entry.isArchive) return;
+        const item = entry.item || {};
+        const id = String(item.cloudId == null ? (item.id == null ? '' : item.id) : item.cloudId).trim();
+        if (!id || seen[id]) return;
+        seen[id] = true;
+        const date = String(item.date || item.show_date || item.showDate || '').slice(0, 10);
+        const city = String(item.city || '').trim();
+        const title = String(item.title || '').trim();
+        const label = [date, city, title].filter(Boolean).join(' · ') || `场次 ${id}`;
+        rows.push({ id, label, date });
+      });
+      let today = '';
+      try { today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' }); } catch (e) { today = new Date().toISOString().slice(0, 10); }
+      rows.sort((a, b) => {
+        const fa = a.date && a.date >= today;
+        const fb = b.date && b.date >= today;
+        if (fa !== fb) return fa ? -1 : 1;
+        if (fa) return String(a.date).localeCompare(String(b.date)) || a.label.localeCompare(b.label);
+        return String(b.date).localeCompare(String(a.date)) || a.label.localeCompare(b.label);
+      });
+    } catch (e) { /* ignore */ }
+    return rows;
+  }
+  function zeroShowLabelById(id) {
+    if (!id) return '';
+    const hit = zeroShowOptions().find(o => o.id === String(id));
+    return hit ? hit.label : String(id);
+  }
+  function zeroSelectedShowId() {
+    const options = zeroShowOptions();
+    let saved = '';
+    try { saved = String(localStorage.getItem('pt_zero_show_id_v1') || '').trim(); } catch (e) { /* ignore */ }
+    if (saved && options.some(o => o.id === saved)) return saved;
+    return options.length ? options[0].id : '';
+  }
+  function zeroShowSelectHtml(idAttr) {
+    const options = zeroShowOptions();
+    const selected = zeroSelectedShowId();
+    if (!options.length) {
+      return `<select id="${idAttr}" class="zero-show-select" disabled><option value="">演出列表尚未加载，请稍后重试</option></select>`;
+    }
+    return `<select id="${idAttr}" class="zero-show-select" aria-label="选择演出场次">${options.map(o => `<option value="${esc(o.id)}" ${o.id === selected ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
+  }
+  function zeroBindShowSelect(select, onChange) {
+    if (!select) return;
+    select.addEventListener('change', () => {
+      try { localStorage.setItem('pt_zero_show_id_v1', select.value); } catch (e) { /* ignore */ }
+      onChange(select.value);
+    });
   }
 
   // ---------- 本地演出快捷时间（不请求 Supabase） ----------
@@ -248,13 +364,13 @@
     const def = defaultSquadState();
     if (!raw || typeof raw !== 'object') return def;
     const nodes = Array.isArray(raw.nodes) && raw.nodes.length ? raw.nodes.map((n, i) => ({
-      id: String((n && n.id) || ('n' + (i + 1))),
+      id: String((n && n.id) || ('n' + (i + 1))).slice(0, 40),
       title: String((n && n.title) || '').slice(0, 30),
       time: String((n && n.time) || '').slice(0, 12),
       place: String((n && n.place) || '').slice(0, 40)
     })) : def.nodes;
     return {
-      roomCode: String(raw.roomCode || def.roomCode).slice(0, 12) || def.roomCode,
+      roomCode: String(raw.roomCode || def.roomCode).trim().toUpperCase().slice(0, 12) || def.roomCode,
       pinEnabled: !!raw.pinEnabled,
       pinHash: isPinHash(raw.pinHash) ? raw.pinHash : '',
       nodes,
@@ -278,7 +394,107 @@
     return !!(state && state.pinEnabled && isPinHash(state.pinHash) && squadEditUnlocked);
   }
   function squadCanManagePin(state) {
-    return !!(state && state.pinEnabled && (!state.pinHash || squadCanEdit(state)));
+    if (!state || !state.pinEnabled) return false;
+    if (squadCanEdit(state)) return true;
+    return !state.pinHash && !squadCloudHasPin;
+  }
+  function setSquadCloudStatus(text, isErr) {
+    const el = document.getElementById('pt-squad-cloud-status');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('is-err', !!isErr);
+    el.classList.toggle('is-ok', !isErr && /已保存|已读取|已同步/.test(text));
+  }
+  function applySquadCloudRow(state, row, keepUnlock) {
+    const remoteNodes = Array.isArray(row && row.trip_nodes) ? row.trip_nodes : [];
+    if (remoteNodes.length) state.nodes = normalizeSquadState({ nodes: remoteNodes }).nodes;
+    state.checklist = row && row.checklist && typeof row.checklist === 'object' ? row.checklist : {};
+    const hasPin = !!(row && row.has_pin);
+    const wasUnlocked = keepUnlock && squadCanEdit(state) && squadCloudProofHash && squadCloudProofHash === state.pinHash;
+    if (hasPin) {
+      if (wasUnlocked) {
+        squadCloudHasPin = true;
+        squadCloudProofHash = state.pinHash;
+      } else {
+        state.pinHash = '';
+        squadCloudHasPin = true;
+        squadCloudProofHash = '';
+        squadEditUnlocked = false;
+      }
+      state.pinEnabled = true;
+    } else {
+      state.pinEnabled = false;
+      state.pinHash = '';
+      squadCloudHasPin = false;
+      squadCloudProofHash = '';
+      squadEditUnlocked = false;
+    }
+    state.updatedAt = Date.now();
+    writeLS(LS.squad, state);
+  }
+  async function syncSquadFromCloud(body, toastOn) {
+    const state = loadSquadState();
+    setSquadCloudStatus('云端状态：读取中…');
+    try {
+      const rows = await zeroRpc('aa_room_get', { p_room_code: state.roomCode });
+      if (!rows || !rows.length) {
+        squadCloudHasPin = false;
+        squadCloudProofHash = '';
+        if (body && body.isConnected) {
+          body.innerHTML = renderSquad();
+          bindSquad(body);
+          setSquadCloudStatus('云端未创建：设置 4 位口令并编辑后自动保存');
+        }
+        if (toastOn) toast('云端暂无该房间，编辑保存后会创建');
+        return false;
+      }
+      applySquadCloudRow(state, rows[0], true);
+      if (body && body.isConnected) {
+        body.innerHTML = renderSquad();
+        bindSquad(body);
+        setSquadCloudStatus(`云端已读取 · ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
+      }
+      if (toastOn) toast('已从云端读取小队行程');
+      return true;
+    } catch (err) {
+      const msg = zeroCloudErrorText(err);
+      setSquadCloudStatus(`云端读取失败：${msg}`, true);
+      if (toastOn) toast(`云端读取失败：${msg}`);
+      return false;
+    }
+  }
+  async function cloudSaveSquad(body, state, opts) {
+    const force = !!(opts && opts.force);
+    if (!force && !squadCanEdit(state)) return false;
+    setSquadCloudStatus('云端状态：同步中…');
+    try {
+      const rows = await zeroRpc('aa_room_save', {
+        p_room_code: state.roomCode,
+        p_trip_nodes: state.nodes,
+        p_checklist: state.checklist,
+        p_pin_hash: state.pinHash || null,
+        p_old_pin_hash: squadCloudProofHash || null
+      });
+      const row = Array.isArray(rows) ? rows[0] : rows;
+      squadCloudHasPin = !!(row && row.has_pin);
+      if (state.pinHash) squadCloudProofHash = state.pinHash;
+      setSquadCloudStatus(`云端已保存 · ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
+      if (opts && opts.toastOn) toast('已保存到云端');
+      return true;
+    } catch (err) {
+      const msg = zeroCloudErrorText(err);
+      setSquadCloudStatus(`云端保存失败：${msg}`, true);
+      if (opts && opts.toastOn) toast(`云端保存失败：${msg}`);
+      return false;
+    }
+  }
+  function scheduleSquadCloudSave(body, state) {
+    if (squadCloudSaveTimer) clearTimeout(squadCloudSaveTimer);
+    setSquadCloudStatus('云端状态：等待同步…');
+    squadCloudSaveTimer = setTimeout(() => {
+      squadCloudSaveTimer = 0;
+      if (body && body.isConnected) cloudSaveSquad(body, state, {});
+    }, 550);
   }
 
   function renderSquad() {
@@ -289,7 +505,8 @@
     const pinInput = state.pinEnabled
       ? `<input type="password" id="pt-squad-pin-value" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="${state.pinHash ? '输入新口令可更换' : '设置 4 位数字口令'}" autocomplete="new-password" ${pinEditable ? '' : 'disabled'} aria-label="4 位编辑口令" />`
       : '';
-    const unlockRow = state.pinEnabled && state.pinHash && !canEdit
+    const needUnlock = state.pinEnabled && !canEdit && (!!state.pinHash || squadCloudHasPin);
+    const unlockRow = needUnlock
       ? `<div class="zero-pin-unlock"><input type="password" id="pt-squad-unlock" class="zero-pin-input" inputmode="numeric" maxlength="4" placeholder="输入 4 位编辑口令" autocomplete="current-password" aria-label="输入编辑口令" /><button type="button" class="pt-secondary" id="pt-squad-unlock-btn">验证口令</button></div>`
       : '';
     const nodesHtml = state.nodes.map((n, i) => `
@@ -304,16 +521,24 @@
           <input type="text" class="zero-trip-place" data-node-field="place" value="${esc(n.place)}" placeholder="建议仅填地铁口/商圈，勿填具体房号" ${ro} aria-label="节点地点" />
         </div>
       </div>`).join('');
-    const pinLocked = state.pinEnabled && !!state.pinHash && !canEdit;
+    const pinLocked = state.pinEnabled && !canEdit && (!!state.pinHash || squadCloudHasPin);
     const editHint = canEdit
-      ? '发起人 / 口令模式：可编辑节点'
+      ? '发起人 / 口令模式：可编辑节点，修改自动同步云端'
       : (state.pinEnabled
-        ? (state.pinHash ? '节点只读：输入 4 位口令后解锁编辑' : '节点只读：请先设置 4 位编辑口令')
-        : '节点只读：开启 4 位编辑口令后可编辑');
+        ? (needUnlock ? '节点只读：输入 4 位口令后解锁编辑' : '节点只读：请先设置 4 位编辑口令')
+        : '节点只读：开启 4 位编辑口令后可编辑并同步云端');
     return `
+      <div class="zero-cloud-bar">
+        <span id="pt-squad-cloud-status" class="zero-cloud-status">云端状态：读取中…</span>
+        <button type="button" class="pt-secondary zero-cloud-refresh" id="pt-squad-cloud-pull">从云端拉取</button>
+      </div>
       <div class="zero-perm-bar">
         <div class="zero-room-code"><span class="pt-label">房间码</span><strong>${esc(state.roomCode)}</strong></div>
         <span class="zero-lock-badge">🔒 仅小队可见 · 无公开留言</span>
+      </div>
+      <div class="zero-join-row">
+        <input type="text" id="pt-squad-join-code" maxlength="6" placeholder="输入 6 位房间码读取云端房间" autocomplete="off" aria-label="加入房间码" />
+        <button type="button" class="pt-secondary" id="pt-squad-join-btn">读取房间</button>
       </div>
       <div class="zero-pin-row">
         <label class="pt-check"><input type="checkbox" id="pt-squad-pin-toggle" ${state.pinEnabled ? 'checked' : ''} ${pinLocked ? 'disabled' : ''}/> 4 位编辑口令</label>
@@ -350,32 +575,34 @@
 
   function bindSquad(body) {
     const state = loadSquadState();
-    const save = () => {
-      if (!squadCanManagePin(state)) return false;
-      state.updatedAt = Date.now();
-      writeLS(LS.squad, state);
-      return true;
-    };
-    const saveEditable = () => {
+    if (squadCloudLoadedCode !== state.roomCode) {
+      squadCloudLoadedCode = state.roomCode;
+      setTimeout(() => { if (body.isConnected) syncSquadFromCloud(body, false); }, 0);
+    }
+    const saveEditable = (immediate) => {
       if (!squadCanEdit(state)) return false;
       state.updatedAt = Date.now();
       writeLS(LS.squad, state);
+      if (immediate) cloudSaveSquad(body, state, {});
+      else scheduleSquadCloudSave(body, state);
       return true;
     };
-    const refresh = () => { body.innerHTML = renderSquad(); bindSquad(body); };
+    const refresh = () => { if (!body.isConnected) return; body.innerHTML = renderSquad(); bindSquad(body); };
     const pinToggle = $('#pt-squad-pin-toggle', body);
     if (pinToggle) pinToggle.addEventListener('change', () => {
-      if (state.pinHash && !squadCanEdit(state)) {
+      if ((state.pinHash || squadCloudHasPin) && !squadCanEdit(state)) {
         pinToggle.checked = !pinToggle.checked;
         toast('请先验证 4 位编辑口令');
         return;
       }
+      const oldHash = state.pinHash;
       state.pinEnabled = pinToggle.checked;
       if (state.pinEnabled) {
         state.pinHash = '';
         squadEditUnlocked = true;
         toast('已开启编辑口令，请设置 4 位数字口令');
       } else {
+        if (oldHash) squadCloudProofHash = oldHash;
         state.pinHash = '';
         squadEditUnlocked = false;
         toast('节点已设为只读');
@@ -383,6 +610,7 @@
       state.updatedAt = Date.now();
       writeLS(LS.squad, state);
       refresh();
+      cloudSaveSquad(body, state, { force: true, toastOn: true });
     });
     const pinValue = $('#pt-squad-pin-value', body);
     if (pinValue) {
@@ -396,14 +624,18 @@
           writeLS(LS.squad, state);
           return;
         }
+        const previousHash = state.pinHash;
         hashSquadPin(state.roomCode, pin).then(h => {
           if (!pinValue.isConnected) return;
+          if (previousHash && previousHash !== h) squadCloudProofHash = previousHash;
           state.pinHash = h;
+          state.pinEnabled = true;
           state.updatedAt = Date.now();
           writeLS(LS.squad, state);
           squadEditUnlocked = true;
           toast('已设置编辑口令');
           refresh();
+          cloudSaveSquad(body, state, { toastOn: true });
         }).catch(err => toast(err && err.message ? err.message : '口令哈希失败'));
       });
     }
@@ -411,23 +643,63 @@
     const unlockInput = $('#pt-squad-unlock', body);
     async function tryUnlock() {
       const val = String((unlockInput && unlockInput.value) || '').replace(/\D/g, '').slice(0, 4);
-      if (!isPinHash(state.pinHash)) { toast('请先设置 4 位编辑口令'); return; }
+      if (!isPinHash(state.pinHash) && !squadCloudHasPin) { toast('请先设置 4 位编辑口令'); return; }
       if (!/^\d{4}$/.test(val)) { toast('口令不正确'); return; }
       try {
         const h = await hashSquadPin(state.roomCode, val);
-        if (h === state.pinHash) {
+        let ok = false;
+        if (isPinHash(state.pinHash)) {
+          ok = h === state.pinHash;
+        } else if (squadCloudHasPin) {
+          ok = await zeroRpc('aa_room_verify_pin', { p_room_code: state.roomCode, p_pin_hash: h });
+        }
+        if (ok) {
+          state.pinHash = h;
+          squadCloudHasPin = true;
+          squadCloudProofHash = h;
           squadEditUnlocked = true;
+          state.updatedAt = Date.now();
+          writeLS(LS.squad, state);
           toast('口令正确，可编辑节点');
           refresh();
+          setSquadCloudStatus('云端已解锁，可编辑并自动保存', false);
         } else {
           toast('口令不正确');
         }
       } catch (err) {
-        toast(err && err.message ? err.message : '口令校验失败');
+        toast(`口令校验失败：${zeroCloudErrorText(err)}`);
       }
     }
     if (unlockBtn) unlockBtn.addEventListener('click', tryUnlock);
     if (unlockInput) unlockInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); tryUnlock(); } });
+
+    const pullBtn = $('#pt-squad-cloud-pull', body);
+    if (pullBtn) pullBtn.addEventListener('click', () => syncSquadFromCloud(body, true));
+
+    const joinBtn = $('#pt-squad-join-btn', body);
+    const joinInput = $('#pt-squad-join-code', body);
+    async function joinRoom() {
+      const code = String((joinInput && joinInput.value) || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{6}$/.test(code)) { toast('请输入 6 位房间码'); return; }
+      setSquadCloudStatus('云端状态：读取中…');
+      try {
+        const rows = await zeroRpc('aa_room_get', { p_room_code: code });
+        if (!rows || !rows.length) { setSquadCloudStatus('云端未找到该房间', true); toast('云端没有这个房间'); return; }
+        state.roomCode = code;
+        squadCloudLoadedCode = code;
+        squadEditUnlocked = false;
+        applySquadCloudRow(state, rows[0], false);
+        refresh();
+        setSquadCloudStatus(`云端已读取房间 ${code}`);
+        toast('已读取云端房间，可查看或输入口令后编辑');
+      } catch (err) {
+        const msg = zeroCloudErrorText(err);
+        setSquadCloudStatus(`云端读取失败：${msg}`, true);
+        toast(`云端读取失败：${msg}`);
+      }
+    }
+    if (joinBtn) joinBtn.addEventListener('click', joinRoom);
+    if (joinInput) joinInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); joinRoom(); } });
 
     $all('.zero-trip-node', body).forEach(row => {
       const id = row.dataset.nodeId;
@@ -437,14 +709,14 @@
         input.addEventListener('input', () => {
           if (!squadCanEdit(state)) return;
           const field = input.dataset.nodeField;
-          if (field === 'title' || field === 'time' || field === 'place') { node[field] = input.value; saveEditable(); }
+          if (field === 'title' || field === 'time' || field === 'place') { node[field] = input.value; saveEditable(false); }
         });
       });
       const del = $('[data-node-del]', row);
       if (del) del.addEventListener('click', () => {
         if (!squadCanEdit(state)) return;
         state.nodes = state.nodes.filter(n => n.id !== id);
-        saveEditable();
+        saveEditable(true);
         refresh();
       });
     });
@@ -452,7 +724,7 @@
     if (addBtn) addBtn.addEventListener('click', () => {
       if (!squadCanEdit(state)) return;
       state.nodes.push({ id: 'n' + Date.now(), title: '新节点', time: '', place: '' });
-      saveEditable();
+      saveEditable(true);
       refresh();
     });
     $all('[data-checklist]', body).forEach(btn => {
@@ -467,6 +739,7 @@
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         const mark = $('.zero-check-mark', btn);
         if (mark) mark.textContent = on ? '✓' : '○';
+        cloudSaveSquad(body, state, {});
       });
     });
     const aaBtn = $('#pt-squad-open-aa', body);
@@ -475,10 +748,227 @@
     if (copyBtn) copyBtn.addEventListener('click', () => copyText(buildSquadCardText(state)));
   }
 
+  // ---------- 现场状态灯 / 想听歌单投票（云端聚合 + 受控写入） ----------
+  function readZeroByShow(key) {
+    const raw = readLS(key, {});
+    if (raw && raw.byShow && typeof raw.byShow === 'object') return raw.byShow;
+    if (raw && typeof raw === 'object' && Object.keys(raw).length && !Object.prototype.hasOwnProperty.call(raw, 'byShow')) {
+      // 兼容旧版扁平本地数据：迁移为 byShow 容器
+      return {};
+    }
+    return {};
+  }
+  function writeZeroByShow(key, map) { writeLS(key, { byShow: map || {} }); }
+  function readStatusMine(showId) {
+    const map = readZeroByShow(LS.status);
+    const v = showId && map[showId];
+    return v && typeof v === 'object' ? v : {};
+  }
+  function writeStatusMine(showId, metric, level) {
+    if (!showId) return;
+    const map = readZeroByShow(LS.status);
+    const cur = map[showId] && typeof map[showId] === 'object' ? map[showId] : {};
+    cur[metric] = level;
+    map[showId] = cur;
+    writeZeroByShow(LS.status, map);
+  }
+  function readSongMine(showId) {
+    const map = readZeroByShow(LS.song);
+    const v = showId && map[showId];
+    return PRESET_SONGS.some(s => s.key === v) ? v : '';
+  }
+  function writeSongMine(showId, songKey) {
+    if (!showId) return;
+    const map = readZeroByShow(LS.song);
+    if (PRESET_SONGS.some(s => s.key === songKey)) map[showId] = songKey;
+    else delete map[showId];
+    writeZeroByShow(LS.song, map);
+  }
+  function setZeroCloudMsg(id, text, isErr) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('is-err', !!isErr);
+    el.classList.toggle('is-ok', !isErr && /已写入|已读取|云端聚合/.test(text));
+  }
+
+  function renderStatus() {
+    const showId = zeroSelectedShowId();
+    return `
+      <div class="zero-cloud-bar">
+        <span id="pt-status-msg" class="zero-cloud-status">云端聚合 · 读取中…</span>
+        <button type="button" class="pt-secondary zero-cloud-refresh" id="pt-status-refresh">刷新</button>
+      </div>
+      <div class="zero-show-row"><span class="pt-label">演出场次</span>${zeroShowSelectHtml('pt-status-show')}</div>
+      <div class="pt-muted zero-subtitle">纯点选 · 无自由留言 · 只显示云端聚合计数</div>
+      <div class="zero-status-list">
+        ${STATUS_GROUPS.map(group => `
+          <div class="zero-status-row">
+            <div class="pt-label">${esc(group.label)}</div>
+            <div class="zero-status-opts">
+              ${group.opts.map(opt => `<button type="button" class="zero-status-btn" data-status-key="${group.key}" data-status-val="${opt[0]}" aria-pressed="false"><span>${esc(opt[1])}</span><span class="zero-status-count" data-status-count="${group.key}:${opt[0]}">·</span></button>`).join('')}
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="pt-muted">当前场次：${showId ? esc(zeroShowLabelById(showId)) : '暂无演出场次'}。同一设备同维度改选会覆盖旧状态。</div>`;
+  }
+  function bindStatus(body) {
+    const select = $('#pt-status-show', body);
+    let showId = select ? select.value : zeroSelectedShowId();
+    let busy = false;
+    function applyMine() {
+      const mine = readStatusMine(showId);
+      $all('[data-status-key]', body).forEach(btn => {
+        const on = mine[btn.dataset.statusKey] === btn.dataset.statusVal;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    async function load(toastOn) {
+      $all('[data-status-count]', body).forEach(el => { el.textContent = '·'; });
+      if (!showId) { setZeroCloudMsg('pt-status-msg', '暂无演出场次可读取', true); return; }
+      setZeroCloudMsg('pt-status-msg', '云端聚合 · 读取中…');
+      try {
+        const rows = await zeroRpc('get_show_status', { p_show_id: showId });
+        const counts = {};
+        (Array.isArray(rows) ? rows : []).forEach(r => { counts[`${r.metric}:${r.level}`] = Number(r.vote_count) || 0; });
+        $all('[data-status-count]', body).forEach(el => { el.textContent = String(counts[el.dataset.statusCount] || 0); });
+        applyMine();
+        setZeroCloudMsg('pt-status-msg', `云端聚合已读取 · ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
+        if (toastOn) toast('已刷新云端状态灯');
+      } catch (err) {
+        setZeroCloudMsg('pt-status-msg', `云端读取失败：${zeroCloudErrorText(err)}`, true);
+        if (toastOn) toast(`云端读取失败：${zeroCloudErrorText(err)}`);
+      }
+    }
+    $all('[data-status-key]', body).forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (busy || !showId) return;
+        busy = true;
+        const metric = btn.dataset.statusKey;
+        const level = btn.dataset.statusVal;
+        setZeroCloudMsg('pt-status-msg', '云端写入中…');
+        try {
+          await zeroRpc('upsert_show_status_vote', {
+            p_show_id: showId,
+            p_metric: metric,
+            p_level: level,
+            p_voter_hash: zeroVoterHash()
+          });
+          writeStatusMine(showId, metric, level);
+          applyMine();
+          await load(false);
+          setZeroCloudMsg('pt-status-msg', `已写入云端 · ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
+          toast('已写入云端');
+        } catch (err) {
+          const msg = zeroCloudErrorText(err);
+          setZeroCloudMsg('pt-status-msg', `云端写入失败：${msg}`, true);
+          toast(`写入失败：${msg}`);
+        } finally {
+          busy = false;
+        }
+      });
+    });
+    const refreshBtn = $('#pt-status-refresh', body);
+    if (refreshBtn) refreshBtn.addEventListener('click', () => load(true));
+    zeroBindShowSelect(select, v => { showId = v; applyMine(); load(false); });
+    applyMine();
+    load(false);
+  }
+
+  function renderSong() {
+    const showId = zeroSelectedShowId();
+    return `
+      <div class="zero-cloud-bar">
+        <span id="pt-song-msg" class="zero-cloud-status">云端聚合 · 读取中…</span>
+        <button type="button" class="pt-secondary zero-cloud-refresh" id="pt-song-refresh">刷新</button>
+      </div>
+      <div class="zero-show-row"><span class="pt-label">演出场次</span>${zeroShowSelectHtml('pt-song-show')}</div>
+      <div class="pt-muted zero-subtitle">仅限官方曲目点选 · 不开放自定义输入 · 同一设备只保留 1 票</div>
+      <div class="zero-song-list">
+        ${PRESET_SONGS.map(song => `
+          <div class="zero-song-row" data-song-row="${song.key}">
+            <button type="button" class="zero-song-btn" data-song-key="${song.key}" aria-pressed="false"><span>${esc(song.title)}</span><span class="zero-song-count" data-song-count="${song.key}">·</span></button>
+            <div class="zero-song-bar"><span data-song-bar="${song.key}" style="width:0%"></span></div>
+          </div>`).join('')}
+      </div>
+      <div class="pt-muted">当前场次：${showId ? esc(zeroShowLabelById(showId)) : '暂无演出场次'}。再次点击已选曲目可取消，点另一首会自动改票。</div>`;
+  }
+  function bindSong(body) {
+    const select = $('#pt-song-show', body);
+    let showId = select ? select.value : zeroSelectedShowId();
+    let busy = false;
+    function applyMine() {
+      const mine = readSongMine(showId);
+      $all('[data-song-key]', body).forEach(btn => {
+        const on = btn.dataset.songKey === mine;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const row = btn.closest('.zero-song-row');
+        if (row) row.classList.toggle('is-mine', on);
+      });
+    }
+    async function load(toastOn) {
+      $all('[data-song-count]', body).forEach(el => { el.textContent = '·'; });
+      if (!showId) { setZeroCloudMsg('pt-song-msg', '暂无演出场次可读取', true); return; }
+      setZeroCloudMsg('pt-song-msg', '云端聚合 · 读取中…');
+      try {
+        const rows = await zeroRpc('get_show_song_votes', { p_show_id: showId });
+        const counts = {};
+        PRESET_SONGS.forEach(s => { counts[s.key] = 0; });
+        (Array.isArray(rows) ? rows : []).forEach(r => { if (r && r.song_key in counts) counts[r.song_key] = Number(r.vote_count) || 0; });
+        const max = Math.max(1, ...PRESET_SONGS.map(s => counts[s.key] || 0));
+        PRESET_SONGS.forEach(song => {
+          const countEl = $(`[data-song-count="${song.key}"]`, body);
+          if (countEl) countEl.textContent = `${counts[song.key] || 0} 票`;
+          const bar = $(`[data-song-bar="${song.key}"]`, body);
+          if (bar) bar.style.width = `${Math.round((counts[song.key] || 0) / max * 100)}%`;
+        });
+        applyMine();
+        setZeroCloudMsg('pt-song-msg', `云端聚合已读取 · ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
+        if (toastOn) toast('已刷新云端歌单');
+      } catch (err) {
+        setZeroCloudMsg('pt-song-msg', `云端读取失败：${zeroCloudErrorText(err)}`, true);
+        if (toastOn) toast(`云端读取失败：${zeroCloudErrorText(err)}`);
+      }
+    }
+    $all('[data-song-key]', body).forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (busy || !showId) return;
+        busy = true;
+        const key = btn.dataset.songKey;
+        setZeroCloudMsg('pt-song-msg', '云端写入中…');
+        try {
+          const voted = await zeroRpc('toggle_show_song_vote', {
+            p_show_id: showId,
+            p_song_key: key,
+            p_voter_hash: zeroVoterHash()
+          });
+          writeSongMine(showId, voted ? key : '');
+          applyMine();
+          await load(false);
+          setZeroCloudMsg('pt-song-msg', `${voted ? '已投票' : '已取消'} · 云端${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
+          toast(voted ? '已写入云端' : '已取消云端投票');
+        } catch (err) {
+          const msg = zeroCloudErrorText(err);
+          setZeroCloudMsg('pt-song-msg', `云端写入失败：${msg}`, true);
+          toast(`写入失败：${msg}`);
+        } finally {
+          busy = false;
+        }
+      });
+    });
+    const refreshBtn = $('#pt-song-refresh', body);
+    if (refreshBtn) refreshBtn.addEventListener('click', () => load(true));
+    zeroBindShowSelect(select, v => { showId = v; applyMine(); load(false); });
+    applyMine();
+    load(false);
+  }
+
   // ---------- 工具渲染 ----------
   function renderTool(key, tab) {
     if (key === 'ticket') return renderTicketPractice(tab);
-    const renderers = { light: renderLight, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad };
+    const renderers = { light: renderLight, aa: renderAA, fx: renderFX, qr: renderQR, chain: renderChain, copy: renderCopy, squad: renderSquad, status: renderStatus, song: renderSong };
     return (renderers[key] || renderCopy)();
   }
 
@@ -1228,7 +1718,7 @@
   // ---------- 绑定 ----------
   function bindTool(key, body) {
     if (key === 'ticket') { bindTicketPractice(body); return; }
-    const bind = { light: bindLight, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad };
+    const bind = { light: bindLight, aa: bindAA, fx: bindFX, qr: bindQR, chain: bindChain, copy: bindCopy, squad: bindSquad, status: bindStatus, song: bindSong };
     if (bind[key]) bind[key](body);
   }
 

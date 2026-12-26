@@ -24,9 +24,12 @@ alter table public.aa_rooms
   add column if not exists trip_nodes jsonb not null default '[]'::jsonb;
 alter table public.aa_rooms
   add column if not exists edit_pin_hash text;
+alter table public.aa_rooms
+  add column if not exists checklist jsonb not null default '{}'::jsonb;
 
 -- 无论线上是旧表还是新建分支，均确保 RLS 处于开启状态（默认全拒，不建匿名 SELECT 策略）
 ALTER TABLE public.aa_rooms ENABLE ROW LEVEL SECURITY;
+revoke all on public.aa_rooms from anon, authenticated;
 
 -- 2) 现场状态灯投票：metric / level 严格枚举，禁止自由文本
 -- 后续仅用于完整版 ONER 专属场次页
@@ -108,8 +111,8 @@ create index if not exists idx_show_song_votes_show
 alter table public.show_status_votes enable row level security;
 alter table public.show_song_votes enable row level security;
 
-revoke select on public.show_status_votes from anon;
-revoke select on public.show_song_votes from anon;
+revoke select, insert, update, delete on public.show_status_votes from anon, authenticated;
+revoke select, insert, update, delete on public.show_song_votes from anon, authenticated;
 
 -- 只返回计数汇总的 RPC 函数模板（security definer 聚合，不暴露明细行与 voter_hash）
 create or replace function public.get_show_status(p_show_id text)

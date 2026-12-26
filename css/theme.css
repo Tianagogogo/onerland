@@ -23557,6 +23557,25 @@ body.tool-mode #tool-mode-recent { display: block !important; }
 /* ===== Zero-comment admin-gated preview tools ===== */
 body:not(.zero-admin-mode) [data-admin-only] { display: none !important; }
 .zero-subtitle { font-size: 12px; font-weight: 600; color: var(--c-slate-600, #475569); }
+.zero-cloud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(148,163,184,.34);
+  background: rgba(248,250,252,.92);
+}
+.zero-cloud-status { min-width: 0; flex: 1; font-size: 11px; font-weight: 600; color: #475569; overflow-wrap: anywhere; }
+.zero-cloud-status.is-ok { color: #166534; }
+.zero-cloud-status.is-err { color: #b91c1c; }
+.zero-cloud-refresh { flex: 0 0 auto; min-height: 30px; padding: 0 10px; border-radius: 9px; font-size: 11px; }
+.zero-join-row, .zero-show-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.zero-join-row input, .zero-show-select { flex: 1; min-width: 0; width: 100%; }
+.zero-show-select { height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid rgba(148,163,184,.45); background: #fff; color: #334155; font-size: 12px; }
+.zero-join-row button { flex: 0 0 auto; min-height: 36px; padding: 0 10px; border-radius: 10px; font-size: 11.5px; }
+.zero-join-row input { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(148,163,184,.45); background: #fff; color: #334155; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; }
 .zero-perm-bar {
   display: flex;
   flex-wrap: wrap;
@@ -23637,6 +23656,10 @@ body:not(.zero-admin-mode) [data-admin-only] { display: none !important; }
 }
 .zero-status-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .zero-status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   min-height: 36px;
   padding: 0 6px;
   border-radius: 10px;
@@ -23648,6 +23671,8 @@ body:not(.zero-admin-mode) [data-admin-only] { display: none !important; }
   cursor: pointer;
   transition: all .16s ease;
 }
+.zero-status-count { font-size: 10px; font-weight: 700; color: #64748b; opacity: .9; }
+.zero-status-btn.is-on .zero-status-count { color: #0f172a; }
 .zero-status-btn.is-on {
   border-color: rgba(71,85,105,.75);
   background: linear-gradient(145deg, #fff, #dbe3ed);
