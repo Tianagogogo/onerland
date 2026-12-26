@@ -9,7 +9,7 @@
    7) PDF 走原生 window.print() + 专用打印排版，无第三方库。 */
 
 const CHANT_TABLE = 'fan_chants';
-const CHANT_LIST_CACHE_KEY = 'chant:list';
+const CHANT_LIST_CACHE_KEY = 'chant:list:v2';
 const CHANT_OFFLINE_KEY = 'onerland_chant_offline_v1';
 
 function chantOfflineRead() {
@@ -538,6 +538,18 @@ async function chantStaticSnapshotRead() {
   }
 }
 
+// 云端读取成功后，用静态快照补齐云端缺失的记录（例如 402 期间待写入的应援词），绝不覆盖云端已有行
+function mergeChantSnapshotExtras(baseRows, snapshotRows) {
+  const list = Array.isArray(baseRows) ? baseRows.slice() : [];
+  if (!Array.isArray(snapshotRows) || !snapshotRows.length) return list;
+  const have = new Set(list.map(row => String(row && row.id || '')));
+  snapshotRows.forEach(row => {
+    const id = String(row && row.id || '');
+    if (id && !have.has(id)) { have.add(id); list.push(row); }
+  });
+  return list;
+}
+
 async function loadChantSongs(force) {
   force = Boolean(force);
   if (chantLoadPromise && !force) return chantLoadPromise;
@@ -550,6 +562,11 @@ async function loadChantSongs(force) {
     chantState.error = '';
     renderChantPage();
     loadChantRatingStats(true);
+    chantStaticSnapshotRead().then(snapshot => {
+      if (!snapshot || !snapshot.length) return;
+      const merged = mergeChantSnapshotExtras(cachedRows, snapshot);
+      if (merged.length > chantRemoteSongs.length) { chantRemoteSongs = merged.map(normalizeChantRecord); renderChantPage(); }
+    }).catch(() => {});
     return getChantSongs();
   }
   chantState.loading = true;
@@ -558,8 +575,13 @@ async function loadChantSongs(force) {
   chantLoadPromise = (async () => {
     const remote = await fetchChantRemoteSongs();
     chantLoadedFromRemote = !!remote.ok;
-    chantRemoteSongs = remote.ok ? remote.rows.map(normalizeChantRecord) : [];
-    if (remote.ok) publicDataCacheWrite(CHANT_LIST_CACHE_KEY, remote.rows);
+    let mergedRows = remote.ok ? remote.rows : [];
+    if (remote.ok) {
+      const snapshot = await chantStaticSnapshotRead();
+      mergedRows = mergeChantSnapshotExtras(mergedRows, snapshot);
+      publicDataCacheWrite(CHANT_LIST_CACHE_KEY, mergedRows);
+    }
+    chantRemoteSongs = mergedRows.map(normalizeChantRecord);
     chantState.loading = false;
     if (!remote.ok) {
       const offline = chantOfflineRead();
