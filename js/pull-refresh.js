@@ -35,16 +35,10 @@
     if (indicator) return indicator;
     indicator = document.createElement('div');
     indicator.className = 'ptr-indicator';
-    const dust = [];
-    for (let i = 0; i < 9; i += 1) {
-      const angle = (i * 40 + 8) * Math.PI / 180;
-      const dist = 22 + (i % 3) * 7;
-      dust.push(`<i style="--dx:${(Math.cos(angle) * dist).toFixed(1)}px;--dy:${(Math.sin(angle) * dist).toFixed(1)}px;--c:${STAR_COLORS[i % STAR_COLORS.length]};--d:${(i % 3) * 24}ms"></i>`);
-    }
+    indicator.setAttribute('aria-label', '下拉刷新');
     indicator.innerHTML = `<div class="ptr-stars" aria-hidden="true">
       ${STAR_COLORS.map((c, i) => `<span class="ptr-star ptr-star--${i}" style="--c:${c}"></span>`).join('')}
-      <span class="ptr-dust">${dust.join('')}</span>
-    </div><span class="ptr-text">下拉刷新</span>`;
+    </div>`;
     document.body.appendChild(indicator);
     return indicator;
   }
@@ -59,12 +53,11 @@
     const stars = el.querySelectorAll('.ptr-star');
     stars.forEach((star, i) => {
       const angle = STAR_ANGLES[i] * Math.PI / 180;
-      const radius = 15 * (1 - ratio * 0.82);
+      const radius = 10 * (1 - ratio * 0.82);
       const x = Math.cos(angle) * radius;
       const y = Math.sin(angle) * radius;
       star.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${(ratio * 240 + i * 18).toFixed(0)}deg) scale(${(0.92 + ratio * 0.16).toFixed(3)})`;
     });
-    el.querySelector('.ptr-text').textContent = ratio >= 1 ? '松手刷新' : '下拉刷新';
   }
 
   function reset() {
@@ -115,7 +108,6 @@
     el.style.opacity = '1';
     el.style.transform = 'translate(-50%, 12px)';
     el.classList.add('is-ready', 'is-releasing');
-    el.querySelector('.ptr-text').textContent = '刷新中…';
     let reloaded = false;
     const reloadOnce = () => {
       if (reloaded) return;

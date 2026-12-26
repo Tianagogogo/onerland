@@ -25195,3 +25195,122 @@ body.home-v5-active #home-upcoming-timeline.is-home-v5-skeleton > .home-v5-skele
   .home-v5-skeleton-card .sk-actions span,
   .home-v5-skeleton-card .sk-tiles span { animation: none; }
 }
+
+/* ===== 首页 v5 第三轮反馈修正：标签精简、手机满宽进度条、开屏与下拉刷新 ===== */
+body.home-v5-active .home-v5-eyebrow {
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  min-height: 22px;
+  white-space: nowrap;
+}
+body.home-v5-active .home-v5-perks {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 7px !important;
+  border: 1px solid rgba(244, 63, 94, 0.22) !important;
+  border-radius: 999px !important;
+  background: #fff1f2 !important;
+  color: #e11d48 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+}
+body.home-v5-active .home-v5-perks[aria-expanded="true"] {
+  background: #ffe4e6 !important;
+  color: #be123c !important;
+}
+body.home-v5-active .home-v5-status {
+  margin-left: auto !important;
+  flex: 0 0 auto;
+}
+body.home-v5-active .home-v5-status .tl-state-chip,
+body.home-v5-active .home-v5-status .showtime-status-pill,
+body.home-v5-active .home-v5-status .timeline-next-badge {
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 7px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+@media (max-width: 1023.98px) {
+  body.home-v5-active #home-upcoming-timeline {
+    margin: 0 !important;
+    padding: 0 0 4px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  body.home-v5-active #home-upcoming-timeline > .timeline-card.home-v5-card {
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  body.home-v5-active #home-upcoming-timeline.is-home-v5-skeleton {
+    margin: 0 !important;
+    padding: 0 0 4px !important;
+  }
+  body.home-v5-active #home-upcoming-timeline.is-home-v5-skeleton > .home-v5-skeleton-card {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+  }
+}
+body.home-v5-active #home-upcoming-swipe-hint.home-swipe-hint:not(.hidden) {
+  display: block !important;
+  margin: 10px 0 0 !important;
+  padding: 0 !important;
+  text-align: left;
+  font-size: 0;
+  line-height: 0;
+}
+body.home-v5-active .home-v5-progress-track {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+body.home-v5-active .home-v5-progress-fill {
+  display: block;
+  width: 33.333%;
+  height: 100%;
+  border-radius: 999px;
+  background: #94a3b8;
+}
+@media (min-width: 1024px) {
+  body.home-v5-active #home-upcoming-swipe-hint { display: none !important; }
+}
+
+/* 下拉刷新：半尺寸、无盒子/边框，只留三颗成员色星点 */
+.ptr-indicator {
+  width: 24px;
+  height: 24px;
+  padding: 0 !important;
+  gap: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+}
+.ptr-indicator.is-ready { border-color: transparent !important; }
+.ptr-stars { width: 24px !important; height: 24px !important; }
+.ptr-star {
+  width: 9px !important;
+  height: 9px !important;
+  margin: -4.5px 0 0 -4.5px !important;
+  filter: drop-shadow(0 1px 1.5px rgba(15, 23, 42, 0.16)) !important;
+}
+.ptr-dust { display: none !important; }

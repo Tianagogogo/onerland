@@ -698,7 +698,6 @@ function skipSplashScreen() {
 
 function hideSplashScreen() {
   if (splashFinished || splashScheduled) return;
-  if (homeBootCacheHit()) { finishSplashNow(); return; }
   splashScheduled = true;
   // 遮罩只负责 600ms 品牌开场；数据加载并行进行，未就绪时首页骨架占位
   const rest = Math.max(0, SPLASH_MIN_MS - (Date.now() - SPLASH_START_TS));
@@ -1052,16 +1051,51 @@ function buildHomeTimelineList() {
     isArchive
   }));
 
-  (Array.isArray(AppState.footprints) ? AppState.footprints : []).forEach(f => push({
-    artist: f.artist || 'ONER',
-    city: f.title || f.city || '我的场次',
-    venue: f.venue || '',
-    date: String(f.date || '').slice(0, 10),
-    posterUrl: '',
-    cloudId: `fp-${f.id}`
-  }));
+  const normText = v => String(v || '').replace(/[\s·•・「」『』()（）\-—_]/g, '').toLowerCase();
+  // 足迹只作本机打卡记录，不再生成独立空卡：同日期同场馆/同标题的云端演出直接复用；
+  // 只有找不到对应演出时才补一条自定义场次。
+  (Array.isArray(AppState.footprints) ? AppState.footprints : []).forEach(f => {
+    const fpDate = String(f.date || '').slice(0, 10);
+    const fpTitle = String(f.title || '').trim();
+    const fpVenue = String(f.venue || '').trim();
+    if (!fpDate) return;
+    const matched = [...map.values()].some(rec => {
+      if (String(rec.date || '').slice(0, 10) !== fpDate) return false;
+      if (fpVenue && rec.venue && normText(rec.venue) === normText(fpVenue)) return true;
+      if (fpTitle && rec.title && normText(rec.title) === normText(fpTitle)) return true;
+      return false;
+    });
+    if (matched) return;
+    push({
+      artist: f.artist || 'ONER',
+      city: fpTitle || f.city || '我的场次',
+      title: fpTitle,
+      venue: fpVenue,
+      date: fpDate,
+      posterUrl: '',
+      cloudId: `fp-${f.id}`
+    });
+  });
 
-  return [...map.values()]
+  // 去重删空：同日期 + 同场馆（或同标题）只保留信息最完整的一条，优先有海报 / 有开票轮次 / 云端记录。
+  const completeness = rec => (rec.posterUrl ? 1000 : 0)
+    + (Array.isArray(rec.rounds) ? rec.rounds.length * 10 : 0)
+    + (rec.cloudId && !String(rec.cloudId).startsWith('fp-') ? 5 : 0)
+    + (rec.venue ? 2 : 0);
+  const deduped = [];
+  [...map.values()]
+    .sort((a, b) => completeness(b) - completeness(a))
+    .forEach(rec => {
+      const duplicate = deduped.some(kept => {
+        if (String(kept.date || '') !== String(rec.date || '')) return false;
+        const sameVenue = kept.venue && rec.venue && normText(kept.venue) === normText(rec.venue);
+        const sameTitle = kept.title && rec.title && normText(kept.title) === normText(rec.title);
+        return sameVenue || sameTitle;
+      });
+      if (!duplicate) deduped.push(rec);
+    });
+
+  return deduped
     .map(rec => ({
       ...rec,
       ts: typeof parseLocalTime === 'function' ? parseLocalTime(rec.date) : new Date(rec.date).getTime()
@@ -1208,9 +1242,7 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
           ? `<span class="tl-state-chip bg-white border border-slate-300 text-slate-600">今日已演</span>`
           : isTodayShow
             ? `<span class="tl-state-chip bg-white border border-slate-300 text-slate-700">今日开演</span>`
-            : (item === pinned)
-              ? `<span class="timeline-next-badge tl-state-chip">下一场</span>`
-              : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : '待开演'}</span>`;
+            : `<span class="tl-state-chip ${isEnded ? 'bg-slate-100 text-slate-500' : 'bg-white border border-slate-300 text-slate-600'}">${isEnded ? '已落幕' : '待开演'}</span>`;
     const showtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `home-showtime-${idx}`, title: safeTitle, showId: item.cloudId || item.id });
     const showtimeRowHtml = showtimePillHtml ? `<div class="showtime-meta-row">${showtimePillHtml}</div>` : '';
     const homePriceText = String(item.prices || '').trim();
@@ -1253,9 +1285,6 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
     quickButtons.push({ action: 'buddy', label: '找搭子', expanded: '', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
     if (!isVenueFree) quickButtons.push({ action: 'checkin', label: '同款打卡', expanded: '', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
     const quickHtml = quickButtons.map(q => `<button type="button" class="tl-quick-btn home-v5-tile" data-tl-action="${q.action}" data-tl-idx="${idx}" ${q.expanded ? `aria-expanded="${q.expanded}"` : ''} ${q.extra}><span class="home-v5-tile-ic">${homeV5QuickIcon(q.action)}</span><span class="home-v5-tile-label">${q.label}</span></button>`).join('');
-    const eyebrowMain = item === pinned && !isCanceled && !isPostponed && !isTodayShow && !isLiveToday && !isEndedToday
-      ? '<span class="home-v5-next">下一场</span>'
-      : '<span class="home-v5-eyebrow-state">待开演</span>';
     return `
       <div class="p-3.5 rounded-xl metal-card timeline-card home-v5-card relative flex flex-col gap-2.5 ${item === pinned ? 'timeline-card-next' : ''} ${isCanceled ? 'timeline-card--canceled' : ''} ${isPostponed ? 'timeline-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass(batchKind, item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
         ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml(batchKind, item.cloudId) : '')}
@@ -1267,8 +1296,7 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
           </div>
           <div class="home-v5-info timeline-card-body">
             <div class="home-v5-eyebrow">
-              ${eyebrowMain}
-              ${(!isVenueFreeShow(item) && typeof hasShowPerks === 'function' && hasShowPerks(item.perks)) ? `<button type="button" class="home-v5-perks perks-title-badge" data-tl-action="perks" data-tl-idx="${idx}" aria-expanded="false">· 限定福利</button>` : ''}
+              ${(!isVenueFreeShow(item) && typeof hasShowPerks === 'function' && hasShowPerks(item.perks)) ? `<button type="button" class="home-v5-perks perks-title-badge" data-tl-action="perks" data-tl-idx="${idx}" aria-expanded="false">限定福利</button>` : ''}
               ${lifecycleChip}
               ${statusChip ? `<span class="home-v5-status">${statusChip}</span>` : ''}
             </div>
@@ -1530,21 +1558,42 @@ function setupHomeTimelineSwipeHint(count) {
     rail.removeEventListener('scroll', rail._swipeHandler);
     rail._swipeHandler = null;
   }
+  if (rail._swipeResizeHandler) {
+    window.removeEventListener('resize', rail._swipeResizeHandler);
+    rail._swipeResizeHandler = null;
+  }
   if (count <= 1 || !isMobile) {
     hintEl.classList.add('hidden');
-    hintEl.textContent = '';
+    hintEl.innerHTML = '';
     return;
   }
   hintEl.classList.remove('hidden');
+  if (v5) {
+    hintEl.innerHTML = `<span class="home-v5-progress-track" role="progressbar" aria-label="演出滑动进度" aria-valuemin="1" aria-valuemax="${count}" aria-valuenow="1"><span class="home-v5-progress-fill"></span></span>`;
+  }
   const update = () => {
     const card = rail.querySelector('.timeline-card');
     const step = card ? card.getBoundingClientRect().width + 10 : 1;
     const idx = Math.min(count, Math.max(1, Math.round(rail.scrollLeft / step) + 1));
-    hintEl.textContent = v5 ? `${idx}/${count}` : `👈 左右滑动查看更多 · ${idx}/${count} 👉`;
+    if (v5) {
+      const track = hintEl.querySelector('.home-v5-progress-track');
+      const fill = hintEl.querySelector('.home-v5-progress-fill');
+      if (track && fill) {
+        const maxScroll = Math.max(1, rail.scrollWidth - rail.clientWidth);
+        const ratio = Math.min(1, Math.max(0, (rail.scrollLeft + rail.clientWidth) / Math.max(1, rail.scrollWidth)));
+        fill.style.width = `${(ratio * 100).toFixed(2)}%`;
+        track.setAttribute('aria-valuenow', String(idx));
+      }
+      return;
+    }
+    hintEl.textContent = `👈 左右滑动查看更多 · ${idx}/${count} 👉`;
   };
   rail._swipeHandler = update;
+  rail._swipeResizeHandler = update;
   rail.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
   update();
+  setTimeout(update, 60);
 }
 
 let homeTimelineWeatherToken = 0;
