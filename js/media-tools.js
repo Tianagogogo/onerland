@@ -2748,6 +2748,22 @@
     }
     return lpCat(jpegBytes.subarray(0, insertAt), app1, jpegBytes.subarray(insertAt));
   }
+  async function lpBuildPvtZip(coverBlob, movBlob, uuid) {
+    const JSZip = await loadJSZip();
+    const stem = `LIVE_${String(uuid || '').slice(0, 8)}`;
+    const folder = `${stem}.pvt/`;
+    const now = new Date();
+    const fileOpts = { date: now, unixPermissions: 0o100644 };
+    const dirOpts = { dir: true, date: now, unixPermissions: 0o040755 };
+    const plist = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>PFVideoComplementMetadataVersionKey</key>\n\t<string>1</string>\n</dict>\n</plist>\n';
+    const zip = new JSZip();
+    zip.file(folder, null, dirOpts);
+    zip.file(`${folder}${stem}.jpg`, coverBlob, fileOpts);
+    zip.file(`${folder}${stem}.MOV`, movBlob, fileOpts);
+    zip.file(`${folder}metadata.plist`, plist, fileOpts);
+    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/zip', platform: 'UNIX' });
+    return { blob, stem };
+  }
     function openLive(body) {
     body.innerHTML = `${localNote()}
       <div class="it-tabs mt-live-tabs" id="mt-live-modes">
@@ -2821,7 +2837,7 @@
       fileInput.accept = mode === 'gif' ? 'video/*,image/*' : 'video/*';
       fileInput.multiple = mode === 'gif';
       if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">安卓动态照片：手机相册里可能不动，发到微博 / 小红书能动。</span><span class="mt-live-tip-sub">不同品牌相册支持略有差异，先发微博或小红书确认动态效果。</span>';
-      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出 JPG + MOV 实况素材，写入同一串 UUID；iPhone 分享到相册自动配对成实况照片，无需安装 App。</span><span class="mt-live-tip-sub">点「保存到相册（2 项）」，在系统分享面板选「存储 2 个项目」。</span>';
+      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出 Apple 实况包（.pvt.zip）：JPG 与 MOV 共用同一串 UUID，并带 metadata.plist。</span><span class="mt-live-tip-sub">在「文件」App 解压后打开实况包，点顶部名称 →「存储到照片」，不会拆成照片和视频。</span>';
       else tipEl.innerHTML = '支持视频或连拍图片（可多选）；可调裁剪形状、开始时间、时长、帧率与底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB），导出后长按保存或下载。';
       cleanupResult();
       setProgress(0, files.length ? `已选择 ${files.length} 个文件` : '先选一段视频');
@@ -2959,78 +2975,58 @@
           await ff.deleteFile('live.mov').catch(() => {});
           const movBytes = lpInjectLivePhoto(rawMovBytes, { uuid, stillTimeSec: 0 });
           const coverJpegBytes = lpInsertExifIntoJpeg(coverBytes, lpBuildExifApp1(uuid));
-          const base = `LIVE_${uuid}`;
+          const base = `LIVE_${uuid.slice(0, 8)}`;
           const coverBlob = new File([coverJpegBytes], `${base}.jpg`, { type: 'image/jpeg' });
-          const movBlob = new File([movBytes], `${base}.mov`, { type: 'video/quicktime' });
+          const movBlob = new File([movBytes], `${base}.MOV`, { type: 'video/quicktime' });
           const coverUrl = URL.createObjectURL(coverBlob); const movUrl = URL.createObjectURL(movBlob);
           outUrls.push(coverUrl, movUrl);
-          setProgress(100, `iPhone 实况照片已生成 · 配对编号：${uuid.slice(0, 8)}…`);
+          setProgress(100, `iPhone 实况包已生成 · 配对编号：${uuid.slice(0, 8)}…`);
           resultEl.classList.remove('it-hidden');
           resultEl.innerHTML = `<div class="pt-label">配对编号：${esc(uuid)}</div>
             <div class="mt-live-pair">
               <img src="${coverUrl}" alt="实况封面" />
               <video controls playsinline src="${movUrl}"></video>
             </div>
-            <div class="mt-warn it-muted">JPG 与 MOV 已写入同一串 UUID。iPhone 上点「保存到相册（2 项）」，系统分享面板选「存储 2 个项目」，相册会自动配对成实况照片。</div>
+            <div class="mt-warn it-muted">已打包为 Apple 实况包：JPG 与 MOV 共用同一串 UUID，并带 metadata.plist。请整包导入，不要把两个文件分开存进相册。</div>
             <div class="mt-live-ios-auto">
-              <div class="pt-label">iPhone 保存到相册</div>
-              <div class="it-muted">同 UUID 自动配对，不用装 App，也不用配置快捷指令。</div>
-              <button type="button" class="pt-primary" id="mt-live-ios-save">保存到相册（2 项）</button>
+              <div class="pt-label">iPhone 存入相册（实况包）</div>
+              <div class="it-muted">下载 → 文件 App 解压 → 打开实况包 → 顶部名称「存储到照片」。</div>
+              <button type="button" class="pt-primary" id="mt-live-ios-save">下载实况包（.pvt.zip）</button>
+              <ol class="mt-live-ios-steps">
+                <li>点「下载实况包」，Safari 提示时点「下载」。</li>
+                <li>打开「文件」→「下载项」，点一下 <code>.pvt.zip</code> 解压，再点解压出的实况包。</li>
+                <li>点顶部名称，选「存储到照片」。</li>
+              </ol>
               <details class="mt-live-ios-guide">
-                <summary>保存步骤</summary>
-                <ol>
-                  <li>点上方「保存到相册（2 项）」，iPhone 会弹出系统分享面板。</li>
-                  <li>在分享面板点「存储 2 个项目」（或「存储到照片」）。</li>
-                  <li>相册会按同一串 UUID 自动把 JPG + MOV 配成一张实况照片，长按即可播放。</li>
-                  <li>如果浏览器不支持一次分享 2 个文件，会改为下载同名 JPG + MOV；请在「文件」里全选两项后共享到照片。</li>
-                </ol>
+                <summary>保存时别踩坑</summary>
+                <p>不要用分享里的「存储图像」，也不要分开保存 JPG + MOV；否则相册仍会拆成一张照片和一段视频。</p>
               </details>
             </div>
             <div class="pt-row">
-              <button type="button" class="pt-primary" id="mt-live-dl-cover">下载封面 JPG</button>
-              <button type="button" class="pt-primary" id="mt-live-dl-mov">下载 MOV</button>
-              <button type="button" class="pt-secondary" id="mt-live-dl-zip">打包下载 ZIP</button>
+              <button type="button" class="pt-secondary" id="mt-live-dl-cover">封面 JPG（备用）</button>
+              <button type="button" class="pt-secondary" id="mt-live-dl-mov">MOV（备用）</button>
               <button type="button" class="pt-secondary" id="mt-live-preview-cover">预览封面</button>
             </div>`;
           $('#mt-live-dl-cover', body).addEventListener('click', () => downloadBlob(coverBlob, `${base}.jpg`));
-          $('#mt-live-dl-mov', body).addEventListener('click', () => downloadBlob(movBlob, `${base}.mov`));
+          $('#mt-live-dl-mov', body).addEventListener('click', () => downloadBlob(movBlob, `${base}.MOV`));
           $('#mt-live-ios-save', body).addEventListener('click', async () => {
-            const shareFiles = [coverBlob, movBlob];
-            let canShareFiles = false;
+            const btn = $('#mt-live-ios-save', body); const old = btn.textContent;
+            btn.disabled = true; btn.textContent = '正在打包实况包…';
             try {
-              canShareFiles = typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: shareFiles });
-            } catch (e) {}
-            if (canShareFiles) {
-              try {
-                await navigator.share({ files: shareFiles, title: 'ONERLAND 实况照片' });
-                toast('已交给系统分享面板，请点「存储 2 个项目」');
-                return;
-              } catch (err) {
-                if (err && err.name === 'AbortError') return;
-              }
+              const pkg = await lpBuildPvtZip(coverBlob, movBlob, uuid);
+              downloadBlob(pkg.blob, `${pkg.stem}.pvt.zip`);
+              toast('已下载实况包，请在「文件」App 里按步骤存入照片');
+            } catch (err) {
+              toast(err && err.message ? err.message : '实况包打包失败，请重试');
+            } finally {
+              btn.disabled = false; btn.textContent = old;
             }
-            downloadBlob(coverBlob, `${base}.jpg`);
-            setTimeout(() => downloadBlob(movBlob, `${base}.mov`), 320);
-            toast('当前浏览器不支持多文件分享，已下载同名 JPG + MOV；请在「文件」里全选两项共享到照片');
-          });
-          $('#mt-live-dl-zip', body).addEventListener('click', async () => {
-            const zbtn = $('#mt-live-dl-zip', body); const old = zbtn.textContent;
-            zbtn.disabled = true; zbtn.textContent = '打包中…';
-            try {
-              const JSZip = await loadJSZip();
-              const zip = new JSZip();
-              zip.file(`${base}.jpg`, coverBlob);
-              zip.file(`${base}.mov`, movBlob);
-              const blob = await zip.generateAsync({ type: 'blob' });
-              downloadBlob(blob, `live-${uuid}.zip`);
-              toast('已生成实况素材 ZIP');
-            } catch (err) { toast(err && err.message ? err.message : '打包失败'); }
-            finally { zbtn.disabled = false; zbtn.textContent = old; }
           });
           $('#mt-live-preview-cover', body).addEventListener('click', () => preview(coverUrl, {
-            title: 'iPhone 实况封面', hint: '长按保存封面 / 请使用上方按钮保存 JPG + MOV 实况素材',
+            title: 'iPhone 实况封面', hint: '长按保存封面 / 请使用上方「下载实况包」导入相册',
             fileName: `${base}.jpg`, alt: '实况封面'
-          }));        }
+          }));
+        }
       } catch (err) {
         if (cancelled || (err && err.message === 'cancelled')) return;
         setProgress(0, /加载|加载失败|fetch|Worker/i.test(err && err.message || '')
