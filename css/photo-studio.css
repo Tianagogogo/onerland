@@ -43,6 +43,15 @@ body.ps-open{overflow:hidden!important;height:100dvh}
 .ps-tab-ico{display:flex;align-items:center;justify-content:center;height:24px}
 .ps-tab.is-on .ps-tab-ico svg{stroke-width:2}
 .ps-hidden{display:none!important}
+/* 文件选择器兼容：原生 input 透明覆盖按钮，安卓/ iOS 均由用户直接点击 input 打开系统选择器 */
+.ps-file-pick{position:relative;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ps-primary.ps-file-pick{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.ps-chip.ps-file-pick{display:inline-flex}
+.ps-thumb-add.ps-file-pick{display:inline-flex;padding:0}
+.ps-file-native{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;font-size:0;margin:0;padding:0;border:0;z-index:3;cursor:pointer;-webkit-appearance:none;appearance:none}
+.ps-export-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;flex-wrap:nowrap}
+.ps-export-row>button{width:100%;min-width:0;justify-content:center;padding:0 8px;box-sizing:border-box;white-space:nowrap}
+.ps-export-row>[data-ps-retry-failed]{grid-column:1 / -1}
 @media (min-width:900px){
   /* 桌面端宽屏：画布左、工具面板右；手机端保持纵向布局 */
   .ps-overlay{display:grid;grid-template-columns:minmax(0,1fr) clamp(360px,30vw,440px);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"top side" "strip side" "stage side";max-width:none;transform:none;border-left:0;border-right:0;overflow:hidden}

@@ -122,7 +122,7 @@
           <div class="ps-empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 15 3-3 2.5 2.5L16 11l3 3"/><circle cx="8" cy="9" r="1.2"/></svg></div>
           <div class="ps-empty-title">选择照片开始修图</div>
           <div class="ps-empty-desc">支持 JPG / PNG / WebP / HEIC，可多选批量处理。<br>照片只在本机解码，不上传云端。</div>
-          <button type="button" class="ps-primary" id="ps-pick">选择照片</button>
+          <label class="ps-primary ps-file-pick" id="ps-pick">选择照片<input type="file" id="ps-file" accept="image/*" multiple class="ps-file-native" aria-label="选择照片" /></label>
         </div>
         <canvas class="ps-canvas ps-hidden" id="ps-canvas"></canvas>
         <div class="ps-draft-box" id="ps-draft"></div>
@@ -132,14 +132,23 @@
         <div class="ps-panel" id="ps-panel"></div>
         <div class="ps-tabs" id="ps-tabs" role="tablist" aria-label="修图工具"></div>
       </div>
-      <input type="file" id="ps-file" accept="image/*,.heic,.heif" multiple class="ps-hidden" />
-      <input type="file" id="ps-logo-file" accept="image/*" class="ps-hidden" />
     `;
     document.body.appendChild(el);
     document.getElementById('ps-close').addEventListener('click', close);
-    document.getElementById('ps-pick').addEventListener('click', () => document.getElementById('ps-file').click());
-    document.getElementById('ps-file').addEventListener('change', ev => { const files = Array.from(ev.target.files || []); ev.target.value = ''; if (files.length) addFiles(files); });
-    document.getElementById('ps-logo-file').addEventListener('change', ev => { const f = (ev.target.files || [])[0]; ev.target.value = ''; if (f) loadLogo(f); });
+    // 文件选择统一走原生 input 覆盖按钮（不 programmatic click / 不立刻清空 value，兼容安卓 WebView 与系统相册）
+    el.addEventListener('change', ev => {
+      const inp = ev.target;
+      if (!inp || inp.type !== 'file') return;
+      const files = Array.from(inp.files || []);
+      if (inp.id === 'ps-file' || inp.id === 'ps-file-more') {
+        if (!files.length) return;
+        addFiles(files).finally(() => { try { inp.value = ''; } catch (_) {} });
+      } else if (inp.id === 'ps-logo-file') {
+        const f = files[0];
+        if (!f) return;
+        loadLogo(f).finally(() => { try { inp.value = ''; } catch (_) {} });
+      }
+    });
     document.getElementById('ps-tabs').addEventListener('click', ev => { const b = ev.target.closest('[data-ps-tab]'); if (!b) return; state.activeTab = b.dataset.psTab; renderAll(); });
     document.getElementById('ps-undo').addEventListener('click', undo);
     document.getElementById('ps-redo').addEventListener('click', redo);
@@ -198,8 +207,16 @@
       item.exifGps = parsed && parsed.gps ? parsed.gps : null;
     } catch (_) { item.exifFields = {}; item.exifGps = null; }
   }
+  function isImageFile(f) {
+    if (!f) return false;
+    const type = String(f.type || '').toLowerCase();
+    if (type.startsWith('image/')) return true;
+    if (type && !type.startsWith('image/')) return false;
+    // 部分安卓文件选择器返回空 MIME：名称有图片扩展名或完全无 MIME 时交给解码器判断
+    return /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name || '') || !type;
+  }
   async function addFiles(files) {
-    const arr = Array.from(files || []).filter(f => f && f.size && (/^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name)));
+    const arr = Array.from(files || []).filter(isImageFile);
     if (!arr.length) { toast('请选择有效的图片文件'); return; }
     if (state.items.length + arr.length > 30) toast('单批超过 30 张，建议分批处理');
     for (const file of arr) {
@@ -1078,7 +1095,7 @@
         <label class="ps-slider-row"><span>缩放</span><input type="range" min="0.2" max="5" step="0.05" value="${ly.scale}" data-wm-field="scale" data-wm-idx="${i}" /><span class="ps-slider-val">${Number(ly.scale).toFixed(2)}×</span></label>
         <label class="ps-slider-row"><span>旋转</span><input type="range" min="-180" max="180" step="1" value="${ly.rotation || 0}" data-wm-field="rotation" data-wm-idx="${i}" /><span class="ps-slider-val">${Math.round(ly.rotation || 0)}°</span></label>
       </div>`; }).join('');
-      body = `<div class="ps-row"><button type="button" class="ps-chip" data-ps-wm-add="text">＋ 文字水印</button><button type="button" class="ps-chip" data-ps-wm-add="logo">＋ Logo 水印</button><span class="ps-hint">${layers.length} / 2 层</span><button type="button" class="ps-chip" data-ps-apply-all="wm" ${layers.length ? '' : 'disabled'}>应用到全部</button></div>
+      body = `<div class="ps-row"><button type="button" class="ps-chip" data-ps-wm-add="text">＋ 文字水印</button><label class="ps-chip ps-file-pick" data-ps-wm-add="logo">＋ Logo 水印<input type="file" id="ps-logo-file" accept="image/*" class="ps-file-native" aria-label="选择 Logo 图片" /></label><span class="ps-hint">${layers.length} / 2 层</span><button type="button" class="ps-chip" data-ps-apply-all="wm" ${layers.length ? '' : 'disabled'}>应用到全部</button></div>
         ${layers.length ? cards : '<div class="ps-placeholder">最多 2 层水印。图片/文字水印都可直接在画布上拖动位置、拖右下角圆点缩放；文字水印支持颜色、字体、字重、斜体、描边、阴影、字间距。</div>'}`;
     } else {
       const formats = [['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP']];
@@ -1092,7 +1109,7 @@
         <label class="ps-check"><input type="checkbox" data-ps-export="clearPrivacy" ${s.export.clearPrivacy ? 'checked' : ''}/>清除隐私信息（去除全部 EXIF）</label>
         ${hasGps && !s.export.clearPrivacy ? `<div class="ps-warn">原图含 GPS 定位信息。关闭「清除隐私信息」时默认不保留 GPS；如确需保留请勾选：<label class="ps-check"><input type="checkbox" data-ps-export="keepGps" ${s.export.keepGps ? 'checked' : ''}/>我已知情，保留 GPS</label></div>` : ''}
         <div class="ps-hint">仅 JPEG 按白名单重建 EXIF（Orientation=1、尺寸更新、剥离 MakerNote/缩略图/旧 ICC/未知字段）；PNG / WebP / HEIC 重编码不保留原元数据。</div>
-        <div class="ps-row"><button type="button" class="ps-primary" data-ps-export-current="1" ${state.exporting ? 'disabled' : ''}>导出当前</button><button type="button" class="ps-chip" data-ps-export-all="1" ${state.exporting || state.items.length < 1 ? 'disabled' : ''}>导出全部${state.items.length > 1 ? `（${state.items.length} 张）` : ''}</button>${state.failed.length ? '<button type="button" class="ps-chip" data-ps-retry-failed="1">重试失败项（' + state.failed.length + '）</button>' : ''}</div>
+        <div class="ps-row ps-export-row"><button type="button" class="ps-primary" data-ps-export-current="1" ${state.exporting ? 'disabled' : ''}>导出当前</button><button type="button" class="ps-chip" data-ps-export-all="1" ${state.exporting || state.items.length < 1 ? 'disabled' : ''}>导出全部${state.items.length > 1 ? `（${state.items.length} 张）` : ''}</button>${state.failed.length ? '<button type="button" class="ps-chip" data-ps-retry-failed="1">重试失败项（' + state.failed.length + '）</button>' : ''}</div>
         <div class="ps-progress" id="ps-progress">${esc(state.lastProgress || '')}</div>`;
     }
     panel.innerHTML = `<div class="ps-panel-title">${def.title}</div>${guard}${body}`;
@@ -1165,7 +1182,7 @@
     const applyAllColor = panel.querySelector('[data-ps-apply-all="color"]'); if (applyAllColor) applyAllColor.addEventListener('click', () => { const c = cloneState(item.state.color); state.items.forEach(it => { if (it !== item) { it.state.color = cloneState(c); historyPush(it, '套用调色', '', false); } }); toast('已把调色参数套用到全部照片'); });
     const applyAllGeo = panel.querySelector('[data-ps-apply-all="geo"]'); if (applyAllGeo) applyAllGeo.addEventListener('click', () => { const g = cloneState(item.state.geo); state.items.forEach(it => { if (it !== item) { it.state.geo = cloneState(g); historyPush(it, '套用比例', '', false); } }); toast('已把比例裁切套用到全部照片'); });
     const applyAllWm = panel.querySelector('[data-ps-apply-all="wm"]'); if (applyAllWm) applyAllWm.addEventListener('click', () => { const ly = cloneState(item.state.wm.layers); state.items.forEach(it => { if (it !== item) { it.state.wm.layers = cloneState(ly); it.state.wm.active = -1; historyPush(it, '套用水印', '', false); } }); toast('已把水印套用到全部照片（人脸打码不跨图套用）'); });
-    panel.querySelectorAll('[data-ps-wm-add]').forEach(b => b.addEventListener('click', () => { const t = b.dataset.psWmAdd; if (t === 'text') addWatermarkLayer('text'); else document.getElementById('ps-logo-file').click(); }));
+    panel.querySelectorAll('[data-ps-wm-add="text"]').forEach(b => b.addEventListener('click', () => addWatermarkLayer('text')));
     panel.querySelectorAll('[data-wm-act]').forEach(b => b.addEventListener('click', () => {
       const i = Number(b.dataset.wmIdx), layers = item.state.wm.layers, act = b.dataset.wmAct;
       if (act === 'visible') layers[i].visible = !layers[i].visible;
@@ -1239,9 +1256,8 @@
     const strip = document.getElementById('ps-strip'); if (!strip) return;
     const parts = state.items.map((it, idx) => `<button type="button" class="ps-thumb${idx === state.activeIndex ? ' is-active' : ''}" data-ps-thumb="${idx}" aria-label="第 ${idx + 1} 张 ${esc(it.name)}" title="${esc(it.name)}"><img src="${it.url || (it.thumbUrl || '')}" alt="" /></button>`);
     if (!state.items.length) parts.push('<div class="ps-thumb-empty" aria-label="尚未选择照片">空</div>');
-    strip.innerHTML = parts.join('') + '<button type="button" class="ps-thumb-add" id="ps-add-more" aria-label="继续添加照片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>';
+    strip.innerHTML = parts.join('') + '<label class="ps-thumb-add ps-file-pick" id="ps-add-more" aria-label="继续添加照片" title="继续添加照片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><input type="file" id="ps-file-more" accept="image/*" multiple class="ps-file-native" aria-label="继续添加照片" /></label>';
     strip.querySelectorAll('[data-ps-thumb]').forEach(b => b.addEventListener('click', () => { state.activeIndex = Number(b.dataset.psThumb) || 0; drag = null; hideDraft(); renderAll(); renderPreview(); }));
-    const add = document.getElementById('ps-add-more'); if (add) add.addEventListener('click', () => document.getElementById('ps-file').click());
   }
   function thumbUrlFor(item) {
     if (item.thumbUrl) return item.thumbUrl;

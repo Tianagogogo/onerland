@@ -1308,7 +1308,7 @@
       </div>
       <div id="mt-a4-layout-pane">
       <div class="it-file-row">
-        <label class="it-file-btn"><input type="file" id="mt-a4-files" accept="image/*" multiple />选择图片</label>
+        <label class="it-file-btn it-file-pick"><span>选择图片</span><input type="file" id="mt-a4-files" accept="image/*" multiple aria-label="选择图片" /></label>
         <span class="it-muted" id="mt-a4-count">先选图片</span>
       </div>
       <div class="it-panel">
@@ -1348,7 +1348,7 @@
       </div>
       <div id="mt-a4-idbg-pane" class="it-hidden">
         <div class="it-file-row">
-          <label class="it-file-btn"><input type="file" id="mt-a4-idbg-file" accept="image/*" />选择证件照</label>
+          <label class="it-file-btn it-file-pick"><span>选择证件照</span><input type="file" id="mt-a4-idbg-file" accept="image/*" aria-label="选择证件照" /></label>
           <span class="it-muted" id="mt-a4-idbg-name">先选证件照</span>
         </div>
         <div class="it-panel">
@@ -1495,16 +1495,21 @@
       return { canvas: c, layout: lay };
     }
     $('#mt-a4-files', body).addEventListener('change', async ev => {
-      const files = Array.from(ev.target.files || []);
+      const input = ev.target;
+      const files = Array.from(input.files || []);
       if (!files.length) return;
-      ev.target.value = '';
       objectUrls.forEach(u => URL.revokeObjectURL(u)); objectUrls = []; images = [];
-      for (const f of files) {
-        try {
-          const loaded = await loadImageBlob(f);
-          objectUrls.push(loaded.url);
-          images.push({ img: loaded.img, name: f.name });
-        } catch (e) { toast(`无法读取 ${f.name}`); }
+      try {
+        for (const f of files) {
+          try {
+            const loaded = await loadImageBlob(f);
+            objectUrls.push(loaded.url);
+            images.push({ img: loaded.img, name: f.name });
+          } catch (e) { toast(`无法读取 ${f.name}`); }
+        }
+      } finally {
+        // 安卓系统相册返回 content:// 时，提前清空 input 会让异步读取失败；读取完成后再清空
+        try { input.value = ''; } catch (_) {}
       }
       $('#mt-a4-count', body).textContent = images.length ? `已选择 ${images.length} 张` : '先选图片';
       if ($('#mt-a4-preset', body).value === 'idcard' && images.length > 2) toast('身份证排版仅使用前 2 张图片（正面 / 反面）');
@@ -1623,8 +1628,8 @@
       }, 'image/jpeg', 0.95);
     }
     $('#mt-a4-idbg-file', body).addEventListener('change', async ev => {
-      const f = ev.target.files && ev.target.files[0];
-      ev.target.value = '';
+      const input = ev.target;
+      const f = input.files && input.files[0];
       if (!f) return;
       try {
         const loaded = await loadImageBlob(f);
@@ -1644,6 +1649,7 @@
         idbgStatus.textContent = '照片已选好，点「换底色」自动识别人像并换背景。';
         $('#mt-a4-idbg-dl', body).disabled = false;
       } catch (err) { toast('证件照读取失败'); }
+      finally { try { input.value = ''; } catch (_) {} }
     });
     $('#mt-a4-idbg-colors', body).addEventListener('change', ev => {
       const val = ev.target && ev.target.value;
