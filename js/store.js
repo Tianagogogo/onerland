@@ -3893,6 +3893,8 @@ function renderLoadedTourData() {
 
 let tourLoadSeq = 0;
 function applyTourRowsToState(rows) {
+  window.__homeTourDataReady = true;
+  try { if (Array.isArray(rows) && rows.length) localStorage.setItem('onerland_home_data_cache_v1', '1'); } catch (e) { /* ignore */ }
   const nextState = buildTourStateFromRows(rows);
   AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(nextState.tickets, false));
   AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(nextState.archives, true));

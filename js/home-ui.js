@@ -566,7 +566,6 @@ function renderAnniversaryCard() {
       <div class="anniv-v2-foot">
         <button type="button" class="anniv-v2-fp" title="点击查看我的线下足迹，快速点亮或补录观演记录" onclick="switchMainTab('footprint')">已点亮线下 <strong>${(typeof getActiveFootprints === 'function' ? getActiveFootprints() : AppState.footprints).length}</strong> 面</button>
         ${milestoneNote ? `<span class="anniv-v2-milestone">${milestoneNote}</span>` : ''}
-        ${typeof isHomeV5TrialEnabled === 'function' && isHomeV5TrialEnabled() ? '<span class="anniv-v5-archive-tag" title="ONERLAND 档案编号（CSS 标签）">档案编号 · ON-001</span>' : ''}
       </div>
       <div class="anniv-v2-divider"></div>
       <div class="anniv-v2-birthdays">
@@ -653,11 +652,26 @@ function closeAnniversaryTargetPicker() {
 // ================= 开屏过渡收尾 =================
 // 遮罩只做顶层 fixed 淡出：主页面与海报从第 0 秒就在后台并发加载，绝不被遮罩阻塞。
 const SPLASH_START_TS = (window.performance && performance.timing && performance.timing.navigationStart) ? performance.timing.navigationStart : Date.now();
-const SPLASH_MIN_MS = 1250;   // 品牌动效完整播放时长（自页面打开计约 1.25s）
-const SPLASH_FADE_MS = 400;   // 淡出时长
-const SPLASH_MAX_MS = 4000;   // 弱网兜底：最多 4s 必撤
+const SPLASH_MIN_MS = 600;    // 品牌动效完整播放时长：轨迹线 → 三颗星 → ONERLAND，600ms 进首页
+const SPLASH_FADE_MS = 160;   // 淡出时长
+const SPLASH_MAX_MS = 1200;   // 脚本异常兜底：最多 1.2s 必撤
 let splashFinished = false;
 let splashScheduled = false;
+
+function homeBootCacheHit() {
+  try {
+    if (localStorage.getItem('onerland_home_data_cache_v1') === '1') return true;
+    const snap = JSON.parse(localStorage.getItem('onerland_offline_tour_v2') || 'null');
+    if (snap && Array.isArray(snap.rows) && snap.rows.length) return true;
+    for (const key of ['onerland_public_cache_v1:tour:full', 'onerland_public_cache_v1:tour:lite']) {
+      const entry = JSON.parse(localStorage.getItem(key) || 'null');
+      if (entry && Array.isArray(entry.data) && entry.data.length) return true;
+    }
+    const payload = JSON.parse(localStorage.getItem('onerland_shows_payload_v1') || 'null');
+    if (payload && Array.isArray(payload.rows) && payload.rows.length) return true;
+  } catch (e) { /* ignore */ }
+  return false;
+}
 
 function finishSplashNow() {
   if (splashFinished === false) splashFinished = true;
@@ -684,14 +698,15 @@ function skipSplashScreen() {
 
 function hideSplashScreen() {
   if (splashFinished || splashScheduled) return;
+  if (homeBootCacheHit()) { finishSplashNow(); return; }
   splashScheduled = true;
-  // 遮罩只负责品牌开场：固定播放 1.3s 后淡出，数据与海报在底层并行加载，绝不互相拖累
+  // 遮罩只负责 600ms 品牌开场；数据加载并行进行，未就绪时首页骨架占位
   const rest = Math.max(0, SPLASH_MIN_MS - (Date.now() - SPLASH_START_TS));
   setTimeout(() => { if (!splashFinished) finishSplashNow(); }, rest);
 }
 
-// 弱网/脚本异常兜底：最多 4s 必撤
-setTimeout(() => { if (!splashFinished) finishSplashNow(); }, SPLASH_MIN_MS);
+// 弱网/脚本异常兜底：最多 1.2s 必撤
+setTimeout(() => { if (!splashFinished) finishSplashNow(); }, SPLASH_MAX_MS);
 window.hideSplashScreen = hideSplashScreen;
 window.skipSplashScreen = skipSplashScreen;
 document.addEventListener('DOMContentLoaded', () => {
@@ -1125,14 +1140,22 @@ function homeTimelineSaleStatusHtml(item, options) {
 }
 
 function homeV5QuickIcon(action) {
+  const wrap = inner => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   const map = {
-    traffic: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h2l2-2h4l2 2h2v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm9 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM18 11H6V6h12v5z"/></svg>',
-    travel: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>',
-    security: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>',
-    buddy: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>',
-    checkin: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>'
+    traffic: wrap('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8 21l1.5-4M16 21l-1.5-4M8 13h.01M16 13h.01"/>'),
+    travel: wrap('<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>'),
+    security: wrap('<path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6Z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/>'),
+    buddy: wrap('<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20v-3a4 4 0 0 1 4-4h2M21 20v-3a4 4 0 0 0-4-4h-2M9 13l3 3 3-3"/>'),
+    checkin: wrap('<path d="M4 4v16M9 4v8M5 12h4a2 2 0 0 0 2-2V4M15 4v7a2 2 0 0 0 2 2h2V4M15 13v7"/>')
   };
   return map[action] || '';
+}
+
+function homeV5PillIcon(kind) {
+  if (kind === 'heart') {
+    return '<svg class="home-v5-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11Z"/></svg>';
+  }
+  return '<svg class="home-v5-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.2 14.2c0-2.2 1.5-3.6 3.4-3.6s3.4 1.4 3.4 3.6c0 2.1-1.4 3.4-3.4 3.4s-3.4-1.3-3.4-3.4Z"/><circle cx="6.2" cy="8.8" r="1"/><circle cx="8.7" cy="7.2" r="1"/><circle cx="11.4" cy="7.5" r="1"/><path d="M16 11.5c0-1.4.9-2.4 2.2-2.4s2.2 1 2.2 2.4c0 1.4-.9 2.3-2.2 2.3s-2.2-.9-2.2-2.3Z"/></svg>';
 }
 
 function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCanceledShow) {
@@ -1200,20 +1223,18 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
     const homeCanShowLive = isUpcomingShow && !isCanceled;
     const homeHasVenue = Boolean(item.venue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
     const homeSeatBtnHtml = (homeHasVenue && (homeSeatUrl || item.hasSeatMap))
-      ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${escapeContributorText(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(homeSeatUrl) : homeSeatUrl)}" class="tour-action-btn home-v5-btn home-v5-btn--primary">查看座位图</button>`
+      ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${escapeContributorText(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(homeSeatUrl) : homeSeatUrl)}" class="tour-action-btn home-v5-btn home-v5-btn--seat">查看座位图</button>`
       : '';
     const homeLiveBtnHtml = (homeHasVenue && homeCanShowLive)
       ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${homeLiveUrl}', '视野 live（非官方座位视野工具站）', '${homeVenueArg}')" class="tour-action-btn home-v5-btn">视野 live ↗</button>`
       : '';
-    const planPillHtml = (isUpcomingShow && !isCanceled)
-      ? `<button type="button" class="plan-chip tour-top-badge tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 想去' : '+ 想去'}</button>`
-      : '';
+    const planPillHtml = `<button type="button" class="plan-chip tour-top-badge tl-plan-action v5-want-pill ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" aria-label="想去（计划前往，不计入已观演）" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${homeV5PillIcon('heart')}<span class="home-v5-pill-label">想去</span></button>`;
     const safeVenue = String(item.venue || '').replace(/['"<>]/g, '');
     const safeDate = String(item.date || '').replace(/['"<>]/g, '');
     const safeArtist = String(item.artist || 'ONER').replace(/['"<>]/g, '');
     const homeShowKey = typeof buildShowKey === 'function' ? buildShowKey(item.venue || item.city, safeTitle) : '';
     const footprintSaved = typeof findFootprintIndex === 'function' && findFootprintIndex({ showKey: homeShowKey, title: safeTitle, date: safeDate, venue: safeVenue }) >= 0;
-    const footprintPillHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${safeDate}', '${safeVenue}', '${safeArtist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
+    const footprintPillHtml = `<button type="button" title="添加或查看该场足迹（仅存本机）" aria-label="足迹" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${safeDate}', '${safeVenue}', '${safeArtist}')" class="plan-chip footprint-chip tour-top-badge v5-foot-pill ${footprintSaved ? 'is-active' : ''}">${homeV5PillIcon('footprint')}<span class="home-v5-pill-label">足迹</span></button>`;
     const mobileExtraHtml = `${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(item, safeTitle, 'tour-action-btn tl-detail-btn') : ''}${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tl-detail-btn" data-official-poster="${String((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || '')).replace(/"/g, '&quot;')}" data-original-poster="${String(item.originalPosterUrl).replace(/"/g, '&quot;')}" data-reschedule-info="${String(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '').replace(/"/g, '&quot;')}" data-poster-title="${String(safeTitle).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">初版海报</button>` : ''}`;
     const mobileActionsHtml = mobileExtraHtml ? `<div class="tour-meta-actions timeline-meta-actions card-head-actions--mobile home-v5-extra">${mobileExtraHtml}</div>` : '';
     const posterInner = (() => {
@@ -1223,17 +1244,18 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
         : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle, item.cloudId || item.id || '') : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`);
     })();
     const quickButtons = [];
-    if (!isVenueFreeShow(item)) {
+    const isVenueFree = typeof isVenueFreeShow === 'function' && isVenueFreeShow(item);
+    if (!isVenueFree) {
       quickButtons.push({ action: 'traffic', label: '交通', expanded: 'false', extra: '' });
       quickButtons.push({ action: 'travel', label: '出行比价', expanded: '', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
-      quickButtons.push({ action: 'checkin', label: '同款打卡', expanded: '', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
+      if (item.venue) quickButtons.push({ action: 'security', label: '安检体验', expanded: 'false', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
     }
-    if (item.venue && !isVenueFreeShow(item)) quickButtons.push({ action: 'security', label: '安检体验', expanded: 'false', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
     quickButtons.push({ action: 'buddy', label: '找搭子', expanded: '', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
+    if (!isVenueFree) quickButtons.push({ action: 'checkin', label: '同款打卡', expanded: '', extra: isCanceled ? 'disabled aria-disabled="true" hidden' : '' });
     const quickHtml = quickButtons.map(q => `<button type="button" class="tl-quick-btn home-v5-tile" data-tl-action="${q.action}" data-tl-idx="${idx}" ${q.expanded ? `aria-expanded="${q.expanded}"` : ''} ${q.extra}><span class="home-v5-tile-ic">${homeV5QuickIcon(q.action)}</span><span class="home-v5-tile-label">${q.label}</span></button>`).join('');
     const eyebrowMain = item === pinned && !isCanceled && !isPostponed && !isTodayShow && !isLiveToday && !isEndedToday
       ? '<span class="home-v5-next">下一场</span>'
-      : `<span class="home-v5-eyebrow-state" style="background:${badge}">${escapeContributorText(displayArtist)}</span>`;
+      : '<span class="home-v5-eyebrow-state">待开演</span>';
     return `
       <div class="p-3.5 rounded-xl metal-card timeline-card home-v5-card relative flex flex-col gap-2.5 ${item === pinned ? 'timeline-card-next' : ''} ${isCanceled ? 'timeline-card--canceled' : ''} ${isPostponed ? 'timeline-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass(batchKind, item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
         ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml(batchKind, item.cloudId) : '')}
@@ -1273,6 +1295,25 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
   }).join('');
 }
 
+function renderHomeV5SkeletonCards() {
+  const card = `<div class="home-v5-skeleton-card" aria-hidden="true">
+    <div class="home-v5-skeleton-main">
+      <span class="sk-poster"></span>
+      <div class="sk-info">
+        <span class="sk-line sk-line--xs"></span>
+        <span class="sk-line sk-line--lg"></span>
+        <span class="sk-line sk-line--md"></span>
+        <span class="sk-line sk-line--md"></span>
+      </div>
+    </div>
+    <span class="sk-rule"></span>
+    <div class="sk-sale"><span class="sk-line sk-line--sm"></span><span class="sk-line sk-line--xs"></span></div>
+    <div class="sk-actions"><span></span><span></span></div>
+    <div class="sk-tiles"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>`;
+  return card + card + card;
+}
+
 function renderUpcomingMiniTimeline() {
   const box = document.getElementById('home-upcoming-timeline');
   if (!box) return;
@@ -1298,9 +1339,17 @@ function renderUpcomingMiniTimeline() {
     .sort((a, b) => tsOf(a) - tsOf(b));
   const pinned = upcoming.find(item => !isCanceledShow(item)) || null;
   const list = upcoming.slice(0, 4);
-  // 手机端：多于 1 场时改为横向滑动轨道，首屏只完整展示 1 场
+  const useHomeV5 = typeof isHomeV5TrialEnabled === 'function' && isHomeV5TrialEnabled();
   box.classList.toggle('is-rail', list.length > 1);
   if (!list.length) {
+    if (useHomeV5 && !window.__homeTourDataReady) {
+      box.classList.add('is-home-v5-skeleton');
+      box.innerHTML = renderHomeV5SkeletonCards();
+      const skeletonHint = document.getElementById('home-upcoming-swipe-hint');
+      if (skeletonHint) { skeletonHint.classList.add('hidden'); skeletonHint.textContent = ''; }
+      return;
+    }
+    box.classList.remove('is-home-v5-skeleton');
     box.innerHTML = `<div class="p-4 rounded-xl metal-card text-xs text-slate-400 show-empty-upcoming">
       <p class="show-empty-upcoming-text">✨ 近期暂无待演场次，去「演出」回顾往期巡演吧</p>
       <button type="button" class="show-empty-archive-btn" onclick="goToPastArchive()">🏛️ 浏览往期巡演档案 →</button>
@@ -1308,7 +1357,7 @@ function renderUpcomingMiniTimeline() {
     return;
   }
 
-  const useHomeV5 = typeof isHomeV5TrialEnabled === 'function' && isHomeV5TrialEnabled();
+  box.classList.remove('is-home-v5-skeleton');
   box.innerHTML = useHomeV5
     ? renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCanceledShow)
     : list.map((item, idx) => {
@@ -1473,8 +1522,9 @@ function setupHomeTimelineSwipeHint(count) {
   const hintEl = document.getElementById('home-upcoming-swipe-hint');
   const rail = document.getElementById('home-upcoming-timeline');
   if (!hintEl || !rail) return;
+  const v5 = typeof isHomeV5TrialEnabled === 'function' && isHomeV5TrialEnabled();
   const isMobile = window.matchMedia && window.matchMedia(
-    (typeof isHomeV5TrialEnabled === 'function' && isHomeV5TrialEnabled()) ? '(max-width: 1023.98px)' : '(max-width: 639.98px)'
+    v5 ? '(max-width: 1023.98px)' : '(max-width: 639.98px)'
   ).matches;
   if (rail._swipeHandler) {
     rail.removeEventListener('scroll', rail._swipeHandler);
@@ -1488,9 +1538,9 @@ function setupHomeTimelineSwipeHint(count) {
   hintEl.classList.remove('hidden');
   const update = () => {
     const card = rail.querySelector('.timeline-card');
-    const step = card ? card.getBoundingClientRect().width + 8 : 1;
+    const step = card ? card.getBoundingClientRect().width + 10 : 1;
     const idx = Math.min(count, Math.max(1, Math.round(rail.scrollLeft / step) + 1));
-    hintEl.textContent = `👈 左右滑动查看更多 · ${idx}/${count} 👉`;
+    hintEl.textContent = v5 ? `${idx}/${count}` : `👈 左右滑动查看更多 · ${idx}/${count} 👉`;
   };
   rail._swipeHandler = update;
   rail.addEventListener('scroll', update, { passive: true });

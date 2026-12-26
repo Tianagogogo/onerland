@@ -6,10 +6,10 @@
   <meta name="color-scheme" content="light" />
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261226_1528"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261226_1528" />
-  <link rel="stylesheet" href="./css/photo-studio.css?v=20261226_1528" />
-  <link rel="stylesheet" href="./css/mini-phone.css?v=20261226_1528" />
+  <script src="./js/vendor/tailwind.js?v=20261226_1534"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261226_1534" />
+  <link rel="stylesheet" href="./css/photo-studio.css?v=20261226_1534" />
+  <link rel="stylesheet" href="./css/mini-phone.css?v=20261226_1534" />
   <link rel="manifest" href="./manifest.json" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
@@ -22,11 +22,31 @@
           // 兜底：切页失败也不要把页面藏住
           setTimeout(function () { document.documentElement.classList.remove('go-direct'); }, 1500);
         }
+        // 演出数据本地缓存命中：跳过开场 600ms 遮罩，直接进首页
+        try {
+          var cacheHit = false;
+          if (localStorage.getItem('onerland_home_data_cache_v1') === '1') cacheHit = true;
+          var snap = cacheHit ? null : JSON.parse(localStorage.getItem('onerland_offline_tour_v2') || 'null');
+          if (snap && Array.isArray(snap.rows) && snap.rows.length) cacheHit = true;
+          if (!cacheHit) {
+            var cacheKeys = ['onerland_public_cache_v1:tour:full', 'onerland_public_cache_v1:tour:lite'];
+            for (var ci = 0; ci < cacheKeys.length; ci++) {
+              var ce = JSON.parse(localStorage.getItem(cacheKeys[ci]) || 'null');
+              if (ce && Array.isArray(ce.data) && ce.data.length) { cacheHit = true; break; }
+            }
+          }
+          if (!cacheHit) {
+            var sp = JSON.parse(localStorage.getItem('onerland_shows_payload_v1') || 'null');
+            if (sp && Array.isArray(sp.rows) && sp.rows.length) cacheHit = true;
+          }
+          if (cacheHit) document.documentElement.classList.add('splash-cache-hit');
+        } catch (e) {}
       } catch (e) {}
     })();
   </script>
   <style>
-    html.go-direct #app-splash-screen { display: none !important; }
+    html.go-direct #app-splash-screen,
+    html.splash-cache-hit #app-splash-screen { display: none !important; }
     html.go-direct:not(.go-ready) #view-home-page,
     html.go-direct:not(.go-ready) #view-shows-page,
     html.go-direct:not(.go-ready) #view-footprint-page,
@@ -37,9 +57,9 @@
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261226_1528" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261226_1534" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261226_1528" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261226_1534" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -59,12 +79,14 @@
       } catch (e) {}
     })();
   </script>
-  <!-- 全屏开屏过渡：银白液态金属 -->
+  <!-- 全屏开屏：600ms 轨迹线 → 三颗成员色星点 → ONERLAND 淡入 -->
   <div id="app-splash-screen" aria-hidden="true" onclick="if (typeof skipSplashScreen === 'function') skipSplashScreen()">
-    <div class="splash-inner">
+    <div class="splash-stage">
+      <span class="splash-trail"></span>
+      <span class="splash-star splash-star--ling"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.7.8-5 4.6 1.4 6.6L12 17.2 6.1 20.5 7.5 13.9l-5-4.6 6.7-.8Z"/></svg></span>
+      <span class="splash-star splash-star--yang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.7.8-5 4.6 1.4 6.6L12 17.2 6.1 20.5 7.5 13.9l-5-4.6 6.7-.8Z"/></svg></span>
+      <span class="splash-star splash-star--yue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.7.8-5 4.6 1.4 6.6L12 17.2 6.1 20.5 7.5 13.9l-5-4.6 6.7-.8Z"/></svg></span>
       <div class="splash-logo">ONERLAND</div>
-      <div class="splash-bar"><span></span></div>
-      <div class="splash-hint">轻触跳过</div>
     </div>
   </div>
 
@@ -76,20 +98,20 @@
       </div>
 
       <nav class="nav-segment hidden sm:inline-flex text-xs">
-        <button type="button" id="top-tab-home" onclick="switchMainTab('home')" class="nav-pill nav-pill-active transition">🏠 首页</button>
-        <button type="button" id="top-tab-shows" onclick="switchMainTab('shows')" class="nav-pill transition">🏛️ 演出</button>
-        <button type="button" id="top-tab-chant" onclick="switchMainTab('chant')" class="nav-pill transition">📣 应援</button>
-        <button type="button" id="top-tab-daily" onclick="switchMainTab('daily')" class="nav-pill transition">🎬 物料</button>
+        <button type="button" id="top-tab-home" onclick="switchMainTab('home')" class="nav-pill nav-pill-active transition"><span class="header-emoji" aria-hidden="true">🏠</span>首页</button>
+        <button type="button" id="top-tab-shows" onclick="switchMainTab('shows')" class="nav-pill transition"><span class="header-emoji" aria-hidden="true">🏛️</span>演出</button>
+        <button type="button" id="top-tab-chant" onclick="switchMainTab('chant')" class="nav-pill transition"><span class="header-emoji" aria-hidden="true">📣</span>应援</button>
+        <button type="button" id="top-tab-daily" onclick="switchMainTab('daily')" class="nav-pill transition"><span class="header-emoji" aria-hidden="true">🎬</span>物料</button>
         <button type="button" id="top-tab-tools" onclick="switchMainTab('tools')" class="nav-pill transition">工具</button>
-        <button type="button" id="top-tab-footprint" onclick="switchMainTab('footprint')" class="nav-pill transition">🎫 足迹</button>
+        <button type="button" id="top-tab-footprint" onclick="switchMainTab('footprint')" class="nav-pill transition"><span class="header-emoji" aria-hidden="true">🎫</span>足迹</button>
       </nav>
 
       <div class="header-actions flex items-center gap-2">
-        <button type="button" id="tool-mode-toggle" class="tool-mode-toggle" onclick="toggleToolMode()" aria-pressed="false" title="切换通用纯工具模式 / 完整粉丝版">🧰 <span class="tool-mode-toggle-label">纯工具模式</span></button>
-        <button type="button" id="top-postcard-btn" onclick="openPostcardMailbox()" class="tour-action-btn header-unified-btn postcard-entry-btn" title="ONERLAND 追星明信片信箱">✉️ 明信片<span id="postcard-unread-dot" class="postcard-unread-dot hidden" aria-label="有未拆的明信片"></span></button>
-        <button type="button" id="user-auth-btn" onclick="openUserAuthModal()" class="tour-action-btn header-unified-btn">👤 登录</button>
-        <button type="button" id="top-guide-btn" onclick="openFeedbackModal()" class="tour-action-btn header-unified-btn" title="30 秒上手路线图 / 分类指南 / 留言反馈">❓ 指南</button>
-        <button type="button" id="admin-console-entry" class="tour-action-btn header-unified-btn view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')" title="独立管理台：演出 / 物料 / 应援词 / 系统备份" aria-label="打开独立管理台" style="display:none">🛠️<span id="admin-pending-badge" class="admin-pending-badge hidden" aria-hidden="true"></span></button>
+        <button type="button" id="tool-mode-toggle" class="tool-mode-toggle" onclick="toggleToolMode()" aria-pressed="false" title="切换通用纯工具模式 / 完整粉丝版"><svg class="tool-mode-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/></svg><span class="header-emoji tool-mode-emoji" aria-hidden="true">🧰</span><span class="tool-mode-toggle-label">纯工具模式</span></button>
+        <button type="button" id="top-postcard-btn" onclick="openPostcardMailbox()" class="tour-action-btn header-unified-btn postcard-entry-btn" title="ONERLAND 追星明信片信箱"><span class="header-emoji" aria-hidden="true">✉️</span>明信片<span id="postcard-unread-dot" class="postcard-unread-dot hidden" aria-label="有未拆的明信片"></span></button>
+        <button type="button" id="user-auth-btn" onclick="openUserAuthModal()" class="tour-action-btn header-unified-btn"><span class="header-emoji" aria-hidden="true">👤</span>登录</button>
+        <button type="button" id="top-guide-btn" onclick="openFeedbackModal()" class="tour-action-btn header-unified-btn" title="30 秒上手路线图 / 分类指南 / 留言反馈"><span class="header-emoji" aria-hidden="true">❓</span>指南</button>
+        <button type="button" id="admin-console-entry" class="tour-action-btn header-unified-btn view-admin-shortcut-btn" data-admin-context="shows" onclick="openAdminConsole('shows')" title="独立管理台：演出 / 物料 / 应援词 / 系统备份" aria-label="打开独立管理台" style="display:none"><span class="header-emoji" aria-hidden="true">🛠️</span>管理<span id="admin-pending-badge" class="admin-pending-badge hidden" aria-hidden="true"></span></button>
       </div>
     </div>
 
@@ -1574,72 +1596,72 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script defer src="./js/config.js?v=20261226_1528"></script>
-  <script defer src="./js/net-guard.js?v=20261226_1528"></script>
-  <script defer src="./js/kill-switch.js?v=20261226_1528"></script>
-  <script defer src="./js/ocr-loader.js?v=20261226_1528"></script>
-  <script defer src="./js/poster-local.js?v=20261226_1528"></script>
-  <script defer src="./js/store.js?v=20261226_1528"></script>
-  <script defer src="./js/icons.js?v=20261226_1528"></script>
-  <script defer src="./js/linear-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/weather.js?v=20261226_1528"></script>
-  <script defer src="./js/home-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/shows-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/rolling-digits.js?v=20261226_1528"></script>
-  <script defer src="./js/segmented-thumb.js?v=20261226_1528"></script>
-  <script defer src="./js/perf-images.js?v=20261226_1528"></script>
-  <script defer src="./js/flip.js?v=20261226_1528"></script>
-  <script defer src="./js/reveal.js?v=20261226_1528"></script>
-  <script defer src="./js/ripple.js?v=20261226_1528"></script>
-  <script defer src="./js/press-feedback.js?v=20261226_1528"></script>
-  <script defer src="./js/number-ticker.js?v=20261226_1528"></script>
-  <script defer src="./js/scroll-progress.js?v=20261226_1528"></script>
-  <script defer src="./js/magnet.js?v=20261226_1528"></script>
-  <script defer src="./js/daily-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/almanac-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/oracle-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/woodfish-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/collection-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/ticket-seat-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/parser.js?v=20261226_1528"></script>
-  <script defer src="./js/china-map-data.js?v=20261226_1528"></script>
-  <script defer src="./js/footprint-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/photo-album.js?v=20261226_1528"></script>
-  <script defer src="./js/setlist-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/ticket-wallet.js?v=20261226_1528"></script>
-  <script defer src="./js/ticket-wallet-sync.js?v=20261226_1528"></script>
-  <script defer src="./js/admin-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/auth-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/footprint-sync.js?v=20261226_1528"></script>
-  <script defer src="./js/travel-helper.js?v=20261226_1528"></script>
-  <script defer src="./js/chant-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/led-banner.js?v=20261226_1528"></script>
-  <script defer src="./js/brand-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/fandom-sync.js?v=20261226_1528"></script>
-  <script defer src="./js/feedback-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/quick-nav.js?v=20261226_1528"></script>
-  <script defer src="./js/site-notice.js?v=20261226_1528"></script>
-  <script defer src="./js/admin-pending.js?v=20261226_1528"></script>
-  <script defer src="./js/postcard-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/official-accounts.js?v=20261226_1528"></script>
-  <script defer src="./js/mini-phone.js?v=20261226_1528"></script>
-  <script defer src="./js/media-archive.js?v=20261226_1528"></script>
-  <script defer src="./js/music-archive.js?v=20261226_1528"></script>
-  <script defer src="./js/assistant-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/install-hint.js?v=20261226_1528"></script>
-  <script defer src="./js/onboarding-ui.js?v=20261226_1528"></script>
-  <script defer src="./js/vendor-loader.js?v=20261226_1528"></script>
-  <script defer src="./js/tool-mode.js?v=20261226_1528"></script>
-  <script defer src="./js/pure-tools.js?v=20261226_1528"></script>
-  <script defer src="./js/image-tools.js?v=20261226_1528"></script>
-  <script defer src="./js/media-tools.js?v=20261226_1528"></script>
-  <script defer src="./js/exif-writer.js?v=20261226_1528"></script>
-  <script defer src="./js/color-engine.js?v=20261226_1528"></script>
-  <script defer src="./js/photo-studio.js?v=20261226_1528"></script>
-  <script defer src="./js/site-domain.js?v=20261226_1528"></script>
-  <script defer src="./js/admin-beta-common.js?v=20261226_1528"></script>
-  <script defer src="./js/admin-beta-migrate.js?v=20261226_1528"></script>
-  <script defer src="./js/pull-refresh.js?v=20261226_1528"></script>
+  <script defer src="./js/config.js?v=20261226_1534"></script>
+  <script defer src="./js/net-guard.js?v=20261226_1534"></script>
+  <script defer src="./js/kill-switch.js?v=20261226_1534"></script>
+  <script defer src="./js/ocr-loader.js?v=20261226_1534"></script>
+  <script defer src="./js/poster-local.js?v=20261226_1534"></script>
+  <script defer src="./js/store.js?v=20261226_1534"></script>
+  <script defer src="./js/icons.js?v=20261226_1534"></script>
+  <script defer src="./js/linear-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/weather.js?v=20261226_1534"></script>
+  <script defer src="./js/home-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/shows-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/rolling-digits.js?v=20261226_1534"></script>
+  <script defer src="./js/segmented-thumb.js?v=20261226_1534"></script>
+  <script defer src="./js/perf-images.js?v=20261226_1534"></script>
+  <script defer src="./js/flip.js?v=20261226_1534"></script>
+  <script defer src="./js/reveal.js?v=20261226_1534"></script>
+  <script defer src="./js/ripple.js?v=20261226_1534"></script>
+  <script defer src="./js/press-feedback.js?v=20261226_1534"></script>
+  <script defer src="./js/number-ticker.js?v=20261226_1534"></script>
+  <script defer src="./js/scroll-progress.js?v=20261226_1534"></script>
+  <script defer src="./js/magnet.js?v=20261226_1534"></script>
+  <script defer src="./js/daily-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/almanac-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/oracle-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/woodfish-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/collection-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/ticket-seat-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/parser.js?v=20261226_1534"></script>
+  <script defer src="./js/china-map-data.js?v=20261226_1534"></script>
+  <script defer src="./js/footprint-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/photo-album.js?v=20261226_1534"></script>
+  <script defer src="./js/setlist-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/ticket-wallet.js?v=20261226_1534"></script>
+  <script defer src="./js/ticket-wallet-sync.js?v=20261226_1534"></script>
+  <script defer src="./js/admin-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/auth-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/footprint-sync.js?v=20261226_1534"></script>
+  <script defer src="./js/travel-helper.js?v=20261226_1534"></script>
+  <script defer src="./js/chant-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/led-banner.js?v=20261226_1534"></script>
+  <script defer src="./js/brand-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/fandom-sync.js?v=20261226_1534"></script>
+  <script defer src="./js/feedback-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/quick-nav.js?v=20261226_1534"></script>
+  <script defer src="./js/site-notice.js?v=20261226_1534"></script>
+  <script defer src="./js/admin-pending.js?v=20261226_1534"></script>
+  <script defer src="./js/postcard-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/official-accounts.js?v=20261226_1534"></script>
+  <script defer src="./js/mini-phone.js?v=20261226_1534"></script>
+  <script defer src="./js/media-archive.js?v=20261226_1534"></script>
+  <script defer src="./js/music-archive.js?v=20261226_1534"></script>
+  <script defer src="./js/assistant-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/install-hint.js?v=20261226_1534"></script>
+  <script defer src="./js/onboarding-ui.js?v=20261226_1534"></script>
+  <script defer src="./js/vendor-loader.js?v=20261226_1534"></script>
+  <script defer src="./js/tool-mode.js?v=20261226_1534"></script>
+  <script defer src="./js/pure-tools.js?v=20261226_1534"></script>
+  <script defer src="./js/image-tools.js?v=20261226_1534"></script>
+  <script defer src="./js/media-tools.js?v=20261226_1534"></script>
+  <script defer src="./js/exif-writer.js?v=20261226_1534"></script>
+  <script defer src="./js/color-engine.js?v=20261226_1534"></script>
+  <script defer src="./js/photo-studio.js?v=20261226_1534"></script>
+  <script defer src="./js/site-domain.js?v=20261226_1534"></script>
+  <script defer src="./js/admin-beta-common.js?v=20261226_1534"></script>
+  <script defer src="./js/admin-beta-migrate.js?v=20261226_1534"></script>
+  <script defer src="./js/pull-refresh.js?v=20261226_1534"></script>
   <script>
     // 业务脚本已改为 defer，启动逻辑必须等它们执行完（DOMContentLoaded 之前）再跑
     document.addEventListener('DOMContentLoaded', function () {
@@ -1687,8 +1709,14 @@
       updateAiKeyStatusUI();
       if (location.hash === '#admin') openHiddenAdminDrawer();
       switchMainTab('home');
-      Promise.resolve(loadTourData()).finally(() => {
-        if (typeof hideSplashScreen === 'function') hideSplashScreen();
+      // 开屏动画（600ms）与数据加载并行，互不等待；数据未就绪时首页显示骨架占位
+      if (typeof hideSplashScreen === 'function') hideSplashScreen();
+      Promise.resolve(loadTourData()).catch(() => {}).finally(() => {
+        // 数据请求/兜底全部结束（含空结果、失败）后撤掉骨架占位，避免永久骨架
+        window.__homeTourDataReady = true;
+        if (typeof renderUpcomingMiniTimeline === 'function') {
+          try { renderUpcomingMiniTimeline(); } catch (e) { /* ignore */ }
+        }
       });
       setInterval(updateCountdowns, 1000);
     });
@@ -1725,6 +1753,6 @@
       <div id="anniversary-manager-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
     </div>
   </div>
-  <script defer src="./onerland-snow.js?v=20261226_1528"></script>
+  <script defer src="./onerland-snow.js?v=20261226_1534"></script>
 </body>
 </html>

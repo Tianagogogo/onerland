@@ -837,7 +837,11 @@ function togglePlannedShowFromCard(btn, key) {
   const on = togglePlannedShow(key);
   if (btn) {
     btn.classList.toggle('is-active', on);
-    btn.textContent = on ? '✓ 计划前往' : '🎫 计划前往';
+    if (btn.classList.contains('v5-want-pill')) {
+      btn.innerHTML = `${typeof homeV5PillIcon === 'function' ? homeV5PillIcon('heart') : ''}<span class="home-v5-pill-label">想去</span>`;
+    } else {
+      btn.textContent = on ? '✓ 计划前往' : '🎫 计划前往';
+    }
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
   // 首页倒计时卡、首页微时间轴与档案卡共用同一份本机状态，立即联动刷新

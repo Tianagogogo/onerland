@@ -1,4 +1,4 @@
-/* 下拉刷新：PWA（standalone）没有浏览器下拉刷新，这里补一个手势 + 手动刷新入口 */
+/* 下拉刷新：三颗成员色星点旋转聚拢，松手散成星屑并刷新（动画与刷新触发在 800ms 内） */
 (function () {
   if (window.__ptrReady) return;
   window.__ptrReady = true;
@@ -9,6 +9,8 @@
   const MAX_PULL = 130;
   const START_SLOP = 10;
   const CANCEL_SLOP = 14;
+  const STAR_COLORS = ['#32b5e1', '#f90092', '#9c73ef'];
+  const STAR_ANGLES = [-90, 30, 150];
   const BLOCK_SELECTOR = [
     '.ptr-no',
     '#setlist-modal',
@@ -27,12 +29,22 @@
   let tracking = false;
   let cancelled = false;
   let indicator = null;
+  let reloading = false;
 
   function ensureIndicator() {
     if (indicator) return indicator;
     indicator = document.createElement('div');
     indicator.className = 'ptr-indicator';
-    indicator.innerHTML = '<span class="ptr-arrow">⇣</span><span class="ptr-text">下拉刷新</span>';
+    const dust = [];
+    for (let i = 0; i < 9; i += 1) {
+      const angle = (i * 40 + 8) * Math.PI / 180;
+      const dist = 22 + (i % 3) * 7;
+      dust.push(`<i style="--dx:${(Math.cos(angle) * dist).toFixed(1)}px;--dy:${(Math.sin(angle) * dist).toFixed(1)}px;--c:${STAR_COLORS[i % STAR_COLORS.length]};--d:${(i % 3) * 24}ms"></i>`);
+    }
+    indicator.innerHTML = `<div class="ptr-stars" aria-hidden="true">
+      ${STAR_COLORS.map((c, i) => `<span class="ptr-star ptr-star--${i}" style="--c:${c}"></span>`).join('')}
+      <span class="ptr-dust">${dust.join('')}</span>
+    </div><span class="ptr-text">下拉刷新</span>`;
     document.body.appendChild(indicator);
     return indicator;
   }
@@ -42,19 +54,28 @@
     const ratio = Math.min(pull / THRESHOLD, 1);
     el.style.opacity = String(Math.min(ratio * 1.2, 1));
     el.style.transform = `translate(-50%, ${Math.min(pull, MAX_PULL) - 46}px)`;
-    el.querySelector('.ptr-arrow').style.transform = `rotate(${ratio >= 1 ? 180 : 0}deg)`;
-    el.querySelector('.ptr-text').textContent = ratio >= 1 ? '松手刷新' : '下拉刷新';
+    el.style.setProperty('--ptr-ratio', ratio.toFixed(3));
     el.classList.toggle('is-ready', ratio >= 1);
+    const stars = el.querySelectorAll('.ptr-star');
+    stars.forEach((star, i) => {
+      const angle = STAR_ANGLES[i] * Math.PI / 180;
+      const radius = 15 * (1 - ratio * 0.82);
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius;
+      star.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${(ratio * 240 + i * 18).toFixed(0)}deg) scale(${(0.92 + ratio * 0.16).toFixed(3)})`;
+    });
+    el.querySelector('.ptr-text').textContent = ratio >= 1 ? '松手刷新' : '下拉刷新';
   }
 
   function reset() {
     if (indicator) {
       indicator.style.opacity = '0';
       indicator.style.transform = 'translate(-50%, -46px)';
-      indicator.classList.remove('is-ready');
+      indicator.classList.remove('is-ready', 'is-releasing');
     }
     tracking = false;
     pull = 0;
+    reloading = false;
   }
 
   function atTop() {
@@ -77,6 +98,7 @@
   }
 
   function canStart(ev) {
+    if (reloading) return false;
     if (document.body.classList.contains('travel-modal-open')) return false;
     if (!atTop()) return false;
     const target = ev.target;
@@ -87,20 +109,26 @@
   }
 
   function hardReload() {
+    if (reloading) return;
+    reloading = true;
     const el = ensureIndicator();
     el.style.opacity = '1';
     el.style.transform = 'translate(-50%, 12px)';
-    el.querySelector('.ptr-arrow').style.transform = 'rotate(180deg)';
+    el.classList.add('is-ready', 'is-releasing');
     el.querySelector('.ptr-text').textContent = '刷新中…';
-    const done = () => location.reload();
-    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
-      navigator.serviceWorker.getRegistration()
-        .then(reg => (reg ? reg.update() : null))
-        .catch(() => {})
-        .then(() => setTimeout(done, 260));
-    } else {
-      setTimeout(done, 160);
-    }
+    let reloaded = false;
+    const reloadOnce = () => {
+      if (reloaded) return;
+      reloaded = true;
+      location.reload();
+    };
+    // 星屑散开动画约 520ms；SW 更新最多等 360ms，总触发刷新控制在 800ms 内
+    const regPromise = (navigator.serviceWorker && navigator.serviceWorker.getRegistration)
+      ? navigator.serviceWorker.getRegistration().then(reg => (reg ? reg.update() : null)).catch(() => {})
+      : Promise.resolve();
+    Promise.race([regPromise, new Promise(resolve => setTimeout(resolve, 360))])
+      .then(() => setTimeout(reloadOnce, 160));
+    setTimeout(reloadOnce, 760);
   }
 
   window.onerlandRefresh = hardReload;

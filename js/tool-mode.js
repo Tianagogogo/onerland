@@ -233,9 +233,12 @@
       toggle.classList.toggle('is-on', isToolMode());
       toggle.setAttribute('aria-pressed', isToolMode() ? 'true' : 'false');
       const label = toggle.querySelector('.tool-mode-toggle-label');
-      const icon = toggle.firstChild;
+      const emoji = toggle.querySelector('.tool-mode-emoji');
       if (label) label.textContent = isToolMode() ? '完整版' : '纯工具模式';
-      if (icon && icon.nodeType === 3) icon.textContent = isToolMode() ? '✨ ' : '🧰 ';
+      if (emoji) emoji.textContent = isToolMode() ? '✨' : '🧰';
+      else if (toggle.firstChild && toggle.firstChild.nodeType === 3) {
+        toggle.firstChild.textContent = isToolMode() ? '✨ ' : '🧰 ';
+      }
       toggle.title = isToolMode() ? '切回完整粉丝版' : '切换到通用纯工具模式';
     }
   }
