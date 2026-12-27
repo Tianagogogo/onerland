@@ -546,7 +546,7 @@
           <span class="mp-app-label">我的收藏</span>
         </button>
       </div>
-      <div class="mp-home-note">资料库 ${sortedItems().length} 条 · 与物料封面墙同一份数据</div>
+      <div class="mp-home-note">资料库 ${sortedItems().length} 条 · 与物料动态墙同一份数据</div>
     </div>`;
   }
 

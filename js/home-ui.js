@@ -594,7 +594,7 @@ function renderAnniversaryCard() {
         <button type="button" onclick="switchMainTab('footprint')" class="anniv-v2-btn">纪念票根</button>
         <button type="button" onclick="openChantDictModal()" class="anniv-v2-btn">应援宝典</button>
         <button type="button" onclick="openBrandModal()" class="anniv-v2-btn brand-entry-btn">商务档案</button>
-        <button type="button" onclick="switchMainTab('daily')" class="anniv-v2-btn home-media-entry" title="物料封面墙：按账号 / 平台 / 标签找图，直接进剪辑">物料墙</button>
+        <button type="button" onclick="switchMainTab('daily')" class="anniv-v2-btn home-media-entry" title="物料动态墙：按账号 / 平台 / 标签找图，直接进剪辑">物料墙</button>
         ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="anniv-v2-btn">今日黄历</button>` : ''}
       </div>
     </div>

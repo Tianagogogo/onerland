@@ -1,4 +1,4 @@
-/* ================= 🖼️ 物料封面墙：按账号 / 平台 / 标签检索历史物料封面 =================
+/* ================= 🖼️ 物料动态墙：按账号 / 平台 / 标签检索历史物料封面 =================
    数据：data/media-archive.json（离线抓取索引），封面：Cloudflare R2 自定义域 img.onerland.com。
    纯前端筛选，不上传任何数据；剪辑备选篮只存本机 localStorage。 */
 (function () {
@@ -67,6 +67,7 @@
     liveLoading: false,
     liveFeed: { pending: [], confirmed: [], dismissed: [] },
     liveBusy: '',
+    liveExpanded: false,
     tagsExpanded: false,
     monthsLimit: 4,
     dayLimit: 3,
@@ -363,9 +364,12 @@
   };
 
   function liveBarHtml() {
-    const pending = state.liveFeed.pending || [];
-    if (!pending.length) return '';
+    const allPending = state.liveFeed.pending || [];
+    if (!allPending.length) return '';
+    const pending = allPending;
     const admin = isAdminNow();
+    const expanded = Boolean(state.liveExpanded);
+    const hiddenCount = Math.max(0, pending.length - 1);
     const cards = pending.map(item => {
       const platform = PLATFORM_LABEL[item.platform] || item.platform || '动态';
       const member = MEMBER_LABEL[item.member] || item.member || '';
@@ -387,14 +391,24 @@
         ${ops}
       </div>`;
     }).join('');
+    const toggle = pending.length > 1
+      ? `<button type="button" class="ma-live-toggle" onclick="window.toggleLiveFeedExpand()">${expanded ? '收起 ▴' : `展开其余 ${hiddenCount} 条 ▾`}</button>`
+      : '';
+    const body = pending.length
+      ? `<div class="ma-live-scroll${expanded ? ' is-expanded' : ' is-collapsed'}">${cards}</div>${toggle}`
+      : '<div class="ma-live-empty">该成员暂无新动态</div>';
     return `<div class="ma-live-bar" role="region" aria-label="实时动态">
       <div class="ma-live-head">
         <strong class="ma-live-title"><span class="ma-live-dot"></span>⚡ 实时动态</strong>
-        <span class="ma-live-sub">${pending.length} 条新动态${admin ? ' · 确认后进封面墙' : ' · 待管理员确认入库'}</span>
+        <span class="ma-live-sub">${pending.length} 条新动态${admin ? ' · 确认后进封面墙' : ''}</span>
       </div>
-      <div class="ma-live-scroll">${cards}</div>
+      ${body}
     </div>`;
   }
+  window.toggleLiveFeedExpand = function () {
+    state.liveExpanded = !state.liveExpanded;
+    render();
+  };
 
   // 视图模式：网格（默认）/ 小手机；只切换展示层，不影响网格筛选与结果逻辑
   function readView() {
@@ -529,6 +543,44 @@
     </details>`;
   }
 
+  // 实时动态折叠：手机只露 1 条；桌面按当前栏宽放满一行，其余折叠，展开后换行铺开
+  function applyLiveFold() {
+    const bar = document.querySelector('.ma-live-bar');
+    if (!bar) return;
+    const scroll = bar.querySelector('.ma-live-scroll');
+    if (!scroll) return;
+    const toggle = bar.querySelector('.ma-live-toggle');
+    const items = Array.from(scroll.querySelectorAll('.ma-live-item'));
+    if (!items.length) return;
+    const expanded = Boolean(state.liveExpanded);
+    let fit = items.length;
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      fit = 1;
+    } else {
+      const gap = 8;
+      const minCard = 260;
+      const cw = scroll.clientWidth || bar.clientWidth || 0;
+      if (cw > 0) fit = Math.max(1, Math.floor((cw + gap) / (minCard + gap)));
+    }
+    fit = Math.min(fit, items.length);
+    const show = expanded ? items.length : fit;
+    items.forEach((el, i) => el.classList.toggle('is-fold-hidden', i >= show));
+    if (toggle) {
+      const rest = items.length - fit;
+      if (rest <= 0) {
+        toggle.style.display = 'none';
+      } else {
+        toggle.style.display = '';
+        toggle.textContent = expanded ? '收起 ▴' : `展开其余 ${rest} 条 ▾`;
+      }
+    }
+  }
+  let liveFoldTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(liveFoldTimer);
+    liveFoldTimer = setTimeout(applyLiveFold, 120);
+  });
+
   function render() {
     const host = document.getElementById('media-archive-root');
     if (!host) return;
@@ -552,7 +604,7 @@
     host.innerHTML = `<div class="ma-panel${phone ? ' is-phone' : ''}">
       <div class="ma-head">
         <div>
-          <h3 class="ma-title">🖼️ 物料封面墙</h3>
+          <h3 class="ma-title">🖼️ 物料动态墙</h3>
           <p class="ma-sub">按账号、平台与画面标签检索历史物料封面 · 共 ${state.items.length} 条 · 点卡片看详情</p>
         </div>
         <div class="ma-head-actions">
@@ -563,7 +615,6 @@
       </div>
       ${liveBarHtml()}
       <div class="ma-view-row">
-        <button type="button" class="ma-chip ma-recent3-btn${state.recent3 ? ' is-active' : ''}" onclick="window.toggleMediaArchiveRecent3()" aria-pressed="${state.recent3}">🕒 近三天动态</button>
         <div class="nav-segment mp-view-segment" data-seg-thumb>
           <button type="button" class="nav-pill${state.view === 'grid' ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('grid')">网格视图</button>
           <button type="button" class="nav-pill${phone ? ' nav-pill-active' : ''}" onclick="window.setMediaArchiveView('phone')">小手机视图</button>
@@ -589,6 +640,7 @@
       <div id="ma-results">${resultsHtml(tags, filteredItems())}</div>
       <div id="mp-host"></div>
     </div>`;
+    applyLiveFold();
     if (phone && window.MiniPhone) {
       const mpHost = host.querySelector('#mp-host');
       if (mpHost) window.MiniPhone.mount(mpHost);
@@ -956,7 +1008,7 @@
     if (detailId === id) openDetail(id);
   }
 
-  // ================= 子切换：物料合集 / 物料封面墙 =================
+  // ================= 子切换：物料合集 / 物料动态墙 =================
   // 小手机视图共用：同一份 json、同一套来源过滤
   window.ONER_MEDIA_ARCHIVE = {
     url: DATA_URL,
