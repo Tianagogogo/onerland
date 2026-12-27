@@ -2339,7 +2339,7 @@
         const start = Math.max(0, Math.min(Number(opts.start) || 0, Math.max(0, durTotal - 0.2)));
         const take = Math.max(0.2, Math.min(Number(opts.duration) || 3, Math.max(0.2, durTotal - start)));
         const frameCount = Math.min(80, Math.max(1, Math.floor(take * fps)));
-        const crop = centerCropRect(video.videoWidth || 320, video.videoHeight || 240, Number(opts.aspect) || 0);
+        const crop = (opts.crop && opts.crop.w) ? { sx: opts.crop.x, sy: opts.crop.y, sw: opts.crop.w, sh: opts.crop.h } : centerCropRect(video.videoWidth || 320, video.videoHeight || 240, Number(opts.aspect) || 0);
         const w = Math.max(2, Math.min(480, Math.round(crop.sw)));
         const h = Math.max(2, Math.round(w * crop.sh / Math.max(1, crop.sw)));
         for (let i = 0; i < frameCount; i++) {
@@ -2450,7 +2450,7 @@
         if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) { fail('视频尚未准备就绪，请换一个短视频重试'); return; }
         try {
           const vw = v.videoWidth, vh = v.videoHeight;
-          const crop = centerCropRect(vw, vh, aspect);
+          const crop = (opts.crop && opts.crop.w) ? { sx: opts.crop.x, sy: opts.crop.y, sw: opts.crop.w, sh: opts.crop.h } : centerCropRect(vw, vh, aspect);
           const w = Math.max(2, Math.round(crop.sw / 2) * 2), h = Math.max(2, Math.round(crop.sh / 2) * 2);
           const c = document.createElement('canvas'); c.width = w; c.height = h;
           const cx = c.getContext('2d');
@@ -2782,8 +2782,8 @@
     function openLive(body) {
     body.innerHTML = `${localNote()}
       <div class="it-tabs mt-live-tabs" id="mt-live-modes">
-        <button type="button" class="it-tab is-on" data-live-mode="mp4jpg">安卓动态图</button>
-        <button type="button" class="it-tab" data-live-mode="ioslive">iPhone 实况</button>
+        <button type="button" class="it-tab is-on" data-live-mode="mp4jpg">安卓 Live</button>
+        <button type="button" class="it-tab" data-live-mode="ioslive">iPhone Live</button>
         <button type="button" class="it-tab" data-live-mode="gif">GIF 动图</button>
       </div>
       <div class="it-file-row">
@@ -2792,12 +2792,35 @@
       </div>
       <div class="it-panel mt-warn" id="mt-live-tip"></div>
       <div class="it-panel" id="mt-live-edit-panel">
-        <div class="it-control-grid">
+        <div class="it-control-grid mt-live-shape-row">
           <label class="it-field"><span class="pt-label">裁剪形状</span><select id="mt-live-shape"><option value="orig" selected>原比例</option><option value="1:1">1:1 方形</option><option value="3:4">3:4 竖版</option><option value="4:3">4:3 横版</option><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 宽屏</option></select></label>
-          <label class="it-field"><span class="pt-label">开始时间（秒）</span><input type="number" id="mt-live-start" min="0" step="0.1" value="0" inputmode="decimal" /></label>
-          <label class="it-field"><span class="pt-label">截取时长（秒）</span><input type="number" id="mt-live-dur" min="0.3" step="0.5" value="3" inputmode="decimal" /></label>
+          <div class="it-field"><span class="pt-label">截取片段</span><span class="mt-live-tl-summary" id="mt-live-tl-summary">导入视频后拖动时间轴</span></div>
         </div>
-        <div class="it-muted">导入后可裁剪形状并截取时长：按画面中心裁切，开始时间与时长对动态照片 / 实况 / GIF 视频生效（连拍图片忽略时间）。</div>
+        <div class="it-hidden" id="mt-live-video-editor">
+          <div class="mt-live-stage-wrap" id="mt-live-stage-wrap">
+            <div class="mt-live-stage" id="mt-live-stage">
+              <video id="mt-live-video" playsinline muted preload="metadata"></video>
+              <div class="mt-live-crop" id="mt-live-crop">
+                <span class="mt-live-crop-size" id="mt-live-crop-size"></span>
+                <button type="button" class="mt-live-handle" id="mt-live-handle" aria-label="拖动裁剪框大小"></button>
+              </div>
+            </div>
+          </div>
+          <div class="mt-live-transport">
+            <button type="button" class="it-mini-btn" id="mt-live-play">▶ 播放</button>
+            <span class="mt-live-time" id="mt-live-time">0.0s / 0.0s</span>
+            <span class="it-muted mt-live-tip-mini">拖动画面框裁尺寸，拖动时间轴两端裁时长</span>
+          </div>
+          <div class="mt-live-timeline" id="mt-live-timeline">
+            <div class="mt-live-track" id="mt-live-track">
+              <div class="mt-live-range" id="mt-live-range"></div>
+              <button type="button" class="mt-live-tl-handle mt-live-tl-start" id="mt-live-tl-start" aria-label="截取开始时间"></button>
+              <button type="button" class="mt-live-tl-handle mt-live-tl-end" id="mt-live-tl-end" aria-label="截取结束时间"></button>
+            </div>
+            <div class="mt-live-tl-label"><span id="mt-live-tl-start-label">0.0s</span><span id="mt-live-tl-end-label">0.0s</span></div>
+          </div>
+          <div class="it-muted">预览只循环播放所选片段；导出的 Live 图会按当前框选尺寸和截取时段处理。</div>
+        </div>
       </div>
       <div class="it-panel it-hidden" id="mt-live-gif-panel">
         <div class="it-control-grid">
@@ -2805,7 +2828,7 @@
           <label class="it-field"><span class="pt-label">压缩体积上限</span><select id="mt-live-max"><option value="1048576">≤ 1MB</option><option value="5242880" selected>≤ 5MB</option></select></label>
         </div>
         <label class="it-field"><span class="pt-label">底部字幕（可选，一句话）</span><input type="text" id="mt-live-subtitle" maxlength="40" placeholder="例如：笑死我了" /></label>
-        <div class="it-muted">GIF 模式可选视频或连拍图片；可调形状、开始时间、时长、帧率和字幕。</div>
+        <div class="it-muted">GIF 模式可选视频或连拍图片；视频同样可用上方可视化裁剪，图片可调形状。</div>
       </div>
       <div class="pt-row">
         <button type="button" class="pt-primary" id="mt-live-run">开始生成</button>
@@ -2813,22 +2836,17 @@
       </div>
       <progress id="mt-live-progress" max="100" value="0"></progress>
       <div id="mt-live-result" class="it-panel it-hidden"></div>
-      <div class="it-muted">导出的文件不会保留原始拍摄信息。</div>`;
+      <div class="it-muted">全部在浏览器本地处理，不上传；导出的文件不会保留原始拍摄信息。</div>`;
 
     let mode = 'mp4jpg';
     let files = [];
     const SHAPE_AR = { 'orig': 0, '1:1': 1, '3:4': 3 / 4, '4:3': 4 / 3, '9:16': 9 / 16, '16:9': 16 / 9 };
-    function liveEditOpts() {
-      const shapeKey = ($('#mt-live-shape', body) && $('#mt-live-shape', body).value) || 'orig';
-      return {
-        aspect: SHAPE_AR[shapeKey] || 0,
-        shapeKey,
-        start: Math.max(0, Number($('#mt-live-start', body) && $('#mt-live-start', body).value) || 0),
-        duration: Math.max(0.3, Number($('#mt-live-dur', body) && $('#mt-live-dur', body).value) || 3)
-      };
-    }
     let busy = false, cancelled = false;
     let outUrls = [];
+    let videoUrl = '';
+    let videoMeta = null;
+    let cropRect = { x: 0, y: 0, w: 1, h: 1 };
+    let trimStart = 0, trimEnd = 3;
     const fileInput = $('#mt-live-file', body);
     const fileNameEl = $('#mt-live-file-name', body);
     const statusEl = $('#mt-live-status', body);
@@ -2837,7 +2855,26 @@
     const gifPanel = $('#mt-live-gif-panel', body);
     const tipEl = $('#mt-live-tip', body);
     const runBtn = $('#mt-live-run', body);
+    const shapeSel = $('#mt-live-shape', body);
+    const videoEditor = $('#mt-live-video-editor', body);
+    const stageWrap = $('#mt-live-stage-wrap', body);
+    const stageEl = $('#mt-live-stage', body);
+    const videoEl = $('#mt-live-video', body);
+    const cropEl = $('#mt-live-crop', body);
+    const cropSizeEl = $('#mt-live-crop-size', body);
+    const cropHandle = $('#mt-live-handle', body);
+    const playBtn = $('#mt-live-play', body);
+    const timeEl = $('#mt-live-time', body);
+    const timelineEl = $('#mt-live-timeline', body);
+    const trackEl = $('#mt-live-track', body);
+    const rangeEl = $('#mt-live-range', body);
+    const tlStartHandle = $('#mt-live-tl-start', body);
+    const tlEndHandle = $('#mt-live-tl-end', body);
+    const tlStartLabel = $('#mt-live-tl-start-label', body);
+    const tlEndLabel = $('#mt-live-tl-end-label', body);
+    const tlSummary = $('#mt-live-tl-summary', body);
 
+    function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
     function setProgress(pct, text) {
       progressEl.value = Math.max(0, Math.min(100, Math.round(pct)));
       if (text != null) statusEl.textContent = text;
@@ -2846,15 +2883,239 @@
       outUrls.forEach(u => URL.revokeObjectURL(u)); outUrls = [];
       resultEl.classList.add('it-hidden'); resultEl.innerHTML = '';
     }
+    function clearVideoEditor() {
+      try { videoEl.pause(); } catch (e) {}
+      videoEl.onloadedmetadata = null; videoEl.ontimeupdate = null; videoEl.onplay = null; videoEl.onpause = null; videoEl.onerror = null;
+      try { videoEl.removeAttribute('src'); videoEl.load(); } catch (e) {}
+      if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = ''; }
+      videoMeta = null;
+      cropRect = { x: 0, y: 0, w: 1, h: 1 };
+      trimStart = 0; trimEnd = 3;
+      videoEditor.classList.add('it-hidden');
+      tlSummary.textContent = '导入视频后拖动时间轴';
+      playBtn.textContent = '▶ 播放';
+      timeEl.textContent = '0.0s / 0.0s';
+      stageEl.style.width = ''; stageEl.style.height = '';
+    }
+    function targetAspect() {
+      const key = shapeSel.value || 'orig';
+      if (key === 'orig') return videoMeta ? videoMeta.w / videoMeta.h : 0;
+      return SHAPE_AR[key] || 0;
+    }
+    function fitCropForShape() {
+      if (!videoMeta) { cropRect = { x: 0, y: 0, w: 1, h: 1 }; return; }
+      const key = shapeSel.value || 'orig';
+      if (key === 'orig') { cropRect = { x: 0, y: 0, w: 1, h: 1 }; return; }
+      const ar = SHAPE_AR[key] || 0;
+      const vw = videoMeta.w, vh = videoMeta.h;
+      if (!ar) { cropRect = { x: 0, y: 0, w: 1, h: 1 }; return; }
+      let w = 1, h = 1;
+      if (vw / vh > ar) { h = 1; w = (ar * vh) / vw; }
+      else { w = 1; h = vw / (ar * vh); }
+      w = clampNum(w, 0.05, 1); h = clampNum(h, 0.05, 1);
+      cropRect = { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+    }
+    function currentCropPx() {
+      if (!videoMeta) return null;
+      const vw = videoMeta.w, vh = videoMeta.h;
+      let w = Math.max(2, Math.floor((cropRect.w * vw) / 2) * 2);
+      let h = Math.max(2, Math.floor((cropRect.h * vh) / 2) * 2);
+      w = Math.min(w, Math.max(2, Math.floor(vw / 2) * 2));
+      h = Math.min(h, Math.max(2, Math.floor(vh / 2) * 2));
+      let x = Math.max(0, Math.min(vw - w, Math.floor((cropRect.x * vw) / 2) * 2));
+      let y = Math.max(0, Math.min(vh - h, Math.floor((cropRect.y * vh) / 2) * 2));
+      return { x, y, w, h, vw, vh };
+    }
+    function layoutStage() {
+      if (!videoMeta) return;
+      const wrapW = Math.max(160, stageWrap.clientWidth || 320);
+      const maxH = Math.min(260, Math.max(160, Math.round(window.innerHeight * 0.32)));
+      const ratio = videoMeta.w / Math.max(1, videoMeta.h);
+      let w = wrapW, h = w / ratio;
+      if (h > maxH) { h = maxH; w = h * ratio; }
+      stageEl.style.width = `${Math.round(w)}px`;
+      stageEl.style.height = `${Math.round(h)}px`;
+      updateCropUI();
+    }
+    function updateCropUI() {
+      if (!videoMeta) return;
+      cropEl.style.left = `${cropRect.x * 100}%`;
+      cropEl.style.top = `${cropRect.y * 100}%`;
+      cropEl.style.width = `${cropRect.w * 100}%`;
+      cropEl.style.height = `${cropRect.h * 100}%`;
+      const px = currentCropPx();
+      if (px) cropSizeEl.textContent = `${px.w}×${px.h}`;
+    }
+    function updateTimelineUI() {
+      const dur = videoMeta ? Math.max(0.1, videoMeta.dur) : 3;
+      const a = clampNum(trimStart, 0, dur);
+      const b = clampNum(trimEnd, a + 0.01, dur);
+      const p1 = (a / dur) * 100, p2 = (b / dur) * 100;
+      rangeEl.style.left = `${p1}%`;
+      rangeEl.style.width = `${Math.max(0.5, p2 - p1)}%`;
+      tlStartHandle.style.left = `${p1}%`;
+      tlEndHandle.style.left = `${p2}%`;
+      tlStartLabel.textContent = `${a.toFixed(1)}s`;
+      tlEndLabel.textContent = `${b.toFixed(1)}s`;
+      tlSummary.textContent = `截取 ${a.toFixed(2)}s – ${b.toFixed(2)}s（${Math.max(0, b - a).toFixed(2)}s）`;
+      if (videoMeta && (videoEl.currentTime < a - 0.02 || videoEl.currentTime > b + 0.02)) {
+        try { videoEl.currentTime = a; } catch (e) {}
+      }
+      updateTimeUI();
+    }
+    function updateTimeUI() {
+      if (!videoMeta) return;
+      const t = clampNum(videoEl.currentTime || trimStart, 0, videoMeta.dur);
+      timeEl.textContent = `${t.toFixed(1)}s / ${videoMeta.dur.toFixed(1)}s`;
+    }
+    function loadVideoEditor(file) {
+      clearVideoEditor();
+      if (!file || !(file.type || '').startsWith('video/')) return;
+      videoUrl = URL.createObjectURL(file);
+      videoEl.src = videoUrl;
+      videoEl.muted = true; videoEl.playsInline = true;
+      videoEditor.classList.remove('it-hidden');
+      videoEl.onloadedmetadata = () => {
+        const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : 3;
+        videoMeta = { w: videoEl.videoWidth || 1280, h: videoEl.videoHeight || 720, dur };
+        trimStart = 0;
+        trimEnd = Math.min(dur, 3);
+        if (trimEnd - trimStart < 0.3) trimEnd = Math.min(dur, trimStart + 0.3);
+        fitCropForShape();
+        layoutStage();
+        updateCropUI();
+        updateTimelineUI();
+        try { videoEl.currentTime = trimStart; } catch (e) {}
+        const p = videoEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      };
+      videoEl.onerror = () => { toast('视频预览加载失败，请换一个视频'); };
+      videoEl.ontimeupdate = () => {
+        if (!videoMeta) return;
+        const t = videoEl.currentTime;
+        if (t >= trimEnd - 0.015) {
+          try { videoEl.currentTime = trimStart; } catch (e) {}
+          if (!videoEl.paused) { const p = videoEl.play(); if (p && p.catch) p.catch(() => {}); }
+        } else if (t < trimStart - 0.05) {
+          try { videoEl.currentTime = trimStart; } catch (e) {}
+        }
+        updateTimeUI();
+      };
+      videoEl.onplay = () => { playBtn.textContent = '⏸ 暂停'; };
+      videoEl.onpause = () => { playBtn.textContent = '▶ 播放'; };
+      try { videoEl.load(); } catch (e) {}
+    }
+    // 裁剪框拖动：移动 / 右下角缩放（保持所选形状比例）
+    let cropDrag = null;
+    cropEl.addEventListener('pointerdown', ev => {
+      if (!videoMeta) return;
+      ev.preventDefault();
+      const sr = stageEl.getBoundingClientRect();
+      const resize = ev.target === cropHandle;
+      cropDrag = { mode: resize ? 'resize' : 'move', x0: ev.clientX, y0: ev.clientY, rect: sr, start: { ...cropRect } };
+      try { cropEl.setPointerCapture(ev.pointerId); } catch (e) {}
+      ev.stopPropagation();
+    });
+    const onCropMove = ev => {
+      if (!cropDrag) return;
+      const dx = (ev.clientX - cropDrag.x0) / Math.max(1, cropDrag.rect.width);
+      const dy = (ev.clientY - cropDrag.y0) / Math.max(1, cropDrag.rect.height);
+      const st = cropDrag.start;
+      if (cropDrag.mode === 'move') {
+        cropRect = {
+          x: clampNum(st.x + dx, 0, 1 - st.w),
+          y: clampNum(st.y + dy, 0, 1 - st.h),
+          w: st.w, h: st.h
+        };
+      } else {
+        const ar = targetAspect();
+        const ratio = (ar && videoMeta) ? (videoMeta.w / (ar * videoMeta.h)) : 1; // 归一化 h / w
+        let nw = clampNum(st.w + dx, 0.05, 1 - st.x);
+        let nh = clampNum(st.h + dy, 0.05, 1 - st.y);
+        const changeW = Math.abs(nw - st.w), changeH = Math.abs(nh - st.h);
+        if (changeH > changeW) nw = nh / ratio; else nh = nw * ratio;
+        nw = clampNum(nw, 0.05, 1 - st.x);
+        nh = clampNum(nh, 0.05, 1 - st.y);
+        if (nw * ratio > 1 - st.y) { nw = (1 - st.y) / ratio; }
+        if (nh / ratio > 1 - st.x) { nh = (1 - st.x) * ratio; }
+        nw = clampNum(nw, 0.05, 1 - st.x);
+        nh = clampNum(nh, 0.05, 1 - st.y);
+        cropRect = { x: st.x, y: st.y, w: nw, h: nh };
+      }
+      updateCropUI();
+    };
+    window.addEventListener('pointermove', onCropMove, { passive: false });
+    // 时间轴拖动：起止滑块 / 整体平移 / 点击定位
+    let tlDrag = null;
+    function durNow() { return videoMeta ? Math.max(0.1, videoMeta.dur) : 3; }
+    function startTlDrag(ev, type) {
+      if (!videoMeta) return;
+      ev.preventDefault(); ev.stopPropagation();
+      tlDrag = { type, x0: ev.clientX, rect: trackEl.getBoundingClientRect(), start0: trimStart, end0: trimEnd };
+    }
+    tlStartHandle.addEventListener('pointerdown', ev => startTlDrag(ev, 'start'));
+    tlEndHandle.addEventListener('pointerdown', ev => startTlDrag(ev, 'end'));
+    rangeEl.addEventListener('pointerdown', ev => startTlDrag(ev, 'move'));
+    trackEl.addEventListener('pointerdown', ev => {
+      if (!videoMeta || ev.target === tlStartHandle || ev.target === tlEndHandle || ev.target === rangeEl) return;
+      const r = trackEl.getBoundingClientRect();
+      const t = clampNum((ev.clientX - r.left) / Math.max(1, r.width) * durNow(), 0, durNow());
+      try { videoEl.currentTime = t; } catch (e) {}
+      updateTimeUI();
+    });
+    const onTlMove = ev => {
+      if (!tlDrag || !videoMeta) return;
+      const dur = durNow();
+      const dx = ((ev.clientX - tlDrag.x0) / Math.max(1, tlDrag.rect.width)) * dur;
+      if (tlDrag.type === 'start') {
+        trimStart = clampNum(tlDrag.start0 + dx, 0, trimEnd - 0.3);
+      } else if (tlDrag.type === 'end') {
+        trimEnd = clampNum(tlDrag.end0 + dx, trimStart + 0.3, dur);
+      } else {
+        const len = Math.min(dur, Math.max(0.3, tlDrag.end0 - tlDrag.start0));
+        const ns = clampNum(tlDrag.start0 + dx, 0, dur - len);
+        trimStart = ns; trimEnd = ns + len;
+      }
+      updateTimelineUI();
+    };
+    window.addEventListener('pointermove', onTlMove);
+    const onPointerUp = () => { cropDrag = null; tlDrag = null; };
+    window.addEventListener('pointerup', onPointerUp);
+    shapeSel.addEventListener('change', () => {
+      if (videoMeta) { fitCropForShape(); updateCropUI(); }
+    });
+    playBtn.addEventListener('click', () => {
+      if (!videoMeta) return;
+      if (videoEl.paused) {
+        if (videoEl.currentTime < trimStart || videoEl.currentTime >= trimEnd - 0.02) videoEl.currentTime = trimStart;
+        const p = videoEl.play(); if (p && p.catch) p.catch(() => {});
+      } else videoEl.pause();
+    });
+    const onResize = () => { if (videoMeta) layoutStage(); };
+    window.addEventListener('resize', onResize);
+
+    function liveEditOpts() {
+      const shapeKey = shapeSel.value || 'orig';
+      const crop = videoMeta ? currentCropPx() : null;
+      const dur = videoMeta ? Math.max(0.3, trimEnd - trimStart) : 3;
+      return {
+        aspect: shapeKey === 'orig' ? (videoMeta ? videoMeta.w / videoMeta.h : 0) : (SHAPE_AR[shapeKey] || 0),
+        shapeKey,
+        start: videoMeta ? trimStart : 0,
+        duration: dur,
+        crop
+      };
+    }
     function updateModeUI() {
       gifPanel.classList.toggle('it-hidden', mode !== 'gif');
       $('#mt-live-file-label', body).textContent = mode === 'gif' ? '选择视频 / 连拍图片' : '选择视频';
       fileInput.accept = mode === 'gif' ? 'video/*,image/*' : 'video/*';
       fileInput.multiple = mode === 'gif';
-      if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">安卓动态照片：手机相册里可能不动，发到微博 / 小红书能动。</span><span class="mt-live-tip-sub">不同品牌相册支持略有差异，先发微博或小红书确认动态效果。</span>';
+      if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">安卓 Live：手机相册里可能不动，发到微博 / 小红书能动。</span><span class="mt-live-tip-sub">导入视频后可拖动画面框裁尺寸、拖动时间轴裁时长，导出单文件动态照片。</span>';
       else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出 Apple 实况包（.pvt.zip）：JPG 与 MOV 共用同一串 UUID，并带 metadata.plist。</span><span class="mt-live-tip-sub">在「文件」App 解压后打开实况包，点顶部中间的实况包名称 →「存储到照片」；入口不在左下角「分享」里。</span>';
-      else tipEl.innerHTML = '支持视频或连拍图片（可多选）；可调裁剪形状、开始时间、时长、帧率与底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB），导出后长按保存或下载。';
+      else tipEl.innerHTML = '支持视频或连拍图片（可多选）；视频可拖动画面框与时间轴裁剪，图片可调形状；可加底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB）。';
       cleanupResult();
+      clearVideoEditor();
       setProgress(0, files.length ? `已选择 ${files.length} 个文件` : '先选一段视频');
     }
     $('#mt-live-modes', body).addEventListener('click', ev => {
@@ -2871,9 +3132,15 @@
       fileNameEl.textContent = files.length ? (files.length === 1 ? `${files[0].name} · ${fmtBytes(files[0].size)}` : `已选择 ${files.length} 张连拍图片`) : '先选文件';
       ev.target.value = '';
       cleanupResult();
-      setProgress(0, files.length ? '文件已选择，点击「开始生成」' : '先选一段视频');
+      if (files.length && (files[0].type || '').startsWith('video/')) {
+        loadVideoEditor(files[0]);
+        setProgress(0, '视频已载入，拖动裁剪框和时间轴后点「开始生成」');
+      } else {
+        clearVideoEditor();
+        setProgress(0, files.length ? '文件已选择，点击「开始生成」' : '先选一段视频');
+      }
       if (mode === 'mp4jpg' && files.length && files[0].size > 10 * 1024 * 1024) {
-        toast('安卓动态照片建议选 3–5 秒短视频（超过 10MB 会处理较慢）');
+        toast('安卓 Live 建议选 3–5 秒短视频（超过 10MB 会处理较慢）');
       }
     });
 
@@ -2897,6 +3164,7 @@
             start: editOpts.start,
             duration: editOpts.duration,
             aspect: editOpts.aspect,
+            crop: editOpts.crop,
             fps,
             subtitle: $('#mt-live-subtitle', body).value || ''
           }, p => setProgress(p * 45, `正在截取帧… ${Math.round(p * 100)}%`));
@@ -2944,20 +3212,23 @@
         const editOpts = liveEditOpts();
         setProgress(8, '正在截取封面帧…');
         let coverBlob;
-        try { coverBlob = await captureVideoCoverBlob(files[0], { start: editOpts.start + (mode === 'ioslive' ? editOpts.duration / 2 : 0), aspect: editOpts.aspect }); }
+        try { coverBlob = await captureVideoCoverBlob(files[0], { start: editOpts.start + (mode === 'ioslive' ? editOpts.duration / 2 : 0), aspect: editOpts.aspect, crop: editOpts.crop }); }
         catch (coverErr) { throw new Error('封面帧生成失败：' + (coverErr && coverErr.message ? coverErr.message : '无法截取视频首帧')); }
         if (cancelled) return;
         const coverBytes = new Uint8Array(await coverBlob.arrayBuffer());
         const trimInputArgs = ['-ss', String(editOpts.start)];
         const trimOutputArgs = ['-t', String(editOpts.duration)];
         const cropArgs = [];
-        if (editOpts.aspect > 0) {
+        if (editOpts.crop) {
+          const c = editOpts.crop;
+          cropArgs.push('-vf', `crop=${c.w}:${c.h}:${c.x}:${c.y}`);
+        } else if (editOpts.aspect > 0) {
           const ar = editOpts.aspect.toFixed(6);
           cropArgs.push('-vf', `crop=w='trunc(min(iw,ih*${ar})/2)*2':h='trunc(min(ih,iw/${ar})/2)*2'`);
         }
         let code;
         if (mode === 'mp4jpg') {
-          setProgress(15, '正在生成安卓动态照片…');
+          setProgress(15, '正在生成安卓 Live…');
           code = await ff.exec(['-y', ...trimInputArgs, '-i', inName, ...trimOutputArgs, ...cropArgs, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'motion.mp4']);
           if (cancelled) return;
           if (code !== 0) throw new Error('视频转码失败（退出码 ' + code + '）');
@@ -2967,15 +3238,15 @@
           const url = URL.createObjectURL(blob); outUrls.push(url);
           await ff.deleteFile(inName).catch(() => {});
           await ff.deleteFile('motion.mp4').catch(() => {});
-          setProgress(100, `安卓动态照片已生成 · ${fmtBytes(blob.size)}`);
+          setProgress(100, `安卓 Live 已生成 · ${fmtBytes(blob.size)}`);
           preview(url, {
-            title: '安卓动态照片',
+            title: '安卓 Live',
             hint: '长按保存或点下方下载 .jpg，不同品牌相册支持略有差异',
             fileName: `motion-photo-${Date.now()}.jpg`,
-            alt: '安卓动态照片封面'
+            alt: '安卓 Live 封面'
           });
         } else {
-          setProgress(15, '正在生成 iPhone 实况素材…');
+          setProgress(15, '正在生成 iPhone Live 素材…');
           const uuid = (window.crypto && typeof window.crypto.randomUUID === 'function')
             ? window.crypto.randomUUID()
             : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
@@ -2995,7 +3266,7 @@
           const movBlob = new File([movBytes], `${base}.MOV`, { type: 'video/quicktime' });
           const coverUrl = URL.createObjectURL(coverBlob); const movUrl = URL.createObjectURL(movBlob);
           outUrls.push(coverUrl, movUrl);
-          setProgress(100, `iPhone 实况包已生成 · 配对编号：${uuid.slice(0, 8)}…`);
+          setProgress(100, `iPhone Live 包已生成 · 配对编号：${uuid.slice(0, 8)}…`);
           resultEl.classList.remove('it-hidden');
           resultEl.innerHTML = `<div class="pt-label">配对编号：${esc(uuid)}</div>
             <div class="mt-live-pair">
@@ -3060,6 +3331,11 @@
     return () => {
       if (busy) { cancelled = true; resetFFmpeg(); }
       outUrls.forEach(u => URL.revokeObjectURL(u));
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('pointermove', onCropMove);
+      window.removeEventListener('pointermove', onTlMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      clearVideoEditor();
     };
   }
 
