@@ -2793,7 +2793,7 @@
       <div class="it-panel mt-warn" id="mt-live-tip"></div>
       <div class="it-panel" id="mt-live-edit-panel">
         <div class="it-control-grid mt-live-shape-row">
-          <label class="it-field"><span class="pt-label">裁剪形状</span><select id="mt-live-shape"><option value="orig" selected>原比例</option><option value="1:1">1:1 方形</option><option value="3:4">3:4 竖版</option><option value="4:3">4:3 横版</option><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 宽屏</option></select></label>
+          <label class="it-field"><span class="pt-label">裁剪形状</span><select id="mt-live-shape"><option value="orig" selected>原比例</option><option value="free">自由（任意比例）</option><option value="1:1">1:1 方形</option><option value="3:4">3:4 竖版</option><option value="4:3">4:3 横版</option><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 宽屏</option></select></label>
           <div class="it-field"><span class="pt-label">截取片段</span><span class="mt-live-tl-summary" id="mt-live-tl-summary">导入视频后拖动时间轴</span></div>
         </div>
         <div class="it-hidden" id="mt-live-video-editor">
@@ -2906,6 +2906,7 @@
       if (!videoMeta) { cropRect = { x: 0, y: 0, w: 1, h: 1 }; return; }
       const key = shapeSel.value || 'orig';
       if (key === 'orig') { cropRect = { x: 0, y: 0, w: 1, h: 1 }; return; }
+      if (key === 'free') return;
       const ar = SHAPE_AR[key] || 0;
       const vw = videoMeta.w, vh = videoMeta.h;
       if (!ar) { cropRect = { x: 0, y: 0, w: 1, h: 1 }; return; }
@@ -3028,19 +3029,23 @@
           w: st.w, h: st.h
         };
       } else {
-        const ar = targetAspect();
-        const ratio = (ar && videoMeta) ? (videoMeta.w / (ar * videoMeta.h)) : 1; // 归一化 h / w
         let nw = clampNum(st.w + dx, 0.05, 1 - st.x);
         let nh = clampNum(st.h + dy, 0.05, 1 - st.y);
-        const changeW = Math.abs(nw - st.w), changeH = Math.abs(nh - st.h);
-        if (changeH > changeW) nw = nh / ratio; else nh = nw * ratio;
-        nw = clampNum(nw, 0.05, 1 - st.x);
-        nh = clampNum(nh, 0.05, 1 - st.y);
-        if (nw * ratio > 1 - st.y) { nw = (1 - st.y) / ratio; }
-        if (nh / ratio > 1 - st.x) { nh = (1 - st.x) * ratio; }
-        nw = clampNum(nw, 0.05, 1 - st.x);
-        nh = clampNum(nh, 0.05, 1 - st.y);
-        cropRect = { x: st.x, y: st.y, w: nw, h: nh };
+        if (shapeSel.value === 'free') {
+          cropRect = { x: st.x, y: st.y, w: nw, h: nh };
+        } else {
+          const ar = targetAspect();
+          const ratio = (ar && videoMeta) ? (videoMeta.w / (ar * videoMeta.h)) : 1; // 归一化 h / w
+          const changeW = Math.abs(nw - st.w), changeH = Math.abs(nh - st.h);
+          if (changeH > changeW) nw = nh / ratio; else nh = nw * ratio;
+          nw = clampNum(nw, 0.05, 1 - st.x);
+          nh = clampNum(nh, 0.05, 1 - st.y);
+          if (nw * ratio > 1 - st.y) { nw = (1 - st.y) / ratio; }
+          if (nh / ratio > 1 - st.x) { nh = (1 - st.x) * ratio; }
+          nw = clampNum(nw, 0.05, 1 - st.x);
+          nh = clampNum(nh, 0.05, 1 - st.y);
+          cropRect = { x: st.x, y: st.y, w: nw, h: nh };
+        }
       }
       updateCropUI();
     };
@@ -3098,8 +3103,11 @@
       const shapeKey = shapeSel.value || 'orig';
       const crop = videoMeta ? currentCropPx() : null;
       const dur = videoMeta ? Math.max(0.3, trimEnd - trimStart) : 3;
+      const aspect = shapeKey === 'free'
+        ? (crop && crop.h ? crop.w / crop.h : 0)
+        : (shapeKey === 'orig' ? (videoMeta ? videoMeta.w / videoMeta.h : 0) : (SHAPE_AR[shapeKey] || 0));
       return {
-        aspect: shapeKey === 'orig' ? (videoMeta ? videoMeta.w / videoMeta.h : 0) : (SHAPE_AR[shapeKey] || 0),
+        aspect,
         shapeKey,
         start: videoMeta ? trimStart : 0,
         duration: dur,
