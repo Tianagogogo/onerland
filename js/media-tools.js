@@ -2809,7 +2809,7 @@
           <div class="mt-live-transport">
             <button type="button" class="it-mini-btn" id="mt-live-play">▶ 播放</button>
             <span class="mt-live-time" id="mt-live-time">0.0s / 0.0s</span>
-            <span class="it-muted mt-live-tip-mini">拖动画面框裁尺寸，拖动时间轴两端裁时长</span>
+            <span class="it-muted mt-live-tip-mini">拖画面框裁尺寸（右下角向内拖缩小），拖时间轴两端裁时长</span>
           </div>
           <div class="mt-live-timeline" id="mt-live-timeline">
             <div class="mt-live-track" id="mt-live-track">
@@ -3012,13 +3012,18 @@
       if (!videoMeta) return;
       ev.preventDefault();
       const sr = stageEl.getBoundingClientRect();
-      const resize = ev.target === cropHandle;
+      const resize = ev.target === cropHandle || (cropHandle.contains && cropHandle.contains(ev.target));
       cropDrag = { mode: resize ? 'resize' : 'move', x0: ev.clientX, y0: ev.clientY, rect: sr, start: { ...cropRect } };
-      try { cropEl.setPointerCapture(ev.pointerId); } catch (e) {}
+      try {
+        if (resize && cropHandle.setPointerCapture) cropHandle.setPointerCapture(ev.pointerId);
+        else cropEl.setPointerCapture(ev.pointerId);
+      } catch (e) {}
+      ev.preventDefault();
       ev.stopPropagation();
     });
     const onCropMove = ev => {
       if (!cropDrag) return;
+      if (ev.cancelable) ev.preventDefault();
       const dx = (ev.clientX - cropDrag.x0) / Math.max(1, cropDrag.rect.width);
       const dy = (ev.clientY - cropDrag.y0) / Math.max(1, cropDrag.rect.height);
       const st = cropDrag.start;
@@ -3086,6 +3091,7 @@
     window.addEventListener('pointermove', onTlMove);
     const onPointerUp = () => { cropDrag = null; tlDrag = null; };
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     shapeSel.addEventListener('change', () => {
       if (videoMeta) { fitCropForShape(); updateCropUI(); }
     });
