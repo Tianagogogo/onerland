@@ -2632,6 +2632,8 @@
     const mdhd = lpFullBox('mdhd', 0, 0, lpU32(o.creationTime), lpU32(o.creationTime), lpU32(o.timescale), lpU32(sampleDuration), lpU16(0x55c4), lpU16(0));
     const handlerName = 'Core Media Metadata';
     const hdlr = lpFullBox('hdlr', 0, 0, lpAscii('mhlr'), lpAscii('meta'), lpAscii('appl'), lpU32(0), lpU32(0), lpU8(handlerName.length), lpAscii(handlerName));
+    const dataHandlerName = 'Core Media Data Handler';
+    const dataHdlr = lpFullBox('hdlr', 0, 0, lpAscii('dhlr'), lpAscii('alis'), lpU32(0), lpU32(0), lpU32(0), lpU8(dataHandlerName.length), lpAscii(dataHandlerName));
     const dinf = lpBox('dinf', lpFullBox('dref', 0, 0, lpU32(1), lpFullBox('url ', 0, 1)));
     const keyd = lpBox('keyd', lpAscii('mdta'), lpAscii(LP_STILL_KEY));
     const dtyp = lpBox('dtyp', lpU32(0), lpU32(LP_STILL_DATATYPE));
@@ -2641,10 +2643,10 @@
     const stts = lpFullBox('stts', 0, 0, lpU32(1), lpU32(1), lpU32(sampleDuration));
     const stsc = lpFullBox('stsc', 0, 0, lpU32(1), lpU32(1), lpU32(1), lpU32(1));
     const sample = lpCat(lpU32(9), lpU32(1), lpU8(0xff));
-    const stsz = lpFullBox('stsz', 0, 0, lpU32(sample.length), lpU32(1));
+    const stsz = lpFullBox('stsz', 0, 0, lpU32(0), lpU32(1), lpU32(sample.length));
     const stco = lpFullBox('stco', 0, 0, lpU32(1), lpU32(o.chunkOffset));
     const stbl = lpBox('stbl', stsd, stts, stsc, stsz, stco);
-    const minf = lpBox('minf', lpFullBox('nmhd', 0, 0), dinf, stbl);
+    const minf = lpBox('minf', lpFullBox('nmhd', 0, 0), dataHdlr, dinf, stbl);
     const mdia = lpBox('mdia', mdhd, hdlr, minf);
     return lpBox('trak', tkhd, edts, mdia);
   }
@@ -2704,9 +2706,9 @@
       return lpBox('moov', ...outKids);
     };
     const draft = assemble(0);
-    const moovBytes = assemble(prefix.length + draft.length + 8);
+    const moovBytes = assemble(prefix.length + 8);
     if (moovBytes.length !== draft.length) throw new Error('MOV 配对轨道写入失败');
-    return lpCat(prefix, moovBytes, sampleMdat);
+    return lpCat(prefix, sampleMdat, moovBytes);
   }
   function lpSerializeIfd(entries, ifdStart) {
     const list = entries.slice().sort((a, b) => a.tag - b.tag); const n = list.length;
