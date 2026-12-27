@@ -2519,7 +2519,7 @@
   }
 // ===== iPhone 实况照片配对元数据（JPG MakerNote + MOV content.identifier + still-image-time 轨）=====
   const LP_STILL_KEY = 'com.apple.quicktime.still-image-time';
-  const LP_STILL_TYPE = 'com.apple.metadata.datatype.int8';
+  const LP_STILL_DATATYPE = 0x41;
   const lpEnc = new TextEncoder();
   const lpDec = new TextDecoder();
   function lpCat() {
@@ -2566,9 +2566,19 @@
     if (!tkhd || !mdia) return null;
     const hdlr = lpChildOf(bytes, mdia, 'hdlr'); if (!hdlr) return null;
     const p = tkhd.payloadStart; const v = bytes[p];
+    const mdhd = lpChildOf(bytes, mdia, 'mdhd');
+    let mediaTimescale = 0;
+    if (mdhd) mediaTimescale = view.getUint32(mdhd.payloadStart + (bytes[mdhd.payloadStart] === 1 ? 20 : 12));
+    const minf = lpChildOf(bytes, mdia, 'minf'); const stbl = minf ? lpChildOf(bytes, minf, 'stbl') : null;
+    const stts = stbl ? lpChildOf(bytes, stbl, 'stts') : null;
+    let firstDelta = 0;
+    if (stts && stts.payloadStart + 16 <= stts.end && view.getUint32(stts.payloadStart + 4) > 0) {
+      firstDelta = view.getUint32(stts.payloadStart + 12);
+    }
     return {
       trackId: view.getUint32(p + (v === 1 ? 20 : 12)),
-      handler: String.fromCharCode(bytes[hdlr.payloadStart + 8], bytes[hdlr.payloadStart + 9], bytes[hdlr.payloadStart + 10], bytes[hdlr.payloadStart + 11])
+      handler: String.fromCharCode(bytes[hdlr.payloadStart + 8], bytes[hdlr.payloadStart + 9], bytes[hdlr.payloadStart + 10], bytes[hdlr.payloadStart + 11]),
+      mediaTimescale, firstDelta
     };
   }
   function lpBuildMetaBox(key, value) {
@@ -2577,7 +2587,7 @@
     const ilst = lpBox('ilst', lpCat(lpU32(dataBox.length + 8), lpU32(1), dataBox));
     const keys = lpFullBox('keys', 0, 0, lpU32(1), kEntry);
     const hdlr = lpFullBox('hdlr', 0, 0, lpU32(0), lpAscii('mdta'), lpU32(0), lpU32(0), lpU32(0), lpU8(0));
-    return lpFullBox('meta', 0, 0, hdlr, keys, ilst);
+    return lpBox('meta', hdlr, keys, ilst);
   }
   function lpRebuildMeta(bytes, meta, dropKeys) {
     const looksBox = off => {
@@ -2606,37 +2616,37 @@
     });
     const keysNew = lpFullBox('keys', 0, 0, lpU32(keptKeys.length), ...keptKeys);
     const ilstNew = lpBox('ilst', ...keptItems);
-    const hdlrBox = hdlr ? bytes.slice(hdlr.start, hdlr.end) : lpBox('hdlr', lpU32(0), lpAscii('mdta'), lpU32(0), lpU32(0), lpU32(0), lpU8(0));
-    return lpFullBox('meta', 0, 0, hdlrBox, keysNew, ilstNew);
+    const hdlrBox = hdlr ? bytes.slice(hdlr.start, hdlr.end) : lpFullBox('hdlr', 0, 0, lpU32(0), lpAscii('mdta'), lpU32(0), lpU32(0), lpU32(0), lpU8(0));
+    return lpBox('meta', hdlrBox, keysNew, ilstNew);
   }
   function lpBuildStillTrack(o) {
     const matrix = lpCat(lpU32(0x00010000), lpU32(0), lpU32(0), lpU32(0), lpU32(0x00010000), lpU32(0), lpU32(0), lpU32(0), lpU32(0x40000000));
-    const tkhd = lpFullBox('tkhd', 0, 0x000007, lpU32(o.creationTime), lpU32(o.creationTime), lpU32(o.trackId), lpU32(0), lpU32(o.duration), lpU32(0), lpU32(0), lpU16(0), lpU16(0), lpU16(0x0100), lpU16(0), matrix, lpU32(0), lpU32(0));
-    const t = Math.max(0, Math.min(o.stillTicks, o.duration - 1));
-    const edits = (o.stillTicks > 0 && o.duration > 0)
-      ? [lpU32(t), lpI32(-1), lpU32(0x00010000), lpU32(Math.max(0, o.duration - t)), lpU32(0), lpU32(0x00010000)]
-      : [lpU32(o.duration), lpU32(0), lpU32(0x00010000)];
+    const sampleDuration = Math.max(1, Math.round(o.sampleDuration || 1));
+    const stillTicks = Math.max(0, Math.min(o.stillTicks || 0, Math.max(0, o.duration - 1)));
+    const trackDuration = (stillTicks > 0 ? stillTicks : 0) + sampleDuration;
+    const tkhd = lpFullBox('tkhd', 0, 0x000003, lpU32(o.creationTime), lpU32(o.creationTime), lpU32(o.trackId), lpU32(0), lpU32(trackDuration), lpU32(0), lpU32(0), lpU16(0), lpU16(0), lpU16(0x0100), lpU16(0), matrix, lpU32(0), lpU32(0));
+    const edits = stillTicks > 0
+      ? [lpU32(stillTicks), lpI32(-1), lpU32(0x00010000), lpU32(sampleDuration), lpU32(0), lpU32(0x00010000)]
+      : [lpU32(sampleDuration), lpU32(0), lpU32(0x00010000)];
     const edts = lpBox('edts', lpFullBox('elst', 0, 0, lpU32(edits.length / 3), ...edits));
-    const tref = lpBox('tref', lpBox('cdsc', lpU32(o.videoTrackId)), lpBox('cdep', lpU32(o.videoTrackId)));
-    const mdhd = lpFullBox('mdhd', 0, 0, lpU32(o.creationTime), lpU32(o.creationTime), lpU32(o.timescale), lpU32(o.duration), lpU16(0x55c4), lpU16(0));
+    const mdhd = lpFullBox('mdhd', 0, 0, lpU32(o.creationTime), lpU32(o.creationTime), lpU32(o.timescale), lpU32(sampleDuration), lpU16(0x55c4), lpU16(0));
     const handlerName = 'Core Media Metadata';
     const hdlr = lpFullBox('hdlr', 0, 0, lpAscii('mhlr'), lpAscii('meta'), lpAscii('appl'), lpU32(0), lpU32(0), lpU8(handlerName.length), lpAscii(handlerName));
-    const gmin = lpBox('gmin', lpU8(0), lpU8(0, 0, 0), lpU16(64), lpU16(0x8000), lpU16(0x8000), lpU16(0x8000), lpU16(0), lpU16(0));
     const dinf = lpBox('dinf', lpFullBox('dref', 0, 0, lpU32(1), lpFullBox('url ', 0, 1)));
     const keyd = lpBox('keyd', lpAscii('mdta'), lpAscii(LP_STILL_KEY));
-    const dtyp = lpBox('dtyp', lpU32(1), lpAscii(LP_STILL_TYPE));
+    const dtyp = lpBox('dtyp', lpU32(0), lpU32(LP_STILL_DATATYPE));
     const keyAtom = lpCat(lpU32(8 + keyd.length + dtyp.length), lpU32(1), keyd, dtyp);
     const mebx = lpBox('mebx', new Uint8Array(6), lpU16(1), lpBox('keys', keyAtom));
     const stsd = lpFullBox('stsd', 0, 0, lpU32(1), mebx);
-    const stts = lpFullBox('stts', 0, 0, lpU32(1), lpU32(1), lpU32(o.duration));
+    const stts = lpFullBox('stts', 0, 0, lpU32(1), lpU32(1), lpU32(sampleDuration));
     const stsc = lpFullBox('stsc', 0, 0, lpU32(1), lpU32(1), lpU32(1), lpU32(1));
     const sample = lpCat(lpU32(9), lpU32(1), lpU8(0xff));
     const stsz = lpFullBox('stsz', 0, 0, lpU32(sample.length), lpU32(1));
     const stco = lpFullBox('stco', 0, 0, lpU32(1), lpU32(o.chunkOffset));
     const stbl = lpBox('stbl', stsd, stts, stsc, stsz, stco);
-    const minf = lpBox('minf', lpBox('gmhd', gmin), dinf, stbl);
+    const minf = lpBox('minf', lpFullBox('nmhd', 0, 0), dinf, stbl);
     const mdia = lpBox('mdia', mdhd, hdlr, minf);
-    return lpBox('trak', tkhd, edts, tref, mdia);
+    return lpBox('trak', tkhd, edts, mdia);
   }
   function lpInjectLivePhoto(movBytes, opts) {
     opts = opts || {};
@@ -2667,10 +2677,13 @@
       } catch (e) { if (uuid) metaBoxBytes = lpBuildMetaBox('com.apple.quicktime.content.identifier', uuid); }
     } else if (uuid) metaBoxBytes = lpBuildMetaBox('com.apple.quicktime.content.identifier', uuid);
     const stillTicks = Math.round(Math.max(0, Number(opts.stillTimeSec) || 0) * mvhd.timescale);
+    const sampleDuration = (videoTrak.mediaTimescale > 0 && videoTrak.firstDelta > 0)
+      ? Math.max(1, Math.round(videoTrak.firstDelta * mvhd.timescale / videoTrak.mediaTimescale))
+      : Math.max(1, Math.round(mvhd.duration / 30));
     const prefix = movBytes.subarray(0, moov.start);
     const sampleMdat = lpBox('mdat', lpCat(lpU32(9), lpU32(1), lpU8(0xff)));
     const assemble = chunkOffset => {
-      const newTrak = lpBuildStillTrack({ trackId: newTrackId, videoTrackId: videoTrak.trackId, timescale: mvhd.timescale, duration: mvhd.duration, stillTicks, creationTime: mvhd.creation || 0, chunkOffset });
+      const newTrak = lpBuildStillTrack({ trackId: newTrackId, videoTrackId: videoTrak.trackId, timescale: mvhd.timescale, duration: mvhd.duration, stillTicks, sampleDuration, creationTime: mvhd.creation || 0, chunkOffset });
       const outKids = []; let trakInserted = false;
       kids.forEach(k => {
         if (k.type === 'meta') return;
@@ -2758,7 +2771,7 @@
     const plist = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>PFVideoComplementMetadataVersionKey</key>\n\t<string>1</string>\n</dict>\n</plist>\n';
     const zip = new JSZip();
     zip.file(folder, null, dirOpts);
-    zip.file(`${folder}${stem}.jpg`, coverBlob, fileOpts);
+    zip.file(`${folder}${stem}.JPG`, coverBlob, fileOpts);
     zip.file(`${folder}${stem}.MOV`, movBlob, fileOpts);
     zip.file(`${folder}metadata.plist`, plist, fileOpts);
     const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/zip', platform: 'UNIX' });
@@ -2929,7 +2942,7 @@
         const editOpts = liveEditOpts();
         setProgress(8, '正在截取封面帧…');
         let coverBlob;
-        try { coverBlob = await captureVideoCoverBlob(files[0], { start: editOpts.start, aspect: editOpts.aspect }); }
+        try { coverBlob = await captureVideoCoverBlob(files[0], { start: editOpts.start + (mode === 'ioslive' ? editOpts.duration / 2 : 0), aspect: editOpts.aspect }); }
         catch (coverErr) { throw new Error('封面帧生成失败：' + (coverErr && coverErr.message ? coverErr.message : '无法截取视频首帧')); }
         if (cancelled) return;
         const coverBytes = new Uint8Array(await coverBlob.arrayBuffer());
@@ -2973,7 +2986,7 @@
           const rawMovBytes = await ff.readFile('live.mov');
           await ff.deleteFile(inName).catch(() => {});
           await ff.deleteFile('live.mov').catch(() => {});
-          const movBytes = lpInjectLivePhoto(rawMovBytes, { uuid, stillTimeSec: 0 });
+          const movBytes = lpInjectLivePhoto(rawMovBytes, { uuid, stillTimeSec: editOpts.duration / 2 });
           const coverJpegBytes = lpInsertExifIntoJpeg(coverBytes, lpBuildExifApp1(uuid));
           const base = `LIVE_${uuid.slice(0, 8)}`;
           const coverBlob = new File([coverJpegBytes], `${base}.jpg`, { type: 'image/jpeg' });
