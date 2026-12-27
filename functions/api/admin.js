@@ -37,6 +37,8 @@ const ALLOWED_ACTIONS = new Set([
   'uploadTicketMedia',
   'setTicketPosterThumb',
   'visitStats',
+  'confirmLiveMedia',
+  'dismissLiveMedia',
 ]);
 
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -962,6 +964,74 @@ async function handleChantAudioUpload(env, request) {
   });
 }
 
+
+// ===== 封面墙「实时动态条」：管理员确认/忽略待入库动态 =====
+// 数据存 Supabase Storage 公开桶 media-live/feed.json；写入用 service_role，前端只读公开对象。
+async function handleLiveMediaAction(env, action, payload = {}, id) {
+  const itemId = String(id || payload.id || '').trim();
+  if (!itemId) return json({ error: 'missing id' }, 400);
+  const bucket = 'media-live';
+  const objectUrl = `${env.SUPABASE_URL}/storage/v1/object/${bucket}/feed.json`;
+  const headers = {
+    'apikey': env.SUPABASE_SERVICE_ROLE_KEY,
+    'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+  };
+  const readRes = await fetch(`${objectUrl}?t=${Date.now()}`, { headers });
+  if (!readRes.ok) {
+    return json({ error: `feed read failed ${readRes.status}`, detail: (await readRes.text()).slice(0, 300) }, 500);
+  }
+  let feed;
+  try {
+    feed = await readRes.json();
+  } catch (e) {
+    return json({ error: 'invalid feed json' }, 500);
+  }
+  feed.version = feed.version || 1;
+  feed.pending = Array.isArray(feed.pending) ? feed.pending : [];
+  feed.confirmed = Array.isArray(feed.confirmed) ? feed.confirmed : [];
+  feed.dismissed = Array.isArray(feed.dismissed) ? feed.dismissed.map(String) : [];
+  const idx = feed.pending.findIndex(x => x && String(x.id) === itemId);
+  if (idx < 0) {
+    // 幂等：可能已被其他标签页确认过
+    const already = action === 'confirmLiveMedia'
+      ? feed.confirmed.some(x => x && String(x.id) === itemId)
+      : feed.dismissed.includes(itemId);
+    if (already) return json({ ok: true, data: { feed, id: itemId, unchanged: true } });
+    return json({ error: 'item not found in pending' }, 404);
+  }
+  const item = feed.pending.splice(idx, 1)[0];
+  if (action === 'confirmLiveMedia') {
+    const confirmedItem = {
+      ...item,
+      id: String(item.id || itemId),
+      confirmed_at: new Date().toISOString(),
+    };
+    feed.confirmed = feed.confirmed.filter(x => x && String(x.id) !== confirmedItem.id);
+    feed.confirmed.unshift(confirmedItem);
+    feed.dismissed = feed.dismissed.filter(x => x !== confirmedItem.id);
+  } else {
+    if (!feed.dismissed.includes(itemId)) feed.dismissed.push(itemId);
+    // 只保留最近 200 条已忽略记录
+    if (feed.dismissed.length > 200) feed.dismissed = feed.dismissed.slice(-200);
+  }
+  feed.updated_at = new Date().toISOString();
+  const body = JSON.stringify(feed);
+  const writeRes = await fetch(objectUrl, {
+    method: 'POST',
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+      'x-upsert': 'true',
+      'Cache-Control': 'public, max-age=60',
+    },
+    body,
+  });
+  if (!writeRes.ok) {
+    return json({ error: `feed write failed ${writeRes.status}`, detail: (await writeRes.text()).slice(0, 300) }, 500);
+  }
+  return json({ ok: true, data: { feed, id: itemId } });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
 
@@ -1082,6 +1152,10 @@ export async function onRequest(context) {
 
   if (action === 'visitStats') {
     return handleVisitStats(env);
+  }
+
+  if (action === 'confirmLiveMedia' || action === 'dismissLiveMedia') {
+    return handleLiveMediaAction(env, action, payload, id);
   }
 
   if (action === 'relocateTicketMedia') {

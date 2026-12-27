@@ -9,10 +9,25 @@
   function coverSrc(cover) {
     const c = String(cover || '');
     if (!c) return '';
-    if (/^(https?:)?\/\//i.test(c) || c.startsWith('/') || c.startsWith('./') || c.startsWith('../') || c.startsWith('assets/')) return c;
+    if (/^https?:\/\//i.test(c)) {
+      try {
+        if (typeof OnerSupabaseConfig !== 'undefined' && typeof OnerSupabaseConfig.usesProxy === 'function' && OnerSupabaseConfig.usesProxy()) {
+          const direct = String(OnerSupabaseConfig.getDirectUrl() || '').replace(/\/$/, '');
+          if (direct && c.startsWith(direct + '/storage/v1/object/public/')) {
+            return String(OnerSupabaseConfig.getUrl() || '').replace(/\/$/, '') + c.slice(direct.length);
+          }
+        }
+      } catch (e) { /* ignore */ }
+      return c;
+    }
+    if (c.startsWith('/') || c.startsWith('./') || c.startsWith('../') || c.startsWith('assets/')) return c;
     return MEDIA_R2_BASE + c;
   }
   const DATA_URL = 'data/media-archive.json?v=20261226_1445';
+  const LIVE_FEED_URL = 'data/live-feed.json?v=20261227_1450';
+  const LIVE_BUCKET_PATH = '/storage/v1/object/public/media-live/feed.json';
+  const LIVE_CONFIRMED_KEY = 'onerland_live_media_confirmed_v1';
+  const LIVE_DISMISSED_KEY = 'onerland_live_media_dismissed_v1';
   const BASKET_KEY = 'onerland_clip_basket';
   const TAG_TOP = 12;
 
@@ -28,10 +43,12 @@
     ['douyin', '抖音'],
     ['tiktok', 'TikTok'],
     ['xiaohongshu', '小红书'],
-    ['instagram', 'Instagram']
+    ['weibo', '微博'],
+    ['instagram', 'Instagram'],
+    ['youtube', 'YouTube']
   ];
   const MEMBER_LABEL = { oner: 'ONER', yue: '岳岳', yang: '木子洋', ling: '灵超', ling_yue: '灵超 · 岳岳', yang_yue: '木子洋 · 岳岳', yang_ling: '木子洋 · 灵超' };
-  const PLATFORM_LABEL = { douyin: '抖音', tiktok: 'TikTok', xiaohongshu: '小红书', youtube: 'YouTube', instagram: 'Instagram', bilibili: 'B站' };
+  const PLATFORM_LABEL = { douyin: '抖音', tiktok: 'TikTok', xiaohongshu: '小红书', weibo: '微博', youtube: 'YouTube', instagram: 'Instagram', bilibili: 'B站' };
 
   const state = {
     loaded: false,
@@ -46,6 +63,10 @@
     tags: new Set(),
     view: readView(),
     recent3: false,
+    liveLoaded: false,
+    liveLoading: false,
+    liveFeed: { pending: [], confirmed: [], dismissed: [] },
+    liveBusy: '',
     tagsExpanded: false,
     monthsLimit: 4,
     dayLimit: 3,
@@ -112,13 +133,13 @@
       .then(data => {
         const list = Array.isArray(data) ? data : (Array.isArray(data && data.items) ? data.items : []);
         state.items = list.map(normalizeItem).filter(Boolean)
-          .filter(item => item.platform !== 'youtube')
           /* 平台来源规则：B站只进小日常不进封面墙（含历史误入库兜底屏蔽，原始数据不动） */
           .filter(item => item.platform !== 'bilibili' && !/bilibili\.com|b23\.tv/i.test(item.url))
           /* 展示层屏蔽：来源账号不是成员本人 / ONER 官方的不上墙（原始数据不动） */
           .filter(item => !(window.ONER_OFFICIAL && window.ONER_OFFICIAL.isBlocked(item)));
         state.loaded = true;
         state.loading = false;
+        applyLiveConfirmedToItems();
         render();
         return state.items;
       })
@@ -133,6 +154,246 @@
         render();
         return [];
       });
+  }
+
+  // ================= ⚡ 实时动态条（WebMoniter 待确认动态 → 管理员确认后进封面墙） =================
+  function readLocalArray(key) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) { return []; }
+  }
+  function writeLocalArray(key, arr) {
+    try { localStorage.setItem(key, JSON.stringify(arr || [])); } catch (e) { /* ignore */ }
+  }
+  function readLocalConfirmed() { return readLocalArray(LIVE_CONFIRMED_KEY); }
+  function readLocalDismissedSet() { return new Set(readLocalArray(LIVE_DISMISSED_KEY).map(String)); }
+  function isLocalPreview() {
+    try {
+      return location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/i.test(location.hostname || '');
+    } catch (e) { return false; }
+  }
+  function isAdminNow() {
+    try { return typeof AppState !== 'undefined' && Boolean(AppState.isAdmin || AppState.isAdminPasswordVerified); }
+    catch (e) { return false; }
+  }
+  function liveFeedUrls() {
+    const urls = [];
+    try {
+      if (typeof OnerSupabaseConfig !== 'undefined' && typeof OnerSupabaseConfig.getUrl === 'function') {
+        const base = String(OnerSupabaseConfig.getUrl() || '').replace(/\/$/, '');
+        if (base) urls.push(`${base}${LIVE_BUCKET_PATH}?t=${Date.now()}`);
+      }
+    } catch (e) { /* ignore */ }
+    urls.push(`${LIVE_FEED_URL}${LIVE_FEED_URL.includes('?') ? '&' : '?'}t=${Date.now()}`);
+    return urls;
+  }
+  function applyLiveConfirmedToItems() {
+    if (!Array.isArray(state.items)) state.items = [];
+    const seenId = new Set(state.items.map(it => String(it.id)));
+    const seenUrl = new Set(state.items.map(it => it.url).filter(Boolean));
+    const extra = [];
+    const candidates = [].concat(state.liveFeed.confirmed || [], readLocalConfirmed());
+    candidates.forEach(raw => {
+      const it = normalizeItem(raw);
+      if (!it) return;
+      if (seenId.has(it.id) || (it.url && seenUrl.has(it.url))) return;
+      extra.push(it);
+      seenId.add(it.id);
+      if (it.url) seenUrl.add(it.url);
+    });
+    if (extra.length) state.items = extra.concat(state.items);
+  }
+  function mergeFeedState(feed) {
+    const localDismissed = readLocalDismissedSet();
+    const pending = (Array.isArray(feed && feed.pending) ? feed.pending : [])
+      .filter(x => x && x.id && !localDismissed.has(String(x.id)));
+    const confirmed = Array.isArray(feed && feed.confirmed) ? feed.confirmed.filter(x => x && x.id) : [];
+    state.liveFeed = { pending, confirmed, dismissed: Array.isArray(feed && feed.dismissed) ? feed.dismissed : [] };
+  }
+  function loadLiveFeed(force) {
+    if (state.liveLoading) return Promise.resolve();
+    if (state.liveLoaded && !force) return Promise.resolve();
+    state.liveLoading = true;
+    const urls = liveFeedUrls();
+    const tryUrl = idx => {
+      if (idx >= urls.length) {
+        state.liveLoading = false;
+        state.liveLoaded = true;
+        applyLiveConfirmedToItems();
+        render();
+        return;
+      }
+      fetch(urls[idx], { cache: 'no-store' })
+        .then(res => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then(data => {
+          mergeFeedState(data || {});
+          // 同时合并本地预览确认项
+          const localConfirmed = readLocalConfirmed();
+          if (localConfirmed.length) {
+            const ids = new Set(state.liveFeed.confirmed.map(x => String(x.id)));
+            localConfirmed.forEach(x => { if (x && x.id && !ids.has(String(x.id))) { state.liveFeed.confirmed.push(x); ids.add(String(x.id)); } });
+          }
+          state.liveLoading = false;
+          state.liveLoaded = true;
+          applyLiveConfirmedToItems();
+          render();
+        })
+        .catch(() => tryUrl(idx + 1));
+    };
+    tryUrl(0);
+    return Promise.resolve();
+  }
+
+  function findLiveItem(id) {
+    const key = String(id || '');
+    return (state.liveFeed.pending || []).find(x => String(x.id) === key) || null;
+  }
+  window.openLiveMediaItem = function (id) {
+    const item = findLiveItem(id);
+    if (item && item.url) window.open(item.url, '_blank', 'noopener');
+  };
+  window.reloadLiveFeed = function () { state.liveLoaded = false; loadLiveFeed(true); };
+  function removePendingLive(id) {
+    const key = String(id);
+    state.liveFeed.pending = (state.liveFeed.pending || []).filter(x => String(x.id) !== key);
+  }
+  function confirmLiveLocal(id) {
+    const item = findLiveItem(id);
+    if (!item) return;
+    removePendingLive(id);
+    const confirmed = readLocalConfirmed();
+    if (!confirmed.some(x => x && String(x.id) === String(id))) {
+      confirmed.unshift({ ...item, confirmed_at: new Date().toISOString() });
+      writeLocalArray(LIVE_CONFIRMED_KEY, confirmed);
+    }
+    state.liveFeed.confirmed = (state.liveFeed.confirmed || []).filter(x => String(x.id) !== String(id));
+    state.liveFeed.confirmed.unshift({ ...item, confirmed_at: new Date().toISOString() });
+    applyLiveConfirmedToItems();
+    render();
+    if (typeof showToast === 'function') showToast('✅ 已确认入库，已出现在封面墙');
+  }
+  function dismissLiveLocal(id) {
+    removePendingLive(id);
+    const arr = readLocalArray(LIVE_DISMISSED_KEY).map(String);
+    if (!arr.includes(String(id))) arr.push(String(id));
+    writeLocalArray(LIVE_DISMISSED_KEY, arr.slice(-200));
+    render();
+    if (typeof showToast === 'function') showToast('已忽略这条动态');
+  }
+  window.confirmLiveMedia = function (id) {
+    const key = String(id || '');
+    const item = findLiveItem(key);
+    if (!item) return;
+    if (!isAdminNow()) {
+      if (typeof showToast === 'function') showToast('请先解锁管理员后再确认入库');
+      return;
+    }
+    if (state.liveBusy) return;
+    state.liveBusy = key;
+    render();
+    const done = feed => {
+      state.liveBusy = '';
+      if (feed && typeof feed === 'object') {
+        mergeFeedState(feed);
+        const confirmedItem = (state.liveFeed.confirmed || []).find(x => String(x.id) === key) || { ...item, confirmed_at: new Date().toISOString() };
+        if (!state.liveFeed.confirmed.some(x => String(x.id) === key)) state.liveFeed.confirmed.unshift(confirmedItem);
+      } else {
+        removePendingLive(key);
+        if (!state.liveFeed.confirmed.some(x => String(x.id) === key)) state.liveFeed.confirmed.unshift({ ...item, confirmed_at: new Date().toISOString() });
+      }
+      applyLiveConfirmedToItems();
+      render();
+      if (typeof showToast === 'function') showToast('✅ 已确认入库，已出现在封面墙');
+    };
+    if (typeof adminApi === 'function') {
+      adminApi('confirmLiveMedia', {}, key)
+        .then(data => done(data && data.feed))
+        .catch(err => {
+          state.liveBusy = '';
+          if (isLocalPreview()) { confirmLiveLocal(key); return; }
+          render();
+          if (typeof showToast === 'function') showToast(`确认失败：${(err && err.message) || err}`);
+        });
+    } else if (isLocalPreview()) {
+      confirmLiveLocal(key);
+    } else {
+      state.liveBusy = '';
+      render();
+      if (typeof showToast === 'function') showToast('确认失败：管理接口未加载');
+    }
+  };
+  window.dismissLiveMedia = function (id) {
+    const key = String(id || '');
+    const item = findLiveItem(key);
+    if (!item) return;
+    if (!isAdminNow()) {
+      if (typeof showToast === 'function') showToast('请先解锁管理员后再操作');
+      return;
+    }
+    if (state.liveBusy) return;
+    state.liveBusy = key;
+    render();
+    const done = feed => {
+      state.liveBusy = '';
+      if (feed && typeof feed === 'object') mergeFeedState(feed);
+      else removePendingLive(key);
+      render();
+      if (typeof showToast === 'function') showToast('已忽略这条动态');
+    };
+    if (typeof adminApi === 'function') {
+      adminApi('dismissLiveMedia', {}, key)
+        .then(data => done(data && data.feed))
+        .catch(err => {
+          state.liveBusy = '';
+          if (isLocalPreview()) { dismissLiveLocal(key); return; }
+          render();
+          if (typeof showToast === 'function') showToast(`操作失败：${(err && err.message) || err}`);
+        });
+    } else if (isLocalPreview()) {
+      dismissLiveLocal(key);
+    } else {
+      state.liveBusy = '';
+      render();
+      if (typeof showToast === 'function') showToast('操作失败：管理接口未加载');
+    }
+  };
+
+  function liveBarHtml() {
+    const pending = state.liveFeed.pending || [];
+    if (!pending.length) return '';
+    const admin = isAdminNow();
+    const cards = pending.map(item => {
+      const platform = PLATFORM_LABEL[item.platform] || item.platform || '动态';
+      const member = MEMBER_LABEL[item.member] || item.member || '';
+      const rawDesc = String(item.desc || '').replace(/\s+/g, ' ');
+      const desc = rawDesc.length > 72 ? rawDesc.slice(0, 72) + '…' : rawDesc;
+      const busy = state.liveBusy === String(item.id);
+      const ops = admin
+        ? `<span class="ma-live-ops">
+            <button type="button" class="ma-live-confirm" ${busy ? 'disabled' : ''} onclick="event.stopPropagation(); window.confirmLiveMedia('${esc(item.id)}')">${busy ? '处理中…' : '✓ 入库'}</button>
+            <button type="button" class="ma-live-dismiss" ${busy ? 'disabled' : ''} onclick="event.stopPropagation(); window.dismissLiveMedia('${esc(item.id)}')" aria-label="忽略这条动态">✕</button>
+          </span>`
+        : '<span class="ma-live-new">新动态</span>';
+      return `<div class="ma-live-item" data-live-id="${esc(item.id)}">
+        <button type="button" class="ma-live-main" onclick="window.openLiveMediaItem('${esc(item.id)}')" title="打开原帖">
+          <span class="ma-live-plat ma-live-plat-${esc(item.platform || '')}">${esc(platform)}</span>
+          <span class="ma-live-text">${member ? `<b>${esc(member)}</b>` : ''}${esc(desc)}</span>
+          <span class="ma-live-date">${esc(item.date || '')}</span>
+        </button>
+        ${ops}
+      </div>`;
+    }).join('');
+    return `<div class="ma-live-bar" role="region" aria-label="实时动态">
+      <div class="ma-live-head">
+        <strong class="ma-live-title"><span class="ma-live-dot"></span>⚡ 实时动态</strong>
+        <span class="ma-live-sub">${pending.length} 条新动态${admin ? ' · 确认后进封面墙' : ' · 待管理员确认入库'}</span>
+      </div>
+      <div class="ma-live-scroll">${cards}</div>
+    </div>`;
   }
 
   // 视图模式：网格（默认）/ 小手机；只切换展示层，不影响网格筛选与结果逻辑
@@ -272,6 +533,7 @@
     const host = document.getElementById('media-archive-root');
     if (!host) return;
     watchVisibility();
+    if (!state.liveLoaded && !state.liveLoading) loadLiveFeed();
     if (!state.loaded && !state.loading && !state.error) { loadData(); return; }
     if (state.loading && !state.loaded) {
       host.innerHTML = `<div class="ma-panel ma-empty">⏳ 正在整理封面墙…</div>`;
@@ -299,6 +561,7 @@
           <button type="button" class="ma-basket-btn" id="ma-basket-toggle" onclick="window.openMediaArchiveBasket()">🧺 备选篮 (${basketCount()})</button>
         </div>
       </div>
+      ${liveBarHtml()}
       <div class="ma-view-row">
         <button type="button" class="ma-chip ma-recent3-btn${state.recent3 ? ' is-active' : ''}" onclick="window.toggleMediaArchiveRecent3()" aria-pressed="${state.recent3}">🕒 近三天动态</button>
         <div class="nav-segment mp-view-segment" data-seg-thumb>
@@ -842,7 +1105,7 @@
   window.closeMediaArchiveBasket = closeBasket;
   window.copyMediaArchiveBasket = copyBasket;
   window.clearMediaArchiveBasket = clearBasket;
-  window.reloadMediaArchive = function () { state.loaded = false; loadData(true); };
+  window.reloadMediaArchive = function () { state.loaded = false; state.liveLoaded = false; loadData(true); loadLiveFeed(true); };
 
   // ================= 左下角回顶部 + 滚动自动加载 =================
   function ensureBackTop() {
