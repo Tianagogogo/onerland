@@ -25856,4 +25856,5 @@ body.home-v5-active #home-contributor-credits .contributor-credits-more {
 .mt-live-ios-steps { margin: 8px 0 0; padding-left: 18px; font-size: 11px; line-height: 1.65; color: #475569; }
 .mt-live-ios-steps li + li { margin-top: 3px; }
 .mt-live-ios-steps code { font-size: 10px; background: rgba(148, 163, 184, .2); padding: 1px 4px; border-radius: 4px; }
+.mt-live-ios-key { margin-top: 8px; padding: 7px 9px; border-left: 3px solid #64748b; border-radius: 6px; background: rgba(255, 255, 255, .72); font-size: 11px; font-weight: 600; line-height: 1.6; color: #1e293b; }
 #mt-live-edit-panel .it-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -2852,7 +2852,7 @@
       fileInput.accept = mode === 'gif' ? 'video/*,image/*' : 'video/*';
       fileInput.multiple = mode === 'gif';
       if (mode === 'mp4jpg') tipEl.innerHTML = '<span class="mt-live-tip-inline">安卓动态照片：手机相册里可能不动，发到微博 / 小红书能动。</span><span class="mt-live-tip-sub">不同品牌相册支持略有差异，先发微博或小红书确认动态效果。</span>';
-      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出 Apple 实况包（.pvt.zip）：JPG 与 MOV 共用同一串 UUID，并带 metadata.plist。</span><span class="mt-live-tip-sub">在「文件」App 解压后打开实况包，点顶部名称 →「存储到照片」，不会拆成照片和视频。</span>';
+      else if (mode === 'ioslive') tipEl.innerHTML = '<span class="mt-live-tip-inline">导出 Apple 实况包（.pvt.zip）：JPG 与 MOV 共用同一串 UUID，并带 metadata.plist。</span><span class="mt-live-tip-sub">在「文件」App 解压后打开实况包，点顶部中间的实况包名称 →「存储到照片」；入口不在左下角「分享」里。</span>';
       else tipEl.innerHTML = '支持视频或连拍图片（可多选）；可调裁剪形状、开始时间、时长、帧率与底部一句话字幕，并自动压缩到所选体积上限（1MB / 5MB），导出后长按保存或下载。';
       cleanupResult();
       setProgress(0, files.length ? `已选择 ${files.length} 个文件` : '先选一段视频');
@@ -3005,16 +3005,18 @@
             <div class="mt-warn it-muted">已打包为 Apple 实况包：JPG 与 MOV 共用同一串 UUID，并带 metadata.plist。请整包导入，不要把两个文件分开存进相册。</div>
             <div class="mt-live-ios-auto">
               <div class="pt-label">iPhone 存入相册（实况包）</div>
-              <div class="it-muted">下载 → 文件 App 解压 → 打开实况包 → 顶部名称「存储到照片」。</div>
+              <div class="it-muted">下载 → 文件 App 解压 → 点开实况包 → 点顶部中间名称「存储到照片」（不在左下角分享里）。</div>
               <button type="button" class="pt-primary" id="mt-live-ios-save">下载实况包（.pvt.zip）</button>
               <ol class="mt-live-ios-steps">
                 <li>点「下载实况包」，Safari 提示时点「下载」。</li>
-                <li>打开「文件」→「下载项」，点一下 <code>.pvt.zip</code> 解压，再点解压出的实况包。</li>
-                <li>点顶部名称，选「存储到照片」。</li>
+                <li>打开「文件」App →「下载项」，点一下 <code>.pvt.zip</code> 解压。</li>
+                <li>点开解压出来的 <code>.pvt</code> 实况包，看到封面预览后继续下一步。</li>
+                <li><strong>点屏幕最上方中间的实况包名称</strong>（名称旁有下拉箭头），选「存储到照片」。</li>
               </ol>
+              <div class="mt-live-ios-key">入口在顶部中间的名称里，不在左下角「分享」；分享面板里没有「存储到照片」。</div>
               <details class="mt-live-ios-guide">
                 <summary>保存时别踩坑</summary>
-                <p>不要用分享里的「存储图像」，也不要分开保存 JPG + MOV；否则相册仍会拆成一张照片和一段视频。</p>
+                <p>不要点左下角「分享」找「存储到照片」；不要选「存储图像」，也不要分开保存 JPG + MOV，否则只会得到静态图或拆成一张照片和一段视频。</p>
               </details>
             </div>
             <div class="pt-row">
