@@ -25,7 +25,7 @@
   }
   const DATA_URL = 'data/media-archive.json?v=20261226_1445';
   const LIVE_FEED_URL = 'data/live-feed.json?v=20261227_1450';
-  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0266';
+  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0267';
   const IG_PUBLIC_BASE = 'https://img.onerland.com/';
   const LIVE_BUCKET_PATH = '/storage/v1/object/public/media-live/feed.json';
   const LIVE_CONFIRMED_KEY = 'onerland_live_media_confirmed_v1';
@@ -751,7 +751,7 @@
   }
 
   function stickyFilterHtml() {
-    const members = MEMBERS.map(([key, label]) => `<button type="button" class="ma-mpill${state.member === key ? ' is-active' : ''}" data-ma-member="${key}" aria-pressed="${state.member === key ? 'true' : 'false'}" onclick="window.setMediaArchiveMember('${key}')"><span class="ma-mpill-text">${esc(label)}</span></button>`).join('');
+    const members = MEMBERS.map(([key, label]) => `<button type="button" class="ma-mpill${state.member === key ? ' is-active' : ''}" data-ma-member="${key}" aria-pressed="${state.member === key ? 'true' : 'false'}" onclick="window.setMediaArchiveMember('${key}')">${key === 'all' ? '' : `<span class="ma-dot" style="background:${memberColorCss(key)}"></span>`}<span class="ma-mpill-text">${esc(label)}</span></button>`).join('');
     const platforms = platformOptions().map(([key, label]) => `<button type="button" class="ma-psq${state.platform === key ? ' is-active' : ''}" data-ma-platform="${key}" aria-pressed="${state.platform === key ? 'true' : 'false'}" onclick="window.setMediaArchivePlatform('${key}')">${esc(label)}</button>`).join('');
     const active = hasNonDefaultFilter();
     return `<div class="ma-sticky-filter" id="ma-sticky-filter">
@@ -844,7 +844,15 @@
     const clear = state.tags.size
       ? `<button type="button" class="ma-tag ma-tag-clear" onclick="window.clearMediaArchiveTags()">清空标签</button>`
       : '';
-    return `<div class="ma-tagbar" id="ma-tagbar" aria-label="标签云">${clear}${chips || '<span class="ma-hint">当前筛选下没有可选标签</span>'}</div>`;
+    const expanded = Boolean(state.tagsExpanded);
+    const picked = state.tags.size ? ` · 已选 ${state.tags.size}` : '';
+    return `<div class="ma-tag-wrap${expanded ? ' is-expanded' : ''}">
+      <button type="button" class="ma-tag-toggle" id="ma-tag-toggle" aria-expanded="${expanded ? 'true' : 'false'}" onclick="window.toggleMediaArchiveTagsExpand()">
+        <span>标签筛选${picked}</span>
+        <svg class="ma-tag-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      ${expanded ? `<div class="ma-tagbar" id="ma-tagbar" aria-label="标签云">${clear}${chips || '<span class="ma-hint">当前筛选下没有可选标签</span>'}</div>` : ''}
+    </div>`;
   }
 
   function syncStickyTop() {
@@ -1632,10 +1640,11 @@
     resetMonths();
     updateResults();
   };
-  window.toggleMediaArchiveTagsExpand = function () { /* 标签云固定横滑，不再展开 */ };
+  window.toggleMediaArchiveTagsExpand = function () { state.tagsExpanded = !state.tagsExpanded; updateResults(); };
   window.filterByMediaArchiveTag = function (tag) {
     const key = String(tag || '');
     if (key) state.tags.add(key);
+    state.tagsExpanded = true;
     resetMonths();
     closeDetail();
     render();

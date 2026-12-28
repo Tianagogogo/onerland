@@ -26239,7 +26239,6 @@ body.home-v5-active .header-brand-logo { height: 40px; }
 }
 #media-archive-root .ma-member-dot::before,
 #media-archive-root .ma-member-dot::after { content: none !important; display: none !important; }
-#media-archive-root .ma-dot { display: none !important; }
 
 #media-archive-root .ma-head-mobile-tools { display: none; }
 @media (max-width: 640px) {
@@ -26272,3 +26271,20 @@ body.home-v5-active .header-brand-logo { height: 40px; }
   body.ma-wall-active .woodfish-fab-wrap,
   body.ma-wall-active .ma-backtop { display: none !important; }
 }
+
+/* ===== 标签筛选折叠 + 成员色点保留 ===== */
+#media-archive-root .ma-tag-wrap { margin: 0 0 var(--space-1-5); }
+#media-archive-root .ma-tag-toggle {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px;
+  padding: 0 10px; border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border); background: rgba(255, 255, 255, 0.8);
+  color: var(--color-text-muted); font-family: inherit; font-size: 11px; font-weight: 600;
+  line-height: 1; cursor: pointer;
+}
+#media-archive-root .ma-tag-toggle:hover { background: var(--color-slate-100); }
+#media-archive-root .ma-tag-chev { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s ease; }
+#media-archive-root .ma-tag-wrap.is-expanded .ma-tag-chev { transform: rotate(180deg); }
+#media-archive-root .ma-tag-wrap .ma-tagbar { margin: 6px 0 0; }
+#media-archive-root .ma-dot { width: 6px; height: 6px; border: 0; box-shadow: none; flex: 0 0 6px; }
+#media-archive-root .ma-mpill.is-active .ma-dot { box-shadow: none; }
+#media-archive-root .ma-mpill[data-ma-member="all"] .ma-mpill-text { text-align: center; }
