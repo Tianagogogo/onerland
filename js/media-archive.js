@@ -25,7 +25,7 @@
   }
   const DATA_URL = 'data/media-archive.json?v=20261226_1445';
   const LIVE_FEED_URL = 'data/live-feed.json?v=20261227_1450';
-  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0204';
+  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0214';
   const IG_PUBLIC_BASE = 'https://img.onerland.com/';
   const LIVE_BUCKET_PATH = '/storage/v1/object/public/media-live/feed.json';
   const LIVE_CONFIRMED_KEY = 'onerland_live_media_confirmed_v1';
@@ -183,12 +183,7 @@
     try { return typeof AppState !== 'undefined' && Boolean(AppState.isAdmin || AppState.isAdminPasswordVerified); }
     catch (e) { return false; }
   }
-  // ================= 📸 Instagram 原图 / 高清版（管理员试用；访客入口隐藏 + 直调拦截） =================
-  function igAdminGuard() {
-    if (isAdminNow()) return true;
-    if (typeof showToast === 'function') showToast('IG 原图 / 高清版仅管理员试用中');
-    return false;
-  }
+  // ================= 📸 Instagram 原图 / 高清版（访客可看可存） =================
   function igPublicUrl(key) {
     const k = String(key || '').replace(/^\/+/, '');
     return IG_PUBLIC_BASE + k;
@@ -204,14 +199,14 @@
     return state.igMediaPromise;
   }
   function igMediaHtml(item) {
-    if (!isAdminNow() || item.platform !== 'instagram') return '';
+    if (item.platform !== 'instagram') return '';
     const rec = state.igMediaItems[item.id];
     if (!rec) return '';
     if (rec.type === 'reel') {
       const url = igPublicUrl(rec.video);
       const mb = rec.bytes ? (rec.bytes / 1000000).toFixed(1) : '?';
       return `<div class="ma-ig-archive">
-        <div class="ma-ig-label">🎞️ Reels 高清版 · H.264 1080 · ${esc(mb)}MB</div>
+        <div class="ma-ig-label">🎞️ Reels 高清版 · H.264 高清 · ${esc(mb)}MB</div>
         <video class="ma-ig-video" controls playsinline preload="metadata" poster="${esc(coverSrc(item.cover))}" src="${esc(url)}"></video>
         <div class="ma-detail-actions ma-ig-actions">
           <button type="button" class="ma-action" onclick="window.saveIgHighQuality('${esc(item.id)}')">⬇️ 保存高清版</button>
@@ -242,7 +237,6 @@
       if (!res.ok) {
         let msg = '下载失败，请重试';
         try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) { /* ignore */ }
-        if (res.status === 401 || res.status === 403) msg = '仅管理员可下载（试用中）';
         if (typeof showToast === 'function') showToast(msg);
         return;
       }
@@ -264,20 +258,17 @@
     return rec.slides.find(s => Number(s.index) === Number(idx)) || null;
   }
   window.openIgOriginal = function (id, idx) {
-    if (!igAdminGuard()) return;
     const s = igSlideOf(id, idx);
     if (!s || !s.original) return;
     window.open(igPublicUrl(s.original), '_blank', 'noopener');
   };
   window.saveIgOriginal = function (id, idx) {
-    if (!igAdminGuard()) return;
     const s = igSlideOf(id, idx);
     if (!s || !s.original) return;
     const ext = String(s.original).split('.').pop() || 'jpg';
     downloadIgFile(s.original, `${id}_${String(s.index).padStart(2, '0')}.${ext}`);
   };
   window.saveIgHighQuality = function (id) {
-    if (!igAdminGuard()) return;
     const rec = state.igMediaItems[String(id)];
     if (!rec || !rec.video) return;
     downloadIgFile(rec.video, `${id}_reel_HD.mp4`);
@@ -902,7 +893,7 @@
     const item = findItem(id);
     if (!item) return;
     detailId = item.id;
-    if (item.platform === 'instagram' && isAdminNow() && !state.igMediaLoaded) {
+    if (item.platform === 'instagram' && !state.igMediaLoaded) {
       ensureIgMedia().then(() => { if (detailId === item.id) openDetail(item.id); });
     }
     const box = ensureDetailModal();
