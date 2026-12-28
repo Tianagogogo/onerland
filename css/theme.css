@@ -21800,71 +21800,35 @@ body {
 .ma-cover-ph{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:var(--r-lg);letter-spacing:.var(--r-xs);color:rgba(120,128,140,.75);background:linear-gradient(145deg,rgba(255,255,255,.55),rgba(222,228,236,.75));box-shadow:inset var(--r-xs) var(--r-xs) var(--r-sm) rgba(255,255,255,.7),inset -var(--r-xs) -var(--r-xs) var(--r-sm) rgba(160,170,185,.28);border-radius:inherit}
 .ma-detail-cover .ma-cover-ph{min-height:180px}
 
-/* 下拉刷新指示器：三颗成员色星点旋转聚拢 → 松手散成星屑（800ms 内） */
-.ptr-indicator {
+/* 下拉刷新：Logo Kit 轨道小星球（无盒子/无边框，仅 PWA standalone 启用） */
+html.ptr-orbit-enabled,
+html.ptr-orbit-enabled body { overscroll-behavior-y: contain; }
+.ptr-orbit-indicator {
   position: fixed;
   left: 50%;
-  top: 0;
-  z-index: 4200;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 14px 7px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(148, 163, 184, 0.38);
-  box-shadow: 0 8px 24px rgba(27, 36, 64, 0.14);
-  color: #5d6780;
-  font-size: 12px;
-  line-height: 1.2;
-  opacity: 0;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 4300;
+  width: clamp(104px, 29vw, 132px);
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   pointer-events: none;
-  transform: translate(-50%, -46px);
-  transition: opacity 0.12s ease, transform 0.12s ease;
-}
-.ptr-indicator.is-ready { color: #1b2440; border-color: rgba(156, 115, 239, 0.5); }
-.ptr-stars { position: relative; width: 38px; height: 38px; }
-.ptr-star {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 13px;
-  height: 13px;
-  margin: -6.5px 0 0 -6.5px;
-  background: var(--c);
-  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.18));
-  will-change: transform;
-}
-.ptr-dust { position: absolute; inset: 0; pointer-events: none; }
-.ptr-dust i {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px 0 0 -2px;
-  border-radius: 50%;
-  background: var(--c);
   opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -120px);
+  will-change: transform, opacity;
+  contain: layout style;
 }
-.ptr-indicator.is-releasing .ptr-star { animation: ptrStarBurst 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
-.ptr-indicator.is-releasing .ptr-dust i { animation: ptrDust 0.52s cubic-bezier(0.16, 0.84, 0.44, 1) var(--d, 0ms) forwards; }
-@keyframes ptrStarBurst {
-  0% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
-  100% { opacity: 0; transform: translate(0, 0) scale(0.2) rotate(140deg); }
-}
-@keyframes ptrDust {
-  0% { opacity: 1; transform: translate(0, 0) scale(1); }
-  70% { opacity: 0.9; }
-  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.35); }
-}
-@media (min-width: 900px) { .ptr-indicator { display: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .ptr-indicator.is-releasing .ptr-star,
-  .ptr-indicator.is-releasing .ptr-dust i { animation-duration: 0.01ms; }
-}
+.ptr-orbit-indicator.is-active { visibility: visible; }
+.ptr-orbit-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ptr-orbit-line { fill: none; stroke: #222222; stroke-width: 2.6; stroke-linecap: round; }
+.ptr-orbit-planet { fill: none; stroke: #222222; stroke-width: 3.2; }
+.ptr-orbit-dust-layer { pointer-events: none; }
+body.ptr-orbit-dragging { user-select: none; -webkit-user-select: none; }
 
 /* ===== 应援词口令版：段落喊/不喊角标 + 只看要喊的 ===== */
 .chant-sec { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; }
@@ -25364,30 +25328,6 @@ body.home-v5-active .home-v5-progress-fill {
 @media (min-width: 1024px) {
   body.home-v5-active #home-upcoming-swipe-hint { display: none !important; }
 }
-
-/* 下拉刷新：半尺寸、无盒子/边框，只留三颗成员色星点 */
-.ptr-indicator {
-  width: 24px;
-  height: 24px;
-  padding: 0 !important;
-  gap: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: transparent !important;
-  font-size: 0 !important;
-  line-height: 0 !important;
-}
-.ptr-indicator.is-ready { border-color: transparent !important; }
-.ptr-stars { width: 24px !important; height: 24px !important; }
-.ptr-star {
-  width: 9px !important;
-  height: 9px !important;
-  margin: -4.5px 0 0 -4.5px !important;
-  filter: drop-shadow(0 1px 1.5px rgba(15, 23, 42, 0.16)) !important;
-}
-.ptr-dust { display: none !important; }
 
 /* ===== 首页 v5 第四轮反馈修正：鸣谢两行/助手进时光卡/标题整行/限定福利左右/想在海报下 ===== */
 /* 鸣谢：v5 默认两行名单 + 展开按钮，展开后完整显示 */
