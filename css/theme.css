@@ -21808,7 +21808,7 @@ html.ptr-orbit-enabled body { overscroll-behavior-y: contain; }
   left: 50%;
   top: env(safe-area-inset-top, 0px);
   z-index: 4300;
-  width: clamp(104px, 29vw, 132px);
+  width: 106px;
   height: auto;
   margin: 0;
   padding: 0;
@@ -21819,7 +21819,7 @@ html.ptr-orbit-enabled body { overscroll-behavior-y: contain; }
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translate(-50%, -120px);
+  transform: translate(calc(-50% + 4px), -104px);
   will-change: transform, opacity;
   contain: layout style;
 }

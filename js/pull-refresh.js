@@ -5,6 +5,7 @@
 
   let state = 'idle';
   let pageReloaded = false;
+  let refreshDone = true;
   function reloadPageOnce() {
     if (pageReloaded) return;
     pageReloaded = true;
@@ -34,14 +35,15 @@
   const MAX_PULL = 124;
   const START_SLOP = 6;
   const CANCEL_SLOP = 14;
-  const REST_Y = 18;
-  const HIDDEN_Y = -120;
-  const PULL_TRAVEL = 138;
+  const REST_Y = 0;
+  const HIDDEN_Y = -104;
+  const CONTENT_SHIFT = 88;
   const REST_OPACITY = 1;
   const REFRESH_MS = 820;
   const SETTLE_MS = 340;
   const FADE_MS = 240;
-  const REBOUND_MS = 220;
+  const RETURN_MS = 300;
+  const REBOUND_MS = 260;
   const TWO_PI = Math.PI * 2;
   const ORBIT_RX = 50;
   const ORBIT_RY = 15;
@@ -110,6 +112,11 @@
   let settleFrom = 0;
   let settleTo = 0;
   let fadeStart = 0;
+  let returnStart = 0;
+  let returnFrom = 0;
+  let contentShift = 0;
+  let pageHeader = null;
+  let pageMain = null;
   let rebStart = 0;
   let rebFrom = 0;
 
@@ -196,9 +203,24 @@
     starEl.setAttribute('transform', `translate(88 27) scale(${scale.toFixed(3)})`);
   }
 
+  function ensurePageNodes() {
+    if (!pageHeader) pageHeader = document.querySelector('body > header');
+    if (!pageMain) pageMain = document.querySelector('body > main');
+  }
+
+  function setContentShift(y) {
+    ensurePageNodes();
+    const value = Math.abs(y) < 0.05 ? 0 : y;
+    contentShift = value;
+    [pageHeader, pageMain].forEach(el => {
+      if (!el) return;
+      el.style.transform = value ? `translate3d(0, ${value.toFixed(1)}px, 0)` : '';
+    });
+  }
+
   function setIndicatorY(y) {
     if (!indicator) return;
-    indicator.style.transform = `translate(-50%, ${y.toFixed(1)}px)`;
+    indicator.style.transform = `translate(calc(-50% + 4px), ${y.toFixed(1)}px)`;
   }
 
   function showIndicator() {
@@ -223,9 +245,9 @@
       const len = Math.hypot(dx, dy) || 1;
       const nx = dx / len;
       const ny = dy / len;
-      for (let i = 0; i < 9; i += 1) {
+      for (let i = 0; i < 4; i += 1) {
         const angle = Math.atan2(ny, nx) + (Math.random() - 0.5) * 1.9 + (i % 2 ? 0.25 : -0.25);
-        const speed = 48 + Math.random() * 78;
+        const speed = 24 + Math.random() * 32;
         const el = document.createElementNS(NS, 'path');
         el.setAttribute('d', 'M 0 -3.2 L 0.8 -0.8 L 3.2 0 L 0.8 0.8 L 0 3.2 L -0.8 0.8 L -3.2 0 L -0.8 -0.8 Z');
         el.setAttribute('fill', FINAL[key].color);
@@ -239,8 +261,8 @@
           vy: Math.sin(angle) * speed + (idx - 1) * 5,
           rot: Math.random() * 360,
           spin: (Math.random() - 0.5) * 260,
-          scale: 0.8 + Math.random() * 0.7,
-          life: 0.65 + Math.random() * 0.35,
+          scale: 0.65 + Math.random() * 0.55,
+          life: 0.45 + Math.random() * 0.2,
           delay: Math.random() * 0.05
         });
       }
@@ -262,7 +284,7 @@
         return;
       }
       const x = p.x0 + p.vx * t;
-      const y = p.y0 + p.vy * t + 12 * t * t;
+      const y = p.y0 + p.vy * t + 8 * t * t;
       const sc = p.scale * (1 - 0.42 * k);
       p.el.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${(p.rot + p.spin * t).toFixed(1)}) scale(${sc.toFixed(2)})`);
       p.el.setAttribute('opacity', Math.max(0, 1 - Math.pow(k, 2.4)).toFixed(3));
@@ -273,7 +295,8 @@
     if (!indicator) return;
     const p = Math.min(pull / THRESHOLD, 1.16);
     const clamped = Math.min(p, 1);
-    setIndicatorY(HIDDEN_Y + p * PULL_TRAVEL);
+    setIndicatorY(HIDDEN_Y * (1 - clamped));
+    setContentShift(CONTENT_SHIFT * clamped);
     indicator.style.opacity = String(Math.min(0.22 + p * 0.9, 1));
     const isReady = clamped >= 1;
     if (isReady !== ready) {
@@ -298,6 +321,7 @@
     spinAngle = 0;
     ready = false;
     clearDust();
+    setContentShift(0);
     setState('idle');
     document.body.classList.remove('ptr-orbit-dragging');
     if (indicator) {
@@ -332,6 +356,42 @@
     kick();
   }
 
+  function softRefreshPage() {
+    // 原地刷新数据，不整页 reload，避免刷新完成时出现重绘闪烁 / 内容跳动
+    const tasks = [];
+    try {
+      if (typeof window.fetchTicketRowsFromCloud === 'function' &&
+          typeof window.applyTourRowsToState === 'function' &&
+          typeof window.renderLoadedTourData === 'function') {
+        // 先保留当前页面内容，等云端数据回来后再整体替换渲染，刷新中不出现空白卡片
+        tasks.push((async () => {
+          try {
+            const rows = await window.fetchTicketRowsFromCloud();
+            if (Array.isArray(rows) && rows.length) {
+              window.applyTourRowsToState(rows);
+              window.renderLoadedTourData();
+              if (typeof window.writeOfflineTourSnapshot === 'function') {
+                try { window.writeOfflineTourSnapshot(rows); } catch (e) { /* ignore */ }
+              }
+            }
+          } catch (e) { /* 静默失败：保留现有内容 */ }
+        })());
+      } else if (typeof window.loadTourData === 'function') {
+        tasks.push(Promise.resolve(window.loadTourData(false)).catch(() => {}));
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      if (typeof window.reloadLiveFeed === 'function') tasks.push(Promise.resolve(window.reloadLiveFeed()));
+    } catch (e) { /* ignore */ }
+    try {
+      if (typeof window.loadPublicThanksList === 'function') tasks.push(Promise.resolve(window.loadPublicThanksList()));
+    } catch (e) { /* ignore */ }
+    try {
+      if (typeof window.loadChantSongs === 'function') tasks.push(Promise.resolve(window.loadChantSongs(false)));
+    } catch (e) { /* ignore */ }
+    return Promise.allSettled(tasks).catch(() => {});
+  }
+
   function beginRefresh() {
     tracking = false;
     inputType = '';
@@ -339,11 +399,14 @@
     const now = performance.now();
     burstStart = now;
     refreshDoneAt = now + REFRESH_MS;
+    refreshDone = false;
+    softRefreshPage().finally(() => { refreshDone = true; });
     if (!indicator) buildIndicator();
     indicator.classList.remove('is-ready');
     indicator.classList.add('is-refreshing');
     indicator.style.opacity = String(REST_OPACITY);
     setIndicatorY(REST_Y);
+    setContentShift(CONTENT_SHIFT);
     indicator.setAttribute('aria-label', '正在刷新');
     spawnDust(now);
     setState('refreshing');
@@ -372,9 +435,14 @@
     setState('fading');
   }
 
-  function finishFade() {
+  function startContentReturn(now) {
+    returnStart = now;
+    returnFrom = contentShift;
+    setState('returning');
+  }
+
+  function finishReturn() {
     resetToIdle();
-    setTimeout(reloadPageOnce, 30);
   }
 
   function step(now, dt) {
@@ -400,7 +468,7 @@
       setDots(alpha, scale);
       setStar(now, 1, true);
       paintDust(now);
-      if (now >= refreshDoneAt && elapsed >= 720) startSettle(now);
+      if (now >= refreshDoneAt && elapsed >= 720 && (refreshDone || elapsed >= 3200)) startSettle(now);
     } else if (state === 'settling') {
       const t = Math.min((now - settleStart) / SETTLE_MS, 1);
       const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -414,18 +482,25 @@
       const e = 1 - Math.pow(1 - t, 2);
       if (indicator) indicator.style.opacity = String(Math.max(0, 1 - e));
       paintDust(now);
-      if (t >= 1) finishFade();
+      if (t >= 1) startContentReturn(now);
+    } else if (state === 'returning') {
+      const t = Math.min((now - returnStart) / RETURN_MS, 1);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      setContentShift(returnFrom * (1 - e));
+      if (t >= 1) finishReturn();
     } else if (state === 'rebound') {
       const t = Math.min((now - rebStart) / REBOUND_MS, 1);
-      const e = 1 - Math.pow(1 - t, 3);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       const curPull = rebFrom * (1 - e);
       const p = Math.min(curPull / THRESHOLD, 1.16);
+      const pe = Math.min(p, 1);
       if (indicator) {
-        setIndicatorY(HIDDEN_Y + p * PULL_TRAVEL);
+        setIndicatorY(HIDDEN_Y * (1 - pe));
         indicator.style.opacity = String(Math.max(0, (1 - e) * Math.min(0.22 + p * 0.9, 1)));
       }
+      setContentShift(CONTENT_SHIFT * pe);
       setDots(1, 1);
-      setStar(now, Math.min(p, 1), false);
+      setStar(now, pe, false);
       if (t >= 1) resetToIdle();
     }
   }
@@ -436,7 +511,7 @@
     const dt = Math.min((now - lastFrame) / 1000, 0.05);
     lastFrame = now;
     step(now, dt);
-    if (state === 'pulling' || state === 'refreshing' || state === 'settling' || state === 'fading' || state === 'rebound') {
+    if (state === 'pulling' || state === 'refreshing' || state === 'settling' || state === 'fading' || state === 'returning' || state === 'rebound') {
       rafId = requestAnimationFrame(tick);
     } else {
       lastFrame = 0;
@@ -503,11 +578,12 @@
       return;
     }
     if (dy <= 0) {
-      if (state === 'pulling') resetToIdle();
+      if (state === 'pulling') beginRebound();
+      else if (dy < -START_SLOP) tracking = false;
       return;
     }
     if (!atTop()) {
-      if (state === 'pulling') resetToIdle();
+      if (state === 'pulling') beginRebound();
       return;
     }
     if (pull === 0 && dy < START_SLOP) return;
