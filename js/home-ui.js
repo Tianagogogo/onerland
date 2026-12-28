@@ -678,7 +678,7 @@ const SPLASH_MAX_MS = 1200;   // 旧版脚本异常兜底：最多 1.2s 必撤
 // 新版 Logo Kit 开屏（管理员试用；访客保持旧版）
 const SPLASH_V2_FLY_START_MS = 600; // 飞落在字样淡入（480–680ms）尾段提前约 100ms 起步，速度不断档
 const SPLASH_V2_FLY_MS = 400;     // 飞落 400ms easeInOut
-const SPLASH_V2_FLY_REMOVE_MS = 415; // 过渡结束留 15ms 收尾后再移除遮罩，整体 <1.1s
+const SPLASH_V2_FLY_REMOVE_MS = 430; // 过渡结束留 30ms 收尾后再移除遮罩，整体 <1.1s
 const SPLASH_V2_FADE_MS = 160;
 const SPLASH_V2_REPEAT_HOLD_MS = 140;   // 当天重复打开：约 300ms 淡入淡出，不飞
 const SPLASH_V2_REDUCED_HOLD_MS = 300;  // prefers-reduced-motion：静态展示约 300ms，不飞

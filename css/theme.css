@@ -1121,7 +1121,7 @@ select::-moz-focus-inner { border: 0; }
 #app-splash-screen.is-splash-v2 { background: #10142E; }
 #app-splash-screen.is-splash-v2 .splash-legacy { display: none; }
 #app-splash-screen.is-splash-v2 .splash-v2-stage { display: flex; }
-.splash-v2-svg { display: block; width: 60vw; max-width: 60vw; height: auto; overflow: visible; transform-origin: 0 0; will-change: transform; }
+.splash-v2-svg { display: block; width: 59.5vw; max-width: 59.5vw; height: auto; overflow: visible; transform-origin: 0 0; will-change: transform; }
 #app-splash-screen.is-splash-pending .splash-v2-svg { opacity: 0; }
 .splash-v2-orbit { stroke-dasharray: 100; stroke-dashoffset: 0; transition: stroke 400ms cubic-bezier(0.45, 0, 0.55, 1); }
 .splash-v2-planet { stroke-dasharray: 194.78; stroke-dashoffset: 0; transition: stroke 400ms cubic-bezier(0.45, 0, 0.55, 1); }
@@ -1164,7 +1164,7 @@ select::-moz-focus-inner { border: 0; }
 #app-splash-screen.is-splash-v2.is-splash-fly-go .splash-v2-orbit,
 #app-splash-screen.is-splash-v2.is-splash-fly-go .splash-v2-planet { stroke: #222222; }
 #app-splash-screen.is-splash-v2.is-splash-fly-go .splash-v2-wordmark { fill: #222222; transition: fill 300ms cubic-bezier(0.45, 0, 0.55, 1) 100ms; }
-body.splash-v2-flight .header-brand-logo { opacity: 0 !important; }
+body.splash-v2-flight .header-brand-logo { opacity: 0 !important; visibility: hidden !important; }
 @keyframes splashV2PlanetDraw { to { stroke-dashoffset: 0; } }
 @keyframes splashV2OrbitBack { to { stroke-dashoffset: 0; } }
 @keyframes splashV2OrbitFront { to { stroke-dashoffset: 0; } }
