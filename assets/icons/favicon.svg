@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="ONERLAND Favicon">
+  <defs>
+    <linearGradient id="onerRedFav" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DD0514" />
+      <stop offset="100%" stop-color="#8D0D0E" />
+    </linearGradient>
+    <mask id="orbitMaskFav">
+      <rect width="64" height="64" fill="white" />
+      <circle cx="30" cy="33" r="19" fill="black" />
+    </mask>
+    <mask id="planetMaskFav">
+      <rect width="64" height="64" fill="white" />
+      <g transform="rotate(-20 30 33)">
+        <path d="M 3 33 A 27 8.5 0 0 0 57 33" fill="none" stroke="black" stroke-width="6.5" />
+      </g>
+    </mask>
+  </defs>
+
+  <rect width="64" height="64" rx="16" fill="#FFFFFF" />
+
+  <g transform="rotate(-20 30 33)" mask="url(#orbitMaskFav)">
+    <path d="M 3 33 A 27 8.5 0 0 1 57 33" fill="none" stroke="#222222" stroke-width="2.4" stroke-linecap="round" />
+  </g>
+  <circle cx="30" cy="33" r="16.5" fill="none" stroke="#222222" stroke-width="2.8" mask="url(#planetMaskFav)" />
+  <g transform="rotate(-20 30 33)">
+    <path d="M 3 33 A 27 8.5 0 0 0 57 33" fill="none" stroke="#222222" stroke-width="2.4" stroke-linecap="round" />
+  </g>
+
+  <circle cx="5" cy="41.5" r="3" fill="#F90092" />
+  <circle cx="35" cy="40" r="3.2" fill="#32B5E1" />
+  <circle cx="54.5" cy="23.2" r="3" fill="#9C73EF" />
+
+  <path d="M 48 8 C 48.5 12.2 49.8 13.5 54 14 C 49.8 14.5 48.5 15.8 48 20 C 47.5 15.8 46.2 14.5 42 14 C 46.2 13.5 47.5 12.2 48 8 Z"
+        fill="url(#onerRedFav)" />
+</svg>

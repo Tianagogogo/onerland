@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="ONERLAND Icon">
+  <defs>
+    <linearGradient id="onerRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DD0514" />
+      <stop offset="100%" stop-color="#8D0D0E" />
+    </linearGradient>
+    <mask id="orbitMask">
+      <rect width="120" height="120" fill="white" />
+      <circle cx="56" cy="62" r="35" fill="black" />
+    </mask>
+    <mask id="planetMask">
+      <rect width="120" height="120" fill="white" />
+      <g transform="rotate(-20 56 62)">
+        <path d="M 6 62 A 50 15 0 0 0 106 62" fill="none" stroke="black" stroke-width="9.2" />
+      </g>
+    </mask>
+  </defs>
+
+  <!-- Back orbit arc (passes behind planet) -->
+  <g transform="rotate(-20 56 62)" mask="url(#orbitMask)">
+    <path d="M 6 62 A 50 15 0 0 1 106 62" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+  </g>
+
+  <!-- Planet circle outline -->
+  <circle cx="56" cy="62" r="31" fill="none" stroke="currentColor" stroke-width="3.2" mask="url(#planetMask)" />
+
+  <!-- Front orbit arc -->
+  <g transform="rotate(-20 56 62)">
+    <path d="M 6 62 A 50 15 0 0 0 106 62" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+  </g>
+
+  <!-- Official member support color dots -->
+  <circle cx="9" cy="77" r="4.2" fill="#F90092" />     <!-- 木子洋 -->
+  <circle cx="65" cy="74.5" r="4.6" fill="#32B5E1" />  <!-- 灵超 -->
+  <circle cx="101.8" cy="43.1" r="4.2" fill="#9C73EF" /><!-- 岳岳 -->
+
+  <!-- Official ONER heartbeat red star -->
+  <path d="M 88 18 C 88.6 24.5 90.5 26.4 97 27 C 90.5 27.6 88.6 29.5 88 36 C 87.4 29.5 85.5 27.6 79 27 C 85.5 26.4 87.4 24.5 88 18 Z"
+        fill="url(#onerRed)" stroke-linejoin="round" />
+</svg>

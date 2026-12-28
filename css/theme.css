@@ -1090,13 +1090,11 @@ select::-moz-focus-inner { border: 0; }
 .splash-star--yang { color: #f90092; width: 7px; height: 7px; margin-left: 3px; margin-top: 3px; filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.12)) saturate(0.85); animation-delay: 0.37s; }
 .splash-star--yue { color: #9c73ef; margin-left: 3px; margin-top: -9px; animation-delay: 0.44s; }
 .splash-logo {
-  margin-top: 66px;
-  font-family: var(--font-mono);
-  font-size: clamp(20px, 5.4vw, 28px);
-  font-weight: 800;
-  letter-spacing: 0.28em;
-  padding-left: 0.28em;
-  color: #1b2440;
+  display: block;
+  margin-top: 54px;
+  width: min(48vw, 200px);
+  max-width: 70vw;
+  height: auto;
   opacity: 0;
   animation: splashLogo 0.28s ease 0.20s forwards;
 }
@@ -25933,4 +25931,14 @@ body.home-v5-active #home-contributor-credits .contributor-credits-more {
   .mt-live-handle::before { inset: -8px; }
   .mt-live-handle::after { inset: 9px; }
   .mt-live-tl-handle { width: 22px; margin-left: -11px; }
+}
+
+
+/* ONERLAND 新版 Logo lockup */
+.header-brand-title { margin: 0; padding: 0; line-height: 0; display: flex; align-items: center; }
+.header-brand-logo { display: block; height: 40px; width: auto; max-width: 100%; }
+body.home-v5-active .header-brand-logo { height: 40px; }
+@media (max-width: 640px) {
+  .header-brand-logo { height: 34px; }
+  body.home-v5-active .header-brand-logo { height: 34px; }
 }
