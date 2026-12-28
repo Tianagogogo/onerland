@@ -25,7 +25,7 @@
   }
   const DATA_URL = 'data/media-archive.json?v=20261226_1445';
   const LIVE_FEED_URL = 'data/live-feed.json?v=20261227_1450';
-  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0267';
+  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0271';
   const IG_PUBLIC_BASE = 'https://img.onerland.com/';
   const LIVE_BUCKET_PATH = '/storage/v1/object/public/media-live/feed.json';
   const LIVE_CONFIRMED_KEY = 'onerland_live_media_confirmed_v1';
@@ -564,15 +564,41 @@
       </div>`;
     }).join('');
     const chevron = '<svg class="ma-live-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    const latest = pending[0] || {};
+    const lPlatform = PLATFORM_LABEL[latest.platform] || latest.platform || '动态';
+    const lAccount = String(latest.source || latest.account_name || latest.account || MEMBER_LABEL[latest.member] || '').trim();
+    const lRaw = String(latest.title || latest.desc || '').replace(/\s+/g, ' ').trim();
+    const lDesc = lRaw.length > 58 ? lRaw.slice(0, 58) + '…' : lRaw;
+    const tickerInner = `<span class="ma-live-plat ma-live-plat-${esc(latest.platform || '')}">${esc(lPlatform)}</span>${lAccount ? `<b class="ma-live-ticker-acct">${esc(lAccount)}</b>` : ''}<span class="ma-live-ticker-desc">${esc(lDesc)}</span>`;
+    const tickerItem = hidden => `<span class="ma-live-ticker-item"${hidden ? ' aria-hidden="true"' : ''}>${tickerInner}</span>`;
+    const ticker = `<span class="ma-live-ticker" aria-label="最新动态：${esc(lPlatform)} ${esc(lAccount)} ${esc(lDesc)}"><span class="ma-live-ticker-track">${tickerItem(false)}${tickerItem(true)}</span></span>`;
     return `<div class="ma-live-bar${expanded ? ' is-expanded' : ''}" role="region" aria-label="实时动态">
       <button type="button" class="ma-live-head ma-live-headbtn" onclick="window.toggleLiveFeedExpand()" aria-expanded="${expanded ? 'true' : 'false'}">
         <strong class="ma-live-title"><span class="ma-live-dot"></span>实时动态</strong>
-        <span class="ma-live-sub">${pending.length} 条新动态${admin ? ' · 确认后进封面墙' : ''}</span>
+        ${ticker}
+        <span class="ma-live-sub">${pending.length} 条新动态${admin ? '<span class="ma-live-admin-hint"> · 确认后进封面墙</span>' : ''}</span>
         ${chevron}
       </button>
       ${expanded ? `<div class="ma-live-scroll is-expanded">${cards}</div>` : ''}
     </div>`;
   }
+
+  function syncLiveTickerScroll() {
+    const ticker = document.querySelector('#media-archive-root .ma-live-ticker');
+    if (!ticker) return;
+    const track = ticker.querySelector('.ma-live-ticker-track');
+    const first = track && track.querySelector('.ma-live-ticker-item');
+    if (!track || !first) return;
+    ticker.classList.remove('is-scrolling');
+    const itemW = first.getBoundingClientRect().width;
+    const viewW = ticker.clientWidth;
+    if (viewW > 0 && itemW > viewW + 2) {
+      const dur = Math.max(10, Math.min(26, itemW / 24));
+      track.style.setProperty('--ma-live-dur', dur.toFixed(1) + 's');
+      ticker.classList.add('is-scrolling');
+    }
+  }
+
   window.toggleLiveFeedExpand = function () {
     state.liveExpanded = !state.liveExpanded;
     render();
@@ -893,24 +919,6 @@
           <h3 class="ma-title">物料动态墙</h3>
           <p class="ma-sub">按账号、平台与画面标签检索历史物料封面 · 点封面看详情与保存原图</p>
         </div>
-        <div class="ma-head-mobile-tools">
-          <button type="button" class="ma-mobile-tool-btn" id="ma-snow-btn" aria-label="打开飘雪" aria-pressed="false" onclick="window.toggleMediaArchiveSnow()">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.2 6.5l15.6 11M19.8 6.5L4.2 17.5M12 5l-2.2 2.2M12 5l2.2 2.2M12 19l-2.2-2.2M12 19l2.2-2.2M6.4 8.2l2.9.4M17.6 15.8l-2.9-.4M17.6 8.2l-2.9.4M6.4 15.8l2.9-.4"/></svg>
-          </button>
-          <div class="ma-mobile-menu-wrap">
-            <button type="button" class="ma-mobile-tool-btn ma-mobile-menu-btn" id="ma-menu-btn" aria-label="打开菜单" aria-expanded="false" onclick="window.toggleMediaArchiveMenu(event)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-            </button>
-            <div class="ma-mobile-menu hidden" id="ma-mobile-menu" role="menu">
-              <button type="button" role="menuitem" onclick="window.openWoodfish ? window.openWoodfish() : null; window.closeMediaArchiveMenu()">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c3 0 5 2 5 5 0 4-2 6-5 9-3-3-5-5-5-9 0-3 2-5 5-5zM12 8v5"/></svg><span>电子木鱼</span>
-              </button>
-              <button type="button" role="menuitem" onclick="window.scrollTo({top:0,behavior:'smooth'}); window.closeMediaArchiveMenu()">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>回到顶部</span>
-              </button>
-            </div>
-          </div>
-        </div>
         <div class="ma-head-actions">
           <button type="button" class="ma-basket-btn ma-refresh-btn" onclick="window.onerlandRefresh ? window.onerlandRefresh() : location.reload()">刷新</button>
           <button type="button" class="ma-basket-btn" onclick="window.openMusicArchive()">音乐档案</button>
@@ -924,14 +932,14 @@
         <input id="ma-search" type="search" class="ma-search" value="${esc(state.query)}" placeholder="搜文案 / 日期 / 标签" oninput="window.handleMediaArchiveSearch(this.value)" />
         ${sortControlHtml()}
       </div>
+      ${weiboPanelHtml()}
       <div class="ma-year-row ma-filter-row">
         <span class="ma-filter-label">年份</span>
         <div class="ma-year-scroll">${chipRow(yearList, state.year, 'window.setMediaArchiveYear', 'data-ma-year')}</div>
       </div>
       <div id="ma-results">${resultsHtml(rows)}</div>
-      ${weiboPanelHtml()}
     </div>`;
-    syncMaSnowBtn();
+    requestAnimationFrame(syncLiveTickerScroll);
   }
 
   function resultsHtml(rows) {
@@ -1538,36 +1546,6 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  function syncMaSnowBtn() {
-    const btn = document.getElementById('ma-snow-btn');
-    if (!btn) return;
-    const fb = document.getElementById('snow-toggle-btn');
-    const on = Boolean(fb && fb.getAttribute('aria-pressed') === 'true');
-    btn.classList.toggle('is-on', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.setAttribute('aria-label', on ? '关闭飘雪' : '打开飘雪');
-  }
-  window.toggleMediaArchiveSnow = function () {
-    const fb = document.getElementById('snow-toggle-btn');
-    if (fb) fb.click();
-    setTimeout(syncMaSnowBtn, 0);
-  };
-  window.toggleMediaArchiveMenu = function (event) {
-    if (event) event.stopPropagation();
-    const menu = document.getElementById('ma-mobile-menu');
-    const btn = document.getElementById('ma-menu-btn');
-    if (!menu) return;
-    const willOpen = menu.classList.contains('hidden');
-    menu.classList.toggle('hidden', !willOpen);
-    if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-  };
-  window.closeMediaArchiveMenu = function () {
-    const menu = document.getElementById('ma-mobile-menu');
-    const btn = document.getElementById('ma-menu-btn');
-    if (menu) menu.classList.add('hidden');
-    if (btn) btn.setAttribute('aria-expanded', 'false');
-  };
-
   window.setMediaArchiveMember = function (key) { state.member = key || 'all'; resetMonths(); render(); };
   window.setMediaArchivePlatform = function (key) {
     const k = key || 'all';
@@ -1776,11 +1754,7 @@
 
   setTimeout(openDeepLinkIfNeeded, 300);
 
-  document.addEventListener('click', event => {
-    const menu = document.getElementById('ma-mobile-menu');
-    if (!menu || menu.classList.contains('hidden')) return;
-    if (!event.target.closest || !event.target.closest('.ma-mobile-menu-wrap')) window.closeMediaArchiveMenu();
-  });
+  window.addEventListener('resize', () => { window.requestAnimationFrame(syncLiveTickerScroll); }, { passive: true });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     const detail = document.getElementById('ma-detail-modal');

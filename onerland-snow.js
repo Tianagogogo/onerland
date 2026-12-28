@@ -260,6 +260,15 @@
   }
 
   function createButton() {
+    // 全站雪花开关：复用顶栏里的按钮，不再生成右下角悬浮球
+    var headerBtn = document.getElementById('snow-toggle-btn');
+    if (headerBtn) {
+      button = headerBtn;
+      button.type = 'button';
+      button.addEventListener('click', function () { toggleSnow(); });
+      refreshButton();
+      return;
+    }
     button = document.createElement('button');
     button.id = 'snow-toggle-btn';
     button.type = 'button';
