@@ -670,20 +670,12 @@ function closeAnniversaryTargetPicker() {
 }
 
 // ================= 开屏过渡收尾 =================
-// 遮罩只做顶层 fixed 淡出：主页面与海报从第 0 秒就在后台并发加载，绝不被遮罩阻塞。
-const SPLASH_START_TS = (window.performance && performance.timing && performance.timing.navigationStart) ? performance.timing.navigationStart : Date.now();
-const SPLASH_MIN_MS = 600;    // 旧版访客开屏动效完整播放时长
-const SPLASH_FADE_MS = 160;   // 淡出时长
-const SPLASH_MAX_MS = 1200;   // 旧版脚本异常兜底：最多 1.2s 必撤
-// 新版 Logo Kit 开屏（管理员试用；访客保持旧版）
+// 新版 Logo Kit 开屏：访客进站即播，不等登录；旧版开屏已完整移除。
 const SPLASH_V2_FLY_START_MS = 580; // 飞落在字样淡入（480–680ms）尾段重叠约 100ms 起步，速度不断档
 const SPLASH_V2_FLY_MS = 400;     // 飞落 400ms easeInOut
 const SPLASH_V2_FLY_REMOVE_MS = 430; // 过渡结束留 30ms 收尾后再移除遮罩，整体 <1.1s
-const SPLASH_V2_FADE_MS = 160;
-const SPLASH_V2_REPEAT_HOLD_MS = 140;   // 当天重复打开：约 300ms 淡入淡出，不飞
-const SPLASH_V2_REDUCED_HOLD_MS = 300;  // prefers-reduced-motion：静态展示约 300ms，不飞
-const SPLASH_V2_SEEN_KEY = 'onerland_splash_logo_v2_seen_date_v1';
-const SPLASH_V2_TRIAL_KEY = 'onerland_splash_v2_admin_trial_v1';
+const SPLASH_V2_REDUCED_HOLD_MS = 300;  // prefers-reduced-motion：浅底顶栏位置 logo 静态展示约 300ms
+const SPLASH_V2_SEEN_KEY = 'onerland_splash_logo_v2_seen_v3';
 let splashFinished = false;
 let splashScheduled = false;
 let splashV2Active = false;
@@ -692,6 +684,7 @@ let splashV2StartTs = 0;
 let splashV2Raf = 0;
 let splashV2Timers = [];
 let splashV2Animations = [];
+let splashV2ForceRequested = false;
 
 function splashV2AdminAllowed() {
   try {
@@ -706,27 +699,40 @@ function splashV2AdminAllowed() {
   return false;
 }
 
-// 直调 URL 入口：非管理员直接拦截并清理参数；管理员可用 ?splash_v2=0 退出试用
-function guardSplashV2UrlEntry() {
+function resetSplashThemeColor() {
   try {
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has('splash_v2')) return;
-    const raw = url.searchParams.get('splash_v2');
-    if (splashV2AdminAllowed()) {
-      localStorage.setItem(SPLASH_V2_TRIAL_KEY, raw === '0' ? '0' : '1');
-      url.searchParams.delete('splash_v2');
-      window.history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
-      return;
-    }
-    url.searchParams.delete('splash_v2');
-    window.history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
-    if (typeof showToast === 'function') showToast('新版开屏仅管理员可试用');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', '#cbd5e1');
   } catch (e) { /* ignore */ }
 }
 
-function isSplashV2TrialEnabled() {
-  if (!splashV2AdminAllowed()) return false;
-  try { return localStorage.getItem(SPLASH_V2_TRIAL_KEY) !== '0'; } catch (e) { return true; }
+// 直调 URL 入口：?splash=force 强制重播仅管理员可用；访客访问会被清理参数且不生效
+function guardSplashV2UrlEntry() {
+  try {
+    const url = new URL(window.location.href);
+    let changed = false;
+    if (url.searchParams.has('splash')) {
+      const raw = url.searchParams.get('splash');
+      url.searchParams.delete('splash');
+      changed = true;
+      if (raw === 'force') {
+        if (splashV2AdminAllowed()) splashV2ForceRequested = true;
+        else if (typeof showToast === 'function') showToast('强制重播仅管理员可用');
+      }
+    }
+    if (url.searchParams.has('splash_v2')) {
+      url.searchParams.delete('splash_v2');
+      changed = true;
+    }
+    if (changed) window.history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+  } catch (e) { /* ignore */ }
+}
+
+function splashV2VersionKey() {
+  try {
+    const meta = document.querySelector('meta[name="onerland-version"]');
+    return (meta && meta.content) ? meta.content.trim() : 'dev';
+  } catch (e) { return 'dev'; }
 }
 
 function splashV2TodayKey() {
@@ -736,12 +742,16 @@ function splashV2TodayKey() {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
+function splashV2SeenValue() {
+  return `${splashV2VersionKey()}|${splashV2TodayKey()}`;
+}
+
 function splashV2SeenToday() {
-  try { return localStorage.getItem(SPLASH_V2_SEEN_KEY) === splashV2TodayKey(); } catch (e) { return false; }
+  try { return localStorage.getItem(SPLASH_V2_SEEN_KEY) === splashV2SeenValue(); } catch (e) { return false; }
 }
 
 function markSplashV2SeenToday() {
-  try { localStorage.setItem(SPLASH_V2_SEEN_KEY, splashV2TodayKey()); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(SPLASH_V2_SEEN_KEY, splashV2SeenValue()); } catch (e) { /* ignore */ }
 }
 
 // 轨道椭圆（-20°）上的参数点；用于三颗成员色点沿前弧滑行
@@ -817,35 +827,62 @@ function startSplashV2Dots(el) {
   splashV2Raf = window.requestAnimationFrame(frame);
 }
 
+function enterSplashV2RepeatHome(el) {
+  splashFinished = true;
+  splashV2Active = false;
+  splashV2Mode = 'repeat';
+  document.body.classList.remove('splash-v2-flight');
+  document.documentElement.classList.add('splash-repeat-home');
+  resetSplashThemeColor();
+  if (el && el.parentNode) el.remove();
+  setTimeout(() => { document.documentElement.classList.remove('splash-repeat-home'); }, 600);
+}
+
+function positionSplashV2ReducedLogo(el) {
+  const img = el && el.querySelector('.splash-v2-reduced-logo');
+  const headerLogo = document.querySelector('.header-brand-logo');
+  if (!img || !headerLogo) return;
+  const r = headerLogo.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  img.style.left = r.left.toFixed(2) + 'px';
+  img.style.top = r.top.toFixed(2) + 'px';
+  img.style.width = r.width.toFixed(2) + 'px';
+  img.style.height = r.height.toFixed(2) + 'px';
+}
+
 function initSplashV2(el) {
+  if (splashFinished || !el) return;
+  const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const force = splashV2ForceRequested;
+  const repeat = !force && splashV2SeenToday();
+  if (!reduced && repeat) {
+    enterSplashV2RepeatHome(el);
+    return;
+  }
   splashV2Active = true;
   splashV2StartTs = (window.performance && performance.now) ? performance.now() : Date.now();
-  const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const repeat = splashV2SeenToday();
-  const full = !reduced && !repeat;
-  splashV2Mode = full ? 'full' : (reduced ? 'reduced' : 'repeat');
-  el.classList.remove('is-splash-pending');
-  el.classList.add('is-splash-v2');
-  markSplashV2SeenToday();
-  if (full) {
-    el.classList.add('is-splash-animate');
+  splashV2Mode = reduced ? 'reduced' : 'full';
+  el.classList.remove('is-splash-animate', 'is-splash-static', 'is-splash-repeat', 'is-splash-reduced-light');
+  if (reduced) {
+    // 减少动态效果：浅底 + 顶栏位置 logo 静态停留，不播深底居中静态屏
+    splashV2Active = true;
+    el.classList.add('is-splash-v2', 'is-splash-reduced-light');
+    positionSplashV2ReducedLogo(el);
+    el.classList.remove('is-splash-pending');
+    document.body.classList.add('splash-v2-flight');
+    resetSplashThemeColor();
+    splashV2Timers.push(setTimeout(() => { if (!splashFinished) landSplashV2(el); }, SPLASH_V2_REDUCED_HOLD_MS));
+  } else {
+    el.classList.add('is-splash-v2', 'is-splash-animate');
+    el.classList.remove('is-splash-pending');
+    markSplashV2SeenToday();
     startSplashV2Dots(el);
     splashV2Timers.push(setTimeout(() => { if (!splashFinished) startSplashV2Fly(el); }, SPLASH_V2_FLY_START_MS));
-  } else {
-    el.classList.remove('is-splash-animate');
-    el.classList.add('is-splash-static');
-    if (reduced) el.classList.add('is-splash-reduced');
-    if (repeat) el.classList.add('is-splash-repeat');
-    setSplashV2DotsFinal(el);
-    const hold = reduced ? SPLASH_V2_REDUCED_HOLD_MS : SPLASH_V2_REPEAT_HOLD_MS;
-    splashV2Timers.push(setTimeout(() => { if (!splashFinished) finishSplashNow(); }, hold));
   }
-  // 新版开屏自己的异常兜底（旧版 1.2s 兜底不再介入）
+  // 新版开屏异常兜底
   splashV2Timers.push(setTimeout(() => {
     if (splashFinished) return;
-    const liveEl = document.getElementById('app-splash-screen');
-    if (splashV2Mode === 'full' || splashV2Mode === 'flying') landSplashV2(liveEl);
-    else finishSplashNow();
+    landSplashV2(document.getElementById('app-splash-screen'));
   }, 1800));
 }
 
@@ -944,6 +981,7 @@ function landSplashV2(el) {
   splashV2Active = false;
   splashV2Mode = '';
   document.body.classList.remove('splash-v2-flight');
+  resetSplashThemeColor();
   const target = el || document.getElementById('app-splash-screen');
   if (typeof ensurePosterImagesVisible === 'function') ensurePosterImagesVisible();
   if (target && target.parentNode) target.remove();
@@ -952,54 +990,12 @@ function landSplashV2(el) {
   }, ms));
 }
 
-function homeBootCacheHit() {
-  try {
-    if (localStorage.getItem('onerland_home_data_cache_v1') === '1') return true;
-    const snap = JSON.parse(localStorage.getItem('onerland_offline_tour_v2') || 'null');
-    if (snap && Array.isArray(snap.rows) && snap.rows.length) return true;
-    for (const key of ['onerland_public_cache_v1:tour:full', 'onerland_public_cache_v1:tour:lite']) {
-      const entry = JSON.parse(localStorage.getItem(key) || 'null');
-      if (entry && Array.isArray(entry.data) && entry.data.length) return true;
-    }
-    const payload = JSON.parse(localStorage.getItem('onerland_shows_payload_v1') || 'null');
-    if (payload && Array.isArray(payload.rows) && payload.rows.length) return true;
-  } catch (e) { /* ignore */ }
-  return false;
-}
-
-function finishSplashNow() {
-  if (splashFinished === false) splashFinished = true;
-  if (splashV2Raf) { try { cancelAnimationFrame(splashV2Raf); } catch (e) {} splashV2Raf = 0; }
-  if (splashV2Timers.length) { splashV2Timers.forEach(clearTimeout); splashV2Timers = []; }
-  if (splashV2Animations.length) { splashV2Animations.forEach(a => { try { a.cancel(); } catch (e) {} }); splashV2Animations = []; }
-  splashV2Active = false;
-  splashV2Mode = '';
-  document.body.classList.remove('splash-v2-flight');
-  const el = document.getElementById('app-splash-screen');
-  if (typeof ensurePosterImagesVisible === 'function') ensurePosterImagesVisible();
-  if (!el) return;
-  if (el.dataset.hiding === '1') return;
-  el.dataset.hiding = '1';
-  el.classList.add('is-hiding');
-  const fadeMs = el.classList.contains('is-splash-v2') ? SPLASH_V2_FADE_MS : SPLASH_FADE_MS;
-  // 淡出结束后再从 DOM 移除，期间底层页面已经完全可交互
-  setTimeout(() => { if (el && el.parentNode) el.remove(); }, fadeMs + 60);
-  // 遮罩撤掉后再补两轮，覆盖 Safari 缓存命中漏 onload 的情况
-  [fadeMs, fadeMs + 160, fadeMs + 700].forEach(ms => setTimeout(() => {
-    if (typeof ensurePosterImagesVisible === 'function') ensurePosterImagesVisible();
-  }, ms));
-}
-
-// 点击 / 触摸 / Esc 立即跳过：新版直接落位进首页，不演剩余动画
+// 点击 / 触摸 / Esc 立即跳过：直接落位进首页，不演剩余动画
 function skipSplashScreen() {
   if (splashFinished) return;
   const el = document.getElementById('app-splash-screen');
-  if (splashV2Active) {
-    landSplashV2(el);
-    return;
-  }
-  splashFinished = true;
-  finishSplashNow();
+  if (el) landSplashV2(el);
+  else splashFinished = true;
 }
 
 function hideSplashScreen() {
@@ -1007,14 +1003,15 @@ function hideSplashScreen() {
   splashScheduled = true;
   guardSplashV2UrlEntry();
   const el = document.getElementById('app-splash-screen');
-  if (el && isSplashV2TrialEnabled()) {
-    initSplashV2(el);
+  if (!el) { splashFinished = true; return; }
+  if (document.documentElement.classList.contains('go-direct')) {
+    splashFinished = true;
+    document.body.classList.remove('splash-v2-flight');
+    resetSplashThemeColor();
+    el.remove();
     return;
   }
-  if (el) el.classList.remove('is-splash-v2', 'is-splash-pending');
-  // 旧版访客开屏：遮罩只负责 600ms 品牌开场；数据加载并行进行，未就绪时首页骨架占位
-  const rest = Math.max(0, SPLASH_MIN_MS - (Date.now() - SPLASH_START_TS));
-  setTimeout(() => { if (!splashFinished) finishSplashNow(); }, rest);
+  initSplashV2(el);
 }
 
 // 数据加载完成信号：与开屏/飞落并行；新版收尾由时间线统一控制，不截断完整开屏
@@ -1022,8 +1019,6 @@ function notifySplashDataReady() {
   window.__splashV2DataReady = true;
 }
 
-// 旧版弱网/脚本异常兜底：最多 1.2s 必撤（新版由 initSplashV2 自行兜底）
-setTimeout(() => { if (!splashFinished && !splashV2Active) finishSplashNow(); }, SPLASH_MAX_MS);
 window.hideSplashScreen = hideSplashScreen;
 window.skipSplashScreen = skipSplashScreen;
 window.notifySplashDataReady = notifySplashDataReady;

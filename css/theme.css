@@ -1034,7 +1034,7 @@ select::-moz-focus-inner { border: 0; }
   cursor: grab;
 }
 
-/* ================= 全屏开屏：浅灰蓝底 · 轨迹线 → 三颗成员色星点 → ONERLAND（600ms） ================= */
+/* ================= 全屏开屏：新版 Logo Kit 动效（访客进站即播） ================= */
 #app-splash-screen {
   position: fixed;
   inset: 0;
@@ -1042,87 +1042,15 @@ select::-moz-focus-inner { border: 0; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #eef1f6;
+  background: #10142E;
   overflow: hidden;
-  transition: opacity 0.16s ease, visibility 0.16s ease;
 }
-#app-splash-screen.is-hiding {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-.splash-stage {
-  position: relative;
-  width: min(260px, 76vw);
-  height: 132px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.splash-trail {
-  position: absolute;
-  left: 8%;
-  top: 34px;
-  width: 80%;
-  height: 28px;
-  pointer-events: none;
-}
-.splash-trail svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.splash-trail path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: splashTrailDraw 0.42s cubic-bezier(0.35, 0, 0.2, 1) 0.02s forwards;
-}
-.splash-star {
-  position: absolute;
-  left: 87%;
-  top: 42px;
-  width: 8px;
-  height: 8px;
-  opacity: 0;
-  transform: translate(-50%, 0) scale(0.25);
-  transform-origin: center;
-  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.12));
-  animation: splashStar 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
-}
-.splash-star svg { display: block; width: 100%; height: 100%; fill: currentColor; }
-.splash-star--ling { color: #32b5e1; margin-left: -5px; margin-top: -3px; animation-delay: 0.30s; }
-.splash-star--yang { color: #f90092; width: 7px; height: 7px; margin-left: 3px; margin-top: 3px; filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.12)) saturate(0.85); animation-delay: 0.37s; }
-.splash-star--yue { color: #9c73ef; margin-left: 3px; margin-top: -9px; animation-delay: 0.44s; }
-.splash-logo {
-  display: block;
-  margin-top: 54px;
-  width: min(48vw, 200px);
-  max-width: 70vw;
-  height: auto;
-  opacity: 0;
-  animation: splashLogo 0.28s ease 0.20s forwards;
-}
-@keyframes splashTrailDraw { to { stroke-dashoffset: 0; } }
-@keyframes splashStar {
-  0% { opacity: 0; transform: translate(-50%, 0) scale(0.25) rotate(-20deg); }
-  70% { opacity: 1; transform: translate(-50%, 0) scale(1.22) rotate(4deg); }
-  100% { opacity: 1; transform: translate(-50%, 0) scale(1) rotate(0deg); }
-}
-@keyframes splashLogo {
-  0% { opacity: 0; transform: translateY(4px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .splash-star, .splash-logo { animation: none; }
-  .splash-trail path { animation: none; stroke-dashoffset: 0; }
-  .splash-star { opacity: 1; transform: translate(-50%, 0); }
-  .splash-logo { opacity: 1; transform: none; }
-}
-
-/* 新版 Logo Kit 开屏（仅管理员试用；访客仍走上面的旧版样式） */
-.splash-legacy { display: flex; align-items: center; justify-content: center; }
-.splash-v2-stage { display: none; width: 100%; height: 100%; align-items: center; justify-content: center; padding: 0 12px; box-sizing: border-box; }
 #app-splash-screen.is-splash-v2 { background: #10142E; }
-#app-splash-screen.is-splash-v2 .splash-legacy { display: none; }
-#app-splash-screen.is-splash-v2 .splash-v2-stage { display: flex; }
+.splash-v2-stage { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; padding: 0 12px; box-sizing: border-box; }
 .splash-v2-svg { display: block; width: 59.5vw; max-width: 59.5vw; height: auto; overflow: visible; transform-origin: 0 0; will-change: transform; }
-#app-splash-screen.is-splash-pending .splash-v2-svg { opacity: 0; }
+#app-splash-screen.is-splash-pending .splash-v2-svg,
+#app-splash-screen.is-splash-pending .splash-v2-reduced-logo { opacity: 0; }
+.splash-v2-reduced-logo { display: none; opacity: 1; }
 .splash-v2-orbit { stroke-dasharray: 100; stroke-dashoffset: 0; transition: stroke 400ms cubic-bezier(0.45, 0, 0.55, 1); }
 .splash-v2-planet { stroke-dasharray: 194.78; stroke-dashoffset: 0; transition: stroke 400ms cubic-bezier(0.45, 0, 0.55, 1); }
 .splash-v2-star { transform-box: fill-box; transform-origin: center; opacity: 1; }
@@ -1169,6 +1097,23 @@ select::-moz-focus-inner { border: 0; }
 #app-splash-screen.is-splash-v2.is-splash-fly-go .splash-v2-planet { stroke: #222222; }
 #app-splash-screen.is-splash-v2.is-splash-fly-go .splash-v2-wordmark { fill: #222222; transition: fill 300ms cubic-bezier(0.45, 0, 0.55, 1) 100ms; }
 body.splash-v2-flight .header-brand-logo { opacity: 0 !important; visibility: hidden !important; }
+/* 当天重复打开：直接浅色首页，顶栏 logo 淡入，不出现深底静态屏 */
+html.splash-repeat-home #app-splash-screen { display: none !important; }
+html.splash-repeat-home .header-brand-logo { animation: splashHeaderLogoIn 220ms ease-out both; }
+@keyframes splashHeaderLogoIn { from { opacity: 0; } to { opacity: 1; } }
+/* 减少动态效果：浅底 + 顶栏位置 logo，不播深底居中静态屏 */
+#app-splash-screen.is-splash-v2.is-splash-reduced-light { background: linear-gradient(180deg, #f8f9fb 0%, #eceff4 100%); }
+#app-splash-screen.is-splash-v2.is-splash-reduced-light .splash-v2-stage { display: none; }
+#app-splash-screen.is-splash-v2.is-splash-reduced-light .splash-v2-reduced-logo {
+  display: block;
+  position: absolute;
+  left: var(--splash-reduced-x, 140px);
+  top: var(--splash-reduced-y, 6px);
+  width: var(--splash-reduced-w, 144px);
+  height: var(--splash-reduced-h, 40px);
+  max-width: none;
+  pointer-events: none;
+}
 @keyframes splashV2PlanetDraw { to { stroke-dashoffset: 0; } }
 @keyframes splashV2OrbitBack { to { stroke-dashoffset: 0; } }
 @keyframes splashV2OrbitFront { to { stroke-dashoffset: 0; } }
