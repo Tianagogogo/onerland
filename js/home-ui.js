@@ -676,8 +676,9 @@ const SPLASH_MIN_MS = 600;    // 旧版访客开屏动效完整播放时长
 const SPLASH_FADE_MS = 160;   // 淡出时长
 const SPLASH_MAX_MS = 1200;   // 旧版脚本异常兜底：最多 1.2s 必撤
 // 新版 Logo Kit 开屏（管理员试用；访客保持旧版）
-const SPLASH_V2_INTRO_MS = 650;   // 深底开屏动效约 700ms（各阶段 0–645ms 收尾）
-const SPLASH_V2_FLY_MS = 420;     // 飞落顶栏过渡 400ms + 20ms 缓冲，确保完全落位再交接，整体 1.1s 内
+const SPLASH_V2_FLY_START_MS = 600; // 飞落在字样淡入（480–680ms）尾段提前约 100ms 起步，速度不断档
+const SPLASH_V2_FLY_MS = 400;     // 飞落 400ms easeInOut
+const SPLASH_V2_FLY_REMOVE_MS = 415; // 过渡结束留 15ms 收尾后再移除遮罩，整体 <1.1s
 const SPLASH_V2_FADE_MS = 160;
 const SPLASH_V2_REPEAT_HOLD_MS = 140;   // 当天重复打开：约 300ms 淡入淡出，不飞
 const SPLASH_V2_REDUCED_HOLD_MS = 300;  // prefers-reduced-motion：静态展示约 300ms，不飞
@@ -690,6 +691,7 @@ let splashV2Mode = '';
 let splashV2StartTs = 0;
 let splashV2Raf = 0;
 let splashV2Timers = [];
+let splashV2Animations = [];
 
 function splashV2AdminAllowed() {
   try {
@@ -757,9 +759,9 @@ function splashV2OrbitPoint(tDeg) {
 }
 
 const SPLASH_V2_DOTS = [
-  { key: 'pink', fx: 9, fy: 77, r: 4.2, startT: 135, endT: 188, delay: 320, dur: 145 },
-  { key: 'blue', fx: 65, fy: 74.5, r: 4.6, startT: 135, endT: 85, delay: 410, dur: 145 },
-  { key: 'purple', fx: 101.8, fy: 43.1, r: 4.2, startT: 50, endT: -2, delay: 500, dur: 145 }
+  { key: 'pink', fx: 9, fy: 77, r: 4.2, startT: 135, endT: 188, delay: 280, dur: 140 },
+  { key: 'blue', fx: 65, fy: 74.5, r: 4.6, startT: 135, endT: 85, delay: 370, dur: 140 },
+  { key: 'purple', fx: 101.8, fy: 43.1, r: 4.2, startT: 50, endT: -2, delay: 460, dur: 140 }
 ];
 
 function setSplashV2DotsFinal(el) {
@@ -828,7 +830,7 @@ function initSplashV2(el) {
   if (full) {
     el.classList.add('is-splash-animate');
     startSplashV2Dots(el);
-    splashV2Timers.push(setTimeout(() => { if (!splashFinished) startSplashV2Fly(el); }, SPLASH_V2_INTRO_MS));
+    splashV2Timers.push(setTimeout(() => { if (!splashFinished) startSplashV2Fly(el); }, SPLASH_V2_FLY_START_MS));
   } else {
     el.classList.remove('is-splash-animate');
     el.classList.add('is-splash-static');
@@ -870,10 +872,41 @@ function startSplashV2Fly(el) {
   el.style.setProperty('--splash-fly-sy', scaleY.toFixed(6));
   splashV2Mode = 'flying';
   document.body.classList.add('splash-v2-flight'); // 飞行期间藏起顶栏原 logo，避免双 logo
-  el.classList.add('is-splash-fly');               // 先挂过渡属性
-  void svg.getBoundingClientRect();               // 强制提交起始样式，确保紧接着的样式变化触发过渡
-  el.classList.add('is-splash-fly-go');           // 触发 transform / 背景 / 颜色过渡
-  splashV2Timers.push(setTimeout(() => { if (!splashFinished) landSplashV2(el); }, SPLASH_V2_FLY_MS));
+  const ease = 'cubic-bezier(0.45, 0, 0.55, 1)';   // easeInOut：慢起步、落位前减速
+  const dur = SPLASH_V2_FLY_MS;
+  if (typeof svg.animate === 'function') {
+    // Web Animations API：同一时间线驱动位移/缩放/背景淡出/线条字样变深，避免同步改类在部分浏览器不触发过渡
+    if (splashV2Animations.length) { splashV2Animations.forEach(a => { try { a.cancel(); } catch (e) {} }); splashV2Animations = []; }
+    splashV2Animations.push(el.animate(
+      [{ backgroundColor: 'rgb(16, 20, 46)' }, { backgroundColor: 'rgba(16, 20, 46, 0)' }],
+      { duration: dur, easing: ease, fill: 'forwards' }
+    ));
+    splashV2Animations.push(svg.animate(
+      [{ transform: 'translate3d(0px, 0px, 0) scale(1, 1)' },
+       { transform: `translate3d(${dx.toFixed(3)}px, ${dy.toFixed(3)}px, 0) scale(${scaleX.toFixed(6)}, ${scaleY.toFixed(6)})` }],
+      { duration: dur, easing: ease, fill: 'forwards' }
+    ));
+    el.querySelectorAll('.splash-v2-orbit, .splash-v2-planet').forEach(node => {
+      splashV2Animations.push(node.animate(
+        [{ stroke: 'rgb(255, 255, 255)' }, { stroke: 'rgb(34, 34, 34)' }],
+        { duration: dur, easing: ease, fill: 'forwards' }
+      ));
+    });
+    const wordmark = el.querySelector('.splash-v2-wordmark');
+    if (wordmark) {
+      // 前 100ms 与字样淡入尾段重叠：保持纯白，淡入结束后再用 300ms 随飞落过渡到顶栏深色
+      splashV2Animations.push(wordmark.animate(
+        [{ fill: 'rgb(255, 255, 255)' }, { fill: 'rgb(34, 34, 34)' }],
+        { duration: dur - 100, delay: 100, easing: ease, fill: 'forwards' }
+      ));
+    }
+  } else {
+    // 兜底：不支持 WAAPI 时走 CSS transition
+    el.classList.add('is-splash-fly');
+    void svg.getBoundingClientRect();
+    el.classList.add('is-splash-fly-go');
+  }
+  splashV2Timers.push(setTimeout(() => { if (!splashFinished) landSplashV2(el); }, SPLASH_V2_FLY_REMOVE_MS));
 }
 
 function landSplashV2(el) {
@@ -881,6 +914,7 @@ function landSplashV2(el) {
   splashFinished = true;
   if (splashV2Raf) { try { cancelAnimationFrame(splashV2Raf); } catch (e) {} splashV2Raf = 0; }
   if (splashV2Timers.length) { splashV2Timers.forEach(clearTimeout); splashV2Timers = []; }
+  if (splashV2Animations.length) { splashV2Animations.forEach(a => { try { a.cancel(); } catch (e) {} }); splashV2Animations = []; }
   splashV2Active = false;
   splashV2Mode = '';
   document.body.classList.remove('splash-v2-flight');
@@ -911,6 +945,7 @@ function finishSplashNow() {
   if (splashFinished === false) splashFinished = true;
   if (splashV2Raf) { try { cancelAnimationFrame(splashV2Raf); } catch (e) {} splashV2Raf = 0; }
   if (splashV2Timers.length) { splashV2Timers.forEach(clearTimeout); splashV2Timers = []; }
+  if (splashV2Animations.length) { splashV2Animations.forEach(a => { try { a.cancel(); } catch (e) {} }); splashV2Animations = []; }
   splashV2Active = false;
   splashV2Mode = '';
   document.body.classList.remove('splash-v2-flight');
