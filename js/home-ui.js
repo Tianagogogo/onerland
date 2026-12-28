@@ -676,7 +676,7 @@ const SPLASH_MIN_MS = 600;    // 旧版访客开屏动效完整播放时长
 const SPLASH_FADE_MS = 160;   // 淡出时长
 const SPLASH_MAX_MS = 1200;   // 旧版脚本异常兜底：最多 1.2s 必撤
 // 新版 Logo Kit 开屏（管理员试用；访客保持旧版）
-const SPLASH_V2_FLY_START_MS = 600; // 飞落在字样淡入（480–680ms）尾段提前约 100ms 起步，速度不断档
+const SPLASH_V2_FLY_START_MS = 580; // 飞落在字样淡入（480–680ms）尾段重叠约 100ms 起步，速度不断档
 const SPLASH_V2_FLY_MS = 400;     // 飞落 400ms easeInOut
 const SPLASH_V2_FLY_REMOVE_MS = 430; // 过渡结束留 30ms 收尾后再移除遮罩，整体 <1.1s
 const SPLASH_V2_FADE_MS = 160;
@@ -881,11 +881,32 @@ function startSplashV2Fly(el) {
       [{ backgroundColor: 'rgb(16, 20, 46)' }, { backgroundColor: 'rgba(16, 20, 46, 0)' }],
       { duration: dur, easing: ease, fill: 'forwards' }
     ));
-    splashV2Animations.push(svg.animate(
+    const mainFlyAnim = svg.animate(
       [{ transform: 'translate3d(0px, 0px, 0) scale(1, 1)' },
        { transform: `translate3d(${dx.toFixed(3)}px, ${dy.toFixed(3)}px, 0) scale(${scaleX.toFixed(6)}, ${scaleY.toFixed(6)})` }],
       { duration: dur, easing: ease, fill: 'forwards' }
-    ));
+    );
+    splashV2Animations.push(mainFlyAnim);
+    if (mainFlyAnim && mainFlyAnim.finished) {
+      mainFlyAnim.finished.then(() => { if (!splashFinished) landSplashV2(el); }).catch(() => {});
+    }
+    // 飞落同时把开屏放大的星球/字样比例平滑收回 Logo Kit 原始横版比例，落位时与顶栏原 logo 内部几何完全重合
+    const iconWrap = el.querySelector('.splash-v2-icon-wrap');
+    if (iconWrap) {
+      splashV2Animations.push(iconWrap.animate(
+        [{ transform: 'translate(-13.451613px, -19.322581px) scale(1.129032, 1.129032) translate(8px, 0px)' },
+         { transform: 'translate(0px, 0px) scale(0.534562, 0.75) translate(8px, 0px)' }],
+        { duration: dur, easing: ease, fill: 'forwards' }
+      ));
+    }
+    const wmWrap = el.querySelector('.splash-v2-wordmark-wrap');
+    if (wmWrap) {
+      splashV2Animations.push(wmWrap.animate(
+        [{ transform: 'translate(66.821813px, 20.660149px) scale(0.392245, 0.392245)' },
+         { transform: 'translate(0px, 0px) scale(0.534562, 0.75)' }],
+        { duration: dur, easing: ease, fill: 'forwards' }
+      ));
+    }
     el.querySelectorAll('.splash-v2-orbit, .splash-v2-planet').forEach(node => {
       splashV2Animations.push(node.animate(
         [{ stroke: 'rgb(255, 255, 255)' }, { stroke: 'rgb(34, 34, 34)' }],
@@ -900,13 +921,18 @@ function startSplashV2Fly(el) {
         { duration: dur - 100, delay: 100, easing: ease, fill: 'forwards' }
       ));
     }
+    // 统一对齐到当前时间线起点，避免 rAF 首帧延迟导致飞落拖尾/落位晚于 1s
+    const tlNow = document.timeline && document.timeline.currentTime;
+    if (tlNow != null) {
+      splashV2Animations.forEach(a => { try { if (a.startTime == null) a.startTime = tlNow; } catch (e) {} });
+    }
   } else {
     // 兜底：不支持 WAAPI 时走 CSS transition
     el.classList.add('is-splash-fly');
     void svg.getBoundingClientRect();
     el.classList.add('is-splash-fly-go');
   }
-  splashV2Timers.push(setTimeout(() => { if (!splashFinished) landSplashV2(el); }, SPLASH_V2_FLY_REMOVE_MS));
+  splashV2Timers.push(setTimeout(() => { if (!splashFinished) landSplashV2(el); }, SPLASH_V2_FLY_REMOVE_MS + 30));
 }
 
 function landSplashV2(el) {
