@@ -36,8 +36,8 @@
   const START_SLOP = 6;
   const CANCEL_SLOP = 14;
   const REST_Y = 0;
-  const HIDDEN_Y = -104;
-  const CONTENT_SHIFT = 88;
+  const HIDDEN_Y = -83.2;
+  const CONTENT_SHIFT = 70.4;
   const REST_OPACITY = 1;
   const REFRESH_MS = 820;
   const SETTLE_MS = 340;
@@ -220,7 +220,7 @@
 
   function setIndicatorY(y) {
     if (!indicator) return;
-    indicator.style.transform = `translate(calc(-50% + 4px), ${y.toFixed(1)}px)`;
+    indicator.style.transform = `translate(calc(-50% + 3.2px), ${y.toFixed(1)}px)`;
   }
 
   function showIndicator() {
