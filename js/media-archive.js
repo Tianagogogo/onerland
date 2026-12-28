@@ -25,7 +25,7 @@
   }
   const DATA_URL = 'data/media-archive.json?v=20261226_1445';
   const LIVE_FEED_URL = 'data/live-feed.json?v=20261227_1450';
-  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0214';
+  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0251';
   const IG_PUBLIC_BASE = 'https://img.onerland.com/';
   const LIVE_BUCKET_PATH = '/storage/v1/object/public/media-live/feed.json';
   const LIVE_CONFIRMED_KEY = 'onerland_live_media_confirmed_v1';

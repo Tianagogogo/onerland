@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v914';
+const CACHE_NAME = 'onerland-pwa-v915';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   './tour_data.json',
   './data/shows-fallback.json',
   './css/theme.css',
+  './css/design-tokens.css',
   './css/mini-phone.css',
   './js/config.js',
   './js/net-guard.js',
