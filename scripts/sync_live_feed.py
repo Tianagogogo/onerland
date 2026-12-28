@@ -3,6 +3,7 @@
 - Cookie 只留在本机 WebMoniter/config.yml 与 Docker，不进入本脚本或输出。
 - 新动态进入 pending；管理员在封面墙点「确认入库」后由 /api/admin 移到 confirmed。
 - 数据存 Supabase Storage 公开桶 media-live/feed.json，前端通过 /sb 读取；同时写仓库 data/live-feed.json 作离线兜底。
+- B站动态不走本脚本：由 scripts/sync_bili_daily.py 直接写入「ONER小日常」，不进封面墙/实时动态条。
 用法：python3 scripts/sync_live_feed.py [--dry-run] [--no-upload]
 """
 import argparse, datetime, hashlib, json, os, re, sys, time, urllib.parse, urllib.request, urllib.error, sqlite3
