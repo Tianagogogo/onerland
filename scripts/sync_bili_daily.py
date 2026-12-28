@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""把 WebMoniter 抓到的 ONER 官方 B站新动态同步进 ONERLAND「ONER小日常」。
+"""把 WebMoniter 抓到的烤鸭集团 B站新投稿里属于 ONER 的视频同步进「ONER小日常」。
 
-- 数据源：WebMoniter SQLite `data/data.db` 的 `bilibili_dynamic_items` 表（只读消费）。
-- 去向：Supabase `oner_daily_videos`，走现有幂等 RPC `admin_upsert_oner_daily`。
+口径（2026-12-28 起）：
+- 只消费 WebMoniter SQLite 里烤鸭集团 UID 172392717 的新动态；ONER 官号 670365731 只记录不写入。
+- 判断顺序：标题或 tag 含 HIGH5 / BC221 / 坤音三代等其他艺人关键词的先排除跳过并记日志；
+  否则 tag 含 ONER / 灵超 / 岳岳 / 木子洋 的视频自动进小日常。
+- 标题/tag 判断不了的进待确认（imported=4），不自动写入；tag 取不到也进待确认。
+- 专栏/纯图文等无 BV 动态跳过并记日志（imported=2）。
+- 已在云端小日常里的 BV 跳过不覆盖（imported=3）；写入时使用 B站原发布日期。
 - 红线：B站内容绝不写入封面墙 / 实时动态条（不碰 media-live/feed.json、media-archive.json）。
-- 只有带 BV 号的视频动态才有小日常入口；纯图文动态标记跳过。
-- 已在云端小日常里的 BV 不重复覆盖，保留管理员手工维护的信息。
 - Cookie 只留在 WebMoniter 本机配置；本脚本只读 .env.backup 的 Supabase 配置，不打印密钥。
 
+imported 状态：0=待处理，1=已入小日常，2=非视频跳过，3=云端已有，4=待人工确认，5=其他艺人跳过。
 用法：python3 scripts/sync_bili_daily.py [--dry-run]
 """
 import argparse
@@ -29,6 +33,11 @@ TZ = datetime.timezone(datetime.timedelta(hours=8))
 BVID_RE = re.compile(r'BV[0-9A-Za-z]{10}')
 LOG_DIR = os.environ.get('ONERLAND_BILI_LOG_DIR') or os.path.expanduser('~/Library/Logs/ONERLAND')
 LOG_FILE = os.path.join(LOG_DIR, 'bili-daily-sync.log')
+KAOYA_UID = '172392717'
+TAG_API = 'https://api.bilibili.com/x/tag/archive/tags?bvid='
+TAG_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+ONER_TAG_TOKENS = ('ONER', '灵超', '岳岳', '木子洋')
+OTHER_ARTIST_TAG_TOKENS = ('HIGH5', 'BC221', '坤音三代')
 
 
 def log(msg):
@@ -73,6 +82,44 @@ def clean_title(raw, bvid):
     if not title or re.match(r'^https?://', title, flags=re.I):
         title = '小日常 ' + bvid
     return title[:200]
+
+
+def _match_tokens(text, tokens):
+    text = str(text or '').upper()
+    return any(token.upper() in text for token in tokens)
+
+
+def classify_video(title, tags):
+    """判断归属：other=其他艺人跳过（标题/tag 优先排除），oner=进小日常，unknown=待确认。"""
+    if _match_tokens(title, OTHER_ARTIST_TAG_TOKENS):
+        return 'other'
+    names = [str(t or '').strip() for t in (tags or []) if str(t or '').strip()]
+    joined = ' '.join(names)
+    if _match_tokens(joined, OTHER_ARTIST_TAG_TOKENS):
+        return 'other'
+    if _match_tokens(joined, ONER_TAG_TOKENS):
+        return 'oner'
+    return 'unknown'
+
+
+def fetch_video_tags(bvid):
+    """只读查询 B站视频 tag 列表；请求失败返回 None（进入待确认，不写入）。"""
+    url = TAG_API + urllib.parse.quote(bvid)
+    req = urllib.request.Request(url, headers={
+        'User-Agent': TAG_USER_AGENT,
+        'Referer': 'https://www.bilibili.com/video/' + bvid,
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            payload = json.loads(r.read().decode('utf-8'))
+        if payload.get('code') != 0:
+            return None
+        data = payload.get('data')
+        if not isinstance(data, list):
+            return None
+        return [str(item.get('tag_name') or '').strip() for item in data if isinstance(item, dict) and item.get('tag_name')]
+    except Exception:
+        return None
 
 
 def fetch_existing_bvids(env):
@@ -122,8 +169,8 @@ def main():
             rows = con.execute(
                 "SELECT uid, dynamic_id, uname, dynamic_type, bvid, title, text, url, pub_ts, first_seen_at "
                 "FROM bilibili_dynamic_items "
-                "WHERE is_new=1 AND imported=0 ORDER BY pub_ts ASC, first_seen_at ASC LIMIT ?",
-                (max(1, args.limit),),
+                "WHERE uid=? AND is_new=1 AND imported=0 ORDER BY pub_ts ASC, first_seen_at ASC LIMIT ?",
+                (KAOYA_UID, max(1, args.limit)),
             ).fetchall()
         except sqlite3.OperationalError as e:
             if 'no such table' in str(e):
@@ -142,6 +189,8 @@ def main():
         imported = 0
         skipped = 0
         duplicated = 0
+        skipped_other = 0
+        pending_manual = 0
         failed = 0
         for row in rows:
             dynamic_id = str(row['dynamic_id'] or '')
@@ -168,6 +217,51 @@ def main():
                         (row['uid'], dynamic_id),
                     )
                 continue
+
+            title_text = clean_title(raw_title, bvid)
+            if classify_video(title_text, None) == 'other':
+                skipped_other += 1
+                log('[skip] 标题含其他艺人关键词，先进小日常排除: BV=%s title=%s' % (bvid, title_text[:120]))
+                if not args.dry_run:
+                    con.execute(
+                        "UPDATE bilibili_dynamic_items SET imported=5 WHERE uid=? AND dynamic_id=?",
+                        (row['uid'], dynamic_id),
+                    )
+                continue
+
+            tags = fetch_video_tags(bvid)
+            if tags is None:
+                pending_manual += 1
+                log('[pending] 视频 tag 获取失败，待人工确认不写入: BV=%s title=%s uid=%s dynamic=%s' % (
+                    bvid, title_text[:80], row['uid'], dynamic_id))
+                if not args.dry_run:
+                    con.execute(
+                        "UPDATE bilibili_dynamic_items SET imported=4 WHERE uid=? AND dynamic_id=?",
+                        (row['uid'], dynamic_id),
+                    )
+                continue
+            decision = classify_video(title_text, tags)
+            tag_text = ' / '.join(tags) if tags else '（无 tag）'
+            if decision == 'other':
+                skipped_other += 1
+                log('[skip] 其他艺人关键词，不进小日常: BV=%s title=%s tags=%s' % (bvid, title_text[:80], tag_text))
+                if not args.dry_run:
+                    con.execute(
+                        "UPDATE bilibili_dynamic_items SET imported=5 WHERE uid=? AND dynamic_id=?",
+                        (row['uid'], dynamic_id),
+                    )
+                continue
+            if decision == 'unknown':
+                pending_manual += 1
+                log('[pending] 标题/tag 无法判断归属，待人工确认不写入: BV=%s title=%s tags=%s' % (
+                    bvid, title_text[:80], tag_text))
+                if not args.dry_run:
+                    con.execute(
+                        "UPDATE bilibili_dynamic_items SET imported=4 WHERE uid=? AND dynamic_id=?",
+                        (row['uid'], dynamic_id),
+                    )
+                continue
+            log('[tag] ONER 归属确认: BV=%s title=%s tags=%s' % (bvid, title_text[:60], tag_text))
 
             ts = float(row['pub_ts'] or 0)
             if ts <= 0:
@@ -215,6 +309,8 @@ def main():
             'imported': imported,
             'skipped_non_video': skipped,
             'already_exists': duplicated,
+            'skipped_other_artist': skipped_other,
+            'pending_manual': pending_manual,
             'failed': failed,
         }
         log(json.dumps(summary, ensure_ascii=False))
