@@ -672,11 +672,175 @@ function closeAnniversaryTargetPicker() {
 // ================= 开屏过渡收尾 =================
 // 遮罩只做顶层 fixed 淡出：主页面与海报从第 0 秒就在后台并发加载，绝不被遮罩阻塞。
 const SPLASH_START_TS = (window.performance && performance.timing && performance.timing.navigationStart) ? performance.timing.navigationStart : Date.now();
-const SPLASH_MIN_MS = 600;    // 品牌动效完整播放时长：轨迹线 → 三颗星 → ONERLAND，600ms 进首页
+const SPLASH_MIN_MS = 600;    // 旧版访客开屏动效完整播放时长
 const SPLASH_FADE_MS = 160;   // 淡出时长
-const SPLASH_MAX_MS = 1200;   // 脚本异常兜底：最多 1.2s 必撤
+const SPLASH_MAX_MS = 1200;   // 旧版脚本异常兜底：最多 1.2s 必撤
+// 新版 Logo Kit 开屏（管理员试用；访客保持旧版）
+const SPLASH_V2_DURATION_MS = 1000;
+const SPLASH_V2_FADE_MS = 160;
+const SPLASH_V2_REPEAT_HOLD_MS = 140;   // 当天重复打开：约 300ms 淡入淡出
+const SPLASH_V2_REDUCED_HOLD_MS = 300;  // prefers-reduced-motion：静态展示约 300ms
+const SPLASH_V2_SEEN_KEY = 'onerland_splash_logo_v2_seen_date_v1';
+const SPLASH_V2_TRIAL_KEY = 'onerland_splash_v2_admin_trial_v1';
+const SPLASH_V2_EARLY_FADE_MIN_MS = 250; // 本地缓存秒回（<250ms）时不截断首次完整开屏；加载在动画进行中完成则提前淡出
 let splashFinished = false;
 let splashScheduled = false;
+let splashV2Active = false;
+let splashV2Mode = '';
+let splashV2StartTs = 0;
+let splashV2Raf = 0;
+let splashV2Timers = [];
+
+function splashV2AdminAllowed() {
+  try {
+    if (typeof AppState !== 'undefined' && AppState && (AppState.isAdmin || AppState.isAdminPasswordVerified)) return true;
+    if (typeof getStoredAdminToken === 'function' && getStoredAdminToken()) return true;
+    if (typeof getStoredSession === 'function' && typeof isAdminEmail === 'function') {
+      const session = getStoredSession();
+      const email = session && session.user && session.user.email;
+      if (email && isAdminEmail(email)) return true;
+    }
+  } catch (e) { /* ignore */ }
+  return false;
+}
+
+// 直调 URL 入口：非管理员直接拦截并清理参数；管理员可用 ?splash_v2=0 退出试用
+function guardSplashV2UrlEntry() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('splash_v2')) return;
+    const raw = url.searchParams.get('splash_v2');
+    if (splashV2AdminAllowed()) {
+      localStorage.setItem(SPLASH_V2_TRIAL_KEY, raw === '0' ? '0' : '1');
+      url.searchParams.delete('splash_v2');
+      window.history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+      return;
+    }
+    url.searchParams.delete('splash_v2');
+    window.history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+    if (typeof showToast === 'function') showToast('新版开屏仅管理员可试用');
+  } catch (e) { /* ignore */ }
+}
+
+function isSplashV2TrialEnabled() {
+  if (!splashV2AdminAllowed()) return false;
+  try { return localStorage.getItem(SPLASH_V2_TRIAL_KEY) !== '0'; } catch (e) { return true; }
+}
+
+function splashV2TodayKey() {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+function splashV2SeenToday() {
+  try { return localStorage.getItem(SPLASH_V2_SEEN_KEY) === splashV2TodayKey(); } catch (e) { return false; }
+}
+
+function markSplashV2SeenToday() {
+  try { localStorage.setItem(SPLASH_V2_SEEN_KEY, splashV2TodayKey()); } catch (e) { /* ignore */ }
+}
+
+// 轨道椭圆（-20°）上的参数点；用于三颗成员色点沿前弧滑行
+function splashV2OrbitPoint(tDeg) {
+  const rad = tDeg * Math.PI / 180;
+  const lx = 50 * Math.cos(rad);
+  const ly = 15 * Math.sin(rad);
+  const theta = -20 * Math.PI / 180;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  return {
+    x: 56 + lx * cos - ly * sin,
+    y: 62 + lx * sin + ly * cos
+  };
+}
+
+const SPLASH_V2_DOTS = [
+  { key: 'pink', fx: 9, fy: 77, r: 4.2, startT: 135, endT: 188, delay: 460, dur: 300 },
+  { key: 'blue', fx: 65, fy: 74.5, r: 4.6, startT: 135, endT: 85, delay: 550, dur: 300 },
+  { key: 'purple', fx: 101.8, fy: 43.1, r: 4.2, startT: 50, endT: -2, delay: 640, dur: 280 }
+];
+
+function setSplashV2DotsFinal(el) {
+  if (!el) return;
+  SPLASH_V2_DOTS.forEach(cfg => {
+    const dot = el.querySelector(`[data-splash-dot="${cfg.key}"]`);
+    if (!dot) return;
+    dot.setAttribute('transform', `translate(${cfg.fx} ${cfg.fy})`);
+    dot.style.opacity = '1';
+  });
+}
+
+function startSplashV2Dots(el) {
+  const startTs = (window.performance && performance.now) ? performance.now() : Date.now();
+  const dots = SPLASH_V2_DOTS.map(cfg => Object.assign({}, cfg, { el: el.querySelector(`[data-splash-dot="${cfg.key}"]`) }));
+  const easeOutCubic = p => 1 - Math.pow(1 - p, 3);
+  dots.forEach(d => {
+    if (!d.el) return;
+    const p0 = splashV2OrbitPoint(d.startT);
+    d.el.setAttribute('transform', `translate(${p0.x.toFixed(3)} ${p0.y.toFixed(3)})`);
+    d.el.style.opacity = '0';
+  });
+  const frame = now => {
+    if (splashFinished) return;
+    const elapsed = now - startTs;
+    let pending = false;
+    dots.forEach(d => {
+      if (!d.el) return;
+      const rawP = (elapsed - d.delay) / d.dur;
+      if (rawP <= 0) { pending = true; return; }
+      const p = Math.min(1, rawP);
+      if (p < 1) pending = true;
+      const eased = easeOutCubic(p);
+      const t = d.startT + (d.endT - d.startT) * eased;
+      const pos = splashV2OrbitPoint(t);
+      // 最后 18% 平滑吸附到 Logo 原图精确坐标，保证定格与原图完全重合
+      let k = 0;
+      if (p > 0.82) {
+        const rawK = Math.min(1, (p - 0.82) / 0.18);
+        k = rawK * rawK * (3 - 2 * rawK);
+      }
+      const x = pos.x + (d.fx - pos.x) * k;
+      const y = pos.y + (d.fy - pos.y) * k;
+      d.el.setAttribute('transform', `translate(${x.toFixed(3)} ${y.toFixed(3)})`);
+      d.el.style.opacity = p < 0.12 ? String((p / 0.12).toFixed(3)) : '1';
+    });
+    if (pending) {
+      splashV2Raf = window.requestAnimationFrame(frame);
+    } else {
+      setSplashV2DotsFinal(el);
+    }
+  };
+  splashV2Raf = window.requestAnimationFrame(frame);
+}
+
+function initSplashV2(el) {
+  splashV2Active = true;
+  splashV2StartTs = (window.performance && performance.now) ? performance.now() : Date.now();
+  const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const repeat = splashV2SeenToday();
+  const full = !reduced && !repeat;
+  splashV2Mode = full ? 'full' : (reduced ? 'reduced' : 'repeat');
+  el.classList.remove('is-splash-pending');
+  el.classList.add('is-splash-v2');
+  markSplashV2SeenToday();
+  if (full) {
+    el.classList.add('is-splash-animate');
+    startSplashV2Dots(el);
+    splashV2Timers.push(setTimeout(() => { if (!splashFinished) finishSplashNow(); }, SPLASH_V2_DURATION_MS));
+  } else {
+    el.classList.remove('is-splash-animate');
+    el.classList.add('is-splash-static');
+    if (reduced) el.classList.add('is-splash-reduced');
+    if (repeat) el.classList.add('is-splash-repeat');
+    setSplashV2DotsFinal(el);
+    const hold = reduced ? SPLASH_V2_REDUCED_HOLD_MS : SPLASH_V2_REPEAT_HOLD_MS;
+    splashV2Timers.push(setTimeout(() => { if (!splashFinished) finishSplashNow(); }, hold));
+  }
+  // 新版开屏自己的异常兜底（旧版 1.2s 兜底不再介入）
+  splashV2Timers.push(setTimeout(() => { if (!splashFinished) finishSplashNow(); }, 1800));
+}
 
 function homeBootCacheHit() {
   try {
@@ -695,16 +859,21 @@ function homeBootCacheHit() {
 
 function finishSplashNow() {
   if (splashFinished === false) splashFinished = true;
+  if (splashV2Raf) { try { cancelAnimationFrame(splashV2Raf); } catch (e) {} splashV2Raf = 0; }
+  if (splashV2Timers.length) { splashV2Timers.forEach(clearTimeout); splashV2Timers = []; }
+  splashV2Active = false;
+  splashV2Mode = '';
   const el = document.getElementById('app-splash-screen');
   if (typeof ensurePosterImagesVisible === 'function') ensurePosterImagesVisible();
   if (!el) return;
   if (el.dataset.hiding === '1') return;
   el.dataset.hiding = '1';
   el.classList.add('is-hiding');
+  const fadeMs = el.classList.contains('is-splash-v2') ? SPLASH_V2_FADE_MS : SPLASH_FADE_MS;
   // 淡出结束后再从 DOM 移除，期间底层页面已经完全可交互
-  setTimeout(() => { if (el && el.parentNode) el.remove(); }, SPLASH_FADE_MS + 60);
+  setTimeout(() => { if (el && el.parentNode) el.remove(); }, fadeMs + 60);
   // 遮罩撤掉后再补两轮，覆盖 Safari 缓存命中漏 onload 的情况
-  [SPLASH_FADE_MS, SPLASH_FADE_MS + 160, SPLASH_FADE_MS + 700].forEach(ms => setTimeout(() => {
+  [fadeMs, fadeMs + 160, fadeMs + 700].forEach(ms => setTimeout(() => {
     if (typeof ensurePosterImagesVisible === 'function') ensurePosterImagesVisible();
   }, ms));
 }
@@ -719,15 +888,34 @@ function skipSplashScreen() {
 function hideSplashScreen() {
   if (splashFinished || splashScheduled) return;
   splashScheduled = true;
-  // 遮罩只负责 600ms 品牌开场；数据加载并行进行，未就绪时首页骨架占位
+  guardSplashV2UrlEntry();
+  const el = document.getElementById('app-splash-screen');
+  if (el && isSplashV2TrialEnabled()) {
+    initSplashV2(el);
+    return;
+  }
+  if (el) el.classList.remove('is-splash-v2', 'is-splash-pending');
+  // 旧版访客开屏：遮罩只负责 600ms 品牌开场；数据加载并行进行，未就绪时首页骨架占位
   const rest = Math.max(0, SPLASH_MIN_MS - (Date.now() - SPLASH_START_TS));
   setTimeout(() => { if (!splashFinished) finishSplashNow(); }, rest);
 }
 
-// 弱网/脚本异常兜底：最多 1.2s 必撤
-setTimeout(() => { if (!splashFinished) finishSplashNow(); }, SPLASH_MAX_MS);
+// 数据加载完成信号：与开屏动效并行；若动画还未播完则提前淡出，不等动画演完
+function notifySplashDataReady() {
+  if (!splashV2Active || splashFinished) return;
+  const el = document.getElementById('app-splash-screen');
+  if (!el || el.dataset.hiding === '1') return;
+  if (splashV2Mode !== 'full') return;
+  const nowTs = (window.performance && performance.now) ? performance.now() : Date.now();
+  if (nowTs - splashV2StartTs < SPLASH_V2_EARLY_FADE_MIN_MS) return;
+  finishSplashNow();
+}
+
+// 旧版弱网/脚本异常兜底：最多 1.2s 必撤（新版由 initSplashV2 自行兜底）
+setTimeout(() => { if (!splashFinished && !splashV2Active) finishSplashNow(); }, SPLASH_MAX_MS);
 window.hideSplashScreen = hideSplashScreen;
 window.skipSplashScreen = skipSplashScreen;
+window.notifySplashDataReady = notifySplashDataReady;
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('app-splash-screen');
   if (!el) return;

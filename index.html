@@ -6,10 +6,10 @@
   <meta name="color-scheme" content="light" />
   <title>ONERLAND</title>
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261228_1454"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261228_1454" />
-  <link rel="stylesheet" href="./css/photo-studio.css?v=20261228_1454" />
-  <link rel="stylesheet" href="./css/mini-phone.css?v=20261228_1454" />
+  <script src="./js/vendor/tailwind.js?v=20261228_1510"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261228_1510" />
+  <link rel="stylesheet" href="./css/photo-studio.css?v=20261228_1510" />
+  <link rel="stylesheet" href="./css/mini-phone.css?v=20261228_1510" />
   <link rel="manifest" href="./manifest.json" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
@@ -56,9 +56,9 @@
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261228_1454" />
-  <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg?v=20261228_1454" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261228_1454" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261228_1510" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg?v=20261228_1510" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261228_1510" />
   <meta name="theme-color" content="#cbd5e1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -78,21 +78,76 @@
       } catch (e) {}
     })();
   </script>
-  <!-- 全屏开屏：600ms 轨迹线 → 三颗成员色星点 → ONERLAND 淡入 -->
+  <!-- 全屏开屏：旧版给访客；新版 Logo Kit 动效仅管理员试用 -->
   <div id="app-splash-screen" aria-hidden="true" onclick="if (typeof skipSplashScreen === 'function') skipSplashScreen()">
-    <div class="splash-stage">
-      <span class="splash-trail" aria-hidden="true"><svg viewBox="0 0 240 24" preserveAspectRatio="none"><defs><linearGradient id="splashTrailGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d6780" stop-opacity="0"/><stop offset="0.18" stop-color="#5d6780" stop-opacity="0.55"/><stop offset="0.82" stop-color="#5d6780" stop-opacity="0.55"/><stop offset="1" stop-color="#5d6780" stop-opacity="0"/></linearGradient></defs><path pathLength="1" d="M2 16 C 62 5, 150 23, 238 10" fill="none" stroke="url(#splashTrailGrad)" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-      <span class="splash-star splash-star--ling"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.7.8-5 4.6 1.4 6.6L12 17.2 6.1 20.5 7.5 13.9l-5-4.6 6.7-.8Z"/></svg></span>
-      <span class="splash-star splash-star--yang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.7.8-5 4.6 1.4 6.6L12 17.2 6.1 20.5 7.5 13.9l-5-4.6 6.7-.8Z"/></svg></span>
-      <span class="splash-star splash-star--yue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.7.8-5 4.6 1.4 6.6L12 17.2 6.1 20.5 7.5 13.9l-5-4.6 6.7-.8Z"/></svg></span>
-      <img class="splash-logo" src="./assets/logo/onerland-logo-lockup-light.svg?v=20261228_1454" alt="ONERLAND" />
+    <div class="splash-legacy" aria-hidden="true">
+      <div class="splash-stage">
+        <span class="splash-trail" aria-hidden="true"><svg viewBox="0 0 240 24" preserveAspectRatio="none"><defs><linearGradient id="splashTrailGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d6780" stop-opacity="0"/><stop offset="0.18" stop-color="#5d6780" stop-opacity="0.55"/><stop offset="0.82" stop-color="#5d6780" stop-opacity="0.55"/><stop offset="1" stop-color="#5d6780" stop-opacity="0"/></linearGradient></defs><path pathLength="1" d="M2 16 C 62 5, 150 23, 238 10" fill="none" stroke="url(#splashTrailGrad)" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <span class="splash-star splash-star--ling"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.7.8-5 4.6 1.4 6.6L12 17.2 6.1 20.5 7.5 13.9l-5-4.6 6.7-.8Z"/></svg></span>
+        <span class="splash-star splash-star--yang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.7.8-5 4.6 1.4 6.6L12 17.2 6.1 20.5 7.5 13.9l-5-4.6 6.7-.8Z"/></svg></span>
+        <span class="splash-star splash-star--yue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.7.8-5 4.6 1.4 6.6L12 17.2 6.1 20.5 7.5 13.9l-5-4.6 6.7-.8Z"/></svg></span>
+        <img class="splash-logo" src="./assets/logo/onerland-logo-lockup-light.svg?v=20261228_1510" alt="ONERLAND" />
+      </div>
+    </div>
+    <div class="splash-v2-stage" aria-hidden="true">
+      <svg class="splash-v2-svg" viewBox="0 0 434 120" role="img" aria-label="ONERLAND">
+        <defs>
+          <linearGradient id="splashV2OnerRed" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#DD0514" />
+            <stop offset="100%" stop-color="#8D0D0E" />
+          </linearGradient>
+          <mask id="splashV2OrbitMask">
+            <rect width="120" height="120" fill="white" />
+            <circle cx="56" cy="62" r="35" fill="black" />
+          </mask>
+          <mask id="splashV2PlanetMask">
+            <rect width="120" height="120" fill="white" />
+            <g transform="rotate(-20 56 62)">
+              <path d="M 6 62 A 50 15 0 0 0 106 62" fill="none" stroke="black" stroke-width="9.2" />
+            </g>
+          </mask>
+        </defs>
+        <g transform="translate(8, 0)">
+          <g transform="rotate(-20 56 62)" mask="url(#splashV2OrbitMask)">
+            <path class="splash-v2-orbit splash-v2-orbit--back" pathLength="100" d="M 6 62 A 50 15 0 0 1 106 62" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+          </g>
+          <circle class="splash-v2-planet" cx="56" cy="62" r="31" fill="none" stroke="#FFFFFF" stroke-width="3.2" mask="url(#splashV2PlanetMask)" />
+          <g transform="rotate(-20 56 62)">
+            <path class="splash-v2-orbit splash-v2-orbit--front" pathLength="100" d="M 6 62 A 50 15 0 0 0 106 62" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+          </g>
+          <g class="splash-v2-dot splash-v2-dot--pink" data-splash-dot="pink" transform="translate(9 77)">
+            <circle cx="0" cy="0" r="4.2" fill="#F90092" />
+          </g>
+          <g class="splash-v2-dot splash-v2-dot--blue" data-splash-dot="blue" transform="translate(65 74.5)">
+            <circle cx="0" cy="0" r="4.6" fill="#32B5E1" />
+          </g>
+          <g class="splash-v2-dot splash-v2-dot--purple" data-splash-dot="purple" transform="translate(101.8 43.1)">
+            <circle cx="0" cy="0" r="4.2" fill="#9C73EF" />
+          </g>
+          <path class="splash-v2-star" d="M 88 18 C 88.6 24.5 90.5 26.4 97 27 C 90.5 27.6 88.6 29.5 88 36 C 87.4 29.5 85.5 27.6 79 27 C 85.5 26.4 87.4 24.5 88 18 Z" fill="url(#splashV2OnerRed)" stroke-linejoin="round" />
+        </g>
+        <path class="splash-v2-wordmark" d="M157.92 74.4Q154.96 74.4 152.4 73.30000000000001Q149.84 72.2 147.92000000000002 70.22Q146.0 68.24 144.94 65.64Q143.88 63.04 143.88 60.08Q143.88 57.08 144.94 54.5Q146.0 51.92 147.9 49.96Q149.8 48.0 152.34 46.92Q154.88 45.84 157.84 45.84Q160.8 45.84 163.34 46.92Q165.88 48.0 167.8 49.96Q169.72 51.92 170.8 54.52Q171.88 57.120000000000005 171.88 60.12Q171.88 63.08 170.8 65.68Q169.72 68.28 167.82 70.24000000000001Q165.92000000000002 72.2 163.38 73.30000000000001Q160.84 74.4 157.92 74.4ZM157.84 70.8Q160.84 70.8 163.10000000000002 69.42Q165.36 68.04 166.68 65.62Q168.0 63.2 168.0 60.08Q168.0 57.76 167.24 55.81999999999999Q166.48 53.879999999999995 165.12 52.44Q163.76 51.0 161.92000000000002 50.22Q160.08 49.44 157.84 49.44Q154.88 49.44 152.62 50.8Q150.36 52.16 149.06 54.56Q147.76 56.96 147.76 60.08Q147.76 62.4 148.5 64.38Q149.24 66.36 150.57999999999998 67.78Q151.92 69.2 153.77999999999997 70.0Q155.64 70.8 157.84 70.8Z M185.84 74.0V46.239999999999995H188.48L189.6 50.599999999999994V74.0ZM205.04 74.0 188.0 51.239999999999995 188.48 46.239999999999995 205.56 68.96ZM205.04 74.0 203.92000000000002 69.88V46.239999999999995H207.68V74.0Z M223.04 74.0V46.239999999999995H226.79999999999998V74.0ZM225.6 74.0V70.56H241.51999999999998V74.0ZM225.6 61.44V58.16H240.2V61.44ZM225.6 49.68V46.239999999999995H241.32V49.68Z M257.96 61.92V58.76H265.48Q267.92 58.76 269.24 57.519999999999996Q270.56 56.28 270.56 54.16Q270.56 52.16 269.26 50.839999999999996Q267.96 49.519999999999996 265.52 49.519999999999996H257.96V46.239999999999995H265.64Q268.28 46.239999999999995 270.24 47.26Q272.2 48.28 273.26 50.04Q274.32 51.8 274.32 54.08Q274.32 56.44 273.26 58.2Q272.2 59.96 270.24 60.94Q268.28 61.92 265.64 61.92ZM255.44 74.0V46.239999999999995H259.2V74.0ZM271.44 74.0 261.36 61.56 264.92 60.32 276.2 74.0Z M289.43999999999994 74.0V46.239999999999995H293.2V74.0ZM291.99999999999994 74.0V70.56H306.88V74.0Z M318.28 74.0 329.64 46.239999999999995H332.35999999999996L343.67999999999995 74.0H339.59999999999997L330.28 50.519999999999996H331.67999999999995L322.28 74.0ZM323.67999999999995 67.72V64.44H338.28V67.72Z M356.9599999999999 74.0V46.239999999999995H359.59999999999997L360.71999999999997 50.599999999999994V74.0ZM376.15999999999997 74.0 359.11999999999995 51.239999999999995 359.59999999999997 46.239999999999995 376.67999999999995 68.96ZM376.15999999999997 74.0 375.03999999999996 69.88V46.239999999999995H378.79999999999995V74.0Z M396.63999999999993 74.0V70.56H404.35999999999996Q407.43999999999994 70.56 409.75999999999993 69.22Q412.0799999999999 67.88 413.37999999999994 65.52Q414.67999999999995 63.16 414.67999999999995 60.08Q414.67999999999995 57.04 413.35999999999996 54.68Q412.03999999999996 52.32 409.7199999999999 51.0Q407.3999999999999 49.68 404.35999999999996 49.68H396.67999999999995V46.239999999999995H404.43999999999994Q407.47999999999996 46.239999999999995 410.05999999999995 47.28Q412.63999999999993 48.32 414.53999999999996 50.2Q416.43999999999994 52.08 417.49999999999994 54.6Q418.55999999999995 57.120000000000005 418.55999999999995 60.12Q418.55999999999995 63.08 417.49999999999994 65.62Q416.43999999999994 68.16 414.55999999999995 70.03999999999999Q412.67999999999995 71.92 410.0999999999999 72.96000000000001Q407.5199999999999 74.0 404.5199999999999 74.0ZM394.1599999999999 74.0V46.239999999999995H397.91999999999996V74.0Z" fill="#FFFFFF" />
+      </svg>
     </div>
   </div>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('onerland_splash_v2_admin_trial_v1') === '0') return;
+        var rawTok = localStorage.getItem('onerland_admin_token_v1') || sessionStorage.getItem('onerland_admin_token_v1');
+        var tok = JSON.parse(rawTok || 'null');
+        var admin = Boolean(tok && tok.value && (!tok.expires_at || tok.expires_at * 1000 > Date.now()));
+        if (!admin) return;
+        var el = document.getElementById('app-splash-screen');
+        if (el) el.classList.add('is-splash-v2', 'is-splash-pending');
+      } catch (e) {}
+    })();
+  </script>
 
   <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-slate-300/80">
     <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="header-brand flex items-center gap-2 cursor-pointer select-none" onclick="handleSecretTitleTap()">
-        <h1 class="header-brand-title"><img class="header-brand-logo" src="./assets/logo/onerland-logo-lockup-light.svg?v=20261228_1454" alt="ONERLAND" /></h1>
+        <h1 class="header-brand-title"><img class="header-brand-logo" src="./assets/logo/onerland-logo-lockup-light.svg?v=20261228_1510" alt="ONERLAND" /></h1>
       </div>
 
       <nav class="nav-segment hidden sm:inline-flex text-xs">
@@ -1596,72 +1651,72 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script defer src="./js/config.js?v=20261228_1454"></script>
-  <script defer src="./js/net-guard.js?v=20261228_1454"></script>
-  <script defer src="./js/kill-switch.js?v=20261228_1454"></script>
-  <script defer src="./js/ocr-loader.js?v=20261228_1454"></script>
-  <script defer src="./js/poster-local.js?v=20261228_1454"></script>
-  <script defer src="./js/store.js?v=20261228_1454"></script>
-  <script defer src="./js/icons.js?v=20261228_1454"></script>
-  <script defer src="./js/linear-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/weather.js?v=20261228_1454"></script>
-  <script defer src="./js/home-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/shows-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/rolling-digits.js?v=20261228_1454"></script>
-  <script defer src="./js/segmented-thumb.js?v=20261228_1454"></script>
-  <script defer src="./js/perf-images.js?v=20261228_1454"></script>
-  <script defer src="./js/flip.js?v=20261228_1454"></script>
-  <script defer src="./js/reveal.js?v=20261228_1454"></script>
-  <script defer src="./js/ripple.js?v=20261228_1454"></script>
-  <script defer src="./js/press-feedback.js?v=20261228_1454"></script>
-  <script defer src="./js/number-ticker.js?v=20261228_1454"></script>
-  <script defer src="./js/scroll-progress.js?v=20261228_1454"></script>
-  <script defer src="./js/magnet.js?v=20261228_1454"></script>
-  <script defer src="./js/daily-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/almanac-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/oracle-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/woodfish-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/collection-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/ticket-seat-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/parser.js?v=20261228_1454"></script>
-  <script defer src="./js/china-map-data.js?v=20261228_1454"></script>
-  <script defer src="./js/footprint-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/photo-album.js?v=20261228_1454"></script>
-  <script defer src="./js/setlist-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/ticket-wallet.js?v=20261228_1454"></script>
-  <script defer src="./js/ticket-wallet-sync.js?v=20261228_1454"></script>
-  <script defer src="./js/admin-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/auth-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/footprint-sync.js?v=20261228_1454"></script>
-  <script defer src="./js/travel-helper.js?v=20261228_1454"></script>
-  <script defer src="./js/chant-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/led-banner.js?v=20261228_1454"></script>
-  <script defer src="./js/brand-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/fandom-sync.js?v=20261228_1454"></script>
-  <script defer src="./js/feedback-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/quick-nav.js?v=20261228_1454"></script>
-  <script defer src="./js/site-notice.js?v=20261228_1454"></script>
-  <script defer src="./js/admin-pending.js?v=20261228_1454"></script>
-  <script defer src="./js/postcard-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/official-accounts.js?v=20261228_1454"></script>
-  <script defer src="./js/mini-phone.js?v=20261228_1454"></script>
-  <script defer src="./js/media-archive.js?v=20261228_1454"></script>
-  <script defer src="./js/music-archive.js?v=20261228_1454"></script>
-  <script defer src="./js/assistant-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/install-hint.js?v=20261228_1454"></script>
-  <script defer src="./js/onboarding-ui.js?v=20261228_1454"></script>
-  <script defer src="./js/vendor-loader.js?v=20261228_1454"></script>
-  <script defer src="./js/tool-mode.js?v=20261228_1454"></script>
-  <script defer src="./js/pure-tools.js?v=20261228_1454"></script>
-  <script defer src="./js/image-tools.js?v=20261228_1454"></script>
-  <script defer src="./js/media-tools.js?v=20261228_1454"></script>
-  <script defer src="./js/exif-writer.js?v=20261228_1454"></script>
-  <script defer src="./js/color-engine.js?v=20261228_1454"></script>
-  <script defer src="./js/photo-studio.js?v=20261228_1454"></script>
-  <script defer src="./js/site-domain.js?v=20261228_1454"></script>
-  <script defer src="./js/admin-beta-common.js?v=20261228_1454"></script>
-  <script defer src="./js/admin-beta-migrate.js?v=20261228_1454"></script>
-  <script defer src="./js/pull-refresh.js?v=20261228_1454"></script>
+  <script defer src="./js/config.js?v=20261228_1510"></script>
+  <script defer src="./js/net-guard.js?v=20261228_1510"></script>
+  <script defer src="./js/kill-switch.js?v=20261228_1510"></script>
+  <script defer src="./js/ocr-loader.js?v=20261228_1510"></script>
+  <script defer src="./js/poster-local.js?v=20261228_1510"></script>
+  <script defer src="./js/store.js?v=20261228_1510"></script>
+  <script defer src="./js/icons.js?v=20261228_1510"></script>
+  <script defer src="./js/linear-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/weather.js?v=20261228_1510"></script>
+  <script defer src="./js/home-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/shows-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/rolling-digits.js?v=20261228_1510"></script>
+  <script defer src="./js/segmented-thumb.js?v=20261228_1510"></script>
+  <script defer src="./js/perf-images.js?v=20261228_1510"></script>
+  <script defer src="./js/flip.js?v=20261228_1510"></script>
+  <script defer src="./js/reveal.js?v=20261228_1510"></script>
+  <script defer src="./js/ripple.js?v=20261228_1510"></script>
+  <script defer src="./js/press-feedback.js?v=20261228_1510"></script>
+  <script defer src="./js/number-ticker.js?v=20261228_1510"></script>
+  <script defer src="./js/scroll-progress.js?v=20261228_1510"></script>
+  <script defer src="./js/magnet.js?v=20261228_1510"></script>
+  <script defer src="./js/daily-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/almanac-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/oracle-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/woodfish-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/collection-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/ticket-seat-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/parser.js?v=20261228_1510"></script>
+  <script defer src="./js/china-map-data.js?v=20261228_1510"></script>
+  <script defer src="./js/footprint-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/photo-album.js?v=20261228_1510"></script>
+  <script defer src="./js/setlist-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/ticket-wallet.js?v=20261228_1510"></script>
+  <script defer src="./js/ticket-wallet-sync.js?v=20261228_1510"></script>
+  <script defer src="./js/admin-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/auth-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/footprint-sync.js?v=20261228_1510"></script>
+  <script defer src="./js/travel-helper.js?v=20261228_1510"></script>
+  <script defer src="./js/chant-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/led-banner.js?v=20261228_1510"></script>
+  <script defer src="./js/brand-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/fandom-sync.js?v=20261228_1510"></script>
+  <script defer src="./js/feedback-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/quick-nav.js?v=20261228_1510"></script>
+  <script defer src="./js/site-notice.js?v=20261228_1510"></script>
+  <script defer src="./js/admin-pending.js?v=20261228_1510"></script>
+  <script defer src="./js/postcard-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/official-accounts.js?v=20261228_1510"></script>
+  <script defer src="./js/mini-phone.js?v=20261228_1510"></script>
+  <script defer src="./js/media-archive.js?v=20261228_1510"></script>
+  <script defer src="./js/music-archive.js?v=20261228_1510"></script>
+  <script defer src="./js/assistant-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/install-hint.js?v=20261228_1510"></script>
+  <script defer src="./js/onboarding-ui.js?v=20261228_1510"></script>
+  <script defer src="./js/vendor-loader.js?v=20261228_1510"></script>
+  <script defer src="./js/tool-mode.js?v=20261228_1510"></script>
+  <script defer src="./js/pure-tools.js?v=20261228_1510"></script>
+  <script defer src="./js/image-tools.js?v=20261228_1510"></script>
+  <script defer src="./js/media-tools.js?v=20261228_1510"></script>
+  <script defer src="./js/exif-writer.js?v=20261228_1510"></script>
+  <script defer src="./js/color-engine.js?v=20261228_1510"></script>
+  <script defer src="./js/photo-studio.js?v=20261228_1510"></script>
+  <script defer src="./js/site-domain.js?v=20261228_1510"></script>
+  <script defer src="./js/admin-beta-common.js?v=20261228_1510"></script>
+  <script defer src="./js/admin-beta-migrate.js?v=20261228_1510"></script>
+  <script defer src="./js/pull-refresh.js?v=20261228_1510"></script>
   <script>
     // 业务脚本已改为 defer，启动逻辑必须等它们执行完（DOMContentLoaded 之前）再跑
     document.addEventListener('DOMContentLoaded', function () {
@@ -1715,6 +1770,9 @@
       Promise.resolve(loadTourData()).catch(() => {}).finally(() => {
         // 数据请求/兜底全部结束（含空结果、失败）后撤掉骨架占位，避免永久骨架
         window.__homeTourDataReady = true;
+        if (typeof notifySplashDataReady === 'function') {
+          try { notifySplashDataReady(); } catch (e) { /* ignore */ }
+        }
         if (typeof renderUpcomingMiniTimeline === 'function') {
           try { renderUpcomingMiniTimeline(); } catch (e) { /* ignore */ }
         }
@@ -1754,6 +1812,6 @@
       <div id="anniversary-manager-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
     </div>
   </div>
-  <script defer src="./onerland-snow.js?v=20261228_1454"></script>
+  <script defer src="./onerland-snow.js?v=20261228_1510"></script>
 </body>
 </html>
