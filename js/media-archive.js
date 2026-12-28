@@ -25,7 +25,7 @@
   }
   const DATA_URL = 'data/media-archive.json?v=20261226_1445';
   const LIVE_FEED_URL = 'data/live-feed.json?v=20261227_1450';
-  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0264';
+  const IG_MEDIA_URL = 'data/ig-media.json?v=20261229_0266';
   const IG_PUBLIC_BASE = 'https://img.onerland.com/';
   const LIVE_BUCKET_PATH = '/storage/v1/object/public/media-live/feed.json';
   const LIVE_CONFIRMED_KEY = 'onerland_live_media_confirmed_v1';
@@ -54,8 +54,8 @@
   const MEMBER_SHORT = { oner: 'ONER', yue: '岳岳', yang: '木子洋', ling: '灵超', ling_yue: '灵岳', yang_yue: '洋岳', yang_ling: '洋灵' };
   const MEMBER_COLORS = { all: 'linear-gradient(135deg, #F90092 0%, #32B5E1 50%, #9C73EF 100%)', oner: '#dd0514', yue: '#9C73EF', yang: '#F90092', ling: '#32B5E1' };
   const SORT_LABEL = { newest: '最新', earliest: '最早', random: '随机' };
-  const TAG_NOISE = new Set(['indoor', 'casual', 'selfie', 'stage', 'black', 'white', 'red', 'blue', 'wig', 'hoodie', 'suit', 'three people', 'group', 'airport']);
-  const PLATFORM_LABEL = { douyin: '抖音', tiktok: 'TikTok', xiaohongshu: '小红书', weibo: '微博', youtube: 'YouTube', instagram: 'Instagram', bilibili: 'B站' };
+  const TAG_NOISE = new Set(['indoor', 'casual', 'selfie', 'stage', 'black', 'white', 'red', 'blue', 'wig', 'hoodie', 'suit', 'three people', 'group', 'airport', '背头', '自拍']);
+  const PLATFORM_LABEL = { douyin: '抖音', tiktok: 'TikTok', xiaohongshu: '小红书', weibo: '微博', youtube: 'YouTube', instagram: 'IG', bilibili: 'B站' };
 
   const state = {
     loaded: false,
@@ -538,12 +538,10 @@
   };
 
   function liveBarHtml() {
-    const allPending = state.liveFeed.pending || [];
-    if (!allPending.length) return '';
-    const pending = allPending;
+    const pending = state.liveFeed.pending || [];
+    if (!pending.length) return '';
     const admin = isAdminNow();
     const expanded = Boolean(state.liveExpanded);
-    const hiddenCount = Math.max(0, pending.length - 1);
     const cards = pending.map(item => {
       const platform = PLATFORM_LABEL[item.platform] || item.platform || '动态';
       const member = MEMBER_LABEL[item.member] || item.member || '';
@@ -565,18 +563,14 @@
         ${ops}
       </div>`;
     }).join('');
-    const toggle = pending.length > 1
-      ? `<button type="button" class="ma-live-toggle" onclick="window.toggleLiveFeedExpand()">${expanded ? '收起 ▴' : `展开其余 ${hiddenCount} 条 ▾`}</button>`
-      : '';
-    const body = pending.length
-      ? `<div class="ma-live-scroll${expanded ? ' is-expanded' : ' is-collapsed'}">${cards}</div>${toggle}`
-      : '<div class="ma-live-empty">该成员暂无新动态</div>';
-    return `<div class="ma-live-bar" role="region" aria-label="实时动态">
-      <div class="ma-live-head">
+    const chevron = '<svg class="ma-live-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    return `<div class="ma-live-bar${expanded ? ' is-expanded' : ''}" role="region" aria-label="实时动态">
+      <button type="button" class="ma-live-head ma-live-headbtn" onclick="window.toggleLiveFeedExpand()" aria-expanded="${expanded ? 'true' : 'false'}">
         <strong class="ma-live-title"><span class="ma-live-dot"></span>实时动态</strong>
         <span class="ma-live-sub">${pending.length} 条新动态${admin ? ' · 确认后进封面墙' : ''}</span>
-      </div>
-      ${body}
+        ${chevron}
+      </button>
+      ${expanded ? `<div class="ma-live-scroll is-expanded">${cards}</div>` : ''}
     </div>`;
   }
   window.toggleLiveFeedExpand = function () {
@@ -718,44 +712,6 @@
     </details>`;
   }
 
-  // 实时动态折叠：手机只露 1 条；桌面按当前栏宽放满一行，其余折叠，展开后换行铺开
-  function applyLiveFold() {
-    const bar = document.querySelector('.ma-live-bar');
-    if (!bar) return;
-    const scroll = bar.querySelector('.ma-live-scroll');
-    if (!scroll) return;
-    const toggle = bar.querySelector('.ma-live-toggle');
-    const items = Array.from(scroll.querySelectorAll('.ma-live-item'));
-    if (!items.length) return;
-    const expanded = Boolean(state.liveExpanded);
-    let fit = items.length;
-    if (window.matchMedia('(max-width: 640px)').matches) {
-      fit = 1;
-    } else {
-      const gap = 8;
-      const minCard = 260;
-      const cw = scroll.clientWidth || bar.clientWidth || 0;
-      if (cw > 0) fit = Math.max(1, Math.floor((cw + gap) / (minCard + gap)));
-    }
-    fit = Math.min(fit, items.length);
-    const show = expanded ? items.length : fit;
-    items.forEach((el, i) => el.classList.toggle('is-fold-hidden', i >= show));
-    if (toggle) {
-      const rest = items.length - fit;
-      if (rest <= 0) {
-        toggle.style.display = 'none';
-      } else {
-        toggle.style.display = '';
-        toggle.textContent = expanded ? '收起 ▴' : `展开其余 ${rest} 条 ▾`;
-      }
-    }
-  }
-  let liveFoldTimer = null;
-  window.addEventListener('resize', () => {
-    clearTimeout(liveFoldTimer);
-    liveFoldTimer = setTimeout(applyLiveFold, 120);
-  });
-
   function memberColorCss(memberKey, item) {
     const key = String(memberKey || 'all');
     const members = item && Array.isArray(item.members) && item.members.length
@@ -769,12 +725,7 @@
   }
 
   function platformOptions() {
-    const counts = new Map();
-    state.items.forEach(item => counts.set(item.platform, (counts.get(item.platform) || 0) + 1));
-    const order = ['douyin', 'tiktok', 'xiaohongshu', 'instagram', 'weibo', 'youtube'];
-    const available = order.filter(k => (counts.get(k) || 0) > 0 || state.platform === k);
-    const picks = available.slice(0, 4);
-    return [['all', '全部'], ...picks.map(k => [k, PLATFORM_LABEL[k] || k])];
+    return [['weibo', '微博'], ['douyin', '抖音'], ['xiaohongshu', '小红书'], ['instagram', 'IG'], ['tiktok', 'TikTok']];
   }
 
   function hasNonDefaultFilter() {
@@ -787,37 +738,37 @@
       || state.favOnly;
   }
 
-  function filterStatusText(count) {
+  function filterStatusText() {
     const parts = [];
-    parts.push(state.member === 'all' ? '全部成员' : (MEMBER_LABEL[state.member] || state.member));
-    parts.push(state.platform === 'all' ? '全部平台' : (PLATFORM_LABEL[state.platform] || state.platform));
+    if (state.member !== 'all') parts.push(MEMBER_LABEL[state.member] || state.member);
+    if (state.platform !== 'all') parts.push(PLATFORM_LABEL[state.platform] || state.platform);
     if (state.year !== 'all') parts.push(`${state.year}年`);
-    parts.push(SORT_LABEL[state.sort] || state.sort);
-    if (state.tags.size) parts.push(`标签 ${Array.from(state.tags).join(' + ')}`);
+    if (state.sort !== 'newest') parts.push(`按${SORT_LABEL[state.sort] || state.sort}`);
+    if (state.tags.size) parts.push(`#${Array.from(state.tags).join(' #')}`);
     if (state.query.trim()) parts.push(`搜“${state.query.trim()}”`);
     if (state.favOnly) parts.push('仅收藏');
-    return `当前：${parts.join(' · ')} · ${count} 条`;
+    return parts.length ? `当前筛选：${parts.join(' · ')}` : '';
   }
 
-  function stickyFilterHtml(count) {
-    const members = MEMBERS.map(([key, label]) => `<button type="button" class="ma-mpill${state.member === key ? ' is-active' : ''}" data-ma-member="${key}" aria-pressed="${state.member === key ? 'true' : 'false'}" onclick="window.setMediaArchiveMember('${key}')"><span class="ma-dot" style="background:${memberColorCss(key)}"></span><span class="ma-mpill-text">${esc(label)}</span></button>`).join('');
+  function stickyFilterHtml() {
+    const members = MEMBERS.map(([key, label]) => `<button type="button" class="ma-mpill${state.member === key ? ' is-active' : ''}" data-ma-member="${key}" aria-pressed="${state.member === key ? 'true' : 'false'}" onclick="window.setMediaArchiveMember('${key}')"><span class="ma-mpill-text">${esc(label)}</span></button>`).join('');
     const platforms = platformOptions().map(([key, label]) => `<button type="button" class="ma-psq${state.platform === key ? ' is-active' : ''}" data-ma-platform="${key}" aria-pressed="${state.platform === key ? 'true' : 'false'}" onclick="window.setMediaArchivePlatform('${key}')">${esc(label)}</button>`).join('');
+    const active = hasNonDefaultFilter();
     return `<div class="ma-sticky-filter" id="ma-sticky-filter">
       <div class="ma-frow ma-member-row" role="group" aria-label="成员筛选">${members}</div>
       <div class="ma-frow ma-platform-row" role="group" aria-label="平台筛选">${platforms}</div>
-      <div class="ma-status-row">
-        <span class="ma-status-text">${esc(filterStatusText(count))}</span>
-        <button type="button" class="ma-status-reset${hasNonDefaultFilter() ? '' : ' hidden'}" onclick="window.clearMediaArchiveFilter()">重置</button>
+      <div class="ma-status-row${active ? '' : ' hidden'}">
+        <span class="ma-status-text">${esc(active ? filterStatusText() : '')}</span>
+        <button type="button" class="ma-status-reset" onclick="window.clearMediaArchiveFilter()">重置</button>
       </div>
     </div>`;
   }
 
-  function updateStatusRow(count) {
-    const total = typeof count === 'number' ? count : filteredItems().length;
-    const text = document.querySelector('.ma-status-text');
-    if (text) text.textContent = filterStatusText(total);
-    const reset = document.querySelector('.ma-status-reset');
-    if (reset) reset.classList.toggle('hidden', !hasNonDefaultFilter());
+  function updateStatusRow() {
+    const row = document.querySelector('.ma-status-row');
+    const text = row ? row.querySelector('.ma-status-text') : null;
+    if (text) text.textContent = filterStatusText();
+    if (row) row.classList.toggle('hidden', !hasNonDefaultFilter());
     const favBtn = document.getElementById('ma-fav-toggle');
     if (favBtn) {
       favBtn.classList.toggle('is-on', state.favOnly);
@@ -932,7 +883,25 @@
       <div class="ma-head">
         <div>
           <h3 class="ma-title">物料动态墙</h3>
-          <p class="ma-sub">共 ${state.items.length} 条物料 · 点封面看详情与保存原图</p>
+          <p class="ma-sub">按账号、平台与画面标签检索历史物料封面 · 点封面看详情与保存原图</p>
+        </div>
+        <div class="ma-head-mobile-tools">
+          <button type="button" class="ma-mobile-tool-btn" id="ma-snow-btn" aria-label="打开飘雪" aria-pressed="false" onclick="window.toggleMediaArchiveSnow()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.2 6.5l15.6 11M19.8 6.5L4.2 17.5M12 5l-2.2 2.2M12 5l2.2 2.2M12 19l-2.2-2.2M12 19l2.2-2.2M6.4 8.2l2.9.4M17.6 15.8l-2.9-.4M17.6 8.2l-2.9.4M6.4 15.8l2.9-.4"/></svg>
+          </button>
+          <div class="ma-mobile-menu-wrap">
+            <button type="button" class="ma-mobile-tool-btn ma-mobile-menu-btn" id="ma-menu-btn" aria-label="打开菜单" aria-expanded="false" onclick="window.toggleMediaArchiveMenu(event)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+            <div class="ma-mobile-menu hidden" id="ma-mobile-menu" role="menu">
+              <button type="button" role="menuitem" onclick="window.openWoodfish ? window.openWoodfish() : null; window.closeMediaArchiveMenu()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c3 0 5 2 5 5 0 4-2 6-5 9-3-3-5-5-5-9 0-3 2-5 5-5zM12 8v5"/></svg><span>电子木鱼</span>
+              </button>
+              <button type="button" role="menuitem" onclick="window.scrollTo({top:0,behavior:'smooth'}); window.closeMediaArchiveMenu()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>回到顶部</span>
+              </button>
+            </div>
+          </div>
         </div>
         <div class="ma-head-actions">
           <button type="button" class="ma-basket-btn ma-refresh-btn" onclick="window.onerlandRefresh ? window.onerlandRefresh() : location.reload()">刷新</button>
@@ -942,7 +911,7 @@
         </div>
       </div>
       ${liveBarHtml()}
-      ${stickyFilterHtml(rows.length)}
+      ${stickyFilterHtml()}
       <div class="ma-toolbar">
         <input id="ma-search" type="search" class="ma-search" value="${esc(state.query)}" placeholder="搜文案 / 日期 / 标签" oninput="window.handleMediaArchiveSearch(this.value)" />
         ${sortControlHtml()}
@@ -954,7 +923,7 @@
       <div id="ma-results">${resultsHtml(rows)}</div>
       ${weiboPanelHtml()}
     </div>`;
-    applyLiveFold();
+    syncMaSnowBtn();
   }
 
   function resultsHtml(rows) {
@@ -995,8 +964,9 @@
         ${(!collapsed && (rest > 0 || expanded)) ? `<div class="ma-month-more"><button type="button" class="ma-chip" onclick="window.toggleMediaArchiveMonthMore('${esc(group.key)}')">${expanded ? '收起本月' : `展开本月剩余 ${rest} 条`}</button></div>` : ''}
       </div>`;
     }).join('') : emptyHtml;
+    const countLabel = hasNonDefaultFilter() ? `筛选结果 ${rows.length} 条` : `${rows.length} 条物料`;
     return `${tagCloudHtml(baseFiltered())}
-      <div class="ma-count">${rows.length} 条 · 已显示 ${shown.length}/${groups.length} 个月${state.tags.size ? ` · 标签 ${Array.from(state.tags).map(t => esc(t)).join(' + ')}` : ''}</div>
+      <div class="ma-count">${countLabel} · 已显示 ${shown.length}/${groups.length} 个月${state.tags.size ? ` · #${Array.from(state.tags).map(t => esc(t)).join(' #')}` : ''}</div>
       ${body}
       ${remainMonths > 0 ? `<div class="ma-load-more"><button type="button" class="ma-chip" onclick="window.loadMoreMediaArchiveMonths()">加载更早月份（剩余 ${remainMonths} 个月）</button></div>` : ''}
       <p class="ma-note">* 画面标签在本地离线环境识别提取，偶有偏差敬请谅解</p>`;
@@ -1008,7 +978,7 @@
     if (!box) { render(); return; }
     const paint = () => {
       box.innerHTML = resultsHtml(filteredItems());
-      updateStatusRow(filteredItems().length);
+      updateStatusRow();
     };
     if (typeof window.flipApply === 'function') window.flipApply(box, paint, '.ma-card[data-mid]');
     else paint();
@@ -1200,7 +1170,8 @@
     const prevDisabled = siblings.idx <= 0;
     const nextDisabled = siblings.idx < 0 || siblings.idx >= siblings.rows.length - 1;
     const pagerText = siblings.idx >= 0 ? `${siblings.idx + 1} / ${siblings.rows.length}` : '';
-    const tags = item.tags.map(tag => `<button type="button" class="ma-tag" onclick="window.filterByMediaArchiveTag('${esc(tag)}')">#${esc(tag)}</button>`).join('');
+    const visibleTags = item.tags.filter(tag => !isNoiseTag(tag));
+    const tags = visibleTags.map(tag => `<button type="button" class="ma-tag" onclick="window.filterByMediaArchiveTag('${esc(tag)}')">#${esc(tag)}</button>`).join('');
     let primaryAction = '';
     if (igState.kind === 'reel') {
       primaryAction = `<button type="button" class="ma-action ma-action-primary" onclick="window.saveIgHighQuality('${esc(item.id)}')">保存高清版</button>`;
@@ -1233,7 +1204,7 @@
         </div>
         ${item.source ? `<div class="ma-detail-meta ma-detail-source">发布账号：${esc(item.source)}</div>` : ''}
         <p class="ma-detail-desc">${esc(item.desc)}</p>
-        ${item.tags.length ? `<div class="ma-detail-tags">${tags}</div>` : ''}
+        ${visibleTags.length ? `<div class="ma-detail-tags">${tags}</div>` : ''}
         ${musicCapsuleHtml(item)}
         <div class="ma-detail-actions">
           <button type="button" class="ma-action ma-fav-toggle${fav ? ' is-on' : ''}" data-ma-fav="${esc(item.id)}" aria-pressed="${fav ? 'true' : 'false'}" onclick="window.toggleMediaFav('${esc(item.id)}', this)">
@@ -1559,6 +1530,36 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  function syncMaSnowBtn() {
+    const btn = document.getElementById('ma-snow-btn');
+    if (!btn) return;
+    const fb = document.getElementById('snow-toggle-btn');
+    const on = Boolean(fb && fb.getAttribute('aria-pressed') === 'true');
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? '关闭飘雪' : '打开飘雪');
+  }
+  window.toggleMediaArchiveSnow = function () {
+    const fb = document.getElementById('snow-toggle-btn');
+    if (fb) fb.click();
+    setTimeout(syncMaSnowBtn, 0);
+  };
+  window.toggleMediaArchiveMenu = function (event) {
+    if (event) event.stopPropagation();
+    const menu = document.getElementById('ma-mobile-menu');
+    const btn = document.getElementById('ma-menu-btn');
+    if (!menu) return;
+    const willOpen = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !willOpen);
+    if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  };
+  window.closeMediaArchiveMenu = function () {
+    const menu = document.getElementById('ma-mobile-menu');
+    const btn = document.getElementById('ma-menu-btn');
+    if (menu) menu.classList.add('hidden');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  };
+
   window.setMediaArchiveMember = function (key) { state.member = key || 'all'; resetMonths(); render(); };
   window.setMediaArchivePlatform = function (key) {
     const k = key || 'all';
@@ -1713,19 +1714,30 @@
 
   function watchVisibility() {
     const root = document.getElementById('media-archive-root');
-    if (!root || root.dataset.maWatched) return;
-    root.dataset.maWatched = '1';
-    new MutationObserver(updateBackTop).observe(root, { attributes: true, attributeFilter: ['class'] });
+    if (root && !root.dataset.maWatched) {
+      root.dataset.maWatched = '1';
+      new MutationObserver(updateBackTop).observe(root, { attributes: true, attributeFilter: ['class'] });
+    }
+    const daily = document.getElementById('view-daily-page');
+    if (daily && !daily.dataset.maWatched) {
+      daily.dataset.maWatched = '1';
+      new MutationObserver(updateBackTop).observe(daily, { attributes: true, attributeFilter: ['class'] });
+    }
   }
 
   function archiveVisible() {
     const root = document.getElementById('media-archive-root');
-    return Boolean(root) && !root.classList.contains('hidden');
+    if (!root || root.classList.contains('hidden')) return false;
+    const daily = document.getElementById('view-daily-page');
+    if (daily && daily.classList.contains('hidden')) return false;
+    return true;
   }
 
   function updateBackTop() {
+    const visible = archiveVisible();
+    document.body.classList.toggle('ma-wall-active', visible);
     const btn = ensureBackTop();
-    const show = archiveVisible() && window.scrollY > window.innerHeight;
+    const show = visible && window.scrollY > window.innerHeight;
     btn.classList.toggle('hidden', !show);
   }
 
@@ -1755,6 +1767,11 @@
 
   setTimeout(openDeepLinkIfNeeded, 300);
 
+  document.addEventListener('click', event => {
+    const menu = document.getElementById('ma-mobile-menu');
+    if (!menu || menu.classList.contains('hidden')) return;
+    if (!event.target.closest || !event.target.closest('.ma-mobile-menu-wrap')) window.closeMediaArchiveMenu();
+  });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     const detail = document.getElementById('ma-detail-modal');

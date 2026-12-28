@@ -26197,3 +26197,78 @@ body.home-v5-active .header-brand-logo { height: 40px; }
   #media-archive-root .ma-platform-row .ma-psq { padding-left: 1px; padding-right: 1px; letter-spacing: -0.3px; }
   #media-archive-root .ma-note { margin-top: 8px; }
 }
+
+/* ===== 封面墙五处修正：实时条折叠 / 顶栏工具 / 卡片遮罩 / 平台行 ===== */
+#media-archive-root .ma-status-row.hidden { display: none !important; }
+#media-archive-root .ma-live-bar {
+  margin: 4px 0 10px; padding: 0; border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: none;
+}
+#media-archive-root .ma-live-bar.is-expanded {
+  padding: 0 10px 10px; border-radius: 14px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(241, 245, 249, 0.88));
+  box-shadow: 0 4px 14px rgba(100, 116, 139, 0.06);
+}
+#media-archive-root .ma-live-head.ma-live-headbtn {
+  width: 100%; min-height: 36px; margin: 0; padding: 7px 10px;
+  border: 0; border-radius: 12px; background: transparent;
+  display: flex; align-items: center; gap: 6px; text-align: left;
+  font-family: inherit; color: inherit; cursor: pointer;
+}
+#media-archive-root .ma-live-headbtn .ma-live-sub { margin-left: auto; font-size: 11px; color: var(--color-text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#media-archive-root .ma-live-chev { flex: 0 0 auto; width: 14px; height: 14px; fill: none; stroke: var(--color-text-faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s ease; }
+#media-archive-root .ma-live-bar.is-expanded .ma-live-chev { transform: rotate(180deg); }
+#media-archive-root .ma-live-scroll.is-expanded { margin-top: 2px; }
+@media (max-width: 640px) {
+  #media-archive-root .ma-live-bar { margin-bottom: 10px; }
+  #media-archive-root .ma-live-head.ma-live-headbtn { padding: 7px 9px; }
+  #media-archive-root .ma-live-scroll.is-expanded { flex-direction: column; gap: 7px; overflow-x: hidden; }
+  #media-archive-root .ma-live-item { width: 100%; }
+}
+
+#media-archive-root .ma-cover-foot {
+  padding: 30px 8px 8px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.14) 36%, rgba(0, 0, 0, 0.68) 70%, rgba(0, 0, 0, 0.88) 100%);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+#media-archive-root .ma-member-dot {
+  width: 6px; height: 6px; border: 0; border-radius: 50%;
+  box-shadow: none; background-clip: padding-box;
+}
+#media-archive-root .ma-member-dot::before,
+#media-archive-root .ma-member-dot::after { content: none !important; display: none !important; }
+#media-archive-root .ma-dot { display: none !important; }
+
+#media-archive-root .ma-head-mobile-tools { display: none; }
+@media (max-width: 640px) {
+  #media-archive-root .ma-head { align-items: center; }
+  #media-archive-root .ma-head > div:first-child { flex: 1 1 0; min-width: 0; }
+  #media-archive-root .ma-head-mobile-tools { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  #media-archive-root .ma-mobile-tool-btn {
+    width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; border: 1px solid var(--color-border); background: var(--color-surface);
+    color: var(--color-text-secondary); cursor: pointer;
+  }
+  #media-archive-root .ma-mobile-tool-btn.is-on { background: #0f172a; border-color: #0f172a; color: #fff; }
+  #media-archive-root .ma-mobile-tool-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #media-archive-root .ma-mobile-menu-wrap { position: relative; }
+  #media-archive-root .ma-mobile-menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 138px;
+    padding: 5px; border-radius: 12px; border: 1px solid var(--color-border);
+    background: #fff; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  #media-archive-root .ma-mobile-menu.hidden { display: none; }
+  #media-archive-root .ma-mobile-menu button {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 9px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--color-text-secondary);
+    font: inherit; font-size: var(--font-size-sm); text-align: left; cursor: pointer;
+  }
+  #media-archive-root .ma-mobile-menu button:hover { background: var(--color-slate-100); }
+  #media-archive-root .ma-mobile-menu svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  body.ma-wall-active #snow-toggle-btn,
+  body.ma-wall-active .woodfish-fab-wrap,
+  body.ma-wall-active .ma-backtop { display: none !important; }
+}
