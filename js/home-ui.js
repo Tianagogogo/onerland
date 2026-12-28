@@ -676,13 +676,13 @@ const SPLASH_MIN_MS = 600;    // 旧版访客开屏动效完整播放时长
 const SPLASH_FADE_MS = 160;   // 淡出时长
 const SPLASH_MAX_MS = 1200;   // 旧版脚本异常兜底：最多 1.2s 必撤
 // 新版 Logo Kit 开屏（管理员试用；访客保持旧版）
-const SPLASH_V2_DURATION_MS = 1000;
+const SPLASH_V2_INTRO_MS = 650;   // 深底开屏动效约 700ms（各阶段 0–645ms 收尾）
+const SPLASH_V2_FLY_MS = 420;     // 飞落顶栏过渡 400ms + 20ms 缓冲，确保完全落位再交接，整体 1.1s 内
 const SPLASH_V2_FADE_MS = 160;
-const SPLASH_V2_REPEAT_HOLD_MS = 140;   // 当天重复打开：约 300ms 淡入淡出
-const SPLASH_V2_REDUCED_HOLD_MS = 300;  // prefers-reduced-motion：静态展示约 300ms
+const SPLASH_V2_REPEAT_HOLD_MS = 140;   // 当天重复打开：约 300ms 淡入淡出，不飞
+const SPLASH_V2_REDUCED_HOLD_MS = 300;  // prefers-reduced-motion：静态展示约 300ms，不飞
 const SPLASH_V2_SEEN_KEY = 'onerland_splash_logo_v2_seen_date_v1';
 const SPLASH_V2_TRIAL_KEY = 'onerland_splash_v2_admin_trial_v1';
-const SPLASH_V2_EARLY_FADE_MIN_MS = 250; // 本地缓存秒回（<250ms）时不截断首次完整开屏；加载在动画进行中完成则提前淡出
 let splashFinished = false;
 let splashScheduled = false;
 let splashV2Active = false;
@@ -757,9 +757,9 @@ function splashV2OrbitPoint(tDeg) {
 }
 
 const SPLASH_V2_DOTS = [
-  { key: 'pink', fx: 9, fy: 77, r: 4.2, startT: 135, endT: 188, delay: 460, dur: 300 },
-  { key: 'blue', fx: 65, fy: 74.5, r: 4.6, startT: 135, endT: 85, delay: 550, dur: 300 },
-  { key: 'purple', fx: 101.8, fy: 43.1, r: 4.2, startT: 50, endT: -2, delay: 640, dur: 280 }
+  { key: 'pink', fx: 9, fy: 77, r: 4.2, startT: 135, endT: 188, delay: 320, dur: 145 },
+  { key: 'blue', fx: 65, fy: 74.5, r: 4.6, startT: 135, endT: 85, delay: 410, dur: 145 },
+  { key: 'purple', fx: 101.8, fy: 43.1, r: 4.2, startT: 50, endT: -2, delay: 500, dur: 145 }
 ];
 
 function setSplashV2DotsFinal(el) {
@@ -828,7 +828,7 @@ function initSplashV2(el) {
   if (full) {
     el.classList.add('is-splash-animate');
     startSplashV2Dots(el);
-    splashV2Timers.push(setTimeout(() => { if (!splashFinished) finishSplashNow(); }, SPLASH_V2_DURATION_MS));
+    splashV2Timers.push(setTimeout(() => { if (!splashFinished) startSplashV2Fly(el); }, SPLASH_V2_INTRO_MS));
   } else {
     el.classList.remove('is-splash-animate');
     el.classList.add('is-splash-static');
@@ -839,7 +839,57 @@ function initSplashV2(el) {
     splashV2Timers.push(setTimeout(() => { if (!splashFinished) finishSplashNow(); }, hold));
   }
   // 新版开屏自己的异常兜底（旧版 1.2s 兜底不再介入）
-  splashV2Timers.push(setTimeout(() => { if (!splashFinished) finishSplashNow(); }, 1800));
+  splashV2Timers.push(setTimeout(() => {
+    if (splashFinished) return;
+    const liveEl = document.getElementById('app-splash-screen');
+    if (splashV2Mode === 'full' || splashV2Mode === 'flying') landSplashV2(liveEl);
+    else finishSplashNow();
+  }, 1800));
+}
+
+// 飞落：从屏幕中央缩到顶栏 logo 位置，颜色白→深色，深底淡出，落位后与顶栏原 logo 同一帧交接
+function startSplashV2Fly(el) {
+  if (splashFinished || !splashV2Active || !el) return;
+  const svg = el.querySelector('.splash-v2-svg');
+  const headerLogo = document.querySelector('.header-brand-logo');
+  if (!svg || !headerLogo) { landSplashV2(el); return; }
+  setSplashV2DotsFinal(el);
+  const from = svg.getBoundingClientRect();
+  const to = headerLogo.getBoundingClientRect();
+  if (!from.width || !from.height) { landSplashV2(el); return; }
+  const targetW = to.width || (to.height * 434 / 120);
+  const targetH = to.height || (targetW * 120 / 434);
+  if (!targetW || !targetH) { landSplashV2(el); return; }
+  const scaleX = targetW / from.width;
+  const scaleY = targetH / from.height;
+  const dx = to.left - from.left;
+  const dy = to.top - from.top;
+  el.style.setProperty('--splash-fly-x', dx.toFixed(3) + 'px');
+  el.style.setProperty('--splash-fly-y', dy.toFixed(3) + 'px');
+  el.style.setProperty('--splash-fly-sx', scaleX.toFixed(6));
+  el.style.setProperty('--splash-fly-sy', scaleY.toFixed(6));
+  splashV2Mode = 'flying';
+  document.body.classList.add('splash-v2-flight'); // 飞行期间藏起顶栏原 logo，避免双 logo
+  el.classList.add('is-splash-fly');               // 先挂过渡属性
+  void svg.getBoundingClientRect();               // 强制提交起始样式，确保紧接着的样式变化触发过渡
+  el.classList.add('is-splash-fly-go');           // 触发 transform / 背景 / 颜色过渡
+  splashV2Timers.push(setTimeout(() => { if (!splashFinished) landSplashV2(el); }, SPLASH_V2_FLY_MS));
+}
+
+function landSplashV2(el) {
+  if (splashFinished) return;
+  splashFinished = true;
+  if (splashV2Raf) { try { cancelAnimationFrame(splashV2Raf); } catch (e) {} splashV2Raf = 0; }
+  if (splashV2Timers.length) { splashV2Timers.forEach(clearTimeout); splashV2Timers = []; }
+  splashV2Active = false;
+  splashV2Mode = '';
+  document.body.classList.remove('splash-v2-flight');
+  const target = el || document.getElementById('app-splash-screen');
+  if (typeof ensurePosterImagesVisible === 'function') ensurePosterImagesVisible();
+  if (target && target.parentNode) target.remove();
+  [0, 160, 700].forEach(ms => setTimeout(() => {
+    if (typeof ensurePosterImagesVisible === 'function') ensurePosterImagesVisible();
+  }, ms));
 }
 
 function homeBootCacheHit() {
@@ -863,6 +913,7 @@ function finishSplashNow() {
   if (splashV2Timers.length) { splashV2Timers.forEach(clearTimeout); splashV2Timers = []; }
   splashV2Active = false;
   splashV2Mode = '';
+  document.body.classList.remove('splash-v2-flight');
   const el = document.getElementById('app-splash-screen');
   if (typeof ensurePosterImagesVisible === 'function') ensurePosterImagesVisible();
   if (!el) return;
@@ -878,9 +929,14 @@ function finishSplashNow() {
   }, ms));
 }
 
-// 点击 / 触摸 / Esc 立即跳过（提前淡出，不硬切）
+// 点击 / 触摸 / Esc 立即跳过：新版直接落位进首页，不演剩余动画
 function skipSplashScreen() {
   if (splashFinished) return;
+  const el = document.getElementById('app-splash-screen');
+  if (splashV2Active) {
+    landSplashV2(el);
+    return;
+  }
   splashFinished = true;
   finishSplashNow();
 }
@@ -900,15 +956,9 @@ function hideSplashScreen() {
   setTimeout(() => { if (!splashFinished) finishSplashNow(); }, rest);
 }
 
-// 数据加载完成信号：与开屏动效并行；若动画还未播完则提前淡出，不等动画演完
+// 数据加载完成信号：与开屏/飞落并行；新版收尾由时间线统一控制，不截断完整开屏
 function notifySplashDataReady() {
-  if (!splashV2Active || splashFinished) return;
-  const el = document.getElementById('app-splash-screen');
-  if (!el || el.dataset.hiding === '1') return;
-  if (splashV2Mode !== 'full') return;
-  const nowTs = (window.performance && performance.now) ? performance.now() : Date.now();
-  if (nowTs - splashV2StartTs < SPLASH_V2_EARLY_FADE_MIN_MS) return;
-  finishSplashNow();
+  window.__splashV2DataReady = true;
 }
 
 // 旧版弱网/脚本异常兜底：最多 1.2s 必撤（新版由 initSplashV2 自行兜底）
@@ -917,6 +967,7 @@ window.hideSplashScreen = hideSplashScreen;
 window.skipSplashScreen = skipSplashScreen;
 window.notifySplashDataReady = notifySplashDataReady;
 document.addEventListener('DOMContentLoaded', () => {
+  guardSplashV2UrlEntry(); // 提前清理/拦截直调参数，不等数据加载
   const el = document.getElementById('app-splash-screen');
   if (!el) return;
   el.addEventListener('click', skipSplashScreen, { passive: true });

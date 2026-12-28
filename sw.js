@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v899';
+const CACHE_NAME = 'onerland-pwa-v900';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -61,8 +61,8 @@ const STATIC_ASSETS = [
   './js/official-accounts.js',
   './js/media-archive.js',
   './manifest.json',
-  './assets/icons/favicon.svg?v=20261228_1510',
-  './assets/logo/onerland-logo-lockup-light.svg?v=20261228_1510'
+  './assets/icons/favicon.svg?v=20261228_1535',
+  './assets/logo/onerland-logo-lockup-light.svg?v=20261228_1535'
 ];
 
 self.addEventListener('install', event => {
