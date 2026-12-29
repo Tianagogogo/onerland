@@ -23,6 +23,14 @@
     ['chant', '应援词']
   ];
   const MEMBER_LABELS = { oner: 'ONER', yue: '岳岳', muzi: '木子洋', ling: '灵超' };
+  const ALIAS_OWNERS = { 'BC221': 'ONER', 'TheSeer': '岳岳', '宇宙使者': '木子洋', 'LING': '灵超', 'free soul': '灵超' };
+  const ALIAS_OPTIONS = {
+    all: [['all', '全部'], ['TheSeer', 'TheSeer'], ['宇宙使者', '宇宙使者'], ['LING', 'LING'], ['free soul', 'free soul'], ['BC221', 'BC221']],
+    oner: [['all', '全部'], ['BC221', 'BC221']],
+    yue: [['all', '全部'], ['TheSeer', 'TheSeer']],
+    muzi: [['all', '全部'], ['宇宙使者', '宇宙使者']],
+    ling: [['all', '全部'], ['LING', 'LING'], ['free soul', 'free soul']]
+  };
   const KIND_TITLES = {
     all: ['曲目档案', '按专辑分组 · 官方发行全收录'],
     album: ['专辑', '收录多首曲目的专辑'],
@@ -46,8 +54,10 @@
     loading: false,
     open: false,
     member: 'all',
+    alias: 'all',
     kind: 'all',
     query: '',
+    expandedAlbums: new Set(),
     detailId: '',
     setlistLoaded: false,
     setlistPending: false,
@@ -262,12 +272,12 @@
   }
 
   function albumKeyOf(song) {
-    return `${song.member}\u0000${song.album}`;
+    return `${song.member}~~${song.album}`;
   }
 
   function filteredData() {
     const q = String(state.query || '').trim().toLowerCase();
-    const memberSongs = state.songs.filter(s => state.member === 'all' || s.member === state.member);
+    const memberSongs = state.songs.filter(s => (state.member === 'all' || s.member === state.member) && (state.alias === 'all' || s.alias === state.alias));
     const albumCounts = new Map();
     memberSongs.forEach(s => {
       const k = albumKeyOf(s);
@@ -471,10 +481,7 @@
 
   function trackRowHtml(song) {
     const tags = (song.tags || []).slice(0, 3).map(t => `<span class="mv-tag">${esc(t)}</span>`).join('');
-    const meta = [];
-    meta.push(song.role || song.memberLabel);
-    if (song.alias) meta.push(song.alias);
-    const metaLine = meta.map(esc).join('<span class="mv-sep">·</span>');
+    const metaLine = esc(song.role || song.memberLabel);
     return `<article class="mv-track" data-mv-song="${esc(song.id)}">
       <div class="mv-track-main">
         <button type="button" class="mv-track-title-btn" data-mv-id="${esc(song.id)}" onclick="window.mvOpenDetail(this.dataset.mvId)">
@@ -496,16 +503,18 @@
     const subBits = [album.memberLabel || (first && first.memberLabel) || 'ONER'];
     if (album.alias) subBits.push(album.alias);
     subBits.push('官方发行');
-    return `<section class="mv-album-card" data-mv-album="${esc(album.key)}">
-      <header class="mv-album-head">
+    const expanded = state.expandedAlbums.has(album.key);
+    return `<section class="mv-album-card${expanded ? ' is-open' : ''}" data-mv-album-key="${esc(album.key)}">
+      <button type="button" class="mv-album-head" data-mv-album-key="${esc(album.key)}" aria-expanded="${expanded ? 'true' : 'false'}" onclick="window.mvToggleAlbum(this.dataset.mvAlbumKey)">
         ${coverOf({ album: album.album, title: album.album }, 'md')}
-        <div class="mv-album-copy">
-          <div class="mv-album-kicker">${album.count > 1 ? '专辑' : '单曲'}${album.release ? ` · ${esc(album.release)}` : ''} · ${album.count} 首</div>
-          <h2 class="mv-album-title">${esc(album.album)}</h2>
-          <div class="mv-album-meta">${subBits.map(esc).join('<span class="mv-sep">·</span>')}</div>
-        </div>
-      </header>
-      <div class="mv-track-list">${album.songs.map(trackRowHtml).join('')}</div>
+        <span class="mv-album-copy">
+          <span class="mv-album-kicker">${album.count > 1 ? '专辑' : '单曲'}${album.release ? ` · ${esc(album.release)}` : ''} · ${album.count} 首</span>
+          <span class="mv-album-title">${esc(album.album)}</span>
+          <span class="mv-album-meta">${subBits.map(esc).join('<span class="mv-sep">·</span>')}</span>
+        </span>
+        <span class="mv-album-fold"><span class="mv-album-fold-text">${expanded ? '收起' : '展开'}</span>${mvIcon('chevron')}</span>
+      </button>
+      <div class="mv-track-list"${expanded ? '' : ' hidden'}>${album.songs.map(trackRowHtml).join('')}</div>
     </section>`;
   }
 
@@ -517,6 +526,10 @@
 
   function sectionMeta() {
     const info = KIND_TITLES[state.kind] || KIND_TITLES.all;
+    if (state.alias !== 'all') {
+      const owner = ALIAS_OWNERS[state.alias] || (state.member !== 'all' ? MEMBER_LABELS[state.member] : '');
+      return [`${state.alias} · ${info[0]}`, `${owner ? owner + ' · ' : ''}${info[1]}`];
+    }
     const memberName = state.member === 'all' ? '全部曲目' : (MEMBER_LABELS[state.member] || state.member);
     const title = state.kind === 'all' ? `${memberName} · 曲目档案` : `${memberName} · ${info[0]}`;
     return [title, info[1]];
@@ -537,7 +550,7 @@
     if (secCount) secCount.textContent = `${data.totalSongs} 首`;
     list.innerHTML = albumListHtml(data.albums);
     const hero = document.querySelector('#music-v2-modal .mv-latest');
-    if (hero) hero.classList.toggle('hidden', Boolean(state.query.trim()) || state.member !== 'all' || state.kind !== 'all');
+    if (hero) hero.classList.toggle('hidden', Boolean(state.query.trim()) || state.member !== 'all' || state.alias !== 'all' || state.kind !== 'all');
   }
 
   function mainHtml() {
@@ -552,14 +565,22 @@
     const memberChips = MEMBERS.map(([key, label]) =>
       `<button type="button" class="${state.member === key ? 'is-active' : ''}" data-mv-member="${key}" role="tab" aria-selected="${state.member === key ? 'true' : 'false'}" onclick="window.mvSetMember('${key}')">${label}</button>`
     ).join('');
+    const aliasOptions = ALIAS_OPTIONS[state.member] || ALIAS_OPTIONS.all;
+    const aliasChips = aliasOptions.map(([key, label]) =>
+      `<button type="button" class="${state.alias === key ? 'is-active' : ''}" data-mv-alias="${esc(key)}" role="tab" aria-selected="${state.alias === key ? 'true' : 'false'}" onclick="window.mvSetAlias(this.dataset.mvAlias)">${esc(label)}</button>`
+    ).join('');
     const kindChips = KINDS.map(([key, label]) =>
       `<button type="button" class="${state.kind === key ? 'is-active' : ''}" data-mv-kind="${key}" role="tab" aria-selected="${state.kind === key ? 'true' : 'false'}" onclick="window.mvSetKind('${key}')">${label}</button>`
     ).join('');
-    const showHero = state.member === 'all' && state.kind === 'all' && !state.query.trim();
+    const showHero = state.member === 'all' && state.alias === 'all' && state.kind === 'all' && !state.query.trim();
     return `${headerHtml()}
       ${showHero ? latestAlbumHtml() : ''}
       <section class="mv-filter-panel" aria-label="音乐筛选">
         <div id="mv-member-seg" class="nav-segment mv-seg mv-member-seg" role="tablist" aria-label="按团体或成员筛选">${memberChips}</div>
+        <div class="mv-alias-row">
+          <span class="mv-filter-label">艺名标签</span>
+          <div id="mv-alias-seg" class="nav-segment mv-seg mv-alias-seg" style="--mv-alias-cols:${aliasOptions.length}" role="tablist" aria-label="按艺名标签筛选">${aliasChips}</div>
+        </div>
         <div class="mv-filter-row">
           <div id="mv-kind-seg" class="nav-segment mv-seg mv-kind-seg" role="tablist" aria-label="按曲目类型筛选">${kindChips}</div>
           <div class="mv-search-row">
@@ -669,8 +690,10 @@
   function openV2(songId) {
     if (!state.open) {
       state.member = 'all';
+      state.alias = 'all';
       state.kind = 'all';
       state.query = '';
+      state.expandedAlbums.clear();
     }
     state.open = true;
     state.detailId = songId ? String(songId) : '';
@@ -687,14 +710,45 @@
 
   window.mvSetMember = function (key) {
     state.member = MEMBERS.some(([k]) => k === key) ? key : 'all';
+    state.alias = 'all';
     state.detailId = '';
+    state.expandedAlbums.clear();
+    render();
+  };
+
+  window.mvSetAlias = function (key) {
+    const options = ALIAS_OPTIONS[state.member] || ALIAS_OPTIONS.all;
+    state.alias = options.some(([k]) => k === key) ? key : 'all';
+    state.detailId = '';
+    state.expandedAlbums.clear();
     render();
   };
 
   window.mvSetKind = function (key) {
     state.kind = KINDS.some(([k]) => k === key) ? key : 'all';
     state.detailId = '';
+    state.expandedAlbums.clear();
     render();
+  };
+
+  window.mvToggleAlbum = function (key) {
+    const k = String(key || '');
+    if (!k) return;
+    const cards = document.querySelectorAll('#music-v2-modal .mv-album-card');
+    let card = null;
+    for (let i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.mvAlbumKey === k) { card = cards[i]; break; }
+    }
+    if (!card) return;
+    const willOpen = !state.expandedAlbums.has(k);
+    if (willOpen) state.expandedAlbums.add(k); else state.expandedAlbums.delete(k);
+    card.classList.toggle('is-open', willOpen);
+    const head = card.querySelector('.mv-album-head');
+    if (head) head.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    const list = card.querySelector('.mv-track-list');
+    if (list) list.hidden = !willOpen;
+    const text = card.querySelector('.mv-album-fold-text');
+    if (text) text.textContent = willOpen ? '收起' : '展开';
   };
 
   window.mvSearch = function (value) {
@@ -721,9 +775,12 @@
     const latest = latestAlbumInfo();
     if (!latest) return;
     state.member = 'all';
+    state.alias = 'all';
     state.kind = 'all';
     state.query = latest.album;
     state.detailId = '';
+    state.expandedAlbums.clear();
+    state.expandedAlbums.add(latest.key);
     render();
     const target = document.getElementById('mv-list-section');
     if (target && target.scrollIntoView) {

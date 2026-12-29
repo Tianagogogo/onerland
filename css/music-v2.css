@@ -1217,3 +1217,84 @@ body.music-v2-open #assistant-fab { display: none !important; }
   #music-v2-modal .mv-ext-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   #music-v2-modal .mv-ext-link { padding: 0 var(--space-1); font-size: var(--font-size-xs); }
 }
+
+/* ---------- 艺名标签筛选 + 专辑折叠 ---------- */
+#music-v2-modal .mv-alias-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+#music-v2-modal .mv-filter-label {
+  flex: 0 0 auto;
+  min-width: 52px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text-faint);
+}
+#music-v2-modal .mv-alias-seg.nav-segment {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto !important;
+  max-width: none !important;
+  grid-template-columns: repeat(var(--mv-alias-cols, 6), minmax(0, 1fr)) !important;
+}
+#music-v2-modal .mv-alias-seg > button {
+  height: var(--control-height-sm) !important;
+  padding: 0 2px !important;
+  font-size: var(--font-size-sm) !important;
+}
+#music-v2-modal .mv-album-head {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+#music-v2-modal .mv-album-head:hover { background: rgba(255, 255, 255, 0.82); }
+#music-v2-modal .mv-album-head:focus-visible {
+  outline: 2px solid var(--color-accent, #2563eb);
+  outline-offset: -2px;
+}
+#music-v2-modal .mv-album-card:not(.is-open) .mv-album-head { border-bottom-color: transparent; }
+#music-v2-modal .mv-album-kicker,
+#music-v2-modal .mv-album-title { display: block; }
+#music-v2-modal .mv-album-fold {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding-left: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-faint);
+  white-space: nowrap;
+}
+#music-v2-modal .mv-album-fold .mv-ic {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.18s ease;
+}
+#music-v2-modal .mv-album-card.is-open .mv-album-fold .mv-ic { transform: rotate(90deg); }
+#music-v2-modal .mv-track-list[hidden] { display: none !important; }
+
+@media (max-width: 639.98px) {
+  #music-v2-modal .mv-alias-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  #music-v2-modal .mv-filter-label { min-width: 0; }
+  #music-v2-modal .mv-alias-seg.nav-segment { width: 100% !important; }
+  #music-v2-modal .mv-alias-seg > button {
+    height: var(--control-height-sm) !important;
+    padding: 0 2px !important;
+    font-size: 11px !important;
+  }
+  #music-v2-modal .mv-album-fold { font-size: 11px; }
+}
