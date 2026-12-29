@@ -559,7 +559,6 @@
         <div class="fpv2-summary-head">
           <div>
             <h2 class="fpv2-sec-title">年度总结</h2>
-            <p class="fpv2-sec-sub">只统计所选年份的已看场次；想看场次仅作提示；点击年份切换</p>
           </div>
           <div class="fpv2-year-tabs" role="group" aria-label="选择年份">${yearChips}</div>
         </div>
@@ -1075,9 +1074,7 @@
       <section class="fpv2-panel fpv2-hero" aria-label="足迹页概览">
         <div class="fpv2-hero-top">
           <div>
-            <span class="fpv2-eyebrow"><span class="fpv2-eyebrow-dot"></span>Footprint Archive</span>
             <h1 class="fpv2-hero-title">足迹</h1>
-            <p class="fpv2-hero-sub">把去过的现场慢慢收进来：时间轴记下每一场，年度总结回看这一年。</p>
           </div>
           <div class="fpv2-hero-side">
             <span class="fpv2-trial-pill">管理员试用</span>
@@ -1123,7 +1120,6 @@
       <div class="fpv2-sec-head">
         <div>
           <h2 class="fpv2-sec-title">观演时间轴</h2>
-          <p class="fpv2-sec-sub">海报、日期、场馆、座位、评分与一句话，按时间从近到远</p>
         </div>
         <div class="fpv2-seg daily-subtabs" style="--fpv2-seg-cols:3;--fpv2-seg-width:330px" role="tablist" aria-label="观看状态筛选">
           <button type="button" class="daily-subtab${state.status === 'all' ? ' is-active' : ''}" onclick="fpv2SetStatus('all')" role="tab" aria-selected="${state.status === 'all'}">全部 <span>${items.length}</span></button>

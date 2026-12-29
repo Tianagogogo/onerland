@@ -3,6 +3,7 @@
    不新增任何数据接口，不改动既有应援/歌词结构；纯前端只读视图。 */
 (function () {
   const FALLBACK_URL = 'assets/chants_fallback.json';
+  const ALBUM_INFO_URL = 'assets/music-archive.json';
   const CATS = [
     ['all', '全部'],
     ['ONER团歌', 'ONER 团歌'],
@@ -11,7 +12,7 @@
     ['灵超', '灵超']
   ];
 
-  const state = { songs: [], loaded: false, loading: false, cat: 'all', query: '', focusId: '', open: false, setlistLoaded: false, setlistPending: false };
+  const state = { songs: [], loaded: false, loading: false, albumYears: {}, albumYearsPending: false, albumYearsLoaded: false, cat: 'all', query: '', focusId: '', open: false, setlistLoaded: false, setlistPending: false };
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
@@ -80,7 +81,40 @@
     };
   }
 
+  function albumKey(name) {
+    try {
+      return String(name || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+    } catch (e) {
+      return String(name || '').replace(/\s+/g, '').toLowerCase();
+    }
+  }
+
+  function loadAlbumYears() {
+    if (state.albumYearsLoaded || state.albumYearsPending) return;
+    state.albumYearsPending = true;
+    fetch(`${ALBUM_INFO_URL}?t=${Date.now()}`, { cache: 'no-store' })
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then(data => {
+        const songs = Array.isArray(data) ? data : (Array.isArray(data && data.songs) ? data.songs : []);
+        const map = {};
+        songs.forEach(item => {
+          const key = albumKey(item && item.album);
+          const year = String((item && item.release) || '').slice(0, 4);
+          if (key && /^20\d{2}$/.test(year) && !map[key]) map[key] = year;
+        });
+        state.albumYears = map;
+      })
+      .catch(() => {})
+      .then(() => {
+        state.albumYearsPending = false;
+        state.albumYearsLoaded = true;
+        if (state.open) render();
+      });
+  }
+
   function yearOf(album, title) {
+    const fromAlbum = state.albumYears[albumKey(album)];
+    if (fromAlbum) return fromAlbum;
     const m = `${album} ${title}`.match(/(20\d{2})/);
     return m ? m[1] : '';
   }
@@ -107,6 +141,7 @@
   }
 
   function loadSongs() {
+    loadAlbumYears();
     if (state.loaded) return Promise.resolve(state.songs);
     if (state.loading) return Promise.resolve(state.songs);
     state.loading = true;
@@ -195,9 +230,8 @@
       <div class="mu-body">
         <div class="mu-filter-row">${chips}</div>
         <input class="ma-search mu-search" type="search" value="${esc(state.query)}" placeholder="搜歌名 / 专辑 / 应援词，如：Yellow、势不可挡" oninput="window.handleMusicArchiveSearch(this.value)" />
-        <div class="mu-count">共 ${rows.length} 首 · 数据来自应援宝典曲库${state.loading ? '（载入中…）' : ''}</div>
+        <div class="mu-count">共 ${rows.length} 首${state.loading ? '（载入中…）' : ''}</div>
         <div class="mu-list">${rows.length ? rows.map(songCard).join('') : '<div class="ma-empty">没有匹配的曲目，换个关键词试试。</div>'}</div>
-        <p class="ma-note">* 曲目与应援词来自站内应援宝典曲库，按团歌 / 个人单曲分类；年份以专辑标注为准，未标注时显示「未标注」。</p>
       </div>
     </div>`;
     if (!state.open) { box.classList.add('hidden'); return; }

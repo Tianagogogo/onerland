@@ -9,6 +9,8 @@
   const TRIAL_KEY = 'onerland_music_v2_admin_trial_v1';
   const ARCHIVE_URL = 'assets/music-archive.json';
   const ALBUM_COVERS_URL = 'assets/album-covers.json';
+  const LIVE_URL = 'assets/live-setlists.json';
+  const MODES = [['archive', '曲目档案'], ['live', '直播歌单']];
   const MEMBERS = [
     ['all', '全部'],
     ['oner', 'ONER'],
@@ -53,11 +55,19 @@
     loaded: false,
     loading: false,
     open: false,
+    mode: 'archive',
     member: 'all',
     alias: 'all',
     kind: 'all',
     query: '',
     expandedAlbums: new Set(),
+    livePlaylists: [],
+    liveLoaded: false,
+    liveLoading: false,
+    liveError: false,
+    liveMember: 'all',
+    liveQuery: '',
+    expandedLive: new Set(),
     detailId: '',
     setlistLoaded: false,
     setlistPending: false,
@@ -113,7 +123,8 @@
     external: '<path d="M14 4h6v6M20 4l-9 9M10 6H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 3 3 3-3 5 5"/>',
     book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z"/><path d="M8 20a3 3 0 0 1 0-6h11"/>',
-    vote: '<path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/>'
+    vote: '<path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/>',
+    heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>'
   };
 
   function mvIcon(name) {
@@ -271,6 +282,60 @@
       });
   }
 
+  function normalizeLivePlaylists(data) {
+    const rows = Array.isArray(data) ? data : (Array.isArray(data && data.playlists) ? data.playlists : []);
+    return rows.map(p => ({
+      id: String(p.id || ''),
+      date: String(p.date || ''),
+      member: String(p.member || 'oner'),
+      memberLabel: String(p.memberLabel || MEMBER_LABELS[p.member] || 'ONER'),
+      title: String(p.title || ''),
+      sourceTitle: String(p.sourceTitle || ''),
+      sourceUrl: String(p.sourceUrl || ''),
+      cover: String(p.cover || ''),
+      description: String(p.description || ''),
+      songCount: Number(p.songCount) || 0,
+      supplementCount: Number(p.supplementCount) || 0,
+      songs: (Array.isArray(p.songs) ? p.songs : []).map(s => ({
+        title: String(s.title || ''),
+        artist: String(s.artist || ''),
+        album: String(s.album || ''),
+        missing: Boolean(s.missing),
+        note: String(s.note || ''),
+        links: (Array.isArray(s.links) ? s.links : []).map(l => ({
+          platform: String(l.platform || 'netease'),
+          label: String(l.label || '网易云'),
+          url: String(l.url || '')
+        })).filter(l => l.url)
+      }))
+    })).filter(p => p.id && p.songs.length);
+  }
+
+  function loadLive() {
+    if (state.liveLoaded) return Promise.resolve(state.livePlaylists);
+    if (state.liveLoading) return Promise.resolve(state.livePlaylists);
+    state.liveLoading = true;
+    state.liveError = false;
+    render();
+    return fetch(`${LIVE_URL}?t=${Date.now()}`, { cache: 'no-store' })
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then(data => {
+        state.livePlaylists = normalizeLivePlaylists(data);
+        state.liveLoaded = true;
+        state.liveLoading = false;
+        state.liveError = false;
+        render();
+        return state.livePlaylists;
+      })
+      .catch(() => {
+        state.liveLoaded = true;
+        state.liveLoading = false;
+        state.liveError = true;
+        render();
+        return [];
+      });
+  }
+
   function albumKeyOf(song) {
     return `${song.member}~~${song.album}`;
   }
@@ -423,9 +488,7 @@
   function headerHtml() {
     return `<header class="mv-head">
       <div class="mv-head-copy">
-        <div class="mv-eyebrow">MUSIC · ARCHIVE</div>
         <h1 class="mv-title">音乐档案</h1>
-        <p class="mv-sub">ONER / 岳岳 / 木子洋 / 灵超官方发行全收录，含翻唱、综艺 Live 与版本曲；站内不播放，点平台去听。</p>
       </div>
       <div class="mv-head-tools">
         <button type="button" class="mv-head-btn" onclick="window.mvOpenSetlist()">${mvIcon('list')}演出歌单库</button>
@@ -460,7 +523,6 @@
             <span class="mv-latest-pill">${esc(metaBits.join(' · '))}</span>
           </div>
           <h2 class="mv-latest-title">${esc(latest.album)}</h2>
-          <p class="mv-latest-note">全专曲目已收入音乐档案；站内无音频，点曲目去平台听。</p>
           <ul class="mv-latest-tracks">${trackList}</ul>
           <div class="mv-latest-actions">
             <button type="button" class="mv-btn mv-btn--white" onclick="window.mvLatestTracks()">${mvIcon('disc')}看曲目</button>
@@ -553,12 +615,19 @@
     if (hero) hero.classList.toggle('hidden', Boolean(state.query.trim()) || state.member !== 'all' || state.alias !== 'all' || state.kind !== 'all');
   }
 
-  function mainHtml() {
+  function modeSegHtml() {
+    const chips = MODES.map(([key, label]) =>
+      `<button type="button" class="${state.mode === key ? 'is-active' : ''}" data-mv-mode="${key}" role="tab" aria-selected="${state.mode === key ? 'true' : 'false'}" onclick="window.mvSetMode('${key}')">${label}</button>`
+    ).join('');
+    return `<div class="mv-mode-bar"><div id="mv-mode-seg" class="nav-segment mv-seg mv-mode-seg" role="tablist" aria-label="音乐档案分区">${chips}</div></div>`;
+  }
+
+  function archiveMainHtml() {
     if (state.loading || !state.loaded) {
-      return `${headerHtml()}<div class="mv-empty">曲库载入中…</div>`;
+      return '<div class="mv-empty">曲库载入中…</div>';
     }
     if (!state.songs.length) {
-      return `${headerHtml()}<div class="mv-empty">曲库暂时载入失败，请稍后重试。</div>`;
+      return '<div class="mv-empty">曲库暂时载入失败，请稍后重试。</div>';
     }
     const data = filteredData();
     const meta = sectionMeta();
@@ -573,8 +642,7 @@
       `<button type="button" class="${state.kind === key ? 'is-active' : ''}" data-mv-kind="${key}" role="tab" aria-selected="${state.kind === key ? 'true' : 'false'}" onclick="window.mvSetKind('${key}')">${label}</button>`
     ).join('');
     const showHero = state.member === 'all' && state.alias === 'all' && state.kind === 'all' && !state.query.trim();
-    return `${headerHtml()}
-      ${showHero ? latestAlbumHtml() : ''}
+    return `${showHero ? latestAlbumHtml() : ''}
       <section class="mv-filter-panel" aria-label="音乐筛选">
         <div id="mv-member-seg" class="nav-segment mv-seg mv-member-seg" role="tablist" aria-label="按团体或成员筛选">${memberChips}</div>
         <div class="mv-alias-row">
@@ -589,17 +657,124 @@
         </div>
         <div class="mv-stats-row">
           <span id="mv-count" class="mv-count">共 ${data.totalSongs} 首 · ${data.totalAlbums} 张</span>
-          <span class="mv-official-note">官方发行条目 · 站内不播放</span>
         </div>
       </section>
       <section class="mv-list-section" id="mv-list-section">
         <div class="mv-section-head">
-          <div><span class="mv-section-title" id="mv-list-title">${esc(meta[0])}</span><span class="mv-section-sub" id="mv-list-sub">${esc(meta[1])}</span></div>
+          <div><span class="mv-section-title" id="mv-list-title">${esc(meta[0])}</span></div>
           <span class="mv-section-count" id="mv-list-count">${data.totalSongs} 首</span>
         </div>
         <div id="mv-list" class="mv-album-list">${albumListHtml(data.albums)}</div>
-        <p class="mv-note">曲库是官方发行歌曲档案，不含站内音频与播放条；每首可直达网易云 / QQ 音乐 / 汽水音乐原曲页。手机点平台链接会尝试唤起对应 App。</p>
       </section>`;
+  }
+
+  function liveFilteredData() {
+    const q = String(state.liveQuery || '').trim().toLowerCase();
+    const events = state.livePlaylists.filter(p => {
+      if (state.liveMember !== 'all' && p.member !== state.liveMember) return false;
+      if (!q) return true;
+      const hay = [
+        p.title, p.date, p.memberLabel, p.description,
+        p.songs.map(s => `${s.title} ${s.artist} ${s.album} ${s.note}`).join(' ')
+      ].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+    return {
+      events,
+      songs: events.reduce((n, p) => n + p.songs.length, 0)
+    };
+  }
+
+  function liveCountText(data) {
+    return `共 ${data.events.length} 场 · ${data.songs} 首`;
+  }
+
+  function liveSongRowHtml(song, idx) {
+    const primary = song.links[0] || null;
+    const title = primary
+      ? `<a class="mv-live-song-title" href="${esc(primary.url)}" target="_blank" rel="noopener noreferrer">${esc(song.title)}</a>`
+      : `<span class="mv-live-song-title">${esc(song.title)}</span>`;
+    const links = song.links.map(l =>
+      `<a class="mv-live-plat mv-live-plat--${esc(l.platform)}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}${mvIcon('external')}</a>`
+    ).join('');
+    const meta = [song.artist, song.album].filter(Boolean).map(esc).join('<span class="mv-sep">·</span>');
+    return `<li class="mv-live-song">
+      <span class="mv-live-num">${String(idx + 1).padStart(2, '0')}</span>
+      <span class="mv-live-song-main">
+        ${title}
+        ${meta ? `<span class="mv-live-song-artist">${meta}</span>` : ''}
+      </span>
+      ${links ? `<span class="mv-live-song-links">${links}</span>` : ''}
+    </li>`;
+  }
+
+  function liveCardHtml(p) {
+    const expanded = state.expandedLive.has(p.id);
+    const cover = p.cover
+      ? `<img class="mv-live-cover" src="${esc(p.cover)}" alt="${esc(p.title)}歌单封面" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+      : `<span class="mv-live-cover mv-live-cover--empty">${mvIcon('music')}</span>`;
+    const countBits = [`${p.songs.length} 首`];
+    return `<section class="mv-live-card${expanded ? ' is-open' : ''}" data-mv-live-key="${esc(p.id)}">
+      <div class="mv-live-head" role="button" tabindex="0" data-mv-live-key="${esc(p.id)}" aria-expanded="${expanded ? 'true' : 'false'}" onclick="window.mvToggleLive(this.dataset.mvLiveKey)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();window.mvToggleLive(this.dataset.mvLiveKey)}">
+        ${cover}
+        <span class="mv-live-copy">
+          <span class="mv-live-kicker"><span class="mv-live-member">${esc(p.memberLabel)}</span><span class="mv-sep">·</span><span class="mv-live-date">${esc(p.date)}</span><span class="mv-sep">·</span>${esc(countBits.join(' · '))}</span>
+        </span>
+        ${p.sourceUrl ? `<a class="mv-live-fav" href="${esc(p.sourceUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="收藏 ${esc(p.title)} 到网易云">${mvIcon('heart')}收藏</a>` : ''}
+        <span class="mv-album-fold"><span class="mv-album-fold-text">${expanded ? '收起' : '展开'}</span>${mvIcon('chevron')}</span>
+      </div>
+      <div class="mv-live-body"${expanded ? '' : ' hidden'}>
+        <ol class="mv-live-songs">${p.songs.map(liveSongRowHtml).join('')}</ol>
+        ${p.sourceUrl ? `<div class="mv-live-foot"><a class="mv-live-source" href="${esc(p.sourceUrl)}" target="_blank" rel="noopener noreferrer">打开网易云原歌单${mvIcon('external')}</a></div>` : ''}
+      </div>
+    </section>`;
+  }
+
+  function liveListHtml(events) {
+    return events.length
+      ? events.map(liveCardHtml).join('')
+      : '<div class="mv-empty">没有匹配的直播歌单，换个关键词或成员试试。</div>';
+  }
+
+  function liveMainHtml() {
+    if (state.liveLoading || !state.liveLoaded) {
+      return '<div class="mv-empty">直播歌单载入中…</div>';
+    }
+    if (state.liveError) {
+      return `<div class="mv-empty">直播歌单载入失败。<button type="button" class="mv-back-btn" onclick="window.mvRetryLive()">重新载入</button></div>`;
+    }
+    if (!state.livePlaylists.length) {
+      return '<div class="mv-empty">直播歌单暂时没有内容。</div>';
+    }
+    const data = liveFilteredData();
+    const memberChips = MEMBERS.map(([key, label]) =>
+      `<button type="button" class="${state.liveMember === key ? 'is-active' : ''}" data-mv-live-member="${key}" role="tab" aria-selected="${state.liveMember === key ? 'true' : 'false'}" onclick="window.mvSetLiveMember('${key}')">${label}</button>`
+    ).join('');
+    return `<section class="mv-live-panel" aria-label="直播歌单">
+      <section class="mv-filter-panel" aria-label="直播歌单筛选">
+        <div id="mv-live-member-seg" class="nav-segment mv-seg mv-live-member-seg" role="tablist" aria-label="按成员筛选直播歌单">${memberChips}</div>
+        <div class="mv-filter-row">
+          <div class="mv-search-row mv-live-search-row">
+            <div class="mv-search-wrap">${mvIcon('search')}<input id="mv-live-search" class="mv-search" type="search" autocomplete="off" value="${esc(state.liveQuery)}" placeholder="搜歌名 / 歌手 / 日期" oninput="window.mvLiveSearch(this.value)" /></div>
+          </div>
+        </div>
+        <div class="mv-stats-row">
+          <span id="mv-live-count" class="mv-count">${esc(liveCountText(data))}</span>
+        </div>
+      </section>
+      <section class="mv-list-section" id="mv-live-list-section">
+        <div class="mv-section-head">
+          <div><span class="mv-section-title" id="mv-live-list-title">直播歌单</span></div>
+          <span class="mv-section-count" id="mv-live-list-count">${data.events.length} 场</span>
+        </div>
+        <div id="mv-live-list" class="mv-live-list">${liveListHtml(data.events)}</div>
+      </section>
+    </section>`;
+  }
+
+  function mainHtml() {
+    const mode = state.mode === 'live' ? 'live' : 'archive';
+    return `${headerHtml(mode)}${modeSegHtml()}${mode === 'live' ? liveMainHtml() : archiveMainHtml()}`;
   }
 
   function showsHistoryHtml(song) {
@@ -689,11 +864,15 @@
 
   function openV2(songId) {
     if (!state.open) {
+      state.mode = 'archive';
       state.member = 'all';
       state.alias = 'all';
       state.kind = 'all';
       state.query = '';
       state.expandedAlbums.clear();
+      state.liveMember = 'all';
+      state.liveQuery = '';
+      state.expandedLive.clear();
     }
     state.open = true;
     state.detailId = songId ? String(songId) : '';
@@ -747,6 +926,65 @@
     if (head) head.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     const list = card.querySelector('.mv-track-list');
     if (list) list.hidden = !willOpen;
+    const text = card.querySelector('.mv-album-fold-text');
+    if (text) text.textContent = willOpen ? '收起' : '展开';
+  };
+
+  window.mvSetMode = function (key) {
+    const next = MODES.some(([k]) => k === key) ? key : 'archive';
+    if (state.mode === next) return;
+    state.mode = next;
+    state.detailId = '';
+    if (next === 'live' && !state.liveLoaded) loadLive();
+    else render();
+    const modal = document.getElementById('music-v2-modal');
+    if (modal && modal.scrollTo) modal.scrollTo({ top: 0 });
+  };
+
+  function updateLiveListDom() {
+    const list = document.getElementById('mv-live-list');
+    if (!list) return;
+    const data = liveFilteredData();
+    const count = document.getElementById('mv-live-count');
+    const listCount = document.getElementById('mv-live-list-count');
+    if (count) count.textContent = liveCountText(data);
+    if (listCount) listCount.textContent = `${data.events.length} 场`;
+    list.innerHTML = liveListHtml(data.events);
+  }
+
+  window.mvSetLiveMember = function (key) {
+    state.liveMember = MEMBERS.some(([k]) => k === key) ? key : 'all';
+    state.expandedLive.clear();
+    render();
+  };
+
+  window.mvLiveSearch = function (value) {
+    state.liveQuery = String(value || '');
+    updateLiveListDom();
+  };
+
+  window.mvRetryLive = function () {
+    state.liveLoaded = false;
+    state.liveError = false;
+    loadLive();
+  };
+
+  window.mvToggleLive = function (key) {
+    const k = String(key || '');
+    if (!k) return;
+    const cards = document.querySelectorAll('#music-v2-modal .mv-live-card');
+    let card = null;
+    for (let i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.mvLiveKey === k) { card = cards[i]; break; }
+    }
+    if (!card) return;
+    const willOpen = !state.expandedLive.has(k);
+    if (willOpen) state.expandedLive.add(k); else state.expandedLive.delete(k);
+    card.classList.toggle('is-open', willOpen);
+    const head = card.querySelector('.mv-live-head');
+    if (head) head.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    const body = card.querySelector('.mv-live-body');
+    if (body) body.hidden = !willOpen;
     const text = card.querySelector('.mv-album-fold-text');
     if (text) text.textContent = willOpen ? '收起' : '展开';
   };
