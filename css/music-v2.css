@@ -489,10 +489,13 @@
   letter-spacing: 0;
   text-transform: none;
 }
+#music-v2-modal .mv-section-head > div { min-width: 0; flex: 1 1 auto; }
 #music-v2-modal .mv-section-count {
+  flex: 0 0 auto;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 #music-v2-modal .mv-list {
   display: flex;
