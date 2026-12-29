@@ -142,8 +142,21 @@ function openFandomConflictModal() {
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const homeAccent = (typeof getAnniversaryTargetAccent === 'function' ? getAnniversaryTargetAccent([home]) : null) || { solid: '#DD0514', bg: 'linear-gradient(135deg,#DD0514,#8D0D0E)' };
-  const fandomSolid = typeof getFanThemeHexes === 'function' ? (getFanThemeHexes()[0] || '#DD0514') : '#DD0514';
+  const fandomHexes = typeof getFanThemeHexes === 'function' ? getFanThemeHexes() : [];
+  const fandomSolid = fandomHexes[0] || '#DD0514';
   const fandomTheme = typeof getFanPrefThemeColor === 'function' ? getFanPrefThemeColor() : fandomSolid;
+  const fandomPref = (typeof getFanPrefState === 'function' ? getFanPrefState() : AppState.fanPref) || {};
+  const fandomIsCp = fandomPref.biasType === 'cp';
+  // 双人属性按各成员自己的应援色分别上色，不能整段都染成第一位成员的颜色
+  const fandomLabelHtml = (() => {
+    if (fandomIsCp) {
+      const parts = fandom.split(/\s*&\s*/).filter(Boolean);
+      if (parts.length >= 2) {
+        return parts.map((name, i) => `<strong style="color:${esc(fandomHexes[i] || fandomSolid)}">${esc(name)}</strong>`).join('<span style="color:var(--c-slate-400);font-weight:600"> & </span>');
+      }
+    }
+    return `<strong style="color:${esc(fandomSolid)}">${esc(fandom)}</strong>`;
+  })();
 
   const modal = document.createElement('div');
   modal.id = 'fandom-conflict-modal';
@@ -154,13 +167,13 @@ function openFandomConflictModal() {
         <span class="fandom-conflict-title">🔗 属性统一提醒</span>
         <button type="button" class="fandom-conflict-close" aria-label="关闭" data-fc-close>✕</button>
       </div>
-      <p class="fandom-conflict-text">检测到首页时光提醒对象（<strong style="color:${esc(homeAccent.solid || '#0f172a')}">${esc(home)}</strong>）与足迹页属性（<strong style="color:${esc(fandomSolid)}">${esc(fandom)}</strong>）不一致，是否立即统一？</p>
+      <p class="fandom-conflict-text">检测到首页时光提醒对象（<strong style="color:${esc(homeAccent.solid || '#0f172a')}">${esc(home)}</strong>）与足迹页属性（${fandomLabelHtml}）不一致，是否立即统一？</p>
       <div class="fandom-conflict-preview">
         <span class="fandom-conflict-dot" style="background:${esc(homeAccent.bg || homeAccent.solid || '#DD0514')}"></span>
         <span>${esc(home)}</span>
         <span class="fandom-conflict-vs">⇄</span>
-        <span class="fandom-conflict-dot" style="background:${esc(fandomTheme)}"></span>
-        <span>${esc(fandom)}</span>
+        <span class="fandom-conflict-dot is-liquid" style="background:${esc(fandomTheme)}"></span>
+        <span class="fandom-conflict-name">${fandomLabelHtml}</span>
       </div>
       <div class="fandom-conflict-actions">
         <button type="button" class="fandom-conflict-btn is-primary" data-fc-action="to-home">统一为「${esc(home)}」</button>

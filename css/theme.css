@@ -28248,3 +28248,57 @@ details.release-note-card:not([open]) > summary {
   margin-bottom: 0 !important;
   border-bottom-color: transparent !important;
 }
+
+/* 2026-12-30 追加：色点统一液态玻璃质感；属性统一提醒文字与色点修正；歌单分类筛选行显隐 */
+.buddy-choice-dot {
+  position: relative !important;
+  overflow: hidden !important;
+  width: 10px !important;
+  height: 10px !important;
+  flex: 0 0 10px !important;
+  border-radius: 50% !important;
+  background: var(--choice-dot, #94a3b8) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .46),
+    inset 0 -1.5px 2px rgba(15, 23, 42, .22),
+    0 1px 2px rgba(15, 23, 42, .16) !important;
+}
+.buddy-choice-dot::after {
+  content: "";
+  position: absolute;
+  left: 1.4px;
+  top: .9px;
+  width: 4.6px;
+  height: 3.4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 45%, rgba(255,255,255,.98) 0%, rgba(255,255,255,.62) 42%, rgba(255,255,255,0) 74%);
+  transform: rotate(-24deg);
+  pointer-events: none;
+}
+.fandom-conflict-dot {
+  position: relative;
+  overflow: hidden;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border-radius: 50%;
+  background-clip: border-box;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .46),
+    inset 0 -1.5px 2px rgba(15, 23, 42, .22),
+    0 1px 2px rgba(15, 23, 42, .16);
+}
+.fandom-conflict-dot::after {
+  content: "";
+  position: absolute;
+  left: 1.4px;
+  top: .9px;
+  width: 4.6px;
+  height: 3.4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 45%, rgba(255,255,255,.98) 0%, rgba(255,255,255,.62) 42%, rgba(255,255,255,0) 74%);
+  transform: rotate(-24deg);
+  pointer-events: none;
+}
+.fandom-conflict-name strong { font-weight: 800; }
+.zero-song-filter-row.hidden { display: none !important; }

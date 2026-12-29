@@ -910,13 +910,13 @@
         <div class="nav-segment zero-song-seg" id="pt-song-seg" role="tablist" aria-label="想听歌单类型筛选">
           ${SONG_CATEGORIES.map((cat, i) => `<button type="button" class="nav-pill${i === 0 ? ' nav-pill-active' : ''}" data-song-cat="${cat.key}" role="tab" aria-selected="${i === 0 ? 'true' : 'false'}">${esc(cat.label)}</button>`).join('')}
         </div>
-        <div class="zero-song-filter-row">
+        <div class="zero-song-filter-row hidden" id="pt-song-member-row">
           <span class="zero-song-filter-label">成员</span>
           <div class="zero-song-chip-group" id="pt-song-member" role="group" aria-label="按成员筛选">
             ${SONG_MEMBER_FILTERS.map((m, i) => `<button type="button" class="zero-song-chip${i === 0 ? ' is-on' : ''}" data-song-member="${esc(m.key)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${esc(m.label)}</button>`).join('')}
           </div>
         </div>
-        <div class="zero-song-filter-row">
+        <div class="zero-song-filter-row hidden" id="pt-song-combo-row">
           <span class="zero-song-filter-label">组合</span>
           <div class="zero-song-chip-group" id="pt-song-combo" role="group" aria-label="按组合筛选">
             <button type="button" class="zero-song-chip is-on" data-song-combo="all" aria-pressed="true">全部组合</button>
@@ -945,6 +945,8 @@
     const segEl = $('#pt-song-seg', body);
     const memberEl = $('#pt-song-member', body);
     const comboEl = $('#pt-song-combo', body);
+    const memberRowEl = $('#pt-song-member-row', body);
+    const comboRowEl = $('#pt-song-combo-row', body);
 
     function songTypeLabel(song) {
       const type = song.type || song.category || 'group';
@@ -961,6 +963,8 @@
           btn.setAttribute('aria-selected', on ? 'true' : 'false');
         });
       }
+      if (memberRowEl) memberRowEl.classList.toggle('hidden', activeCat !== 'solo');
+      if (comboRowEl) comboRowEl.classList.toggle('hidden', activeCat !== 'duo');
       if (memberEl) {
         $all('[data-song-member]', memberEl).forEach(btn => {
           const on = btn.dataset.songMember === activeMember;
@@ -1065,10 +1069,9 @@
     function setCategory(cat) {
       if (!SONG_CATEGORIES.some(c => c.key === cat)) return;
       activeCat = cat;
-      if (cat === 'group' || cat === 'limited') {
-        activeMember = 'all';
-        activeCombo = 'all';
-      }
+      // 成员 / 组合筛选只跟各自的单人 / 双人分类走，切走即清空对应筛选
+      if (cat !== 'solo') activeMember = 'all';
+      if (cat !== 'duo') activeCombo = 'all';
       syncFilterUi();
       renderList();
       if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs();
