@@ -13621,6 +13621,8 @@ a.papaya-entry-pill:hover { text-decoration: none; }
 main.max-w-5xl { padding-bottom: 0 !important; }
 #view-home-page > #home-contributor-credits { margin-bottom: 0 !important; }
 main > section#view-home-page > *:empty:not([id]) { display: none !important; }
+/* 主视图切页根规则：所有 view-*-page 的 .hidden 压过各页自己的 display，避免切页后页面串在一起 */
+section[id^="view-"][id$="-page"].hidden { display: none !important; }
 footer.site-footer {
   margin-top: 22px !important;
   padding-top: 18px !important;

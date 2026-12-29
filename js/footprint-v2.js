@@ -24,6 +24,10 @@
     status: 'all',      // all | watched | want
     year: '',
     view: 'calendar',   // calendar | map | rating
+    mapMode: 'province', // province | route | pin
+    mapProvince: '',
+    mapCity: '',
+    showMapLabels: true,
     editing: -1,
     items: [],
     years: []
@@ -206,6 +210,7 @@
       venue,
       city,
       seat,
+      showKey: cleanText(f.showKey || (wallet && wallet.showKey) || ''),
       poster: posterOfRaw(f),
       rating: parseRating(rawRating),
       oneLiner,
@@ -235,6 +240,7 @@
       venue,
       city,
       seat: cleanText(w.seat || ''),
+      showKey: cleanText(w.showKey || ''),
       poster: posterOfRaw({
         poster: w.poster || w.posterUrl || '',
         title,
@@ -685,6 +691,101 @@
     return names.find(n => n.indexOf(short) === 0 || short.indexOf(n.replace(/(省|市|自治区|特别行政区|壮族|回族|维吾尔)/g, '')) === 0) || '';
   }
 
+  function v2ProvinceShortMap(mapObj) {
+    const out = {};
+    try {
+      if (typeof PROVINCE_GEO_KEY !== 'undefined' && PROVINCE_GEO_KEY) {
+        Object.keys(PROVINCE_GEO_KEY).forEach(k => { if (PROVINCE_GEO_KEY[k]) out[PROVINCE_GEO_KEY[k]] = k; });
+      }
+    } catch (e) { /* ignore */ }
+    Object.keys((mapObj && mapObj.provinces) || {}).forEach(geoName => {
+      if (out[geoName]) return;
+      out[geoName] = String(geoName).replace(/(省|市|自治区|特别行政区)$/g, '');
+    });
+    return out;
+  }
+
+  function v2ProvinceRawOfCity(city) {
+    if (!city) return '';
+    try { return typeof window.getProvinceOfCity === 'function' ? (window.getProvinceOfCity(city) || '') : ''; } catch (e) { return ''; }
+  }
+
+  function v2CityPoint(city) {
+    if (!city) return null;
+    try {
+      const xy = typeof window.citySvgPoint === 'function' ? window.citySvgPoint(city) : null;
+      if (xy && Number.isFinite(xy[0]) && Number.isFinite(xy[1])) return [xy[0], xy[1]];
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  function v2RoutePoints(watched) {
+    const rows = (watched || []).slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const points = [];
+    rows.forEach(it => {
+      const city = cleanText(it.city);
+      if (!city) return;
+      try { if (typeof window.fpIsUnknownCity === 'function' && window.fpIsUnknownCity(city)) return; } catch (e) { /* ignore */ }
+      const prov = v2ProvinceRawOfCity(city);
+      if (!prov) return;
+      const xy = v2CityPoint(city);
+      if (!xy) return;
+      const prev = points[points.length - 1];
+      if (prev && (prev.city === city || (Math.abs(prev.x - xy[0]) < 0.5 && Math.abs(prev.y - xy[1]) < 0.5))) return;
+      points.push({ city, x: xy[0], y: xy[1], date: it.date || '', title: it.title || '' });
+    });
+    return points;
+  }
+
+  function v2RoutePathD(points) {
+    if (!Array.isArray(points) || points.length < 2) return '';
+    const cmds = [];
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1];
+      const b = points[i];
+      const x1 = Number(a.x), y1 = Number(a.y), x2 = Number(b.x), y2 = Number(b.y);
+      if (![x1, y1, x2, y2].every(Number.isFinite)) continue;
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (!Number.isFinite(len) || len < 0.5) continue;
+      const off = Math.min(34, len * 0.18);
+      const cx = ((x1 + x2) / 2) - (dy / len) * off;
+      const cy = ((y1 + y2) / 2) + (dx / len) * off;
+      cmds.push(`M ${x1.toFixed(1)},${y1.toFixed(1)} Q ${cx.toFixed(1)},${cy.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
+    }
+    return cmds.join(' ');
+  }
+
+  function v2PinAlbumInfo(it) {
+    try {
+      if (typeof footprintAlbumInfo === 'function') {
+        const info = footprintAlbumInfo(it);
+        if (info && info.count) return info;
+      }
+    } catch (e) { /* ignore */ }
+    const cache = window.__fpAlbumPhotoMap || {};
+    const keys = [];
+    const date = String((it && it.date) || '').slice(0, 10);
+    const showKey = String((it && it.showKey) || '');
+    const title = String((it && it.title) || '');
+    if (date) keys.push(`${showKey || `${date}|${title}`}@${date}`);
+    if (showKey) keys.push(showKey);
+    if (date) keys.push(`${date}|${title}`);
+    for (let i = 0; i < keys.length; i++) {
+      const hit = cache[keys[i]];
+      if (hit && hit.count) return hit;
+    }
+    return null;
+  }
+
+  function v2PinMeta(it) {
+    const info = v2PinAlbumInfo(it);
+    const poster = (info && info.thumb) || it.poster || '';
+    const count = info && info.count ? info.count : 0;
+    const key = it.showKey || `${String(it.date || '').slice(0, 10)}|${it.title || ''}`;
+    return { poster, count, key };
+  }
+
   function mapViewHtml(st) {
     const mapObj = window.CHINA_PROVINCE_MAP;
     const cityMap = new Map();
@@ -698,34 +799,84 @@
     if (!mapObj || !mapObj.provinces || !cities.length) {
       return `<div class="fpv2-empty"><strong>${esc(state.year)} 年还没有可落点的城市</strong>记录里补上场馆或城市后，地图会自动点亮。</div>`;
     }
+    const geoToShort = v2ProvinceShortMap(mapObj);
     const provinceStats = new Map();
-    st.allYear.forEach(it => {
+    const addProvince = (it, status) => {
       if (!it.city) return;
-      let p = '';
-      try { p = typeof window.getProvinceOfCity === 'function' ? window.getProvinceOfCity(it.city) : ''; } catch (e) { p = ''; }
-      if (!p) return;
-      const box = provinceStats.get(p) || { watched: 0, want: 0 };
-      box[it.status] += 1;
-      provinceStats.set(p, box);
-    });
+      const raw = v2ProvinceRawOfCity(it.city);
+      if (!raw) return;
+      const geoName = provinceGeoNameOf(raw, mapObj);
+      if (!geoName) return;
+      const short = geoToShort[geoName] || raw;
+      const box = provinceStats.get(short) || { watched: 0, want: 0, cities: new Set(), shows: [] };
+      box[status] += 1;
+      if (status === 'watched') {
+        box.cities.add(it.city);
+        box.shows.push(it);
+      }
+      provinceStats.set(short, box);
+    };
+    st.watched.forEach(it => addProvince(it, 'watched'));
+    st.want.forEach(it => addProvince(it, 'want'));
+
     const geoStats = new Map();
-    provinceStats.forEach((v, p) => {
-      const geoName = provinceGeoNameOf(p, mapObj);
-      if (geoName) geoStats.set(geoName, v);
+    provinceStats.forEach((v, short) => {
+      const geoName = provinceGeoNameOf(short, mapObj) || Object.keys(mapObj.provinces).find(n => (geoToShort[n] || '') === short);
+      if (geoName) geoStats.set(geoName, Object.assign({ short }, v));
     });
+
+    const mode = ['province', 'route', 'pin'].indexOf(state.mapMode) >= 0 ? state.mapMode : 'province';
+    const provinceMode = mode === 'province';
+    const routeMode = mode === 'route';
+    const pinMode = mode === 'pin';
+    const activeProvince = state.mapProvince || '';
+    const activeCity = state.mapCity || '';
+
+    const litProvinces = Array.from(provinceStats.entries())
+      .filter(([, v]) => v.watched > 0)
+      .map(([short, v]) => ({ short, count: v.watched, cities: v.cities.size }))
+      .sort((a, b) => b.count - a.count || a.short.localeCompare(b.short, 'zh-Hans-CN'));
+    const watchedCityCount = new Set(st.watched.map(it => it.city).filter(Boolean)).size;
+    const unknownCount = st.watched.filter(it => it.city && (() => {
+      try { return typeof window.fpIsUnknownCity === 'function' ? window.fpIsUnknownCity(it.city) : false; } catch (e) { return false; }
+    })()).length;
+
     const paths = Object.entries(mapObj.provinces).map(([geoName, geo]) => {
       const hit = geoStats.get(geoName);
-      const lit = hit && hit.watched > 0;
-      const wantOnly = hit && !lit && hit.want > 0;
-      return `<path d="${geo.d}" fill="${lit ? '#c8102e' : (wantOnly ? '#dbe3ee' : '#eef2f7')}" fill-opacity="${lit ? '0.82' : '1'}" stroke="${lit ? '#a70d26' : '#d3dce8'}" stroke-width="${lit ? '0.9' : '0.55'}">
-        <title>${esc(geoName.replace(/(省|市|自治区|特别行政区)$/g, ''))}${lit ? ` · 已看 ${hit.watched} 场` : (wantOnly ? ` · 想看 ${hit.want} 场` : '')}</title>
+      const short = geoToShort[geoName] || geoName.replace(/(省|市|自治区|特别行政区)$/g, '');
+      const lit = provinceMode && hit && hit.watched > 0;
+      const wantOnly = provinceMode && hit && !lit && hit.want > 0;
+      const clickable = Boolean(lit);
+      return `<path d="${geo.d}" data-province="${esc(short)}"
+        fill="${lit ? 'url(#fpv2-province-lit)' : (wantOnly ? '#dbe3ee' : '#eef2f7')}"
+        stroke="${lit ? '#9f0d25' : '#d3dce8'}" stroke-width="${lit ? '1' : '0.55'}"
+        style="cursor:${clickable ? 'pointer' : 'default'};transition:fill .2s ease"
+        ${clickable ? `onclick="fpv2ShowProvince(this.dataset.province)"` : ''}>
+        <title>${esc(short)}${lit ? ` · 已点亮 ${hit.cities.size} 座城市 / ${hit.watched} 场` : (wantOnly ? ` · 想看 ${hit.want} 场` : '')}</title>
       </path>`;
     }).join('');
-    const maxCity = Math.max(1, ...cities.map(c => c.watched + c.want));
-    const markedCities = cities.map((c, i) => {
-      let xy = null;
-      try { xy = typeof window.citySvgPoint === 'function' ? window.citySvgPoint(c.city) : null; } catch (e) { xy = null; }
-      if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return '';
+
+    const routePoints = v2RoutePoints(st.watched);
+    const routeD = v2RoutePathD(routePoints);
+    const showLabels = state.showMapLabels !== false;
+    const routeLayer = routeMode && routePoints.length ? `
+      <g class="fpv2-route-layer" style="pointer-events:none">
+        ${routeD ? `<path d="${routeD}" fill="none" stroke="url(#fpv2-route-grad)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="7 5" opacity="0.95">
+          <animate attributeName="stroke-dashoffset" from="24" to="0" dur="1.6s" repeatCount="indefinite" />
+        </path>` : ''}
+        ${routePoints.map((p, i) => `
+          <g>
+            <circle cx="${p.x}" cy="${p.y}" r="8" fill="#c8102e" opacity="0.16" />
+            <circle cx="${p.x}" cy="${p.y}" r="5.6" fill="#ffffff" opacity="0.95" />
+            <circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#c8102e" />
+            ${showLabels ? `<text x="${p.x}" y="${p.y - 11}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" stroke="#ffffff" stroke-width="2.6" style="paint-order:stroke">${esc(p.city)}</text>` : ''}
+            <title>${esc(p.city)} · 第 ${i + 1} 站${p.date ? ` · ${esc(p.date)}` : ''}</title>
+          </g>`).join('')}
+      </g>` : '';
+
+    const markedCities = provinceMode ? cities.map(c => {
+      const xy = v2CityPoint(c.city);
+      if (!xy) return '';
       const watched = c.watched > 0;
       const r = Math.min(9, 4.6 + (c.watched + c.want) * 1.1);
       return `<g>
@@ -733,7 +884,32 @@
         <circle cx="${xy[0]}" cy="${xy[1]}" r="${r}" fill="${watched ? '#c8102e' : '#ffffff'}" stroke="${watched ? '#ffffff' : '#7c8a9e'}" stroke-width="1.7"></circle>
         <title>${esc(c.city)} · 已看 ${c.watched} 场${c.want ? ` · 想看 ${c.want} 场` : ''}</title>
       </g>`;
+    }).join('') : '';
+
+    const watchedForPin = activeCity ? st.watched.filter(it => it.city === activeCity) : st.watched;
+    const pinItems = pinMode ? watchedForPin.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))) : [];
+    const pinOffset = {};
+    const pinsHtml = pinItems.map(it => {
+      const xy = v2CityPoint(it.city);
+      if (!xy) return '';
+      const city = it.city || '';
+      const n = pinOffset[city] || 0;
+      pinOffset[city] = n + 1;
+      const narrow = typeof window !== 'undefined' && window.innerWidth <= 768;
+      const dxStep = narrow ? 34 : 24;
+      const dyStep = narrow ? 26 : 18;
+      const dx = ((n % 3) - 1) * dxStep;
+      const dy = -Math.floor(n / 3) * dyStep;
+      const meta = v2PinMeta(it);
+      const dateText = String(it.date || '').slice(0, 10);
+      return `<div class="fp-map-pin" data-pin-key="${esc(meta.key)}" data-pin-date="${esc(dateText)}" data-pin-x="${xy[0]}" data-pin-y="${xy[1]}" data-pin-dx="${dx}" data-pin-dy="${dy}" role="button" tabindex="0" onpointerenter="raiseFootprintMapPin(this)" onclick="event.stopPropagation(); fpv2OpenMemory(this)" data-key="${esc(meta.key)}" data-title="${esc(it.title || '这场演出')}" data-date="${esc(dateText)}" title="${esc(`${it.title || ''} · ${dateText}`)}">
+        <span class="fp-pin-card">${meta.poster ? `<img src="${esc(meta.poster)}" alt="${esc(it.title || '演出海报')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : '<span class="fp-pin-blank" aria-hidden="true"></span>'}<span class="fp-pin-badge${meta.count ? '' : ' is-check'}">${meta.count || '✓'}</span></span>
+        <span class="fp-pin-tip"></span>
+        <span class="fp-pin-date">${esc(dateText.slice(5))}</span>
+      </div>`;
     }).join('');
+
+    const maxCity = Math.max(1, ...cities.map(c => c.watched + c.want));
     const cityRows = cities.slice(0, 10).map(c => {
       const total = c.watched + c.want;
       const pct = Math.max(6, Math.round((total / maxCity) * 100));
@@ -743,19 +919,107 @@
         <span class="fpv2-map-city-count">${total}</span>
       </div>`;
     }).join('');
-    return `<div class="fpv2-map-layout">
-      <div class="fpv2-map-frame">
-        <svg class="fpv2-map-svg" viewBox="0 0 ${mapObj.width} ${mapObj.height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="中国足迹地图">
-          <g>${paths}</g>
-          <g>${markedCities}</g>
-        </svg>
-      </div>
-      <div>
-        <div class="fpv2-subcard-head">
-          <span class="fpv2-subcard-title">去过的城市</span>
-          <span class="fpv2-subcard-note">${cities.length} 座 · ${provinceStats.size} 省</span>
+
+    const provinceChips = litProvinces.length
+      ? litProvinces.map(p => `<button type="button" class="fpv2-map-chip${activeProvince === p.short ? ' is-active' : ''}" data-province="${esc(p.short)}" onclick="fpv2ShowProvince(this.dataset.province)">${esc(p.short)} · ${p.count} 场</button>`).join('')
+      : '<span class="fpv2-map-muted">还没有点亮的省份，先记录一场已看的演出。</span>';
+    const activeStat = activeProvince ? provinceStats.get(activeProvince) : null;
+    const activeShows = activeStat && activeStat.shows ? activeStat.shows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))) : [];
+    const provincePanel = provinceMode && activeProvince && activeShows.length ? `
+      <div class="fpv2-map-province-panel">
+        <div class="fpv2-map-province-head">
+          <span>📍 ${esc(activeProvince)} · 去过的演出（${activeShows.length}）</span>
+          <button type="button" class="fpv2-map-link-btn" onclick="fpv2ShowProvince('')">收起</button>
         </div>
-        <div class="fpv2-map-city-list">${cityRows}</div>
+        ${activeShows.map(it => `<div class="fpv2-map-province-row">
+          <span class="fpv2-map-province-title">${esc(it.title)}</span>
+          <span class="fpv2-map-province-meta">${esc(String(it.date || '').slice(0, 10))}${it.city ? ` · ${esc(it.city)}` : ''}</span>
+        </div>`).join('')}
+      </div>` : '';
+
+    const routeChips = routePoints.length
+      ? routePoints.map((p, i) => `<span class="fpv2-route-stop"><b>${i + 1}</b>${esc(p.city)}<em>${esc(String(p.date || '').slice(5, 10))}</em></span>`).join('<span class="fpv2-route-arrow">→</span>')
+      : '';
+    const routeExtra = routeMode ? `
+      <div class="fpv2-map-note"><span>✈️ 航线按演出日期先后连接，共 ${routePoints.length} 个城市节点</span>${routePoints.length < 2 ? '<span>至少记录两个不同城市才会画出连线</span>' : ''}</div>
+      ${routeChips ? `<div class="fpv2-route-stops">${routeChips}</div>` : ''}` : '';
+
+    const pinCityCounts = {};
+    st.watched.forEach(it => {
+      const c = cleanText(it.city) || '未标注城市';
+      pinCityCounts[c] = (pinCityCounts[c] || 0) + 1;
+    });
+    const pinCities = Object.keys(pinCityCounts).sort((a, b) => pinCityCounts[b] - pinCityCounts[a] || a.localeCompare(b, 'zh-Hans-CN'));
+    const pinCityChip = (city, label, count) => `<button type="button" class="fp-pin-city-chip${activeCity === city ? ' is-active' : ''}" data-city="${esc(city)}" onclick="fpv2SetMapCity(this.dataset.city)">${label} <b>${count}</b></button>`;
+    const pinChipRow = pinMode && pinCities.length ? `<div class="fp-pin-city-chips">${pinCityChip('', '全部', st.watched.length)}${pinCities.map(c => pinCityChip(c, esc(c), pinCityCounts[c])).join('')}</div>` : '';
+    const stripRows = watchedForPin.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const pinStripItems = stripRows.map(it => {
+      const meta = v2PinMeta(it);
+      const dateText = String(it.date || '').slice(0, 10);
+      return `<button type="button" class="fp-pin-strip-item" title="${esc(`${it.title || ''} · ${dateText}`)}" data-key="${esc(meta.key)}" data-title="${esc(it.title || '这场演出')}" data-date="${esc(dateText)}" onclick="fpv2OpenMemory(this)">
+        <span class="fp-pin-strip-thumb">
+          ${meta.poster ? `<img src="${esc(meta.poster)}" alt="${esc(it.title || '演出海报')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : '<span class="fp-pin-blank"></span>'}
+          <span class="fp-pin-strip-badge${meta.count ? '' : ' is-check'}">${meta.count || '✓'}</span>
+        </span>
+        <span class="fp-pin-strip-date">${esc(dateText.slice(5))}</span>
+        <span class="fp-pin-strip-city">${esc(it.city || '')}</span>
+      </button>`;
+    }).join('');
+    const pinExtra = pinMode ? `
+      <div class="fpv2-map-note"><span>🖼️ 每个已看城市立一张现场海报气泡，点开即看该场相册（共 ${pinItems.length} 张气泡）</span></div>
+      ${pinChipRow}
+      ${stripRows.length ? `<div class="fp-pin-strip-wrap">
+        <div class="fp-pin-strip-head">📷 现场海报（${stripRows.length} 场${activeCity ? ` · ${esc(activeCity)}` : ''}）<span>← 左右滑动，点任意一张看相册</span></div>
+        <div class="fp-pin-strip">${pinStripItems}</div>
+      </div>` : '<div class="fpv2-map-muted">还没有已看的现场海报，想看场次记在日历里。</div>'}` : '';
+
+    const modeNote = provinceMode
+      ? `🗺️ 已点亮 ${litProvinces.length} 省 ${watchedCityCount} 市${unknownCount ? ` · ⚠️ ${unknownCount} 场城市未识别（不在地图落点）` : ''}`
+      : (routeMode ? '' : '');
+
+    const toolbar = `<div class="fpv2-map-tools">
+      <div class="fpv2-seg daily-subtabs fpv2-map-mode-seg" style="--fpv2-seg-cols:3;--fpv2-seg-width:300px" role="group" aria-label="足迹地图视图切换">
+        <button type="button" class="daily-subtab${provinceMode ? ' is-active' : ''}" onclick="fpv2SetMapMode('province')" aria-pressed="${provinceMode}">省份点亮</button>
+        <button type="button" class="daily-subtab${routeMode ? ' is-active' : ''}" onclick="fpv2SetMapMode('route')" aria-pressed="${routeMode}">航线连线</button>
+        <button type="button" class="daily-subtab${pinMode ? ' is-active' : ''}" onclick="fpv2SetMapMode('pin')" aria-pressed="${pinMode}">海报气泡</button>
+      </div>
+      ${routeMode ? `<button type="button" class="fpv2-map-inline-btn" onclick="fpv2ToggleMapLabels()">${showLabels ? '隐藏城市名' : '显示城市名'}</button>` : ''}
+    </div>`;
+
+    return `<div class="fpv2-map-wrap">
+      ${toolbar}
+      <div class="fpv2-map-layout">
+        <div class="fpv2-map-frame">
+          <svg class="fpv2-map-svg footprint-map-canvas" viewBox="0 0 ${mapObj.width} ${mapObj.height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="中国足迹地图：省份点亮 / 航线连线 / 海报气泡">
+            <defs>
+              <linearGradient id="fpv2-province-lit" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#c8102e" stop-opacity="0.92" />
+                <stop offset="100%" stop-color="#c8102e" stop-opacity="0.55" />
+              </linearGradient>
+              <linearGradient id="fpv2-route-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#c8102e" />
+                <stop offset="100%" stop-color="#9f0d25" />
+              </linearGradient>
+            </defs>
+            <g>${paths}</g>
+            ${markedCities ? `<g>${markedCities}</g>` : ''}
+            ${routeLayer}
+          </svg>
+          <div class="fp-map-pin-overlay${pinMode ? '' : ' is-hidden'}" id="fp-map-pin-overlay" aria-hidden="${pinMode ? 'false' : 'true'}">${pinsHtml}</div>
+        </div>
+        <div>
+          <div class="fpv2-subcard-head">
+            <span class="fpv2-subcard-title">城市排行</span>
+            <span class="fpv2-subcard-note">${cities.length} 座 · ${provinceStats.size} 省</span>
+          </div>
+          <div class="fpv2-map-city-list">${cityRows}</div>
+        </div>
+      </div>
+      <div class="fpv2-map-extra">
+        ${modeNote ? `<div class="fpv2-map-note"><span>${esc(modeNote)}</span></div>` : ''}
+        ${provinceMode ? `<div class="fpv2-map-chips">${provinceChips}</div>${provincePanel}` : ''}
+        ${routeExtra}
+        ${pinExtra}
       </div>
     </div>`;
   }
@@ -867,6 +1131,25 @@
     if (document.body.classList.contains('fpv2-page-active')) document.body.classList.remove('fpv2-page-active');
   }
 
+  let v2PinPreloadKey = '';
+  function scheduleV2PinPreload() {
+    const rows = yearItems(state.year, true);
+    const key = `${state.year}:${rows.length}:${rows.map(it => it.rawId || it.key).join(',')}`;
+    if (v2PinPreloadKey === key) return;
+    v2PinPreloadKey = key;
+    try {
+      if (typeof window.preloadFootprintAlbumPhotoMap !== 'function') return;
+      const legacy = rows.map(it => ({
+        showKey: it.showKey || '',
+        title: it.title || '',
+        date: it.date || '',
+        city: it.city || '',
+        venue: it.venue || ''
+      }));
+      window.preloadFootprintAlbumPhotoMap(legacy).catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
   function render() {
     const sec = document.getElementById('view-footprint-page');
     if (!sec) return;
@@ -887,6 +1170,18 @@
     sec.classList.add('fpv2-active');
     document.body.classList.add('fpv2-page-active');
     try { if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs(); } catch (e) { /* ignore */ }
+    if (state.view === 'map' && state.mapMode === 'pin') {
+      try {
+        if (typeof window.layoutFootprintMapPins === 'function') window.layoutFootprintMapPins();
+        window.requestAnimationFrame(() => {
+          try { if (typeof window.layoutFootprintMapPins === 'function') window.layoutFootprintMapPins(); } catch (e) { /* ignore */ }
+        });
+        window.setTimeout(() => {
+          try { if (typeof window.layoutFootprintMapPins === 'function') window.layoutFootprintMapPins(); } catch (e) { /* ignore */ }
+        }, 80);
+      } catch (e) { /* ignore */ }
+      scheduleV2PinPreload();
+    }
     if (hadRoot) {
       window.requestAnimationFrame(() => {
         try { window.scrollTo(0, prevScroll); } catch (e) { /* ignore */ }
@@ -927,12 +1222,50 @@
   };
   window.fpv2SetYear = function (year) {
     state.year = String(year || '');
+    state.mapProvince = '';
+    state.mapCity = '';
     render();
   };
   window.fpv2SetView = function (view) {
     if (['calendar', 'map', 'rating'].indexOf(view) < 0) return;
     state.view = view;
     render();
+  };
+  window.fpv2SetMapMode = function (mode) {
+    if (['province', 'route', 'pin'].indexOf(mode) < 0) return;
+    state.mapMode = mode;
+    state.mapProvince = '';
+    state.mapCity = '';
+    render();
+  };
+  window.fpv2ShowProvince = function (short) {
+    const next = cleanText(short || '');
+    state.mapProvince = state.mapProvince === next ? '' : next;
+    render();
+  };
+  window.fpv2SetMapCity = function (city) {
+    const next = cleanText(city || '');
+    state.mapCity = state.mapCity === next ? '' : next;
+    render();
+  };
+  window.fpv2ToggleMapLabels = function () {
+    state.showMapLabels = state.showMapLabels === false;
+    render();
+  };
+  window.fpv2OpenMemory = function (el) {
+    if (!el || !el.dataset) return;
+    const key = el.dataset.key || '';
+    const title = el.dataset.title || '这场演出';
+    const date = el.dataset.date || '';
+    try {
+      if (typeof window.openShowMemoryWall === 'function') {
+        window.openShowMemoryWall(key, title, date);
+        return;
+      }
+    } catch (e) { /* ignore */ }
+    if (typeof window.showToast === 'function') {
+      try { window.showToast('这场演出的相册入口暂不可用'); } catch (err) { /* ignore */ }
+    }
   };
   window.fpv2ToggleEdit = function (idx) {
     const n = Number(idx);

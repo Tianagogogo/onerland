@@ -936,6 +936,7 @@ body.fpv2-page-active {
   align-items: start;
 }
 #fpv2-root .fpv2-map-frame {
+  position: relative;
   border-radius: 15px;
   border: 1px solid rgba(226, 232, 240, 0.85);
   background: linear-gradient(150deg, rgba(248, 250, 252, 0.95), rgba(237, 242, 248, 0.82));
@@ -945,7 +946,7 @@ body.fpv2-page-active {
   width: 100%;
   height: auto;
   display: block;
-  max-height: 330px;
+  max-height: none;
 }
 #fpv2-root .fpv2-map-city-list { display: flex; flex-direction: column; gap: 7px; }
 #fpv2-root .fpv2-map-city-row {
@@ -978,6 +979,160 @@ body.fpv2-page-active {
   font-variant-numeric: tabular-nums;
   color: #8d99aa;
 }
+
+/* 地图三视图工具条 / 省份胶囊 / 航线站序 / 海报条 */
+#fpv2-root .fpv2-map-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+#fpv2-root .fpv2-map-mode-seg { flex: 0 0 auto; }
+#fpv2-root .fpv2-map-inline-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(255, 255, 255, 0.9);
+  color: #475569;
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#fpv2-root .fpv2-map-extra {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#fpv2-root .fpv2-map-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  color: #64748b;
+  line-height: 1.5;
+}
+#fpv2-root .fpv2-map-muted { font-size: 10.5px; color: #94a3b8; }
+#fpv2-root .fpv2-map-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#fpv2-root .fpv2-map-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(255, 255, 255, 0.88);
+  color: #475569;
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#fpv2-root .fpv2-map-chip:hover { border-color: rgba(200, 16, 46, 0.38); color: #b20f2b; }
+#fpv2-root .fpv2-map-chip.is-active {
+  background: linear-gradient(135deg, #b20f2b, #c8102e);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(200, 16, 46, 0.22);
+}
+#fpv2-root .fpv2-map-province-panel {
+  border-top: 1px solid var(--fpv2-line);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#fpv2-root .fpv2-map-province-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+}
+#fpv2-root .fpv2-map-link-btn {
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 10.5px;
+  text-decoration: underline;
+  padding: 0;
+}
+#fpv2-root .fpv2-map-province-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: rgba(255, 255, 255, 0.86);
+  font-size: 11px;
+}
+#fpv2-root .fpv2-map-province-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+  color: #1e293b;
+}
+#fpv2-root .fpv2-map-province-meta {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+#fpv2-root .fpv2-route-stops {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+#fpv2-root .fpv2-route-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  color: #334155;
+  font-size: 10.5px;
+  font-weight: 650;
+}
+#fpv2-root .fpv2-route-stop b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #c8102e;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+}
+#fpv2-root .fpv2-route-stop em {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+#fpv2-root .fpv2-route-arrow { color: #cbd5e1; font-size: 10px; }
+#fpv2-root .fpv2-map-frame .fp-map-pin-overlay { border-radius: 14px; }
+#fpv2-root .fpv2-map-frame .fp-pin-city-chips { padding-bottom: 4px; }
+#fpv2-root .fpv2-map-frame .fp-pin-strip-wrap { margin-top: 0; }
 
 /* 评分视图 */
 #fpv2-root .fpv2-rating-view {
