@@ -1858,6 +1858,12 @@
     color:var(--body); text-decoration:none; font-size:14px; font-weight:650;
     white-space:nowrap;
   }
+  .focus-trial-pill{
+    margin-left:auto; flex:0 0 auto; display:inline-flex; align-items:center;
+    padding:4px 9px; border-radius:999px; font-size:11px; font-weight:750;
+    line-height:1.2; color:#8d0d0e; background:rgba(221,5,20,.08);
+    border:1px solid rgba(221,5,20,.22); white-space:nowrap;
+  }
   .flow-home:active{ background:#eef2f7; }
   .flow-body{
     flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:14px;
@@ -3101,6 +3107,20 @@
 var $ = function(id){ return document.getElementById(id); };
 var vid = $("vid"), overlay = $("overlay"), octx = overlay.getContext("2d"), stageEl = $("stage");
 var preview = $("preview"), pctx = preview.getContext("2d");
+/* Focus 定版（管理员试用）：跟丢即冻结断点，人脸 0.50 只做候选高亮，
+   不再自动人脸重锁；检测 track_buffer 给短暂漏检留缓冲，过期就冻结。
+   访客保持原有逻辑，不改变现有体验。 */
+var FOCUS_TRIAL_KEY="onerland_focus_v2_admin_trial_v1";
+var FOCUS_FREEZE_V2=(function(){
+  try{
+    var v=localStorage.getItem(FOCUS_TRIAL_KEY);
+    if(v==="1") return true;
+    if(v==="0") return false;
+    return !!localStorage.getItem("onerland_admin_token_v1");
+  }catch(e){ return false; }
+})();
+var FACE_HIGHLIGHT_DIST=0.50;
+var FOCUS_TRACK_BUFFER_FRAMES=15;
 /* 全屏分页：把保存页搬进主容器随页面切换；把选人页舞台下方的
    控件收进单独的滚动层，舞台固定在上、操作区在下方滚动。 */
 (function prepareScreenLayout(){
@@ -3168,6 +3188,25 @@ var S = {
   lastProgressAt:0, lastExportAt:0, detectWatchdogMs:30000,
   frameStep:1/30, pauseOnLost:true, pauseGate:null, correctionMarks:[]
 };
+if(FOCUS_FREEZE_V2){
+  document.body.classList.add("focus-v2-trial");
+  var trialPillMarkup='<span class="focus-trial-pill">管理员试用</span>';
+  Array.prototype.forEach.call(document.querySelectorAll(".flow-top"),function(top){
+    var home=top.querySelector(".flow-home");
+    var wrap=document.createElement("span");
+    wrap.innerHTML=trialPillMarkup;
+    var pill=wrap.firstChild;
+    if(home) top.insertBefore(pill,home); else top.appendChild(pill);
+  });
+  var pn=$("progNote");
+  if(pn) pn.textContent="认不准时镜头停在最后认准的位置，冻结成断点，绝不自动换到别人身上；点一下画面里的他本人就续锁，系统会从断点反向倒追补齐。绿框是人脸候选（≤0.50），只做提示，不自动锁。";
+  var ptextN=$("pauseText");
+  if(ptextN) ptextN.textContent="这一格没认准他，镜头停在最后认准的位置。绿框是人脸候选（≤0.50，只作提示不自动锁）；点一下他本人或绿色候选框，就从这里续锁，并自动反向倒追补齐中间断点。";
+  var ptitleN=$("pauseTitle");
+  if(ptitleN) ptitleN.textContent="断点冻结：点一下他本人，续锁并反向倒追";
+  var flowMore2=document.querySelector("#flowStep2More p:last-child");
+  if(flowMore2) flowMore2.textContent="开始后边跟边认人。认不准就停在最后认准的位置冻结断点，绝不自动换到别人；点一下画面里的他本人续锁，并自动反向倒追补齐断点。绿框是人脸候选（≤0.50），只作提示不自动锁。";
+}
 
 function toast(msg,topSafe){
   var t=$("toast"); t.textContent=msg;
@@ -6065,6 +6104,10 @@ function drawOverlay(){
       if(pk && sameBox(b,pk)){
         matchedPick=true;
         box(b,"#C8102E",3,"✓ 已选","#fff","rgba(200,16,46,.12)");
+      } else if(FOCUS_FREEZE_V2 && b.faceMatch){
+        var fc=(b.faceConf!==null && b.faceConf!==undefined)
+          ? Number(b.faceConf).toFixed(2) : "0.50";
+        box(b,"#059669",3,"人脸候选 "+fc,"#fff","rgba(5,150,105,.14)");
       } else {
         box(b, pk?"rgba(255,255,255,.42)":"rgba(255,255,255,.95)",
           pk?1.8:2.5,"人 "+(i+1),"#1c1f24");
@@ -6293,19 +6336,23 @@ overlay.addEventListener("pointerup",function(e){
     });
     if(phit && !dragMoved){
       var chosen={x:phit.x,y:phit.y,w:phit.w,h:phit.h};
-      var prevPick=S.pauseGate.picked;
-      var isSame=prevPick && Math.abs(prevPick.x-chosen.x)<1 &&
-        Math.abs(prevPick.y-chosen.y)<1 &&
-        Math.abs(prevPick.w-chosen.w)<1 && Math.abs(prevPick.h-chosen.h)<1;
       dragStart=null; dragBox=null; dragMoved=false;
-      if(!isSame){
-        S.pauseGate.picked=chosen;
-        drawOverlay();
-        updatePausePickStatus();
-        toast("已选中该人物，再点红框或确认继续",true);
-        return;
+      if(FOCUS_FREEZE_V2){
+        pbox=chosen;
+      } else {
+        var prevPick=S.pauseGate.picked;
+        var isSame=prevPick && Math.abs(prevPick.x-chosen.x)<1 &&
+          Math.abs(prevPick.y-chosen.y)<1 &&
+          Math.abs(prevPick.w-chosen.w)<1 && Math.abs(prevPick.h-chosen.h)<1;
+        if(!isSame){
+          S.pauseGate.picked=chosen;
+          drawOverlay();
+          updatePausePickStatus();
+          toast("已选中该人物，再点红框或确认继续",true);
+          return;
+        }
+        pbox=chosen;
       }
-      pbox=chosen;
     } else if(dragMoved && dragBox && dragBox.h>S.vh*0.06){
       pbox=clampBox(dragBox);
     } else {
@@ -6316,7 +6363,9 @@ overlay.addEventListener("pointerup",function(e){
     if(typeof queueLearnSample==="function")
       queueLearnSample(pbox,vid.currentTime,"pause",0);
     resolvePauseGate({box:pbox});
-    toast("好，从这里接着追他，这一格也学下来了");
+    toast(FOCUS_FREEZE_V2
+      ? "好，锚定他续锁，正在反向倒追补齐断点"
+      : "好，从这里接着追他，这一格也学下来了");
     return;
   }
   var tapSelect=!(dragMoved && dragBox && dragBox.h>S.vh*0.08);
@@ -8790,6 +8839,40 @@ function enrichCandidatesFace(cands,states,frameIdx){
   });
   return chain.then(function(){ return cands; });
 }
+/* Focus 定版：冻结断点暂停时，人脸只在 0.50 阈值内给候选高亮，
+   不参与自动锁人/重锁；没有档案或没检测到脸时保持普通白框。 */
+function annotateFaceCandidatesForPause(cands, profile){
+  if(!FOCUS_FREEZE_V2 || !profile || !cands || !cands.length ||
+     S.faceState!=="ready" || S.faceSlow)
+    return Promise.resolve(cands);
+  var chain=Promise.resolve();
+  cands.slice(0,6).forEach(function(c){
+    chain=chain.then(function(){
+      if(c._faceDesc) return c;
+      return extractFaceForBox(c).then(function(r){
+        if(r){
+          c._faceDesc=r.descriptor; c._faceScore=r.score; c._faceW=r.faceW;
+          c._faceBox=r.faceBox;
+        }
+        return c;
+      }).catch(function(){ return c; });
+    }).then(function(c){
+      if(!c._faceDesc) return;
+      var best=1e9;
+      (profile.descriptors||[]).forEach(function(d){
+        var dd=faceDist(c._faceDesc,d);
+        if(dd<best) best=dd;
+      });
+      if(best<=FACE_HIGHLIGHT_DIST && (c._faceScore||0)>=0.45 &&
+         (c._faceW||0)>=20){
+        c._faceMatch=true;
+        c._faceDist=best;
+        c._faceConf=clamp(1-best,0,1);
+      }
+    });
+  });
+  return chain.then(function(){ return cands; });
+}
 /* --- enrollment UI --- */
 function renderFaceUI(){
   var list=$("faceProfileList");
@@ -10026,7 +10109,7 @@ function associate(cands, st, dt){
      认回接上，不用反复指认。脸明显不像、骨骼明显不像、站位
      顶替、反方向跑这几条红线在宽限期里照样生效——放宽的是
      「认回他」，不是「随便认一个」。 */
-  var resumeGrace=(st.resumeGrace||0)>0;
+  var resumeGrace=!FOCUS_FREEZE_V2 && (st.resumeGrace||0)>0;
   if(resumeGrace) st.resumeGrace=Math.max(0,(st.resumeGrace||0)-dt);
   var elapsed=st.lostDur+dt;
   // extrapolate with decaying velocity: he keeps his direction
@@ -10048,7 +10131,7 @@ function associate(cands, st, dt){
      plausible size) plus the face-mismatch veto are the whole
      test. A group clip never earns soloScene, so the red lines
      there are untouched. */
-  var soloSole=!!st.soloScene &&
+  var soloSole=!FOCUS_FREEZE_V2 && !!st.soloScene &&
     (cands.length===1 || st.soleCandidate);
   /* 判定前先补头：脸/骨骼证据 + 脚底对齐的几何证据，把只剩
      下半身的框顶补回上半身，再比头发颜色和身高。旧顺序拿
@@ -10151,8 +10234,8 @@ function associate(cands, st, dt){
        down, mismatch pushes it up and hard-rejects below,
        neutral/unknown (back view, small, occluded) changes
        nothing — trajectory logic decides as before. */
-    var fv=faceVerdict(c._faceDesc,c._faceScore||0,c._faceW||0,
-      st.faceProfile);
+    var fv=FOCUS_FREEZE_V2 ? {verdict:"unknown",dist:null} :
+      faceVerdict(c._faceDesc,c._faceScore||0,c._faceW||0,st.faceProfile);
     if(fv.verdict==="match") cost-=0.14;
     else if(fv.verdict==="mismatch") cost+=0.35;
     /* Skeleton identity complements the face: when the face has
@@ -10284,7 +10367,8 @@ function associate(cands, st, dt){
   // appearance + extrapolated position only, with no forward lock
   // history: identity gates tighten so an uncertain opening holds
   // and waits instead of settling on whoever is centre-frame.
-  var strict=!!st.strictIdentity;
+  var strict=!!st.strictIdentity ||
+    (FOCUS_FREEZE_V2 && (st.lostDur>0 || (st.holdFrames||0)>0));
   /* 准确优先（2026-12-17 她拍板）：跟丢后自动找回的门槛
      比平时跟住更严——位置、成本、外观、发色、间隔、
      方向全部收紧，连续几格投票也加长（见 trackStep）。
@@ -10535,6 +10619,7 @@ function newTrackState(box, hist, opts){
            soleCandidate:false,
            poseFeat:learnedPose, poseAnchor:learnedPose,
            switchPending:null, resumeGrace:0,
+           frozen:false, holdFrames:0,
            /* prevHist：上一格认准的他的外观，逐帧比发色防
               交叉换头。confidentBox：最后一次身份扎实认准
               的框（种子框是她亲手选的，算认准）。跟丢停住
@@ -10587,9 +10672,46 @@ function trackStep(st, cands, dt){
   }
   st.soloScene=st.soloStreak>=6 && st.soloFrames>=Math.max(8,st.multiFrames*2) &&
     st.multiFrames<=Math.max(2,st.soloFrames*0.25);
-  var wasLost=st.lostDur>0;
+  if(FOCUS_FREEZE_V2){
+    st.soloScene=false;
+    if(st.frozen){
+      st.lostDur+=dt;
+      var frozenBox=st.confidentBox||st.box;
+      st.box={x:frozenBox.x,y:frozenBox.y,w:frozenBox.w,h:frozenBox.h};
+      return { box:{x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h},
+               state:"lost", cost:1, reason:"frozen" };
+    }
+  }
+  var wasLost=FOCUS_FREEZE_V2 ? false : st.lostDur>0;
   var hit=associate(cands, st, dt);
+  /* 定版：两人贴在一起时检测器偶尔把两个人并成一个宽框。
+     宽到明显不是一个人就当作本帧没认到，宁可冻结让她点一下，
+     也不把并框当成本人——否则冻结框本身就已经横跨旁人。 */
+  if(FOCUS_FREEZE_V2 && hit && hit.box){
+    var v2RefW=st.refRatio*st.refH;
+    if(v2RefW>0 && (hit.box.w>v2RefW*1.35 || hit.box.w<v2RefW*0.65)){
+      st.lastAssoc={reason:"merged-width", occluded:false};
+      hit=null;
+    }
+  }
   if(!hit){
+    if(FOCUS_FREEZE_V2){
+      st.pending=null; st.switchPending=null;
+      if(st.lastAssoc && st.lastAssoc.occluded) st.occluded=true;
+      st.holdFrames=(st.holdFrames||0)+1;
+      if(st.holdFrames>=FOCUS_TRACK_BUFFER_FRAMES){
+        st.frozen=true;
+        var fzBox=st.confidentBox||st.box;
+        st.box={x:fzBox.x,y:fzBox.y,w:fzBox.w,h:fzBox.h};
+        st.lostDur+=dt;
+        return { box:{x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h},
+                 state:"lost", cost:1, reason:"frozen" };
+      }
+      var heldBuf=holdResult(st, dt,
+        (st.lastAssoc&&st.lastAssoc.reason)||"track-buffer");
+      heldBuf.box={x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h};
+      return heldBuf;
+    }
     st.pending=null; st.switchPending=null;
     if(st.lastAssoc && st.lastAssoc.occluded) st.occluded=true;
     var held=holdResult(st, dt,
@@ -10597,6 +10719,28 @@ function trackStep(st, cands, dt){
     extendHeldBoxTop(st,cands); // 等他时框也要含头，不停在下半身
     held.box={x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h};
     return held;
+  }
+  if(FOCUS_FREEZE_V2 && (st.holdFrames||0)>0){
+    var strongReturn=hit.identityStrong && hit.cost<0.26 && hit.margin>0.22 &&
+      hit.sim>0.58 && hit.simAnchor>0.62 && hit.headSim>0.52 &&
+      hit.dist<0.55 && !hit.handover && !hit.occluded;
+    if(!strongReturn){
+      st.holdFrames++;
+      st.pending=null; st.switchPending=null;
+      if(st.holdFrames>=FOCUS_TRACK_BUFFER_FRAMES){
+        st.frozen=true;
+        var fzBox2=st.confidentBox||st.box;
+        st.box={x:fzBox2.x,y:fzBox2.y,w:fzBox2.w,h:fzBox2.h};
+        st.lostDur+=dt;
+        return { box:{x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h},
+                 state:"lost", cost:1, reason:"frozen" };
+      }
+      var heldBuf2=holdResult(st, dt, "track-buffer");
+      heldBuf2.box={x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h};
+      return heldBuf2;
+    }
+    st.holdFrames=0;
+    st.lostDur=0;
   }
   var b=hit.box;
   /* Multi-frame voting on identity switches: a locked track
@@ -10615,7 +10759,18 @@ function trackStep(st, cands, dt){
   var identityJump=!hit.identityStrong && hit.crowded &&
     hit.contHead!==null && hit.contHead!==undefined &&
     hit.contHead<0.55;
-  if(!wasLost && !hit.soloSole &&
+  if(FOCUS_FREEZE_V2){
+    st.switchPending=null;
+    if((hit.dist>0.30 && hit.disp>0.30) || identityJump){
+      st.frozen=true;
+      st.pending=null;
+      var fjBox=st.confidentBox||st.box;
+      st.box={x:fjBox.x,y:fjBox.y,w:fjBox.w,h:fjBox.h};
+      st.lostDur+=dt;
+      return { box:{x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h},
+               state:"lost", cost:1, reason:"frozen-jump" };
+    }
+  } else if(!wasLost && !hit.soloSole &&
      hit.faceVerdict!=="match" && hit.poseVerdict!=="match" &&
      ((hit.dist>0.30 && hit.disp>0.30) || identityJump)){
     var sp=st.switchPending;
@@ -10820,6 +10975,8 @@ function trackStep(st, cands, dt){
                 hit.margin>=0.16 && hit.cost<0.32)))
     st.prevHist=Float32Array.from(b._hist);
   st.lostDur=0;
+  st.holdFrames=0;
+  st.frozen=false;
   return { box:{x:b.x,y:b.y,w:b.w,h:b.h}, state:"locked",
            cost:hit.cost, reason:hit.occluded?"occluded-locked":"locked" };
 }
@@ -11016,14 +11173,24 @@ function waitPauseResume(t,cands,heldBox){
     var panel=$("pausePanel"); if(panel) panel.classList.remove("hidden");
     var badge=$("stageBadge");
     badge.classList.remove("hidden"); badge.className="badge lost";
-    badge.textContent="停在这里：点一下他本人，一次续上";
-    $("progStatus").innerHTML="<b>停在 "+fmtPrecise(t)+"：这一段没认准他。</b>"+
-      ((cands&&cands.length)
-        ? "点画面上他的框（白框）接着追，或直接点他一下。"
-        : "直接在画面上点他一下（或拖框框住他）接着追。");
+    if(FOCUS_FREEZE_V2){
+      badge.textContent="断点冻结：点一下他本人续锁并倒追";
+      $("progStatus").innerHTML="<b>断点冻结在 "+fmtPrecise(t)+"：这一段没认准他。</b>"+
+        ((cands&&cands.length)
+          ? "点一下画面里的他本人（绿框是人脸候选 ≤0.50，只提示不自动锁），会续锁并自动反向倒追补齐断点。"
+          : "直接在画面上点他一下（或拖框框住他），会续锁并自动反向倒追补齐断点。");
+    }else{
+      badge.textContent="停在这里：点一下他本人，一次续上";
+      $("progStatus").innerHTML="<b>停在 "+fmtPrecise(t)+"：这一段没认准他。</b>"+
+        ((cands&&cands.length)
+          ? "点画面上他的框（白框）接着追，或直接点他一下。"
+          : "直接在画面上点他一下（或拖框框住他）接着追。");
+    }
     if(typeof flowMode!=="function" || !flowMode()) $("sec-pick").scrollIntoView({behavior:"smooth",block:"start"});
     drawOverlay();
-    toast("停下来了，点一下他本人就续上；认不准它不会自己凑合接上");
+    toast(FOCUS_FREEZE_V2
+      ? "已冻结断点，点一下他本人就续锁并倒追补齐"
+      : "停下来了，点一下他本人就续上；认不准它不会自己凑合接上");
     diag("跟丢暂停等待点他确认 @"+fmtPrecise(t)+" 候选 "+(cands?cands.length:0));
     if(typeof flowMode==="function" && flowMode() && typeof flowOnPauseOpen==="function") flowOnPauseOpen();
   });
@@ -11295,14 +11462,21 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
       i++;
       if(r.state==="locked") pausedEpisode=false;
       if(stopCheck && stopCheck(t, r.box, r.state)) return out;
+      var shouldPause=FOCUS_FREEZE_V2
+        ? !!st.frozen
+        : (st.lostDur>=0.8 &&
+           !(st.pending && st.pending.streak>=2 && st.lostDur<1.6) &&
+           (t>=(resumeCooldownUntil||0) || st.lostDur>=1.6));
       if(S.pauseOnLost && opts && opts.allowPause && !reverse &&
-         !pausedEpisode && st.lostDur>=0.8 && t<S.trimEnd-0.4 &&
-         !(st.pending && st.pending.streak>=2 && st.lostDur<1.6) &&
-         (t>=(resumeCooldownUntil||0) || st.lostDur>=1.6)){
+         !pausedEpisode && shouldPause && t<S.trimEnd-0.4){
         pausedEpisode=true;
-        var candBoxes=cands.map(function(c){
-          return {x:c.x,y:c.y,w:c.w,h:c.h,score:c.score||0}; });
-        return waitPauseResume(t,candBoxes,r.box).then(function(choice){
+        return annotateFaceCandidatesForPause(cands, st.faceProfile).then(function(annotated){
+          var candBoxes=annotated.map(function(c){
+            return {x:c.x,y:c.y,w:c.w,h:c.h,score:c.score||0,
+                    faceMatch:!!c._faceMatch, faceDist:c._faceDist||null,
+                    faceConf:c._faceConf||null}; });
+          return waitPauseResume(t,candBoxes,r.box);
+        }).then(function(choice){
           if(S.cancelFlag) throw {cancelled:true};
           if(choice.finish){ S.pauseOnLost=false; syncLostModeSeg(); }
           if(choice.box){
@@ -11314,32 +11488,87 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
             st.lostDur=0; st.vx=0; st.vy=0;
             st.pending=null; st.switchPending=null; st.occluded=false;
             st.frameNo=0; st.lastAssoc=null;
+            st.frozen=false; st.holdFrames=0;
             /* 点一次就续上：她点的这一格就是新锚并作为权威起始位置，
                旧漂移速度/待确认计数/旧外观直方图全部丢弃，直接从手选框
-               重新采当前帧特征；后面约 2.5 秒宽限贴着她点的框走。 */
-            st.resumeGrace=2.5; resumeCooldownUntil=t+2.5;
+               重新采当前帧特征；访客旧版后面约 2.5 秒宽限贴着她点的框走，
+               管理员定版取消宽限，严格按锚点跟，宁可再冻结也不跳人。 */
+            st.resumeGrace=FOCUS_FREEZE_V2?0:2.5;
+            resumeCooldownUntil=t+2.5;
             st.refH=nb.h; st.refRatio=nb.w/Math.max(nb.h,1);
             drawDetectCanvas();
+            var pointedHist=null;
             try{
-              var pointedHist=histogram(nb);
+              pointedHist=histogram(nb);
               st.hist=pointedHist;
               st.prevHist=pointedHist
                 ? Float32Array.from(pointedHist) : st.prevHist;
               st.anchorHist=pointedHist
                 ? Float32Array.from(pointedHist) : st.anchorHist;
             }catch(e){}
-            out[out.length-1]={t:t,box:{x:nb.x,y:nb.y,w:nb.w,h:nb.h},
+            var clickIdx=out.length-1;
+            out[clickIdx]={t:t,box:{x:nb.x,y:nb.y,w:nb.w,h:nb.h},
               state:"locked",cost:0,reason:"pointed"};
             S.liveBox={x:nb.x,y:nb.y,w:nb.w,h:nb.h}; S.liveState="locked";
             addCorrectionMark(t);
             diag("点框续追 @"+fmtPrecise(t));
             drawOverlay();
+            if(FOCUS_FREEZE_V2){
+              return reverseFill(clickIdx, nb, pointedHist).then(function(){
+                S.liveBox={x:nb.x,y:nb.y,w:nb.w,h:nb.h}; S.liveState="locked";
+                drawOverlay();
+                return next();
+              });
+            }
           }
           return next();
         });
       }
       return next();
     });
+  }
+  function reverseFill(clickIdx, clickBox, clickHist){
+    if(!FOCUS_FREEZE_V2 || !clickHist) return Promise.resolve(false);
+    var stopIdx=-1;
+    for(var k=clickIdx-1;k>=0;k--){
+      var prevOut=out[k];
+      if(prevOut && prevOut.state==="locked" &&
+         prevOut.reason!=="confirming-switch"){ stopIdx=k; break; }
+    }
+    if(stopIdx<0 || clickIdx-stopIdx<=1) return Promise.resolve(false);
+    var rs=newTrackState(clickBox, clickHist, {
+      strictIdentity:true,
+      learnIdx:(opts&&opts.learnIdx!==undefined)?opts.learnIdx:0,
+      faceProfile:opts?opts.faceProfile:undefined
+    });
+    var j=clickIdx-1;
+    function stepBack(){
+      if(j<=stopIdx) return Promise.resolve(true);
+      if(S.cancelFlag) return Promise.reject({cancelled:true});
+      var rt=times[j], rdt=Math.abs(times[j+1]-times[j]);
+      return seekTo(rt).then(function(){
+        return detectFrameForTrack([rs.box], true);
+      }).then(function(cands){
+        return enrichCandidatesPose(cands,[rs],j);
+      }).then(function(cands){
+        var rr=trackStep(rs,cands,rdt);
+        if(rr.state==="locked"){
+          out[j]={t:times[j],
+            box:{x:rr.box.x,y:rr.box.y,w:rr.box.w,h:rr.box.h},
+            state:"locked",cost:rr.cost,reason:"reverse-fill"};
+          S.liveBox={x:rr.box.x,y:rr.box.y,w:rr.box.w,h:rr.box.h};
+          S.liveState="locked";
+          drawOverlay();
+        }
+        /* 倒追中途偶尔被挡一下不立刻放弃：继续往前走到上一个
+           可靠锁帧；哪几格能锁上就补哪几格，锁不住的保留原样，
+           不倒推也不编框。只有反向自己也冻结了才提前停。 */
+        if(rs.frozen) return false;
+        j--;
+        return stepBack();
+      });
+    }
+    return stepBack();
   }
   return next();
 }
@@ -16486,6 +16715,14 @@ setInterval(function(){ checkBusyWatchdogs(); },5000);
 
 /* exposed for self-test */
 window.FancamTest={S:S, associate:associate, trackStep:trackStep, overlapFrac:overlapFrac, iou:iou,
+  FOCUS_FREEZE_V2:FOCUS_FREEZE_V2, FACE_HIGHLIGHT_DIST:FACE_HIGHLIGHT_DIST,
+  FOCUS_TRACK_BUFFER_FRAMES:FOCUS_TRACK_BUFFER_FRAMES,
+  runDirection:runDirection, buildTimes:buildTimes, histogram:histogram,
+  drawDetectCanvas:drawDetectCanvas, detectFrameForTrack:detectFrameForTrack,
+  enrichCandidatesPose:enrichCandidatesPose, seekTo:seekTo,
+  annotateFaceCandidatesForPause:annotateFaceCandidatesForPause,
+  ensureFaceModel:ensureFaceModel, extractFaceForBox:extractFaceForBox,
+  resolvePauseGate:resolvePauseGate, waitPauseResume:waitPauseResume,
   buildOtherTracks:buildOtherTracks, trackBoxAt:trackBoxAt, trackInfoAt:trackInfoAt, mosaicBoxesAt:mosaicBoxesAt,
   protectedFaceVerdict:protectedFaceVerdict, deriveOtherFrames:deriveOtherFrames,
   faceBox:faceBox, applyMosaic:applyMosaic, pixelate:pixelate, renderCrop:renderCrop,
@@ -16824,7 +17061,11 @@ function flowOnPauseOpen(){
   var txt=$("flowPauseText");
   if(txt){
     var hasCands=gate && gate.cands && gate.cands.length;
-    txt.textContent="停在这一帧（"+fmt(t)+"）：点画面"+(hasCands?"候选框":"里")+"里的他本人，选中红框后再确认继续；点到谁就锚定谁。";
+    if(FOCUS_FREEZE_V2){
+      txt.textContent="断点冻结在这一帧（"+fmt(t)+"）：点一下画面里的他本人就续锁，系统会自动反向倒追补齐中间断点；绿框是人脸候选（≤0.50），只作提示，不自动锁。";
+    }else{
+      txt.textContent="停在这一帧（"+fmt(t)+"）：点画面"+(hasCands?"候选框":"里")+"里的他本人，选中红框后再确认继续；点到谁就锚定谁。";
+    }
   }
   flowLayoutPauseStage();
   setTimeout(flowLayoutPauseStage,60);
