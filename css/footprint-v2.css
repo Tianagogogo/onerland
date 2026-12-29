@@ -676,6 +676,9 @@ body.fpv2-page-active {
   gap: 9px;
   margin-bottom: 12px;
 }
+#fpv2-root .fpv2-kpi-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
 #fpv2-root .fpv2-kpi {
   min-width: 0;
   padding: 12px 13px;

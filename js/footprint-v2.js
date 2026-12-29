@@ -538,7 +538,6 @@
     const st = computeYearStats(state.year);
     const maxMonth = Math.max(1, ...st.months.map(m => m.count));
     const totalRated = Object.values(st.dist).reduce((a, b) => a + b, 0);
-    const topCityText = st.topCities.length ? `最常去 ${st.topCities[0][0]}` : '还没有城市记录';
     const yearChips = state.years.map(y =>
       `<button type="button" class="fpv2-year-chip${y === state.year ? ' is-active' : ''}" onclick="fpv2SetYear('${esc(y)}')">${esc(y)}</button>`
     ).join('');
@@ -569,22 +568,7 @@
           </div>
           <div class="fpv2-year-tabs" role="group" aria-label="选择年份">${yearChips}</div>
         </div>
-        <div class="fpv2-kpi-grid">
-          <div class="fpv2-kpi">
-            <span class="fpv2-kpi-label">场次</span>
-            <span class="fpv2-kpi-value">${st.watched.length}<small>场</small></span>
-            <span class="fpv2-kpi-sub">想看 ${st.want.length} 场</span>
-          </div>
-          <div class="fpv2-kpi">
-            <span class="fpv2-kpi-label">城市</span>
-            <span class="fpv2-kpi-value">${st.cities.size}<small>座</small></span>
-            <span class="fpv2-kpi-sub">${esc(topCityText)}</span>
-          </div>
-          <div class="fpv2-kpi">
-            <span class="fpv2-kpi-label">现场小时</span>
-            <span class="fpv2-kpi-value">${esc(formatHours(st.hours))}<small>h</small></span>
-            <span class="fpv2-kpi-sub">每场默认 2.5h，可在记录里改</span>
-          </div>
+        <div class="fpv2-kpi-grid is-single">
           <div class="fpv2-kpi">
             <span class="fpv2-kpi-label">总花费 · 分币种</span>
             ${costKpiHtml(st.costs)}
