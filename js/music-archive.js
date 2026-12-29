@@ -11,7 +11,7 @@
     ['灵超', '灵超']
   ];
 
-  const state = { songs: [], loaded: false, loading: false, cat: 'all', query: '', focusId: '', open: false };
+  const state = { songs: [], loaded: false, loading: false, cat: 'all', query: '', focusId: '', open: false, setlistLoaded: false, setlistPending: false };
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
@@ -21,6 +21,51 @@
 
   function toast(msg) {
     if (typeof showToast === 'function') showToast(msg);
+  }
+
+  function muIcon(name) {
+    const map = {
+      music: '<path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+      disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/>',
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/>',
+      mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
+      image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 3 3 3-3 5 5"/>'
+    };
+    return `<svg class="sp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${map[name] || map.music}</svg>`;
+  }
+
+  function songShowsHistoryHtml(song) {
+    let shows = [];
+    try {
+      if (typeof window.getSetlistShowsForSong === 'function') shows = window.getSetlistShowsForSong(song.title) || [];
+    } catch (e) { shows = []; }
+    if (!shows.length) {
+      return `<div class="mu-show-history mu-show-history--empty">${muIcon('music')}<span>歌单库暂无演出记录${state.setlistLoaded ? '' : ' · 载入中'}</span></div>`;
+    }
+    const rows = shows.map(s => `<button type="button" class="mu-show-row" data-show-date="${esc(s.date)}" data-show-title="${esc(s.title)}" data-show-city="${esc(s.city || '')}" onclick="window.openMusicArchiveShowFromBtn(this)">
+      <span class="mu-show-date">${esc(s.date)}</span>
+      <span class="mu-show-title">${esc(s.title)}</span>
+      <span class="mu-show-go">›</span>
+    </button>`).join('');
+    return `<details class="mu-show-history">
+      <summary>${muIcon('music')}<span>唱过 ${shows.length} 场 · 查看场次</span><span class="mu-show-caret">▾</span></summary>
+      <div class="mu-show-list">${rows}</div>
+    </details>`;
+  }
+
+  function ensureSetlistForSongs() {
+    if (state.setlistLoaded || state.setlistPending) return;
+    state.setlistPending = true;
+    const finish = () => {
+      state.setlistPending = false;
+      state.setlistLoaded = true;
+      if (state.open) render();
+    };
+    if (typeof window.ensureSetlistLoaded === 'function') {
+      window.ensureSetlistLoaded().then(finish).catch(finish);
+    } else {
+      setTimeout(finish, 600);
+    }
   }
 
   function normalizeSong(raw) {
@@ -112,13 +157,14 @@
         <span class="mu-badge">${esc(song.category)}</span>
       </div>
       <div class="mu-meta">
-        <span>📀 ${esc(song.album || '专辑未标注')}</span>
-        ${year ? `<span>🗓️ ${esc(year)}</span>` : '<span>🗓️ 年份未标注</span>'}
+        <span>${muIcon('disc')} ${esc(song.album || '专辑未标注')}</span>
+        ${year ? `<span>${muIcon('calendar')} ${esc(year)}</span>` : `<span>${muIcon('calendar')} 年份未标注</span>`}
       </div>
       ${preview ? `<p class="mu-preview">${esc(preview)}…</p>` : ''}
+      ${songShowsHistoryHtml(song)}
       <div class="mu-actions">
-        <button type="button" class="mu-btn" onclick="window.openMusicArchiveSong('${esc(song.id)}')">📣 应援词</button>
-        <button type="button" class="mu-btn" onclick="window.gotoMediaByMusic('${esc(song.id)}')">🖼️ 查看相关物料</button>
+        <button type="button" class="mu-btn" onclick="window.openMusicArchiveSong('${esc(song.id)}')">${muIcon('mic')} 应援词</button>
+        <button type="button" class="mu-btn" onclick="window.gotoMediaByMusic('${esc(song.id)}')">${muIcon('image')} 查看相关物料</button>
       </div>
     </div>`;
   }
@@ -143,7 +189,7 @@
     ).join('');
     box.innerHTML = `<div class="mu-panel" role="dialog" aria-modal="true" aria-label="音乐档案">
       <div class="mu-head">
-        <strong>🎵 音乐档案</strong>
+        <strong>${muIcon('music')} 音乐档案</strong>
         <button type="button" class="ma-modal-close" onclick="window.closeMusicArchive()" aria-label="关闭">✕</button>
       </div>
       <div class="mu-body">
@@ -170,7 +216,20 @@
       const found = state.songs.find(s => s.id === state.focusId);
       if (!found) { state.cat = 'all'; state.query = ''; }
     }
+    ensureSetlistForSongs();
     render();
+  };
+
+  /** 音乐档案 → 歌单库：从单曲唱过场次回到该场歌单详情 */
+  window.openMusicArchiveShow = function (date, title, city) {
+    window.closeMusicArchive();
+    if (typeof window.openSetlistLibrary === 'function') {
+      window.openSetlistLibrary({ date: String(date || ''), title: String(title || ''), city: String(city || '') });
+    }
+  };
+  window.openMusicArchiveShowFromBtn = function (btn) {
+    if (!btn || !btn.dataset) return;
+    window.openMusicArchiveShow(btn.dataset.showDate, btn.dataset.showTitle, btn.dataset.showCity);
   };
 
   window.closeMusicArchive = function () {
@@ -211,7 +270,7 @@
         return;
       } catch (e) { /* fallthrough */ }
     }
-    if (song) toast(`📣 ${song.title}：请到「应援宝典」搜索歌名查看完整应援词`);
+    if (song) toast(`${song.title}：请到「应援宝典」搜索歌名查看完整应援词`);
     else toast('未找到该曲目的应援词');
   };
 
@@ -223,7 +282,7 @@
     if (typeof window.setDailySubTab === 'function') window.setDailySubTab('archive');
     const keyword = song.title.replace(/\s*\(.*?\)\s*/g, '').trim() || song.title;
     if (typeof window.handleMediaArchiveSearch === 'function') window.handleMediaArchiveSearch(keyword);
-    toast(`🖼️ 已按「${keyword}」筛选相关物料`);
+    toast(`已按「${keyword}」筛选相关物料`);
   };
 
   /** 物料墙 → 音乐档案：按标题/标签命中曲目或专辑名 */
@@ -250,5 +309,11 @@
     if (event.key !== 'Escape') return;
     const box = document.getElementById('music-archive-modal');
     if (box && !box.classList.contains('hidden')) window.closeMusicArchive();
+  });
+
+  document.addEventListener('onerland:setlist-ready', () => {
+    state.setlistLoaded = true;
+    state.setlistPending = false;
+    if (state.open) render();
   });
 })();

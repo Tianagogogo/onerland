@@ -6,6 +6,7 @@
   const CACHE_KEY = 'onerland_setlist_db_v1';
   let dbPromise = null;
   let dbCache = null;
+  let activeDetailShow = null;
   let activeTab = 'shows';
   let query = '';
   let onlyUnheard = false;
@@ -412,16 +413,39 @@
     return (times > 0 && isRareSong(title)) ? '<span class="setlist-rare-badge" title="全站仅唱过 1～2 次">稀有现场</span>' : '';
   }
 
+  let chantFallbackList = [];
+  let chantFallbackPromise = null;
+  /** 应援曲库云端未就绪时，用静态快照补齐歌名可点入口 */
+  function ensureChantFallback() {
+    try {
+      if (typeof window.getChantSongs === 'function' && (window.getChantSongs() || []).length) return Promise.resolve();
+    } catch (e) { /* ignore */ }
+    if (chantFallbackList.length) return Promise.resolve();
+    if (chantFallbackPromise) return chantFallbackPromise;
+    chantFallbackPromise = fetch('assets/chants_fallback.json', { cache: 'force-cache' })
+      .then(res => res.ok ? res.json() : [])
+      .then(data => {
+        const list = Array.isArray(data) ? data : (Array.isArray(data && data.songs) ? data.songs : []);
+        chantFallbackList = list.filter(x => x && x.id && x.title);
+      })
+      .catch(() => {})
+      .finally(() => { chantFallbackPromise = null; });
+    return chantFallbackPromise;
+  }
+
   /** 应援宝典曲目索引（按去符号曲名匹配） */
   function chantSongIndex() {
     const map = new Map();
-    try {
-      const list = typeof window.getChantSongs === 'function' ? (window.getChantSongs() || []) : [];
-      list.forEach(song => {
+    const add = list => {
+      (Array.isArray(list) ? list : []).forEach(song => {
         const key = matchKey(song && song.title);
         if (key && !map.has(key)) map.set(key, song);
       });
+    };
+    try {
+      add(typeof window.getChantSongs === 'function' ? (window.getChantSongs() || []) : []);
     } catch (e) { /* ignore */ }
+    if (chantFallbackList.length) add(chantFallbackList);
     return map;
   }
 
@@ -441,7 +465,15 @@
   function chantBtnHtml(title) {
     const song = findChantSong(title);
     if (!song) return '';
-    return `<button type="button" class="setlist-chant-link" title="打应援宝典「${esc(song.title)}」" onclick="event.stopPropagation(); window.__openChantFromSetlist('${esc(String(song.id))}')">练应援</button>`;
+    return `<button type="button" class="setlist-chant-link" title="打开应援宝典「${esc(song.title)}」" onclick="event.stopPropagation(); window.__openChantFromSetlist('${esc(String(song.id))}')">练应援</button>`;
+  }
+
+  /** 歌名点进应援词：有应援宝典曲目时返回可点击按钮，没有则保持普通文本 */
+  function songNameHtml(title, badgeHtml) {
+    const chant = findChantSong(title);
+    const inner = `${esc(title)}${badgeHtml || ''}`;
+    if (!chant) return `<span class="setlist-song-name">${inner}</span>`;
+    return `<button type="button" class="setlist-song-name setlist-song-link" title="查看「${esc(chant.title)}」应援词" onclick="event.stopPropagation(); window.__openChantFromSetlist('${esc(String(chant.id))}')">${inner}</button>`;
   }
 
   /** 歌单直达应援宝典：关弹窗 → 切到应援页 → 打开对应曲目 */
@@ -494,16 +526,16 @@
     box.className = 'setlist-modal hidden';
     box.innerHTML = `<div class="setlist-panel" role="dialog" aria-modal="true" aria-label="演出歌单库">
       <div class="setlist-head">
-        <strong id="setlist-title">🎵 演出歌单库</strong>
+        <strong id="setlist-title">演出歌单库</strong>
         <button type="button" class="setlist-close" onclick="closeSetlistLibrary()" aria-label="关闭">✕</button>
       </div>
       <div class="setlist-tabs" id="setlist-tabs">
-        <button type="button" data-setlist-tab="shows" class="setlist-tab is-active">📀 场次歌单</button>
-        <button type="button" data-setlist-tab="heard" class="setlist-tab">🎤 我听过的歌</button>
-        <button type="button" data-setlist-tab="songs" class="setlist-tab">📚 全部歌曲</button>
+        <button type="button" data-setlist-tab="shows" class="setlist-tab is-active">场次歌单</button>
+        <button type="button" data-setlist-tab="heard" class="setlist-tab">我听过的歌</button>
+        <button type="button" data-setlist-tab="songs" class="setlist-tab">全部歌曲</button>
       </div>
       <div class="setlist-search-row">
-        <input id="setlist-search" type="search" placeholder="🔍 搜歌名 / 演出名 / 城市" class="setlist-search" />
+        <input id="setlist-search" type="search" placeholder="搜歌名 / 演出名 / 城市" class="setlist-search" />
         <label id="setlist-unheard-wrap" class="setlist-check hidden"><input type="checkbox" id="setlist-unheard" /> 只看没听过的</label>
       </div>
       <div id="setlist-stat" class="setlist-stat"></div>
@@ -548,9 +580,10 @@
     const stat = document.getElementById('setlist-stat');
     const title = document.getElementById('setlist-title');
     if (!body || !dbCache) return;
+    activeDetailShow = null;
     setTabs();
     if (activeTab === 'shows') {
-      if (title) title.textContent = `🎵 场次歌单（${dbCache.shows.length} 场）`;
+      if (title) title.textContent = `场次歌单（${dbCache.shows.length} 场）`;
       const rows = dbCache.shows.filter(s => {
         if (!query) return true;
         return `${s.date} ${s.title} ${s.city} ${s.songs.join(' ')}`.toLowerCase().includes(query);
@@ -559,7 +592,7 @@
       const editable = canEditSetlist();
       const pending = pendingShows();
       const pendingHtml = (editable && pending.length && !query) ? `
-        <div class="setlist-pending-head">🛠 待补录（${pending.length} 场）：点「＋」按当天实唱录进去</div>
+        <div class="setlist-pending-head">待补录（${pending.length} 场）：点「＋」按当天实唱录进去</div>
         ${pending.map(p => `<button type="button" class="setlist-show-row is-pending" data-setlist-fill="${esc(p.date)}|${esc(p.title)}">
           <span class="setlist-show-date">${esc(p.date)}</span>
           <span class="setlist-show-main"><strong>${esc(p.title)}</strong><em>${esc(p.city || '')}${p.venue ? ' · ' + esc(p.venue) : ''}</em></span>
@@ -571,7 +604,7 @@
         return `<button type="button" class="setlist-show-row${mine ? ' is-mine' : ''}${s.fromCloud ? ' is-cloud' : ''}" data-setlist-show="${esc(s.date)}|${esc(s.title)}">
           <span class="setlist-show-date">${esc(s.date)}</span>
           <span class="setlist-show-main"><strong>${esc(s.title)}</strong><em>${esc(s.city || '')}${mine ? ' · 你去过' : ''}${s.fromCloud ? ' · 站内补录' : ''}${(s.guests && s.guests.length) ? ' · 嘉宾 ' + s.guests.map(esc).join(' / ') : ''}</em></span>
-          <span class="setlist-show-count">${s.songs.length} 首${editable ? '<span class="setlist-edit-pill" data-setlist-edit="1" title="修改这一场歌单">✎</span>' : ''}</span>
+          <span class="setlist-show-count">${s.songs.length} 首${editable ? '<span class="setlist-edit-pill" data-setlist-edit="1" title="修改这一场歌单">改</span>' : ''}</span>
         </button>`;
       }).join('') : `<p class="setlist-empty">没有匹配的场次。</p>`);
       body.querySelectorAll('[data-setlist-fill]').forEach(btn => {
@@ -605,7 +638,7 @@
       const timesOf = s => heardMap.get(matchKey(s.title)) || 0;
       const totalSongs = dbCache.songs.length;
       const unlockedCount = dbCache.songs.filter(s => timesOf(s) > 0).length;
-      if (title) title.textContent = `📚 全部歌曲（${dbCache.songs.length} 首）`;
+      if (title) title.textContent = `全部歌曲（${dbCache.songs.length} 首）`;
       let rows = dbCache.songs.slice();
       if (songCategory !== 'all') rows = rows.filter(s => setlistSongCategory(s.tag) === songCategory);
       if (unlockFilter === 'unlocked') rows = rows.filter(s => timesOf(s) > 0);
@@ -627,7 +660,7 @@
         const times = timesOf(s);
         return `<div class="setlist-song-row is-two-line${times ? ' is-heard' : ' is-locked'}">
           <span class="setlist-song-main">
-            <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, s.count)}</span>
+            ${songNameHtml(s.title, rareBadgeHtml(s.title, s.count))}
             <span class="setlist-song-meta">共唱 ${s.count} 次${s.lastDate ? ` · ${esc(s.lastDate)} ${esc(s.lastShow)}` : ''}</span>
           </span>
           <span class="setlist-song-side">
@@ -649,7 +682,7 @@
     }
     // heard
     const heard = buildHeardStats();
-    if (title) title.textContent = '🎤 我听过的歌';
+    if (title) title.textContent = '我听过的歌';
     let rows = heard.list.slice();
     if (query) rows = rows.filter(s => s.title.toLowerCase().includes(query));
     if (onlyUnheard) rows = [];
@@ -665,7 +698,7 @@
     }
     const listHtml = rows.map(s => `<div class="setlist-song-row is-two-line is-heard">
         <span class="setlist-song-main">
-          <span class="setlist-song-name">${esc(s.title)}${rareBadgeHtml(s.title, s.times)}</span>
+          ${songNameHtml(s.title, rareBadgeHtml(s.title, s.times))}
           <span class="setlist-song-meta">${s.shows.length} 场 · ${s.shows.slice(0, 3).map(x => esc(x.date.slice(5))).join(' / ')}${s.shows.length > 3 ? ' …' : ''}</span>
         </span>
         <span class="setlist-song-side">
@@ -675,7 +708,7 @@
       </div>`).join('');
     const unheardHtml = (onlyUnheard ? unheard : []).map(s => `<div class="setlist-song-row is-two-line is-locked">
         <span class="setlist-song-main">
-          <span class="setlist-song-name">${esc(s.title)}</span>
+          ${songNameHtml(s.title)}
           <span class="setlist-song-meta">共唱 ${s.count} 次${s.lastDate ? ` · ${esc(s.lastDate)}` : ''}</span>
         </span>
         <span class="setlist-song-side">
@@ -699,18 +732,19 @@
     const stat = document.getElementById('setlist-stat');
     const title = document.getElementById('setlist-title');
     if (!body || !show) return;
-    if (title) title.textContent = `🎵 ${show.date} · ${show.title}`;
+    activeDetailShow = show;
+    if (title) title.textContent = `${show.date} · ${show.title}`;
     const guestTxt = (show.guests && show.guests.length) ? ` · 嘉宾 ${show.guests.map(esc).join(' / ')}` : '';
     if (stat) stat.innerHTML = `${show.city ? show.city + ' · ' : ''}共 ${show.songs.length} 首${guestTxt}${isMyShow(show) ? ' · 这场你在现场' : ''}${creditTag()}`;
     const heard = buildHeardStats();
     const timesMap = new Map(heard.list.map(h => [h.title, h.times]));
     body.innerHTML = `<button type="button" class="setlist-back" onclick="window.__setlistBack && window.__setlistBack()">‹ 返回列表</button>
-      ${canEditSetlist() ? `<button type="button" class="setlist-detail-edit" onclick="window.openSetlistEditor && window.openSetlistEditor(${esc(JSON.stringify({ date: show.date, title: show.title, city: show.city || '', songs: show.songs }))})">✎ 修改本场歌单</button>` : ''}
+      ${canEditSetlist() ? `<button type="button" class="setlist-detail-edit" onclick="window.openSetlistEditor && window.openSetlistEditor(${esc(JSON.stringify({ date: show.date, title: show.title, city: show.city || '', songs: show.songs }))})">修改本场歌单</button>` : ''}
       <ol class="setlist-songs">${show.songs.map((song, i) => {
         const total = songTotalTimes(song);
         const mine = timesMap.get(song) || 0;
         return `<li><span class="setlist-idx">${i + 1}</span>
-          <span class="setlist-song-name">${esc(song)}${rareBadgeHtml(song, mine)}</span>
+          ${songNameHtml(song, rareBadgeHtml(song, mine))}
           <span class="setlist-song-meta">${total ? `史唱 ${total} 次` : ''}${mine ? ` · 你听过 ${mine} 次` : ''}</span>
           ${chantBtnHtml(song)}</li>`;
       }).join('')}</ol>`;
@@ -768,7 +802,7 @@
     const stat = document.getElementById('setlist-stat');
     const title = document.getElementById('setlist-title');
     if (!body) return;
-    if (title) title.textContent = `✎ 歌单录入 · ${meta.date}`;
+    if (title) title.textContent = `歌单录入 · ${meta.date}`;
     if (stat) stat.textContent = `${meta.city ? meta.city + ' · ' : ''}${meta.title}　一行一首，保存后全站即时生效。`;
     body.innerHTML = `<button type="button" class="setlist-back" onclick="window.__setlistBack && window.__setlistBack()">‹ 返回列表</button>
       <div class="setlist-editor">
@@ -792,7 +826,7 @@
     if (msg) msg.textContent = '保存中…';
     try {
       await saveSetlist(meta, songs);
-      if (msg) msg.textContent = '✅ 已保存';
+      if (msg) msg.textContent = '已保存';
       dbCache = null;
       try { await loadDb(); } catch (e) { /* ignore */ }
       mergeCloudSetlists();
@@ -827,7 +861,6 @@
     query = '';
     onlyUnheard = false;
     songCategory = 'all';
-    if (canEditSetlist()) await ensureAdminShows();
     mergeCloudSetlists();
     const input = document.getElementById('setlist-search');
     if (input) input.value = '';
@@ -838,6 +871,24 @@
       const hit = findSetlistShow(targetShow);
       if (hit) renderShowDetail(hit);
     }
+    // 应援曲名加载完成后补上歌名点击链接，不要求用户先打开应援页
+    const refreshChantLinks = () => {
+      const currentBox = document.getElementById('setlist-modal');
+      if (!currentBox || currentBox.classList.contains('hidden')) return;
+      if (activeDetailShow) renderShowDetail(activeDetailShow);
+      else render();
+    };
+    ensureChantFallback().then(refreshChantLinks).catch(() => {});
+    if (typeof window.loadChantSongs === 'function') {
+      Promise.resolve(window.loadChantSongs(false)).then(refreshChantLinks).catch(() => {});
+    }
+    if (canEditSetlist()) {
+      // 管理态补录场次后台拉取，不阻塞歌单弹窗首屏
+      ensureAdminShows().then(() => {
+        mergeCloudSetlists();
+        if (!document.querySelector('#setlist-body .setlist-back')) render();
+      }).catch(() => {});
+    }
   }
   window.openSetlistLibrary = openSetlistLibrary;
 
@@ -847,14 +898,63 @@
   }
   window.closeSetlistLibrary = closeSetlistLibrary;
 
+  const SETLIST_ICON = '<svg class="sp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>';
+
   /** 足迹档案卡片用：有歌单才生成按钮 */
   function setlistPillHtml(meta) {
     if (!dbCache) return '';
     const hit = findSetlistShow(meta);
     if (!hit) return '';
-    return `<button type="button" title="查看这一场的演出歌单" onclick="event.stopPropagation(); openSetlistLibrary({date:'${esc(hit.date)}',title:'${esc(hit.title)}',city:'${esc(hit.city)}'})" class="plan-chip setlist-pill">🎵 歌单 ${hit.songs.length} 首</button>`;
+    return `<button type="button" title="查看这一场的演出歌单" onclick="event.stopPropagation(); openSetlistLibrary({date:'${esc(hit.date)}',title:'${esc(hit.title)}',city:'${esc(hit.city)}'})" class="plan-chip setlist-pill">${SETLIST_ICON}歌单 ${hit.songs.length} 首</button>`;
   }
   window.setlistPillHtml = setlistPillHtml;
+
+  /** 演出页 v2 时间轴：每场都有歌单入口，待补场次也保留入口 */
+  function setlistEntryButtonHtml(meta, opts) {
+    const m = meta || {};
+    const hit = dbCache ? findSetlistShow(m) : null;
+    const date = String((hit && hit.date) || m.date || '').slice(0, 10);
+    const title = String((hit && hit.title) || m.title || '');
+    const city = String((hit && hit.city) || m.city || '');
+    const label = hit
+      ? `歌单 ${hit.songs.length} 首`
+      : (dbCache ? '歌单待补' : (opts && opts.compact ? '歌单' : '歌单库'));
+    return `<button type="button" class="sp-setlist-btn" title="查看这一场的演出歌单" onclick="event.stopPropagation(); openSetlistLibrary({date:'${esc(date)}',title:'${esc(title)}',city:'${esc(city)}'})">${SETLIST_ICON}<span>${esc(label)}</span></button>`;
+  }
+  window.setlistEntryButtonHtml = setlistEntryButtonHtml;
+
+  /** 音乐档案双向联动：某首歌在歌单库里唱过哪些场次 */
+  function getSetlistShowsForSong(title) {
+    if (!dbCache || !Array.isArray(dbCache.shows)) return [];
+    const key = matchKey(normalizeSweetPunchTitle(title));
+    if (!key) return [];
+    // 应援曲名与歌单曲名经常中英顺序/括注不同（如 Yellow (黄金精神) ↔ 黄金精神Yellow），做包含兜底
+    const keyMatch = song => {
+      const sk = matchKey(normalizeSweetPunchTitle(song));
+      if (!sk) return false;
+      if (sk === key) return true;
+      return key.length >= 3 && sk.length >= 3 && (sk.includes(key) || key.includes(sk));
+    };
+    const out = [];
+    const seen = new Set();
+    dbCache.shows.forEach(show => {
+      const songs = Array.isArray(show && show.songs) ? show.songs : [];
+      if (!songs.some(keyMatch)) return;
+      const k = `${show.date}|${show.title}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push({ date: String(show.date || '').slice(0, 10), title: String(show.title || ''), city: String(show.city || ''), count: songs.length });
+    });
+    out.sort((a, b) => b.date.localeCompare(a.date));
+    return out;
+  }
+  window.getSetlistShowsForSong = getSetlistShowsForSong;
+
+  /** 确保歌单库已加载（音乐档案首次打开时调用） */
+  window.ensureSetlistLoaded = function () {
+    if (dbCache) return Promise.resolve(dbCache);
+    return loadDb().then(db => { try { mergeCloudSetlists(); } catch (e) { /* ignore */ } return db; });
+  };
 
   // 预加载歌单数据，供演出卡片上的「🎵 歌单 N 首」胶囊使用
   let setlistPreloaded = false;

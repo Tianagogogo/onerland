@@ -243,9 +243,14 @@ function switchMainTab(tabId) {
   if (shouldRenderTab(tabId)) {
     if (tabId === 'home' && typeof renderHomeDashboard === 'function') renderHomeDashboard();
     if (tabId === 'shows') {
+      if (typeof syncShowsV2Chrome === 'function') syncShowsV2Chrome();
       if (typeof renderTourCards === 'function') renderTourCards();
       if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
-      if (typeof setShowsArchiveTab === 'function') setShowsArchiveTab(AppState.showsArchiveTab || 'upcoming');
+      if (typeof showsV2HandleTabEnter === 'function' && typeof isShowsV2TrialEnabled === 'function' && isShowsV2TrialEnabled()) {
+        showsV2HandleTabEnter();
+      } else if (typeof setShowsArchiveTab === 'function') {
+        setShowsArchiveTab(AppState.showsArchiveTab || 'upcoming');
+      }
     }
     if (tabId === 'footprint' && typeof renderFootprintPage === 'function') renderFootprintPage();
     if (tabId === 'chant' && typeof renderChantPage === 'function') renderChantPage();
@@ -268,6 +273,10 @@ function switchMainTab(tabId) {
 
 // 档案页顶部并列切换：近期演出 / 往期演出
 function setShowsArchiveTab(tab) {
+  if (typeof window.setShowsV2Filter === 'function' && typeof window.isShowsV2TrialEnabled === 'function' && window.isShowsV2TrialEnabled()) {
+    window.setShowsV2Filter(tab === 'past' ? 'ended' : 'upcoming');
+    return;
+  }
   const next = tab === 'past' ? 'past' : 'upcoming';
   AppState.showsArchiveTab = next;
   const upPane = document.getElementById('shows-pane-upcoming');
@@ -724,16 +733,16 @@ function hasShowPerks(perks) {
 }
 
 function getPerksFoldTitle(perks) {
-  if (!perks || typeof perks !== 'object') return '🎟️ 限定福利';
+  if (!perks || typeof perks !== 'object') return '限定福利';
   if (perks.title && String(perks.title).trim()) return String(perks.title).trim();
   const spots = Array.isArray(perks.spots) ? perks.spots : [];
   const hotels = Array.isArray(perks.hotels) ? perks.hotels : [];
   const rules = Array.isArray(perks.rules) ? perks.rules : [];
   const probe = `${perks.note || ''} ${perks.period || ''} ${rules.join(' ')}`;
   if (spots.length || hotels.length || /文旅|景区|酒店|门票|住宿/.test(probe)) {
-    return '🎟️ 票根文旅福利';
+    return '票根文旅福利';
   }
-  const fallbacks = ['🎁 本场限定礼遇', '✨ 场次专属福利', '🎟️ 观演限定权益', '🎊 本站特别福利'];
+  const fallbacks = ['本场限定礼遇', '场次专属福利', '观演限定权益', '本站特别福利'];
   let hash = 0;
   for (let i = 0; i < probe.length; i++) hash = ((hash << 5) - hash + probe.charCodeAt(i)) | 0;
   return fallbacks[Math.abs(hash) % fallbacks.length];
@@ -749,12 +758,12 @@ function buildPerksFoldHtml(perks) {
   const hotelHtml = hotels.map(h => `<li><span class="perks-hotel-district">${textEsc(h.district || '')}</span><span class="perks-hotel-star">${textEsc(h.star || '')}</span><div>${textEsc(h.name || '')}</div><div class="perks-hotel-addr">${textEsc(h.address || '')}</div></li>`).join('');
   return `
   <div class="perks-body space-y-2.5">
-    ${perks.period ? `<div class="perks-period">📅 福利时间：${textEsc(perks.period)}</div>` : ''}
+    ${perks.period ? `<div class="perks-period">福利时间：${textEsc(perks.period)}</div>` : ''}
     ${perks.note ? `<div class="text-slate-700 leading-relaxed">${textEsc(perks.note)}</div>` : ''}
     ${rules.length ? `<ul class="perks-rules space-y-1">${rules.map(r => `<li>${textEsc(r)}</li>`).join('')}</ul>` : ''}
-    ${spots.length ? `<details class="buddy-matched-fold perks-sub" open><summary class="buddy-matched-summary">🏞️ 免票景区清单<span class="buddy-matched-count">${spots.length}</span></summary><ul class="perks-list">${spotHtml}</ul></details>` : ''}
-    ${hotels.length ? `<details class="buddy-matched-fold perks-sub"><summary class="buddy-matched-summary">🏨 专属合作酒店<span class="buddy-matched-count">${hotels.length}</span></summary><ul class="perks-list">${hotelHtml}</ul></details>` : ''}
-    ${perks.source ? `<div class="perks-source">📌 来源：${textEsc(perks.source)}</div>` : ''}
+    ${spots.length ? `<details class="buddy-matched-fold perks-sub" open><summary class="buddy-matched-summary">免票景区清单<span class="buddy-matched-count">${spots.length}</span></summary><ul class="perks-list">${spotHtml}</ul></details>` : ''}
+    ${hotels.length ? `<details class="buddy-matched-fold perks-sub"><summary class="buddy-matched-summary">专属合作酒店<span class="buddy-matched-count">${hotels.length}</span></summary><ul class="perks-list">${hotelHtml}</ul></details>` : ''}
+    ${perks.source ? `<div class="perks-source">来源：${textEsc(perks.source)}</div>` : ''}
   </div>`;
 }
 
@@ -840,7 +849,7 @@ function togglePlannedShowFromCard(btn, key) {
     if (btn.classList.contains('v5-want-pill')) {
       btn.innerHTML = `${typeof homeV5PillIcon === 'function' ? homeV5PillIcon('heart') : ''}<span class="home-v5-pill-label">想去</span>`;
     } else {
-      btn.textContent = on ? '✓ 计划前往' : '🎫 计划前往';
+      btn.textContent = on ? '✓ 计划前往' : '计划前往';
     }
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
@@ -954,7 +963,7 @@ function buildShowCalendarModel(item) {
 
 function buildShowCalendarICS(item, model) {
   if (!item || !model) return '';
-  const summary = `🎫 ONERLAND提醒：${model.summaryTitle} - ${model.label}`;
+  const summary = `ONERLAND提醒：${model.summaryTitle} - ${model.label}`;
   const uidSeed = String(`${item.cloudId || `${model.dateKey}-${item.venue || item.city || ''}`}${item._calendarDateOverride ? `-${item._calendarDateOverride}` : ''}`)
     .replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'local';
   const lines = [
@@ -1017,7 +1026,7 @@ function buildShowCalendarICS(item, model) {
 // 保留抢票提醒能力：mode=auto 时仍优先未来开票轮次；演出日历入口固定 mode=show
 function buildShowICS(item, state, label, start, end) {
   const escIcs = calIcsEsc;
-  const summary = `🎫 ONERLAND提醒：${item.city} - ${label}`;
+  const summary = `ONERLAND提醒：${item.city} - ${label}`;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -1066,7 +1075,7 @@ function exportSaleRoundICS(cloudId, saleTime) {
     if (round.status === 'soldout') return toastError('该轮已售罄，无需设置开票提醒');
     if (round.status === 'pending') return toastError('该轮开票时间待官宣，官宣后再来设置提醒吧');
 
-    const summary = `🎫 ONERLAND开票提醒：${item.city || ''} - ${round.displayName || round.round_name || '开票'}`;
+    const summary = `ONERLAND开票提醒：${item.city || ''} - ${round.displayName || round.round_name || '开票'}`;
     const description = [
       `轮次：${round.displayName || round.round_name || '开票'}`,
       `开票时间：${formatSaleRoundTimeParts(round.sale_time).full}（北京时间）`,
@@ -1088,7 +1097,7 @@ function exportSaleRoundICS(cloudId, saleTime) {
       uid
     });
     window.location.href = `/api/ics?${params.toString()}`;
-    showToast(`📅 正在打开系统日历：${round.displayName || '开票'}提醒（提前 15 / 3 分钟），点「添加」即可`);
+    showToast(`正在打开系统日历：${round.displayName || '开票'}提醒（提前 15 / 3 分钟），点「添加」即可`);
     return 'system-calendar';
   } catch (e) {
     return toastError(`开票提醒生成失败：${e.message || '未知错误'}`);
@@ -1176,7 +1185,7 @@ function exportShowICS(cloudId, options) {
   const ua = navigator.userAgent || '';
   // 微信 / 微博内置浏览器无法唤起系统日历，先给出明确的跳出路径
   if (/MicroMessenger|Weibo/i.test(ua)) {
-    showToast('📱 当前为微信/微博内置浏览器，无法直接唤起系统日历。请点击右上角「⋯」选择「在默认浏览器 / Safari 打开」，再点日期或时间胶囊即可一键加入系统日历');
+    showToast('当前为微信/微博内置浏览器，无法直接唤起系统日历。请点击右上角「⋯」选择「在默认浏览器 / Safari 打开」，再点日期或时间胶囊即可一键加入系统日历');
     return 'inline-browser';
   }
 
@@ -1194,7 +1203,7 @@ function exportShowICS(cloudId, options) {
     // iOS Safari 直接打开 text/calendar Blob，会弹出原生「添加到日历」确认
     window.location.href = url;
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast(isAllDay ? '📅 正在打开系统日历：全天日程，请确认添加' : '📅 正在打开系统日历，请确认添加并允许提醒');
+    showToast(isAllDay ? '正在打开系统日历：全天日程，请确认添加' : '正在打开系统日历，请确认添加并允许提醒');
     return 'system-calendar';
   }
 
@@ -1257,7 +1266,7 @@ async function handleTicketProofVerify(event, showKey, formPrefix, rerenderScope
     if (typeof window.showStatusDialog === 'function') {
       window.showStatusDialog('需要登录', '上传脱敏票根核验需先登录账号，云端将同步执行 RLS 权限校验。', {
         code: 'FORBIDDEN',
-        actionLabel: '👤 去登录',
+        actionLabel: '去登录',
         onAction: () => { if (typeof window.openUserAuthModal === 'function') window.openUserAuthModal(); }
       });
     } else {
@@ -1435,7 +1444,7 @@ function pickSecurityLevel(showKey, formPrefix, level) {
     });
   }
   const status = document.getElementById(`${formPrefix}-sec-status`);
-  if (status) status.textContent = rec ? `✅ 已保存 · ${rec.updatedAt}` : '尚未填写，选择等级或输入详情后自动保存';
+  if (status) status.textContent = rec ? `已保存 · ${rec.updatedAt}` : '尚未填写，选择等级或输入详情后自动保存';
   refreshFootprintAfterSecurity(showKey);
 }
 
@@ -1443,7 +1452,7 @@ function pickSecurityLevel(showKey, formPrefix, level) {
 function updateSecurityDetail(showKey, formPrefix, value) {
   const rec = saveSecurityExperience(showKey, { detail: value });
   const status = document.getElementById(`${formPrefix}-sec-status`);
-  if (status) status.textContent = rec ? `✅ 已保存 · ${rec.updatedAt}` : '尚未填写，选择等级或输入详情后自动保存';
+  if (status) status.textContent = rec ? `已保存 · ${rec.updatedAt}` : '尚未填写，选择等级或输入详情后自动保存';
 }
 
 function refreshFootprintAfterSecurity(showKey) {
@@ -1521,7 +1530,7 @@ function renderSecurityVoteBlock(host, stats) {
   }).join('');
 
   const venueRef = (!total && venueTotal) ? `
-    <div class="security-venue-ref">🏟️ 同场馆历史场次参考：${meta
+    <div class="security-venue-ref">同场馆历史场次参考：${meta
       .filter(({ tag }) => (venueCounts[tag] || 0) > 0)
       .map(({ tag, emoji }) => `${emoji}${tag} ${venueCounts[tag]}`)
       .join(' · ')}</div>
@@ -1535,7 +1544,7 @@ function renderSecurityVoteBlock(host, stats) {
   host.innerHTML = `
     <div class="security-vote-panel">
       <div class="security-vote-head">
-        <span class="security-vote-title">🛡️ 安检体验 · 一键标签投票</span>
+        <span class="security-vote-title">安检体验 · 一键标签投票</span>
         <span class="security-vote-actions">
           <span class="security-vote-total">本场 <strong>${total}</strong> 票</span>
           ${adminUnlocked ? `<button type="button" class="security-admin-clear" title="仅管理员可见：清空该场次全部安检投票" onclick="clearSecurityVotesAsAdmin('${safeKey}', '', event)">🗑️ 清空本场投票</button>` : ''}
@@ -1549,7 +1558,7 @@ function renderSecurityVoteBlock(host, stats) {
   `;
 }
 
-// 🗑️ 管理员清空本场 / 单个标签：二次确认 → 调 RPC → 清零本地已选并刷新面板
+// 管理员清空本场 / 单个标签：二次确认 → 调 RPC → 清零本地已选并刷新面板
 async function clearSecurityVotesAsAdmin(showKey, tag, event) {
   if (event && event.stopPropagation) event.stopPropagation();
   if (!isSecurityAdminUnlocked()) return toastError('需要先用管理员密码解锁');
@@ -1650,23 +1659,23 @@ function buildVenueExperienceDrawerHTML(venueName, drawerId, formPrefix, showTit
     ? `
       <div class="p-3 rounded-xl bg-white border border-slate-300 space-y-3">
         <div class="flex items-center justify-between flex-wrap gap-1">
-          <span class="font-bold text-slate-900">📊 公共场馆客观体验聚合（已核验 ${stats.total} 条样本）</span>
+          <span class="font-bold text-slate-900">公共场馆客观体验聚合（已核验 ${stats.total} 条样本）</span>
           <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 font-semibold">样本 ≥ 5 已解锁</span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-            <div class="text-[11px] text-slate-500">🎒 翻包/严检比例</div>
+            <div class="text-[11px] text-slate-500">翻包/严检比例</div>
             <div class="text-lg font-bold text-slate-900 mt-0.5">${stats.bagCheckPct}% <span class="text-xs font-normal text-slate-500">(${stats.bagCheckCount}/${stats.total} 场次反馈开包检查)</span></div>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-            <div class="text-[11px] text-slate-500">🛅 寄存方式分布</div>
+            <div class="text-[11px] text-slate-500">寄存方式分布</div>
             <div class="flex flex-wrap gap-1">${renderDistTags(stats.storageDist)}</div>
           </div>
         </div>
 
         <div class="space-y-1.5">
-          <div class="text-[11px] font-semibold text-slate-700">⏱️ 安检排队耗时分布：</div>
+          <div class="text-[11px] font-semibold text-slate-700">安检排队耗时分布：</div>
           ${stats.queueDist.map(q => `
             <div class="flex items-center gap-2 text-[11px]">
               <span class="w-20 text-slate-600 shrink-0">${q.label}</span>
@@ -1680,19 +1689,19 @@ function buildVenueExperienceDrawerHTML(venueName, drawerId, formPrefix, showTit
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
           <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-            <div class="text-[11px] font-semibold text-slate-700">❄️ 场馆空调体感分布</div>
+            <div class="text-[11px] font-semibold text-slate-700">场馆空调体感分布</div>
             <div class="flex flex-wrap gap-1">${renderDistTags(stats.acDist)}</div>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-            <div class="text-[11px] font-semibold text-slate-700">💺 座位间距/站席拥挤分布</div>
+            <div class="text-[11px] font-semibold text-slate-700">座位间距/站席拥挤分布</div>
             <div class="flex flex-wrap gap-1">${renderDistTags(stats.spacingDist)}</div>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-            <div class="text-[11px] font-semibold text-slate-700">🔭 视角遮挡与视线分布</div>
+            <div class="text-[11px] font-semibold text-slate-700">视角遮挡与视线分布</div>
             <div class="flex flex-wrap gap-1">${renderDistTags(stats.viewDist)}</div>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-            <div class="text-[11px] font-semibold text-slate-700">🎤 演出体验（声场/舞美/散场）</div>
+            <div class="text-[11px] font-semibold text-slate-700">演出体验（声场/舞美/散场）</div>
             <div class="flex flex-wrap gap-1">${renderDistTags(stats.showExpDist)}</div>
           </div>
         </div>
@@ -1700,7 +1709,7 @@ function buildVenueExperienceDrawerHTML(venueName, drawerId, formPrefix, showTit
     `
     : `
       <div class="p-3 rounded-xl bg-white border border-dashed border-slate-300 text-xs text-slate-600">
-        📊 <strong>${safeVenueAttr}</strong> 公共客观评分聚合待解锁：当前已收集 <strong>${stats.total} / 5</strong> 条已核验票根样本，还差 <strong>${stats.remaining}</strong> 条即可公开展示客观统计分布（仅统计选项，不包含文字评语）。
+        <strong>${safeVenueAttr}</strong> 公共客观评分聚合待解锁：当前已收集 <strong>${stats.total} / 5</strong> 条已核验票根样本，还差 <strong>${stats.remaining}</strong> 条即可公开展示客观统计分布（仅统计选项，不包含文字评语）。
       </div>
     `;
 
@@ -1708,7 +1717,7 @@ function buildVenueExperienceDrawerHTML(venueName, drawerId, formPrefix, showTit
     <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2.5 security-panel">
       <div class="flex items-center justify-between flex-wrap gap-1">
         <span class="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
-          🛡️ 演出期间安检体验
+          演出期间安检体验
           <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 font-semibold">免票根核验</span>
         </span>
         <span class="text-[11px] text-slate-400">云端全员共享 + 本机私人备忘</span>
@@ -1720,21 +1729,21 @@ function buildVenueExperienceDrawerHTML(venueName, drawerId, formPrefix, showTit
       </div>
 
       <div>
-        <label class="text-[11px] text-slate-500 block mb-1">📝 我的私人安检笔记（仅本机保存，不公开 · 散场后自动归档至我的足迹）</label>
+        <label class="text-[11px] text-slate-500 block mb-1">我的私人安检笔记（仅本机保存，不公开 · 散场后自动归档至我的足迹）</label>
         <textarea id="${formPrefix}-sec-detail" rows="3"
           oninput="updateSecurityDetail('${safeShowKey}', '${formPrefix}', this.value)"
           onblur="refreshFootprintAfterSecurity('${safeShowKey}')"
           placeholder="仅自己可见：如翻包细节、寄存位置、入场排队时长、和朋友碰面的经验…"
           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">${escapeSecurityText(securityRecord && securityRecord.detail)}</textarea>
       </div>
-      <div class="text-[11px] text-slate-400" id="${formPrefix}-sec-status">${securityRecord ? `✅ 已保存 · ${escapeSecurityText(securityRecord.updatedAt)}` : '尚未填写，输入后自动保存在本机'}</div>
+      <div class="text-[11px] text-slate-400" id="${formPrefix}-sec-status">${securityRecord ? `已保存 · ${escapeSecurityText(securityRecord.updatedAt)}` : '尚未填写，输入后自动保存在本机'}</div>
     </div>
   `;
 
   const securityArchiveHtml = `
     <div class="p-3 rounded-xl bg-white border border-slate-300 space-y-1.5 security-panel">
       <div class="flex items-center justify-between flex-wrap gap-1">
-        <span class="font-bold text-slate-900">🛡️ 演出期间安检体验归档</span>
+        <span class="font-bold text-slate-900">演出期间安检体验归档</span>
         <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 font-semibold">本机笔记 + 云端统计</span>
       </div>
       ${securityRecord ? `
@@ -1937,11 +1946,11 @@ function renderThemeQuickBar() {
   themeMap.forEach(entry => {
     if (entry.count >= 2) {
       const safe = String(entry.label).replace(/['"<>"]/g, '');
-      seriesBtns.push(`<button type="button" data-theme="${safe}" onclick="openSeriesModal(this.dataset.theme)" class="text-xs px-2.5 py-1 rounded-full liquid-silver-btn font-medium theme-series-btn">🏛️ ${safe}（${entry.count}场）↗</button>`);
+      seriesBtns.push(`<button type="button" data-theme="${safe}" onclick="openSeriesModal(this.dataset.theme)" class="text-xs px-2.5 py-1 rounded-full liquid-silver-btn font-medium theme-series-btn">${safe}（${entry.count}场）↗</button>`);
     }
   });
   const festBtn = festCount > 0
-    ? `<button type="button" onclick="openSeriesModal('__ALL_FESTIVALS__')" class="text-xs px-2.5 py-1 rounded-full liquid-silver-btn font-medium theme-fest-btn">🎪 音乐节合集（${festCount}场）↗</button>`
+    ? `<button type="button" onclick="openSeriesModal('__ALL_FESTIVALS__')" class="text-xs px-2.5 py-1 rounded-full liquid-silver-btn font-medium theme-fest-btn">音乐节合集（${festCount}场）↗</button>`
     : '';
   const allBtns = [...seriesBtns, festBtn].filter(Boolean);
   if (!allBtns.length) { bar.innerHTML = ''; return; }
@@ -2333,7 +2342,7 @@ function renderBuddyEntryCard(cloudId, b, canManage) {
 
   const adminDeleteBtn = (typeof AppState !== 'undefined' && AppState.isAdminPasswordVerified)
     ? `<button type="button" onclick="adminDeleteBuddyCard('${b.id}', '${cloudId}', event)"
-         class="text-[10px] px-2 py-0.5 rounded-md bg-rose-600 text-white font-semibold shrink-0">🗑️ 管理员删除</button>`
+         class="text-[10px] px-2 py-0.5 rounded-md bg-rose-600 text-white font-semibold shrink-0">管理员删除</button>`
     : '';
 
   return `
@@ -2496,7 +2505,7 @@ async function submitBuddyRequestFromModal() {
     if (typeof window.showStatusDialog === 'function') {
       window.showStatusDialog('需要登录', '提交搭子互换申请需先登录账号，云端将同步执行 RLS 权限校验。', {
         code: 'FORBIDDEN',
-        actionLabel: '👤 去登录',
+        actionLabel: '去登录',
         onAction: () => { if (typeof window.openUserAuthModal === 'function') window.openUserAuthModal(); }
       });
     } else {
@@ -2610,7 +2619,7 @@ async function saveLocalBuddyIntent(cloudId, showTitle, event) {
     if (typeof window.showStatusDialog === 'function') {
       window.showStatusDialog('需要登录', '发布同场搭子意向需先登录账号，云端将同步执行 RLS 权限校验。', {
         code: 'FORBIDDEN',
-        actionLabel: '👤 去登录',
+        actionLabel: '去登录',
         onAction: () => { if (typeof window.openUserAuthModal === 'function') window.openUserAuthModal(); }
       });
     } else {
@@ -3053,7 +3062,7 @@ function openCardFeatureModal(trigger, tab, event) {
   const panel = panelId ? document.getElementById(panelId) : null;
   if (!panel) return toastError('内容还在加载，请稍后再点一次');
 
-  const base = { traffic: '🚇 场馆交通指南', venue: '🛡️ 场馆安检体验', buddy: '🤝 同场观演找搭子', seats: '🎟️ 抢票与座位对照表', perks: (trigger.dataset.perksTitle || '🎟️ 场次限定福利') };
+  const base = { traffic: '场馆交通指南', venue: '场馆安检体验', buddy: '同场观演找搭子', seats: '抢票与座位对照表', perks: (trigger.dataset.perksTitle || '场次限定福利') };
   let title = base[tab] || '演出功能';
   const anchor = (tab === 'buddy' || tab === 'seats' || tab === 'perks') ? (showTitle || venue) : venue;
   if (anchor) title += ` · ${anchor}`;
@@ -3128,6 +3137,12 @@ function renderTourCards() {
   bindFooterTabs();
   const container = document.getElementById('tour-grid');
   if (!container) return;
+
+  if (typeof window.renderShowsV2TourCards === 'function' && typeof window.isShowsV2TrialEnabled === 'function' && window.isShowsV2TrialEnabled()) {
+    bindFooterTabs();
+    window.renderShowsV2TourCards();
+    return;
+  }
 
   const now = Date.now();
   const pref = getFanPrefState();
@@ -3619,6 +3634,9 @@ function updateCountdowns() {
     }
   });
   if (needTimelineRefresh && typeof renderUpcomingMiniTimeline === 'function') renderUpcomingMiniTimeline();
+  if (typeof window.updateShowsV2Countdowns === 'function') {
+    try { window.updateShowsV2Countdowns(now); } catch (e) { /* ignore */ }
+  }
   if (needRefresh) renderTourCards();
 }
 
@@ -4061,6 +4079,10 @@ function renderArchiveTimelineBody(box) {
   if (archivePage > totalPages) archivePage = totalPages;
   const pageStart = (archivePage - 1) * ARCHIVE_PAGE_SIZE;
   const showList = displayList.slice(pageStart, pageStart + ARCHIVE_PAGE_SIZE);
+  if (typeof window.renderShowsV2ArchiveTimelineBody === 'function' && typeof window.isShowsV2TrialEnabled === 'function' && window.isShowsV2TrialEnabled()) {
+    window.renderShowsV2ArchiveTimelineBody(box, { showList, filtered, totalPages, archivePage, archiveType });
+    return;
+  }
   const buildArchiveCardHtml = (item, idx) => {
     const badge = (ARTIST_COLORS[item.artist] || ARTIST_COLORS['ONER']).bg;
     const displayArchiveTitle = typeof formatShowTitle === 'function' ? formatShowTitle(item, item.title) : item.title;
@@ -4866,6 +4888,7 @@ document.addEventListener('keydown', function (event) {
   }
   function showTip() {
     if (alreadySeen()) return;
+    if (document.body.classList.contains('shows-v2-active')) return;
     if (!document.querySelector('[data-show-info]')) {
       attempts += 1;
       if (attempts <= 10) window.setTimeout(showTip, 700);

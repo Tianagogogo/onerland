@@ -127,7 +127,7 @@ function renderReleaseNotes() {
     if (el) el.innerHTML = html;
   });
   const verEl = document.getElementById('footer-release-version');
-  if (verEl) verEl.textContent = RELEASE_LATEST ? releaseDateParts(RELEASE_LATEST).md : '更新日志';
+  if (verEl) verEl.textContent = RELEASE_LATEST ? `更新 ${releaseDateParts(RELEASE_LATEST).md}` : '更新日志';
 }
 
 function syncReleaseNotesBadge() {

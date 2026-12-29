@@ -107,6 +107,8 @@ function syncAuthState() {
     }
   }
 
+  syncMobileMoreMenuState();
+
   // 退出管理模式：仅管理态下出现在身份弹窗内，未解锁时完全隐形
   const exitRow = document.getElementById('admin-exit-row');
   if (exitRow) {
@@ -212,7 +214,62 @@ function syncContextAdminButtons() {
   // 顶栏统一管理台入口：页面里的快捷按钮靠 CSS 隐藏，顶栏按钮被 header 的 flex 规则覆盖，这里显式控制
   const headerEntry = document.getElementById('admin-console-entry');
   if (headerEntry) headerEntry.style.display = unlocked ? '' : 'none';
+  const mobileAdmin = document.getElementById('mobile-more-admin');
+  if (mobileAdmin) {
+    mobileAdmin.hidden = !unlocked;
+    mobileAdmin.classList.toggle('hidden', !unlocked);
+  }
 }
+
+function syncMobileMoreMenuState() {
+  const loginItem = document.getElementById('mobile-more-login');
+  if (loginItem) loginItem.textContent = AppState && AppState.authEmail ? '账号' : '登录';
+  const snowItem = document.getElementById('mobile-more-snow');
+  if (snowItem) {
+    const snowBtn = document.getElementById('snow-toggle-btn');
+    const on = Boolean(snowBtn && (snowBtn.classList.contains('is-on') || snowBtn.getAttribute('aria-pressed') === 'true'));
+    snowItem.textContent = on ? '飘雪 · 开' : '飘雪 · 关';
+    snowItem.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+}
+
+function toggleMobileMoreMenu(event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById('mobile-more-menu');
+  const btn = document.getElementById('mobile-more-btn');
+  if (!menu) return;
+  const willOpen = menu.classList.contains('hidden');
+  if (willOpen) syncMobileMoreMenuState();
+  menu.classList.toggle('hidden', !willOpen);
+  if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+}
+
+function closeMobileMoreMenu() {
+  const menu = document.getElementById('mobile-more-menu');
+  const btn = document.getElementById('mobile-more-btn');
+  if (menu) menu.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleSnowFromMobileMenu(event) {
+  if (event) event.stopPropagation();
+  if (typeof window.toggleSnow === 'function') window.toggleSnow();
+  syncMobileMoreMenuState();
+  closeMobileMoreMenu();
+}
+
+window.syncMobileMoreMenuState = syncMobileMoreMenuState;
+window.toggleMobileMoreMenu = toggleMobileMoreMenu;
+window.closeMobileMoreMenu = closeMobileMoreMenu;
+window.toggleSnowFromMobileMenu = toggleSnowFromMobileMenu;
+
+document.addEventListener('click', event => {
+  const menu = document.getElementById('mobile-more-menu');
+  if (!menu || menu.classList.contains('hidden')) return;
+  const target = event.target;
+  if (target && target.closest && (target.closest('#mobile-more-btn') || target.closest('#mobile-more-menu'))) return;
+  closeMobileMoreMenu();
+});
 
 function setGuestNicknameHint(message, tone) {
   const hint = document.getElementById('guest-nickname-hint');

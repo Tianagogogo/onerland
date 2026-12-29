@@ -250,6 +250,9 @@
     button.classList.toggle('is-on', !!enabled);
     button.classList.remove('is-menu-open');
     button.style.filter = 'none';
+    if (typeof window.syncMobileMoreMenuState === 'function') {
+      try { window.syncMobileMoreMenuState(); } catch (e) { /* ignore */ }
+    }
   }
 
   function toggleSnow() {
@@ -258,6 +261,7 @@
     refreshButton();
     if (enabled) start(); else stop();
   }
+  window.toggleSnow = toggleSnow;
 
   function createButton() {
     // 全站雪花开关：复用顶栏里的按钮，不再生成右下角悬浮球
