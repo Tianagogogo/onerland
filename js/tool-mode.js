@@ -135,6 +135,7 @@
     const city = (row.city && row.city !== '未标注城市') ? row.city : row.venue;
     slot.classList.remove('hidden');
     slot.textContent = `⏳ 正在查询 ${city} 天气…`;
+    const creditHtml = '<a class="tool-venue-weather-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>';
     try {
       let res = null;
       let text = '';
@@ -152,7 +153,11 @@
       if (!text && typeof window.fetchTourCityWeather === 'function') {
         try { text = (await window.fetchTourCityWeather(city, '')) || ''; } catch (e) { text = ''; }
       }
-      slot.textContent = text ? `🌤️ ${city}：${text}` : `暂未获取到 ${city} 的天气数据，请稍后再试（可检查网络后重新点击）`;
+      if (text) {
+        slot.innerHTML = `<span class="tool-venue-weather-text">🌤️ ${esc(city)}：${esc(text)}</span>${creditHtml}`;
+      } else {
+        slot.textContent = `暂未获取到 ${city} 的天气数据，请稍后再试（可检查网络后重新点击）`;
+      }
     } catch (e) {
       slot.textContent = `天气查询失败，请稍后重试`;
     }

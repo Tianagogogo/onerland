@@ -1880,7 +1880,8 @@
       <label class="pt-check"><input type="checkbox" id="pt-fx-manual"/> 手动微调汇率</label>
       <button type="button" class="pt-secondary" id="pt-fx-reset">重置为实时汇率</button>
       <div id="pt-fx-rows" class="pt-fx-rows"></div>
-      <div class="pt-muted" id="pt-fx-time">${cached.updated ? `更新时间：${cached.updated}` : '正在拉取公开汇率…'}</div>`;
+      <div class="pt-muted" id="pt-fx-time">${cached.updated ? `更新时间：${cached.updated}` : '正在拉取公开汇率…'}</div>
+      <div class="pt-muted pt-fx-credit"><a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a></div>`;
   }
 
   function renderQR() {

@@ -721,7 +721,27 @@ async function handleFeedbackScreenshotFile(event) {
 }
 window.handleFeedbackScreenshotFile = handleFeedbackScreenshotFile;
 
+function renderLegacyOssCredits() {
+  const list = document.getElementById('legacy-oss-credits-list');
+  if (!list) return;
+  const items = Array.isArray(window.ONERLAND_OSS_CREDITS) ? window.ONERLAND_OSS_CREDITS : [];
+  const count = document.getElementById('fb-oss-count');
+  if (count) count.textContent = `${items.length} 项`;
+  list.innerHTML = items.map(item => {
+    const ver = item.version ? ` <span class="fb-oss-ver">${escapeFeedbackText(item.version)}</span>` : '';
+    const sub = [item.holder || '', item.use || ''].filter(Boolean).join(' · ');
+    return `<li class="fb-oss-item">
+      <div class="fb-oss-row">
+        <a class="fb-oss-name" href="${escapeFeedbackText(item.url || '#')}" target="_blank" rel="noopener noreferrer">${escapeFeedbackText(item.name || '')}</a>${ver}
+        <span class="fb-oss-license">${escapeFeedbackText(item.license || '')}</span>
+      </div>
+      <div class="fb-oss-sub">${escapeFeedbackText(sub)}</div>
+    </li>`;
+  }).join('');
+}
+
 function openFeedbackModal() {
+  renderLegacyOssCredits();
   const modal = document.getElementById('feedback-modal');
   if (!modal) return;
   const ta = document.getElementById('feedback-content');

@@ -216,6 +216,7 @@ const chantState = {
   searchQuery: '',
   selected: new Set(),
   adminSelected: new Set(),
+  batchOpen: false,
   visibleIds: [],
   activeId: '',
   activeVideoIndex: 0,
@@ -225,7 +226,7 @@ const chantState = {
   page: 1
 };
 
-const CHANT_PAGE_SIZE = 8;
+const CHANT_PAGE_SIZE = 100;
 
 let chantRemoteSongs = [];
 let chantLoadedFromRemote = false;
@@ -1049,7 +1050,7 @@ function renderChantFilterBar() {
     </button>
     <div class="chant-filter-body">
       <div class="chant-filter-group">
-        <span class="chant-filter-label">我的难度</span>
+        <span class="chant-filter-label">难度</span>
         ${visibleOptions.map(opt => `<button type="button" class="chant-filter-chip ${chantState.filter === opt.key ? 'is-active' : ''}" data-chant-filter="${opt.key}" onclick="setChantFilter('${opt.key}')">${travelEsc(opt.label)}<span class="chant-filter-count">${opt.count}</span></button>`).join('')}
       </div>
       <div class="chant-filter-group chant-album-filter-group">
@@ -1102,19 +1103,19 @@ function chantSongVersionTabsHtml(song) {
 }
 
 function chantSongCardHtml(song) {
-  const mine = getChantRating(song.id);
   const stats = chantCommunityStats(song.id);
-  const badgeText = mine ? `★ ${mine}` : (stats ? `★ ${stats.avg.toFixed(1)}` : '');
-  const badgeTitle = mine
-    ? `我的难度评价：${chantStarText(mine)}（${mine}星 · ${chantStarDesc(mine)}）`
-    : (stats ? `全站综合难度：★ ${stats.avg.toFixed(1)}（${stats.count}人评价）` : '');
+  const badgeText = stats ? `☆ ${stats.avg.toFixed(1)} · ${stats.count}人` : '去打分';
+  const badgeTitle = stats
+    ? `全站难度：★ ${stats.avg.toFixed(1)}（${stats.count}人评价）`
+    : '暂无打分 · 点击卡片去打分';
   const chantCount = (song.lines || []).filter(l => l && (l.chant || (l.segments || []).some(seg => seg.chant))).length;
   const admin = chantIsAdmin();
+  const batchMode = admin && chantState.batchOpen === true;
   const idAttr = travelEsc(song.id);
   return `
-    <div class="chant-song-card${admin ? ' is-selectable' : ''}" data-chant-card="${idAttr}">
+    <div class="chant-song-card${batchMode ? ' is-selectable' : ''}" data-chant-card="${idAttr}">
       ${chantSongVersionTabsHtml(song)}
-      ${admin ? `<label class="chant-batch-check" title="勾选后可批量删除" onclick="event.stopPropagation()">
+      ${batchMode ? `<label class="chant-batch-check" title="勾选后可批量删除" onclick="event.stopPropagation()">
         <input type="checkbox" data-chant-select="${idAttr}" ${chantState.selected.has(String(song.id)) ? 'checked' : ''} onchange="toggleChantSelection('${idAttr}', this.checked)" />
       </label>` : ''}
       <button type="button" class="chant-song-open" onclick="openChantSong('${idAttr}')">
@@ -1123,11 +1124,8 @@ function chantSongCardHtml(song) {
           <span class="chant-song-meta">${chantAlbumMetaHtml(song)}</span>
           <span class="chant-song-subrow">
             <span class="chant-song-sub">🎯 ${chantCount} 处跟喊点${song.video ? ' · 🎬 官方应援视频' : ''}</span>
-            ${badgeText ? `<span class="chant-song-level is-star" title="${travelEsc(badgeTitle)}">${travelEsc(badgeText)}</span>` : ''}
+            <span class="chant-song-level ${stats ? 'is-star' : 'is-unrated'}" title="${travelEsc(badgeTitle)}">${travelEsc(badgeText)}</span>
           </span>
-          <span class="chant-song-rating ${stats ? 'is-rated' : ''}">${stats
-            ? `全站难度 ★ ${stats.avg.toFixed(1)}（${stats.count}人评）`
-            : '暂无打分 · 点击评价'}</span>
         </span>
       </button>
       ${admin ? `<span class="chant-card-admin">
@@ -1149,13 +1147,11 @@ function chantToolbarHtml() {
 
 
 function chantBatchBarHtml(scope, count) {
-  const isAdminScope = scope === 'admin';
   return `<div class="chant-batch-bar">
     <span class="chant-batch-count">已选 ${count} 首</span>
     <button type="button" class="chant-batch-btn" onclick="selectAllChantVisible('${scope}')">☑️ 全选当前列表</button>
     <button type="button" class="chant-batch-btn" onclick="clearChantSelection('${scope}')">取消全选</button>
     <button type="button" class="chant-batch-btn is-danger" ${count ? '' : 'disabled'} onclick="batchDeleteSelectedChants('${scope}')">🗑️ 批量删除选中（${count}）</button>
-    ${isAdminScope ? '' : '<span class="chant-batch-hint">仅本机管理员可见</span>'}
   </div>`;
 }
 
@@ -1167,8 +1163,24 @@ function renderChantBatchBar() {
     chantState.selected.clear();
     return;
   }
-  host.innerHTML = chantBatchBarHtml('main', chantState.selected.size);
+  const open = chantState.batchOpen === true;
+  const count = chantState.selected.size;
+  host.innerHTML = `<div class="chant-batch-wrap${open ? ' is-open' : ''}">
+    <button type="button" class="chant-batch-toggle" aria-expanded="${open ? 'true' : 'false'}" onclick="toggleChantBatchBar()">
+      <span>批量管理</span>
+      <span class="chant-batch-toggle-meta">${count ? `已选 ${count} 首` : '管理员'}</span>
+      <svg class="chant-batch-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    ${open ? chantBatchBarHtml('main', count) : ''}
+  </div>`;
 }
+
+function toggleChantBatchBar() {
+  if (!chantIsAdmin()) return;
+  chantState.batchOpen = !chantState.batchOpen;
+  renderChantPage();
+}
+window.toggleChantBatchBar = toggleChantBatchBar;
 
 function renderAdminChantBatchPanel() {
   const host = document.getElementById('admin-chant-batch-host');

@@ -1957,7 +1957,7 @@ function hydrateHomeTimelineWeather(box) {
       const text = await window.fetchTourCityWeather(city, date);
       if (token !== homeTimelineWeatherToken || !badge.isConnected) return;
       if (text) {
-        badge.textContent = text;
+        badge.innerHTML = `<span class="timeline-weather-text">${escapeContributorText(text)}</span><a class="timeline-weather-credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Weather data by Open-Meteo.com</a>`;
         badge.title = `${city} ${date} 天气`;
         badge.hidden = false;
       } else {
