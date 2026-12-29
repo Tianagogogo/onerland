@@ -54,7 +54,7 @@
 
   function trialEnabled() {
     if (!adminAllowed()) return false;
-    if (toolMode()) return false;
+    // 管理员试用在完整版与纯工具模式保持一致；访客始终走旧版，不改变访客端
     return trialStored() !== '0';
   }
 
@@ -942,12 +942,12 @@
       </button>`;
     }).join('');
     const pinExtra = pinMode ? `
-      <div class="fpv2-map-note"><span>🖼️ 每个已看城市立一张现场海报气泡，点开即看该场相册（共 ${pinItems.length} 张气泡）</span></div>
+      <div class="fpv2-map-note fpv2-map-upload-row"><span>🖼️ 每个已看城市立一张现场海报气泡，点开即看该场相册（共 ${pinItems.length} 张气泡）</span><button type="button" class="fpv2-map-inline-btn" onclick="pickPhotoAlbumFiles()">上传现场照片</button></div>
       ${pinChipRow}
       ${stripRows.length ? `<div class="fp-pin-strip-wrap">
         <div class="fp-pin-strip-head">📷 现场海报（${stripRows.length} 场${activeCity ? ` · ${esc(activeCity)}` : ''}）<span>← 左右滑动，点任意一张看相册</span></div>
         <div class="fp-pin-strip">${pinStripItems}</div>
-      </div>` : '<div class="fpv2-map-muted">还没有已看的现场海报，想看场次记在日历里。</div>'}` : '';
+      </div>` : '<div class="fpv2-map-muted">还没有已看的现场海报，点上方「上传现场照片」导入本机照片，或在想看场次里记录一场。</div>'}` : '';
 
     const modeNote = provinceMode
       ? `🗺️ 已点亮 ${litProvinces.length} 地 · ${watchedCityCount} 城${unknownCount ? ` · ⚠️ ${unknownCount} 场城市未识别（不在地图落点）` : ''}`
@@ -1080,6 +1080,11 @@
             <span class="fpv2-trial-pill">管理员试用</span>
             <button type="button" class="fpv2-hero-btn" onclick="openTicketWallet()">打开票夹</button>
           </div>
+        </div>
+        <div class="fpv2-quickbar" aria-label="足迹快捷入口">
+          <button type="button" class="fpv2-quickbar-btn is-primary" onclick="pickPhotoAlbumFiles()">上传现场照片</button>
+          <button type="button" class="fpv2-quickbar-btn" onclick="openSetlistLibrary()">歌单库</button>
+          <button type="button" class="fpv2-quickbar-btn" onclick="openTicketWallet()">我的票夹</button>
         </div>
         <div class="fpv2-stats-scope fpv2-stats-scope-all">
           <span class="fpv2-stats-scope-title">全部年份总计</span>

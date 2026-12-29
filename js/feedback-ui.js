@@ -104,18 +104,18 @@ function releaseNotesHtml() {
   return RELEASE_NOTES.map((rel, idx) => {
     const d = releaseDateParts(rel.date);
     return `
-    <div class="release-note-card rounded-xl border border-slate-200 bg-white p-3">
-      <div class="flex items-center gap-2 flex-wrap pb-2 mb-2 border-b border-slate-100">
+    <details class="release-note-card rounded-xl border border-slate-200 bg-white p-3"${idx === 0 ? ' open' : ''}>
+      <summary class="flex items-center gap-2 flex-wrap pb-2 mb-2 border-b border-slate-100">
         <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">${d.md}</span>
         <span class="text-[10px] text-slate-400">${d.y}</span>
         ${rel.tag ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold">${releaseEscape(rel.tag)}</span>` : ''}
         ${idx === 0 ? '<span class="text-[10px] text-rose-500 font-semibold">最新</span>' : ''}
         ${rel.version ? `<span class="text-[10px] text-slate-300">v${releaseEscape(rel.version)}</span>` : ''}
-      </div>
+      </summary>
       <ul class="space-y-1.5 text-[11px] leading-relaxed">
         ${(rel.items || []).map(t => `<li class="flex gap-1.5"><span class="text-slate-300 leading-5">·</span><span>${releaseItemHtml(t)}</span></li>`).join('')}
       </ul>
-    </div>
+    </details>
   `;
   }).join('');
 }

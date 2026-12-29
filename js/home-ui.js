@@ -241,6 +241,18 @@ const contributorCreditsState = { rows: [], loadedAt: 0, loading: false, error: 
 
 function toggleContributorCreditsExpanded() {
   contributorCreditsState.expanded = !(contributorCreditsState.expanded === true);
+  const box = document.getElementById('home-contributor-badges');
+  const list = box ? box.querySelector('.contributor-credits-list') : null;
+  const btn = box ? box.querySelector('.contributor-credits-more') : null;
+  // 只切换折叠态，不重建徽章 DOM，避免展开瞬间闪回旧版胶囊样式
+  if (list && btn) {
+    list.classList.toggle('is-collapsed', !contributorCreditsState.expanded);
+    list.classList.toggle('is-expanded', contributorCreditsState.expanded);
+    btn.setAttribute('aria-expanded', contributorCreditsState.expanded ? 'true' : 'false');
+    const total = box.querySelectorAll('.contributor-credits-badge').length;
+    btn.textContent = contributorCreditsState.expanded ? '收起 ▴' : `展开全部 ${total} 位 ▾`;
+    return;
+  }
   renderContributorCredits();
 }
 

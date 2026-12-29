@@ -3450,7 +3450,7 @@ function renderTourCards() {
               <div class="inline-flex gap-1.5 flex-wrap">
                 ${[['group', '团粉'], ['solo', '唯粉'], ['cp', 'CP偏好']].map(([val, label]) => {
                   const active = pref.biasType === val;
-                  return `<button type="button" onclick="changeBuddyBiasMode('${val}', event)" class="tour-action-btn tour-action-btn--mini ${active ? 'is-active' : ''}">${label}</button>`;
+                  return `<button type="button" onclick="changeBuddyBiasMode('${val}', event)" class="buddy-choice-btn${active ? ' is-active' : ''}" aria-pressed="${active}">${label}</button>`;
                 }).join('')}
               </div>
             </div>
@@ -3463,9 +3463,9 @@ function renderTourCards() {
                   const color = getMemberHex(m);
                   return `
                     <button type="button" onclick="toggleBuddySoloMember('${m}', event)"
-                      class="tour-action-btn tour-action-btn--mini ${active ? 'colored-pill is-active' : ''}"
-                      style="${active ? `background:${color};` : ''}">
-                      ${active ? '✓ ' : ''}${m}
+                      class="buddy-choice-btn${active ? ' is-active' : ''}"
+                      style="--choice-dot:${color};" aria-pressed="${active}">
+                      <span class="buddy-choice-dot" aria-hidden="true"></span>${active ? '<span class="buddy-choice-check" aria-hidden="true">✓</span>' : ''}${m}
                     </button>
                   `;
                 }).join('')}
@@ -3478,9 +3478,9 @@ function renderTourCards() {
                   const bg = typeof buildCpGradient === 'function' ? buildCpGradient(m1, m2) : `linear-gradient(135deg, ${getMemberHex(m1)} 38%, ${getMemberHex(m2)} 62%)`;
                   return `
                     <button type="button" onclick="selectBuddyCpPair('${m1}', '${m2}', event)"
-                      class="tour-action-btn tour-action-btn--mini ${active ? 'colored-pill is-active' : ''}"
-                      style="${active ? `background:${bg};` : ''}">
-                      ${active ? '✓ ' : ''}${label}
+                      class="buddy-choice-btn${active ? ' is-active' : ''}"
+                      style="--choice-dot:${bg};" aria-pressed="${active}">
+                      <span class="buddy-choice-dot" aria-hidden="true"></span>${active ? '<span class="buddy-choice-check" aria-hidden="true">✓</span>' : ''}${label}
                     </button>
                   `;
                 }).join('')}
@@ -3495,9 +3495,8 @@ function renderTourCards() {
                   return `
                     <button type="button" data-buddy-tag="${tag}" aria-pressed="${selected}"
                       onclick="toggleBuddyPresetTag('${item.cloudId}', this.dataset.buddyTag, event)"
-                      class="tour-action-btn tour-action-btn--mini ${selected ? 'colored-pill is-active' : ''}"
-                      style="${selected ? `background:${getBuddyTheme(pref)};` : ''}">
-                      ${tag}
+                      class="buddy-choice-btn${selected ? ' is-active' : ''}">
+                      ${selected ? '<span class="buddy-choice-check" aria-hidden="true">✓</span>' : ''}${tag}
                     </button>
                   `;
                 }).join('')}

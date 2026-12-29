@@ -369,7 +369,7 @@
           <div class="inline-flex gap-1.5 flex-wrap">
             ${[['group', '团粉'], ['solo', '唯粉'], ['cp', 'CP偏好']].map(([val, label]) => {
               const active = pref.biasType === val;
-              return `<button type="button" onclick="changeBuddyBiasMode('${val}', event)" class="tour-action-btn tour-action-btn--mini ${active ? 'is-active' : ''}">${label}</button>`;
+              return `<button type="button" onclick="changeBuddyBiasMode('${val}', event)" class="buddy-choice-btn${active ? ' is-active' : ''}" aria-pressed="${active}">${label}</button>`;
             }).join('')}
           </div>
         </div>
@@ -379,7 +379,7 @@
             ${['岳岳', '木子洋', '灵超'].map(m => {
               const active = pref.biasMembers && pref.biasMembers.includes(m);
               const color = typeof getMemberHex === 'function' ? getMemberHex(m) : 'var(--color-brand)';
-              return `<button type="button" onclick="toggleBuddySoloMember('${m}', event)" class="tour-action-btn tour-action-btn--mini ${active ? 'colored-pill is-active' : ''}" style="${active ? `background:${color};` : ''}">${active ? '✓ ' : ''}${m}</button>`;
+              return `<button type="button" onclick="toggleBuddySoloMember('${m}', event)" class="buddy-choice-btn${active ? ' is-active' : ''}" style="--choice-dot:${color};" aria-pressed="${active}"><span class="buddy-choice-dot" aria-hidden="true"></span>${active ? '<span class="buddy-choice-check" aria-hidden="true">✓</span>' : ''}${m}</button>`;
             }).join('')}
           </div>` : pref.biasType === 'cp' ? `
           <div class="flex items-center gap-1.5 flex-wrap">
@@ -387,7 +387,7 @@
             ${[['洋岳', '木子洋', '岳岳'], ['洋灵', '木子洋', '灵超'], ['灵岳', '灵超', '岳岳']].map(([label, m1, m2]) => {
               const active = pref.biasMembers && pref.biasMembers.includes(m1) && pref.biasMembers.includes(m2);
               const bg = typeof buildCpGradient === 'function' ? buildCpGradient(m1, m2) : `linear-gradient(135deg, ${typeof getMemberHex === 'function' ? getMemberHex(m1) : '#999'} 38%, ${typeof getMemberHex === 'function' ? getMemberHex(m2) : '#999'} 62%)`;
-              return `<button type="button" onclick="selectBuddyCpPair('${m1}', '${m2}', event)" class="tour-action-btn tour-action-btn--mini ${active ? 'colored-pill is-active' : ''}" style="${active ? `background:${bg};` : ''}">${active ? '✓ ' : ''}${label}</button>`;
+              return `<button type="button" onclick="selectBuddyCpPair('${m1}', '${m2}', event)" class="buddy-choice-btn${active ? ' is-active' : ''}" style="--choice-dot:${bg};" aria-pressed="${active}"><span class="buddy-choice-dot" aria-hidden="true"></span>${active ? '<span class="buddy-choice-check" aria-hidden="true">✓</span>' : ''}${label}</button>`;
             }).join('')}
           </div>` : ''}
         <div class="space-y-2 pt-1 border-t border-slate-100">
@@ -395,7 +395,7 @@
           <div class="flex flex-wrap gap-1.5" data-buddy-tag-group>
             ${tagList.map(tag => {
               const selected = selectedTags.includes(tag);
-              return `<button type="button" data-buddy-tag="${spAttr(tag)}" aria-pressed="${selected}" onclick="toggleBuddyPresetTag('${cloudId}', this.dataset.buddyTag, event)" class="tour-action-btn tour-action-btn--mini ${selected ? 'colored-pill is-active' : ''}" style="${selected ? `background:${buddyTheme};` : ''}">${spEsc(String(tag).replace(/^🎁\s*/, ''))}</button>`;
+              return `<button type="button" data-buddy-tag="${spAttr(tag)}" aria-pressed="${selected}" onclick="toggleBuddyPresetTag('${cloudId}', this.dataset.buddyTag, event)" class="buddy-choice-btn${selected ? ' is-active' : ''}">${selected ? '<span class="buddy-choice-check" aria-hidden="true">✓</span>' : ''}${spEsc(String(tag).replace(/^🎁\s*/, ''))}</button>`;
             }).join('')}
           </div>
           <div id="buddy-material-wrap-${cloudId}" class="${selectedTags.some(t => /互换物料/.test(t)) ? '' : 'hidden'} space-y-1">

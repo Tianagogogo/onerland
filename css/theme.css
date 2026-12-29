@@ -27999,3 +27999,252 @@ body:not(.tool-mode):has(#view-chant-page:not(.hidden)) main.max-w-5xl {
   #view-chant-page .chant-batch-btn { flex: 1 1 auto; }
   #view-chant-page .timeline-weather-credit { white-space: normal; font-size: 9.5px; }
 }
+
+/* ==========================================================================
+   2026-12-30 手机端 bug 反馈修复批次
+   ========================================================================== */
+
+/* 工具模式切换按钮：固定线性图标，不再插入/闪现旧 emoji */
+.tool-mode-svg { display: block !important; width: 17px; height: 17px; flex: 0 0 auto; }
+.tool-mode-toggle .header-emoji,
+.tool-mode-emoji { display: none !important; }
+
+/* 卡册弹窗：标题行与操作行分开，避免挤压；标签等宽居中不溢出 */
+.collection-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+.collection-head h3 {
+  margin: 0 !important;
+  font-size: 20px !important;
+  line-height: 1.25 !important;
+  min-width: 0;
+}
+.collection-head .collection-close { margin-left: auto; }
+.collection-head-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+  width: 100% !important;
+  flex-wrap: nowrap !important;
+  overflow: visible !important;
+}
+.collection-head-actions .collection-copy-link {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  padding: 7px 12px !important;
+  font-size: 10.5px !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.collection-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  gap: 3px !important;
+  padding: 3px !important;
+  overflow: hidden !important;
+}
+.collection-tab {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 4px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  line-height: 1.1 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+@media (max-width: 640px) {
+  .collection-dialog { gap: 7px !important; padding: 10px !important; }
+  .collection-head h3 { font-size: 17px !important; }
+  .collection-head-actions { gap: 4px !important; justify-content: stretch !important; }
+  .collection-head-actions .collection-copy-link { flex: 1 1 0 !important; padding: 6px 4px !important; font-size: 8.5px !important; }
+  .collection-tab { height: 34px !important; min-height: 34px !important; padding: 0 2px !important; font-size: 9px !important; }
+}
+
+/* 首页鸣谢：展开只切 class，不重建 DOM；对齐旧版样式闪回 */
+body.home-v5-active #home-contributor-credits .contributor-credits-list,
+body.home-v5-active #home-contributor-credits .contributor-credits-badge {
+  transition: none !important;
+  animation: none !important;
+}
+body.home-v5-active #home-contributor-credits .contributor-credits-list.is-expanded {
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+  overflow: visible !important;
+}
+body.home-v5-active #home-contributor-credits .contributor-credits-badge {
+  display: inline !important;
+  padding: 0 4px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit !important;
+}
+
+/* 演出卡天气署名：另起一行，避免把天气文字挤成竖排 */
+body.home-v5-active .home-v5-meta .timeline-weather-badge:not([hidden]),
+body.home-v5-active .timeline-card-meta .timeline-weather-badge:not([hidden]),
+body.home-v5-active .timeline-meta-head .timeline-weather-badge:not([hidden]) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  column-gap: 4px !important;
+  row-gap: 0 !important;
+  flex: 1 0 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+body.home-v5-active .home-v5-meta .timeline-weather-badge .timeline-weather-text,
+body.home-v5-active .timeline-card-meta .timeline-weather-badge .timeline-weather-text,
+body.home-v5-active .timeline-meta-head .timeline-weather-badge .timeline-weather-text {
+  display: inline !important;
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+body.home-v5-active .home-v5-meta .timeline-weather-badge .timeline-weather-credit,
+body.home-v5-active .timeline-card-meta .timeline-weather-badge .timeline-weather-credit,
+body.home-v5-active .timeline-meta-head .timeline-weather-badge .timeline-weather-credit {
+  display: block !important;
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  margin: 1px 0 0 0 !important;
+  padding: 0 !important;
+  font-size: 9px !important;
+  line-height: 1.35 !important;
+  font-weight: 500 !important;
+  color: #94a3b8 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 演出小队「4 位编辑口令」：清晰的开关选择，不再用含糊圆圈勾选 */
+.pt-check--switch {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  padding: 8px 11px !important;
+  border: 1px solid #dbe3ee !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #334155 !important;
+}
+.pt-check--switch input[type="checkbox"] {
+  order: 2;
+  position: relative !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  width: 40px !important;
+  height: 24px !important;
+  min-width: 40px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #cbd5e1 !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, .12) !important;
+  transition: background .18s ease !important;
+  flex: 0 0 auto !important;
+}
+.pt-check--switch input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .28);
+  transition: transform .18s ease;
+}
+.pt-check--switch input[type="checkbox"]:checked { background: #232c47 !important; }
+.pt-check--switch input[type="checkbox"]:checked::after { transform: translateX(16px); }
+.pt-check--switch:has(input:checked) { border-color: #94a3b8 !important; background: #f8fafc !important; color: #0f172a !important; }
+.pt-check--switch input[type="checkbox"]:disabled { opacity: .55; }
+
+/* 找搭子属性 / 组合 / 标签：统一胶囊形状与选中态，颜色只做小圆点提示 */
+.buddy-choice-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  min-width: 56px !important;
+  padding: 0 12px !important;
+  border: 1px solid #dbe3ee !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: #475569 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04) !important;
+  overflow: hidden !important;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease !important;
+}
+.buddy-choice-btn.is-active {
+  background: #232c47 !important;
+  border-color: #232c47 !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(35, 44, 71, .22) !important;
+}
+.buddy-choice-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--choice-dot, #94a3b8);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+}
+.buddy-choice-check { font-size: 11px; line-height: 1; font-weight: 800; }
+.buddy-choice-btn.is-active .buddy-choice-dot { box-shadow: 0 0 0 1px rgba(255, 255, 255, .55); }
+
+/* 更新日志折叠卡片 */
+.release-note-card summary.release-note-card-summary,
+details.release-note-card > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+details.release-note-card > summary::-webkit-details-marker { display: none; }
+details.release-note-card > summary::after {
+  content: "▾";
+  margin-left: auto;
+  color: #94a3b8;
+  font-size: 11px;
+  transition: transform .18s ease;
+}
+details.release-note-card[open] > summary::after { transform: rotate(180deg); }
+details.release-note-card:not([open]) > summary {
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+  border-bottom-color: transparent !important;
+}

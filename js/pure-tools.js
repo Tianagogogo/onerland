@@ -562,7 +562,7 @@
         <button type="button" class="pt-secondary" id="pt-squad-join-btn">读取房间</button>
       </div>
       <div class="zero-pin-row">
-        <label class="pt-check"><input type="checkbox" id="pt-squad-pin-toggle" ${state.pinEnabled ? 'checked' : ''} ${pinLocked ? 'disabled' : ''}/> 4 位编辑口令</label>
+        <label class="pt-check pt-check--switch"><input type="checkbox" id="pt-squad-pin-toggle" ${state.pinEnabled ? 'checked' : ''} ${pinLocked ? 'disabled' : ''}/><span>4 位编辑口令</span></label>
         ${pinInput}
       </div>
       ${unlockRow}
@@ -1047,10 +1047,11 @@
         const pendingTitle = song.memberPending
           ? ' title="成员归属待确认"'
           : (song.comboPending ? ` title="原始标签：${esc(song.tag || '组合待确认')}"` : '');
+        const showTypeTag = activeCat === 'all';
         return `
           <div class="zero-song-row" data-song-row="${song.key}">
             <button type="button" class="zero-song-btn" data-song-key="${song.key}" aria-pressed="false">
-              <span class="zero-song-title">${esc(song.title)}<span class="zero-song-tag${isPending ? ' is-pending' : ''}"${pendingTitle}>${esc(typeLabel)}</span></span>
+              <span class="zero-song-title">${esc(song.title)}${showTypeTag ? `<span class="zero-song-tag${isPending ? ' is-pending' : ''}"${pendingTitle}>${esc(typeLabel)}</span>` : ''}</span>
               <span class="zero-song-count" data-song-count="${song.key}">·</span>
             </button>
             <div class="zero-song-bar"><span data-song-bar="${song.key}" style="width:0%"></span></div>
@@ -2914,8 +2915,6 @@
         el.style.display = allowed ? '' : 'none';
         el.setAttribute('aria-hidden', allowed ? 'false' : 'true');
       });
-      const led = document.getElementById('pt-card-led');
-      if (led) led.classList.add('pt-card--wide');
     }
     if (!allowed && currentModalKey && ADMIN_ONLY_TOOL_KEYS.includes(currentModalKey)) closeModal();
     syncToolGroupLayout();
