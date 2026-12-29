@@ -22,6 +22,10 @@
 /assets/chants_fallback.json
   X-Robots-Tag: noindex, nofollow
 
+/assets/album-covers.json
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow
+
 /data/*
   X-Robots-Tag: noindex, nofollow
 

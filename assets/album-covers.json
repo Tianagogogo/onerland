@@ -1,0 +1,68 @@
+{
+  "_note": "专辑真封面映射：来源网易云音乐公开专辑页；键为专辑名，客户端按名称归一化匹配。",
+  "covers": {
+    "ONER": {
+      "title": "ONER",
+      "url": "https://p1.music.126.net/Oy2BWXkV1Pal4D8Rt6W2HA==/109951169499193709.jpg?param=400y400",
+      "album_id": "192343298",
+      "source": "https://music.163.com/album?id=192343298",
+      "platform": "网易云音乐"
+    },
+    "九天狂龙": {
+      "title": "九天狂龙",
+      "url": "https://p2.music.126.net/WZwXAIoQRXGXvSXv6YpSfg==/109951169294977135.jpg?param=400y400",
+      "album_id": "184506387",
+      "source": "https://music.163.com/album?id=184506387",
+      "platform": "网易云音乐"
+    },
+    "镜象马戏团": {
+      "title": "镜象马戏团",
+      "url": "https://p1.music.126.net/jFkiKK1EtAmkOPeCjBK1Wg==/109951167493773275.jpg?param=400y400",
+      "album_id": "145750496",
+      "source": "https://music.163.com/album?id=145750496",
+      "platform": "网易云音乐"
+    },
+    "心之所向": {
+      "title": "心之所向",
+      "url": "https://p2.music.126.net/3xVlCQ0ihX9rPN1cxnHErw==/109951169911926714.jpg?param=400y400",
+      "album_id": "246293149",
+      "source": "https://music.163.com/album?id=246293149",
+      "platform": "网易云音乐"
+    },
+    "宇宙蹦迪指南": {
+      "title": "宇宙蹦迪指南",
+      "url": "https://p2.music.126.net/svOYDFCs31n1bj4VQeGk4g==/109951172374471512.jpg?param=400y400",
+      "album_id": "352831982",
+      "source": "https://music.163.com/album?id=352831982",
+      "platform": "网易云音乐"
+    },
+    "舞会": {
+      "title": "舞会",
+      "url": "https://p1.music.126.net/Zn7MnTp4bSkHm99I_BxSEg==/109951167523274805.jpg?param=400y400",
+      "album_id": "146140063",
+      "source": "https://music.163.com/album?id=146140063",
+      "platform": "网易云音乐"
+    },
+    "恶浪": {
+      "title": "恶浪",
+      "url": "https://p1.music.126.net/tegh-Rq_jC9lW0mZFXG2AQ==/109951167523775408.jpg?param=400y400",
+      "album_id": "146144810",
+      "source": "https://music.163.com/album?id=146144810",
+      "platform": "网易云音乐"
+    },
+    "SUMMER TIME SPECIAL EP": {
+      "title": "SUMMER TIME SPECIAL EP",
+      "url": "https://p1.music.126.net/FgkA2fV0NO2AaERTMpWMVg==/109951167523691038.jpg?param=400y400",
+      "album_id": "146143703",
+      "source": "https://music.163.com/album?id=146143703",
+      "platform": "网易云音乐"
+    },
+    "Sweet Punch": {
+      "title": "Sweet Punch",
+      "url": "https://p2.music.126.net/6kljVfECKSGSI8inmh6XfQ==/109951174476361610.jpg?param=400y400",
+      "album_id": "416159530",
+      "source": "https://music.163.com/album?id=416159530",
+      "platform": "网易云音乐"
+    }
+  }
+}

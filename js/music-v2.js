@@ -7,6 +7,7 @@
 
   const TRIAL_KEY = 'onerland_music_v2_admin_trial_v1';
   const FALLBACK_URL = 'assets/chants_fallback.json';
+  const ALBUM_COVERS_URL = 'assets/album-covers.json';
   const FILTERS = [
     ['all', '全部'],
     ['album', '专辑'],
@@ -41,7 +42,9 @@
     setlistLoaded: false,
     setlistPending: false,
     practice: null,
-    openTimer: null
+    openTimer: null,
+    albumCovers: {},
+    albumCoversLoading: null
   };
 
   let legacyOpenMusicArchive = null;
@@ -123,11 +126,54 @@
     return COVER_PALETTES[hashStr(raw || 'ONER') % COVER_PALETTES.length];
   }
 
+  function coverKeyOf(raw) {
+    return String(raw || '').replace(/[\t\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function normalizeAlbumCovers(data) {
+    const out = {};
+    const src = (data && data.covers && typeof data.covers === 'object') ? data.covers : (data || {});
+    Object.keys(src || {}).forEach(key => {
+      const item = src[key];
+      const url = typeof item === 'string' ? item : (item && item.url);
+      if (!url || !/^https?:\/\//i.test(String(url))) return;
+      out[coverKeyOf(key)] = {
+        url: String(url),
+        title: String((item && item.title) || key),
+        source: String((item && item.source) || ''),
+        platform: String((item && item.platform) || '')
+      };
+    });
+    return out;
+  }
+
+  function loadAlbumCovers() {
+    if (state.albumCoversLoading) return state.albumCoversLoading;
+    state.albumCoversLoading = fetch(ALBUM_COVERS_URL, { cache: 'no-cache' })
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then(data => {
+        state.albumCovers = normalizeAlbumCovers(data);
+        if (state.open) render();
+        return state.albumCovers;
+      })
+      .catch(() => state.albumCovers || {});
+    return state.albumCoversLoading;
+  }
+
+  function coverUrlOf(song) {
+    const key = coverKeyOf((song && (song.album || song.title)) || '');
+    if (!key) return '';
+    const hit = state.albumCovers[key];
+    return hit ? hit.url : '';
+  }
+
   function coverOf(song, size) {
-    const key = (song && (song.album || song.title)) || 'ONER';
-    const pal = paletteOf(key);
-    const label = coverLabelOf((song && song.album) || (song && song.title) || 'O');
-    return `<span class="mv-cover mv-cover--${size || 'sm'}" style="--mv-c1:${pal[0]};--mv-c2:${pal[1]}" aria-hidden="true"><span class="mv-cover-label">${esc(label)}</span></span>`;
+    const url = coverUrlOf(song);
+    const sizeClass = size || 'sm';
+    if (url) {
+      return `<span class="mv-cover mv-cover--${sizeClass} mv-cover--photo"><img class="mv-cover-img" src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`;
+    }
+    return `<span class="mv-cover mv-cover--${sizeClass} mv-cover--missing" aria-label="暂无封面"><span class="mv-cover-missing-label">暂无封面</span></span>`;
   }
 
   function parseChantLines(content) {
@@ -410,14 +456,13 @@
       `<li><i>${String(i + 1).padStart(2, '0')}</i><span>${esc(s.title)}</span></li>`
     ).join('');
     const pal = paletteOf(latest.name);
-    const bgLabel = coverLabelOf(latest.name);
+    const coverUrl = coverUrlOf({ album: latest.name, title: latest.name });
+    const bgArt = coverUrl
+      ? `<div class="mv-latest-bg-art mv-latest-bg-art--photo"><img class="mv-latest-bg-img" src="${esc(coverUrl)}" alt="" decoding="async" referrerpolicy="no-referrer"></div>`
+      : `<div class="mv-latest-bg-art" style="--mv-c1:${pal[0]};--mv-c2:${pal[1]}"><span class="mv-latest-bg-orbit"></span><span class="mv-latest-bg-glow"></span></div>`;
     return `<section class="mv-latest" aria-label="最新专辑">
       <div class="mv-latest-bg" aria-hidden="true">
-        <div class="mv-latest-bg-art" style="--mv-c1:${pal[0]};--mv-c2:${pal[1]}">
-          <span class="mv-latest-bg-letter">${esc(bgLabel)}</span>
-          <span class="mv-latest-bg-orbit"></span>
-          <span class="mv-latest-bg-glow"></span>
-        </div>
+        ${bgArt}
       </div>
       <div class="mv-latest-grid">
         ${coverOf({ album: latest.name, title: latest.name }, 'lg').replace('mv-cover--lg', 'mv-cover--lg mv-latest-art')}
@@ -596,6 +641,7 @@
     document.body.classList.add('travel-modal-open');
     document.body.classList.add('music-v2-open');
     ensureSetlistForSongs();
+    loadAlbumCovers();
     if (!state.loaded && !state.loading) loadSongs();
     render();
     if (modal && modal.scrollTo) modal.scrollTo({ top: 0 });
@@ -952,4 +998,5 @@
   window.MUSIC_V2_TRIAL_KEY = TRIAL_KEY;
   window.isMusicV2TrialEnabled = mvTrialEnabled;
   window.openMusicArchiveV2 = openV2;
+  loadAlbumCovers();
 })();
