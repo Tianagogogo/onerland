@@ -402,10 +402,19 @@
 
   function playPressAnimation(node) {
     const target = node || hit;
+    const wrapPulse = target === fab && fabWrap;
     target.classList.remove('is-striking');
     void target.offsetWidth;
     target.classList.add('is-striking');
-    window.setTimeout(() => target.classList.remove('is-striking'), 180);
+    if (wrapPulse) {
+      fabWrap.classList.remove('is-striking');
+      void fabWrap.offsetWidth;
+      fabWrap.classList.add('is-striking');
+    }
+    window.setTimeout(() => {
+      target.classList.remove('is-striking');
+      if (wrapPulse) fabWrap.classList.remove('is-striking');
+    }, 180);
   }
 
   function findEasterEgg(combo) {

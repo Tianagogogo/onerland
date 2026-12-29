@@ -1189,15 +1189,16 @@ function renderOnerDaily() {
             <span class="daily-date">📅 ${dailyEsc(row.episodeDate || '日期待补')}</span>
             <div class="daily-title-line">
               <h3 class="daily-title">${dailyEsc(row.title)}</h3>
-              <span class="daily-row-status-badges">${watched ? '<span class="daily-row-dot is-watched" title="已看"></span>' : ''}${noteContent ? '<span class="daily-row-dot is-note" title="个人笔记"></span>' : ''}</span>
+              <span class="daily-row-status-badges">${noteContent ? '<span class="daily-row-dot is-note" title="个人笔记"></span>' : ''}</span>
               ${dailyHotTagsHtml(row.id)}
             </div>
             <span class="daily-row-toggle" aria-hidden="true">${rowOpen ? '▴' : '▾'}</span>
           </div>
           <div class="daily-row-actions" onclick="event.stopPropagation()">
+            ${watched ? '<span class="daily-row-watched-tag">✓ 已看</span>' : ''}
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 直达B站</button>
             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 小窗预览</button>
-            <button type="button" id="daily-watch-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${watched ? '✅ 已看过' : '⬜ 标记已看'}</button>
+            <button type="button" id="daily-watch-btn-${dailyEsc(row.id)}" class="daily-watch-btn tour-action-btn tour-action-btn--mini${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${watched ? '✅ 已看过' : '⬜ 标记已看'}</button>
             <button type="button" id="daily-note-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(row.id)}')">📝 ${noteContent ? '已记笔记' : '笔记'}</button>
             <button type="button" class="tour-action-btn tour-action-btn--mini${tagOpen || hasTagVotes ? ' is-active' : ''}" onclick="toggleMediaTagPanel('${dailyEsc(row.id)}')">${tagOpen || hasTagVotes ? '🔥 已标记看点' : '🔥 看点'}</button>
           </div>

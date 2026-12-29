@@ -25,7 +25,7 @@
   const ONER_DAILY_TABLE = 'oner_daily_videos';
   const ONER_DAILY_CACHE_KEY = 'onerland_oner_daily_cache_v1';
   const ONER_DAILY_CACHE_TTL = 10 * 60 * 1000;
-  const ONER_DAILY_COVERS_URL = 'assets/daily_covers.json?v=20261229_0286';
+  const ONER_DAILY_COVERS_URL = 'assets/daily_covers.json?v=20261229_0287';
   const ONER_DAILY_FAV_KEY = 'onerland_daily_favorites_v1';
   const ONER_DAILY_WATCH_KEY = 'onerland_oner_daily_watch_v1';
   const ONER_DAILY_LAST_KEY = 'onerland_oner_daily_last_v1';
@@ -1220,7 +1220,7 @@
     const catClass = categoryKey === 'daily' ? 'is-daily' : (categoryKey === 'mv' ? 'is-mv' : (categoryKey === 'cover' ? 'is-cover' : (categoryKey === 'concert' ? 'is-concert' : 'is-custom')));
     const dateText = row.episodeDate || '日期待补';
     return `<article class="dt-row${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}${rowOpen ? ' is-row-open' : ''}" data-daily-id="${dailyEsc(id)}">
-      ${ctx.isAdmin ? `<label class="dt-check-wrap" title="选择这条物料"><input type="checkbox" class="daily-row-check" data-daily-select="${dailyEsc(id)}"${selected ? ' checked' : ''} onchange="toggleOnerDailySelection('${dailyEsc(id)}', this.checked)" aria-label="选择这条物料" /></label>` : ''}
+      ${ctx.isAdmin && dailyState.batchOpen ? `<label class="dt-check-wrap" title="选择这条物料"><input type="checkbox" class="daily-row-check" data-daily-select="${dailyEsc(id)}"${selected ? ' checked' : ''} onchange="toggleOnerDailySelection('${dailyEsc(id)}', this.checked)" aria-label="选择这条物料" /></label>` : ''}
       <div class="dt-row-head" role="button" tabindex="0" aria-expanded="${rowOpen}" aria-controls="daily-row-body-${dailyEsc(id)}" onclick="toggleDailyRow('${dailyEsc(id)}')" onkeydown="dailyRowHeadKeydown(event, '${dailyEsc(id)}')">
         ${dailyThumbHtml(row)}
         <div class="dt-row-copy">
@@ -1229,7 +1229,7 @@
             <span class="dt-meta-date"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>${dailyEsc(dateText)}</span>
             <span class="dt-meta-dot"></span>
             <span class="dt-meta-src">B站</span>
-            ${watched ? `<span class="dt-meta-flag is-watched">已看</span>` : ''}
+            ${watched && ctx.isAdmin ? `<span class="dt-meta-flag is-watched">已看</span>` : ''}
             ${noteContent ? `<span class="dt-meta-flag is-note">已记笔记</span>` : ''}
             ${invalid ? `<span class="dt-meta-flag is-invalid">疑似失效</span>` : ''}
           </div>
@@ -1238,10 +1238,12 @@
             ${dailyHotTagsHtml(id)}
           </div>
         </div>
+        ${videoUrl ? `<a class="dt-row-bili" href="${dailyEsc(videoUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">去 B 站看<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></a>` : ''}
         <span class="dt-row-caret" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
       </div>
       <div class="dt-row-body" id="daily-row-body-${dailyEsc(id)}"${rowOpen ? '' : ' hidden'}>
         <div class="dt-row-actions">
+          ${watched && !ctx.isAdmin ? `<span class="dt-row-watched-flag">已看</span>` : ''}
           ${videoUrl ? `<a class="dt-action dt-action--primary" href="${dailyEsc(videoUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">去 B 站看<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></a>` : ''}
           <button type="button" class="dt-action" onclick="copyDailyLink('${dailyEsc(id)}')">复制链接</button>
           <button type="button" class="dt-action${fav ? ' is-active' : ''}" aria-pressed="${fav}" onclick="toggleDailyFav('${dailyEsc(id)}')">${fav ? '已收藏' : '收藏'}</button>
@@ -1302,17 +1304,14 @@
     const rowIdSet = new Set(dailyState.rows.map(r => String(r.id)));
     dailyState.selected.forEach(id => { if (!rowIdSet.has(String(id))) dailyState.selected.delete(id); });
     const allChannels = getOnerDailyChannels();
-    const channelChips = allChannels.map(channel => {
-      const count = channel.key === 'all'
-        ? dailyState.rows.length
-        : dailyState.rows.filter(row => dailyCategoryKey(row.category) === channel.key).length;
-      const delBtn = (isAdmin && channel.custom && count === 0) ? `<span role="button" title="删除空标签" onclick="event.stopPropagation(); removeCustomOnerDailyChannel('${dailyEsc(channel.value)}')" class="dt-cat-del">×</span>` : '';
-      return `<button type="button" class="nav-pill dt-cat-btn${dailyState.channel === channel.key ? ' nav-pill-active' : ''}" onclick="setOnerDailyChannel('${dailyEsc(channel.key)}')"><span class="dt-cat-label">${dailyEsc(channel.label)}</span><span class="dt-cat-count">${count}</span>${delBtn}</button>`;
-    }).join('');
-    // 访客：隐藏只含自定义空分类的越界筛选，并复位失效分类/年份
+    const channelCount = channel => channel.key === 'all'
+      ? dailyState.rows.length
+      : dailyState.rows.filter(row => dailyCategoryKey(row.category) === channel.key).length;
+    const visibleChannels = allChannels.filter(channel => isAdmin || channel.key === 'all' || channelCount(channel) > 0);
+    // 访客：隐藏 0 条分类与自定义空分类，并复位失效分类/年份
     if (!isAdmin) {
       const currentChannel = allChannels.find(ch => ch.key === dailyState.channel);
-      if (currentChannel && currentChannel.custom && !dailyState.rows.some(row => dailyCategoryKey(row.category) === currentChannel.key)) {
+      if (currentChannel && channelCount(currentChannel) === 0) {
         dailyState.channel = 'all';
       }
       if (dailyState.year !== 'all' && !years.some(([y, c]) => String(y) === String(dailyState.year) && c > 0)) {
@@ -1323,6 +1322,11 @@
         if (!monthCount || Number(monthCount[1]) === 0) dailyState.month = 'all';
       }
     }
+    const channelChips = visibleChannels.map(channel => {
+      const count = channelCount(channel);
+      const delBtn = (isAdmin && channel.custom && count === 0) ? `<span role="button" title="删除空标签" onclick="event.stopPropagation(); removeCustomOnerDailyChannel('${dailyEsc(channel.value)}')" class="dt-cat-del">×</span>` : '';
+      return `<button type="button" class="nav-pill dt-cat-btn${dailyState.channel === channel.key ? ' nav-pill-active' : ''}" onclick="setOnerDailyChannel('${dailyEsc(channel.key)}')"><span class="dt-cat-label">${dailyEsc(channel.label)}</span><span class="dt-cat-count">${count}</span>${delBtn}</button>`;
+    }).join('');
     const lastRow = last && dailyState.rows.find(r => String(r.id) === String(last.id));
     const yearOptions = [`<option value="all"${dailyState.year === 'all' ? ' selected' : ''}>全部年份 (${dailyState.rows.length})</option>`]
       .concat(years.filter(([year, count]) => isAdmin || count > 0)
@@ -1330,10 +1334,11 @@
       .join('');
     const months = dailyState.year === 'all' ? [] : dailyMonthCounts(dailyState.year);
     const monthTotal = months.reduce((sum, item) => sum + item[1], 0);
-    const monthOptions = dailyState.year === 'all' ? '' : `<select class="dt-select" id="daily-month-select" aria-label="按月份筛选" onchange="setOnerDailyMonth(this.value)">
+    const selectChevronSvg = `<svg class="dt-select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+    const monthOptions = dailyState.year === 'all' ? '' : `<span class="dt-select-wrap"><select class="dt-select" id="daily-month-select" aria-label="按月份筛选" onchange="setOnerDailyMonth(this.value)">
       <option value="all"${dailyState.month === 'all' ? ' selected' : ''}>全部月份 (${monthTotal})</option>
       ${months.filter(([month, count]) => isAdmin || count > 0).map(([month, count]) => `<option value="${month}"${String(dailyState.month) === String(month) ? ' selected' : ''}>${Number(month)}月 (${count})</option>`).join('')}
-    </select>`;
+    </select>${selectChevronSvg}</span>`;
     const activeFilterCount = [
       dailyState.channel !== 'all',
       dailyState.year !== 'all',
@@ -1343,7 +1348,7 @@
       notesOnly,
       unwatchedOnly
     ].filter(Boolean).length;
-    const catCols = Math.max(5, allChannels.length);
+    const catCols = Math.max(1, visibleChannels.length);
     const currentChannelObj = allChannels.find(ch => ch.key === dailyState.channel);
     const currentChannelLabel = currentChannelObj ? currentChannelObj.label : '全部';
 
@@ -1360,12 +1365,17 @@
           <button type="button" class="dt-select-btn" onclick="toggleOnerDailySort()" title="切换排序">${dailyState.sort === 'desc' ? '最新在前' : '最早在前'}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         </div>
         <div class="dt-subcontrols">
-          <div class="dt-selects">
-            <select class="dt-select" id="daily-year-select" aria-label="按年份筛选" onchange="setOnerDailyYear(this.value)">${yearOptions}</select>
-            ${monthOptions}
+          <div class="dt-subcontrols-main">
+            <div class="dt-selects">
+              <span class="dt-select-wrap">
+                <select class="dt-select" id="daily-year-select" aria-label="按年份筛选" onchange="setOnerDailyYear(this.value)">${yearOptions}</select>
+                ${selectChevronSvg}
+              </span>
+              ${monthOptions}
+            </div>
+            <button type="button" class="dt-quick-chip${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">有笔记 <span>${noteCount}</span></button>
+            <button type="button" class="dt-quick-chip${unwatchedOnly ? ' is-active' : ''}" aria-pressed="${unwatchedOnly}" onclick="toggleOnerDailyUnwatchedOnly()">未看 <span>${unwatchedCount}</span></button>
           </div>
-          <button type="button" class="dt-quick-chip${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">有笔记 <span>${noteCount}</span></button>
-          <button type="button" class="dt-quick-chip${unwatchedOnly ? ' is-active' : ''}" aria-pressed="${unwatchedOnly}" onclick="toggleOnerDailyUnwatchedOnly()">未看 <span>${unwatchedCount}</span></button>
           ${dailyTagFilterHtml()}
           ${activeFilterCount ? `<button type="button" class="dt-clear-all" onclick="resetOnerDailyFilters()">清空筛选 ${activeFilterCount}</button>` : ''}
         </div>
