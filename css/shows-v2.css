@@ -50,6 +50,7 @@ body.shows-v2-active #view-shows-page.space-y-6 {
   flex-direction: column;
   gap: var(--space-3);
 }
+body.shows-v2-active #view-shows-page.hidden { display: none !important; }
 body.shows-v2-active #view-shows-page.space-y-6 > * + * { margin-top: 0 !important; }
 body.shows-v2-active #view-shows-page .shows-seg-head {
   margin: 0;
