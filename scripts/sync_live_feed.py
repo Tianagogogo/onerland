@@ -293,18 +293,37 @@ def read_social_rss_candidates(env, upload):
 
 
 def read_candidates(env, upload):
-    """返回候选动态（按平台顺序）。cover 上传成功时返回公开 URL。"""
+    """返回候选动态（按平台顺序）。cover 上传成功时返回公开 URL。
+
+    读库失败必须抛出并让本轮失败退出，保留现有 feed，由 LaunchAgent 下一轮重试；
+    不允许吞掉异常当成 0 条候选。
+    """
     candidates = []
     if not os.path.exists(DB):
-        print('WebMoniter DB not found:', DB, file=sys.stderr)
-        return candidates
-    con = sqlite3.connect(f'file:{DB}?mode=ro', uri=True)
+        msg = f'WebMoniter DB not found: {DB}'
+        print('[sync_live_feed] ' + msg, file=sys.stderr)
+        raise RuntimeError(msg)
+
+    def query_rows(con, sql, label):
+        last_exc = None
+        for attempt in range(2):
+            try:
+                return con.execute(sql).fetchall()
+            except sqlite3.Error as exc:
+                last_exc = exc
+                print(
+                    f'[sync_live_feed] 读库失败 label={label} attempt={attempt + 1}: {exc}',
+                    file=sys.stderr,
+                )
+                if attempt == 0:
+                    time.sleep(0.5)
+        raise RuntimeError(f'WebMoniter 读库失败 {label}: {last_exc}')
+
+    con = sqlite3.connect(f'file:{DB}?mode=ro', uri=True, timeout=10)
     con.row_factory = sqlite3.Row
+    con.execute('PRAGMA busy_timeout=10000')
     # 微博
-    try:
-        rows = con.execute('select UID, 用户名, mid, 文本, 图片, published_at from weibo order by published_at desc').fetchall()
-    except Exception:
-        rows = []
+    rows = query_rows(con, 'select UID, 用户名, mid, 文本, 图片, published_at from weibo order by published_at desc', 'weibo')
     for row in rows:
         uid = str(row['UID'])
         mid = str(row['mid'])
@@ -347,10 +366,8 @@ def read_candidates(env, upload):
             'kind': 'post',
         })
     # 小红书
-    try:
-        rows = con.execute('select profile_id, user_name, latest_note_title, note_id from xhs').fetchall()
-    except Exception:
-        rows = []
+    rows = query_rows(con, 'select profile_id, user_name, latest_note_title, note_id from xhs', 'xhs')
+    xhs_now = datetime.datetime.now(TZ)
     for row in rows:
         pid = str(row['profile_id'])
         nid = str(row['note_id'] or '')
@@ -367,26 +384,22 @@ def read_candidates(env, upload):
                 obj = f'covers/xhs_{nid}.jpg'
                 if upload_object(env, obj, img, 'image/jpeg', cache=604800):
                     cover_url = f"{env['SUPABASE_URL']}/storage/v1/object/public/{BUCKET}/{obj}"
-        now = datetime.datetime.now(TZ)
         candidates.append({
             'id': f'live-xhs-{nid}',
             'platform': 'xiaohongshu',
             'member': member,
             'members': [],
-            'date': now.strftime('%Y-%m-%d'),
+            'date': xhs_now.strftime('%Y-%m-%d'),
             'desc': clean_text(row['latest_note_title']),
             'source': XHS_NAMES.get(pid, row['user_name'] or ''),
             'url': f'https://www.xiaohongshu.com/explore/{nid}',
             'cover': cover_url,
             'tags': [],
-            'detected_at': now.isoformat(),
+            'detected_at': xhs_now.isoformat(),
             'kind': 'post',
         })
     # 抖音开播（仅开播中进入实时动态条）
-    try:
-        rows = con.execute('select douyin_id, name, is_live from douyin').fetchall()
-    except Exception:
-        rows = []
+    rows = query_rows(con, 'select douyin_id, name, is_live from douyin', 'douyin')
     for row in rows:
         did = str(row['douyin_id'])
         if str(row['is_live']) != '1':
@@ -430,19 +443,34 @@ def main():
     # 修复 URL 字段，保持与现有封面墙一致
     old_pending = {str(x.get('id')): x for x in (feed.get('pending') or [])}
     keys = load_archive_keys()
-    candidates = read_candidates(env, upload=(not args.dry_run and not args.no_upload))
+    try:
+        candidates = read_candidates(env, upload=(not args.dry_run and not args.no_upload))
+    except Exception as exc:
+        print(f'[sync_live_feed] 读库失败，本轮保留远端 feed 不更新，下一轮重试: {exc}', file=sys.stderr)
+        return 1
     blocked = set(str(x) for x in feed.get('dismissed', []))
     confirmed_ids = set(str(x.get('id')) for x in feed.get('confirmed', []))
-    pending = []
+    pending_by_id = {}
+    # 已进入待确认队列的动态先保留：监控源临时不可用（如 Cookie 过期返回空行）时
+    # 不把已有 pending 冲掉；待管理员确认或忽略后再移出。
+    for cid, old in old_pending.items():
+        if cid in blocked or cid in confirmed_ids:
+            continue
+        token = old['url'].rsplit('/', 1)[-1] if old.get('platform') in ('xiaohongshu', 'weibo') else ''
+        # 小红书最新笔记即使已在封面墙归档，也保留在实时动态条展示最新文案；
+        # 其他平台仍按归档去重，避免旧帖反复冒泡。
+        if old.get('platform') != 'xiaohongshu' and archive_has_item(keys, old.get('url'), cid, (token,) if token else ()):
+            continue
+        pending_by_id[cid] = old
     added = 0
     for c in candidates:
         cid = c['id']
         if cid in blocked or cid in confirmed_ids:
             continue
         token = c['url'].rsplit('/', 1)[-1] if c['platform'] in ('xiaohongshu', 'weibo') else ''
-        if archive_has_item(keys, c['url'], cid, (token,) if token else ()):
+        if c['platform'] != 'xiaohongshu' and archive_has_item(keys, c['url'], cid, (token,) if token else ()):
             continue
-        old = old_pending.get(cid)
+        old = pending_by_id.get(cid) or old_pending.get(cid)
         if old:
             # 保留第一次发现时间与已有封面
             if not c.get('cover') and old.get('cover'):
@@ -451,9 +479,13 @@ def main():
         else:
             c['first_seen_at'] = c.get('detected_at')
             added += 1
-        pending.append(c)
-    # 最近优先；最多保留 30 条待确认
-    pending.sort(key=lambda x: x.get('first_seen_at') or '', reverse=True)
+        pending_by_id[cid] = c
+    pending = list(pending_by_id.values())
+    # 最近优先；同一轮发现的小红书按笔记 ID 倒序，保证动态条先显示最新一条；最多保留 30 条待确认
+    def pending_sort_key(x):
+        token = x.get('url', '').rsplit('/', 1)[-1] if x.get('platform') == 'xiaohongshu' else ''
+        return (x.get('first_seen_at') or '', token)
+    pending.sort(key=pending_sort_key, reverse=True)
     feed['pending'] = pending[:30]
     now = datetime.datetime.now(TZ).isoformat(timespec='seconds')
     feed['updated_at'] = now
