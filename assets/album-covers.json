@@ -1,68 +1,839 @@
 {
-  "_note": "专辑真封面映射：来源网易云音乐公开专辑页；键为专辑名，客户端按名称归一化匹配。",
-  "covers": {
-    "ONER": {
-      "title": "ONER",
-      "url": "https://p1.music.126.net/Oy2BWXkV1Pal4D8Rt6W2HA==/109951169499193709.jpg?param=400y400",
-      "album_id": "192343298",
-      "source": "https://music.163.com/album?id=192343298",
-      "platform": "网易云音乐"
-    },
-    "九天狂龙": {
-      "title": "九天狂龙",
-      "url": "https://p2.music.126.net/WZwXAIoQRXGXvSXv6YpSfg==/109951169294977135.jpg?param=400y400",
-      "album_id": "184506387",
-      "source": "https://music.163.com/album?id=184506387",
-      "platform": "网易云音乐"
-    },
-    "镜象马戏团": {
-      "title": "镜象马戏团",
-      "url": "https://p1.music.126.net/jFkiKK1EtAmkOPeCjBK1Wg==/109951167493773275.jpg?param=400y400",
-      "album_id": "145750496",
-      "source": "https://music.163.com/album?id=145750496",
-      "platform": "网易云音乐"
-    },
-    "心之所向": {
-      "title": "心之所向",
-      "url": "https://p2.music.126.net/3xVlCQ0ihX9rPN1cxnHErw==/109951169911926714.jpg?param=400y400",
-      "album_id": "246293149",
-      "source": "https://music.163.com/album?id=246293149",
-      "platform": "网易云音乐"
-    },
-    "宇宙蹦迪指南": {
-      "title": "宇宙蹦迪指南",
-      "url": "https://p2.music.126.net/svOYDFCs31n1bj4VQeGk4g==/109951172374471512.jpg?param=400y400",
-      "album_id": "352831982",
-      "source": "https://music.163.com/album?id=352831982",
-      "platform": "网易云音乐"
-    },
-    "舞会": {
-      "title": "舞会",
-      "url": "https://p1.music.126.net/Zn7MnTp4bSkHm99I_BxSEg==/109951167523274805.jpg?param=400y400",
-      "album_id": "146140063",
-      "source": "https://music.163.com/album?id=146140063",
-      "platform": "网易云音乐"
-    },
-    "恶浪": {
-      "title": "恶浪",
-      "url": "https://p1.music.126.net/tegh-Rq_jC9lW0mZFXG2AQ==/109951167523775408.jpg?param=400y400",
-      "album_id": "146144810",
-      "source": "https://music.163.com/album?id=146144810",
-      "platform": "网易云音乐"
-    },
-    "SUMMER TIME SPECIAL EP": {
-      "title": "SUMMER TIME SPECIAL EP",
-      "url": "https://p1.music.126.net/FgkA2fV0NO2AaERTMpWMVg==/109951167523691038.jpg?param=400y400",
-      "album_id": "146143703",
-      "source": "https://music.163.com/album?id=146143703",
-      "platform": "网易云音乐"
-    },
-    "Sweet Punch": {
-      "title": "Sweet Punch",
-      "url": "https://p2.music.126.net/6kljVfECKSGSI8inmh6XfQ==/109951174476361610.jpg?param=400y400",
-      "album_id": "416159530",
-      "source": "https://music.163.com/album?id=416159530",
-      "platform": "网易云音乐"
-    }
+ "_note": "专辑真封面映射：来源网易云音乐 / QQ音乐公开专辑页；键为专辑名小写归一，客户端按名称归一化匹配。",
+ "covers": {
+  "sweet punch": {
+   "title": "Sweet Punch",
+   "url": "https://p2.music.126.net/6kljVfECKSGSI8inmh6XfQ==/109951174476361610.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=416159530",
+   "platform": "网易云音乐",
+   "album_id": "416159530"
+  },
+  "bow down": {
+   "title": "BOW DOWN",
+   "url": "https://p1.music.126.net/564CNmaylb8gd8mkdHCTYQ==/109951173988572265.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=400168890",
+   "platform": "网易云音乐",
+   "album_id": "400168890"
+  },
+  "朋友": {
+   "title": "朋友",
+   "url": "https://p2.music.126.net/PXNyCYD5kmmbNNDTeQX2Ow==/109951173940803397.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=398374667",
+   "platform": "网易云音乐",
+   "album_id": "398374667"
+  },
+  "神笔马良": {
+   "title": "神笔马良",
+   "url": "https://p2.music.126.net/AjpA8lvDr92AU6d663moWw==/109951172681515690.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=360573924",
+   "platform": "网易云音乐",
+   "album_id": "360573924"
+  },
+  "宇宙蹦迪指南": {
+   "title": "宇宙蹦迪指南",
+   "url": "https://p2.music.126.net/svOYDFCs31n1bj4VQeGk4g==/109951172374471512.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=352831982",
+   "platform": "网易云音乐",
+   "album_id": "352831982"
+  },
+  "memo": {
+   "title": "memo",
+   "url": "https://p1.music.126.net/xdoeDB52YKl7b9GNsUgdqg==/109951171982299941.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=284215009",
+   "platform": "网易云音乐",
+   "album_id": "284215009"
+  },
+  "金蛇狂舞": {
+   "title": "金蛇狂舞",
+   "url": "https://p2.music.126.net/IYoLHS6gZ1SgMwPu-G5bAQ==/109951170379810431.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=259787522",
+   "platform": "网易云音乐",
+   "album_id": "259787522"
+  },
+  "心之所向": {
+   "title": "心之所向",
+   "url": "https://p1.music.126.net/3xVlCQ0ihX9rPN1cxnHErw==/109951169911926714.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=246293149",
+   "platform": "网易云音乐",
+   "album_id": "246293149"
+  },
+  "oner": {
+   "title": "ONER",
+   "url": "https://p2.music.126.net/Oy2BWXkV1Pal4D8Rt6W2HA==/109951169499193709.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=192343298",
+   "platform": "网易云音乐",
+   "album_id": "192343298"
+  },
+  "龙舞九州": {
+   "title": "龙舞九州",
+   "url": "https://p1.music.126.net/34CAz0G5vQ982qFamFBqSg==/109951169361370051.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=186892721",
+   "platform": "网易云音乐",
+   "album_id": "186892721"
+  },
+  "九天狂龙": {
+   "title": "九天狂龙",
+   "url": "https://p2.music.126.net/WZwXAIoQRXGXvSXv6YpSfg==/109951169294977135.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=184506387",
+   "platform": "网易云音乐",
+   "album_id": "184506387"
+  },
+  "无畏": {
+   "title": "无畏",
+   "url": "https://p1.music.126.net/NB6wnhPtuTBXJyFzMumY0g==/109951169024488447.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=178154865",
+   "platform": "网易云音乐",
+   "album_id": "178154865"
+  },
+  "shmily": {
+   "title": "Shmily",
+   "url": "https://p2.music.126.net/Muh3BcbH42L539KA0l9-Qw==/109951168875135847.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=173484334",
+   "platform": "网易云音乐",
+   "album_id": "173484334"
+  },
+  "超级万能人之歌": {
+   "title": "超级万能人之歌",
+   "url": "https://p2.music.126.net/_NGLEZpsAOaSBYy5s-9LhA==/109951168867006582.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=173276694",
+   "platform": "网易云音乐",
+   "album_id": "173276694"
+  },
+  "x": {
+   "title": "X",
+   "url": "https://p1.music.126.net/Db-HrVLzjN2Gc2RThaesyA==/109951168541761532.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=163596130",
+   "platform": "网易云音乐",
+   "album_id": "163596130"
+  },
+  "review旧爱": {
+   "title": "Review旧爱",
+   "url": "https://p2.music.126.net/EawA7zcJBgQkhcSEaEW_xQ==/109951168290498516.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=159565195",
+   "platform": "网易云音乐",
+   "album_id": "159565195"
+  },
+  "艳 · 2023": {
+   "title": "艳 · 2023",
+   "url": "https://p2.music.126.net/I7RODgLCgo0ZlhZ2hUEIFA==/109951168271879977.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=159125021",
+   "platform": "网易云音乐",
+   "album_id": "159125021"
+  },
+  "大貔貅": {
+   "title": "大貔貅",
+   "url": "https://p2.music.126.net/2okZp9SEpBMq74Dgahtapw==/109951168232352753.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=158202986",
+   "platform": "网易云音乐",
+   "album_id": "158202986"
+  },
+  "镜象马戏团音乐秀": {
+   "title": "镜象马戏团音乐秀",
+   "url": "https://p1.music.126.net/h85ef-nQeVd9yY5mg9r7-A==/109951167850991747.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=151071507",
+   "platform": "网易云音乐",
+   "album_id": "151071507"
+  },
+  "镜象马戏团-耳机沉浸版": {
+   "title": "镜象马戏团-耳机沉浸版",
+   "url": "https://p2.music.126.net/OckFXLPMGxw4Pyjdi__fzA==/109951167549822843.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=146490978",
+   "platform": "网易云音乐",
+   "album_id": "146490978"
+  },
+  "镜象马戏团": {
+   "title": "镜象马戏团",
+   "url": "https://p1.music.126.net/jFkiKK1EtAmkOPeCjBK1Wg==/109951167493773275.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=145750496",
+   "platform": "网易云音乐",
+   "album_id": "145750496"
+  },
+  "红包大作战": {
+   "title": "红包大作战",
+   "url": "https://p1.music.126.net/4gyBwMxzaA2Y7gI-ygCEVg==/109951167527608200.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=146201845",
+   "platform": "网易云音乐",
+   "album_id": "146201845"
+  },
+  "relife": {
+   "title": "Relife",
+   "url": "https://p2.music.126.net/TEYeeh5XaJEwj2ui4p9Dew==/109951166247161945.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=131287333",
+   "platform": "网易云音乐",
+   "album_id": "131287333"
+  },
+  "oner「恶浪狂欢季」live精选辑": {
+   "title": "ONER「恶浪狂欢季」LIVE精选辑",
+   "url": "https://p1.music.126.net/hC9XAFf0gXDLNBrsX5UYvg==/109951166119774794.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=129523995",
+   "platform": "网易云音乐",
+   "album_id": "129523995"
+  },
+  "满汉全席": {
+   "title": "满汉全席",
+   "url": "https://p1.music.126.net/DEK_hfLTij6OJthHJRT5jA==/109951165709347416.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=122741294",
+   "platform": "网易云音乐",
+   "album_id": "122741294"
+  },
+  "城市三部曲acoustic": {
+   "title": "城市三部曲Acoustic",
+   "url": "https://p1.music.126.net/DjmEurmU-p7lH3YjnRxPAg==/109951165604218528.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=121135029",
+   "platform": "网易云音乐",
+   "album_id": "121135029"
+  },
+  "有数青年": {
+   "title": "有数青年",
+   "url": "https://p1.music.126.net/g_JCDAsvjoHXA5-lhH9PkA==/109951165380861950.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=96624039",
+   "platform": "网易云音乐",
+   "album_id": "96624039"
+  },
+  "恶浪": {
+   "title": "恶浪",
+   "url": "https://p2.music.126.net/tegh-Rq_jC9lW0mZFXG2AQ==/109951167523775408.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=146144810",
+   "platform": "网易云音乐",
+   "album_id": "146144810"
+  },
+  "super star": {
+   "title": "Super Star",
+   "url": "https://p1.music.126.net/0B1Pb0O1z7x6X36obB8jkw==/109951165071519188.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=91173432",
+   "platform": "网易云音乐",
+   "album_id": "91173432"
+  },
+  "mi amor": {
+   "title": "Mi Amor",
+   "url": "https://p1.music.126.net/V4_NNrH787NMyU-KVAMMPw==/109951164807354664.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=86528203",
+   "platform": "网易云音乐",
+   "album_id": "86528203"
+  },
+  "红包摇": {
+   "title": "红包摇",
+   "url": "https://p2.music.126.net/rOLIh3xU_dCh21FnmQcsag==/109951164615931097.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=84896392",
+   "platform": "网易云音乐",
+   "album_id": "84896392"
+  },
+  "oner 2019 第七场舞会 演唱会live辑": {
+   "title": "ONER 2019 第七场舞会 演唱会live辑",
+   "url": "https://p1.music.126.net/1V42uh_pg1tSjZwdQaBIGg==/109951164525851586.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=83849168",
+   "platform": "网易云音乐",
+   "album_id": "83849168"
+  },
+  "monkey": {
+   "title": "Monkey",
+   "url": "https://p2.music.126.net/K-c7nWUPXpjE-jBm9UqE0w==/109951164460945694.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=82919278",
+   "platform": "网易云音乐",
+   "album_id": "82919278"
+  },
+  "attack": {
+   "title": "Attack",
+   "url": "https://p2.music.126.net/V5KM1omu-ioBwDHkbIUbpA==/109951164442271341.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=82619221",
+   "platform": "网易云音乐",
+   "album_id": "82619221"
+  },
+  "一生有你": {
+   "title": "一生有你",
+   "url": "https://p2.music.126.net/2_yoATVXTjgftucW1dAcrg==/109951164417842581.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=82262484",
+   "platform": "网易云音乐",
+   "album_id": "82262484"
+  },
+  "summer time special ep": {
+   "title": "SUMMER TIME SPECIAL EP",
+   "url": "https://p1.music.126.net/FgkA2fV0NO2AaERTMpWMVg==/109951167523691038.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=146143703",
+   "platform": "网易云音乐",
+   "album_id": "146143703"
+  },
+  "不抛弃不放弃": {
+   "title": "不抛弃不放弃",
+   "url": "https://p1.music.126.net/KesfG9n1ZRpLamAF92P9_A==/109951164194469310.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=80237743",
+   "platform": "网易云音乐",
+   "album_id": "80237743"
+  },
+  "舞会": {
+   "title": "舞会",
+   "url": "https://p2.music.126.net/Zn7MnTp4bSkHm99I_BxSEg==/109951167523274805.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=146140063",
+   "platform": "网易云音乐",
+   "album_id": "146140063"
+  },
+  "for": {
+   "title": "for",
+   "url": "https://p2.music.126.net/VqM1_dY2iD2mIcf9dM-XlQ==/109951163861245547.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=75313590",
+   "platform": "网易云音乐",
+   "album_id": "75313590"
+  },
+  "天赋益禀": {
+   "title": "天赋益禀",
+   "url": "https://p1.music.126.net/8i4GmKi7q9_wjEFd5bkLYw==/109951163811853175.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=75137445",
+   "platform": "网易云音乐",
+   "album_id": "75137445"
+  },
+  "红包红包": {
+   "title": "红包红包",
+   "url": "https://p1.music.126.net/7_PSLD_fJdIQAXbaQIcfAA==/109951163801766857.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=75137098",
+   "platform": "网易云音乐",
+   "album_id": "75137098"
+  },
+  "baby i do": {
+   "title": "Baby I Do",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000003mm4ak1OiT9Y_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003be2io2l7ApP",
+   "platform": "QQ音乐"
+  },
+  "过敏(remix)": {
+   "title": "过敏(Remix)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000019eIGt4V1Qjr_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/004CaQJY3zViQD",
+   "platform": "QQ音乐"
+  },
+  "万能人之歌": {
+   "title": "万能人之歌",
+   "url": "https://p1.music.126.net/9v5wNWUt6CURhrEp2JP3Aw==/109951163593619727.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=73681802",
+   "platform": "网易云音乐",
+   "album_id": "73681802"
+  },
+  "过敏": {
+   "title": "过敏",
+   "url": "https://p2.music.126.net/_FB85I6Xvxl7FxqHR2dSjA==/109951163512151827.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=72593670",
+   "platform": "网易云音乐",
+   "album_id": "72593670"
+  },
+  "some more": {
+   "title": "Some more",
+   "url": "https://p1.music.126.net/P8SEXF-03an90sbJRhahrQ==/109951174497605966.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=616761993",
+   "platform": "网易云音乐",
+   "album_id": "616761993"
+  },
+  "bernie (party ver.)": {
+   "title": "Bernie (Party Ver.)",
+   "url": "https://p1.music.126.net/rdDIMNznqnQeQSyB_QgWDg==/109951174400074750.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=394627360",
+   "platform": "网易云音乐",
+   "album_id": "394627360"
+  },
+  "something about you": {
+   "title": "Something about you",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000eCMyJ2GvWdF_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001Z9oPB07mgpg",
+   "platform": "QQ音乐"
+  },
+  "愉悦 (stay loyal)": {
+   "title": "愉悦 (stay loyal)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004AFkE40H5i60_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002queTN0Saz0m",
+   "platform": "QQ音乐"
+  },
+  "sugar baby": {
+   "title": "SUGAR BABY",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002FOJ7o0JnfOI_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000v4bLH08BkSL",
+   "platform": "QQ音乐"
+  },
+  "圣诞ger": {
+   "title": "圣诞Ger",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000003vE5V51GYInd_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001P1oXF36plt5",
+   "platform": "QQ音乐"
+  },
+  "聊斋(红颜)": {
+   "title": "聊斋(红颜)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002cCztN2lnzmq_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/004I606D0or9tA",
+   "platform": "QQ音乐"
+  },
+  "pre-dawnlude": {
+   "title": "Pre-dawnlude",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001Eyq5h26jPNQ_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003MMoA42oMYY5",
+   "platform": "QQ音乐"
+  },
+  "甲辰碎笔": {
+   "title": "甲辰碎笔",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002piTn63rPfq2_3.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001GVt5g3g0ONn",
+   "platform": "QQ音乐"
+  },
+  "黑洞": {
+   "title": "黑洞",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M00000448Q7c069Cia_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000J9KWd1YpQhj",
+   "platform": "QQ音乐"
+  },
+  "shala-lala (renold remix)": {
+   "title": "Shala-Lala (RENOLD Remix)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000011L2GH434oLU_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003UPGYI4JcKGq",
+   "platform": "QQ音乐"
+  },
+  "shala-lala": {
+   "title": "Shala-Lala",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004fSXjs3kWCwj_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001smmZ72hSoC5",
+   "platform": "QQ音乐"
+  },
+  "谎": {
+   "title": "谎",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000022rpWj3mQtmb_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/004UJXxI0o28jo",
+   "platform": "QQ音乐"
+  },
+  "bernie": {
+   "title": "Bernie",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M00000022Hq70sESIj_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003U1MAV2LugBh",
+   "platform": "QQ音乐"
+  },
+  "g.o.d": {
+   "title": "G.O.D",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001w84Sd2r3YPM_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000mXId73EyRUd",
+   "platform": "QQ音乐"
+  },
+  "让大雨落下 (let it rain)": {
+   "title": "让大雨落下 (Let it rain)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000qxjsh1WGa2S_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0044lzXU0Yq5LN",
+   "platform": "QQ音乐"
+  },
+  "on a roll": {
+   "title": "On a Roll",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004Yethq0qTPE1_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002Nteap2TDsQM",
+   "platform": "QQ音乐"
+  },
+  "我想和你": {
+   "title": "我想和你",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000020ymjk2AyQlI_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000OLYUZ0KiBUI",
+   "platform": "QQ音乐"
+  },
+  "回: asymphony- the special duo": {
+   "title": "回: Asymphony- The Special Duo",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004Nsg882XEgeY_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001xClqh0bFXuL",
+   "platform": "QQ音乐"
+  },
+  "逃离了梦": {
+   "title": "逃离了梦",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000014SYFS1wsvS2_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000lTSSI3Faa6E",
+   "platform": "QQ音乐"
+  },
+  "算爱": {
+   "title": "算爱",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000003DUAJ848OGI6_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003mh4vb4aLtlx",
+   "platform": "QQ音乐"
+  },
+  "bkstore cypher": {
+   "title": "BKStore Cypher",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001f9bdW2bthWD_3.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002FyeVw2VqNxq",
+   "platform": "QQ音乐"
+  },
+  "where am i 在这": {
+   "title": "Where am I 在这",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M00000334eEI0Z5wIB_3.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002yoRw31XFEDN",
+   "platform": "QQ音乐"
+  },
+  "enough (renold remix)": {
+   "title": "Enough (RENOLD Remix)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000XXV722XHdeA_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/004eNMI93mJxhH",
+   "platform": "QQ音乐"
+  },
+  "enough": {
+   "title": "Enough",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000013cej0302XJA_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000cVL5c3YmrHn",
+   "platform": "QQ音乐"
+  },
+  "哪里都是你 (studio live)": {
+   "title": "哪里都是你 (Studio Live)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000ggb7b38GFqI_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000LiklS4VcKe5",
+   "platform": "QQ音乐"
+  },
+  "一百": {
+   "title": "一百",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004D46eF41LNET_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001QDIDU3N10jC",
+   "platform": "QQ音乐"
+  },
+  "靠近": {
+   "title": "靠近",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002HEF993FqYs0_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002FvOa214r464",
+   "platform": "QQ音乐"
+  },
+  "食神": {
+   "title": "食神",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002HFflz2dC5PX_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/004PFGZ24Cb8ZU",
+   "platform": "QQ音乐"
+  },
+  "rebellious": {
+   "title": "Rebellious",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000003Y8AOv075Nha_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000h55SA4MGXAh",
+   "platform": "QQ音乐"
+  },
+  "拾捌": {
+   "title": "拾捌",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000FaSYt1v443V_3.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0016vWxj1gcx2j",
+   "platform": "QQ音乐"
+  },
+  "黑夜闭上双眼 (close my eyes)": {
+   "title": "黑夜闭上双眼 (Close my eyes)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000MYjrB194qXT_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003fnZ3v1GnbfP",
+   "platform": "QQ音乐"
+  },
+  "scandle": {
+   "title": "Scandle",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002NZGr01MzH3i_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000z88Sj2XhR7d",
+   "platform": "QQ音乐"
+  },
+  "mark": {
+   "title": "Mark",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004eg1hi19uJqt_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002HTN9W3kgd3r",
+   "platform": "QQ音乐"
+  },
+  "迷走神经": {
+   "title": "迷走神经",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002o8ZRZ37VhCd_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002r9DQX3H2lFJ",
+   "platform": "QQ音乐"
+  },
+  "没来得及": {
+   "title": "没来得及",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001x4E813p1c4m_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0012gTNJ0C0hbu",
+   "platform": "QQ音乐"
+  },
+  "逃": {
+   "title": "逃",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002LjD0K20YEqE_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000SMvq50Zvo9P",
+   "platform": "QQ音乐"
+  },
+  "深浅": {
+   "title": "深浅",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001Pb4Yc2mv73u_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000aYcyx1qsjuJ",
+   "platform": "QQ音乐"
+  },
+  "play boy": {
+   "title": "Play Boy",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002xq72O1sHfHP_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002g0VwF0Fon8J",
+   "platform": "QQ音乐"
+  },
+  "feel so down": {
+   "title": "Feel so down",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000003nw8eu4HiEvq_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003rIthv4Y8NUT",
+   "platform": "QQ音乐"
+  },
+  "烟味": {
+   "title": "烟味",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000003udmeH2SnHji_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001ioVu83HH4DD",
+   "platform": "QQ音乐"
+  },
+  "your kwin": {
+   "title": "Your Kwin",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000032yRSF2iQQiZ_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001Ksj1w4E5i83",
+   "platform": "QQ音乐"
+  },
+  "狼狈": {
+   "title": "狼狈",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004feZuQ3cJ5IR_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002CzIDG3UXBGn",
+   "platform": "QQ音乐"
+  },
+  "take me out to the ball game": {
+   "title": "Take me out to the ball game",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002vwIys1fOmLc_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0024yNYn2qDDcw",
+   "platform": "QQ音乐"
+  },
+  "i'm kwin": {
+   "title": "I'm Kwin",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000mOvp90Ayrml_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003t9lT50nVSUc",
+   "platform": "QQ音乐"
+  },
+  "so what": {
+   "title": "So What",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000eY4qY0Hhas8_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0039bkNs2yECud",
+   "platform": "QQ音乐"
+  },
+  "fish boy": {
+   "title": "Fish Boy",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001qLKEb0x1nSB_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003cHXMC22UuYP",
+   "platform": "QQ音乐"
+  },
+  "dream photographs": {
+   "title": "Dream Photographs",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004aRMwV2npziF_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000fvjpM1AOWMF",
+   "platform": "QQ音乐"
+  },
+  "预言：《说书人，守灵人，盗墓者，预言家》": {
+   "title": "预言：《说书人，守灵人，盗墓者，预言家》",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000040zyD22Zxq0o_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/004gUP5q2tOTgH",
+   "platform": "QQ音乐"
+  },
+  "预言：无限小": {
+   "title": "预言：无限小",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000031OBhI3RgRZT_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000vNMVZ2PWJky",
+   "platform": "QQ音乐"
+  },
+  "santa bomb": {
+   "title": "Santa Bomb",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000003XRukd3NajXE_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0009robc4dOBDA",
+   "platform": "QQ音乐"
+  },
+  "上城事变": {
+   "title": "上城事变",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000X4upo1GRQJ4_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000xZXL710ymNM",
+   "platform": "QQ音乐"
+  },
+  "预言：上城事变": {
+   "title": "预言：上城事变",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002ezKu71aHXFt_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000i5DSh0MsU8b",
+   "platform": "QQ音乐"
+  },
+  "初中生恋爱": {
+   "title": "初中生恋爱",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000ipEG73QP5o6_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000ZWcQB0oxuwb",
+   "platform": "QQ音乐"
+  },
+  "零点臆想": {
+   "title": "零点臆想",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001uPuMr0SOQnF_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003zNfMm3EVbXe",
+   "platform": "QQ音乐"
+  },
+  "噬": {
+   "title": "噬",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001wFqZr1YIa60_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002i8Nd40lle1A",
+   "platform": "QQ音乐"
+  },
+  "去这个世界冒险": {
+   "title": "去这个世界冒险",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004Clf9E3UvszP_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001MNqCY4Ci0JW",
+   "platform": "QQ音乐"
+  },
+  "相信我": {
+   "title": "相信我",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000JOLuP2dXjB8_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002Rwhay4fNHzd",
+   "platform": "QQ音乐"
+  },
+  "见面吧！爱豆-oner见面会live特别版礼盒": {
+   "title": "见面吧！爱豆-ONER见面会Live特别版礼盒",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000014H2Bi0qtDxu_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002L65Bv0LndP0",
+   "platform": "QQ音乐"
+  },
+  "倒带": {
+   "title": "倒带",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000sCXbo4KgZ6h_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0017MepF01bf9L",
+   "platform": "QQ音乐"
+  },
+  "如果你能感同我的身受": {
+   "title": "如果你能感同我的身受",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000jWm2u3MmHAq_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003qgWdy0q3Tft",
+   "platform": "QQ音乐"
+  },
+  "解药": {
+   "title": "解药",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002FTS3j3Lar5v_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003QygO731Fuq0",
+   "platform": "QQ音乐"
+  },
+  "空间 - bc221 2018特别ep": {
+   "title": "空间 - BC221 2018特别EP",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002FTS3j3Lar5v_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003sR1AH33z5Qy",
+   "platform": "QQ音乐"
+  },
+  "红海行动": {
+   "title": "红海行动",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001ENaAD3DwMkl_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0013XMvx3tIlKP",
+   "platform": "QQ音乐"
+  },
+  "说唱少年加载中 第11期": {
+   "title": "说唱少年加载中 第11期",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002Ddwol2Rm6sV_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/000bOtCE0kI1C0",
+   "platform": "QQ音乐"
+  },
+  "少年说唱企划 第6期": {
+   "title": "少年说唱企划 第6期",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000Hxwr217BLUp_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002WsoSJ3nQMlH",
+   "platform": "QQ音乐"
+  },
+  "少年说唱企划 第2期": {
+   "title": "少年说唱企划 第2期",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000038Pslh09N7cy_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002CKWJq21Mo0C",
+   "platform": "QQ音乐"
+  },
+  "少年说唱企划 第12期": {
+   "title": "少年说唱企划 第12期",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000003Q3bb51OzS4d_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0018VwcE45ut1s",
+   "platform": "QQ音乐"
+  },
+  "少年说唱企划 第4期": {
+   "title": "少年说唱企划 第4期",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000000Q1oKw3Hwdfu_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001MBOIk4HzpeI",
+   "platform": "QQ音乐"
+  },
+  "少年说唱企划 第5期": {
+   "title": "少年说唱企划 第5期",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000004cpkwK31n2lg_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/001kfZuP3DXgwq",
+   "platform": "QQ音乐"
+  },
+  "唉": {
+   "title": "唉",
+   "url": "https://p1.music.126.net/hNJCQeEZVRvAqpiRMwiA_g==/109951168842511999.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=172399315",
+   "platform": "网易云音乐",
+   "album_id": "172399315"
+  },
+  "take me back": {
+   "title": "Take me back",
+   "url": "https://p1.music.126.net/r-u4spMwYC9io6Chwkbs9Q==/109951165134264850.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=92339735",
+   "platform": "网易云音乐",
+   "album_id": "92339735"
+  },
+  "on a roll (party ver.)": {
+   "title": "On a Roll (Party Ver.)",
+   "url": "https://p1.music.126.net/uy4Ja_2sJXOvBcQ-1TG70Q==/109951173826099101.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=394629480",
+   "platform": "网易云音乐",
+   "album_id": "394629480"
+  },
+  "爱之满满": {
+   "title": "爱之满满",
+   "url": "https://p1.music.126.net/weh6G2JhIrYLLdufK7scKQ==/109951170673095125.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=267546418",
+   "platform": "网易云音乐",
+   "album_id": "267546418"
+  },
+  "i'm kwin (party ver.)": {
+   "title": "I'm Kwin (Party Ver.)",
+   "url": "https://p1.music.126.net/b587tjfDFgvn7wcv365LIg==/109951173826046492.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=394628098",
+   "platform": "网易云音乐",
+   "album_id": "394628098"
+  },
+  "掀桌": {
+   "title": "掀桌",
+   "url": "https://p2.music.126.net/oo3fuYrovbWIOZ1bx9iunA==/109951169992804601.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=249058734",
+   "platform": "网易云音乐",
+   "album_id": "249058734"
+  },
+  "hit show": {
+   "title": "Hit Show",
+   "url": "https://p1.music.126.net/cUx90iwjwY6dQzmunIXfIQ==/109951168591969859.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=165019486",
+   "platform": "网易云音乐",
+   "album_id": "165019486"
+  },
+  "romiz": {
+   "title": "Romiz",
+   "url": "https://p2.music.126.net/eA7k-sTnH_w8A133karVSQ==/109951169493190483.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=163592143",
+   "platform": "网易云音乐",
+   "album_id": "163592143"
+  },
+  "棱角": {
+   "title": "棱角",
+   "url": "https://p2.music.126.net/3AB08CErhY9CGY1coHH83w==/109951168222132603.jpg?param=400y400",
+   "source": "https://music.163.com/album?id=157908738",
+   "platform": "网易云音乐",
+   "album_id": "157908738"
+  },
+  "这世界最动听的声音": {
+   "title": "这世界最动听的声音",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000002razwG1ysuCD_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/002GmmQh02ewk9",
+   "platform": "QQ音乐"
+  },
+  "留在我身边 (stay with me 官方中文版)": {
+   "title": "留在我身边 (Stay With Me 官方中文版)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M00000372KJG3ilS4O_1.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003zoLq61nYHVT",
+   "platform": "QQ音乐"
+  },
+  "cosmic love story (宇宙情话)": {
+   "title": "Cosmic Love Story (宇宙情话)",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M0000037Zon945pgwh_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/004fLNPV4KK9J5",
+   "platform": "QQ音乐"
+  },
+  "偶像练习生 表演曲目合集": {
+   "title": "偶像练习生 表演曲目合集",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000003ipc8Z49I8Xi_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/0007Qt7u1vIp3i",
+   "platform": "QQ音乐"
+  },
+  "一周的说唱歌手 第28期": {
+   "title": "一周的说唱歌手 第28期",
+   "url": "https://y.qq.com/music/photo_new/T002R300x300M000001xQQGf3N07QR_2.jpg?max_age=2592000",
+   "source": "https://y.qq.com/n/ryqq/songDetail/003tGI3M1N7AlD",
+   "platform": "QQ音乐"
+  },
+  "幻岛": {
+   "title": "幻岛",
+   "url": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002HEF993FqYs0.jpg",
+   "source": "https://y.qq.com/n/ryqq/albumDetail/002HEF993FqYs0",
+   "platform": "QQ音乐"
   }
+ }
 }

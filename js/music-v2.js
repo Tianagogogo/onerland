@@ -1,23 +1,32 @@
-/* ================= 音乐档案页 v2（2026-12-28 规格）· 管理员试用 =================
-   - 访客不启用：window.openMusicArchive 继续走原 music-archive.js 弹窗
-   - 管理员试用：全屏页面式音乐档案，曲库无音频，无播放条；外链听歌 + 纯提词节拍跟读
-   - 数据沿用既有应援曲库（同一份）与歌单库；不新增接口、不改表结构 */
+/* ================= 音乐档案页 v2（2026-12-30 全量官方发行版）· 管理员试用 =================
+   - 访客不启用：window.openMusicArchive 继续走原音乐档案弹窗
+   - 管理员试用：全屏页面式音乐档案，收录 ONER / 岳岳 / 木子洋 / 灵超 官方发行曲目
+   - 无音频、无播放条；每首直接跳网易云 / QQ 音乐 / 汽水音乐原曲链接，站内不播放
+   - 应援宝典 19 首带歌词/应援词的曲目继续保留应援跟读、应援宝典与物料联动 */
 (function () {
   'use strict';
 
   const TRIAL_KEY = 'onerland_music_v2_admin_trial_v1';
-  const FALLBACK_URL = 'assets/chants_fallback.json';
+  const ARCHIVE_URL = 'assets/music-archive.json';
   const ALBUM_COVERS_URL = 'assets/album-covers.json';
-  const FILTERS = [
+  const MEMBERS = [
+    ['all', '全部'],
+    ['oner', 'ONER'],
+    ['yue', '岳岳'],
+    ['muzi', '木子洋'],
+    ['ling', '灵超']
+  ];
+  const KINDS = [
     ['all', '全部'],
     ['album', '专辑'],
     ['single', '单曲'],
     ['chant', '应援词']
   ];
-  const SECTION_TITLES = {
-    all: ['全部曲目', '全部歌曲档案'],
-    album: ['专辑', '收录在专辑里的曲目'],
-    single: ['单曲', '独立单曲档案'],
+  const MEMBER_LABELS = { oner: 'ONER', yue: '岳岳', muzi: '木子洋', ling: '灵超' };
+  const KIND_TITLES = {
+    all: ['曲目档案', '按专辑分组 · 官方发行全收录'],
+    album: ['专辑', '收录多首曲目的专辑'],
+    single: ['单曲', '独立单曲 / 单曲专辑'],
     chant: ['应援词', '带应援词标记的曲目']
   };
   const COVER_PALETTES = [
@@ -36,13 +45,13 @@
     loaded: false,
     loading: false,
     open: false,
-    filter: 'all',
+    member: 'all',
+    kind: 'all',
     query: '',
     detailId: '',
     setlistLoaded: false,
     setlistPending: false,
     practice: null,
-    openTimer: null,
     albumCovers: {},
     albumCoversLoading: null
   };
@@ -87,16 +96,12 @@
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
     play: '<path d="m8 5 11 7-11 7V5Z"/>',
-    pause: '<path d="M8 5v14M16 5v14"/>',
     reset: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v5h5"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     back: '<path d="m15 6-6 6 6 6"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
     external: '<path d="M14 4h6v6M20 4l-9 9M10 6H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 3 3 3-3 5 5"/>',
-    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/>',
-    disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/>',
-    arrowDown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z"/><path d="M8 20a3 3 0 0 1 0-6h11"/>',
     vote: '<path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/>'
   };
@@ -110,17 +115,6 @@
     const s = String(raw || '');
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return h >>> 0;
-  }
-
-  function coverLabelOf(raw) {
-    const text = String(raw || 'O').replace(/\s+/g, ' ').trim();
-    if (!text) return 'O';
-    if (/[A-Za-z0-9]/.test(text) && /^[A-Za-z0-9 .'\-]+$/.test(text)) {
-      const words = text.split(' ').filter(Boolean);
-      if (words.length > 1) return words.slice(0, 2).map(w => w[0].toUpperCase()).join('');
-      return text.slice(0, 2).toUpperCase();
-    }
-    return text.replace(/\s+/g, '').slice(0, 2) || 'O';
   }
 
   function paletteOf(raw) {
@@ -193,37 +187,13 @@
         }
       }
       if (!body) return;
-      out.push({
-        singer,
-        text: body,
-        chant: /【[^】]+】|\[[^\]]+\]/.test(body)
-      });
+      out.push({ singer, text: body, chant: /【[^】]+】|\[[^\]]+\]/.test(body) });
     });
     return out;
   }
 
-  function parseVideo(raw) {
-    const s = String(raw || '').trim();
-    if (!s) return { label: '', url: '' };
-    const parts = s.split('|');
-    if (parts.length > 1 && /^https?:/i.test(parts[parts.length - 1].trim())) {
-      return { label: parts.slice(0, -1).join('|').trim() || '教学视频', url: parts[parts.length - 1].trim() };
-    }
-    if (/^https?:/i.test(s)) return { label: '教学视频', url: s };
-    return { label: '', url: '' };
-  }
-
-  function yearOf(album, title) {
-    const m = `${album || ''} ${title || ''}`.match(/(20\d{2})/);
-    return m ? m[1] : '';
-  }
-
   function normalizeSong(raw, idx) {
     if (!raw || !raw.id || !raw.title) return null;
-    const videoRaw = raw.video || raw.video_url || '';
-    const video = parseVideo(videoRaw);
-    const title = String(raw.title).replace(/[\t\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
-    const album = String(raw.album || '').trim();
     const content = String(raw.content || '');
     const mappedLines = Array.isArray(raw.lines) && raw.lines.length
       ? raw.lines.map(line => ({
@@ -233,43 +203,38 @@
         })).filter(line => line.text)
       : [];
     const lines = mappedLines.length ? mappedLines : parseChantLines(content);
+    const title = String(raw.title).replace(/[\t\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const album = String(raw.album || '').trim();
+    const release = String(raw.release || '').trim();
+    const yearMatch = release.match(/(20\d{2})/);
     return {
       id: String(raw.id),
       title,
-      category: String(raw.category || 'ONER团歌').trim(),
       album,
+      release,
+      year: yearMatch ? yearMatch[1] : '',
+      member: String(raw.member || 'oner'),
+      memberLabel: String(raw.memberLabel || MEMBER_LABELS[raw.member] || 'ONER'),
+      alias: String(raw.alias || ''),
+      role: String(raw.role || raw.memberLabel || 'ONER'),
+      neId: String(raw.neId || ''),
+      qqMid: String(raw.qqMid || ''),
+      qsId: String(raw.qsId || ''),
+      tags: Array.isArray(raw.tags) ? raw.tags.map(String).filter(Boolean) : [],
       content,
       lines,
-      year: yearOf(album, title),
-      createdAt: String(raw.created_at || raw.createdAt || ''),
-      videoLabel: video.label,
-      videoUrl: video.url,
       hasChant: lines.some(l => l.chant) || /【[^】]+】|\[[^\]]+\]/.test(content),
-      order: idx || 0
+      chantId: String(raw.chantId || ''),
+      legacyIds: raw.chantId ? [String(raw.chantId)] : [],
+      order: Number(raw.order) || (idx || 0)
     };
   }
 
-  function readFromChant() {
-    try {
-      if (typeof window.getChantSongs === 'function') {
-        const list = window.getChantSongs();
-        if (Array.isArray(list) && list.length) return list;
-      }
-    } catch (e) { /* ignore */ }
-    return [];
-  }
-
   function normalizeList(list) {
-    const rows = (Array.isArray(list) ? list : [])
-      .map((raw, idx) => normalizeSong(raw, idx))
-      .filter(Boolean);
-    const hasDates = rows.some(s => s.createdAt);
+    const rows = (Array.isArray(list) ? list : []).map((raw, idx) => normalizeSong(raw, idx)).filter(Boolean);
     return rows.sort((a, b) => {
-      if (hasDates && a.createdAt && b.createdAt && a.createdAt !== b.createdAt) {
-        return b.createdAt.localeCompare(a.createdAt);
-      }
-      // 云端接口按 created_at 升序返回且清洗后不带时间字段，倒序即最新在前
-      return b.order - a.order;
+      if (a.release !== b.release) return (b.release || '').localeCompare(a.release || '');
+      return a.order - b.order;
     });
   }
 
@@ -277,15 +242,8 @@
     if (state.loaded) return Promise.resolve(state.songs);
     if (state.loading) return Promise.resolve(state.songs);
     state.loading = true;
-    const local = readFromChant();
-    if (local.length) {
-      state.songs = normalizeList(local);
-      state.loaded = true;
-      state.loading = false;
-      render();
-      return Promise.resolve(state.songs);
-    }
-    return fetch(`${FALLBACK_URL}?t=${Date.now()}`, { cache: 'no-store' })
+    render();
+    return fetch(`${ARCHIVE_URL}?t=${Date.now()}`, { cache: 'no-store' })
       .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then(data => {
         const list = Array.isArray(data) ? data : (Array.isArray(data && data.songs) ? data.songs : []);
@@ -293,94 +251,116 @@
         state.loaded = true;
         state.loading = false;
         render();
+        return state.songs;
       })
       .catch(() => {
         state.loaded = true;
         state.loading = false;
         render();
-      })
-      .then(() => {
-        // 云端曲库稍后返回时再刷新一次，保持同一份数据
-        if (typeof window.loadChantSongs === 'function') {
-          Promise.resolve(window.loadChantSongs(false)).then(list => {
-            if (Array.isArray(list) && list.length && list.length !== state.songs.length) {
-              const next = normalizeList(list);
-              if (next.length) {
-                state.songs = next;
-                state.loaded = true;
-                if (state.open) render();
-              }
-            }
-          }).catch(() => {});
-        }
-        return state.songs;
+        return [];
       });
   }
 
-  function albumStats() {
-    const map = new Map();
-    state.songs.forEach(song => {
-      const name = song.album || '未归类';
-      const entry = map.get(name) || { name, songs: [], latest: '', year: '' };
-      entry.songs.push(song);
-      if (song.createdAt && song.createdAt > entry.latest) entry.latest = song.createdAt;
-      if (song.year && !entry.year) entry.year = song.year;
-      map.set(name, entry);
+  function albumKeyOf(song) {
+    return `${song.member}\u0000${song.album}`;
+  }
+
+  function filteredData() {
+    const q = String(state.query || '').trim().toLowerCase();
+    const memberSongs = state.songs.filter(s => state.member === 'all' || s.member === state.member);
+    const albumCounts = new Map();
+    memberSongs.forEach(s => {
+      const k = albumKeyOf(s);
+      albumCounts.set(k, (albumCounts.get(k) || 0) + 1);
     });
-    return map;
+    let songs = memberSongs.slice();
+    if (state.kind === 'album') songs = songs.filter(s => (albumCounts.get(albumKeyOf(s)) || 0) > 1);
+    else if (state.kind === 'single') songs = songs.filter(s => (albumCounts.get(albumKeyOf(s)) || 0) === 1);
+    else if (state.kind === 'chant') songs = songs.filter(s => s.hasChant);
+    if (q) {
+      const albumHit = new Set();
+      songs.forEach(s => {
+        const hayAlbum = `${s.album} ${s.role} ${s.memberLabel} ${s.alias}`.toLowerCase();
+        if (hayAlbum.includes(q)) albumHit.add(albumKeyOf(s));
+      });
+      songs = songs.filter(s => {
+        if (albumHit.has(albumKeyOf(s))) return true;
+        const hay = `${s.title} ${s.album} ${s.role} ${s.memberLabel} ${s.alias} ${(s.tags || []).join(' ')}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+    const map = new Map();
+    songs.forEach(s => {
+      const k = albumKeyOf(s);
+      if (!map.has(k)) {
+        map.set(k, {
+          key: k,
+          album: s.album,
+          member: s.member,
+          memberLabel: s.memberLabel,
+          alias: s.alias,
+          release: s.release || '',
+          songs: []
+        });
+      }
+      const a = map.get(k);
+      a.songs.push(s);
+      if ((s.release || '') > a.release) a.release = s.release || '';
+    });
+    const albums = Array.from(map.values()).map(a => {
+      a.songs.sort((x, y) => x.order - y.order);
+      a.count = a.songs.length;
+      return a;
+    });
+    albums.sort((a, b) => {
+      if (a.release !== b.release) return (b.release || '').localeCompare(a.release || '');
+      return (a.songs[0].order || 0) - (b.songs[0].order || 0);
+    });
+    return { albums, totalSongs: songs.length, totalAlbums: albums.length };
   }
 
   function latestAlbumInfo() {
-    // 列表已按最新在前排序：取最新一首所属专辑，对云端/静态两份数据口径一致
-    const stats = albumStats();
-    const newest = state.songs.find(s => s.album && s.album !== '未归类') || null;
-    if (!newest) return null;
-    return stats.get(newest.album) || null;
+    if (!state.songs.length) return null;
+    const albums = filteredDataAllAlbums();
+    if (!albums.length) return null;
+    const fullAlbum = albums.find(a => a.songs.length > 1);
+    return fullAlbum || albums[0];
   }
 
-  function filteredSongs(filterKey, query) {
-    const fk = filterKey || state.filter;
-    const q = String(query == null ? state.query : query).trim().toLowerCase();
-    const stats = albumStats();
-    let list = state.songs.slice();
-    if (fk === 'album') {
-      list = list.filter(s => s.album && (stats.get(s.album)?.songs.length || 0) > 1);
-    } else if (fk === 'single') {
-      list = list.filter(s => !s.album || (stats.get(s.album)?.songs.length || 0) === 1);
-    } else if (fk === 'chant') {
-      list = list.filter(s => s.hasChant);
-    }
-    if (q) {
-      list = list.filter(s => `${s.title} ${s.album} ${s.category} ${s.content}`.toLowerCase().includes(q));
-    }
-    return list;
+  function filteredDataAllAlbums() {
+    const map = new Map();
+    state.songs.slice().sort((a, b) => a.order - b.order).forEach(s => {
+      const k = albumKeyOf(s);
+      if (!map.has(k)) map.set(k, { key: k, album: s.album, member: s.member, memberLabel: s.memberLabel, release: s.release || '', songs: [] });
+      const a = map.get(k);
+      a.songs.push(s);
+      if ((s.release || '') > a.release) a.release = s.release || '';
+    });
+    const albums = Array.from(map.values());
+    albums.forEach(a => a.songs.sort((x, y) => x.order - y.order));
+    albums.sort((a, b) => {
+      if (a.release !== b.release) return (b.release || '').localeCompare(a.release || '');
+      return (a.songs[0].order || 0) - (b.songs[0].order || 0);
+    });
+    return albums;
   }
 
   function findSong(id) {
-    return state.songs.find(s => s.id === String(id || '')) || null;
+    const key = String(id || '');
+    if (!key) return null;
+    return state.songs.find(s => s.id === key || (s.legacyIds || []).includes(key) || s.chantId === key) || null;
   }
 
-  function chantSnippet(song) {
-    const content = String(song && song.content || '');
-    const m = content.match(/【([^】]{2,})】/) || content.match(/\[([^\]]{2,})\]/);
-    if (m) return m[1].replace(/\s+/g, ' ').trim().slice(0, 38);
-    const first = (song.lines && song.lines.find(l => l.chant) || {}).text || '';
-    return String(first).replace(/[【】\[\]]/g, '').trim().slice(0, 38);
+  function platformLinks(song) {
+    const links = [];
+    if (song.neId) links.push(['网易云音乐', 'netease', `https://music.163.com/song?id=${song.neId}`]);
+    if (song.qqMid) links.push(['QQ音乐', 'qq', `https://y.qq.com/n/ryqq/songDetail/${song.qqMid}`]);
+    if (song.qsId) links.push(['汽水音乐', 'qishui', `https://music.douyin.com/qishui/share/track?track_id=${song.qsId}`]);
+    return links;
   }
 
   function lyricTextHtml(text) {
     return esc(text).replace(/【([^】]+)】/g, '<mark class="mv-chant-mark">$1</mark>');
-  }
-
-  function platformLinks(song) {
-    const q = encodeURIComponent(`${song.title} ONER`);
-    const links = [
-      ['网易云音乐', `https://music.163.com/#/search/m/?s=${q}&type=1`],
-      ['QQ 音乐', `https://y.qq.com/n/ryqq/search?w=${q}`],
-      ['酷狗音乐', `https://www.kugou.com/yy/html/search.html#searchType=song&searchKeyWord=${q}`]
-    ];
-    if (song.videoUrl) links.push([song.videoLabel || '教学视频', song.videoUrl]);
-    return links;
   }
 
   function ensureModal() {
@@ -435,7 +415,7 @@
       <div class="mv-head-copy">
         <div class="mv-eyebrow">MUSIC · ARCHIVE</div>
         <h1 class="mv-title">音乐档案</h1>
-        <p class="mv-sub">歌曲档案不含站内播放；听歌跳外部平台，应援跟读只做提词节拍。</p>
+        <p class="mv-sub">ONER / 岳岳 / 木子洋 / 灵超官方发行全收录，含翻唱、综艺 Live 与版本曲；站内不播放，点平台去听。</p>
       </div>
       <div class="mv-head-tools">
         <button type="button" class="mv-head-btn" onclick="window.mvOpenSetlist()">${mvIcon('list')}演出歌单库</button>
@@ -450,110 +430,154 @@
     const latest = latestAlbumInfo();
     if (!latest) return '';
     const first = latest.songs[0];
-    const metaBits = [];
-    metaBits.push(latest.songs[0].category || 'ONER团歌');
-    metaBits.push(`${latest.songs.length} 首曲目`);
-    if (latest.year) metaBits.push(latest.year);
+    const metaBits = [latest.memberLabel || 'ONER'];
+    metaBits.push(`${latest.songs.length} 首`);
+    if (latest.release) metaBits.push(latest.release);
     const trackList = latest.songs.slice(0, 4).map((s, i) =>
       `<li><i>${String(i + 1).padStart(2, '0')}</i><span>${esc(s.title)}</span></li>`
     ).join('');
-    const pal = paletteOf(latest.name);
-    const coverUrl = coverUrlOf({ album: latest.name, title: latest.name });
+    const coverUrl = coverUrlOf({ album: latest.album, title: latest.album });
     const bgArt = coverUrl
       ? `<div class="mv-latest-bg-art mv-latest-bg-art--photo"><img class="mv-latest-bg-img" src="${esc(coverUrl)}" alt="" decoding="async" referrerpolicy="no-referrer"></div>`
-      : `<div class="mv-latest-bg-art" style="--mv-c1:${pal[0]};--mv-c2:${pal[1]}"><span class="mv-latest-bg-orbit"></span><span class="mv-latest-bg-glow"></span></div>`;
+      : `<div class="mv-latest-bg-art" style="--mv-c1:${paletteOf(latest.album)[0]};--mv-c2:${paletteOf(latest.album)[1]}"><span class="mv-latest-bg-orbit"></span><span class="mv-latest-bg-glow"></span></div>`;
     return `<section class="mv-latest" aria-label="最新专辑">
-      <div class="mv-latest-bg" aria-hidden="true">
-        ${bgArt}
-      </div>
+      <div class="mv-latest-bg" aria-hidden="true">${bgArt}</div>
       <div class="mv-latest-grid">
-        ${coverOf({ album: latest.name, title: latest.name }, 'lg').replace('mv-cover--lg', 'mv-cover--lg mv-latest-art')}
+        ${coverOf({ album: latest.album, title: latest.album }, 'lg').replace('mv-cover--lg', 'mv-cover--lg mv-latest-art')}
         <div class="mv-latest-copy">
           <div class="mv-latest-top">
             <span class="mv-eyebrow">最新专辑</span>
             <span class="mv-latest-pill">${esc(metaBits.join(' · '))}</span>
           </div>
-          <h2 class="mv-latest-title">${esc(latest.name)}</h2>
-          <p class="mv-latest-note">全专曲目与应援跟读已归档；站内无音频，听歌前往音乐平台。</p>
+          <h2 class="mv-latest-title">${esc(latest.album)}</h2>
+          <p class="mv-latest-note">全专曲目已收入音乐档案；站内无音频，点曲目去平台听。</p>
           <ul class="mv-latest-tracks">${trackList}</ul>
           <div class="mv-latest-actions">
             <button type="button" class="mv-btn mv-btn--white" onclick="window.mvLatestTracks()">${mvIcon('disc')}看曲目</button>
-            ${first ? `<button type="button" class="mv-btn mv-btn--glass" data-mv-id="${esc(first.id)}" onclick="window.mvOpenPractice(this.dataset.mvId)">${mvIcon('play')}应援跟读</button>` : ''}
+            ${first && first.lines.length ? `<button type="button" class="mv-btn mv-btn--glass" data-mv-id="${esc(first.id)}" onclick="window.mvOpenPractice(this.dataset.mvId)">${mvIcon('play')}应援跟读</button>` : ''}
           </div>
         </div>
       </div>
     </section>`;
   }
 
-  function rowHtml(song) {
+  function platformChipsHtml(song) {
+    const links = platformLinks(song);
+    if (!links.length) return '<span class="mv-plat-empty">暂无平台链接</span>';
+    return links.map(([label, key, url]) =>
+      `<a class="mv-plat mv-plat--${key}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${esc(label)}</a>`
+    ).join('');
+  }
+
+  function trackRowHtml(song) {
+    const tags = (song.tags || []).slice(0, 3).map(t => `<span class="mv-tag">${esc(t)}</span>`).join('');
     const meta = [];
-    meta.push(song.album || '专辑未标注');
-    if (song.year) meta.push(song.year);
-    const tags = [];
-    if (song.lines.length || song.content) tags.push('<span class="mv-tag">歌词</span>');
-    if (song.hasChant) tags.push('<span class="mv-tag mv-tag--chant">应援词</span>');
-    const snippet = state.filter === 'chant' && song.hasChant
-      ? `<span class="mv-row-snippet">「${esc(chantSnippet(song) || '应援词见详情')}」</span>`
-      : '';
-    return `<article class="mv-row" data-mv-song="${esc(song.id)}">
-      <button type="button" class="mv-row-main" data-mv-id="${esc(song.id)}" onclick="window.mvOpenDetail(this.dataset.mvId)">
-        ${coverOf(song, 'sm')}
-        <span class="mv-row-copy">
+    meta.push(song.role || song.memberLabel);
+    if (song.alias) meta.push(song.alias);
+    const metaLine = meta.map(esc).join('<span class="mv-sep">·</span>');
+    return `<article class="mv-track" data-mv-song="${esc(song.id)}">
+      <div class="mv-track-main">
+        <button type="button" class="mv-track-title-btn" data-mv-id="${esc(song.id)}" onclick="window.mvOpenDetail(this.dataset.mvId)">
           <span class="mv-row-title">${esc(song.title)}</span>
-          <span class="mv-row-meta">${meta.map(esc).join('<span class="mv-sep">·</span>')}${meta.length ? '<span class="mv-sep">·</span>' : ''}${tags.join('')}</span>
-          ${snippet}
-        </span>
-      </button>
-      <span class="mv-row-side">
-        <button type="button" class="mv-row-btn" data-mv-id="${esc(song.id)}" onclick="window.mvOpenPractice(this.dataset.mvId)">${mvIcon('play')}跟读</button>
-        <button type="button" class="mv-row-btn mv-row-btn--detail" data-mv-id="${esc(song.id)}" onclick="window.mvOpenDetail(this.dataset.mvId)">详情${mvIcon('chevron')}</button>
-      </span>
+        </button>
+        <div class="mv-row-meta">
+          <span>${metaLine}</span>
+          ${tags ? `<span class="mv-sep">·</span>${tags}` : ''}
+          ${song.hasChant ? `<span class="mv-sep">·</span><span class="mv-tag mv-tag--chant">应援词</span>` : ''}
+        </div>
+        <div class="mv-plat-links">${platformChipsHtml(song)}</div>
+      </div>
+      <button type="button" class="mv-track-detail" data-mv-id="${esc(song.id)}" onclick="window.mvOpenDetail(this.dataset.mvId)" aria-label="查看${esc(song.title)}详情">详情${mvIcon('chevron')}</button>
     </article>`;
+  }
+
+  function albumCardHtml(album) {
+    const first = album.songs[0];
+    const subBits = [album.memberLabel || (first && first.memberLabel) || 'ONER'];
+    if (album.alias) subBits.push(album.alias);
+    subBits.push('官方发行');
+    return `<section class="mv-album-card" data-mv-album="${esc(album.key)}">
+      <header class="mv-album-head">
+        ${coverOf({ album: album.album, title: album.album }, 'md')}
+        <div class="mv-album-copy">
+          <div class="mv-album-kicker">${album.count > 1 ? '专辑' : '单曲'}${album.release ? ` · ${esc(album.release)}` : ''} · ${album.count} 首</div>
+          <h2 class="mv-album-title">${esc(album.album)}</h2>
+          <div class="mv-album-meta">${subBits.map(esc).join('<span class="mv-sep">·</span>')}</div>
+        </div>
+      </header>
+      <div class="mv-track-list">${album.songs.map(trackRowHtml).join('')}</div>
+    </section>`;
+  }
+
+  function albumListHtml(albums) {
+    return albums.length
+      ? albums.map(albumCardHtml).join('')
+      : '<div class="mv-empty">没有匹配的曲目，换个关键词或筛选试试。</div>';
+  }
+
+  function sectionMeta() {
+    const info = KIND_TITLES[state.kind] || KIND_TITLES.all;
+    const memberName = state.member === 'all' ? '全部曲目' : (MEMBER_LABELS[state.member] || state.member);
+    const title = state.kind === 'all' ? `${memberName} · 曲目档案` : `${memberName} · ${info[0]}`;
+    return [title, info[1]];
   }
 
   function updateListDom() {
     const list = document.getElementById('mv-list');
     if (!list) return;
-    const rows = filteredSongs();
+    const data = filteredData();
     const counts = document.getElementById('mv-count');
     const secCount = document.getElementById('mv-list-count');
     const secTitle = document.getElementById('mv-list-title');
     const secSub = document.getElementById('mv-list-sub');
-    const info = SECTION_TITLES[state.filter] || SECTION_TITLES.all;
-    if (secTitle) secTitle.textContent = info[0];
-    if (secSub) secSub.textContent = info[1];
-    if (counts) counts.textContent = `共 ${rows.length} 首`;
-    if (secCount) secCount.textContent = `${rows.length} 首`;
-    list.innerHTML = rows.length
-      ? rows.map(rowHtml).join('')
-      : `<div class="mv-empty">没有匹配的曲目，换个关键词或筛选试试。</div>`;
+    const meta = sectionMeta();
+    if (secTitle) secTitle.textContent = meta[0];
+    if (secSub) secSub.textContent = meta[1];
+    if (counts) counts.textContent = `共 ${data.totalSongs} 首 · ${data.totalAlbums} 张`;
+    if (secCount) secCount.textContent = `${data.totalSongs} 首`;
+    list.innerHTML = albumListHtml(data.albums);
+    const hero = document.querySelector('#music-v2-modal .mv-latest');
+    if (hero) hero.classList.toggle('hidden', Boolean(state.query.trim()) || state.member !== 'all' || state.kind !== 'all');
   }
 
   function mainHtml() {
     if (state.loading || !state.loaded) {
       return `${headerHtml()}<div class="mv-empty">曲库载入中…</div>`;
     }
-    const rows = filteredSongs();
-    const chips = FILTERS.map(([key, label]) =>
-      `<button type="button" class="${state.filter === key ? 'is-active' : ''}" data-mv-filter="${key}" role="tab" aria-selected="${state.filter === key ? 'true' : 'false'}" onclick="window.mvSetFilter('${key}')">${label}</button>`
+    if (!state.songs.length) {
+      return `${headerHtml()}<div class="mv-empty">曲库暂时载入失败，请稍后重试。</div>`;
+    }
+    const data = filteredData();
+    const meta = sectionMeta();
+    const memberChips = MEMBERS.map(([key, label]) =>
+      `<button type="button" class="${state.member === key ? 'is-active' : ''}" data-mv-member="${key}" role="tab" aria-selected="${state.member === key ? 'true' : 'false'}" onclick="window.mvSetMember('${key}')">${label}</button>`
     ).join('');
-    const info = SECTION_TITLES[state.filter] || SECTION_TITLES.all;
+    const kindChips = KINDS.map(([key, label]) =>
+      `<button type="button" class="${state.kind === key ? 'is-active' : ''}" data-mv-kind="${key}" role="tab" aria-selected="${state.kind === key ? 'true' : 'false'}" onclick="window.mvSetKind('${key}')">${label}</button>`
+    ).join('');
+    const showHero = state.member === 'all' && state.kind === 'all' && !state.query.trim();
     return `${headerHtml()}
-      ${latestAlbumHtml()}
+      ${showHero ? latestAlbumHtml() : ''}
       <section class="mv-filter-panel" aria-label="音乐筛选">
-        <div id="mv-seg" class="nav-segment mv-seg" role="tablist" aria-label="音乐筛选">${chips}</div>
-        <div class="mv-search-row">
-          <div class="mv-search-wrap">${mvIcon('search')}<input id="mv-search" class="mv-search" type="search" autocomplete="off" value="${esc(state.query)}" placeholder="搜歌名 / 专辑 / 歌词或应援词" oninput="window.mvSearch(this.value)" /></div>
-          <span id="mv-count" class="mv-count">共 ${rows.length} 首</span>
+        <div id="mv-member-seg" class="nav-segment mv-seg mv-member-seg" role="tablist" aria-label="按团体或成员筛选">${memberChips}</div>
+        <div class="mv-filter-row">
+          <div id="mv-kind-seg" class="nav-segment mv-seg mv-kind-seg" role="tablist" aria-label="按曲目类型筛选">${kindChips}</div>
+          <div class="mv-search-row">
+            <div class="mv-search-wrap">${mvIcon('search')}<input id="mv-search" class="mv-search" type="search" autocomplete="off" value="${esc(state.query)}" placeholder="搜歌名 / 专辑 / 成员" oninput="window.mvSearch(this.value)" /></div>
+          </div>
+        </div>
+        <div class="mv-stats-row">
+          <span id="mv-count" class="mv-count">共 ${data.totalSongs} 首 · ${data.totalAlbums} 张</span>
+          <span class="mv-official-note">官方发行条目 · 站内不播放</span>
         </div>
       </section>
       <section class="mv-list-section" id="mv-list-section">
         <div class="mv-section-head">
-          <div><span class="mv-section-title" id="mv-list-title">${info[0]}</span><span class="mv-section-sub" id="mv-list-sub">${info[1]}</span></div>
-          <span class="mv-section-count" id="mv-list-count">${rows.length} 首</span>
+          <div><span class="mv-section-title" id="mv-list-title">${esc(meta[0])}</span><span class="mv-section-sub" id="mv-list-sub">${esc(meta[1])}</span></div>
+          <span class="mv-section-count" id="mv-list-count">${data.totalSongs} 首</span>
         </div>
-        <div id="mv-list" class="mv-list">${rows.length ? rows.map(rowHtml).join('') : '<div class="mv-empty">没有匹配的曲目，换个关键词或筛选试试。</div>'}</div>
-        <p class="mv-note">曲库是歌曲档案，不含站内音频与播放条；听歌请前往外部音乐平台。应援跟读只提供提词与节拍高亮。</p>
+        <div id="mv-list" class="mv-album-list">${albumListHtml(data.albums)}</div>
+        <p class="mv-note">曲库是官方发行歌曲档案，不含站内音频与播放条；每首可直达网易云 / QQ 音乐 / 汽水音乐原曲页。手机点平台链接会尝试唤起对应 App。</p>
       </section>`;
   }
 
@@ -576,21 +600,35 @@
   }
 
   function detailHtml(song) {
-    const badges = [`<span class="mv-tag">${esc(song.category || 'ONER团歌')}</span>`];
+    const badges = [`<span class="mv-tag">${esc(song.memberLabel || 'ONER')}</span>`];
+    if (song.alias) badges.push(`<span class="mv-tag">${esc(song.alias)}</span>`);
     if (song.album) badges.push(`<span class="mv-tag">${esc(song.album)}</span>`);
-    if (song.year) badges.push(`<span class="mv-tag">${esc(song.year)}</span>`);
+    if (song.release) badges.push(`<span class="mv-tag">${esc(song.release)}</span>`);
     if (song.hasChant) badges.push('<span class="mv-tag mv-tag--chant">应援词</span>');
+    (song.tags || []).forEach(t => badges.push(`<span class="mv-tag">${esc(t)}</span>`));
     const meta = [];
-    if (song.album) meta.push(song.album);
-    if (song.year) meta.push(song.year);
-    meta.push(`${song.lines.length} 行歌词`);
-    const chantCount = song.lines.filter(l => l.chant).length;
-    const lyricRows = song.lines.length
-      ? song.lines.map(line => `<div class="mv-lyric-line">${line.singer ? `<span class="mv-lyric-singer">${esc(line.singer)}</span>` : '<span class="mv-lyric-singer"></span>'}<span class="mv-lyric-text">${lyricTextHtml(line.text)}</span></div>`).join('')
-      : '<div class="mv-show-empty">这首歌暂无歌词文本。</div>';
-    const extLinks = platformLinks(song).map(([label, url]) =>
-      `<a class="mv-ext-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${mvIcon('external')}${esc(label)}</a>`
+    if (song.role) meta.push(`归属：${song.role}`);
+    if (song.album) meta.push(`专辑：${song.album}`);
+    if (song.release) meta.push(`发行：${song.release}`);
+    const actions = [];
+    if (song.lines.length) {
+      actions.push(`<button type="button" class="mv-btn mv-btn--dark" data-mv-id="${esc(song.id)}" onclick="window.mvOpenPractice(this.dataset.mvId)">${mvIcon('play')}应援跟读</button>`);
+    }
+    if (song.chantId) {
+      actions.push(`<button type="button" class="mv-btn" data-mv-id="${esc(song.chantId)}" onclick="window.mvOpenChantDetail(this.dataset.mvId)">${mvIcon('book')}应援宝典完整页</button>`);
+      actions.push(`<button type="button" class="mv-btn" data-mv-id="${esc(song.chantId)}" onclick="window.mvOpenMedia(this.dataset.mvId)">${mvIcon('image')}相关物料</button>`);
+    }
+    const extLinks = platformLinks(song).map(([label, key, url]) =>
+      `<a class="mv-ext-link mv-ext-link--${key}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${mvIcon('external')}${esc(label)}</a>`
     ).join('');
+    const lyricCard = (song.content || song.lines.length)
+      ? `<section class="mv-card">
+          <div class="mv-card-head"><h2>歌词与应援词</h2><span class="mv-mini-note">${song.lines.filter(l => l.chant).length ? `${song.lines.filter(l => l.chant).length} 行应援词已高亮` : '普通歌词'}</span></div>
+          <div class="mv-lyrics">${song.lines.length
+            ? song.lines.map(line => `<div class="mv-lyric-line">${line.singer ? `<span class="mv-lyric-singer">${esc(line.singer)}</span>` : '<span class="mv-lyric-singer"></span>'}<span class="mv-lyric-text">${lyricTextHtml(line.text)}</span></div>`).join('')
+            : '<div class="mv-show-empty">这首歌暂无歌词文本。</div>'}</div>
+        </section>`
+      : '';
     return `${headerHtml()}
       <div class="mv-detail">
         <button type="button" class="mv-back-btn" onclick="window.mvBackToList()">${mvIcon('back')}返回音乐档案</button>
@@ -600,22 +638,15 @@
             <div class="mv-song-badges">${badges.join('')}</div>
             <h2 class="mv-song-title">${esc(song.title)}</h2>
             <p class="mv-song-meta">${meta.map(esc).join(' · ')}</p>
-            <div class="mv-song-actions">
-              <button type="button" class="mv-btn mv-btn--dark" data-mv-id="${esc(song.id)}" onclick="window.mvOpenPractice(this.dataset.mvId)">${mvIcon('play')}应援跟读</button>
-              <button type="button" class="mv-btn" data-mv-id="${esc(song.id)}" onclick="window.mvOpenChantDetail(this.dataset.mvId)">${mvIcon('book')}应援宝典完整页</button>
-              <button type="button" class="mv-btn" data-mv-id="${esc(song.id)}" onclick="window.mvOpenMedia(this.dataset.mvId)">${mvIcon('image')}相关物料</button>
-            </div>
+            ${actions.length ? `<div class="mv-song-actions">${actions.join('')}</div>` : ''}
           </div>
         </section>
         <section class="mv-card">
-          <div class="mv-card-head"><h2>听歌入口</h2><span class="mv-mini-note">站内无音频 · 跳外部平台</span></div>
-          <p class="mv-ext-note">曲库只做歌曲档案，不提供站内播放条；点下面平台搜索这首歌去听。</p>
-          <div class="mv-ext-grid">${extLinks}</div>
+          <div class="mv-card-head"><h2>听歌入口</h2><span class="mv-mini-note">官方发行 · 站内不播放</span></div>
+          <p class="mv-ext-note">点下面平台链接直达这首歌的原曲页；手机端会尝试唤起对应 App。</p>
+          ${extLinks ? `<div class="mv-ext-grid">${extLinks}</div>` : '<div class="mv-show-empty">这首歌暂无平台链接。</div>'}
         </section>
-        <section class="mv-card">
-          <div class="mv-card-head"><h2>歌词与应援词</h2><span class="mv-mini-note">${chantCount ? `${chantCount} 行应援词已高亮` : '普通歌词'}</span></div>
-          <div class="mv-lyrics">${lyricRows}</div>
-        </section>
+        ${lyricCard}
         <section class="mv-card">
           <div class="mv-card-head"><h2>唱过场次</h2><span class="mv-mini-note">与演出歌单双向联动</span></div>
           ${showsHistoryHtml(song)}
@@ -636,6 +667,11 @@
   }
 
   function openV2(songId) {
+    if (!state.open) {
+      state.member = 'all';
+      state.kind = 'all';
+      state.query = '';
+    }
     state.open = true;
     state.detailId = songId ? String(songId) : '';
     const modal = ensureModal();
@@ -647,24 +683,18 @@
     if (!state.loaded && !state.loading) loadSongs();
     render();
     if (modal && modal.scrollTo) modal.scrollTo({ top: 0 });
-    if (songId && typeof window.getChantSongs === 'function') {
-      // 若曲库尚未载入，loadSongs 完成后 render 会按 detailId 定位
-    }
   }
 
-  window.mvSetFilter = function (key) {
-    state.filter = FILTERS.some(([k]) => k === key) ? key : 'all';
+  window.mvSetMember = function (key) {
+    state.member = MEMBERS.some(([k]) => k === key) ? key : 'all';
     state.detailId = '';
-    const seg = document.querySelector('#music-v2-modal #mv-seg');
-    if (seg) {
-      seg.querySelectorAll('[data-mv-filter]').forEach(btn => {
-        const on = btn.dataset.mvFilter === state.filter;
-        btn.classList.toggle('is-active', on);
-        btn.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-    }
-    updateListDom();
-    try { if (typeof window.refreshSegmentedThumbs === 'function') setTimeout(window.refreshSegmentedThumbs, 30); } catch (e) { /* ignore */ }
+    render();
+  };
+
+  window.mvSetKind = function (key) {
+    state.kind = KINDS.some(([k]) => k === key) ? key : 'all';
+    state.detailId = '';
+    render();
   };
 
   window.mvSearch = function (value) {
@@ -673,9 +703,9 @@
   };
 
   window.mvOpenDetail = function (songId) {
-    const id = String(songId || '');
-    if (!id) return;
-    state.detailId = id;
+    const song = findSong(songId);
+    if (!song) return;
+    state.detailId = song.id;
     ensureSetlistForSongs();
     render();
     const modal = document.getElementById('music-v2-modal');
@@ -690,8 +720,9 @@
   window.mvLatestTracks = function () {
     const latest = latestAlbumInfo();
     if (!latest) return;
-    state.filter = 'album';
-    state.query = latest.name;
+    state.member = 'all';
+    state.kind = 'all';
+    state.query = latest.album;
     state.detailId = '';
     render();
     const target = document.getElementById('mv-list-section');
@@ -713,15 +744,16 @@
     if (typeof window.switchMainTab === 'function') window.switchMainTab('chant');
     setTimeout(() => {
       try { if (typeof window.openChantSong === 'function') window.openChantSong(id); } catch (e) { /* ignore */ }
-    }, 70);
+    }, 140);
   };
 
   window.mvOpenMedia = function (songId) {
     const id = String(songId || '');
     window.closeMusicArchiveV2();
+    if (typeof window.switchMainTab === 'function') window.switchMainTab('daily');
     setTimeout(() => {
       try { if (typeof window.gotoMediaByMusic === 'function') window.gotoMediaByMusic(id); } catch (e) { /* ignore */ }
-    }, 40);
+    }, 80);
   };
 
   window.mvOpenShowFromBtn = function (btn) {
@@ -742,9 +774,6 @@
     const modal = document.getElementById('music-v2-modal');
     if (modal) modal.classList.add('hidden');
     document.body.classList.remove('music-v2-open');
-    if (document.getElementById('music-archive-modal')) {
-      // 旧弹窗未打开时由 travel-modal-open 统一管理即可
-    }
     const legacyBox = document.getElementById('music-archive-modal');
     if (!legacyBox || legacyBox.classList.contains('hidden')) document.body.classList.remove('travel-modal-open');
   };
@@ -857,12 +886,14 @@
   window.mvOpenPractice = function (songId) {
     const song = findSong(songId);
     if (!song) return;
-    if (!state.loaded) loadSongs();
+    if (!song.lines.length && !song.content) {
+      toast('这首歌暂无可跟读的提词文本');
+      return;
+    }
     window.mvClosePractice();
-    const lines = (song.lines || []).filter(line => line.text);
     state.practice = {
       song,
-      lines,
+      lines: (song.lines || []).filter(line => line.text),
       idx: 0,
       beat: 0,
       speed: 1,
@@ -966,7 +997,6 @@
     return openLegacy(legacyOpenMusicArchive, songId);
   };
 
-  // 歌单库 → 音乐档案双向联动：歌名/练应援按钮优先进入新版歌曲详情
   const legacyOpenChantFromSetlist = window.__openChantFromSetlist;
   window.__openChantFromSetlist = function (songId) {
     if (!mvTrialEnabled()) {
@@ -1010,5 +1040,4 @@
   window.MUSIC_V2_TRIAL_KEY = TRIAL_KEY;
   window.isMusicV2TrialEnabled = mvTrialEnabled;
   window.openMusicArchiveV2 = openV2;
-  loadAlbumCovers();
 })();
