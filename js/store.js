@@ -5985,7 +5985,7 @@ function upsertFootprintEntry(payload = {}) {
     updatedAt: new Date().toLocaleString('zh-CN'),
     updatedAtMs: Date.now()
   };
-  ['seatArea', 'venueScores', 'experienceNote', 'ratedAt', 'noteUpdatedAt', 'securityLevel', 'securityDetail', 'securityUpdatedAt', 'buddyName'].forEach(key => {
+  ['seatArea', 'venueScores', 'experienceNote', 'ratedAt', 'noteUpdatedAt', 'securityLevel', 'securityDetail', 'securityUpdatedAt', 'buddyName', 'rating', 'oneLiner', 'currency', 'cost', 'liveHours'].forEach(key => {
     if (payload[key] !== undefined) next[key] = payload[key];
   });
   if (idx >= 0) list[idx] = next;
