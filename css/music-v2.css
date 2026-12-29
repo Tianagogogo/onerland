@@ -988,8 +988,9 @@
 @media (max-width: 639.98px) {
   #music-v2-modal .mv-page { padding: var(--space-2) var(--space-4) var(--space-10); gap: var(--space-3); }
   #music-v2-modal .mv-head { flex-direction: column; align-items: stretch; gap: var(--space-2-5); }
-  #music-v2-modal .mv-head-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  #music-v2-modal .mv-head-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   #music-v2-modal .mv-head-btn { width: 100%; padding: 0 var(--space-1-5); font-size: var(--font-size-xs); }
+  #music-v2-modal .mv-close-btn { width: var(--control-height-sm); justify-self: end; }
   #music-v2-modal .mv-latest { padding: var(--space-4); border-radius: var(--radius-xl); }
   #music-v2-modal .mv-latest-grid { grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-3); align-items: start; }
   #music-v2-modal .mv-latest-art { width: 72px; height: 72px; border-radius: var(--radius-lg); }

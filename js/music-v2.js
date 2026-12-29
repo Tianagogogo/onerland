@@ -97,7 +97,8 @@
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/>',
     disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/>',
     arrowDown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
-    book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z"/><path d="M8 20a3 3 0 0 1 0-6h11"/>'
+    book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z"/><path d="M8 20a3 3 0 0 1 0-6h11"/>',
+    vote: '<path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/>'
   };
 
   function mvIcon(name) {
@@ -438,6 +439,7 @@
       </div>
       <div class="mv-head-tools">
         <button type="button" class="mv-head-btn" onclick="window.mvOpenSetlist()">${mvIcon('list')}演出歌单库</button>
+        ${mvAdminAllowed() ? `<button type="button" class="mv-head-btn mv-head-btn--song" onclick="window.mvOpenSongVote()">${mvIcon('vote')}想听歌单投票</button>` : ''}
         <button type="button" class="mv-head-btn mv-head-btn--toggle" onclick="window.mvExitTrial()">退出新版</button>
         <button type="button" class="mv-head-btn mv-close-btn" aria-label="关闭音乐档案" onclick="window.closeMusicArchiveV2()">${mvIcon('close')}</button>
       </div>
@@ -976,8 +978,18 @@
     setTimeout(() => openV2(songId), 40);
   };
 
+  window.mvOpenSongVote = function () {
+    if (!mvAdminAllowed()) return;
+    if (typeof window.openPureTool === 'function') {
+      window.openPureTool('song');
+      return;
+    }
+    if (window.PureTools && typeof window.PureTools.open === 'function') window.PureTools.open('song');
+  };
+
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
+    if (document.body.classList.contains('pt-modal-open')) return;
     if (state.practice) {
       window.mvClosePractice();
       return;

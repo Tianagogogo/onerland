@@ -44,7 +44,17 @@
 
   // ===== 想听歌单共用曲库：曲目 key / 三类分区均从 assets/setlists.json 的 songs 派生 =====
   // 注意：scripts/sync-song-catalog.mjs 使用同一套 FNV-1a 规则与分类规则生成云端目录白名单。
-  const SONG_CATEGORY_LABELS = { group: '团曲（ONER）', solo: '单人', duo: '双人' };
+  const SONG_CATEGORY_LABELS = { group: '团曲', solo: '单人', duo: '双人' };
+  const SONG_TYPE_LABELS = { group: '团曲', solo: '单人', duo: '双人', limited: '限定' };
+  const SONG_MEMBER_NAMES = ['岳岳', '木子洋', '灵超'];
+  // 已下架曲目：按源标签从曲库标准化阶段剔除，旧缓存同样生效。
+  const RETIRED_SONG_TAGS = ['卜凡solo'];
+  // 已完成确认的双人曲代号映射；成员标签不再包含已离开成员。
+  const SONG_DUO_CODE_MAP = {
+    '21': ['木子洋', '岳岳'],
+    '24': ['木子洋', '灵超'],
+    '41': ['灵超', '岳岳']
+  };
   function setlistSongKey(title) {
     const norm = String(title == null ? '' : title).replace(/\s+/g, ' ').trim();
     let h = 0x811c9dc5;
@@ -61,6 +71,49 @@
     if (/双人曲|x|跨代合作/i.test(t)) return 'duo';
     return 'group';
   }
+  // 面向「想听歌单」的曲目类型与成员归属：
+  // 团曲 / 单人 / 双人 / 限定；单人从 tag 直接取成员，双人取明确组合，缺失时标待确认。
+  function setlistSongTypeInfo(tag) {
+    const t = String(tag || '').trim();
+    if (/限定/.test(t)) {
+      return { type: 'limited', typeLabel: SONG_TYPE_LABELS.limited, members: [], combo: '', comboMembers: [], comboPending: false, memberPending: false, rawTag: t };
+    }
+    if (/solo$/i.test(t)) {
+      const member = t.replace(/solo$/i, '').trim();
+      const known = SONG_MEMBER_NAMES.includes(member);
+      return {
+        type: 'solo', typeLabel: SONG_TYPE_LABELS.solo,
+        members: known ? [member] : [], combo: '', comboMembers: [],
+        comboPending: false, memberPending: !known, rawTag: t
+      };
+    }
+    if (/双人曲/.test(t)) {
+      const code = t.replace(/双人曲/g, '').trim();
+      const mapped = Array.isArray(SONG_DUO_CODE_MAP[code]) ? SONG_DUO_CODE_MAP[code].slice() : [];
+      const pending = !mapped.length || mapped.some(name => !SONG_MEMBER_NAMES.includes(name));
+      return {
+        type: 'duo', typeLabel: SONG_TYPE_LABELS.duo,
+        members: mapped.filter(name => SONG_MEMBER_NAMES.includes(name)),
+        combo: mapped.length ? mapped.join(' × ') : '', comboMembers: mapped,
+        comboPending: pending, memberPending: false, rawTag: t
+      };
+    }
+    if (/[x×]/i.test(t)) {
+      const parts = t.split(/[x×]/i).map(part => part.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        return {
+          type: 'duo', typeLabel: SONG_TYPE_LABELS.duo,
+          members: parts.filter(name => SONG_MEMBER_NAMES.includes(name)),
+          combo: parts.join(' × '), comboMembers: parts,
+          comboPending: false, memberPending: false, rawTag: t
+        };
+      }
+    }
+    if (/跨代合作/.test(t)) {
+      return { type: 'duo', typeLabel: SONG_TYPE_LABELS.duo, members: [], combo: '', comboMembers: [], comboPending: true, memberPending: false, rawTag: t };
+    }
+    return { type: 'group', typeLabel: SONG_TYPE_LABELS.group, members: [], combo: '', comboMembers: [], comboPending: false, memberPending: false, rawTag: t };
+  }
   function buildSongLibrary() {
     const list = [];
     const seen = new Set();
@@ -71,12 +124,20 @@
       if (seen.has(key)) return;
       seen.add(key);
       const category = setlistSongCategory(s.tag);
+      const typeInfo = setlistSongTypeInfo(s.tag);
       list.push({
         key,
         title,
         tag: String(s.tag || ''),
         category,
         categoryLabel: SONG_CATEGORY_LABELS[category],
+        type: typeInfo.type,
+        typeLabel: typeInfo.typeLabel,
+        members: typeInfo.members,
+        combo: typeInfo.combo,
+        comboMembers: typeInfo.comboMembers,
+        comboPending: typeInfo.comboPending,
+        memberPending: typeInfo.memberPending,
         count: Number(s.count || 0),
         lastDate: String(s.lastDate || '').slice(0, 10),
         lastShow: String(s.lastShow || '')
@@ -93,6 +154,7 @@
   window.getSetlistSongLibrarySync = () => buildSongLibrary();
   window.setlistSongKey = setlistSongKey;
   window.setlistSongCategory = setlistSongCategory;
+  window.setlistSongTypeInfo = setlistSongTypeInfo;
 
   /** 跨数据源匹配用：去掉首尾空格与全部中英文符号，只留字母数字汉字 */
   function matchKey(text) {
@@ -260,7 +322,7 @@
       lastDate: String(s.lastDate || '').slice(0, 10),
       lastShow: String(s.lastShow || ''),
       tag: String(s.tag || '')
-    })).filter(s => s.title) : [];
+    })).filter(s => s.title && !RETIRED_SONG_TAGS.includes(String(s.tag || '').trim())) : [];
     return { shows, songs };
   }
 
@@ -394,7 +456,7 @@
   }
 
   /** 不参与稀有度排名的曲目（按 tag 标记，比如成员 solo 纪念曲） */
-  const RANK_EXCLUDE_TAGS = ['卜凡solo'];
+  const RANK_EXCLUDE_TAGS = [];
 
   function isRankExcluded(title) {
     const key = matchKey(title);

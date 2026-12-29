@@ -324,9 +324,17 @@
     { key: 'taxi', label: '散场打车', opts: [['easy', '好打'], ['queue', '排队中'], ['crowded', '拥挤']] }
   ];
   const SONG_CATEGORIES = [
+    { key: 'all', label: '全部' },
     { key: 'group', label: '团曲' },
     { key: 'solo', label: '单人' },
-    { key: 'duo', label: '双人' }
+    { key: 'duo', label: '双人' },
+    { key: 'limited', label: '限定' }
+  ];
+  const SONG_MEMBER_FILTERS = [
+    { key: 'all', label: '全部成员' },
+    { key: '岳岳', label: '岳岳' },
+    { key: '木子洋', label: '木子洋' },
+    { key: '灵超', label: '灵超' }
   ];
   let songLibraryCache = [];
   let songLibraryPromise = null;
@@ -897,17 +905,29 @@
         <button type="button" class="pt-secondary zero-cloud-refresh" id="pt-song-refresh">刷新</button>
       </div>
       <div class="zero-show-row"><span class="pt-label">演出场次</span>${zeroShowSelectHtml('pt-song-show')}</div>
-      <div class="pt-muted zero-subtitle" id="pt-song-subtitle">曲目直接读取演出歌单库 · 团曲 / 单人 / 双人分区 · 同一设备每场只保留 1 票</div>
+      <div class="pt-muted zero-subtitle" id="pt-song-subtitle">曲目直接读取演出歌单库 · 团曲 / 单人 / 双人 / 限定 · 可按成员与组合筛选 · 同一设备每场只保留 1 票</div>
       <div class="zero-song-toolbar">
-        <div class="nav-segment zero-song-seg" id="pt-song-seg" role="tablist" aria-label="想听歌单分类">
+        <div class="nav-segment zero-song-seg" id="pt-song-seg" role="tablist" aria-label="想听歌单类型筛选">
           ${SONG_CATEGORIES.map((cat, i) => `<button type="button" class="nav-pill${i === 0 ? ' nav-pill-active' : ''}" data-song-cat="${cat.key}" role="tab" aria-selected="${i === 0 ? 'true' : 'false'}">${esc(cat.label)}</button>`).join('')}
         </div>
-        <input type="search" id="pt-song-search" class="zero-song-search" placeholder="搜当前分类曲名" autocomplete="off" />
+        <div class="zero-song-filter-row">
+          <span class="zero-song-filter-label">成员</span>
+          <div class="zero-song-chip-group" id="pt-song-member" role="group" aria-label="按成员筛选">
+            ${SONG_MEMBER_FILTERS.map((m, i) => `<button type="button" class="zero-song-chip${i === 0 ? ' is-on' : ''}" data-song-member="${esc(m.key)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${esc(m.label)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="zero-song-filter-row">
+          <span class="zero-song-filter-label">组合</span>
+          <div class="zero-song-chip-group" id="pt-song-combo" role="group" aria-label="按组合筛选">
+            <button type="button" class="zero-song-chip is-on" data-song-combo="all" aria-pressed="true">全部组合</button>
+          </div>
+        </div>
+        <input type="search" id="pt-song-search" class="zero-song-search" placeholder="搜曲名 / 成员 / 组合" autocomplete="off" />
       </div>
       <div id="pt-song-loading" class="pt-muted">正在读取演出歌单库…</div>
       <div id="pt-song-browser" class="hidden">
         <div class="zero-song-list" id="pt-song-list"></div>
-        <div class="pt-muted zero-song-empty hidden" id="pt-song-empty">当前分类没有匹配曲目</div>
+        <div class="pt-muted zero-song-empty hidden" id="pt-song-empty">当前筛选没有匹配曲目</div>
       </div>
       <div class="pt-muted" id="pt-song-foot">当前场次：${showId ? esc(zeroShowLabelById(showId)) : '暂无演出场次'}。再次点击已选曲目可取消，点另一首会自动改票。</div>`;
   }
@@ -915,21 +935,63 @@
     const select = $('#pt-song-show', body);
     let showId = select ? select.value : zeroSelectedShowId();
     let busy = false;
-    let activeCat = 'group';
+    let activeCat = 'all';
+    let activeMember = 'all';
+    let activeCombo = 'all';
     let keyword = '';
     let songCounts = {};
     const listEl = $('#pt-song-list', body);
     const searchEl = $('#pt-song-search', body);
     const segEl = $('#pt-song-seg', body);
+    const memberEl = $('#pt-song-member', body);
+    const comboEl = $('#pt-song-combo', body);
 
-    // 只给真正的特殊曲目（限定 / 跨代合作 / 成员合作）挂角标；普通团曲、单人、双人曲不再堆角标
-    function songTagLabel(song) {
-      const tag = String(song.tag || '').trim();
-      if (!tag) return '';
-      if (/限定/.test(tag)) return '限定';
-      if (/跨代合作/.test(tag)) return '跨代合作';
-      if (/[x×]/i.test(tag) && song.category !== 'solo') return tag;
-      return '';
+    function songTypeLabel(song) {
+      const type = song.type || song.category || 'group';
+      if (type === 'limited') return '限定';
+      if (type === 'solo') return `单人 · ${(song.members && song.members[0]) || '成员待确认'}`;
+      if (type === 'duo') return `双人 · ${song.combo || '组合待确认'}`;
+      return '团曲';
+    }
+    function syncFilterUi() {
+      if (segEl) {
+        $all('[data-song-cat]', segEl).forEach(btn => {
+          const on = btn.dataset.songCat === activeCat;
+          btn.classList.toggle('nav-pill-active', on);
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+      }
+      if (memberEl) {
+        $all('[data-song-member]', memberEl).forEach(btn => {
+          const on = btn.dataset.songMember === activeMember;
+          btn.classList.toggle('is-on', on);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      if (comboEl) {
+        $all('[data-song-combo]', comboEl).forEach(btn => {
+          const on = btn.dataset.songCombo === activeCombo;
+          btn.classList.toggle('is-on', on);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+    }
+    function renderComboOptions() {
+      if (!comboEl) return;
+      const combos = [];
+      const seen = new Set();
+      let pendingCount = 0;
+      songLibraryCache.forEach(song => {
+        if (song.comboPending) pendingCount += 1;
+        if ((song.type || song.category) !== 'duo' || !song.combo || seen.has(song.combo)) return;
+        seen.add(song.combo);
+        combos.push(song.combo);
+      });
+      const opts = [{ key: 'all', label: '全部组合' }];
+      combos.forEach(combo => opts.push({ key: combo, label: combo }));
+      if (pendingCount) opts.push({ key: '__pending__', label: `待确认（${pendingCount}）` });
+      if (activeCombo !== 'all' && !opts.some(opt => opt.key === activeCombo)) activeCombo = 'all';
+      comboEl.innerHTML = opts.map(opt => `<button type="button" class="zero-song-chip${activeCombo === opt.key ? ' is-on' : ''}" data-song-combo="${esc(opt.key)}" aria-pressed="${activeCombo === opt.key ? 'true' : 'false'}">${esc(opt.label)}</button>`).join('');
     }
     function applyMine() {
       if (!listEl) return;
@@ -959,19 +1021,36 @@
       const kw = keyword.trim().toLowerCase();
       const orderIndex = new Map(songLibraryCache.map((song, i) => [song.key, i]));
       const rows = songLibraryCache.filter(song => {
-        if (song.category !== activeCat) return false;
+        const type = song.type || song.category || 'group';
+        if (activeCat !== 'all' && type !== activeCat) return false;
+        if (activeMember !== 'all' && !(song.members || []).includes(activeMember)) return false;
+        if (activeCombo !== 'all') {
+          if (activeCombo === '__pending__') {
+            if (!song.comboPending) return false;
+          } else if (song.combo !== activeCombo) {
+            return false;
+          }
+        }
         if (!kw) return true;
-        return song.title.toLowerCase().includes(kw) || String(song.tag || '').toLowerCase().includes(kw);
+        const hay = [
+          song.title, song.tag, song.typeLabel,
+          (song.members || []).join(' '), song.combo || ''
+        ].join(' ').toLowerCase();
+        return hay.includes(kw);
       }).sort((a, b) => {
         const diff = (Number(songCounts[b.key]) || 0) - (Number(songCounts[a.key]) || 0);
         return diff || (orderIndex.get(a.key) - orderIndex.get(b.key));
       });
       listEl.innerHTML = rows.map(song => {
-        const tagLabel = songTagLabel(song);
+        const typeLabel = songTypeLabel(song);
+        const isPending = !!(song.comboPending || song.memberPending);
+        const pendingTitle = song.memberPending
+          ? ' title="成员归属待确认"'
+          : (song.comboPending ? ` title="原始标签：${esc(song.tag || '组合待确认')}"` : '');
         return `
           <div class="zero-song-row" data-song-row="${song.key}">
             <button type="button" class="zero-song-btn" data-song-key="${song.key}" aria-pressed="false">
-              <span class="zero-song-title">${esc(song.title)}${tagLabel ? `<span class="zero-song-tag">${esc(tagLabel)}</span>` : ''}</span>
+              <span class="zero-song-title">${esc(song.title)}<span class="zero-song-tag${isPending ? ' is-pending' : ''}"${pendingTitle}>${esc(typeLabel)}</span></span>
               <span class="zero-song-count" data-song-count="${song.key}">·</span>
             </button>
             <div class="zero-song-bar"><span data-song-bar="${song.key}" style="width:0%"></span></div>
@@ -985,13 +1064,11 @@
     function setCategory(cat) {
       if (!SONG_CATEGORIES.some(c => c.key === cat)) return;
       activeCat = cat;
-      if (segEl) {
-        $all('[data-song-cat]', segEl).forEach(btn => {
-          const on = btn.dataset.songCat === cat;
-          btn.classList.toggle('nav-pill-active', on);
-          btn.setAttribute('aria-selected', on ? 'true' : 'false');
-        });
+      if (cat === 'group' || cat === 'limited') {
+        activeMember = 'all';
+        activeCombo = 'all';
       }
+      syncFilterUi();
       renderList();
       if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs();
     }
@@ -1021,6 +1098,34 @@
       segEl.addEventListener('click', ev => {
         const btn = ev.target.closest ? ev.target.closest('[data-song-cat]') : null;
         if (btn) setCategory(btn.dataset.songCat);
+      });
+    }
+    if (memberEl) {
+      memberEl.addEventListener('click', ev => {
+        const btn = ev.target.closest ? ev.target.closest('[data-song-member]') : null;
+        if (!btn) return;
+        activeMember = btn.dataset.songMember || 'all';
+        if (activeMember !== 'all') {
+          activeCombo = 'all';
+          if (activeCat === 'group' || activeCat === 'limited') activeCat = 'all';
+        }
+        syncFilterUi();
+        renderList();
+        if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs();
+      });
+    }
+    if (comboEl) {
+      comboEl.addEventListener('click', ev => {
+        const btn = ev.target.closest ? ev.target.closest('[data-song-combo]') : null;
+        if (!btn) return;
+        activeCombo = btn.dataset.songCombo || 'all';
+        if (activeCombo !== 'all') {
+          activeMember = 'all';
+          if (activeCat === 'group' || activeCat === 'limited') activeCat = 'all';
+        }
+        syncFilterUi();
+        renderList();
+        if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs();
       });
     }
     if (searchEl) {
@@ -1064,9 +1169,16 @@
       if (browser) browser.classList.remove('hidden');
       const subtitle = $('#pt-song-subtitle', body);
       if (subtitle) {
-        const catCounts = SONG_CATEGORIES.map(cat => `${cat.label} ${list.filter(s => s.category === cat.key).length}`).join(' · ');
-        subtitle.textContent = `曲库共 ${list.length} 首 · ${catCounts} · 同一设备每场只保留 1 票`;
+        const typeCounts = SONG_CATEGORIES
+          .filter(cat => cat.key !== 'all')
+          .map(cat => `${cat.label} ${list.filter(s => (s.type || s.category) === cat.key).length}`)
+          .join(' · ');
+        const comboPendingCount = list.filter(s => s.comboPending).length;
+        const memberPendingCount = list.filter(s => s.memberPending).length;
+        subtitle.textContent = `曲库共 ${list.length} 首 · ${typeCounts}${comboPendingCount ? ` · 组合待确认 ${comboPendingCount} 首` : ''}${memberPendingCount ? ` · 成员待确认 ${memberPendingCount} 首` : ''} · 同一设备每场只保留 1 票`;
       }
+      renderComboOptions();
+      syncFilterUi();
       renderList();
       if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs();
       loadCloud(false);
