@@ -26524,3 +26524,40 @@ body.home-v5-active .header-brand-logo { height: 40px; }
   .woodfish-fab-wrap,
   #woodfish-restore { display: none !important; }
 }
+
+/* ============ 工具页 v2：主推大卡 / 低频折叠 / 导出角标开关 ============ */
+.pt-feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 2px 0 6px; }
+.pt-feature-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 16px; border-radius: var(--radius-xl, 16px); border: 1px solid rgba(148, 163, 184, .26); background: linear-gradient(145deg, rgba(255,255,255,.97) 0%, rgba(241,245,249,.9) 58%, rgba(226,232,240,.78) 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.96), 0 8px 24px rgba(15,23,42,.07); color: var(--color-slate-900, #0f172a); text-align: left; text-decoration: none; font: inherit; cursor: pointer; overflow: hidden; transition: transform .16s ease, box-shadow .16s ease; }
+.pt-feature-card:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.98), 0 12px 28px rgba(15,23,42,.10); }
+.pt-feature-card--focus { grid-column: 1 / -1; min-height: 126px; background: linear-gradient(122deg, #fbfdff 0%, #edf3f9 48%, #dfe8f3 100%); }
+.pt-feature-card--focus::before { content: ''; position: absolute; right: -54px; top: -74px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(100,116,139,.20) 0%, rgba(100,116,139,0) 68%); pointer-events: none; }
+.pt-feature-card--live, .pt-feature-card--grid { min-height: 132px; }
+.pt-feature-card--live::before, .pt-feature-card--grid::before { content: ''; position: absolute; right: -36px; bottom: -56px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, rgba(148,163,184,.16) 0%, rgba(148,163,184,0) 70%); pointer-events: none; }
+.pt-feature-icon { position: relative; z-index: 1; width: 36px; height: 36px; margin-bottom: 12px; display: inline-flex; align-items: center; justify-content: center; border-radius: 11px; border: 1px solid rgba(148,163,184,.30); background: rgba(255,255,255,.74); color: var(--color-slate-700, #334155); box-shadow: inset 0 1px 0 rgba(255,255,255,.96); }
+.pt-feature-icon .pt-svg { width: 20px; height: 20px; }
+.pt-feature-badge { position: absolute; z-index: 1; top: 14px; right: 14px; font-size: 9px; line-height: 1; font-weight: 800; letter-spacing: .12em; color: var(--color-slate-500, #64748b); padding: 4px 7px; border-radius: var(--radius-pill, 999px); background: rgba(255,255,255,.62); border: 1px solid rgba(148,163,184,.24); }
+.pt-feature-title { position: relative; z-index: 1; font-size: 16px; line-height: 1.25; font-weight: 800; color: var(--color-slate-900, #0f172a); }
+.pt-feature-card--focus .pt-feature-title { font-size: 20px; }
+.pt-feature-desc { position: relative; z-index: 1; margin-top: 5px; font-size: 11.5px; line-height: 1.5; color: var(--color-slate-500, #64748b); }
+.pt-feature-cta { position: relative; z-index: 1; margin-top: auto; padding-top: 12px; font-size: 11px; font-weight: 700; color: var(--color-slate-600, #475569); display: inline-flex; align-items: center; gap: 4px; }
+.pt-group--foldable.is-collapsed:not(.is-search-open) { display: none !important; }
+.pt-fold-toggle { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 42px; margin-top: 2px; padding: 0 14px; border-radius: var(--radius-lg, 12px); border: 1px dashed rgba(148,163,184,.5); background: rgba(255,255,255,.56); color: var(--color-slate-600, #475569); font-size: 12px; font-weight: 700; cursor: pointer; }
+.pt-fold-toggle:hover { background: rgba(255,255,255,.82); border-color: rgba(100,116,139,.45); }
+.pt-fold-arrow { width: 15px; height: 15px; transition: transform .18s ease; }
+.pt-fold-toggle[aria-expanded="true"] .pt-fold-arrow { transform: rotate(180deg); }
+.tw-export-watermark { min-height: 30px; padding: 3px 9px; border: 1px solid rgba(148,163,184,.32); border-radius: var(--radius-pill, 999px); background: rgba(255,255,255,.68); font-size: 11px; white-space: nowrap; }
+.tw-export-watermark input { accent-color: var(--color-slate-600, #475569); }
+.collection-preview-watermark { margin-right: 4px; }
+@media (max-width: 640px) {
+  .pt-feature-grid { gap: 8px; }
+  .pt-feature-card { padding: 13px 12px; border-radius: var(--radius-lg, 12px); }
+  .pt-feature-card--focus { min-height: 116px; }
+  .pt-feature-card--live, .pt-feature-card--grid { min-height: 128px; }
+  .pt-feature-icon { width: 32px; height: 32px; margin-bottom: 9px; border-radius: 10px; }
+  .pt-feature-title { font-size: 14px; }
+  .pt-feature-card--focus .pt-feature-title { font-size: 18px; }
+  .pt-feature-desc { font-size: 10.5px; line-height: 1.42; }
+  .pt-feature-cta { padding-top: 9px; font-size: 10px; }
+  .pt-feature-badge { top: 11px; right: 11px; font-size: 8px; padding: 3px 6px; }
+  .pt-fold-toggle { min-height: 40px; font-size: 11.5px; }
+}

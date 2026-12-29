@@ -54,8 +54,8 @@
   }
 
   const TOOLS = [
-    { key: 'light', icon: 'light', title: '补光灯', desc: '全屏纯色 · 应援色', aliases: '补光 灯 应援色 屏幕 亮 提亮 light', group: '演出现场' },
-    { key: 'ticket', icon: 'ticket', title: '抢票练习', desc: '抢票时钟 · 练手速 · 模拟练习', aliases: '抢票练习 抢票时钟 练手速 校时倒计时 卡点反应 秒表 抢票模拟练习 大麦 猫眼 携程 坤音商城 选票档 观演人 提交支付 计时打分 抢票 模拟 练习 ticket clock practice', group: '演出现场' },
+    { key: 'light', icon: 'light', title: '补光灯', desc: '全屏纯色 · 亮度可调', aliases: '补光 灯 氛围色 屏幕 亮 提亮 light', group: '演出现场' },
+    { key: 'ticket', icon: 'ticket', title: '抢票练习', desc: '抢票时钟 · 练手速 · 模拟练习', aliases: '抢票练习 抢票时钟 练手速 校时倒计时 卡点反应 秒表 抢票模拟练习 大麦 猫眼 携程 官方商城 选票档 观演人 提交支付 计时打分 抢票 模拟 练习 ticket clock practice', group: '演出现场' },
     { key: 'aa', icon: 'aa', title: '多人 AA 结算器', desc: 'AA 分账 · 一键算转账', aliases: 'AA 分账 结算 转账 账本 聚餐 均摊 分摊', group: '实用效率' },
     { key: 'fx', icon: 'fx', title: '实时汇率换算', desc: '常用币种 · 输入即换算', aliases: '汇率 换算 货币 外币 换汇 日元 美元 港币 fx', group: '实用效率' },
     { key: 'qr', icon: 'qr', title: '二维码工具', desc: '生成美化 · 图片识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
@@ -283,6 +283,7 @@
   // ---------- 本地演出快捷时间（不请求 Supabase） ----------
   function localSaleRows() {
     const rows = [];
+    if (document.body.classList.contains('tool-mode')) return rows;
     try {
       const records = typeof getMergedShowRecords === 'function' ? getMergedShowRecords() : [];
       records.forEach(entry => {
@@ -307,7 +308,7 @@
   const PRESET_CHECKLIST = [
     { id: 'idcard', label: '身份证' },
     { id: 'powerbank', label: '充电宝' },
-    { id: 'lightstick', label: '应援棒·电池' },
+    { id: 'lightstick', label: '荧光棒·电池' },
     { id: 'throat', label: '润喉糖·纸巾' }
   ];
   const DEFAULT_SQUAD_NODES = [
@@ -323,7 +324,7 @@
     { key: 'taxi', label: '散场打车', opts: [['easy', '好打'], ['queue', '排队中'], ['crowded', '拥挤']] }
   ];
   const SONG_CATEGORIES = [
-    { key: 'group', label: '团曲（ONER）' },
+    { key: 'group', label: '团曲' },
     { key: 'solo', label: '单人' },
     { key: 'duo', label: '双人' }
   ];
@@ -1115,6 +1116,7 @@
           ${chips.map(c => `<button type="button" class="pt-chip" data-time="${esc(c.time)}">${esc(c.title)}</button>`).join('') || '<span class="pt-muted">本机暂无待开票场次，可手动选时间</span>'}
         </div>
         <div class="pt-row"><span class="pt-label">开票时间</span><input type="datetime-local" id="pt-clock-date" step="1" /></div>
+        <div class="pt-btn-row"><button type="button" class="pt-secondary" id="pt-clock-ics">导出日历提醒 .ics</button></div>
         <div class="pt-countdown-big" id="pt-clock-big">--</div>
         <div class="pt-muted" id="pt-clock-offset">本机时间为准</div>
       </div>
@@ -1212,8 +1214,8 @@
         stepNames: { detail: '① 选日期/票档', order: '② 订单填写', queue: '③ 确认提交 · 排队', reflow: '④ 回流捡漏', pay: '⑤ 支付' },
         orderTitle: '订单填写（示例）', orderBtn: '确认提交', orderExtra: '示例订单 · 数量 2 张 · 无需选座', payTitle: '携程支付（模拟）', payBtn: '确认支付', payMethod: '在线支付'
       },
-      kunyin: {
-        id: 'kunyin', name: '坤音商城', brand: '坤音商城小程序 · 模拟',
+      official: {
+        id: 'official', name: '官方商城', brand: '官方票务小程序 · 模拟',
         event: '示例艺人「星河漫游」示例音乐会 · 海岸场', date: '2030年6月01日 19:00', venue: '示例湾 · 星河小剧场',
         tiers: [
           { id: 'ky188', name: '示例看台 188', price: 188, left: 18 },
@@ -1753,7 +1755,7 @@
       <div class="pt-btn-row">
         <button type="button" class="pt-secondary" id="pt-aa-copy">复制明细</button>
         <button type="button" class="pt-secondary" id="pt-aa-image">生成长图</button>
-        <button type="button" class="pt-secondary pt-btn-with-icon" id="pt-aa-share"><svg class="pt-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="m8.2 10.8 6.6-3.6M8.2 13.2l6.6 3.6"/></svg>共享账本</button>
+        <label class="pt-check tw-export-watermark"><input type="checkbox" data-export-watermark-toggle onchange="setExportWatermark(this.checked)" /> 长图加角标</label>
       </div>`;
   }
 
@@ -1921,6 +1923,44 @@
     clockTimer = 0;
     tick();
     $all('.pt-chip[data-time]', body).forEach(btn => btn.addEventListener('click', () => { dateInput.value = btn.dataset.time.slice(0, 16); }));
+    const icsBtn = $('#pt-clock-ics', body);
+    if (icsBtn) icsBtn.addEventListener('click', () => {
+      const raw = String(dateInput.value || '').trim();
+      const dt = raw ? new Date(raw) : null;
+      if (!dt || Number.isNaN(dt.getTime())) return toast('请先选择开票时间');
+      const pad2 = n => String(n).padStart(2, '0');
+      const fmtIcs = date => `${date.getUTCFullYear()}${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}T${pad2(date.getUTCHours())}${pad2(date.getUTCMinutes())}${pad2(date.getUTCSeconds())}Z`;
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//General Toolbox//CN',
+        'CALSCALE:GREGORIAN',
+        'BEGIN:VEVENT',
+        `UID:ticket-${Date.now()}@local`,
+        `DTSTAMP:${fmtIcs(new Date())}`,
+        `DTSTART:${fmtIcs(dt)}`,
+        `DTEND:${fmtIcs(new Date(dt.getTime() + 30 * 60000))}`,
+        'SUMMARY:开票提醒',
+        'DESCRIPTION:提前检查网络与登录状态，准点开抢',
+        'BEGIN:VALARM',
+        'TRIGGER:-PT10M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:开票提醒',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ];
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `开票提醒-${fmtIcs(dt).slice(0, 8)}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('已导出 .ics 日历文件');
+    });
 
     const swTime = $('#pt-stopwatch-time', body), laps = $('#pt-stop-laps', body);
     if (!swTime || !laps) return;
@@ -2099,7 +2139,6 @@
       try { aaLongImage(data); }
       catch (err) { toast(`生成长图失败：${err && err.message ? err.message : '请重试'}`); }
     });
-    $('#pt-aa-share', body).addEventListener('click', () => openAAShareSheet(data.current));
     render();
   }
 
@@ -2190,7 +2229,7 @@
     };
     let y = 44;
     ctx.fillStyle = '#64748B'; ctx.font = `600 14px ${font}`;
-    ctx.fillText('ONERLAND · AA SETTLEMENT', 36, y);
+    ctx.fillText(typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled() ? 'ONERLAND · AA SETTLEMENT' : 'AA SETTLEMENT', 36, y);
     y += 42;
     ctx.fillStyle = '#0F172A'; ctx.font = `800 34px ${font}`;
     ctx.fillText(fitCanvasText(ctx, data.current || 'AA 结算', W - 72), 36, y);
@@ -2256,7 +2295,7 @@
     });
 
     ctx.fillStyle = '#94A3B8'; ctx.font = `600 13px ${font}`; ctx.textAlign = 'center';
-    ctx.fillText('ONERLAND 本机生成', W / 2, H - 34);
+    ctx.fillText(typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled() ? 'ONERLAND 本机生成' : '本机生成', W / 2, H - 34);
     ctx.textAlign = 'left';
     let dataUrl;
     try { dataUrl = canvas.toDataURL('image/png'); }
@@ -2589,11 +2628,11 @@
     const grid = document.getElementById('pt-wave1-grid');
     if (!grid) return;
     recentRegistry.clear();
-    $all('.pt-card', grid).forEach(card => {
+    $all('.pt-card, .pt-feature-card', grid).forEach(card => {
       if (card.dataset.adminOnly === '1' && !zeroCommentAdminAllowed()) return;
-      const titleEl = $('.pt-card-title', card);
-      const descEl = $('.pt-card-desc', card);
-      const iconEl = $('.pt-card-icon', card);
+      const titleEl = $('.pt-card-title, .pt-feature-title', card);
+      const descEl = $('.pt-card-desc, .pt-feature-desc', card);
+      const iconEl = $('.pt-card-icon, .pt-feature-icon', card);
       const title = (titleEl ? titleEl.textContent : '').trim();
       if (!title) return;
       const id = card.dataset.tool || title;
@@ -2665,7 +2704,7 @@
   function findOriginalToolCard(id) {
     const grid = document.getElementById('pt-wave1-grid');
     if (!grid) return null;
-    return $all('.pt-card', grid).find(card => (card.dataset.toolId || card.dataset.tool || ($('.pt-card-title', card) || {}).textContent || '').trim() === id) || null;
+    return $all('.pt-card, .pt-feature-card', grid).find(card => (card.dataset.toolId || card.dataset.tool || ($('.pt-card-title, .pt-feature-title', card) || {}).textContent || '').trim() === id) || null;
   }
 
   function syncToolGroupLayout() {
@@ -2684,11 +2723,11 @@
     if (!grid.dataset.bound) {
       grid.dataset.bound = '1';
       grid.addEventListener('click', ev => {
-        const card = ev.target.closest('.pt-card');
+        const card = ev.target.closest('.pt-card, .pt-feature-card');
         if (card && card.dataset.adminOnly === '1' && !zeroCommentAdminAllowed()) return;
         if (card && card.dataset.toolId) recordRecentTool(card.dataset.toolId);
         const btn = ev.target.closest('[data-tool]');
-        if (btn) openModal(btn.dataset.tool);
+        if (btn && card && card.classList.contains('pt-card')) openModal(btn.dataset.tool);
       });
     }
     const recentBox = document.getElementById('tool-recent-grid');
@@ -2712,19 +2751,35 @@
     const input = document.getElementById('pt-search-input');
     const clearBtn = document.getElementById('pt-search-clear');
     const empty = document.getElementById('pt-search-empty');
+    const foldBtn = document.getElementById('pt-fold-toggle');
+    const mediaGroup = document.getElementById('pt-group-media');
+    if (foldBtn && mediaGroup && !foldBtn.dataset.bound) {
+      foldBtn.dataset.bound = '1';
+      foldBtn.addEventListener('click', () => {
+        const collapsed = mediaGroup.classList.toggle('is-collapsed');
+        foldBtn.setAttribute('aria-expanded', String(!collapsed));
+        const label = foldBtn.querySelector('.pt-fold-label');
+        if (label) label.textContent = collapsed ? '展开更多影像工具' : '收起影像工具';
+        syncToolGroupLayout();
+      });
+    }
     if (!input || input.dataset.bound) return;
     input.dataset.bound = '1';
     function applyFilter() {
       const q = String(input.value || '').trim().toLowerCase();
       if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+      if (foldBtn) foldBtn.classList.toggle('hidden', !!q);
+      if (mediaGroup) mediaGroup.classList.toggle('is-search-open', !!q);
       let total = 0;
-      $all('.pt-card', grid).forEach(card => {
+      $all('.pt-card, .pt-feature-card', grid).forEach(card => {
         const adminBlocked = card.dataset.adminOnly === '1' && !zeroCommentAdminAllowed();
-        const hit = !adminBlocked && (!q || (card.dataset.search || '').includes(q));
+        const hit = !adminBlocked && (!q || (card.dataset.search || '').toLowerCase().includes(q));
         card.classList.toggle('hidden', !hit);
         if (hit) total++;
       });
       syncToolGroupLayout();
+      const featureGrid = $('.pt-feature-grid', grid);
+      if (featureGrid) featureGrid.classList.toggle('hidden', $all('.pt-feature-card:not(.hidden)', featureGrid).length === 0);
       $all('.pt-group', grid).forEach(group => {
         const visible = $all('.pt-card:not(.hidden)', group).length;
         group.classList.toggle('hidden', visible === 0);

@@ -245,7 +245,7 @@
   function addWatermarkLayer(type, text) {
     const item = activeItem(); if (!item) return;
     if (item.state.wm.layers.length >= 2) { toast('最多添加 2 层水印'); return; }
-    const layer = { id: `wm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, type: type || 'text', text: text || 'ONERLAND', x: 0.5, y: 0.84, scale: 1, rotation: 0, opacity: 0.85, blend: 'source-over', tile: false, gap: 1.4, visible: true, color: '#ffffff', fontFamily: 'system', fontWeight: 700, italic: false, stroke: true, shadow: false, letterSpacing: 0 };
+    const layer = { id: `wm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, type: type || 'text', text: text || '', x: 0.5, y: 0.84, scale: 1, rotation: 0, opacity: 0.85, blend: 'source-over', tile: false, gap: 1.4, visible: true, color: '#ffffff', fontFamily: 'system', fontWeight: 700, italic: false, stroke: true, shadow: false, letterSpacing: 0 };
     item.state.wm.layers.push(layer); item.state.wm.active = item.state.wm.layers.length - 1;
     commit(item, '添加水印'); renderPanel(); schedulePreview();
   }

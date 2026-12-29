@@ -498,12 +498,24 @@
     return category.color;
   }
 
+  function inToolMode() {
+    return document.body.classList.contains('tool-mode') || (typeof window.isToolMode === 'function' && window.isToolMode());
+  }
+
+  function memberDisplayName(item) {
+    if (inToolMode()) return String(item && item.customMember || '').trim() || '通用';
+    const member = MEMBER_MAP[item && item.member] || MEMBER_MAP.group;
+    return member.label;
+  }
+
   function memberColors(item) {
+    if (inToolMode()) return null;
     const member = MEMBER_MAP[item.member] || MEMBER_MAP.group;
     return Array.isArray(member.colors) && member.colors.length > 1 ? member.colors : null;
   }
 
   function memberColor(item) {
+    if (inToolMode()) return '#64748b';
     const member = MEMBER_MAP[item.member] || MEMBER_MAP.group;
     if (member.id === 'group') {
       try {
@@ -581,7 +593,7 @@
         ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy">` : `<div class="collection-placeholder">${category.icon}</div>`}
         <div class="collection-card-badges">
           <span class="collection-badge is-category">${esc(category.short)}</span>
-          <span class="collection-badge is-member${colors ? ' is-duo' : ''}" style="${memberStyle}">${esc((typeof window.isToolMode === 'function' && window.isToolMode()) ? (item.customMember || '自定义') : member.label)}</span>
+          <span class="collection-badge is-member${colors ? ' is-duo' : ''}" style="${memberStyle}">${esc(memberDisplayName(item))}</span>
         </div>
         ${price ? `<span class="collection-price-tag">${esc(price)}</span>` : ''}
         ${sold ? '<span class="collection-sold-stamp"><b>已出</b><small>SOLD</small></span>' : ''}
@@ -1387,7 +1399,7 @@
       checklist: checklistState.data
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    downloadBlob(blob, `ONERLAND卡册与账本完整备份_${todayKey()}.json`);
+    downloadBlob(blob, `${inToolMode() ? '卡册与账本完整备份' : 'ONERLAND卡册与账本完整备份'}_${todayKey()}.json`);
     toast('卡册与账本备份已导出');
   }
 
@@ -1586,7 +1598,7 @@
     ctx.restore();
 
     const firstW = drawBadge(ctx, category.short, x + 14, y + 14, w * 0.45, { color: '#475569' });
-    drawBadge(ctx, member.label, x + 20 + firstW, y + 14, w - firstW - 34, colors ? {
+    drawBadge(ctx, memberDisplayName(item), x + 20 + firstW, y + 14, w - firstW - 34, colors ? {
       color: '#ffffff',
       gradient: colors,
       stroke: 'rgba(255,255,255,0.72)'
@@ -1685,7 +1697,7 @@
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#be123c';
     ctx.font = `800 13px "PingFang SC","Microsoft YaHei",sans-serif`;
-    ctx.fillText('ONERLAND · COLLECTION ARCHIVE', pad, 42);
+    ctx.fillText(typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled() ? 'ONERLAND · COLLECTION ARCHIVE' : 'COLLECTION ARCHIVE', pad, 42);
     ctx.fillStyle = '#0f172a';
     ctx.font = `900 40px "PingFang SC","Microsoft YaHei",sans-serif`;
     const title = state.filters.status === 'wanted'
@@ -1747,7 +1759,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#94a3b8';
     ctx.font = `600 13px "PingFang SC","Microsoft YaHei",sans-serif`;
-    ctx.fillText('数据仅保存在本地浏览器 · ONERLAND 卡册与周边', logicalW / 2, logicalH - footerH / 2);
+    ctx.fillText(typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled() ? '数据仅保存在本地浏览器 · ONERLAND 卡册与周边' : '数据仅保存在本地浏览器 · 本地导出', logicalW / 2, logicalH - footerH / 2);
     return canvas.toDataURL('image/png');
   }
 
@@ -1785,7 +1797,7 @@
     if (!state.lastCanvasDataUrl) return;
     const link = document.createElement('a');
     link.href = state.lastCanvasDataUrl;
-    link.download = `ONERLAND盘点_${todayKey()}.png`;
+    link.download = `盘点_${todayKey()}.png`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1810,7 +1822,7 @@
     }
     const stats = totals();
     const lines = [
-      `🎒 ONERLAND 卡册与周边盘点 · ${todayKey()}`,
+      `🎒 卡册与周边盘点 · ${todayKey()}`,
       state.data.meta.exportTitle ? `出物说明：${state.data.meta.exportTitle}` : '',
       state.data.meta.exportContact ? `联系暗号：${state.data.meta.exportContact}` : '',
       state.data.meta.exportNote ? `交易备注：${state.data.meta.exportNote}` : '',
@@ -1825,7 +1837,7 @@
       const priceParts = [];
       if (item.buyPrice > 0) priceParts.push(`买入 ¥${money(item.buyPrice)}`);
       if (item.sellPrice > 0) priceParts.push(`${item.status === 'sold' ? '售出' : '出价'} ¥${money(item.sellPrice)}`);
-      lines.push(`${index + 1}. ${item.name} | ${category.short} | ${member.label} | ${status.short} ×${qty}${priceParts.length ? ` | ${priceParts.join(' / ')}` : ''}${item.note ? ` | ${item.note}` : ''}`);
+      lines.push(`${index + 1}. ${item.name} | ${category.short}${inToolMode() ? '' : ` | ${memberDisplayName(item)}`} | ${status.short} ×${qty}${priceParts.length ? ` | ${priceParts.join(' / ')}` : ''}${item.note ? ` | ${item.note}` : ''}`);
     });
     return lines.join('\n');
   }
@@ -2053,4 +2065,18 @@
     renderAll();
     if (state.activeTab === 'guide') renderGuide();
   };
+
+  // 消费 ?open=ledger / binder / checklist / wallet 直达链接
+  function consumeCollectionDirectOpen() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const open = String(params.get('open') || '').trim().toLowerCase();
+      if (!['binder', 'ledger', 'checklist', 'wallet'].includes(open)) return;
+      window.setTimeout(() => {
+        if (typeof window.openCollectionModal === 'function') window.openCollectionModal(open === 'binder' ? '' : open);
+      }, 120);
+    } catch (e) { /* ignore */ }
+  }
+  if (document.readyState === 'complete') consumeCollectionDirectOpen();
+  else window.addEventListener('load', consumeCollectionDirectOpen, { once: true });
 })();

@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="light" />
   <title>ONERLAND</title>
-  <meta name="onerland-version" content="20261229_0282" />
+  <meta name="onerland-version" content="20261229_0283" />
   <!-- 自托管 Tailwind Play CDN：去掉第三方依赖，避免 CDN 不可达时全站样式失效 -->
-  <script src="./js/vendor/tailwind.js?v=20261229_0282"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=20261229_0282" />
-  <link rel="stylesheet" href="./css/design-tokens.css?v=20261229_0282" />
-  <link rel="stylesheet" href="./css/shows-v2.css?v=20261229_0282" />
-  <link rel="stylesheet" href="./css/music-v2.css?v=20261229_0282" />
-  <link rel="stylesheet" href="./css/photo-studio.css?v=20261229_0282" />
-  <link rel="stylesheet" href="./css/mini-phone.css?v=20261229_0282" />
-  <link rel="manifest" href="./manifest.json?v=20261229_0282" />
+  <script src="./js/vendor/tailwind.js?v=20261229_0283"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=20261229_0283" />
+  <link rel="stylesheet" href="./css/design-tokens.css?v=20261229_0283" />
+  <link rel="stylesheet" href="./css/shows-v2.css?v=20261229_0283" />
+  <link rel="stylesheet" href="./css/music-v2.css?v=20261229_0283" />
+  <link rel="stylesheet" href="./css/photo-studio.css?v=20261229_0283" />
+  <link rel="stylesheet" href="./css/mini-phone.css?v=20261229_0283" />
+  <link rel="manifest" href="./manifest.json?v=20261229_0283" />
   <script>
     // ?go= / #feature 直达时跳过品牌开屏，直接从图标落到目标页
     (function () {
@@ -41,9 +41,9 @@
   <link rel="dns-prefetch" href="https://xtgkepaqikpzvmpkoxsa.supabase.co" />
   <link rel="canonical" href="https://onerland.com/" />
   <meta property="og:url" content="https://onerland.com/" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261229_0282" />
-  <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg?v=20261229_0282" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261229_0282" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=20261229_0283" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg?v=20261229_0283" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=20261229_0283" />
   <meta name="theme-color" content="#10142E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -107,7 +107,7 @@
         </g>
       </svg>
     </div>
-    <img class="splash-v2-reduced-logo" src="./assets/logo/onerland-logo-lockup-light.svg?v=20261229_0282" alt="" aria-hidden="true" />
+    <img class="splash-v2-reduced-logo" src="./assets/logo/onerland-logo-lockup-light.svg?v=20261229_0283" alt="" aria-hidden="true" />
   </div>
   <script>
     (function () {
@@ -143,7 +143,7 @@
   <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-slate-300/80">
     <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="header-brand flex items-center gap-2 cursor-pointer select-none" onclick="handleSecretTitleTap()">
-        <h1 class="header-brand-title"><img class="header-brand-logo" src="./assets/logo/onerland-logo-lockup-light.svg?v=20261229_0282" alt="ONERLAND" /></h1>
+        <h1 class="header-brand-title"><img class="header-brand-logo" src="./assets/logo/onerland-logo-lockup-light.svg?v=20261229_0283" alt="ONERLAND" /></h1>
       </div>
 
       <nav class="nav-segment hidden sm:inline-flex text-xs">
@@ -268,6 +268,29 @@
         <div id="pt-search-empty" class="pt-empty hidden">没找到相关工具，换个词试试</div>
 
         <div id="pt-wave1-grid" class="pt-grid">
+          <div class="pt-feature-grid" aria-label="主推工具">
+            <a href="/fancam/" class="pt-feature-card pt-feature-card--focus chronicle-card" data-search="focus 直拍锁人 自动追人 原画导出 fancam">
+              <span class="pt-feature-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4"/><path d="M20 9V5a1 1 0 0 0-1-1h-4"/><path d="M4 15v4a1 1 0 0 0 1 1h4"/><path d="M20 15v4a1 1 0 0 1-1 1h-4"/><circle cx="12" cy="12" r="3"/></svg></span>
+              <span class="pt-feature-badge">主推</span>
+              <span class="pt-feature-title">Focus 直拍锁人</span>
+              <span class="pt-feature-desc">上传直拍视频 · 本地自动锁人 · 原画导出</span>
+              <span class="pt-feature-cta">进入工作台 <span aria-hidden="true">→</span></span>
+            </a>
+            <button type="button" class="pt-feature-card pt-feature-card--live chronicle-card" data-search="live 裁剪 动图 gif 动态照片 实况照片 视频转gif motionphoto" onclick="openMediaTool('live')">
+              <span class="pt-feature-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/><path d="M7 19h10"/></svg></span>
+              <span class="pt-feature-badge">主推</span>
+              <span class="pt-feature-title">Live 动图裁剪</span>
+              <span class="pt-feature-desc">实况 / 视频转 GIF · 裁剪时长与画幅</span>
+              <span class="pt-feature-cta">立即使用 <span aria-hidden="true">→</span></span>
+            </button>
+            <button type="button" class="pt-feature-card pt-feature-card--grid chronicle-card" data-search="拼图九宫格 九宫格切图 拼图 九宫格 无缝分屏 3x3 2x2 3x1 切片 朋友圈 网格 grid" onclick="openImageTool('grid')">
+              <span class="pt-feature-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></span>
+              <span class="pt-feature-badge">主推</span>
+              <span class="pt-feature-title">拼图九宫格</span>
+              <span class="pt-feature-desc">九宫格 / 无缝分屏 · 一图裁多张</span>
+              <span class="pt-feature-cta">立即使用 <span aria-hidden="true">→</span></span>
+            </button>
+          </div>
           <div class="pt-group" data-group="观演核心">
           <div class="pt-group-title">观演核心</div>
           <div class="pt-card-row">
@@ -282,10 +305,10 @@
           <div class="pt-group" data-group="演出现场">
           <div class="pt-group-title">演出现场</div>
           <div class="pt-card-row">
-            <button type="button" class="pt-card chronicle-card" data-search="补光灯 全屏纯色 渐变应援色屏 补光 灯 应援色 屏幕 亮 提亮 light" data-tool="light"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z"/></svg></span><span class="pt-card-main"><span class="pt-card-title">补光灯</span><span class="pt-card-desc">全屏纯色 · 应援色</span></span></button>
-            <button type="button" class="pt-card chronicle-card" data-tool="ticket" data-search="抢票练习 抢票时钟 练手速 校时倒计时 卡点反应 秒表 抢票模拟练习 大麦 猫眼 携程 坤音商城 选票档 观演人 提交支付 计时打分 抢票 模拟 练习 ticket clock practice"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 1 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 0-4Z"/><path d="M13 6v12"/></svg></span><span class="pt-card-main"><span class="pt-card-title">抢票练习</span><span class="pt-card-desc">抢票时钟 · 练手速 · 模拟练习</span></span></button>
-                        <button type="button" class="pt-card chronicle-card pt-card--wide" data-admin-only="1" data-tool="status" data-search="现场状态灯 排队 储物柜 周边 安检 散场 打车 状态灯 status"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="7.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="16.5" r="1"/></svg></span><span class="pt-card-main"><span class="pt-card-title">现场状态灯</span><span class="pt-card-desc">排队 · 储物柜 · 周边 · 打车</span></span></button>
-<button type="button" id="pt-card-led" class="pt-card chronicle-card pt-card--wide" data-search="手持弹幕 横屏灯牌 接机举牌 弹幕 灯牌 led 跑马灯 banner" onclick="openLedBanner()"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 12h12"/></svg></span><span class="pt-card-main"><span class="pt-card-title">手持弹幕</span><span class="pt-card-desc">横屏灯牌 · 接机举牌</span></span></button>
+            <button type="button" class="pt-card chronicle-card" data-search="补光灯 全屏纯色 渐变 氛围色 屏幕 亮 提亮 light" data-tool="light"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z"/></svg></span><span class="pt-card-main"><span class="pt-card-title">补光灯</span><span class="pt-card-desc">全屏纯色 · 亮度可调</span></span></button>
+            <button type="button" class="pt-card chronicle-card" data-tool="ticket" data-search="抢票练习 抢票时钟 练手速 校时倒计时 卡点反应 秒表 抢票模拟练习 大麦 猫眼 携程 官方商城 选票档 观演人 提交支付 计时打分 抢票 模拟 练习 ticket clock practice"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 1 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 0-4Z"/><path d="M13 6v12"/></svg></span><span class="pt-card-main"><span class="pt-card-title">抢票练习</span><span class="pt-card-desc">抢票时钟 · 练手速 · 模拟练习</span></span></button>
+            <button type="button" class="pt-card chronicle-card pt-card--wide" data-admin-only="1" data-tool="status" data-search="现场状态灯 排队 储物柜 周边 安检 散场 打车 状态灯 status"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="7.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="16.5" r="1"/></svg></span><span class="pt-card-main"><span class="pt-card-title">现场状态灯</span><span class="pt-card-desc">排队 · 储物柜 · 周边 · 打车</span></span></button>
+            <button type="button" id="pt-card-led" class="pt-card chronicle-card pt-card--wide" data-search="手持弹幕 横屏灯牌 接机举牌 弹幕 灯牌 led 跑马灯 banner" onclick="openLedBanner()"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 12h12"/></svg></span><span class="pt-card-main"><span class="pt-card-title">手持弹幕</span><span class="pt-card-desc">横屏灯牌 · 接机举牌</span></span></button>
           </div>
         </div>
           <div class="pt-group" data-group="实用效率">
@@ -296,21 +319,22 @@
             <button type="button" class="pt-card chronicle-card" data-search="二维码工具 本地生成美化 截图识别 二维码 扫码 生成 识别 qr 图片 分享" data-tool="qr"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-7"/></svg></span><span class="pt-card-main"><span class="pt-card-title">二维码工具</span><span class="pt-card-desc">生成美化 · 图片识别</span></span></button>
             <button type="button" class="pt-card chronicle-card" data-search="接龙清理 抽人 去重名单 信息提取 随机抽奖 接龙 去重 抽奖 抽人 名单 提取 清理" data-tool="chain"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg></span><span class="pt-card-main"><span class="pt-card-title">接龙清理 &amp; 抽人</span><span class="pt-card-desc">去重 · 提取信息 · 抽人</span></span></button>
             <button type="button" class="pt-card chronicle-card" data-search="文案整理 体检 繁简 空行 字数与限流词检查 文案 繁简 字数 敏感 限流 空行 体检 复制" data-tool="copy"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/></svg></span><span class="pt-card-main"><span class="pt-card-title">文案整理 / 体检</span><span class="pt-card-desc">繁简 · 字数 · 用词检查</span></span></button>
-            <a href="/fancam/" class="pt-card chronicle-card" data-search="focus 直拍追踪 本地处理 不上传 上传直拍视频 单人直拍 直拍 追踪 fancam"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4"/><path d="M20 9V5a1 1 0 0 0-1-1h-4"/><path d="M4 15v4a1 1 0 0 0 1 1h4"/><path d="M20 15v4a1 1 0 0 1-1 1h-4"/><circle cx="12" cy="12" r="3"/></svg></span><span class="pt-card-main"><span class="pt-card-title">Focus 直拍追踪</span><span class="pt-card-desc">自动追人 · 原画导出</span></span></a>
           </div>
         </div>
-          <div class="pt-group" data-group="影像与视频">
+          <div class="pt-group pt-group--foldable is-collapsed" id="pt-group-media" data-group="影像与视频">
           <div class="pt-group-title">影像与视频</div>
           <div class="pt-card-row">
             <button type="button" class="pt-card chronicle-card" data-admin-only="1" data-search="现场修图 比例 裁切 调色 打码 水印 导出 隐私 洗图 批量修图 图片压缩 转格式 万能打码 photo studio" onclick="openPhotoStudio()"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h5"/><path d="M16 16l2 2 3-3"/></svg></span><span class="pt-card-main"><span class="pt-card-title">现场修图</span><span class="pt-card-desc">比例 · 调色 · 打码 · 水印 · 导出</span></span></button>
             <button type="button" class="pt-card chronicle-card" data-search="竖屏拼图 台词拼接 长图 拼图 台词 字幕 截图 合并 collage" onclick="openImageTool('collage')"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M8 10h8"/></svg></span><span class="pt-card-main"><span class="pt-card-title">竖屏拼图 / 台词</span><span class="pt-card-desc">竖向长图 · 台词拼接</span></span></button>
-            <button type="button" class="pt-card chronicle-card" data-search="九宫格切图 无缝分屏 抖音无缝切图 九宫格 切图 3x3 2x2 3x1 切片 朋友圈 网格 grid" onclick="openImageTool('grid')"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></span><span class="pt-card-main"><span class="pt-card-title">九宫格切图</span><span class="pt-card-desc">九宫格 · 无缝分屏</span></span></button>
             <button type="button" class="pt-card chronicle-card" data-search="攻略标注笔 标注 箭头 圆角方框 序号 圆圈 涂鸦 圈画 攻略 地图 annotate" onclick="openImageTool('pen')"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 4.5-1 9.5-9.5a2.1 2.1 0 0 0-3-3L5.5 16Z"/><path d="M13.5 8.5 16 11"/><path d="M4 20h5"/></svg></span><span class="pt-card-main"><span class="pt-card-title">攻略标注笔</span><span class="pt-card-desc">箭头 · 方框 · 序号标注</span></span></button>
-            <button type="button" class="pt-card chronicle-card" data-search="a4 排版 pdf 打印 专辑小卡 票根 身份证 票据 截图拼图 6寸相纸 证件照 裁切线 打印店 a4" onclick="openMediaTool('a4')"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h4"/></svg></span><span class="pt-card-main"><span class="pt-card-title">A4 排版（PDF）</span><span class="pt-card-desc">小卡 · 证件 · 相纸打印</span></span></button>
+            <button type="button" class="pt-card chronicle-card" data-search="a4 排版 pdf 打印 小卡 票根 身份证 票据 截图拼图 6寸相纸 证件照 裁切线 打印店 a4" onclick="openMediaTool('a4')"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h4"/></svg></span><span class="pt-card-main"><span class="pt-card-title">A4 排版（PDF）</span><span class="pt-card-desc">小卡 · 证件 · 相纸打印</span></span></button>
             <button type="button" class="pt-card chronicle-card" data-search="视频 提取音频 截图 抽帧 原画质 转 mp3 m4a 无损 直拍 音频 ffmpeg" onclick="openMediaTool('av')"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 9 5-3v12l-5-3z"/><path d="M8 9v6"/></svg></span><span class="pt-card-main"><span class="pt-card-title">视频提音频 / 截图</span><span class="pt-card-desc">提取音频 · 原画质截图</span></span></button>
-            <button type="button" class="pt-card chronicle-card" data-search="live 图 gif 动图 动态照片 实况照片 表情包 安卓 iphone 视频转gif motionphoto" onclick="openMediaTool('live')"><span class="pt-card-icon"><svg class="pt-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/><path d="M7 19h10"/></svg></span><span class="pt-card-main"><span class="pt-card-title">Live 图 / GIF 动图</span><span class="pt-card-desc">动态照片 · 实况图 · GIF</span></span></button>
           </div>
         </div>
+          <button type="button" id="pt-fold-toggle" class="pt-fold-toggle" aria-expanded="false" aria-controls="pt-group-media">
+            <span class="pt-fold-label">展开更多影像工具</span>
+            <svg class="pt-fold-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
         </div>
 
         <section id="tool-venue-panel" class="pt-modal hidden" aria-label="场馆与出行攻略" onclick="if(event.target===this) toolModeToggleVenues(false)">
@@ -466,12 +490,12 @@
             <textarea id="tk-journal-mood" rows="3" maxlength="240" oninput="renderTicketCanvasPreview()" placeholder="写 1～3 句现场感悟 / 心动瞬间，例如：灯亮起的那一秒，终于和耳机里的人站在同一片星海里。"></textarea>
           </label>
           <div class="ticket-sticker-field">
-            <span class="ticket-sticker-label">情绪 / 应援印章贴纸（可多选）</span>
+            <span class="ticket-sticker-label">情绪 / 现场印章贴纸（可多选）</span>
             <div class="ticket-sticker-list">
               <button type="button" class="ticket-sticker-chip" style="--sticker:#DD0514;--sticker-soft:rgba(221,5,20,0.1)" data-sticker="✨ 全开麦神级现场" onclick="toggleTicketSticker(this)" aria-pressed="false">✨ 全开麦神级现场</button>
-              <button type="button" class="ticket-sticker-chip" style="--sticker:#9C73EF;--sticker-soft:rgba(156,115,239,0.12)" data-sticker="😭 哭到隐形眼镜移位" onclick="toggleTicketSticker(this)" aria-pressed="false">😭 哭到隐形眼镜移位</button>
-              <button type="button" class="ticket-sticker-chip" style="--sticker:#F90092;--sticker-soft:rgba(249,0,146,0.1)" data-sticker="🔥 宇宙蹦迪现场" onclick="toggleTicketSticker(this)" aria-pressed="false">🔥 宇宙蹦迪现场</button>
-              <button type="button" class="ticket-sticker-chip" style="--sticker:#32B5E1;--sticker-soft:rgba(50,181,225,0.12)" data-sticker="💫 双向奔赴" onclick="toggleTicketSticker(this)" aria-pressed="false">💫 双向奔赴</button>
+              <button type="button" class="ticket-sticker-chip" style="--sticker:#D97706;--sticker-soft:rgba(217,119,6,0.11)" data-sticker="😭 哭到隐形眼镜移位" onclick="toggleTicketSticker(this)" aria-pressed="false">😭 哭到隐形眼镜移位</button>
+              <button type="button" class="ticket-sticker-chip" style="--sticker:#E11D48;--sticker-soft:rgba(225,29,72,0.1)" data-sticker="🔥 燃翻全场" onclick="toggleTicketSticker(this)" aria-pressed="false">🔥 燃翻全场</button>
+              <button type="button" class="ticket-sticker-chip" style="--sticker:#0EA5E9;--sticker-soft:rgba(14,165,233,0.11)" data-sticker="💫 双向奔赴" onclick="toggleTicketSticker(this)" aria-pressed="false">💫 双向奔赴</button>
               <button type="button" class="ticket-sticker-chip" style="--sticker:#10B981;--sticker-soft:rgba(16,185,129,0.11)" data-sticker="🎫 圆满解锁" onclick="toggleTicketSticker(this)" aria-pressed="false">🎫 圆满解锁</button>
             </div>
           </div>
@@ -490,6 +514,10 @@
             <label class="tw-sync-check" title="存入时把票面价格记入本机账本；未填票价则自动跳过">
               <input type="checkbox" id="tw-sync-ledger" checked />
               <span>同步记入账本</span>
+            </label>
+            <label class="tw-sync-check" title="导出票根/手帐时加品牌角标；默认关闭">
+              <input type="checkbox" id="tw-export-watermark" data-export-watermark-toggle onchange="setExportWatermark(this.checked); if(typeof renderTicketCanvasPreview==='function') renderTicketCanvasPreview();" />
+              <span>导出加角标</span>
             </label>
           </div>
         </div>
@@ -775,7 +803,7 @@
 
       <div class="collection-export-panel">
         <div class="collection-export-fields">
-          <input id="collection-export-title" type="text" maxlength="80" placeholder="出物说明（如：ONER 巡演周边回血）" aria-label="出物说明">
+          <input id="collection-export-title" type="text" maxlength="80" placeholder="出物说明（如：巡演周边回血）" aria-label="出物说明">
           <input id="collection-export-contact" type="text" maxlength="80" placeholder="联系暗号（如：超话 / 闲鱼同名）" aria-label="联系暗号">
           <input id="collection-export-note" type="text" maxlength="80" placeholder="选填对外备注，如：闲鱼同名 / 满3包邮" aria-label="对外交易备注或暗号">
         </div>
@@ -825,7 +853,7 @@
             </select></label>
             <label><span>金额 ¥</span><input id="ledger-amount" type="number" min="0.01" step="0.01" placeholder="0" required></label>
             <label><span>日期</span><input id="ledger-date" type="date" required></label>
-            <label class="is-wide"><span>关联演出 / 备注</span><input id="ledger-note" type="text" maxlength="120" placeholder="如：ONER 巡演上海站 / 代抢手续费"></label>
+            <label class="is-wide"><span>关联演出 / 备注</span><input id="ledger-note" type="text" maxlength="120" placeholder="如：上海站门票 / 代抢手续费"></label>
           </div>
           <div class="ledger-form-actions">
             <span>门票记录会自动计入场均成本</span>
@@ -929,6 +957,7 @@
         <div><strong>🖼️ 盘点长图预览</strong><span>手机端可长按图片保存，或点击下载</span></div>
         <div>
           <button type="button" class="collection-primary-btn" onclick="downloadCollectionCanvas()">⬇️ 下载图片</button>
+          <label class="pt-check collection-preview-watermark"><input type="checkbox" data-export-watermark-toggle onchange="setExportWatermark(this.checked); if(typeof generateCollectionCanvas==='function') generateCollectionCanvas();" /> 导出加角标</label>
           <button type="button" class="collection-close" onclick="closeCollectionPreview()" aria-label="关闭预览">×</button>
         </div>
       </div>
@@ -1678,74 +1707,74 @@
     <div class="postcard-reminder-envelope" id="postcard-reminder-envelope"></div>
   </div>
 
-  <script defer src="./js/config.js?v=20261229_0282"></script>
-  <script defer src="./js/net-guard.js?v=20261229_0282"></script>
-  <script defer src="./js/kill-switch.js?v=20261229_0282"></script>
-  <script defer src="./js/ocr-loader.js?v=20261229_0282"></script>
-  <script defer src="./js/poster-local.js?v=20261229_0282"></script>
-  <script defer src="./js/store.js?v=20261229_0282"></script>
-  <script defer src="./js/icons.js?v=20261229_0282"></script>
-  <script defer src="./js/linear-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/weather.js?v=20261229_0282"></script>
-  <script defer src="./js/home-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/shows-v2.js?v=20261229_0282"></script>
-  <script defer src="./js/shows-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/rolling-digits.js?v=20261229_0282"></script>
-  <script defer src="./js/segmented-thumb.js?v=20261229_0282"></script>
-  <script defer src="./js/perf-images.js?v=20261229_0282"></script>
-  <script defer src="./js/flip.js?v=20261229_0282"></script>
-  <script defer src="./js/reveal.js?v=20261229_0282"></script>
-  <script defer src="./js/ripple.js?v=20261229_0282"></script>
-  <script defer src="./js/press-feedback.js?v=20261229_0282"></script>
-  <script defer src="./js/number-ticker.js?v=20261229_0282"></script>
-  <script defer src="./js/scroll-progress.js?v=20261229_0282"></script>
-  <script defer src="./js/magnet.js?v=20261229_0282"></script>
-  <script defer src="./js/daily-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/almanac-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/oracle-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/woodfish-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/collection-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/ticket-seat-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/parser.js?v=20261229_0282"></script>
-  <script defer src="./js/china-map-data.js?v=20261229_0282"></script>
-  <script defer src="./js/footprint-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/photo-album.js?v=20261229_0282"></script>
-  <script defer src="./js/setlist-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/ticket-wallet.js?v=20261229_0282"></script>
-  <script defer src="./js/ticket-wallet-sync.js?v=20261229_0282"></script>
-  <script defer src="./js/admin-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/auth-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/footprint-sync.js?v=20261229_0282"></script>
-  <script defer src="./js/travel-helper.js?v=20261229_0282"></script>
-  <script defer src="./js/chant-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/led-banner.js?v=20261229_0282"></script>
-  <script defer src="./js/brand-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/fandom-sync.js?v=20261229_0282"></script>
-  <script defer src="./js/feedback-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/quick-nav.js?v=20261229_0282"></script>
-  <script defer src="./js/site-notice.js?v=20261229_0282"></script>
-  <script defer src="./js/admin-pending.js?v=20261229_0282"></script>
-  <script defer src="./js/postcard-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/official-accounts.js?v=20261229_0282"></script>
-  <script defer src="./js/mini-phone.js?v=20261229_0282"></script>
-  <script defer src="./js/media-archive.js?v=20261229_0282"></script>
-  <script defer src="./js/music-archive.js?v=20261229_0282"></script>
-  <script defer src="./js/music-v2.js?v=20261229_0282"></script>
-  <script defer src="./js/assistant-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/install-hint.js?v=20261229_0282"></script>
-  <script defer src="./js/onboarding-ui.js?v=20261229_0282"></script>
-  <script defer src="./js/vendor-loader.js?v=20261229_0282"></script>
-  <script defer src="./js/tool-mode.js?v=20261229_0282"></script>
-  <script defer src="./js/pure-tools.js?v=20261229_0282"></script>
-  <script defer src="./js/image-tools.js?v=20261229_0282"></script>
-  <script defer src="./js/media-tools.js?v=20261229_0282"></script>
-  <script defer src="./js/exif-writer.js?v=20261229_0282"></script>
-  <script defer src="./js/color-engine.js?v=20261229_0282"></script>
-  <script defer src="./js/photo-studio.js?v=20261229_0282"></script>
-  <script defer src="./js/site-domain.js?v=20261229_0282"></script>
-  <script defer src="./js/admin-beta-common.js?v=20261229_0282"></script>
-  <script defer src="./js/admin-beta-migrate.js?v=20261229_0282"></script>
-  <script defer src="./js/pull-refresh.js?v=20261229_0282"></script>
+  <script defer src="./js/config.js?v=20261229_0283"></script>
+  <script defer src="./js/net-guard.js?v=20261229_0283"></script>
+  <script defer src="./js/kill-switch.js?v=20261229_0283"></script>
+  <script defer src="./js/ocr-loader.js?v=20261229_0283"></script>
+  <script defer src="./js/poster-local.js?v=20261229_0283"></script>
+  <script defer src="./js/store.js?v=20261229_0283"></script>
+  <script defer src="./js/icons.js?v=20261229_0283"></script>
+  <script defer src="./js/linear-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/weather.js?v=20261229_0283"></script>
+  <script defer src="./js/home-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/shows-v2.js?v=20261229_0283"></script>
+  <script defer src="./js/shows-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/rolling-digits.js?v=20261229_0283"></script>
+  <script defer src="./js/segmented-thumb.js?v=20261229_0283"></script>
+  <script defer src="./js/perf-images.js?v=20261229_0283"></script>
+  <script defer src="./js/flip.js?v=20261229_0283"></script>
+  <script defer src="./js/reveal.js?v=20261229_0283"></script>
+  <script defer src="./js/ripple.js?v=20261229_0283"></script>
+  <script defer src="./js/press-feedback.js?v=20261229_0283"></script>
+  <script defer src="./js/number-ticker.js?v=20261229_0283"></script>
+  <script defer src="./js/scroll-progress.js?v=20261229_0283"></script>
+  <script defer src="./js/magnet.js?v=20261229_0283"></script>
+  <script defer src="./js/daily-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/almanac-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/oracle-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/woodfish-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/collection-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/ticket-seat-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/parser.js?v=20261229_0283"></script>
+  <script defer src="./js/china-map-data.js?v=20261229_0283"></script>
+  <script defer src="./js/footprint-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/photo-album.js?v=20261229_0283"></script>
+  <script defer src="./js/setlist-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/ticket-wallet.js?v=20261229_0283"></script>
+  <script defer src="./js/ticket-wallet-sync.js?v=20261229_0283"></script>
+  <script defer src="./js/admin-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/auth-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/footprint-sync.js?v=20261229_0283"></script>
+  <script defer src="./js/travel-helper.js?v=20261229_0283"></script>
+  <script defer src="./js/chant-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/led-banner.js?v=20261229_0283"></script>
+  <script defer src="./js/brand-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/fandom-sync.js?v=20261229_0283"></script>
+  <script defer src="./js/feedback-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/quick-nav.js?v=20261229_0283"></script>
+  <script defer src="./js/site-notice.js?v=20261229_0283"></script>
+  <script defer src="./js/admin-pending.js?v=20261229_0283"></script>
+  <script defer src="./js/postcard-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/official-accounts.js?v=20261229_0283"></script>
+  <script defer src="./js/mini-phone.js?v=20261229_0283"></script>
+  <script defer src="./js/media-archive.js?v=20261229_0283"></script>
+  <script defer src="./js/music-archive.js?v=20261229_0283"></script>
+  <script defer src="./js/music-v2.js?v=20261229_0283"></script>
+  <script defer src="./js/assistant-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/install-hint.js?v=20261229_0283"></script>
+  <script defer src="./js/onboarding-ui.js?v=20261229_0283"></script>
+  <script defer src="./js/vendor-loader.js?v=20261229_0283"></script>
+  <script defer src="./js/tool-mode.js?v=20261229_0283"></script>
+  <script defer src="./js/pure-tools.js?v=20261229_0283"></script>
+  <script defer src="./js/image-tools.js?v=20261229_0283"></script>
+  <script defer src="./js/media-tools.js?v=20261229_0283"></script>
+  <script defer src="./js/exif-writer.js?v=20261229_0283"></script>
+  <script defer src="./js/color-engine.js?v=20261229_0283"></script>
+  <script defer src="./js/photo-studio.js?v=20261229_0283"></script>
+  <script defer src="./js/site-domain.js?v=20261229_0283"></script>
+  <script defer src="./js/admin-beta-common.js?v=20261229_0283"></script>
+  <script defer src="./js/admin-beta-migrate.js?v=20261229_0283"></script>
+  <script defer src="./js/pull-refresh.js?v=20261229_0283"></script>
   <script>
     // 业务脚本已改为 defer，启动逻辑必须等它们执行完（DOMContentLoaded 之前）再跑
     document.addEventListener('DOMContentLoaded', function () {
@@ -1841,6 +1870,6 @@
       <div id="anniversary-manager-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
     </div>
   </div>
-  <script defer src="./onerland-snow.js?v=20261229_0282"></script>
+  <script defer src="./onerland-snow.js?v=20261229_0283"></script>
 </body>
 </html>

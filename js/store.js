@@ -6798,3 +6798,30 @@ try {
   const wideObserver = new MutationObserver(scheduleWidePosterSweep);
   wideObserver.observe(document.documentElement, { childList: true, subtree: true });
 } catch (e) { /* ignore */ }
+
+/* 导出角标可选开关：默认关闭，所有工具导出统一读取该设置 */
+(function () {
+  const EXPORT_WATERMARK_KEY = 'onerland_export_watermark_v1';
+  window.EXPORT_WATERMARK_KEY = EXPORT_WATERMARK_KEY;
+  window.exportWatermarkEnabled = function () {
+    try { return localStorage.getItem(EXPORT_WATERMARK_KEY) === '1'; } catch (e) { return false; }
+  };
+  window.exportWatermarkPrefix = function (suffix) {
+    return window.exportWatermarkEnabled() ? `ONERLAND${suffix || ''}` : '';
+  };
+  window.syncExportWatermarkControls = function (root) {
+    const scope = root && root.querySelectorAll ? root : document;
+    const on = window.exportWatermarkEnabled();
+    const list = scope.querySelectorAll('[data-export-watermark-toggle]');
+    for (let i = 0; i < list.length; i += 1) list[i].checked = on;
+  };
+  window.setExportWatermark = function (on) {
+    try { localStorage.setItem(EXPORT_WATERMARK_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
+    window.syncExportWatermarkControls(document);
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { window.syncExportWatermarkControls(document); }, { once: true });
+  } else {
+    window.syncExportWatermarkControls(document);
+  }
+})();

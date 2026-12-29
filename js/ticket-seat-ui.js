@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  window.SEAT_PLATFORMS = ['坤音商城', '大麦', '猫眼', '纷玩岛', '票星球', '秀动'];
+  window.SEAT_PLATFORMS = ['官方商城', '大麦', '猫眼', '纷玩岛', '票星球', '秀动'];
 
   // 票档 / 区域：三级短选项（大类 → 字母/十位段 → 个位尾号），每框不超过 10 项
   const ZONE_MAINS = ['内场', '一层看台', '二层看台', '三层看台', '包厢区', '音乐节站区'];
@@ -221,7 +221,7 @@
     if (!r) return null;
     return {
       id: String(r.id == null ? `row-${i}` : r.id),
-      platform: String(r.platform || '坤音商城'),
+      platform: String(r.platform || '官方商城') === '坤音商城' ? '官方商城' : String(r.platform || '官方商城'),
       seconds: Number(r.pay_seconds == null ? r.seconds : r.pay_seconds) || 0,
       zone: String(r.zone || r.area || r.ticket_area || ''),
       seatDetail: String(r.seat_detail || r.seatDetail || r.seat || ''),

@@ -1383,7 +1383,7 @@ async function generateFootprintStoryCard(key) {
   ctx.stroke();
   ctx.fillStyle = 'rgba(15,23,42,0.45)';
   ctx.font = '19px sans-serif';
-  ctx.fillText('ONERLAND · 我的票夹 · 现场回忆', 70, 1112);
+  ctx.fillText(typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled() ? 'ONERLAND · 我的票夹 · 现场回忆' : '我的票夹 · 现场回忆', 70, 1112);
   const link = document.createElement('a');
   link.download = `现场回忆-${story.date || '演出'}.png`;
   link.href = canvas.toDataURL('image/png');
@@ -2582,14 +2582,16 @@ function paintSouvenirTicket(canvas, ctx) {
   }
   ctx.restore();
 
-  // 主券右下角极淡水印（不穿过正文）
-  ctx.save();
-  ctx.globalAlpha = 0.04;
-  ctx.fillStyle = '#0F172A';
-  ctx.font = 'bold 58px "PingFang SC","Noto Sans SC","Source Han Sans SC",sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText('ONERLAND', cutX - 32, bodyY + bodyH - 68);
-  ctx.restore();
+  // 主券右下角极淡水印（仅开启导出角标时绘制）
+  if (typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled()) {
+    ctx.save();
+    ctx.globalAlpha = 0.04;
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 58px "PingFang SC","Noto Sans SC","Source Han Sans SC",sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('ONERLAND', cutX - 32, bodyY + bodyH - 68);
+    ctx.restore();
+  }
 
   ctx.restore();
 
@@ -2635,7 +2637,7 @@ function paintSouvenirTicket(canvas, ctx) {
   ctx.textAlign = 'left';
   ctx.fillStyle = P.faintInk;
   ctx.font = '12.5px "PingFang SC","Noto Sans SC","Source Han Sans SC",sans-serif';
-  ctx.fillText('ONERLAND · 个人非商业观演纪念票根', mainX, headerY);
+  ctx.fillText(typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled() ? 'ONERLAND · 个人非商业观演纪念票根' : '个人非商业观演纪念票根', mainX, headerY);
   ctx.textAlign = 'right';
   ctx.font = '11.5px "SFMono-Regular",Menlo,Consolas,monospace';
   ctx.fillText(serial, mainRight, headerY);
@@ -2804,7 +2806,7 @@ function drawJournalImageCover(ctx, image, x, y, w, h) {
 }
 
 function drawJournalBarcode(ctx, text, x, y, w, h) {
-  let seed = String(text || 'ONERLAND').split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0) || 7;
+  let seed = String(text || 'LIVE-TICKET').split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0) || 7;
   let cursor = x;
   ctx.save();
   ctx.fillStyle = 'rgba(15,23,42,0.78)';
@@ -3014,7 +3016,7 @@ function paintTicketJournal(canvas, ctx) {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = 'rgba(15,23,42,0.42)';
   ctx.font = '700 12px "SFMono-Regular",Menlo,Consolas,monospace';
-  ctx.fillText('ONERLAND · LIVE JOURNAL / 观演手帐', left, 62);
+  ctx.fillText(typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled() ? 'ONERLAND · LIVE JOURNAL / 观演手帐' : 'LIVE JOURNAL / 观演手帐', left, 62);
 
   ctx.fillStyle = '#0f172a';
   ctx.font = '900 34px "PingFang SC","Noto Sans SC","Source Han Sans SC",sans-serif';
@@ -3138,9 +3140,11 @@ function paintTicketJournal(canvas, ctx) {
   const stubCx = tx + 88;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = 'rgba(15,23,42,0.44)';
-  ctx.font = '700 9px "SFMono-Regular",Menlo,Consolas,monospace';
-  ctx.fillText('ONERLAND', stubCx, ticketY + 34);
+  if (typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled()) {
+    ctx.fillStyle = 'rgba(15,23,42,0.44)';
+    ctx.font = '700 9px "SFMono-Regular",Menlo,Consolas,monospace';
+    ctx.fillText('ONERLAND', stubCx, ticketY + 34);
+  }
   ctx.fillStyle = '#0f172a';
   ctx.font = '900 17px "PingFang SC","Microsoft YaHei",sans-serif';
   ctx.fillText('ADMIT ONE', stubCx, ticketY + 62);
@@ -3194,7 +3198,7 @@ function paintTicketJournal(canvas, ctx) {
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(15,23,42,0.34)';
   ctx.font = '700 10.5px "PingFang SC","Microsoft YaHei",sans-serif';
-  ctx.fillText('把这一晚，贴进永远 · ONERLAND LIVE JOURNAL', W / 2, H - 30);
+  ctx.fillText(typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled() ? '把这一晚，贴进永远 · ONERLAND LIVE JOURNAL' : '把这一晚，贴进永远 · LIVE JOURNAL', W / 2, H - 30);
   ctx.textAlign = 'left';
 }
 
@@ -3250,7 +3254,7 @@ function openTicketSaveModal(dataUrl) {
       <button type="button" class="ticket-save-close" aria-label="关闭" onclick="closeTicketSaveModal()">✕</button>
       <div class="ticket-save-title">${isJournal ? '📖 观演手帐长图已生成' : '🎟️ 专属纪念票根已生成'}</div>
       <div class="ticket-save-imgbox">
-        <img src="${dataUrl}" alt="${isJournal ? 'ONERLAND 观演手帐长图' : 'ONERLAND 纪念票根'}" style="width:100%;border-radius:14px;-webkit-touch-callout:default;display:block" />
+        <img src="${dataUrl}" alt="${isJournal ? '观演手帐长图' : '纪念票根'}" style="width:100%;border-radius:14px;-webkit-touch-callout:default;display:block" />
       </div>
       ${isIOS
         ? `<p class="ticket-save-hint">📱 Safari 存图提示：长按上方${isJournal ? '手帐长图' : '票根图片'}，点击「存储到“照片”」即可高清保存至手机相册</p>`
@@ -3270,7 +3274,7 @@ async function shareTicketImage() {
   const dataUrl = window.__ticketSaveDataUrl;
   if (!dataUrl) return;
   const isJournal = window.__ticketSaveMode === 'journal';
-  const fileName = `ONERLAND-${isJournal ? '观演手帐' : '纪念票根'}-${Date.now()}.png`;
+  const fileName = `${isJournal ? '观演手帐' : '纪念票根'}-${Date.now()}.png`;
   const file = dataUrlToFile(dataUrl, fileName);
   if (!file || typeof navigator.share !== 'function') {
     return toastError('当前浏览器不支持直接分享，请长按图片保存');
@@ -3279,7 +3283,7 @@ async function shareTicketImage() {
     if (typeof navigator.canShare === 'function' && !navigator.canShare({ files: [file] })) {
       return toastError('当前浏览器不支持分享图片，请长按图片保存');
     }
-    await navigator.share({ files: [file], title: isJournal ? 'ONERLAND 观演手帐' : 'ONERLAND 纪念票根' });
+    await navigator.share({ files: [file], title: isJournal ? '观演手帐' : '纪念票根' });
   } catch (e) {
     if (e && e.name === 'AbortError') return;
     toastError('分享未完成，可长按图片保存');
@@ -3299,7 +3303,7 @@ function downloadSouvenirTicket() {
   try {
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = `ONERLAND-${isJournal ? '观演手帐' : '纪念票根'}-${Date.now()}.png`;
+    a.download = `${isJournal ? '观演手帐' : '纪念票根'}-${Date.now()}.png`;
     a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();

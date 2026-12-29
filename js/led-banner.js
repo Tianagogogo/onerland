@@ -189,7 +189,7 @@ function ensureLedBanner() {
           ${ledBannerIsToolMode() ? '' : LED_BANNER_CHIPS.map(word => `<button type="button" class="led-chip" data-led-chip="${word}" onclick="ledBannerApplyChip('${word}')">${word}</button>`).join('')}
         </div>
         <div class="led-row">
-          <span class="led-row-label">应援色</span>
+          <span class="led-row-label">${ledBannerIsToolMode() ? '配色' : '应援色'}</span>
           <div class="led-preset-list">
             ${ledBannerActivePresets().map(preset => `<button type="button" class="led-preset" data-led-preset="${preset.key}"
               style="--dot:${ledBannerPresetDot(preset)}"

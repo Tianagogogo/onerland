@@ -8,13 +8,14 @@
   const CUSTOM_IMG_MAX = 900;
   const CUSTOM_IMG_QUALITY = 0.82;
   const PLATFORMS = [
-    { key: '坤音商城', color: '#7c3aed' },
+    { key: '官方商城', color: '#7c3aed' },
     { key: '大麦', color: '#e11d48' },
     { key: '猫眼', color: '#f59e0b' },
     { key: '秀动', color: '#0ea5e9' },
     { key: '携程', color: '#2563eb' },
     { key: '其他', color: '#64748b' }
   ];
+  const LEGACY_PLATFORM_ALIAS = { '坤音商城': '官方商城' };
 
   let dbPromise = null;
   let cache = [];
@@ -23,7 +24,7 @@
   let statusFilter = 'all'; // all | pending | watched
   const TEMPLATES = [
     { key: 'silver', label: '液态银白灰', short: '银白' },
-    { key: 'glow', label: '应援色高光', short: '应援' },
+    { key: 'glow', label: '渐变高光', short: '渐变' },
     { key: 'receipt', label: '热敏打印小票', short: '小票' },
     { key: 'boarding', label: '跨城奔赴登机牌', short: '登机牌' }
   ];
@@ -96,8 +97,18 @@
     }[ch]));
   }
 
+  function normalizePlatform(name) {
+    const raw = String(name || '').trim();
+    return LEGACY_PLATFORM_ALIAS[raw] || raw;
+  }
+
   function platformMeta(name) {
-    return PLATFORMS.find(p => p.key === String(name || '')) || PLATFORMS[PLATFORMS.length - 1];
+    const key = normalizePlatform(name);
+    return PLATFORMS.find(p => p.key === key) || PLATFORMS[PLATFORMS.length - 1];
+  }
+
+  function exportWatermarkOn() {
+    return typeof window.exportWatermarkEnabled === 'function' && window.exportWatermarkEnabled();
   }
 
   function templateMeta(key) {
@@ -456,7 +467,7 @@
     setVal('tk-seat-info', record.seat || '');
     setVal('tk-price', record.price || '');
     const platformSel = document.getElementById('tk-platform');
-    if (platformSel) platformSel.value = record.platform || PLATFORMS[PLATFORMS.length - 1].key;
+    if (platformSel) platformSel.value = platformMeta(record.platform).key;
     const pick = document.getElementById('tk-show-pick');
     if (pick) pick.value = '';
     const imgInput = document.getElementById('tk-image');
@@ -487,7 +498,7 @@
 
   function detectPlatformFromText(text) {
     const src = String(text || '');
-    if (/坤音|oner\.?mall/i.test(src)) return '坤音商城';
+    if (/坤音|oner\.?mall|官方商城|官方票务/i.test(src)) return '官方商城';
     if (/大麦|damai/i.test(src)) return '大麦';
     if (/猫眼|maoyan/i.test(src)) return '猫眼';
     if (/秀动|showstart/i.test(src)) return '秀动';
@@ -543,13 +554,7 @@
         if (hit) return hit;
       }
     }
-    // 关键词：巡演专题名 / 城市站
-    const tokens = ['极尽声色', '极致声色', 'ChillParty', 'Chill Party', '无限未来', '燃点'];
-    for (const token of tokens) {
-      if (!src.includes(token)) continue;
-      const hit = options.find(o => String(o.title || '').includes(token));
-      if (hit) return hit;
-    }
+    // 关键词：通用城市站匹配，不绑定特定艺人巡演名
     const cityMatch = src.match(/(北京|上海|广州|深圳|成都|西安|杭州|南京|武汉|重庆|天津|长沙|苏州|郑州|青岛|沈阳|大连|厦门|福州|合肥|济南|昆明|宁波|无锡|东莞|佛山)站?/);
     if (cityMatch) {
       const city = cityMatch[1];
@@ -886,7 +891,7 @@
 
   function filtered() {
     return cache.filter(r => {
-      if (platformFilter !== 'all' && String(r.platform) !== platformFilter) return false;
+      if (platformFilter !== 'all' && normalizePlatform(r.platform) !== platformFilter) return false;
       if (statusFilter === 'watched' && !isWatched(r)) return false;
       if (statusFilter === 'pending' && isWatched(r)) return false;
       return true;
@@ -949,6 +954,9 @@
     <div class="ticket-wallet-filter">
       <button type="button" class="tw-chip ${platformFilter === 'all' ? 'is-active' : ''}" onclick="setTicketWalletPlatform('all')">全部</button>
       ${PLATFORMS.map(p => `<button type="button" class="tw-chip ${platformFilter === p.key ? 'is-active' : ''}" style="--tw-color:${p.color}" onclick="setTicketWalletPlatform('${esc(p.key)}')">${esc(p.key)}</button>`).join('')}
+    </div>
+    <div class="ticket-wallet-filter">
+      <label class="pt-check tw-export-watermark"><input type="checkbox" data-export-watermark-toggle ${exportWatermarkOn() ? 'checked' : ''} onchange="setExportWatermark(this.checked)" /> 导出加角标</label>
     </div>`;
   }
 
@@ -988,7 +996,7 @@
         </button>
         <div class="tw-card-main">
           <div class="tw-card-topline">
-            <span class="tw-badge" style="--tw-color:${meta.color}">${esc(r.platform || '其他')}</span>
+            <span class="tw-badge" style="--tw-color:${meta.color}">${esc(meta.key)}</span>
             <button type="button" class="tw-status-pill ${watched ? 'is-watched' : 'is-pending'}" onclick="event.stopPropagation(); toggleTicketWalletWatched('${esc(r.id)}')" title="点击切换已观看 / 待观看">${watched ? '✓ 已观看' : '⏳ 待观看'}</button>
           </div>
           <h4 class="tw-card-title">${esc(r.showTitle || '未关联演出')}</h4>
@@ -1068,7 +1076,7 @@
   window.setTicketWalletStatus = setTicketWalletStatus;
 
   function setTicketWalletPlatform(name) {
-    platformFilter = !name || name === 'all' ? 'all' : String(name);
+    platformFilter = !name || name === 'all' ? 'all' : normalizePlatform(name);
     renderWallet();
   }
   window.setTicketWalletPlatform = setTicketWalletPlatform;
@@ -1340,29 +1348,30 @@
       if (typeof showToast === 'function') showToast('当前筛选下暂无可导出的票根');
       return;
     }
+    const brand = exportWatermarkOn() ? 'ONERLAND ' : '';
     const themeOf = () => {
       if (statusFilter === 'watched') {
         return {
-          title: 'ONERLAND 已观看纪念票根墙',
+          title: `${brand}已观看纪念票根墙`,
           sub: `共 ${list.length} 场 · 已核销 USED`,
-          file: 'onerland-tickets-watched'
+          file: 'tickets-watched'
         };
       }
       if (statusFilter === 'pending') {
         return {
-          title: 'ONERLAND 待奔赴演出票根墙',
+          title: `${brand}待奔赴演出票根墙`,
           sub: `共 ${list.length} 场 · 等你奔赴`,
-          file: 'onerland-tickets-upcoming'
+          file: 'tickets-upcoming'
         };
       }
       return {
-        title: 'ONERLAND 我的票根墙',
+        title: `${brand}我的票根墙`,
         sub: `共 ${list.length} 张票`,
-        file: 'onerland-tickets-all'
+        file: 'tickets-all'
       };
     };
     const themeInfo = themeOf();
-    const platformText = platformFilter === 'all' ? '全部平台' : String(platformFilter);
+    const platformText = platformFilter === 'all' ? '全部平台' : normalizePlatform(platformFilter);
     const cols = 3;
     const cardW = 300;
     const cardH = 380;
@@ -1541,7 +1550,7 @@
       ctx.restore();
       ctx.save();
     } else if (tpl === 'glow') {
-      // —— 应援色高光：渐变压印 + 镭射高光边 + 成员应援色副票
+      // —— 渐变高光：渐变压印 + 镭射高光边 + 渐变副票
       const g = ctx.createLinearGradient(x, y, x + w, y + h);
       g.addColorStop(0, '#ffffff');
       g.addColorStop(0.55, hexToRgba(meta.color, 0.1));
@@ -1682,11 +1691,13 @@
       ctx.font = 'bold 18px -apple-system, "PingFang SC", sans-serif';
       ctx.fillText(priceText, 0, 0);
       ctx.restore();
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '11px -apple-system, "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('ONERLAND', x + w - 37, y + h - 24);
-      ctx.textAlign = 'left';
+      if (exportWatermarkOn()) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px -apple-system, "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ONERLAND', x + w - 37, y + h - 24);
+        ctx.textAlign = 'left';
+      }
       ctx.restore();
       ctx.save();
     } else {

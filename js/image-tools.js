@@ -948,7 +948,8 @@
     ctx.shadowBlur = Math.max(2, fontPx * 0.12);
     ctx.shadowOffsetY = 1;
     if (s.type === 'text') {
-      const text = (s.text || '').trim() || 'ONERLAND';
+      const text = (s.text || '').trim();
+      if (!text) { ctx.restore(); return; }
       ctx.font = `700 ${fontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
@@ -1034,7 +1035,7 @@
           <label><input type="radio" name="it-wm-type" value="logo" /> 图片水印</label>
         </div>
         <div class="it-control-grid">
-          <label class="it-field"><span class="pt-label">水印文字</span><input type="text" id="it-wm-text" value="ONERLAND" maxlength="40" /></label>
+          <label class="it-field"><span class="pt-label">水印文字</span><input type="text" id="it-wm-text" value="" placeholder="默认不加字，可自定义" maxlength="40" /></label>
           <div class="it-field"><span class="pt-label">Logo 图片（可选）</span><span class="it-file-row"><label class="it-file-btn"><input type="file" id="it-wm-logo" accept="image/*" />选择 Logo 图片</label><span class="it-muted" id="it-wm-logo-name">先选 Logo</span></span></div>
         </div>
                 <div class="it-radio-row">
@@ -1256,7 +1257,7 @@
       const mode = ($('input[name="it-wm-mode"]:checked', body) || {}).value || 'corner';
       return {
         type, mode,
-        text: $('#it-wm-text', body).value || 'ONERLAND',
+        text: $('#it-wm-text', body).value || '',
         opacity: Number($('#it-wm-opacity', body).value) / 100,
         size: Number($('#it-wm-size', body).value),
         rad: Number($('#it-wm-rotate', body).value) * Math.PI / 180,
