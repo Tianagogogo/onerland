@@ -143,12 +143,36 @@ body.fpv2-page-active {
 #fpv2-root .fpv2-hero-btn:hover { background: #fff; border-color: rgba(100, 116, 139, 0.42); }
 #fpv2-root .fpv2-hero-btn:active { transform: scale(0.97); }
 
+#fpv2-root .fpv2-stats-scope {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 15px;
+  margin-bottom: 7px;
+}
+#fpv2-root .fpv2-stats-scope-year {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+#fpv2-root .fpv2-stats-scope-title {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  color: #334155;
+}
+#fpv2-root .fpv2-stats-scope-note {
+  font-size: 10px;
+  color: #8d99aa;
+}
+
 #fpv2-root .fpv2-hero-stats {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
-  margin-top: 16px;
+  margin-top: 0;
 }
 #fpv2-root .fpv2-hero-stat {
   min-width: 0;
@@ -361,16 +385,26 @@ body.fpv2-page-active {
   color: #66758a;
 }
 #fpv2-root .fpv2-poster-fallback strong {
+  max-width: 100%;
+  padding: 0 8px;
+  text-align: center;
   font-size: 20px;
+  line-height: 1.2;
   font-weight: 800;
   letter-spacing: -0.04em;
   color: #475569;
+  overflow-wrap: anywhere;
 }
 #fpv2-root .fpv2-poster-fallback span {
+  max-width: 100%;
+  padding: 0 4px;
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   color: #8492a6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
 }
 #fpv2-root .fpv2-poster-badge {
   position: absolute;
@@ -637,7 +671,32 @@ body.fpv2-page-active {
   font-weight: 650;
 }
 
-/* ---------- 年度总结 ---------- */
+
+/* ---------- 吸顶两段切换 ---------- */
+#fpv2-root .fpv2-anchor-bar {
+  position: sticky;
+  top: calc(var(--fpv2-sticky-top, 56px) + 8px);
+  z-index: 24;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  pointer-events: none;
+}
+#fpv2-root .fpv2-anchor-bar .fpv2-main-seg {
+  pointer-events: auto;
+  width: min(100%, 360px);
+  background: rgba(233, 238, 244, 0.95);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12), inset 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+}
+#fpv2-root .fpv2-anchor-bar .fpv2-main-seg .daily-subtab {
+  height: 36px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* ---------- 年度总结 ---------- *//* ---------- 年度总结 ---------- */
 #fpv2-root .fpv2-summary-panel { padding: 18px 18px 20px; }
 #fpv2-root .fpv2-summary-head {
   display: flex;
@@ -670,14 +729,159 @@ body.fpv2-page-active {
   box-shadow: 0 3px 8px rgba(15, 23, 42, 0.16);
 }
 
+#fpv2-root .fpv2-share-card {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 14px;
+  padding: 17px 18px 15px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  background:
+    radial-gradient(280px 210px at 100% 0%, rgba(200, 16, 46, 0.16), rgba(200, 16, 46, 0) 72%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(240, 244, 249, 0.9));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 12px 28px rgba(15, 23, 42, 0.07);
+}
+#fpv2-root .fpv2-share-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#fpv2-root .fpv2-share-eyebrow {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #94a3b8;
+}
+#fpv2-root .fpv2-share-title {
+  margin: 4px 0 0;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: #0f172a;
+}
+#fpv2-root .fpv2-share-main {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 13px;
+}
+#fpv2-root .fpv2-share-count {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+#fpv2-root .fpv2-share-count strong {
+  font-size: 44px;
+  line-height: 0.92;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  color: var(--fpv2-accent);
+  font-variant-numeric: tabular-nums;
+}
+#fpv2-root .fpv2-share-count span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+#fpv2-root .fpv2-share-mini {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1 1 220px;
+}
+#fpv2-root .fpv2-share-mini div {
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 1px solid rgba(203, 213, 225, 0.7);
+}
+#fpv2-root .fpv2-share-mini b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.1;
+  font-weight: 800;
+  color: #1e293b;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#fpv2-root .fpv2-share-mini span {
+  display: block;
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+#fpv2-root .fpv2-share-months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  align-items: end;
+  height: 68px;
+  margin-top: 13px;
+  padding: 7px 10px 5px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 232, 240, 0.82);
+  background: rgba(255, 255, 255, 0.62);
+}
+#fpv2-root .fpv2-share-month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 100%;
+  min-width: 0;
+}
+#fpv2-root .fpv2-share-month-val {
+  display: block;
+  height: 10px;
+  font-size: 8px;
+  line-height: 10px;
+  font-weight: 750;
+  color: #c8102e;
+  font-variant-numeric: tabular-nums;
+}
+#fpv2-root .fpv2-share-bar-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+#fpv2-root .fpv2-share-month i {
+  display: block;
+  width: min(70%, 10px);
+  min-height: 2px;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(180deg, #dc1936, #c8102e);
+}
+#fpv2-root .fpv2-share-month em {
+  font-style: normal;
+  font-size: 8px;
+  line-height: 1;
+  color: #94a3b8;
+}
+#fpv2-root .fpv2-share-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
 #fpv2-root .fpv2-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
   margin-bottom: 12px;
-}
-#fpv2-root .fpv2-kpi-grid.is-single {
-  grid-template-columns: minmax(0, 1fr);
 }
 #fpv2-root .fpv2-kpi {
   min-width: 0;
@@ -951,6 +1155,38 @@ body.fpv2-page-active {
   display: block;
   max-height: none;
 }
+#fpv2-root .fpv2-map-inset {
+  position: absolute;
+  right: 11px;
+  bottom: 11px;
+  z-index: 4;
+  width: clamp(74px, 19%, 132px);
+  padding: 4px 4px 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.12);
+  pointer-events: none;
+}
+#fpv2-root .fpv2-map-inset-title {
+  display: block;
+  margin-bottom: 2px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: center;
+  font-size: 8.5px;
+  line-height: 1.2;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  color: #475569;
+  white-space: nowrap;
+}
+#fpv2-root .fpv2-map-inset svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
 #fpv2-root .fpv2-map-city-list { display: flex; flex-direction: column; gap: 7px; }
 #fpv2-root .fpv2-map-city-row {
   display: grid;
@@ -1212,18 +1448,44 @@ body.fpv2-page-active {
   #fpv2-root { gap: 14px; }
   #fpv2-root .fpv2-hero { padding: 16px 14px 14px; }
   #fpv2-root .fpv2-hero-title { font-size: 23px; }
-  #fpv2-root .fpv2-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 13px; }
+  #fpv2-root .fpv2-stats-scope { margin-top: 13px; margin-bottom: 7px; }
+  #fpv2-root .fpv2-stats-scope-year { margin-top: 0; margin-bottom: 8px; }
+  #fpv2-root .fpv2-anchor-bar { width: 100%; top: calc(var(--fpv2-sticky-top, 56px) + 6px); }
+  #fpv2-root .fpv2-anchor-bar .fpv2-main-seg { width: 100%; max-width: none; }
+  #fpv2-root .fpv2-anchor-bar .fpv2-main-seg .daily-subtab { height: 34px; font-size: 12px; }
+  #fpv2-root .fpv2-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 0; }
   #fpv2-root .fpv2-hero-stat { padding: 9px 10px; }
   #fpv2-root .fpv2-hero-stat-value { font-size: 18px; }
   #fpv2-root .fpv2-timeline-panel,
   #fpv2-root .fpv2-summary-panel { padding: 14px 12px 16px; }
   #fpv2-root .fpv2-sec-head { align-items: stretch; }
-  #fpv2-root .fpv2-card { grid-template-columns: 28px minmax(0, 1fr); }
-  #fpv2-root .fpv2-axis { padding-top: 16px; }
+  #fpv2-root .fpv2-card { grid-template-columns: 24px minmax(0, 1fr); }
+  #fpv2-root .fpv2-axis { padding-top: 15px; }
   #fpv2-root .fpv2-node { width: 10px; height: 10px; }
-  #fpv2-root .fpv2-card-inner { grid-template-columns: minmax(0, 1fr); gap: 11px; padding: 11px; border-radius: 18px; }
-  #fpv2-root .fpv2-card-head { flex-direction: column; gap: 4px; }
-  #fpv2-root .fpv2-card-title { font-size: 15px; }
+  #fpv2-root .fpv2-card-inner { grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 10px; border-radius: 16px; align-items: start; }
+  #fpv2-root .fpv2-poster { aspect-ratio: 4 / 5; border-radius: 11px; }
+  #fpv2-root .fpv2-poster-badge { top: 5px; left: 5px; height: 18px; padding: 0 6px; font-size: 9px; }
+  #fpv2-root .fpv2-poster-fallback strong { padding: 0 4px; font-size: 13px; line-height: 1.25; }
+  #fpv2-root .fpv2-poster-fallback span { max-width: none; width: max-content; overflow: visible; padding: 0; letter-spacing: 0.04em; transform: scale(0.62); transform-origin: center; }
+  #fpv2-root .fpv2-info { gap: 5px; }
+  #fpv2-root .fpv2-card-head { flex-direction: column; gap: 3px; }
+  #fpv2-root .fpv2-card-title { font-size: 13.5px; line-height: 1.35; }
+  #fpv2-root .fpv2-meta-grid { gap: 3px 8px; font-size: 10.5px; }
+  #fpv2-root .fpv2-meta-item { gap: 3px; }
+  #fpv2-root .fpv2-meta-item i { font-size: 9px; }
+  #fpv2-root .fpv2-rating-row { gap: 5px; font-size: 10px; }
+  #fpv2-root .fpv2-stars { font-size: 12px; }
+  #fpv2-root .fpv2-rating-num { font-size: 10px; }
+  #fpv2-root .fpv2-quote { padding: 5px 7px 5px 8px; font-size: 10.5px; line-height: 1.5; }
+  #fpv2-root .fpv2-card-actions { justify-content: flex-start; gap: 5px; }
+  #fpv2-root .fpv2-mini-btn { height: 26px; padding: 0 9px; font-size: 10px; }
+  #fpv2-root .fpv2-share-card { padding: 13px 13px 12px; border-radius: 17px; }
+  #fpv2-root .fpv2-share-title { font-size: 16px; }
+  #fpv2-root .fpv2-share-count strong { font-size: 36px; }
+  #fpv2-root .fpv2-share-mini { gap: 7px; flex-basis: 180px; }
+  #fpv2-root .fpv2-share-mini div { padding-left: 7px; }
+  #fpv2-root .fpv2-share-mini b { font-size: 15px; }
+  #fpv2-root .fpv2-share-months { height: 62px; gap: 2px; padding: 6px 6px 4px; }
   #fpv2-root .fpv2-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #fpv2-root .fpv2-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
   #fpv2-root .fpv2-kpi { padding: 10px 11px; }
@@ -1241,7 +1503,9 @@ body.fpv2-page-active {
   #fpv2-root .fpv2-sec-head .fpv2-seg.daily-subtabs { width: 100%; }
 }
 @media (max-width: 380px) {
-  #fpv2-root .fpv2-card { grid-template-columns: 22px minmax(0, 1fr); }
+  #fpv2-root .fpv2-card { grid-template-columns: 20px minmax(0, 1fr); }
+  #fpv2-root .fpv2-card-inner { grid-template-columns: 82px minmax(0, 1fr); gap: 8px; padding: 9px; }
+  #fpv2-root .fpv2-poster-fallback strong { font-size: 12px; }
   #fpv2-root .fpv2-edit-grid { grid-template-columns: minmax(0, 1fr); }
   #fpv2-root .fpv2-cal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   #fpv2-root .fpv2-cal-month { padding: 8px 6px 6px; }

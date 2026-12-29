@@ -28,6 +28,8 @@
     mapProvince: '',
     mapCity: '',
     showMapLabels: true,
+    section: 'timeline', // timeline | summary 两段真切换
+    pendingSectionScroll: false,
     editing: -1,
     items: [],
     years: []
@@ -381,10 +383,12 @@
     const yearMeta = item.date ? item.date.slice(0, 4) : '';
     const dateText = item.date ? `${dateDisplay(item.date)} ${weekdayOf(item.date)}`.trim() : '日期待补';
     const placeText = [item.city, item.venue].filter(Boolean).join(' · ') || '场馆待补';
+    const fallbackCity = cleanText(item.city) || '现场';
+    const posterFallback = `<strong>${esc(fallbackCity)}</strong><span>LIVE ARCHIVE</span>`;
     const posterHtml = item.poster
       ? `<img src="${esc(item.poster)}" alt="${esc(item.title)} 海报" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='flex');" />
-         <span class="fpv2-poster-fallback" style="display:none"><strong>${esc(item.title.slice(0, 2) || 'LIVE')}</strong><span>LIVE ARCHIVE</span></span>`
-      : `<span class="fpv2-poster-fallback"><strong>${esc(item.title.slice(0, 2) || 'LIVE')}</strong><span>LIVE ARCHIVE</span></span>`;
+         <span class="fpv2-poster-fallback" style="display:none">${posterFallback}</span>`
+      : `<span class="fpv2-poster-fallback">${posterFallback}</span>`;
     const statusText = item.status === 'watched' ? '已看' : '想看';
     const oneLinerHtml = item.oneLiner
       ? `<p class="fpv2-quote">“${esc(item.oneLiner)}”</p>`
@@ -525,70 +529,59 @@
     };
   }
 
-  function costKpiHtml(costs) {
-    const entries = Object.entries(costs).filter(([, v]) => v > 0);
-    if (!entries.length) return '<span class="fpv2-kpi-value is-money">暂无花费</span>';
-    entries.sort((a, b) => b[1] - a[1]);
-    return entries.map(([cur, amount]) =>
-      `<span class="fpv2-kpi-value is-money" style="display:inline-block;margin-right:8px">${esc(currencySymbol(cur))}${esc(formatMoney(amount))}</span>`
-    ).join('');
+  function costTextOf(costs) {
+    const entries = Object.entries(costs || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    if (!entries.length) return '暂无花费';
+    return entries.map(([cur, amount]) => `${currencySymbol(cur)}${formatMoney(amount)}`).join(' · ');
+  }
+
+  function shareMonthsHtml(months) {
+    const max = Math.max(1, ...months.map(m => m.count));
+    return months.map(m => {
+      const h = m.count ? Math.max(12, Math.round((m.count / max) * 100)) : 5;
+      return `<span class="fpv2-share-month" title="${m.month} 月 · ${m.count} 场">
+        <b class="fpv2-share-month-val">${m.count ? m.count : ''}</b>
+        <span class="fpv2-share-bar-track"><i style="height:${h}%"></i></span>
+        <em>${m.month}</em>
+      </span>`;
+    }).join('');
   }
 
   function summaryHtml() {
     const st = computeYearStats(state.year);
-    const maxMonth = Math.max(1, ...st.months.map(m => m.count));
-    const totalRated = Object.values(st.dist).reduce((a, b) => a + b, 0);
+    const topCityText = st.topCities.length ? `最常去 ${st.topCities[0][0]}` : '还没有城市记录';
     const yearChips = state.years.map(y =>
       `<button type="button" class="fpv2-year-chip${y === state.year ? ' is-active' : ''}" onclick="fpv2SetYear('${esc(y)}')">${esc(y)}</button>`
     ).join('');
-    const monthHtml = st.months.map(m => {
-      const pct = m.count ? Math.max(8, Math.round((m.count / maxMonth) * 100)) : 0;
-      return `<div class="fpv2-month-col" title="${m.month} 月 · ${m.count} 场${m.cost ? ` · ${esc(currencySymbol(Object.keys(st.costs)[0] || 'CNY'))}${formatMoney(m.cost)}` : ''}">
-        <span class="fpv2-month-val">${m.count || ''}</span>
-        <span class="fpv2-month-bar${m.count ? '' : ' is-zero'}" style="height:${m.count ? pct + '%' : '3px'}"></span>
-        <span class="fpv2-month-label">${m.month}</span>
-      </div>`;
-    }).join('');
-    const distHtml = [5, 4, 3, 2, 1].map(n => {
-      const count = st.dist[n] || 0;
-      const pct = totalRated ? Math.round((count / totalRated) * 100) : 0;
-      return `<div class="fpv2-dist-row" title="${n} 星 · ${count} 场">
-        <span class="fpv2-dist-star">${n} 星</span>
-        <span class="fpv2-dist-track"><span class="fpv2-dist-fill" style="width:${pct}%;display:block"></span></span>
-        <span class="fpv2-dist-count">${count || '0'}</span>
-      </div>`;
-    }).join('');
 
     return `
       <section class="fpv2-panel fpv2-summary-panel" aria-label="年度总结">
         <div class="fpv2-summary-head">
           <div>
             <h2 class="fpv2-sec-title">年度总结</h2>
-            <p class="fpv2-sec-sub">只看已看的场次；点击年份切换</p>
+            <p class="fpv2-sec-sub">只统计所选年份的已看场次；想看场次仅作提示；点击年份切换</p>
           </div>
           <div class="fpv2-year-tabs" role="group" aria-label="选择年份">${yearChips}</div>
         </div>
-        <div class="fpv2-kpi-grid is-single">
-          <div class="fpv2-kpi">
-            <span class="fpv2-kpi-label">总花费 · 分币种</span>
-            ${costKpiHtml(st.costs)}
-            <span class="fpv2-kpi-sub">按本机记录与票夹票价汇总</span>
-          </div>
-        </div>
-        <div class="fpv2-chart-grid">
-          <div class="fpv2-subcard">
-            <div class="fpv2-subcard-head">
-              <span class="fpv2-subcard-title">月柱状图 · 场次</span>
-              <span class="fpv2-subcard-note">${esc(state.year)} 年 1–12 月</span>
+        <div class="fpv2-share-card" aria-label="${esc(state.year)} 年度晒单图">
+          <div class="fpv2-share-head">
+            <div>
+              <span class="fpv2-share-eyebrow">ONERLAND · YEAR IN LIVE</span>
+              <h3 class="fpv2-share-title">我的 ${esc(state.year)} 年现场</h3>
             </div>
-            <div class="fpv2-month-chart">${monthHtml}</div>
           </div>
-          <div class="fpv2-subcard">
-            <div class="fpv2-subcard-head">
-              <span class="fpv2-subcard-title">评分分布</span>
-              <span class="fpv2-subcard-note">${st.ratedCount ? `平均 ${st.ratingAvg.toFixed(1)} · ${st.ratedCount} 场已评分` : '还没有评分'}</span>
+          <div class="fpv2-share-main">
+            <div class="fpv2-share-count"><strong>${st.watched.length}</strong><span>场已看</span></div>
+            <div class="fpv2-share-mini">
+              <div><b>${st.cities.size}</b><span>座城市</span></div>
+              <div><b>${esc(formatHours(st.hours))}h</b><span>现场</span></div>
+              <div><b>${st.ratingAvg != null ? st.ratingAvg.toFixed(1) : '—'}</b><span>平均评分</span></div>
             </div>
-            <div class="fpv2-rating-dist">${distHtml}</div>
+          </div>
+          <div class="fpv2-share-months" aria-hidden="true">${shareMonthsHtml(st.months)}</div>
+          <div class="fpv2-share-foot">
+            <span>${esc(topCityText)}</span>
+            <span>总花费 ${esc(costTextOf(st.costs))}</span>
           </div>
         </div>
         <div class="fpv2-views">
@@ -781,7 +774,7 @@
     });
     const cities = Array.from(cityMap.values()).sort((a, b) => (b.watched + b.want) - (a.watched + a.want) || a.city.localeCompare(b.city, 'zh-Hans-CN'));
     if (!mapObj || !mapObj.provinces || !cities.length) {
-      return `<div class="fpv2-empty"><strong>${esc(state.year)} 年还没有可落点的城市</strong>记录里补上场馆或城市后，地图会自动点亮。</div>`;
+      return `<div class="fpv2-empty"><strong>${esc(state.year)} 年还没有可落点的城市</strong>记录里补上场馆或城市后，地图会自动标出。</div>`;
     }
     const geoToShort = v2ProvinceShortMap(mapObj);
     const provinceStats = new Map();
@@ -836,7 +829,7 @@
         stroke="${lit ? '#9f0d25' : '#d3dce8'}" stroke-width="${lit ? '1' : '0.55'}"
         style="cursor:${clickable ? 'pointer' : 'default'};transition:fill .2s ease"
         ${clickable ? `onclick="fpv2ShowProvince(this.dataset.province)"` : ''}>
-        <title>${esc(short)}${lit ? ` · 已点亮 ${hit.cities.size} 座城市 / ${hit.watched} 场` : (wantOnly ? ` · 想看 ${hit.want} 场` : '')}</title>
+        <title>${esc(short)}${lit ? ` · 已点亮 ${hit.cities.size} 城 / ${hit.watched} 场` : (wantOnly ? ` · 想看 ${hit.want} 场` : '')}</title>
       </path>`;
     }).join('');
 
@@ -958,8 +951,23 @@
       </div>` : '<div class="fpv2-map-muted">还没有已看的现场海报，想看场次记在日历里。</div>'}` : '';
 
     const modeNote = provinceMode
-      ? `🗺️ 已点亮 ${litProvinces.length} 省 ${watchedCityCount} 市${unknownCount ? ` · ⚠️ ${unknownCount} 场城市未识别（不在地图落点）` : ''}`
+      ? `🗺️ 已点亮 ${litProvinces.length} 地 · ${watchedCityCount} 城${unknownCount ? ` · ⚠️ ${unknownCount} 场城市未识别（不在地图落点）` : ''}`
       : (routeMode ? '' : '');
+
+    const insetNames = ['海南省', '广东省', '广西壮族自治区', '福建省', '台湾省', '香港特别行政区', '澳门特别行政区', ''];
+    const insetPaths = insetNames.map(geoName => {
+      const geo = mapObj.provinces[geoName];
+      if (!geo) return '';
+      const hit = geoStats.get(geoName);
+      const lit = provinceMode && hit && hit.watched > 0;
+      const wantOnly = provinceMode && hit && !lit && hit.want > 0;
+      const isLine = geoName === '';
+      const fill = isLine ? '#6f849f' : (lit ? '#c8102e' : (wantOnly ? '#dbe3ee' : '#eef2f7'));
+      const stroke = isLine ? '#6f849f' : (lit ? '#9f0d25' : '#d3dce8');
+      return isLine
+        ? `<path d="${geo.d}" fill="${fill}" stroke="${stroke}" stroke-width="1.35" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
+        : `<path d="${geo.d}" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
+    }).join('');
 
     const toolbar = `<div class="fpv2-map-tools">
       <div class="fpv2-seg daily-subtabs fpv2-map-mode-seg" style="--fpv2-seg-cols:3;--fpv2-seg-width:300px" role="group" aria-label="足迹地图视图切换">
@@ -974,7 +982,7 @@
       ${toolbar}
       <div class="fpv2-map-layout">
         <div class="fpv2-map-frame">
-          <svg class="fpv2-map-svg footprint-map-canvas" viewBox="0 0 ${mapObj.width} ${mapObj.height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="中国足迹地图：省份点亮 / 航线连线 / 海报气泡">
+          <svg class="fpv2-map-svg footprint-map-canvas" viewBox="0 0 ${mapObj.width} ${Math.min(mapObj.height, 770)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="中国足迹地图（含南海诸岛附图）：省份点亮 / 航线连线 / 海报气泡">
             <defs>
               <linearGradient id="fpv2-province-lit" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="#c8102e" stop-opacity="0.92" />
@@ -989,12 +997,19 @@
             ${markedCities ? `<g>${markedCities}</g>` : ''}
             ${routeLayer}
           </svg>
+          <div class="fpv2-map-inset" aria-label="南海诸岛附图">
+            <span class="fpv2-map-inset-title">南海诸岛</span>
+            <svg viewBox="540 650 290 329" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <rect x="540" y="650" width="290" height="329" fill="#edf4fb"/>
+              <g>${insetPaths}</g>
+            </svg>
+          </div>
           <div class="fp-map-pin-overlay${pinMode ? '' : ' is-hidden'}" id="fp-map-pin-overlay" aria-hidden="${pinMode ? 'false' : 'true'}">${pinsHtml}</div>
         </div>
         <div>
           <div class="fpv2-subcard-head">
             <span class="fpv2-subcard-title">城市排行</span>
-            <span class="fpv2-subcard-note">${cities.length} 座 · ${provinceStats.size} 省</span>
+            <span class="fpv2-subcard-note">${provinceStats.size} 地 · ${cities.length} 城</span>
           </div>
           <div class="fpv2-map-city-list">${cityRows}</div>
         </div>
@@ -1069,6 +1084,10 @@
             <button type="button" class="fpv2-hero-btn" onclick="openTicketWallet()">打开票夹</button>
           </div>
         </div>
+        <div class="fpv2-stats-scope fpv2-stats-scope-all">
+          <span class="fpv2-stats-scope-title">全部年份总计</span>
+          <span class="fpv2-stats-scope-note">累计全部年份记录 · 去过城市与现场小时仅计已看</span>
+        </div>
         <div class="fpv2-hero-stats">
           <div class="fpv2-hero-stat">
             <span class="fpv2-hero-stat-label">已看</span>
@@ -1089,22 +1108,31 @@
         </div>
       </section>
 
-      <section class="fpv2-panel fpv2-timeline-panel" aria-label="观演时间轴">
-        <div class="fpv2-sec-head">
-          <div>
-            <h2 class="fpv2-sec-title">观演时间轴</h2>
-            <p class="fpv2-sec-sub">海报、日期、场馆、座位、评分与一句话，按时间从近到远</p>
-          </div>
-          <div class="fpv2-seg daily-subtabs" style="--fpv2-seg-cols:3;--fpv2-seg-width:330px" role="tablist" aria-label="观看状态筛选">
-            <button type="button" class="daily-subtab${state.status === 'all' ? ' is-active' : ''}" onclick="fpv2SetStatus('all')" role="tab" aria-selected="${state.status === 'all'}">全部 <span>${items.length}</span></button>
-            <button type="button" class="daily-subtab${state.status === 'watched' ? ' is-active' : ''}" onclick="fpv2SetStatus('watched')" role="tab" aria-selected="${state.status === 'watched'}">已看 <span>${watchedCount}</span></button>
-            <button type="button" class="daily-subtab${state.status === 'want' ? ' is-active' : ''}" onclick="fpv2SetStatus('want')" role="tab" aria-selected="${state.status === 'want'}">想看 <span>${wantCount}</span></button>
-          </div>
+      <nav class="fpv2-anchor-bar" aria-label="足迹页板块切换">
+        <div class="fpv2-seg daily-subtabs fpv2-main-seg" style="--fpv2-seg-cols:2;--fpv2-seg-width:360px" role="tablist" aria-label="观演时间轴 / 年度总结">
+          <button type="button" class="daily-subtab${state.section === 'timeline' ? ' is-active' : ''}" onclick="fpv2SetSection('timeline')" role="tab" aria-selected="${state.section === 'timeline'}">观演时间轴</button>
+          <button type="button" class="daily-subtab${state.section === 'summary' ? ' is-active' : ''}" onclick="fpv2SetSection('summary')" role="tab" aria-selected="${state.section === 'summary'}">年度总结</button>
         </div>
-        ${timelineHtml()}
-      </section>
+      </nav>
 
-      ${summaryHtml()}`;
+      ${state.section === 'summary' ? summaryHtml() : timelineSectionHtml(items, watchedCount, wantCount)}`;
+  }
+
+  function timelineSectionHtml(items, watchedCount, wantCount) {
+    return `<section class="fpv2-panel fpv2-timeline-panel" aria-label="观演时间轴">
+      <div class="fpv2-sec-head">
+        <div>
+          <h2 class="fpv2-sec-title">观演时间轴</h2>
+          <p class="fpv2-sec-sub">海报、日期、场馆、座位、评分与一句话，按时间从近到远</p>
+        </div>
+        <div class="fpv2-seg daily-subtabs" style="--fpv2-seg-cols:3;--fpv2-seg-width:330px" role="tablist" aria-label="观看状态筛选">
+          <button type="button" class="daily-subtab${state.status === 'all' ? ' is-active' : ''}" onclick="fpv2SetStatus('all')" role="tab" aria-selected="${state.status === 'all'}">全部 <span>${items.length}</span></button>
+          <button type="button" class="daily-subtab${state.status === 'watched' ? ' is-active' : ''}" onclick="fpv2SetStatus('watched')" role="tab" aria-selected="${state.status === 'watched'}">已看 <span>${watchedCount}</span></button>
+          <button type="button" class="daily-subtab${state.status === 'want' ? ' is-active' : ''}" onclick="fpv2SetStatus('want')" role="tab" aria-selected="${state.status === 'want'}">想看 <span>${wantCount}</span></button>
+        </div>
+      </div>
+      ${timelineHtml()}
+    </section>`;
   }
 
   function cleanup(section) {
@@ -1153,6 +1181,9 @@
     root.innerHTML = renderHtml();
     sec.classList.add('fpv2-active');
     document.body.classList.add('fpv2-page-active');
+    const headerEl = document.querySelector('header.sticky');
+    const headerH = headerEl ? Math.round(headerEl.getBoundingClientRect().height) : 56;
+    root.style.setProperty('--fpv2-sticky-top', headerH + 'px');
     try { if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs(); } catch (e) { /* ignore */ }
     if (state.view === 'map' && state.mapMode === 'pin') {
       try {
@@ -1166,7 +1197,12 @@
       } catch (e) { /* ignore */ }
       scheduleV2PinPreload();
     }
-    if (hadRoot) {
+    if (state.pendingSectionScroll) {
+      state.pendingSectionScroll = false;
+      window.requestAnimationFrame(() => {
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+      });
+    } else if (hadRoot) {
       window.requestAnimationFrame(() => {
         try { window.scrollTo(0, prevScroll); } catch (e) { /* ignore */ }
       });
@@ -1213,6 +1249,14 @@
   window.fpv2SetView = function (view) {
     if (['calendar', 'map', 'rating'].indexOf(view) < 0) return;
     state.view = view;
+    render();
+  };
+  window.fpv2SetSection = function (section) {
+    if (['timeline', 'summary'].indexOf(section) < 0) return;
+    if (state.section === section) return;
+    state.section = section;
+    state.editing = -1;
+    state.pendingSectionScroll = true;
     render();
   };
   window.fpv2SetMapMode = function (mode) {
