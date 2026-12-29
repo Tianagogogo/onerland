@@ -45,7 +45,16 @@
     }
     .next-show strong { color: var(--ink); font-size: 14px; }
     .next-show .days { color: var(--red); font-weight: 800; font-size: 16px; }
+    .wechat-tip {
+      margin-top: 12px; display: flex; gap: 6px; align-items: flex-start;
+      padding: 11px 13px; border-radius: 14px;
+      border: 1px solid rgba(220, 38, 38, .18); background: rgba(255, 247, 247, .92);
+      color: #7f1d1d; font-size: 12.5px; line-height: 1.65;
+    }
+    .wechat-tip strong { flex: 0 0 auto; font-weight: 800; }
     .grid { display: grid; gap: 14px; margin-top: 22px; }
+    .grid > #iphone { order: -1; }
+    #iphone, #android { scroll-margin-top: 16px; }
     @media (min-width: 780px) { .grid { grid-template-columns: 1fr 1fr; } .card-wide { grid-column: 1 / -1; } }
     .card {
       position: relative; overflow: hidden;
@@ -97,10 +106,11 @@
         <span id="next-show-date"></span>
         <span class="days" id="next-show-countdown"></span>
       </div>
+      <div class="wechat-tip" role="note"><strong>微信里打开：</strong><span>先点右上角「···」选择「在浏览器打开」，再按下面的步骤添加到主屏幕。</span></div>
     </header>
 
     <main class="grid">
-      <section class="card">
+      <section class="card" id="android">
         <h2>🤖 安卓 APK</h2>
         <p class="sub"><span class="pill">v1.1.2 · versionCode 10</span>　APK 内置桌面小组件与四条长按快捷方式</p>
         <div class="features">
@@ -121,7 +131,7 @@
         <p class="note neutral">倒计时按北京时间（Asia/Shanghai）计算，取消场次自动跳过；点倒计时区域进入演出卡并刷新数据。</p>
       </section>
 
-      <section class="card">
+      <section class="card" id="iphone">
         <h2>🍎 iPhone · Scriptable</h2>
         <p class="sub"><span class="pill">.scriptable 导入</span>　无需复制粘贴代码</p>
         <div class="features">
