@@ -3,6 +3,8 @@
 const ONER_DAILY_TABLE = 'oner_daily_videos';
 const ONER_DAILY_CACHE_KEY = 'onerland_oner_daily_cache_v1';
 const ONER_DAILY_CACHE_TTL = 10 * 60 * 1000;
+const ONER_DAILY_COVERS_URL = 'assets/daily_covers.json?v=20261229_0285';
+const ONER_DAILY_FAV_KEY = 'onerland_daily_favorites_v1';
 const ONER_DAILY_WATCH_KEY = 'onerland_oner_daily_watch_v1';
 const ONER_DAILY_LAST_KEY = 'onerland_oner_daily_last_v1';
 const ONER_DAILY_NOTES_KEY = 'onerland_media_notes_v1';
@@ -13,22 +15,20 @@ const ONER_MEDIA_VOTER_KEY = 'onerland_fanchant_voter_hash_v1';
 const ONER_MEDIA_TAG_STATS_TTL = 5 * 60 * 1000;
 
 const ONER_MEDIA_TAGS = [
-  { key: 'must', label: '🔥 必看' },
-  { key: 'highlight', label: '❗ 名场面' },
-  { key: 'funny', label: '💥 爆笑' },
-  { key: 'dining', label: '🍚 下饭' },
-  { key: 'behind', label: '🎬 幕后' },
-  { key: 'heart', label: '💖 暖心' }
+  { key: 'must', label: '必看' },
+  { key: 'highlight', label: '名场面' },
+  { key: 'funny', label: '爆笑' },
+  { key: 'dining', label: '下饭' },
+  { key: 'behind', label: '幕后' },
+  { key: 'heart', label: '暖心' }
 ];
 
 const ONER_DAILY_CHANNELS = [
   { key: 'all', label: '全部', value: '' },
   { key: 'daily', label: '小日常', value: 'ONER小日常', aliases: ['ONER小日常', '小日常', '日常', 'daily'] },
   { key: 'mv', label: 'MV', value: 'MV', aliases: ['MV', 'mv'] },
-  { key: 'practice', label: '练习室', value: '练习室', aliases: ['练习室', '练习', 'practice'] },
-  { key: 'stage', label: '舞台直拍', value: '舞台直拍', aliases: ['舞台直拍', '舞台', '直拍', 'stage'] },
-  { key: 'variety', label: '综艺访谈', value: '综艺访谈', aliases: ['综艺访谈', '综艺', '访谈', 'variety'] },
-  { key: 'aner', label: 'Aner专题', value: 'Aner专题', aliases: ['Aner专题', 'ANER专题', 'Aner 专题', '团体团综', '团综', 'Aner', 'aner'] }
+  { key: 'cover', label: 'cover', value: 'cover', aliases: ['cover', 'COVER', 'Cover', '翻唱'] },
+  { key: 'concert', label: '演唱会', value: '演唱会', aliases: ['演唱会', '现场', 'concert', 'live'] }
 ];
 
 const DAILY_CUSTOM_CHANNELS_KEY = 'onerland_daily_custom_channels_v1';
@@ -109,10 +109,13 @@ const dailyState = {
   tagOpenId: '',
   rowOpenIds: new Set(),
   tagStats: {},
+  covers: {},
+  coversLoaded: false,
+  favs: new Set(),
   page: 1
 };
 
-const DAILY_PAGE_SIZE = 10;
+const DAILY_PAGE_SIZE = 12;
 
 function dailyEsc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -146,20 +149,50 @@ function dailyNormalizeRow(row) {
     const m = title.match(/(20\d{2})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/);
     episodeDate = m ? `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : '';
   }
+  const bvid = String(row.bvid || '').match(/BV[0-9A-Za-z]{10}/)?.[0] || '';
+  const meta = (dailyState.covers && bvid && dailyState.covers[bvid.toUpperCase()]) || {};
   return {
     id: row.id,
     category: row.category || 'ONER小日常',
     title,
     rawTitle: String(row.title || '').trim(),
-    bvid: String(row.bvid || '').match(/BV[0-9A-Za-z]{10}/)?.[0] || '',
+    bvid,
     pageNum: Math.max(1, Number(row.page_num || 1) || 1),
     startSec: Math.max(0, Number(row.start_sec || 0) || 0),
     episodeDate,
     episodeNote: String(row.episode_note || '').trim(),
     sortOrder: Number(row.sort_order || 0) || 0,
     createdAt: row.created_at || '',
-    videoUrl: String(row.video_url || row.videoUrl || '').trim()
+    videoUrl: String(row.video_url || row.videoUrl || '').trim(),
+    cover: String(row.cover_url || row.cover || meta.cover || '').replace(/^http:\/\//i, 'https://').trim(),
+    duration: Math.max(0, Number(row.duration_sec || row.duration || meta.duration || 0) || 0)
   };
+}
+
+function dailyApplyCoverMeta(rows) {
+  (Array.isArray(rows) ? rows : []).forEach(row => {
+    const bvid = String(row && row.bvid || '').toUpperCase();
+    const meta = bvid && dailyState.covers ? dailyState.covers[bvid] : null;
+    if (meta && !row.cover && meta.cover) row.cover = String(meta.cover).replace(/^http:\/\//i, 'https://');
+    if (meta && !row.duration && Number(meta.duration) > 0) row.duration = Number(meta.duration);
+  });
+  return rows;
+}
+
+async function loadDailyCoverMap() {
+  if (dailyState.coversLoaded) return dailyState.covers;
+  dailyState.coversLoaded = true;
+  try {
+    const res = await fetch(ONER_DAILY_COVERS_URL, { cache: 'force-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      dailyState.covers = data;
+      dailyApplyCoverMeta(dailyState.rows);
+      renderOnerDaily();
+    }
+  } catch (e) { /* 缺图时回到渐变占位，不阻塞列表 */ }
+  return dailyState.covers;
 }
 
 function getMediaDedupKey(item) {
@@ -218,10 +251,12 @@ async function dailyStaticSnapshotRead() {
 }
 
 async function loadOnerDaily(force) {
+  if (!dailyState.coversLoaded) loadDailyCoverMap();
   if (!force) {
     const cached = dailyReadCache();
     if (cached) {
       dailyState.rows = dailyDedupMediaRows(cached.rows.map(dailyNormalizeRow));
+      dailyApplyCoverMeta(dailyState.rows);
       renderOnerDaily();
       loadMediaTagStats(false);
       return;
@@ -235,6 +270,7 @@ async function loadOnerDaily(force) {
       const preSnapshot = await dailyStaticSnapshotRead();
       if (preSnapshot && preSnapshot.length) {
         dailyState.rows = dailyDedupMediaRows(preSnapshot.map(dailyNormalizeRow));
+        dailyApplyCoverMeta(dailyState.rows);
         dailyState.loading = false;
         renderOnerDaily();
       }
@@ -247,6 +283,7 @@ async function loadOnerDaily(force) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = await res.json();
     dailyState.rows = dailyDedupMediaRows((Array.isArray(rows) ? rows : []).map(dailyNormalizeRow));
+    dailyApplyCoverMeta(dailyState.rows);
     dailyWriteCache(rows);
   } catch (e) {
     console.warn('加载 ONER 小日常失败:', e);
@@ -325,14 +362,14 @@ function dailyListEmptyHtml() {
     || Boolean(dailyState.tagFilter)
     || dailyState.unwatchedOnly;
   if (hasQuery) {
-    return `<div class="daily-empty">没有找到匹配的物料，换个关键词，或清除搜索和筛选后查看全部。<br>
+    return `<div class="daily-empty dt-empty">没有找到匹配的物料，换个关键词，或清除搜索和筛选后查看全部。<br>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetOnerDailyFilters()">清除搜索和筛选</button></div>`;
   }
   if (hasFilter) {
-    return `<div class="daily-empty">当前筛选下没有物料，试试清除全部筛选。<br>
+    return `<div class="daily-empty dt-empty">当前筛选下没有物料，试试清除全部筛选。<br>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="resetOnerDailyFilters()">清除全部筛选</button></div>`;
   }
-  return `<div class="daily-empty">还没有物料，去投稿或刷新合集吧。<br>
+  return `<div class="daily-empty dt-empty">还没有物料，去投稿或刷新合集吧。<br>
     <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openMediaSubmissionModal()">投稿物料</button></div>`;
 }
 
@@ -384,6 +421,78 @@ function dailyMonthCounts(year) {
 
 function dailyVideoUrl(row) {
   return `https://www.bilibili.com/video/${row.bvid}?p=${row.pageNum}&t=${row.startSec}`;
+}
+
+function dailyFormatDuration(seconds) {
+  let sec = Math.max(0, Math.floor(Number(seconds) || 0));
+  if (!sec) return '';
+  const h = Math.floor(sec / 3600);
+  sec %= 3600;
+  const m = Math.floor(sec / 60);
+  const ss = sec % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  return `${m}:${String(ss).padStart(2, '0')}`;
+}
+
+function dailyReadFavs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ONER_DAILY_FAV_KEY) || '[]');
+    return new Set((Array.isArray(raw) ? raw : []).map(String));
+  } catch (e) { return new Set(); }
+}
+
+function dailyFavSetEnsure() {
+  if (!(dailyState.favs instanceof Set) || !dailyState.favs.size) dailyState.favs = dailyReadFavs();
+  return dailyState.favs;
+}
+
+function dailyIsFav(id) {
+  return dailyFavSetEnsure().has(String(id));
+}
+
+function dailyWriteFavs() {
+  try { localStorage.setItem(ONER_DAILY_FAV_KEY, JSON.stringify(Array.from(dailyFavSetEnsure()))); } catch (e) { /* ignore */ }
+}
+
+function toggleDailyFav(id) {
+  const key = String(id || '');
+  if (!key) return;
+  const favs = dailyFavSetEnsure();
+  if (favs.has(key)) favs.delete(key);
+  else favs.add(key);
+  dailyWriteFavs();
+  renderOnerDaily();
+  if (typeof showToast === 'function') showToast(favs.has(key) ? '已收藏这条物料' : '已取消收藏');
+}
+
+function copyDailyLink(id) {
+  const row = dailyRowById(id);
+  if (!row || !row.bvid) return;
+  const url = dailyVideoUrl(row);
+  const done = () => { if (typeof showToast === 'function') showToast('已复制 B 站链接'); };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(() => dailyCopyFallback(url, done));
+      return;
+    }
+  } catch (e) { /* fallback below */ }
+  dailyCopyFallback(url, done);
+}
+
+function dailyCopyFallback(text, done) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    if (typeof done === 'function') done();
+  } catch (e) {
+    if (typeof toastError === 'function') toastError('复制失败，请长按链接手动复制');
+  }
 }
 
 function dailyEmbedUrl(row) {
@@ -831,40 +940,45 @@ function toggleMediaTagFilterOpen() {
 
 function openDailyRow(id) {
   const key = String(id || '');
-  if (key) dailyState.rowOpenIds.add(key);
+  if (!key) return;
+  dailyState.rowOpenIds = new Set([key]);
 }
 
 function toggleDailyRow(id) {
   const key = String(id || '');
   if (!key) return;
-  if (dailyState.rowOpenIds.has(key)) dailyState.rowOpenIds.delete(key);
-  else dailyState.rowOpenIds.add(key);
+  const wasOpen = dailyState.rowOpenIds.has(key);
+  dailyState.rowOpenIds = new Set(wasOpen ? [] : [key]);
+  if (wasOpen) {
+    if (dailyState.tagOpenId === key) dailyState.tagOpenId = '';
+    if (dailyState.noteEditId === key) dailyState.noteEditId = '';
+  }
   renderOnerDaily();
 }
 
 function toggleMediaTagPanel(videoId) {
   const id = String(videoId || '');
   dailyState.tagOpenId = dailyState.tagOpenId === id ? '' : id;
-  if (dailyState.tagOpenId) openDailyRow(id);
+  if (dailyState.tagOpenId) {
+    dailyState.rowOpenIds = new Set([id]);
+    if (dailyState.noteEditId && dailyState.noteEditId !== id) dailyState.noteEditId = '';
+  }
   renderOnerDaily();
 }
 
 function dailyTagFilterHtml() {
   const active = dailyState.tagFilter;
   const activeTag = ONER_MEDIA_TAGS.find(tag => tag.key === active);
-  const summary = activeTag ? activeTag.label : `${ONER_MEDIA_TAGS.length} 个标签`;
+  const summary = activeTag ? activeTag.label : '全部标签';
   const open = Boolean(dailyState.tagFilterOpen);
-  return `<div class="daily-tag-filter-wrap${open ? ' is-open' : ''}">
-    <button type="button" class="daily-tag-filter-toggle" aria-expanded="${open}" onclick="toggleMediaTagFilterOpen()">
-      <span class="daily-tag-filter-toggle-title">🏷️ 热门看点 · ${dailyEsc(summary)}</span>
-      <span class="daily-tag-filter-toggle-arrow">${open ? '收起 ▴' : '展开 ▾'}</span>
+  return `<div class="dt-tag-filter${open ? ' is-open' : ''}">
+    <button type="button" class="dt-tag-toggle${active ? ' is-active' : ''}" aria-expanded="${open}" onclick="toggleMediaTagFilterOpen()">
+      <span>标签筛选 · ${dailyEsc(summary)}</span>
+      <svg class="dt-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
-    <div class="daily-tag-filter-row">
-      <div class="daily-tag-filter-chips">
-        <span class="daily-tag-filter-label">热门看点</span>
-        ${ONER_MEDIA_TAGS.map(tag => `<button type="button" class="daily-tag-filter${active === tag.key ? ' is-active' : ''}" onclick="setMediaTagFilter('${tag.key}')">${dailyEsc(tag.label)}<span>${mediaTagTotal(tag.key)}</span></button>`).join('')}
-        ${active ? `<button type="button" class="daily-tag-filter-clear" onclick="setMediaTagFilter('')">清除</button>` : ''}
-      </div>
+    <div class="dt-tag-panel">
+      ${ONER_MEDIA_TAGS.map(tag => `<button type="button" class="dt-tag-chip${active === tag.key ? ' is-active' : ''}" onclick="setMediaTagFilter('${tag.key}')">${dailyEsc(tag.label)}<span>${mediaTagTotal(tag.key)}</span></button>`).join('')}
+      ${active ? `<button type="button" class="dt-tag-clear" onclick="setMediaTagFilter('')">清除</button>` : ''}
     </div>
   </div>`;
 }
@@ -872,7 +986,7 @@ function dailyTagFilterHtml() {
 function dailyHotTagsHtml(videoId) {
   const tags = mediaTagHot(videoId, 2);
   if (!tags.length) return '';
-  return `<span class="daily-hot-tags">${tags.map(tag => `<span class="daily-hot-tag">${dailyEsc(tag.label)} · ${tag.count}</span>`).join('')}</span>`;
+  return `<span class="daily-hot-tags">${tags.map(tag => `<button type="button" class="dt-inline-tag" onclick="event.stopPropagation();setMediaTagFilter('${tag.key}')">${dailyEsc(tag.label)}<i>${tag.count}</i></button>`).join('')}</span>`;
 }
 
 function dailyTagPanelHtml(row) {
@@ -1052,6 +1166,82 @@ function toggleOnerDailyNoteTools() {
   renderOnerDaily();
 }
 
+function dailyRowHeadKeydown(event, id) {
+  if (!event) return;
+  if (event.target && event.target.closest && event.target.closest('button,a,input')) return;
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    toggleDailyRow(id);
+  }
+}
+
+function dailyThumbHtml(row) {
+  const dur = dailyFormatDuration(row.duration);
+  const cover = row.cover
+    ? `<img src="${dailyEsc(row.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />`
+    : '';
+  return `<span class="dt-thumb${row.cover ? '' : ' is-missing'}" aria-hidden="true">
+    <span class="dt-thumb-fallback"><span>B站</span></span>
+    ${cover}
+    <span class="dt-play"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg></span>
+    ${dur ? `<span class="dt-duration">${dailyEsc(dur)}</span>` : ''}
+  </span>`;
+}
+
+function dailyMaterialRowHtml(row, ctx) {
+  const id = String(row.id);
+  const watched = Boolean(ctx.watch[id]);
+  const noteContent = String((ctx.notes[id] || {}).content || '').trim();
+  const invalid = dailyState.invalid.has(id);
+  const selected = dailyState.selected.has(id);
+  const tagOpen = dailyState.tagOpenId === id;
+  const rowOpen = dailyState.rowOpenIds.has(id);
+  const fav = dailyIsFav(id);
+  const categoryKey = dailyCategoryKey(row.category);
+  const categoryText = mediaCategoryLabel(row.category);
+  const videoUrl = row.bvid ? dailyVideoUrl(row) : '';
+  const catClass = categoryKey === 'daily' ? 'is-daily' : (categoryKey === 'mv' ? 'is-mv' : (categoryKey === 'cover' ? 'is-cover' : (categoryKey === 'concert' ? 'is-concert' : 'is-custom')));
+  const dateText = row.episodeDate || '日期待补';
+  return `<article class="dt-row${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}${rowOpen ? ' is-row-open' : ''}" data-daily-id="${dailyEsc(id)}">
+    ${ctx.isAdmin ? `<label class="dt-check-wrap" title="选择这条物料"><input type="checkbox" class="daily-row-check" data-daily-select="${dailyEsc(id)}"${selected ? ' checked' : ''} onchange="toggleOnerDailySelection('${dailyEsc(id)}', this.checked)" aria-label="选择这条物料" /></label>` : ''}
+    <div class="dt-row-head" role="button" tabindex="0" aria-expanded="${rowOpen}" aria-controls="daily-row-body-${dailyEsc(id)}" onclick="toggleDailyRow('${dailyEsc(id)}')" onkeydown="dailyRowHeadKeydown(event, '${dailyEsc(id)}')">
+      ${dailyThumbHtml(row)}
+      <div class="dt-row-copy">
+        <h3 class="dt-row-title">${dailyEsc(row.title)}</h3>
+        <div class="dt-row-meta">
+          <span class="dt-meta-date"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>${dailyEsc(dateText)}</span>
+          <span class="dt-meta-dot"></span>
+          <span class="dt-meta-src">B站</span>
+          ${watched ? `<span class="dt-meta-flag is-watched">已看</span>` : ''}
+          ${noteContent ? `<span class="dt-meta-flag is-note">已记笔记</span>` : ''}
+          ${invalid ? `<span class="dt-meta-flag is-invalid">疑似失效</span>` : ''}
+        </div>
+        <div class="dt-row-tags">
+          <button type="button" class="dt-cat-tag ${catClass}" onclick="event.stopPropagation();setOnerDailyChannel('${dailyEsc(categoryKey)}')">${dailyEsc(categoryText)}</button>
+          ${dailyHotTagsHtml(id)}
+        </div>
+      </div>
+      <span class="dt-row-caret" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+    </div>
+    <div class="dt-row-body" id="daily-row-body-${dailyEsc(id)}"${rowOpen ? '' : ' hidden'}>
+      <div class="dt-row-actions">
+        ${videoUrl ? `<a class="dt-action dt-action--primary" href="${dailyEsc(videoUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">去 B 站看<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></a>` : ''}
+        <button type="button" class="dt-action" onclick="copyDailyLink('${dailyEsc(id)}')">复制链接</button>
+        <button type="button" class="dt-action${fav ? ' is-active' : ''}" aria-pressed="${fav}" onclick="toggleDailyFav('${dailyEsc(id)}')">${fav ? '已收藏' : '收藏'}</button>
+        <button type="button" class="dt-action${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(id)}')">${watched ? '已看过' : '标记已看'}</button>
+        <button type="button" class="dt-action${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(id)}')">${noteContent ? '编辑笔记' : '写笔记'}</button>
+        <button type="button" class="dt-action${tagOpen ? ' is-active' : ''}" onclick="toggleMediaTagPanel('${dailyEsc(id)}')">点亮看点</button>
+        <button type="button" class="dt-action" onclick="toggleOnerDailyPreview('${dailyEsc(id)}')">小窗预览</button>
+      </div>
+      ${row.episodeNote ? `<p class="dt-row-note">${dailyEsc(row.episodeNote)}</p>` : ''}
+      <div id="daily-note-preview-${dailyEsc(id)}" class="daily-note-preview"${noteContent ? '' : ' hidden'}>${noteContent ? `笔记：${dailyEsc(noteContent.slice(0, 120))}${noteContent.length > 120 ? '…' : ''}` : ''}</div>
+      ${dailyNoteEditorHtml(row, 'card')}
+      ${dailyTagPanelHtml(row)}
+      <div class="daily-preview" id="daily-preview-${dailyEsc(id)}" hidden></div>
+    </div>
+  </article>`;
+}
+
 function renderOnerDaily() {
   const host = document.getElementById('oner-daily-root');
   if (!host) return;
@@ -1059,8 +1249,9 @@ function renderOnerDaily() {
   const totalPages = Math.max(1, Math.ceil(allRows.length / DAILY_PAGE_SIZE));
   if (!Number.isFinite(dailyState.page) || dailyState.page < 1) dailyState.page = 1;
   if (dailyState.page > totalPages) dailyState.page = totalPages;
-  const pageStart = (dailyState.page - 1) * DAILY_PAGE_SIZE;
-  const rows = allRows.slice(pageStart, pageStart + DAILY_PAGE_SIZE);
+  const visibleEnd = dailyState.page * DAILY_PAGE_SIZE;
+  const rows = allRows.slice(0, visibleEnd);
+  const hasMore = rows.length < allRows.length;
   const years = dailyYearCounts();
   const watch = dailyReadWatch();
   const last = dailyLastWatched();
@@ -1070,14 +1261,12 @@ function renderOnerDaily() {
   const noteItems = dailyNoteItems();
   const notesOnly = Boolean(dailyState.notesOnly);
   const unwatchedOnly = Boolean(dailyState.unwatchedOnly);
-  // 有笔记视图：独立观看笔记置顶 + 绑定物料的笔记按所选维度排序
   const standaloneNoteItems = noteItems.filter(item => item.standalone);
   const noteSortBy = dailyState.noteSortBy === 'createdAt' ? 'createdAt' : 'updatedAt';
   const mediaNoteItems = noteItems.filter(item => !item.standalone).sort((a, b) => {
     const av = Number(noteSortBy === 'createdAt' ? a.createdAt : a.updatedAt) || 0;
     const bv = Number(noteSortBy === 'createdAt' ? b.createdAt : b.updatedAt) || 0;
     if (av !== bv) return bv - av;
-    // 时间戳兜底按数字 id 倒序，避免字符串比较把 '999' 排在 '102' 前面
     const na = Number(a.id);
     const nb = Number(b.id);
     if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return nb - na;
@@ -1089,8 +1278,8 @@ function renderOnerDaily() {
   if (dailyHeaderActions) {
     dailyHeaderActions.classList.remove('hidden');
     dailyHeaderActions.innerHTML = `
-      ${isAdmin ? `<button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-admin-only" onclick="loadOnerDaily(true)" title="刷新合集">🔄 <span class="daily-header-btn-text">刷新合集</span></button>` : ''}
-      <button type="button" class="tour-action-btn tour-action-btn--mini daily-hero-btn daily-submit-entry" onclick="openMediaSubmissionModal()" title="投稿物料"><span class="daily-submit-plus" aria-hidden="true">+</span><span class="daily-header-btn-text daily-header-btn-text--full">投稿物料</span><span class="daily-header-btn-text daily-header-btn-text--short">投稿</span></button>
+      ${isAdmin ? `<button type="button" class="dt-head-btn daily-admin-only" onclick="loadOnerDaily(true)" title="刷新合集">刷新</button>` : ''}
+      <button type="button" class="dt-head-btn dt-head-btn--primary daily-submit-entry" onclick="openMediaSubmissionModal()" title="投稿物料"><span class="dt-plus" aria-hidden="true">+</span>投稿物料</button>
     `;
   }
   const rowIdSet = new Set(dailyState.rows.map(r => String(r.id)));
@@ -1100,14 +1289,13 @@ function renderOnerDaily() {
     const count = channel.key === 'all'
       ? dailyState.rows.length
       : dailyState.rows.filter(row => dailyCategoryKey(row.category) === channel.key).length;
-    if (!isAdmin && channel.key !== 'all' && count === 0) return '';
-    const delBtn = (isAdmin && channel.custom && count === 0) ? ` <span role="button" title="删除空标签" onclick="event.stopPropagation(); removeCustomOnerDailyChannel('${dailyEsc(channel.value)}')" style="margin-left:4px;opacity:.65;">✕</span>` : '';
-    return `<button type="button" class="daily-channel-chip${dailyState.channel === channel.key ? ' is-active' : ''}" onclick="setOnerDailyChannel('${dailyEsc(channel.key)}')">${dailyEsc(channel.label)} (${count})${delBtn}</button>`;
+    const delBtn = (isAdmin && channel.custom && count === 0) ? `<span role="button" title="删除空标签" onclick="event.stopPropagation(); removeCustomOnerDailyChannel('${dailyEsc(channel.value)}')" class="dt-cat-del">×</span>` : '';
+    return `<button type="button" class="nav-pill dt-cat-btn${dailyState.channel === channel.key ? ' nav-pill-active' : ''}" onclick="setOnerDailyChannel('${dailyEsc(channel.key)}')"><span class="dt-cat-label">${dailyEsc(channel.label)}</span><span class="dt-cat-count">${count}</span>${delBtn}</button>`;
   }).join('');
-  // 访客隐藏 0 条分类，并把失效的当前筛选复位到「全部」
+  // 访客：隐藏只含自定义空分类的越界筛选，并复位失效分类/年份
   if (!isAdmin) {
     const currentChannel = allChannels.find(ch => ch.key === dailyState.channel);
-    if (currentChannel && currentChannel.key !== 'all' && !dailyState.rows.some(row => dailyCategoryKey(row.category) === currentChannel.key)) {
+    if (currentChannel && currentChannel.custom && !dailyState.rows.some(row => dailyCategoryKey(row.category) === currentChannel.key)) {
       dailyState.channel = 'all';
     }
     if (dailyState.year !== 'all' && !years.some(([y, c]) => String(y) === String(dailyState.year) && c > 0)) {
@@ -1119,98 +1307,110 @@ function renderOnerDaily() {
     }
   }
   const lastRow = last && dailyState.rows.find(r => String(r.id) === String(last.id));
-  const yearChips = [`<button type="button" class="daily-year-chip${dailyState.year === 'all' ? ' is-active' : ''}" onclick="setOnerDailyYear('all')">全部年份 (${dailyState.rows.length})</button>`]
-    .concat(years
-      .filter(([year, count]) => isAdmin || count > 0)
-      .map(([year, count]) => `<button type="button" class="daily-year-chip${dailyState.year === year ? ' is-active' : ''}" onclick="setOnerDailyYear('${year}')">${year} (${count})</button>`))
+  const yearOptions = [`<option value="all"${dailyState.year === 'all' ? ' selected' : ''}>全部年份 (${dailyState.rows.length})</option>`]
+    .concat(years.filter(([year, count]) => isAdmin || count > 0)
+      .map(([year, count]) => `<option value="${year}"${String(dailyState.year) === String(year) ? ' selected' : ''}>${year} (${count})</option>`))
     .join('');
   const months = dailyState.year === 'all' ? [] : dailyMonthCounts(dailyState.year);
   const monthTotal = months.reduce((sum, item) => sum + item[1], 0);
-  const monthChips = dailyState.year === 'all' ? '' : `<div class="daily-month-row">
-    <button type="button" class="daily-month-chip${dailyState.month === 'all' ? ' is-active' : ''}" onclick="setOnerDailyMonth('all')">全部月份 (${monthTotal})</button>
-    ${months
-      .filter(([month, count]) => isAdmin || count > 0)
-      .map(([month, count]) => `<button type="button" class="daily-month-chip${dailyState.month === month ? ' is-active' : ''}" onclick="setOnerDailyMonth('${month}')">${Number(month)}月 (${count})</button>`)
-      .join('')}
-  </div>`;
+  const monthOptions = dailyState.year === 'all' ? '' : `<select class="dt-select" id="daily-month-select" aria-label="按月份筛选" onchange="setOnerDailyMonth(this.value)">
+    <option value="all"${dailyState.month === 'all' ? ' selected' : ''}>全部月份 (${monthTotal})</option>
+    ${months.filter(([month, count]) => isAdmin || count > 0).map(([month, count]) => `<option value="${month}"${String(dailyState.month) === String(month) ? ' selected' : ''}>${Number(month)}月 (${count})</option>`).join('')}
+  </select>`;
+  const activeFilterCount = [
+    dailyState.channel !== 'all',
+    dailyState.year !== 'all',
+    dailyState.month !== 'all',
+    Boolean(dailyState.tagFilter),
+    Boolean(dailyState.query.trim()),
+    notesOnly,
+    unwatchedOnly
+  ].filter(Boolean).length;
+  const catCols = Math.max(5, allChannels.length);
+  const currentChannelObj = allChannels.find(ch => ch.key === dailyState.channel);
+  const currentChannelLabel = currentChannelObj ? currentChannelObj.label : '全部';
 
   host.innerHTML = `
-    <div class="daily-order-block">
-    ${dailyTagFilterHtml()}
-    <div class="daily-tool-row">
-        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
-        <button type="button" class="tour-action-btn daily-notes-only-btn${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">📝 有笔记(<span id="daily-notes-filter-count">${noteCount}</span>)</button>
-        <button type="button" class="tour-action-btn daily-unwatched-only-btn${unwatchedOnly ? ' is-active' : ''}" aria-pressed="${unwatchedOnly}" onclick="toggleOnerDailyUnwatchedOnly()">⬜ 未看(${unwatchedCount})</button>
-        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 笔记 / 日期，回车检索" enterkeyhint="search" oninput="handleOnerDailySearchInput(event, this)" onkeydown="handleOnerDailySearchKeydown(event, this)" onblur="handleOnerDailySearchBlur(this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
+    <div class="dt-filter-card">
+      <div class="dt-cat-seg nav-segment" style="--dt-cat-cols:${catCols}" role="tablist" aria-label="物料分类">
+        ${channelChips}
+      </div>
+      <div class="dt-controls">
+        <div class="dt-search-wrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 标签 / 日期" enterkeyhint="search" oninput="handleOnerDailySearchInput(event, this)" onkeydown="handleOnerDailySearchKeydown(event, this)" onblur="handleOnerDailySearchBlur(this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search dt-search" aria-label="搜索物料" />
+        </div>
+        <button type="button" class="dt-select-btn" onclick="toggleOnerDailySort()" title="切换排序">${dailyState.sort === 'desc' ? '最新在前' : '最早在前'}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </div>
+      <div class="dt-subcontrols">
+        <div class="dt-selects">
+          <select class="dt-select" id="daily-year-select" aria-label="按年份筛选" onchange="setOnerDailyYear(this.value)">${yearOptions}</select>
+          ${monthOptions}
+        </div>
+        <button type="button" class="dt-quick-chip${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">有笔记 <span>${noteCount}</span></button>
+        <button type="button" class="dt-quick-chip${unwatchedOnly ? ' is-active' : ''}" aria-pressed="${unwatchedOnly}" onclick="toggleOnerDailyUnwatchedOnly()">未看 <span>${unwatchedCount}</span></button>
+        ${dailyTagFilterHtml()}
+        ${activeFilterCount ? `<button type="button" class="dt-clear-all" onclick="resetOnerDailyFilters()">清空筛选 ${activeFilterCount}</button>` : ''}
+      </div>
+      ${isAdmin ? `<div class="dt-batch-bar">
+        <button type="button" id="daily-select-all" class="dt-batch-btn" onclick="selectAllOnerDailyRows()">全选当前列表</button>
+        <button type="button" class="dt-batch-btn" onclick="clearOnerDailySelection()">取消全选</button>
+        <span id="daily-selected-count" class="dt-batch-count">已选 ${dailyState.selected.size} 条</span>
+        <select id="daily-batch-category" class="dt-select" onchange="setOnerDailyBatchCategory(this.value)">
+          ${getOnerMediaCategoryOptions().map(channel => `<option value="${dailyEsc(channel.value)}"${dailyState.batchCategory === channel.value ? ' selected' : ''}>${dailyEsc(channel.label)}</option>`).join('')}
+        </select>
+        <button type="button" class="dt-batch-btn" onclick="addCustomOnerDailyChannel()">新增分类</button>
+        <button type="button" class="dt-batch-btn" onclick="moveSelectedOnerDailyCategory()">批量移动到分类</button>
+        <button type="button" class="dt-batch-btn is-danger" onclick="deleteSelectedOnerDailyRows()">批量删除选中</button>
+      </div>` : ''}
     </div>
-    ${isAdmin ? `<div class="daily-batch-bar">
-      <button type="button" id="daily-select-all" class="tour-action-btn tour-action-btn--mini" onclick="selectAllOnerDailyRows()">☑️ 全选当前列表</button>
-      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="clearOnerDailySelection()">取消全选</button>
-      <span id="daily-selected-count" class="text-[11px] font-semibold text-slate-600">已选 ${dailyState.selected.size} 条</span>
-      <select id="daily-batch-category" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px]" onchange="setOnerDailyBatchCategory(this.value)">
-        ${getOnerMediaCategoryOptions().map(channel => `<option value="${dailyEsc(channel.value)}"${dailyState.batchCategory === channel.value ? ' selected' : ''}>${dailyEsc(channel.label)}</option>`).join('')}
-      </select>
-      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="addCustomOnerDailyChannel()">➕ 新增分类</button>
-      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="moveSelectedOnerDailyCategory()">📂 批量移动到分类</button>
-      <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteSelectedOnerDailyRows()">🗑️ 批量删除选中</button>
-    </div>` : ''}
-    <div class="daily-channel-row">${channelChips}</div>
-    <div class="daily-year-row" id="daily-year-row">${yearChips}</div>
-    <button type="button" id="daily-year-toggle" class="daily-year-toggle hidden" onclick="toggleDailyYearExpand()">展开 ▾</button>
-    ${monthChips}
-    </div>
-    <div class="daily-filter-bar">
-      ${notesOnly ? dailyNotesFilterSortHtml(noteItems.length) : ''}
-      ${lastRow ? `<button type="button" class="daily-resume" onclick="resumeOnerDaily('${dailyEsc(lastRow.id)}')">⏯️ 上次看到：${dailyEsc(lastRow.episodeDate || '日期待补')} ${dailyEsc(lastRow.title)}（点击继续）</button>` : ''}
-      ${dailyState.invalid.size ? `<p class="text-[11px] text-rose-500">⚠️ 有 ${dailyState.invalid.size} 条视频疑似失效，已标红。</p>` : ''}
-    </div>
-    <div class="daily-list${notesOnly ? ' is-notes-view' : ''}">
-      ${notesOnly ? (noteItems.length
-        ? `${standaloneNoteItems.length ? `<div class="daily-note-group-title">📝 独立观看笔记</div>${standaloneNoteItems.map(dailyNoteCardHtml).join('')}` : ''}
-           ${mediaNoteItems.length ? `<div class="daily-note-group-title">🎬 物料观看笔记</div>${mediaNoteItems.map(dailyNoteCardHtml).join('')}` : ''}`
-        : (dailyState.loading && !dailyState.rows.length ? '' : `<div class="daily-notes-empty">
-             <p>还没有本地观看笔记。去物料里点开视频，边看边记下高能时间点吧～</p>
-             <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyNotesOnly()">← 返回全部物料</button>
-           </div>`)) : ''}
-      ${notesOnly ? '' : `<div class="daily-list-main">
-      ${dailyState.loading && !dailyState.rows.length ? '<div class="text-xs text-slate-400 py-6 text-center">⏳ 正在加载小日常…</div>' : ''}
-      ${!dailyState.loading && !rows.length ? dailyListEmptyHtml() : ''}
-      ${rows.map(row => {
-        const watched = Boolean(watch[String(row.id)]);
-        const noteContent = String((notes[String(row.id)] || {}).content || '').trim();
-        const invalid = dailyState.invalid.has(String(row.id));
-        const selected = dailyState.selected.has(String(row.id));
-        const tagOpen = dailyState.tagOpenId === String(row.id);
-        const hasTagVotes = ONER_MEDIA_TAGS.some(tag => mediaTagVoted(row.id, tag.key));
-        const rowOpen = dailyState.rowOpenIds.has(String(row.id));
-        return `<article class="daily-row${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}${rowOpen ? ' is-row-open' : ''}" data-daily-id="${dailyEsc(row.id)}">
-          ${isAdmin ? `<input type="checkbox" class="daily-row-check" data-daily-select="${dailyEsc(row.id)}"${selected ? ' checked' : ''} onchange="toggleOnerDailySelection('${dailyEsc(row.id)}', this.checked)" aria-label="选择这条物料" />` : ''}
-          <div class="daily-row-main" role="button" tabindex="0" aria-expanded="${rowOpen}" onclick="toggleDailyRow('${dailyEsc(row.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDailyRow('${dailyEsc(row.id)}')}">
-            <span class="daily-date">📅 ${dailyEsc(row.episodeDate || '日期待补')}</span>
-            <div class="daily-title-line">
-              <h3 class="daily-title">${dailyEsc(row.title)}</h3>
-              <span class="daily-row-status-badges">${watched ? '<span class="daily-row-dot is-watched" title="已看"></span>' : ''}${noteContent ? '<span class="daily-row-dot is-note" title="个人笔记"></span>' : ''}</span>
-              ${dailyHotTagsHtml(row.id)}
-            </div>
-            <span class="daily-row-toggle" aria-hidden="true">${rowOpen ? '▴' : '▾'}</span>
-          </div>
-          <div class="daily-row-actions" onclick="event.stopPropagation()">
-            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 直达B站</button>
-            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 小窗预览</button>
-            <button type="button" id="daily-watch-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${watched ? '✅ 已看过' : '⬜ 标记已看'}</button>
-            <button type="button" id="daily-note-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(row.id)}')">📝 ${noteContent ? '已记笔记' : '笔记'}</button>
-            <button type="button" class="tour-action-btn tour-action-btn--mini${tagOpen || hasTagVotes ? ' is-active' : ''}" onclick="toggleMediaTagPanel('${dailyEsc(row.id)}')">${tagOpen || hasTagVotes ? '🔥 已标记看点' : '🔥 看点'}</button>
-          </div>
-          ${dailyTagPanelHtml(row)}
-          <div id="daily-note-preview-${dailyEsc(row.id)}" class="daily-note-preview"${noteContent ? '' : ' hidden'}>${noteContent ? `📝 ${dailyEsc(noteContent.slice(0, 80))}${noteContent.length > 80 ? '…' : ''}` : ''}</div>
-          ${dailyNoteEditorHtml(row, 'card')}
-          <div class="daily-preview" id="daily-preview-${dailyEsc(row.id)}" hidden></div>
-        </article>`;
-      }).join('')}
-      </div>`}
-    </div>
-    ${notesOnly ? '' : dailyPagerHtml(dailyState.page, totalPages, allRows.length)}`;
+    ${lastRow ? `<button type="button" class="dt-resume" onclick="resumeOnerDaily('${dailyEsc(lastRow.id)}')"><span class="dt-resume-label">上次看到</span><span class="dt-resume-text">${dailyEsc(lastRow.episodeDate || '日期待补')} · ${dailyEsc(lastRow.title)}</span><span class="dt-resume-go">继续</span></button>` : ''}
+    ${dailyState.invalid.size ? `<p class="dt-invalid-tip">有 ${dailyState.invalid.size} 条视频疑似失效，已在列表中标记。</p>` : ''}
+    ${notesOnly ? `<div class="dt-list-head"><div class="dt-list-count">观看笔记 · ${noteItems.length} 条</div>${dailyNotesFilterSortHtml(noteItems.length)}</div>
+      <div class="daily-list is-notes-view dt-notes-view">
+        ${noteItems.length
+          ? `${standaloneNoteItems.length ? `<div class="daily-note-group-title">独立观看笔记</div>${standaloneNoteItems.map(dailyNoteCardHtml).join('')}` : ''}
+             ${mediaNoteItems.length ? `<div class="daily-note-group-title">物料观看笔记</div>${mediaNoteItems.map(dailyNoteCardHtml).join('')}` : ''}`
+          : (dailyState.loading && !dailyState.rows.length ? '' : `<div class="daily-notes-empty"><p>还没有本地观看笔记。展开物料条目，边看边记下高能时间点吧。</p><button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyNotesOnly()">返回全部物料</button></div>`)}
+      </div>` : `<div class="dt-list-head">
+        <div class="dt-list-count">${dailyEsc(currentChannelLabel)} · <strong>${allRows.length}</strong> 条</div>
+        <div class="dt-list-shown">${allRows.length ? `已显示 ${rows.length} 条` : ''}</div>
+      </div>
+      <div class="dt-list" role="list">
+        ${dailyState.loading && !dailyState.rows.length ? '<div class="dt-loading">正在加载物料…</div>' : ''}
+        ${!dailyState.loading && !rows.length ? dailyListEmptyHtml() : ''}
+        ${rows.map(row => dailyMaterialRowHtml(row, { watch, notes, isAdmin })).join('')}
+      </div>
+      ${hasMore ? `<div class="dt-load-more" id="daily-load-sentinel"><button type="button" class="dt-load-btn" onclick="loadMoreOnerDaily()">加载更多</button><span>已显示 ${rows.length} / ${allRows.length}</span></div>`
+        : (rows.length ? `<div class="dt-load-end">已显示全部 ${allRows.length} 条</div>` : '')}`}
+  `;
   setupDailyYearRowCollapse();
+  setupDailyInfiniteScroll();
+  try { if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs(); } catch (e) { /* ignore */ }
+}
+
+function loadMoreOnerDaily() {
+  const allRows = dailyFilteredRows();
+  const totalPages = Math.max(1, Math.ceil(allRows.length / DAILY_PAGE_SIZE));
+  if (dailyState.page >= totalPages) return;
+  dailyState.page += 1;
+  renderOnerDaily();
+}
+window.loadMoreOnerDaily = loadMoreOnerDaily;
+
+let __dailyLoadMoreObserver = null;
+function setupDailyInfiniteScroll() {
+  if (__dailyLoadMoreObserver) { try { __dailyLoadMoreObserver.disconnect(); } catch (e) { /* ignore */ } __dailyLoadMoreObserver = null; }
+  if (typeof IntersectionObserver !== 'function') return;
+  const sentinel = document.getElementById('daily-load-sentinel');
+  if (!sentinel) return;
+  __dailyLoadMoreObserver = new IntersectionObserver(entries => {
+    if (!entries || !entries.some(entry => entry.isIntersecting)) return;
+    if (dailyState.loading) return;
+    const allRows = dailyFilteredRows();
+    if (dailyState.page * DAILY_PAGE_SIZE < allRows.length) loadMoreOnerDaily();
+  }, { rootMargin: '280px 0px' });
+  __dailyLoadMoreObserver.observe(sentinel);
 }
 
 // 手机端年份筛选条：默认单行，超出部分折叠，可一键展开 / 收起（电脑端始终平铺）

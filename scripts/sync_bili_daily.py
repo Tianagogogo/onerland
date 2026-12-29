@@ -16,6 +16,7 @@ imported 状态：0=待处理，1=已入小日常，2=非视频跳过，3=云端
 """
 import argparse
 import datetime
+import gzip
 import json
 import os
 import re
@@ -35,6 +36,8 @@ LOG_DIR = os.environ.get('ONERLAND_BILI_LOG_DIR') or os.path.expanduser('~/Libra
 LOG_FILE = os.path.join(LOG_DIR, 'bili-daily-sync.log')
 KAOYA_UID = '172392717'
 TAG_API = 'https://api.bilibili.com/x/tag/archive/tags?bvid='
+VIEW_API = 'https://api.bilibili.com/x/web-interface/view?bvid='
+COVERS_FILE = os.path.join(ROOT, 'assets', 'daily_covers.json')
 TAG_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 ONER_TAG_TOKENS = ('ONER', '灵超', '岳岳', '木子洋')
 OTHER_ARTIST_TAG_TOKENS = ('HIGH5', 'BC221', '坤音三代')
@@ -118,6 +121,58 @@ def fetch_video_tags(bvid):
         if not isinstance(data, list):
             return None
         return [str(item.get('tag_name') or '').strip() for item in data if isinstance(item, dict) and item.get('tag_name')]
+    except Exception:
+        return None
+
+
+def load_cover_meta():
+    try:
+        with open(COVERS_FILE, encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_cover_meta(meta):
+    try:
+        os.makedirs(os.path.dirname(COVERS_FILE), exist_ok=True)
+        with open(COVERS_FILE, 'w', encoding='utf-8') as f:
+            json.dump(meta, f, ensure_ascii=False, indent=1, sort_keys=True)
+    except Exception as e:
+        log('[cover-write-failed] %s' % e)
+
+
+def fetch_cover_meta(bvid):
+    """从 B站公开视频页读取封面与时长；失败返回 None，不阻塞入库。"""
+    bvid = str(bvid or '').strip()
+    if not bvid:
+        return None
+    url = 'https://www.bilibili.com/video/' + urllib.parse.quote(bvid) + '/'
+    req = urllib.request.Request(url, headers={
+        'User-Agent': TAG_USER_AGENT,
+        'Accept-Encoding': 'gzip',
+        'Accept-Language': 'zh-CN,zh;q=0.9',
+        'Referer': 'https://www.bilibili.com/',
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            body = r.read()
+            if r.headers.get('Content-Encoding') == 'gzip':
+                body = gzip.decompress(body)
+        txt = body.decode('utf-8', 'ignore')
+        m = re.search(r'window\.__INITIAL_STATE__\s*=\s*(\{.*?\});\s*\(function', txt, re.S)
+        if not m:
+            return None
+        data = json.loads(m.group(1).replace('undefined', 'null'))
+        video = data.get('videoData') if isinstance(data, dict) else None
+        if not isinstance(video, dict):
+            return None
+        cover = str(video.get('pic') or '').replace('http://', 'https://')
+        if not cover.startswith('https://'):
+            return None
+        duration = int(video.get('duration') or 0)
+        return {'cover': cover, 'duration': max(0, duration)}
     except Exception:
         return None
 
@@ -269,6 +324,11 @@ def main():
             if ts > 10 ** 12:
                 ts = ts / 1000.0
             episode_date = datetime.datetime.fromtimestamp(ts, TZ).strftime('%Y-%m-%d')
+            cover_meta = None if args.dry_run else fetch_cover_meta(bvid)
+            if cover_meta and not args.dry_run:
+                covers = load_cover_meta()
+                covers[bvid.upper()] = cover_meta
+                save_cover_meta(covers)
             payload_row = {
                 'category': 'ONER小日常',
                 'title': clean_title(raw_title, bvid),
