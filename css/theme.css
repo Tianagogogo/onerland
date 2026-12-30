@@ -7497,7 +7497,7 @@ body.feature-modal-open { overflow: hidden; }
   display: flex;
   gap: 6px;
   margin: 0 0 12px;
-  padding: 4px;
+  padding: 7px 4px 4px;
   border-radius: var(--r-pill);
   background: #eef2f6;
   overflow-x: auto;
@@ -7507,6 +7507,7 @@ body.feature-modal-open { overflow: hidden; }
 }
 .admin-console-tabs::-webkit-scrollbar { display: none; }
 .admin-console-tab {
+  position: relative;
   flex: 0 0 auto;
   white-space: nowrap;
   height: 30px;
