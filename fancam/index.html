@@ -3008,7 +3008,7 @@
       <button type="button" class="flow-more-toggle" id="flowStep2MoreBtn" aria-expanded="false" aria-controls="flowStep2More">选人说明 ▾</button>
       <div class="flow-more-panel hidden" id="flowStep2More">
         <p>自动先帮你框出画面里的人；点谁选谁，以你点的为准。</p>
-        <p>开始后边跟边认人，认不准会停在那一帧让你点他确认，点到谁就锚定谁接着追；最后还会把没认准的段一次列出来补。</p>
+        <p>开始后先一次跑完整段；认不准的段会先记下来，跑完一屏展开，每段点一下他本人就能一起补完。</p>
       </div>
     </div>
   </section>
@@ -4582,7 +4582,9 @@ function renderBatch(){
   wrap.classList.remove("hidden");
   var intro=document.createElement("p");
   intro.className="note";
-  intro.textContent="每段一张图：点他本人的框（红框是按发色/位置预选的，点错了点另一个框改；框不到他就直接点他身上）。选完点最下面一次提交，剩下的会自动平滑过渡直接看成片；不用逐段进出。";
+  intro.textContent=(flowMode() && S.batchPicks.length===1)
+    ? "点一下他本人的框（框不到就直接点他身上），点完立刻补这一段并看成片。"
+    : "每段一张图：点他本人的框（红框是按发色/位置预选的，点错了点另一个框改；框不到他就直接点他身上）。选完点最下面一次提交，剩下的会自动平滑过渡直接看成片；不用逐段进出。";
   wrap.appendChild(intro);
   S.batchPicks.forEach(function(pick,pi){
     var seg=pick.seg;
@@ -4645,7 +4647,7 @@ function renderBatch(){
             pick.box={x:b.x,y:b.y,w:b.w,h:b.h};
             pick.manual=item.manual; pick.preselected=false;
           }
-          paintBoxes(); syncBatchUI();
+          paintBoxes(); syncBatchUI(); batchAutoMaybeSubmit(pick);
         });
         thumb.appendChild(btn);
       });
@@ -4663,7 +4665,7 @@ function renderBatch(){
       pick.box={x:clamp(cx-w/2,0,Math.max(0,S.vw-w)),
         y:clamp(cy-h*0.42,0,Math.max(0,S.vh-h)),w:w,h:h};
       pick.manual=true; pick.preselected=false;
-      paintBoxes(); syncBatchUI();
+      paintBoxes(); syncBatchUI(); batchAutoMaybeSubmit(pick);
     });
     card.appendChild(thumb);
     wrap.appendChild(card);
@@ -4685,6 +4687,18 @@ function renderBatch(){
   });
   wrap.appendChild(cancel);
   syncBatchUI();
+}
+function batchAutoMaybeSubmit(pick){
+  /* Focus 单段补拍：点一下人就等于确认，不再多按一次「补完并看成片」。
+     多段仍保留底部一次提交，点错了还能改。 */
+  if(!(flowMode() && S.batchPicks && S.batchPicks.length===1 && pick && pick.box)) return;
+  clearTimeout(S._batchAutoTimer);
+  S._batchAutoTimer=setTimeout(function(){
+    if(!S.batchPicks || S.batchPicks.length!==1) return;
+    if(!S.batchPicks[0].box) return;
+    if(S.processing || S.exporting) return;
+    submitBatch();
+  },220);
 }
 function syncBatchUI(){
   var btn=$("batchSubmitBtn");
@@ -17070,7 +17084,17 @@ function focusFlowAfterTrack(){
   if(flowState.step===3) flowSetStep(4);
   flowSyncSave();
   var n=(typeof pendingLostSegs==="function") ? pendingLostSegs().length : 0;
-  if(n>0 && !S.batchSuppressAutoLost){ flowOpenLost(); }
+  if(n>0 && !S.batchSuppressAutoLost){
+    flowOpenLost();
+    /* 跑完直接把所有没认准段铺成一次点选卡片，省掉再点「补这一段」 */
+    setTimeout(function(){
+      if(!flowMode() || S.batchPicks || S.lostBusy) return;
+      if((typeof pendingLostSegs==="function") && pendingLostSegs().length){
+        var lw=$("lostWrap");
+        if(lw && !lw.classList.contains("hidden")) openBatch();
+      }
+    },80);
+  }
   else { flowCloseLost(); }
   flowSchedulePreviewRedraw();
   setTimeout(function(){ flowLayoutStage(); flowSyncSave(); flowRedrawPreview(); },60);
@@ -17213,7 +17237,10 @@ function flowBind(){
       return;
     }
     S.lostMode="finish";
-    S.pauseOnLost=true;
+    /* Focus 四屏默认一次跑完：跟丢段先记下来，跑完在弹窗里一屏批量补，
+       不再每遇一个断点就冻结等点击。补段仍是手动点选目标并反向倒追，
+       FOCUS_FREEZE_V2 的手动续锁规则不变。 */
+    S.pauseOnLost=false;
     if(typeof syncLostModeSeg==="function") syncLostModeSeg();
     flowResetPauseUI();
     S._exportConfirmed=false;
