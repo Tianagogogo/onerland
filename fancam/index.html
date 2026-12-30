@@ -10975,6 +10975,19 @@ function trackStep(st, cands, dt){
       hit=null;
     }
   }
+  /* 定版更严：宁可停住冻结让人补，也不许跟到别人身上零点几秒再回来。
+     只有服装+发色都强对上、整体/即时发色连续、且拥挤时确实拉开
+     间隔的命中才算“认准”；稍弱就按没认到走 track_buffer，超时冻结。 */
+  if(FOCUS_FREEZE_V2 && hit && hit.box){
+    var v2Solid=hit.identityStrong && hit.cost<0.34 &&
+      hit.sim>=0.56 && hit.simAnchor>=0.56 && hit.headSim>=0.47 &&
+      (!hit.crowded || hit.margin>0.04) &&
+      (hit.contHead===null || hit.contHead===undefined || hit.contHead>=0.42);
+    if(!v2Solid){
+      st.lastAssoc={reason:"v2-weak", occluded:false};
+      hit=null;
+    }
+  }
   if(!hit){
     if(FOCUS_FREEZE_V2){
       st.pending=null; st.switchPending=null;
