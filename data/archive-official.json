@@ -3,9 +3,11 @@
     "id": "off-001",
     "name": "ONER",
     "platform": "微博",
-    "type": "团体官微",
+    "type": "官方社交账号",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "url": "https://weibo.com/u/6524267181",
     "description": "坤音娱乐旗下组合 ONER 官方微博；认证信息为「坤音娱乐旗下组合ONER」。",
     "sources": [
@@ -14,16 +16,112 @@
         "url": "https://weibo.com/u/6524267181",
         "tier": "官方账号"
       }
+    ]
+  },
+  {
+    "id": "off-012",
+    "name": "ONER",
+    "platform": "小红书",
+    "type": "官方社交账号",
+    "scope": "group",
+    "members": [
+      "ONER"
     ],
-    "note": "账号创建于 2018-04-10；截至 2026-12 粉丝约 329.9 万。"
+    "url": "https://www.xiaohongshu.com/user/profile/64d9d216000000000100646b",
+    "description": "ONER 官方小红书账号；发布组合日常、活动与物料。",
+    "sources": [
+      {
+        "label": "小红书主页",
+        "url": "https://www.xiaohongshu.com/user/profile/64d9d216000000000100646b",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-013",
+    "name": "ONER",
+    "platform": "抖音",
+    "type": "官方社交账号",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://www.douyin.com/user/MS4wLjABAAAAX2dJKmn9ZDVnsNdM_VPT_Lco3l8fpRp0PCRQ24uSzG4",
+    "description": "ONER 官方抖音账号；发布组合短视频、活动与物料。",
+    "sources": [
+      {
+        "label": "抖音主页",
+        "url": "https://www.douyin.com/user/MS4wLjABAAAAX2dJKmn9ZDVnsNdM_VPT_Lco3l8fpRp0PCRQ24uSzG4",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-014",
+    "name": "ONER",
+    "platform": "TikTok",
+    "type": "官方社交账号",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://www.tiktok.com/@oner0830official",
+    "description": "ONER 官方 TikTok 账号；发布组合短视频与物料。",
+    "sources": [
+      {
+        "label": "TikTok 主页",
+        "url": "https://www.tiktok.com/@oner0830official",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-015",
+    "name": "ONER",
+    "platform": "Instagram",
+    "type": "官方社交账号",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://www.instagram.com/oner_official/",
+    "description": "ONER 官方 Instagram 账号；发布组合日常、活动与物料。",
+    "sources": [
+      {
+        "label": "Instagram 主页",
+        "url": "https://www.instagram.com/oner_official/",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-016",
+    "name": "ONER",
+    "platform": "B站",
+    "type": "官方社交账号",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://space.bilibili.com/670365731",
+    "description": "ONER 官方 B 站账号；发布官方 MV、舞台与物料。",
+    "sources": [
+      {
+        "label": "B站 ONER 主页",
+        "url": "https://space.bilibili.com/670365731",
+        "tier": "官方账号"
+      }
+    ]
   },
   {
     "id": "off-002",
     "name": "岳岳 PINKRAY",
     "platform": "微博",
-    "type": "成员官微",
+    "type": "官方社交账号",
     "scope": "personal",
-    "members": ["岳岳"],
+    "members": [
+      "岳岳"
+    ],
     "url": "https://www.sina.cn/media/6392771552",
     "description": "成员岳岳（PINKRAY）官方微博主页；新浪新闻镜像展示其微博内容。",
     "sources": [
@@ -32,16 +130,93 @@
         "url": "https://www.sina.cn/media/6392771552",
         "tier": "官方账号"
       }
+    ]
+  },
+  {
+    "id": "off-017",
+    "name": "岳岳 PINKRAY",
+    "platform": "小红书",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "岳岳"
     ],
-    "note": "原微博账号 @岳岳PINKRAY。"
+    "url": "https://www.xiaohongshu.com/user/profile/5a5c65f811be106a7251d287",
+    "description": "成员岳岳（PINKRAY）官方小红书账号。",
+    "sources": [
+      {
+        "label": "小红书主页",
+        "url": "https://www.xiaohongshu.com/user/profile/5a5c65f811be106a7251d287",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-018",
+    "name": "岳岳 PINKRAY",
+    "platform": "抖音",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "岳岳"
+    ],
+    "url": "https://www.douyin.com/user/MS4wLjABAAAAXzN1GfvLXnG3-CSbB9ODEawvgowtEwCLbH1CrgbWShv_uAbweB8mqdVkMHqYVZ-S",
+    "description": "成员岳岳（PINKRAY）官方抖音账号。",
+    "sources": [
+      {
+        "label": "抖音主页",
+        "url": "https://www.douyin.com/user/MS4wLjABAAAAXzN1GfvLXnG3-CSbB9ODEawvgowtEwCLbH1CrgbWShv_uAbweB8mqdVkMHqYVZ-S",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-019",
+    "name": "岳岳 PINKRAY",
+    "platform": "TikTok",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "岳岳"
+    ],
+    "url": "https://www.tiktok.com/@pinkray_oner",
+    "description": "成员岳岳（PINKRAY）官方 TikTok 账号。",
+    "sources": [
+      {
+        "label": "TikTok 主页",
+        "url": "https://www.tiktok.com/@pinkray_oner",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-020",
+    "name": "岳岳 PINKRAY",
+    "platform": "Instagram",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "岳岳"
+    ],
+    "url": "https://www.instagram.com/pinkray_official/",
+    "description": "成员岳岳（PINKRAY）官方 Instagram 账号。",
+    "sources": [
+      {
+        "label": "Instagram 主页",
+        "url": "https://www.instagram.com/pinkray_official/",
+        "tier": "官方账号"
+      }
+    ]
   },
   {
     "id": "off-003",
     "name": "木子洋 KWIN",
     "platform": "微博",
-    "type": "成员官微",
+    "type": "官方社交账号",
     "scope": "personal",
-    "members": ["木子洋"],
+    "members": [
+      "木子洋"
+    ],
     "url": "https://www.sina.cn/media/6400910760",
     "description": "成员木子洋（KWIN）官方微博主页；新浪新闻镜像展示其微博内容。",
     "sources": [
@@ -50,16 +225,93 @@
         "url": "https://www.sina.cn/media/6400910760",
         "tier": "官方账号"
       }
+    ]
+  },
+  {
+    "id": "off-021",
+    "name": "木子洋 KWIN",
+    "platform": "小红书",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "木子洋"
     ],
-    "note": "原微博账号 @木子洋KWIN。"
+    "url": "https://www.xiaohongshu.com/user/profile/5a5c7e6111be1064506d7edf",
+    "description": "成员木子洋（KWIN）官方小红书账号。",
+    "sources": [
+      {
+        "label": "小红书主页",
+        "url": "https://www.xiaohongshu.com/user/profile/5a5c7e6111be1064506d7edf",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-022",
+    "name": "木子洋 KWIN",
+    "platform": "抖音",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "url": "https://www.douyin.com/user/MS4wLjABAAAAQeNwNv0VAWX3IcnMTqaHgpBFbLEMs5YVQ2U702OVYBSHVKw9T1Aab4P_7BmWI7GK",
+    "description": "成员木子洋（KWIN）官方抖音账号。",
+    "sources": [
+      {
+        "label": "抖音主页",
+        "url": "https://www.douyin.com/user/MS4wLjABAAAAQeNwNv0VAWX3IcnMTqaHgpBFbLEMs5YVQ2U702OVYBSHVKw9T1Aab4P_7BmWI7GK",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-023",
+    "name": "木子洋 KWIN",
+    "platform": "TikTok",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "url": "https://www.tiktok.com/@kwin_oner",
+    "description": "成员木子洋（KWIN）官方 TikTok 账号。",
+    "sources": [
+      {
+        "label": "TikTok 主页",
+        "url": "https://www.tiktok.com/@kwin_oner",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-024",
+    "name": "木子洋 KWIN",
+    "platform": "Instagram",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "url": "https://www.instagram.com/kwin0421_official/",
+    "description": "成员木子洋（KWIN）官方 Instagram 账号。",
+    "sources": [
+      {
+        "label": "Instagram 主页",
+        "url": "https://www.instagram.com/kwin0421_official/",
+        "tier": "官方账号"
+      }
+    ]
   },
   {
     "id": "off-004",
     "name": "灵超 DIDI",
     "platform": "微博",
-    "type": "成员官微",
+    "type": "官方社交账号",
     "scope": "personal",
-    "members": ["灵超"],
+    "members": [
+      "灵超"
+    ],
     "url": "https://www.sina.cn/media/6400910962",
     "description": "成员灵超（DIDI）官方微博主页；新浪新闻镜像展示其微博内容。",
     "sources": [
@@ -68,16 +320,93 @@
         "url": "https://www.sina.cn/media/6400910962",
         "tier": "官方账号"
       }
+    ]
+  },
+  {
+    "id": "off-025",
+    "name": "灵超 DIDI",
+    "platform": "小红书",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "灵超"
     ],
-    "note": "原微博账号 @灵超DIDI。"
+    "url": "https://www.xiaohongshu.com/user/profile/5a5ca2e2e8ac2b239b29d3a6",
+    "description": "成员灵超（DIDI）官方小红书账号。",
+    "sources": [
+      {
+        "label": "小红书主页",
+        "url": "https://www.xiaohongshu.com/user/profile/5a5ca2e2e8ac2b239b29d3a6",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-026",
+    "name": "灵超 DIDI",
+    "platform": "抖音",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "灵超"
+    ],
+    "url": "https://www.douyin.com/user/MS4wLjABAAAAaCStczPllk8yRlFr3QLnEAJQAtgSfgO3tDZ1Jz8R1uW4Ot3fu4UYivRqMmEJ_OX0",
+    "description": "成员灵超（DIDI）官方抖音账号。",
+    "sources": [
+      {
+        "label": "抖音主页",
+        "url": "https://www.douyin.com/user/MS4wLjABAAAAaCStczPllk8yRlFr3QLnEAJQAtgSfgO3tDZ1Jz8R1uW4Ot3fu4UYivRqMmEJ_OX0",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-027",
+    "name": "灵超 DIDI",
+    "platform": "TikTok",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "灵超"
+    ],
+    "url": "https://www.tiktok.com/@didi_oner",
+    "description": "成员灵超（DIDI）官方 TikTok 账号。",
+    "sources": [
+      {
+        "label": "TikTok 主页",
+        "url": "https://www.tiktok.com/@didi_oner",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-028",
+    "name": "灵超 DIDI",
+    "platform": "Instagram",
+    "type": "官方社交账号",
+    "scope": "personal",
+    "members": [
+      "灵超"
+    ],
+    "url": "https://www.instagram.com/didichao_official/",
+    "description": "成员灵超（DIDI）官方 Instagram 账号。",
+    "sources": [
+      {
+        "label": "Instagram 主页",
+        "url": "https://www.instagram.com/didichao_official/",
+        "tier": "官方账号"
+      }
+    ]
   },
   {
     "id": "off-005",
     "name": "坤音娱乐",
     "platform": "微博",
-    "type": "公司官微",
+    "type": "官方社交账号",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "url": "https://www.sina.cn/media/6062604272",
     "description": "北京坤音娱乐经纪有限公司官方微博；发布 ONER 演出、专辑、声明等官方信息。",
     "sources": [
@@ -86,8 +415,83 @@
         "url": "https://www.sina.cn/media/6062604272",
         "tier": "官方账号"
       }
+    ]
+  },
+  {
+    "id": "off-029",
+    "name": "坤音娱乐",
+    "platform": "抖音",
+    "type": "官方社交账号",
+    "scope": "group",
+    "members": [
+      "ONER"
     ],
-    "note": "原微博账号 @坤音娱乐。"
+    "url": "https://www.douyin.com/user/MS4wLjABAAAAWTvzHZq48nC6rktRVvjlqv1-4b7ewFs1jy2qrzFHzyU",
+    "description": "坤音娱乐官方抖音账号；发布公司、ONER 及旗下艺人动态。",
+    "sources": [
+      {
+        "label": "抖音主页",
+        "url": "https://www.douyin.com/user/MS4wLjABAAAAWTvzHZq48nC6rktRVvjlqv1-4b7ewFs1jy2qrzFHzyU",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-030",
+    "name": "坤音娱乐",
+    "platform": "Instagram",
+    "type": "官方社交账号",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://www.instagram.com/qinsentertainment/",
+    "description": "坤音娱乐官方 Instagram 账号。",
+    "sources": [
+      {
+        "label": "Instagram 主页",
+        "url": "https://www.instagram.com/qinsentertainment/",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-007",
+    "name": "烤鸭集团",
+    "platform": "B站",
+    "type": "官方社交账号",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://space.bilibili.com/172392717",
+    "description": "坤音娱乐官方 B 站 up 主「烤鸭集团」，主页简介标注 @ONER @HIGH5_官方版 @BC221官方；发布 MV、VLOG 与官方物料。",
+    "sources": [
+      {
+        "label": "B站 烤鸭集团主页",
+        "url": "https://space.bilibili.com/172392717",
+        "tier": "官方账号"
+      }
+    ]
+  },
+  {
+    "id": "off-031",
+    "name": "坤音娱乐",
+    "platform": "YouTube",
+    "type": "官方社交账号",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://www.youtube.com/channel/UCF-kpt07kZx9RMsBB2k-QlQ",
+    "description": "坤音娱乐官方 YouTube 频道（QINsENT）；发布官方 MV、花絮与物料。",
+    "sources": [
+      {
+        "label": "YouTube 频道",
+        "url": "https://www.youtube.com/channel/UCF-kpt07kZx9RMsBB2k-QlQ",
+        "tier": "官方账号"
+      }
+    ]
   },
   {
     "id": "off-006",
@@ -95,7 +499,9 @@
     "platform": "官网",
     "type": "官方网站",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "url": "http://www.qinsent.com/",
     "description": "坤音娱乐官方网站；用于公司介绍、新闻与部分官方周边 / 活动入口。",
     "sources": [
@@ -108,30 +514,14 @@
     "note": "官网早期曾作为应援棒、周边开售渠道；现行周边与活动票务以「坤音商城」小程序为准。"
   },
   {
-    "id": "off-007",
-    "name": "烤鸭集团",
-    "platform": "B站",
-    "type": "公司官方账号",
-    "scope": "group",
-    "members": ["ONER"],
-    "url": "https://space.bilibili.com/172392717",
-    "description": "坤音娱乐官方 B 站 up 主「烤鸭集团」，主页简介标注 @ONER @HIGH5_官方版 @BC221官方；发布 MV、VLOG 与官方物料。",
-    "sources": [
-      {
-        "label": "B站 烤鸭集团主页",
-        "url": "https://space.bilibili.com/172392717",
-        "tier": "官方账号"
-      }
-    ],
-    "note": "公司官方账号，非 ONER 单独账号；站内物料墙以其作为官方视频来源之一。"
-  },
-  {
     "id": "off-008",
     "name": "坤音商城",
     "platform": "微信小程序",
     "type": "官方周边 / 票务",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "url": "",
     "description": "官方周边、生写、应援物与部分演出票务入口；在微信内搜索「坤音商城」小程序进入。",
     "sources": [
@@ -147,9 +537,11 @@
     "id": "off-009",
     "name": "ONER",
     "platform": "QQ音乐",
-    "type": "音乐平台主页",
+    "type": "音乐平台",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "url": "https://y.qq.com/n/ryqq_v2/singer/001O93tk2nlY9T",
     "description": "QQ音乐 ONER 歌手主页；专辑、单曲、MV 与歌手简介索引。",
     "sources": [
@@ -165,9 +557,11 @@
     "id": "off-010",
     "name": "ONER",
     "platform": "网易云音乐",
-    "type": "音乐平台主页",
+    "type": "音乐平台",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "url": "https://y.music.163.com/m/artist/album?id=29148386",
     "description": "网易云音乐 ONER 歌手页；专辑与歌曲索引。",
     "sources": [
@@ -180,12 +574,94 @@
     "note": "音乐平台官方账号页。"
   },
   {
+    "id": "off-032",
+    "name": "ONER",
+    "platform": "酷狗音乐",
+    "type": "音乐平台",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://pcservice.kugou.com/yueku/v8/singer/home/806266-1-0-all.html",
+    "description": "酷狗音乐 ONER 歌手页；专辑与歌曲索引。",
+    "sources": [
+      {
+        "label": "酷狗音乐 ONER 歌手页",
+        "url": "https://pcservice.kugou.com/yueku/v8/singer/home/806266-1-0-all.html",
+        "tier": "平台主页"
+      }
+    ],
+    "note": "酷狗歌手 ID：806266。"
+  },
+  {
+    "id": "off-033",
+    "name": "ONER",
+    "platform": "酷我音乐",
+    "type": "音乐平台",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://www.kuwo.cn/singer_detail/2749115",
+    "description": "酷我音乐 ONER 歌手页；单曲、专辑与 MV 索引。",
+    "sources": [
+      {
+        "label": "酷我音乐 ONER 歌手页",
+        "url": "https://www.kuwo.cn/singer_detail/2749115",
+        "tier": "平台主页"
+      }
+    ],
+    "note": "酷我歌手 ID：2749115。"
+  },
+  {
+    "id": "off-034",
+    "name": "ONER",
+    "platform": "汽水音乐",
+    "type": "音乐平台",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://qishui.activity04.com/share/artist?artist_id=6799884137231550465&share_platform=wechat",
+    "description": "汽水音乐 ONER 歌手页；歌曲与专辑索引。",
+    "sources": [
+      {
+        "label": "汽水音乐 ONER 歌手页",
+        "url": "https://qishui.activity04.com/share/artist?artist_id=6799884137231550465&share_platform=wechat",
+        "tier": "平台主页"
+      }
+    ],
+    "note": "汽水音乐歌手 ID：6799884137231550465。"
+  },
+  {
+    "id": "off-035",
+    "name": "ONER",
+    "platform": "Spotify",
+    "type": "音乐平台",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://open.spotify.com/artist/3yh6OJ2rNJlVV2tBZtHP0I",
+    "description": "Spotify ONER 艺人页；热门歌曲与专辑索引。",
+    "sources": [
+      {
+        "label": "Spotify ONER 艺人页",
+        "url": "https://open.spotify.com/artist/3yh6OJ2rNJlVV2tBZtHP0I",
+        "tier": "平台主页"
+      }
+    ],
+    "note": "从 ONER 官方专辑页解析出的艺人主页。"
+  },
+  {
     "id": "off-011",
     "name": "ONER",
     "platform": "Apple Music",
-    "type": "音乐平台主页",
+    "type": "音乐平台",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "url": "https://music.apple.com/cn/artist/oner/1433404857",
     "description": "Apple Music ONER 艺人页；专辑、单曲与现场专辑索引。",
     "sources": [
@@ -196,5 +672,45 @@
       }
     ],
     "note": "音乐平台官方账号页。"
+  },
+  {
+    "id": "off-036",
+    "name": "ONER",
+    "platform": "KKBOX",
+    "type": "音乐平台",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://www.kkbox.com/tw/tc/album/P-eNGghzmaj9oHjKqf",
+    "description": "KKBOX ONER 官方专辑页（《宇宙蹦迪指南》）；线上收听入口。",
+    "sources": [
+      {
+        "label": "KKBOX 官方专辑页",
+        "url": "https://www.kkbox.com/tw/tc/album/P-eNGghzmaj9oHjKqf",
+        "tier": "官方发布"
+      }
+    ],
+    "note": "来自 ONER 官方微博六专上线平台链接；当前为专辑页入口。"
+  },
+  {
+    "id": "off-037",
+    "name": "ONER",
+    "platform": "YouTube Music",
+    "type": "音乐平台",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "url": "https://music.youtube.com/playlist?list=OLAK5uy_lJYPoG4cRd_tnuPEbmU_U2AgTI5XT1uv4",
+    "description": "YouTube Music ONER 官方播放列表（《宇宙蹦迪指南》）；线上收听入口。",
+    "sources": [
+      {
+        "label": "YouTube Music 官方播放列表",
+        "url": "https://music.youtube.com/playlist?list=OLAK5uy_lJYPoG4cRd_tnuPEbmU_U2AgTI5XT1uv4",
+        "tier": "官方发布"
+      }
+    ],
+    "note": "来自 ONER 官方微博六专上线平台链接；当前为播放列表入口。"
   }
 ]

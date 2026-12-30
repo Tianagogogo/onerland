@@ -24075,7 +24075,6 @@ body.ab-modal-open { overflow: hidden; }
 .anniv-v2-bday.is-nearest .anniv-v2-bday-label { color: var(--bday-color); font-weight: 600; }
 .anniv-v2-empty { grid-column: 1 / -1; font-size: 12px; color: #94a3b8; }
 .anniv-v2-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
-.anniv-v2-actions.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .anniv-v2-actions.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .anniv-v2-actions.is-solo { grid-template-columns: minmax(0, 1fr); }
 .anniv-v2-actions.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -24333,8 +24332,7 @@ body.home-v5-active .anniv-v2-actions {
   gap: 6px;
   margin-top: 16px;
 }
-body.home-v5-active .anniv-v2-actions.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-body.home-v5-active .anniv-v2-actions.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.home-v5-active body.home-v5-active .anniv-v2-actions.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 body.home-v5-active .anniv-v2-actions.is-solo { grid-template-columns: minmax(0, 1fr); }
 body.home-v5-active .anniv-v2-actions.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .anniv-v2-actions.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -24636,18 +24634,6 @@ body.home-v5-active #home-upcoming-timeline > .timeline-card.home-v5-card {
     font-weight: 600;
     border-color: rgba(203, 213, 225, 0.85);
   }
-}
-
-/* 手机端五个快捷入口改为上三下二居中，避免一排五格过挤 */
-@media (max-width: 639.98px) {
-  .anniv-v2-actions.is-five,
-  body.home-v5-active .anniv-v2-actions.is-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .anniv-v2-actions.is-five > .anniv-v2-btn,
-  body.home-v5-active .anniv-v2-actions.is-five > .anniv-v2-btn { grid-column: span 2; }
-  .anniv-v2-actions.is-five > .anniv-v2-btn:nth-child(4),
-  body.home-v5-active .anniv-v2-actions.is-five > .anniv-v2-btn:nth-child(4) { grid-column: 2 / span 2; }
-  .anniv-v2-actions.is-five > .anniv-v2-btn:nth-child(5),
-  body.home-v5-active .anniv-v2-actions.is-five > .anniv-v2-btn:nth-child(5) { grid-column: 4 / span 2; }
 }
 
 /* ----- 演出卡 v5：海报 112×152、红字倒计时、两枚大按钮、五列图标砖 ----- */
