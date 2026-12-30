@@ -1492,9 +1492,10 @@
      解码，iOS WebKit 对隐藏 video 的 drawImage 会画空白。 */
   body.flow-mode.flow-step-3 #flowStep2,
   body.flow-mode.flow-step-4 #flowStep2{
-    display:flex !important; position:fixed !important; left:-10000px !important; top:0 !important;
+    display:flex !important; position:fixed !important; left:0 !important; top:0 !important;
     width:360px !important; height:640px !important; min-height:0 !important; padding:0 !important;
     overflow:hidden !important; opacity:0 !important; pointer-events:none !important; z-index:-1 !important;
+    visibility:visible !important;
   }
 
   /* ===== Focus v7：大屏居中放大预览；开始按钮悬浮在底部导航上方并留间距 ===== */
@@ -2352,6 +2353,15 @@
   #flowLostModal #lostWrap #lostBatchBtn{ background:var(--brand-grad) !important; color:#fff !important; border-color:transparent !important; }
   #flowLostModal #lostWrap #lostSkipBtn{ background:#fff !important; color:var(--body) !important; border:1px solid var(--line) !important; }
   #flowLostModal #lostWrap #lostList{ display:flex; flex-direction:column; gap:8px; }
+  .batch-frame-row{
+    display:flex; align-items:center; gap:8px; margin-top:4px;
+    font-size:12px; color:var(--muted);
+  }
+  .batch-frame-row .batch-frame-label{ flex:0 0 auto; font-weight:700; color:var(--brand-d); white-space:nowrap; }
+  .batch-frame-row .batch-frame-scrub{ flex:1; min-width:0; height:36px; margin:0; }
+  .batch-frame-row .batch-frame-time{ flex:0 0 auto; min-width:44px; text-align:right; font-variant-numeric:tabular-nums; }
+  .batch-card.reframing .batch-thumb img{ opacity:.45; }
+  .batch-card.reframing .batch-thumb{ pointer-events:none; }
   #flowLostModal #lostWrap .lost-item{
     display:flex; flex-direction:column; align-items:stretch; gap:6px;
     padding:10px 12px; border-radius:13px;
@@ -4563,8 +4573,12 @@ function captureThumb(boxes){
     return {url:c.toDataURL("image/jpeg",0.72), crop:{x:sx,y:sy,w:sw,h:sh}};
   }catch(e){ return {url:"", crop:{x:0,y:0,w:S.vw||1,h:S.vh||1}}; }
 }
-function buildBatchPick(seg){
-  var t=clamp((seg.start+seg.end)/2,S.trimStart,S.trimEnd);
+function buildBatchPick(seg, atT, opts){
+  opts=opts||{};
+  var t=(atT!==undefined && atT!==null && isFinite(atT))
+    ? clamp(atT, seg.start, seg.end)
+    : (seg.start+seg.end)/2;
+  t=clamp(t,S.trimStart,S.trimEnd);
   var track=segTrack(seg);
   return anchorHistForSeg(seg,track).then(function(ctx){
     return seekTo(t).then(function(){
@@ -4574,7 +4588,7 @@ function buildBatchPick(seg){
         var shot=captureThumb(boxes);
         var pick={seg:seg,t:t,thumb:shot.url,thumbCrop:shot.crop,boxes:boxes,refH:refH,
           box:null,manual:false,preselected:false};
-        if(ctx && ctx.hist && boxes.length){
+        if(ctx && ctx.hist && boxes.length && !opts.manualFrame){
           var profile=faceProfileForSeg(seg);
           var ready=(profile && S.faceState!=="ready")
             ? ensureFaceModel().catch(function(){ return false; })
@@ -4603,6 +4617,21 @@ function buildBatchPick(seg){
       }
       return finish([]);
     });
+  });
+}
+function rebuildBatchPick(pick, atT){
+  if(!pick || !pick.seg) return Promise.resolve();
+  pick._reframing=true;
+  return buildBatchPick(pick.seg, atT, {manualFrame:true}).then(function(np){
+    pick.t=np.t; pick.thumb=np.thumb; pick.thumbCrop=np.thumbCrop;
+    pick.boxes=np.boxes||[]; pick.refH=np.refH;
+    pick.box=null; pick.manual=false; pick.preselected=false;
+    pick._reframing=false;
+    renderBatch();
+  }).catch(function(){
+    pick._reframing=false;
+    if(pick._paint) pick._paint();
+    toast("这一帧没截出来，再拖一下试试");
   });
 }
 function openBatch(){
@@ -4646,8 +4675,8 @@ function renderBatch(){
   var intro=document.createElement("p");
   intro.className="note";
   intro.textContent=(flowMode() && S.batchPicks.length===1)
-    ? "点一下他本人的框（框不到就直接点他身上），点完立刻补这一段并看成片。"
-    : "每段一张图：点他本人的框（红框是按发色/位置预选的，点错了点另一个框改；框不到他就直接点他身上）。选完点最下面一次提交，剩下的会自动平滑过渡直接看成片；不用逐段进出。";
+    ? "图下面可以拖「换一帧」换到清楚、没叠在一起的一格，再点一下他本人的框（框不到就直接点他身上），点完立刻补这一段并看成片。"
+    : "每段一张图：图下面可以拖「换一帧」换到清楚、没叠在一起的一格，再点他本人的框（框不到他就直接点他身上）。选完点最下面一次提交，剩下的会自动平滑过渡直接看成片；不用逐段进出。";
   wrap.appendChild(intro);
   S.batchPicks.forEach(function(pick,pi){
     var seg=pick.seg;
@@ -4705,6 +4734,7 @@ function renderBatch(){
         btn.appendChild(tag);
         btn.addEventListener("click",function(ev){
           ev.stopPropagation();
+          if(pick._reframing) return;
           if(chosen){ pick.box=null; pick.manual=false; pick.preselected=false; }
           else{
             pick.box={x:b.x,y:b.y,w:b.w,h:b.h};
@@ -4720,6 +4750,7 @@ function renderBatch(){
         : "点一下他本人";
     }
     thumb.addEventListener("click",function(ev){
+      if(pick._reframing) return;
       var rect=thumb.getBoundingClientRect();
       if(!rect.width || !rect.height) return;
       var cx=crop.x+(ev.clientX-rect.left)/rect.width*crop.w;
@@ -4731,6 +4762,33 @@ function renderBatch(){
       paintBoxes(); syncBatchUI(); batchAutoMaybeSubmit(pick);
     });
     card.appendChild(thumb);
+    var frameRow=document.createElement("div");
+    frameRow.className="batch-frame-row";
+    var fl=document.createElement("span");
+    fl.className="batch-frame-label"; fl.textContent="换一帧";
+    var fr=document.createElement("input");
+    fr.type="range"; fr.className="batch-frame-scrub"; fr.step="0.05";
+    var fmin=clamp(seg.start,S.trimStart||0,Math.max(S.trimStart||0,S.trimEnd||S.duration||seg.end));
+    var fmax=clamp(seg.end,fmin,Math.max(fmin,S.trimEnd||S.duration||seg.end));
+    if(!(fmax>fmin)){ fmin=Math.max(0,seg.start); fmax=Math.max(seg.end,fmin+0.05); }
+    fr.min=fmin; fr.max=fmax;
+    fr.value=Math.min(fmax,Math.max(fmin,pick.t));
+    fr.setAttribute("aria-label","换一帧：拖动找他脸清楚、没叠在一起的那一格");
+    var ft=document.createElement("span");
+    ft.className="batch-frame-time"; ft.textContent=fmtPrecise(pick.t);
+    fr.addEventListener("input",function(){
+      ft.textContent=fmtPrecise(parseFloat(this.value)||pick.t);
+    });
+    fr.addEventListener("change",function(){
+      var val=parseFloat(this.value)||pick.t;
+      ft.textContent=fmtPrecise(val);
+      if(pick._reframing) return;
+      card.classList.add("reframing");
+      state.textContent="正在换帧…";
+      rebuildBatchPick(pick,val);
+    });
+    frameRow.appendChild(fl); frameRow.appendChild(fr); frameRow.appendChild(ft);
+    card.appendChild(frameRow);
     wrap.appendChild(card);
     pick._paint=paintBoxes;
     paintBoxes();
@@ -6650,8 +6708,15 @@ function repairBoxTop(box,opts){
     evidence.push({top:opts.headTop,cx:box.x+box.w/2,source:"headTop"});
   else if(isFinite(box._headTop) && box._headAnchored)
     evidence.push({top:box._headTop,cx:box.x+box.w/2,source:"headTop"});
-  /* 几何证据：脚底对齐、框顶下移、框变矮 = 上半截被切 */
+  /* 上一格已经补过头：这一格就算没认出脸/骨骼，也把头顶锚带过来，
+     防跟到身子的框把已经找回来的头又丢掉。只带横向基本重合的候选。 */
   var pred=opts.predBox, refH=opts.refH;
+  if(pred && pred._headAnchored && isFinite(pred._headTop)){
+    var pcx=pred.x+pred.w/2, bcx=box.x+box.w/2;
+    if(Math.abs(bcx-pcx) < Math.max(box.w,pred.w)*0.9 + box.h*0.12)
+      evidence.push({top:pred._headTop,cx:bcx,source:"headTop-prev"});
+  }
+  /* 几何证据：脚底对齐、框顶下移、框变矮 = 上半截被切 */
   if(pred && refH>0){
     var bottom=box.y+box.h, predBottom=pred.y+pred.h;
     if(box.h<refH*0.94 && box.y>pred.y+refH*0.09 &&
@@ -6681,7 +6746,8 @@ function repairBoxTop(box,opts){
   /* 补高封顶防坏关节撑爆框；但只剩下半身时要补的本来就接近
      一整个框高——脸/髋证据和已知全身高允许补得更多，补完
      总高不超过已知全身高 1.12 倍。 */
-  var maxExtend=box.h*((best.source==="face"||best.source==="pose-hip")
+  var maxExtend=box.h*((best.source==="face"||best.source==="pose-hip"||
+    best.source==="headTop"||best.source==="headTop-prev")
     ?1.10:0.75);
   var minTop=box.y-maxExtend;
   if(opts.refH>0)
@@ -6805,7 +6871,10 @@ function calibratePointBoxes(pts){
     var out={};
     for(var k in p) out[k]=p[k];
     out.box={x:p.box.x,y:p.box.y,w:p.box.w,h:p.box.h};
-    if(p.box._headAnchored){ out.box._headAnchored=true; out.box._headTop=p.box.y; }
+    if(p.box._headAnchored){
+      out.box._headAnchored=true;
+      out.box._headTop=isFinite(p.box._headTop)?p.box._headTop:p.box.y;
+    }
     /* 时间邻居补头：这一格框顶比邻近锁定格明显低、脚底却对齐、
        横向也在同一人附近，就是上半截被切的框（含跟丢停住的
        下半身框）。按脚底对齐把框顶补回邻居身高，画面安排才
@@ -11174,7 +11243,9 @@ function trackStep(st, cands, dt){
   st.lostDur=0;
   st.holdFrames=0;
   st.frozen=false;
-  return { box:{x:b.x,y:b.y,w:b.w,h:b.h}, state:"locked",
+  var lockOut={x:b.x,y:b.y,w:b.w,h:b.h};
+  if(b._headAnchored){ lockOut._headAnchored=true; lockOut._headTop=b.y; }
+  return { box:lockOut, state:"locked",
            cost:hit.cost, reason:hit.occluded?"occluded-locked":"locked" };
 }
 
@@ -11653,6 +11724,11 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
           others.push(collectBox(c,true));
         });
         collectOthers.push({t:t,boxes:others});
+      }
+      if(st.box && st.box._headAnchored){
+        if(!r.box._headAnchored) r.box._headAnchored=true;
+        if(!isFinite(r.box._headTop))
+          r.box._headTop=isFinite(st.box._headTop)?st.box._headTop:st.box.y;
       }
       out.push({t:t, box:r.box, state:r.state, cost:r.cost, reason:r.reason});
       progress(r.state, r.box, st.lostDur);
@@ -12511,9 +12587,9 @@ function beatZoomAt(t){
    box top is expanded upward before composing (composition only;
    identity tracking still uses the raw box). */
 var HEADROOM={
-  less:    {margin:0.07, expand:0.035, shift:0.015},
-  standard:{margin:0.11, expand:0.055, shift:0.030},
-  more:    {margin:0.15, expand:0.080, shift:0.045}
+  less:    {margin:0.08, expand:0.060, shift:0.015},
+  standard:{margin:0.13, expand:0.085, shift:0.030},
+  more:    {margin:0.17, expand:0.110, shift:0.045}
 };
 function headroomCfg(){
   var cfg=HEADROOM[S.headroom]||HEADROOM.standard;
@@ -12531,13 +12607,19 @@ function headroomCfg(){
        叠起来，真实头顶离画面顶有约 11% 截取高，人明显坐在画面
        下半截。近景档头顶只留约 6%（margin 4% + expand 2.5%），
        人站满屏；跳起靠到画面边上时 peakTop 包络把截取顶贴到视频上沿，不模糊补边。 */
-    return {margin:Math.min(cfg.margin,0.04),
-      expand:Math.min(cfg.expand,0.025),
+    return {margin:Math.min(cfg.margin,0.06),
+      expand:Math.min(cfg.expand,0.06),
       shift:Math.min(cfg.shift,0.010)};
   }
   return cfg;
 }
-function estimatedHeadTop(box,cfg){ return box.y - box.h*cfg.expand; }
+function estimatedHeadTop(box,cfg){
+  /* 框顶若已有补头锚（脸/骨骼/上一格证据），别让校准后的框坐标把它丢掉；
+     没锚的框按 expand 在框顶上方再留一截，防框只框到身子时裁头。 */
+  var base=(box && box._headAnchored && isFinite(box._headTop))
+    ? Math.min(box.y, box._headTop) : box.y;
+  return base - box.h*cfg.expand;
+}
 function headroomTargetY(centerY, headTop, cropH, cfg){
   var centered=centerY - cfg.shift*cropH;              // person slightly below center
   var headLimit=headTop - cfg.margin*cropH + cropH/2;  // crop top = headTop - margin
@@ -17193,6 +17275,28 @@ function flowLayoutStage(){
   stage.style.height=Math.round(h)+"px";
   if(typeof window.__focusSizeOverlay==="function"){ try{ window.__focusSizeOverlay(); }catch(e){} }
 }
+/* 处理完/取消后回第 2 屏：iOS Safari 上离屏 video 回屏可能停在上一次解码帧，
+   这里强制 seek 一下并重画框、重排舞台，保证画面跟手。 */
+function flowWakePickStage(){
+  var v=$("vid");
+  if(!v || !S.vw || !S.duration) return;
+  var t=clamp((S.pickTime!==null && S.pickTime!==undefined)?S.pickTime:0,
+    S.trimStart||0, S.trimEnd||S.duration);
+  try{
+    var nudge=(t < (S.duration-0.05)) ? t+0.02 : Math.max(0,t-0.02);
+    v.currentTime=nudge;
+  }catch(e){}
+  setTimeout(function(){
+    if(flowState.step!==2) return;
+    try{ seekPick(t); }catch(e){}
+    try{ drawOverlay(); }catch(e){}
+    try{ flowLayoutStage(); }catch(e){}
+  },40);
+  setTimeout(function(){
+    if(flowState.step!==2) return;
+    try{ flowLayoutStage(); drawOverlay(); }catch(e){}
+  },260);
+}
 function flowShowFileError(msg){
   flowState.fileError=true;
   var el=$("flowFileError");
@@ -17494,6 +17598,7 @@ function flowBind(){
     }
     flowSetStep(2);
     flowSyncPick();
+    flowWakePickStage();
     toast(S.processing ? "已取消这一遍，返回选人" : "已返回选人");
   });
   var back4=$("flowBack4");
@@ -17502,6 +17607,7 @@ function flowBind(){
     flowCloseLost();
     flowSetStep(2);
     flowSyncPick();
+    flowWakePickStage();
   });
   var reselect=$("flowReselectBtn");
   if(reselect) reselect.addEventListener("click",function(){
