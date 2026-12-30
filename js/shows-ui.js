@@ -2815,7 +2815,7 @@ function syncOpenDrawerRegistryFromState() {
   if (!window.openTourDrawers) window.openTourDrawers = new Set();
   window.openTourDrawers.clear();
   Object.entries(window.activeFooterTab || {}).forEach(([cardKey, tab]) => {
-    if (!tab || !['traffic', 'venue', 'buddy', 'seats'].includes(tab)) return;
+    if (!tab || !['traffic', 'venue', 'buddy', 'seats', 'room', 'out'].includes(tab)) return;
     const card = document.querySelector(`[data-show-card="${cardKey}"]`);
     const panel = card && card.querySelector(`[data-footer-panel="${tab}"]`);
     if (panel && panel.id) window.openTourDrawers.add(panel.id);
@@ -2941,7 +2941,7 @@ if (!window.openTourDrawers) window.openTourDrawers = new Set();
 // ================= 统一居中功能浮窗：交通 / 安检 / 找搭子 / 抢票 =================
 // 复用「出行比价 / 同款打卡」的 .travel-modal 外壳：毛玻璃遮罩 + 居中卡片 + × / Esc / 点遮罩关闭
 const MODAL_DRAWER_PREFIXES = ['guide-drawer-', 'vexp-tour-drawer-', 'buddy-drawer-', 'seat-drawer-', 'perks-drawer-'];
-const MODAL_FOOTER_TABS = ['traffic', 'venue', 'buddy', 'seats', 'perks'];
+const MODAL_FOOTER_TABS = ['traffic', 'venue', 'buddy', 'seats', 'perks', 'room', 'out'];
 let featureModalCtx = null;
 
 function ensureFeatureModal() {
@@ -2978,6 +2978,8 @@ function closeShowFeatureModal() {
   featureModalCtx = null;
   if (modal) modal.classList.add('hidden');
   document.body.classList.remove('feature-modal-open');
+  if (typeof window.showDemandOnModalClose === 'function') { try { window.showDemandOnModalClose(); } catch (e) { /* ignore */ } }
+  if (typeof window.outWallUnmount === 'function') { try { window.outWallUnmount(); } catch (e) { /* ignore */ } }
   if (ctx) {
     if (ctx.observer) {
       try { ctx.observer.disconnect(); } catch (e) { /* ignore */ }
@@ -3062,9 +3064,9 @@ function openCardFeatureModal(trigger, tab, event) {
   const panel = panelId ? document.getElementById(panelId) : null;
   if (!panel) return toastError('内容还在加载，请稍后再点一次');
 
-  const base = { traffic: '场馆交通指南', venue: '场馆安检体验', buddy: '同场观演找搭子', seats: '抢票与座位对照表', perks: (trigger.dataset.perksTitle || '场次限定福利') };
+  const base = { traffic: '场馆交通指南', venue: '场馆安检体验', buddy: '同场观演找搭子', seats: '抢票与座位对照表', perks: (trigger.dataset.perksTitle || '场次限定福利'), room: '同场拼房', out: '周边出物' };
   let title = base[tab] || '演出功能';
-  const anchor = (tab === 'buddy' || tab === 'seats' || tab === 'perks') ? (showTitle || venue) : venue;
+  const anchor = (tab === 'buddy' || tab === 'seats' || tab === 'perks' || tab === 'room' || tab === 'out') ? (showTitle || venue) : venue;
   if (anchor) title += ` · ${anchor}`;
   const sub = [showTitle, dateText].filter(Boolean).join(' · ');
 
@@ -3081,8 +3083,16 @@ function openCardFeatureModal(trigger, tab, event) {
         if (cid && typeof refreshBuddyPanel === 'function') refreshBuddyPanel(String(cid));
       }
       if (tab === 'seats') {
-        const cid = card.dataset.showCard;
+        const seatHost = panel.querySelector('[data-seat-table-host]');
+        let cid = seatHost ? String(seatHost.getAttribute('data-seat-table-host') || '') : '';
+        if (!cid) cid = String(card.dataset.showCard || '').replace(/^sp-(?:up|next|arc)-/, '');
         if (cid && typeof openTicketSeatPanel === 'function') openTicketSeatPanel(String(cid));
+      }
+      if (tab === 'room' && typeof window.showDemandMount === 'function') {
+        window.showDemandMount(panel);
+      }
+      if (tab === 'out' && typeof window.outWallMount === 'function') {
+        window.outWallMount(panel);
       }
     }
   });

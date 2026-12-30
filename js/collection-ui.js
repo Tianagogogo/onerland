@@ -605,6 +605,7 @@
         <div class="collection-card-actions">
           ${canAdjust ? `<button type="button" data-collection-action="minus" data-id="${esc(item.id)}" title="库存 -1">−1</button>` : ''}
           ${canAdjust ? `<button type="button" class="is-sell" data-collection-action="sold" data-id="${esc(item.id)}" title="一键标为已售出">售出</button>` : ''}
+          ${!sold && !wanted ? `<button type="button" data-collection-action="out" data-id="${esc(item.id)}" title="从这张卡一键出物">出物</button>` : ''}
           <button type="button" data-collection-action="edit" data-id="${esc(item.id)}" title="编辑条目" aria-label="编辑 ${esc(item.name)}">✎</button>
         </div>
       </div>
@@ -1370,6 +1371,15 @@
     if (action === 'add') return openCollectionEditor();
     if (action === 'edit') return openCollectionEditor(id);
     if (action === 'minus' || action === 'sold') return adjustStock(id, action);
+    if (action === 'out') {
+      const item = state.data.items.find(entry => entry.id === id);
+      if (!item || item.status === 'sold' || item.status === 'wanted') return;
+      if (typeof window.openOutFromCollection === 'function') {
+        const memberLabel = typeof memberDisplayName === 'function' ? memberDisplayName(item) : item.member;
+        window.openOutFromCollection(Object.assign({}, item, { member: memberLabel }));
+      } else toast('出物功能暂不可用', true);
+      return;
+    }
     if (action === 'reset-filters') {
       state.filters = { status: 'all', category: 'all', member: 'all' };
       syncFilterControls();
@@ -2077,6 +2087,21 @@
       }, 120);
     } catch (e) { /* ignore */ }
   }
+  window.addEventListener('onerland:out-sold', event => {
+    const cid = event && event.detail ? String(event.detail.collectionItemId || '') : '';
+    if (!cid) return;
+    const item = state.data.items.find(entry => entry.id === cid);
+    if (!item || item.status === 'sold') return;
+    item.soldQty = (item.soldQty || 0) + Math.max(1, Number(item.qty) || 0);
+    item.qty = 0;
+    item.status = 'sold';
+    if (!item.sellDate) item.sellDate = todayKey();
+    item.updatedAt = Date.now();
+    saveData();
+    renderAll();
+    toast('已同步将卡包对应卡标为已出');
+  });
+
   if (document.readyState === 'complete') consumeCollectionDirectOpen();
   else window.addEventListener('load', consumeCollectionDirectOpen, { once: true });
 })();

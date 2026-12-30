@@ -6,7 +6,7 @@ let adminEntryImgs = [];
 
 // ================= 🛠️ 独立管理台分板块 Tab =================
 const ADMIN_CONSOLE_TAB_KEY = 'onerland_admin_console_tab_v1';
-const ADMIN_CONSOLE_TABS = ['shows', 'media', 'chant', 'system'];
+const ADMIN_CONSOLE_TABS = ['shows', 'media', 'chant', 'demand', 'out', 'wall', 'system'];
 
 function getAdminConsoleTab() {
   try {
@@ -33,6 +33,15 @@ function setAdminConsoleTab(tab, persist) {
   }
   if (target === 'system' && typeof loadAdminVisitStats === 'function') {
     try { loadAdminVisitStats(false); } catch (e) { /* ignore */ }
+  }
+  if (target === 'demand' && typeof showDemandAdminLoad === 'function') {
+    try { showDemandAdminLoad(); } catch (e) { /* ignore */ }
+  }
+  if (target === 'out' && typeof showOutAdminLoad === 'function') {
+    try { showOutAdminLoad(); } catch (e) { /* ignore */ }
+  }
+  if (target === 'wall' && typeof showWallAdminLoad === 'function') {
+    try { showWallAdminLoad(); } catch (e) { /* ignore */ }
   }
 }
 

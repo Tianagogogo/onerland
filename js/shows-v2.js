@@ -463,6 +463,22 @@
       html += buildVenueExperienceDrawerHTML(venue, `${p}-vexp`, `sp-vexp-${uid}`, safeTitle, isArchive ? 'archive' : 'ticket', { showDate: date, artist: spArtistName(item), city });
     }
     html += spBuddyPanelHtml(item, p, safeTitle);
+    const demandInfo = {
+      id: cloudId,
+      title: safeTitle || spClean(spTitleOf(item)),
+      date,
+      time: spShowTimeText(item),
+      city,
+      venue,
+      canceled: spIsCanceled(item),
+      isArchive: Boolean(isArchive)
+    };
+    if (typeof window.showDemandPanelsHtml === 'function') {
+      html += window.showDemandPanelsHtml(demandInfo, p);
+    }
+    if (typeof window.outWallPanelsHtml === 'function') {
+      html += window.outWallPanelsHtml(demandInfo, p);
+    }
     return html;
   }
 
@@ -487,6 +503,22 @@
     }
     if (venueOn) buttons.push(`<button type="button" class="sp-tool-btn" data-footer-tab="venue" data-tour-toggle="${p}-vexp">${spIcon('shield')}${venueLabel}</button>`);
     if (!canceled) buttons.push(`<button type="button" class="sp-tool-btn" data-footer-tab="buddy" data-tour-toggle="${p}-buddy">${spIcon('users')}找搭子</button>`);
+    const demandToolInfo = {
+      id: cloudId,
+      title: spClean(spTitleOf(item)),
+      date,
+      time: spShowTimeText(item),
+      city: safeCity || item.city || '',
+      venue,
+      canceled,
+      isArchive: Boolean(o.isArchive)
+    };
+    if (!canceled && typeof window.showDemandToolsHtml === 'function') {
+      buttons.push(window.showDemandToolsHtml(demandToolInfo, p));
+    }
+    if (!canceled && typeof window.outWallToolsHtml === 'function') {
+      buttons.push(window.outWallToolsHtml(demandToolInfo, p));
+    }
     if (venueOn) buttons.push(`<button type="button" class="sp-tool-btn" data-footer-tab="seats" data-tour-toggle="${p}-seats">${spIcon('chart')}抢票统计</button>`);
     if (perksOn && !free && !canceled) buttons.push(`<button type="button" class="sp-tool-btn" data-footer-tab="perks" data-tour-toggle="${p}-perks" data-perks-title="${spAttr(typeof getPerksFoldTitle === 'function' ? getPerksFoldTitle(item.perks) : '场次限定福利')}">${spIcon('gift')}限定福利</button>`);
     if (!canceled) buttons.push(`<button type="button" class="sp-tool-btn" data-sp-cal="${spAttr(cloudId)}" onclick="event.stopPropagation(); if(typeof handleShowCalendarClick==='function')handleShowCalendarClick(this.dataset.spCal)">${spIcon('calendar')}存日历</button>`);

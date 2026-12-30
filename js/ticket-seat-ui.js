@@ -386,7 +386,26 @@
           <div class="text-[10px] text-slate-500">按平台对照付款手速与最终排座${st.degraded ? ' · 暂时只显示本机记录' : ''}</div>
         </div>
         <div class="seat-table-wrap">${toolbar}${body}${form}</div>
+        <div class="seat-swap-host" data-seat-swap-host="${esc(key)}"></div>
       </div>`;
+
+    // 换票并入座位统计：只在管理员试用/开放后渲染同场换票标记
+    const swapHost = host.querySelector('[data-seat-swap-host]');
+    if (swapHost && typeof window.showSwapMountHost === 'function') {
+      const item = (typeof findShowRecordById === 'function' ? findShowRecordById(key) : null) || {};
+      const swapInfo = {
+        id: key,
+        title: String(item.title || item.showTitle || item.show_title || item.name || '本场演出'),
+        date: String(item.show_date || item.showDate || item.date || '').slice(0, 10),
+        time: String(item.show_time || item.showTime || item.time || ''),
+        city: String(item.city || ''),
+        venue: String(item.venue || ''),
+        canceled: Boolean(item.canceled || item.isCanceled || item.status === 'canceled'),
+        isArchive: false
+      };
+      const mounted = window.showSwapMountHost(swapHost, swapInfo);
+      if (!mounted) swapHost.remove();
+    }
   }
 
   function readForm(showId) {
