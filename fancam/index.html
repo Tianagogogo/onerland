@@ -1988,6 +1988,13 @@
     overflow:visible !important;
   }
   #focusFlow #stageDock > *:not(.stage){ display:none !important; }
+  #focusFlow #clipBox{
+    flex:0 0 auto; width:100%; max-width:520px; margin:0 auto !important;
+    padding:10px 12px 8px; background:rgba(255,255,255,.86);
+  }
+  #focusFlow #clipBox .step-next-row{ display:none !important; }
+  #focusFlow #clipBox #trimNote{ margin:6px 0 0; font-size:12px; }
+  #focusFlow #clipBox .clip-track{ margin-top:8px; }
   #focusFlow #stage{
     position:relative !important; flex:0 0 auto !important;
     width:120px; height:213px; max-width:100% !important;
@@ -7095,7 +7102,7 @@ function chunkProgress(label){
   var pct=total?Math.round(done/total*100):0;
   /* 模型下载/准备发生在开始处理后的前段：同步喂给全屏进度与看门狗，
      否则模型块还没下完时界面一直停在 0%，60 秒后会被误判成卡死。 */
-  if(S.processing){
+  if(S.processing && !(scope && scope.background)){
     S.lastProgressAt=Date.now();
     if(S.modelState==="loading" && typeof flowMode==="function" && flowMode() &&
        typeof flowProcSet==="function"){
@@ -7106,6 +7113,10 @@ function chunkProgress(label){
   if(scope && scope.onProgress){
     scope.onProgress(text,total?done/total:0); return;
   }
+  /* 后台补下载（例如跟人同时下姿态模型）只静默补块，不抢
+     全屏进度条，也不改模型状态；否则进度会在「跟踪中」和
+     「准备工具」之间来回跳。 */
+  if(scope && scope.background) return;
   setModelStatus("loading",text,total?done/total:0);
 }
 /* 取消下载：登记在飞的分成小块请求，点「取消下载」立刻断开并
@@ -9532,7 +9543,16 @@ function ensurePoseModel(){
   for(var i=0;i<res.n;i++) jobs.push(["pose",i]);
   S.poseLoading=loadModel().then(function(){
     if(typeof ort==="undefined") throw new Error("认人运行时还没准备好");
-    return loadChunks(jobs,"正在下载看身形的工具");
+    var prevScope=chunkProgressScope;
+    var poseScope={jobs:jobs,onProgress:null,background:true,
+      lastDone:-1,lastProgressAt:Date.now()};
+    chunkProgressScope=poseScope;
+    return loadChunks(jobs,"正在下载看身形的工具").then(function(){
+      if(chunkProgressScope===poseScope) chunkProgressScope=prevScope;
+    },function(e){
+      if(chunkProgressScope===poseScope) chunkProgressScope=prevScope;
+      throw e;
+    });
   }).then(function(){
     var bytes=new Uint8Array(b64ToBuffer(assembleResource("pose")));
     window.__CKD.pose=null;
@@ -10669,8 +10689,11 @@ function holdResult(st, dt, reason){
 function trackStep(st, cands, dt){
   st.frameNo=(st.frameNo||0)+1;
   cands.forEach(function(c){
+    /* 检测器有时只框到胸口以下（框高变矮、底边还在脚底附近）。
+       拿上一格/种子框的身高把框顶补回，再参与关联和构图，
+       否则「上半身」会按被切矮的框顶取景，把真人的头切出画面。 */
     repairBoxTop(c,{kpts:c._poseKpts,faceBox:c._faceBox,
-      headTop:c._headTop});
+      headTop:c._headTop,refH:st.refH,predBox:st.box});
     if(!c._hist) c._hist=histogram(c);
   });
   /* Scene census: distinct people this frame (duplicate boxes of
@@ -11966,9 +11989,14 @@ $("startBtn").addEventListener("click",function(){
         var snapped=snapBoxToDetections(initBox,boxes);
         if(snapped){
           /* 种子贴到认人的贴身框：手画框带的背景/旁人不进颜色
-             模板，第一格就不会认歪。只贴和她框住的同一个人。 */
+             模板，第一格就不会认歪。只贴和她框住的同一个人。
+             但贴身框可能是切掉头的矮框（只剩躯干/胸口以下），
+             贴过去之前按原选框身高把框顶补回来，否则整条路线
+             和「上半身」都会按矮框取景，把人裁出画面。 */
+          var seedRef={x:initBox.x,y:initBox.y,w:initBox.w,h:initBox.h};
           initBox=snapped;
-          diag("种子框已贴到认人框 "+JSON.stringify(snapped));
+          repairBoxTop(initBox,{refH:seedRef.h,predBox:seedRef});
+          diag("种子框已贴到认人框 "+JSON.stringify(initBox));
           return "auto";
         }
         if(boxes.length && S.selectedManual){
@@ -16960,6 +16988,10 @@ function flowMount(){
   if(prog && progHost && prog.parentNode!==progHost) progHost.appendChild(prog);
   var stage=$("stageDock"), stageHost=$("flowStageHost");
   if(stage && stageHost && stage.parentNode!==stageHost) stageHost.appendChild(stage);
+  var clip=$("clipBox"), st2body=FLOW_STEPS[2].querySelector(".flow-body"),
+      startBtn=$("flowStartBtn");
+  if(clip && st2body && startBtn && clip.parentNode!==st2body)
+    st2body.insertBefore(clip,startBtn);
   var pd=$("previewDock"), ph=$("flowPreviewHost");
   if(pd && ph && pd.parentNode!==ph) ph.appendChild(pd);
   var comp=$("compositionSettings"), pc=$("flowPanelCompose");
