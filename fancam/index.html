@@ -2011,6 +2011,18 @@
     flex:0 0 auto; width:100%; max-width:520px; margin:0 auto !important;
     padding:10px 12px 8px; background:rgba(255,255,255,.86);
   }
+  .flow-pick-nav{
+    flex:0 0 auto; width:100%; max-width:520px; margin:0 auto;
+    padding:2px 12px 0;
+  }
+  .flow-pick-nav .scrub-row{ margin:0; gap:8px; }
+  .flow-pick-nav .scrub-row .time{ min-width:34px; font-size:12px; }
+  .flow-pick-nav .flow-pick-label{
+    flex:0 0 auto; font-size:12px; font-weight:700; color:#b00020;
+    white-space:nowrap; letter-spacing:.02em;
+  }
+  #stageDock .flow-pick-label{ display:none !important; }
+  .flow-pick-nav .frame-bar{ display:none !important; }
   #focusFlow #clipBox .step-next-row{ display:none !important; }
   #focusFlow #clipBox #trimNote{ margin:6px 0 0; font-size:12px; }
   #focusFlow #clipBox .clip-track{ margin-top:8px; }
@@ -2747,6 +2759,7 @@
     </div>
     <div class="scrub-row">
       <span class="time" id="pickTime">0.0s</span>
+      <span class="flow-pick-label">选帧</span>
       <input type="range" id="pickScrub" min="0" max="0" step="0.01" value="0" aria-label="选人那格画面位置" />
       <span class="time" id="durTime">0.0s</span>
     </div>
@@ -3033,11 +3046,12 @@
     <div class="flow-body">
       <p class="flow-pick-hint" id="flowPickHint">正在框出画面里的人…</p>
       <div class="flow-stage-wrap" id="flowStageHost"></div>
+      <div class="flow-pick-nav" id="flowPickNavHost"></div>
       <button type="button" class="flow-primary flow-big" id="flowStartBtn">开始处理</button>
       <button type="button" class="flow-reselect hidden" id="flowReselectBtn">重新选人</button>
       <button type="button" class="flow-more-toggle" id="flowStep2MoreBtn" aria-expanded="false" aria-controls="flowStep2More">选人说明 ▾</button>
       <div class="flow-more-panel hidden" id="flowStep2More">
-        <p>自动先帮你框出画面里的人；点谁选谁，以你点的为准。</p>
+        <p>顺序是：先剪掉首尾多余部分，再拖进度条选一帧他清楚、没被挡住的画面，点画面里的他锁定。</p>
         <p>开始后先一次跑完整段；认不准的段会先记下来，跑完一屏展开，每段点一下他本人就能一起补完。</p>
       </div>
     </div>
@@ -5933,29 +5947,32 @@ function setTrim(start,end,seekBound){
   if(seekBound==="start") seekPick(start);
   else if(seekBound==="end") seekPick(end);
 }
+function restorePickAfterTrim(){
+  var prev=S._trimPickPrev;
+  S._trimPickPrev=undefined;
+  if(S.processing || S.exporting || !S.duration) return;
+  /* 先裁剪再选帧：拖裁剪条时先看边界，松手回到之前停的那一格，
+     不自动跳最后一帧也不跳中点；已经锁定了人时回到锁定那一帧。 */
+  var t=(S.selected && S.selectedT!==null && S.selectedT!==undefined)
+    ? S.selectedT : prev;
+  if(t===undefined || t===null) return;
+  t=clamp(t,S.trimStart,S.trimEnd);
+  if(Math.abs(t-S.pickTime)>0.05) seekPick(t);
+}
+$("trimStart").addEventListener("pointerdown",function(){ S._trimPickPrev=S.pickTime; });
 $("trimStart").addEventListener("input",function(){
   if(S.processing || S.exporting){ this.value=S.trimStart; toast("正在处理，先别改剪切范围，跑完再改"); return; }
+  if(S._trimPickPrev===undefined || S._trimPickPrev===null) S._trimPickPrev=S.pickTime;
   setTrim(parseFloat(this.value),S.trimEnd,"start");
 });
-$("trimEnd").addEventListener("pointerdown",function(){
-  S._trimPickPrev=S.pickTime;
-});
+$("trimStart").addEventListener("change",restorePickAfterTrim);
+$("trimEnd").addEventListener("pointerdown",function(){ S._trimPickPrev=S.pickTime; });
 $("trimEnd").addEventListener("input",function(){
   if(S.processing || S.exporting){ this.value=S.trimEnd; toast("正在处理，先别改剪切范围，跑完再改"); return; }
   if(S._trimPickPrev===undefined || S._trimPickPrev===null) S._trimPickPrev=S.pickTime;
   setTrim(S.trimStart,parseFloat(this.value),"end");
 });
-$("trimEnd").addEventListener("change",function(){
-  var prev=S._trimPickPrev;
-  S._trimPickPrev=undefined;
-  if(S.processing || S.exporting || S.selected || !S.duration) return;
-  /* 拖完结束点后回到拖之前停的那一格，不擅自跳中点（中点可能正好被挡住）；
-     那一格被剪出去时才落到新的范围里。 */
-  if(prev!==undefined && prev!==null){
-    var t=clamp(prev,S.trimStart,S.trimEnd);
-    if(Math.abs(t-S.pickTime)>0.05) seekPick(t);
-  }
-});
+$("trimEnd").addEventListener("change",restorePickAfterTrim);
 $("trimFullBtn").addEventListener("click",function(){
   if(!S.duration){ toast("先选一段视频"); return; }
   setTrim(0,S.duration,null); toast("用整段，不剪");
@@ -17046,9 +17063,13 @@ function flowMount(){
   var stage=$("stageDock"), stageHost=$("flowStageHost");
   if(stage && stageHost && stage.parentNode!==stageHost) stageHost.appendChild(stage);
   var clip=$("clipBox"), st2body=FLOW_STEPS[2].querySelector(".flow-body"),
-      startBtn=$("flowStartBtn");
+      startBtn=$("flowStartBtn"), pickNav=$("flowPickNavHost");
   if(clip && st2body && startBtn && clip.parentNode!==st2body)
-    st2body.insertBefore(clip,startBtn);
+    st2body.insertBefore(clip, pickNav || startBtn);
+  if(pickNav){
+    var scr=document.querySelector("#stageDock > .scrub-row") || document.querySelector("#stageDock .scrub-row");
+    if(scr && scr.parentNode!==pickNav) pickNav.appendChild(scr);
+  }
   var pd=$("previewDock"), ph=$("flowPreviewHost");
   if(pd && ph && pd.parentNode!==ph) ph.appendChild(pd);
   var comp=$("compositionSettings"), pc=$("flowPanelCompose");
@@ -17109,20 +17130,25 @@ function flowSyncPick(){
   var selected=!!(S.selected && S.selected.w>0);
   var rb=$("flowReselectBtn");
   if(rb) rb.classList.toggle("hidden", !selected);
+  var drift=selected && S.selectedT!==null && S.selectedT!==undefined &&
+    Math.abs((S.pickTime||0)-S.selectedT)>0.15;
   if(S.processing && flowState.step===2){
     hint.textContent="正在取消上一遍，稍等一下…";
   } else if(S.detectBusy){
-    hint.textContent="正在框出画面里的人… 也可以直接点画面上的人";
+    hint.textContent="正在框出画面里的人… 也可以先拖进度条选一帧";
+  } else if(selected && drift){
+    hint.textContent="已锁定在 "+fmt(S.selectedT)+"；现在这格是 "+fmt(S.pickTime)+"，点这一格的他可换帧锁定";
   } else if(selected){
-    hint.textContent="已经选好了，点下面「开始处理」";
+    hint.textContent="已锁定这一帧，点下面「开始处理」";
   } else if(S.detections && S.detections.length){
-    hint.textContent="画面里框出 "+S.detections.length+" 个人，点谁选谁";
+    hint.textContent="先剪好首尾，再拖进度条选一帧清楚的，点画面里的他锁定";
   } else if(flowState.detectStarted){
     var ps=$("pickStatus"); var txt=ps?(ps.textContent||"").trim():"";
-    if(txt && /没|失败|自己框|手动/.test(txt)) hint.textContent="可以直接点画面上要跟的人";
-    else hint.textContent="点画面上要跟的人，点谁选谁";
+    if(txt && /没|失败|自己框|手动/.test(txt))
+      hint.textContent="先剪好首尾，再拖进度条选一帧清楚的，点画面里的他锁定";
+    else hint.textContent="先剪好首尾，再拖进度条选一帧清楚的，点画面里的他锁定";
   } else {
-    hint.textContent="点画面上要跟的人，点谁选谁";
+    hint.textContent="先剪好首尾，再拖进度条选一帧清楚的，点画面里的他锁定";
   }
 }
 function flowTryAutoDetect(){
