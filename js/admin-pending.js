@@ -152,12 +152,15 @@
   }
 
   window.refreshAdminPendingSummary = refresh;
+  window.getAdminPendingCounts = function () {
+    return Object.assign({}, state.counts);
+  };
 
   window.jumpAdminPendingMedia = function () {
-    if (typeof setAdminConsoleTab === 'function') setAdminConsoleTab('media');
+    if (typeof setAdminConsoleTab === 'function') setAdminConsoleTab('review');
     setTimeout(() => {
-      const el = document.getElementById('admin-media-submissions-list');
-      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const el = document.getElementById('admin-media-submissions') || document.getElementById('admin-media-submissions-list');
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (typeof loadMediaSubmissions === 'function') loadMediaSubmissions(true);
     }, 60);
   };

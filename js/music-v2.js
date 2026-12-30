@@ -10,6 +10,8 @@
   const ARCHIVE_URL = 'assets/music-archive.json';
   const ALBUM_COVERS_URL = 'assets/album-covers.json';
   const LIVE_URL = 'assets/live-setlists.json';
+  const MV_CACHE_KEY = 'onerland_music_v2_mv_bvid_cache_v1';
+  const MV_CACHE_TTL = 10 * 60 * 1000;
   const MODES = [['archive', '曲目档案'], ['live', '直播歌单']];
   const MEMBERS = [
     ['all', '全部'],
@@ -73,7 +75,11 @@
     setlistPending: false,
     practice: null,
     albumCovers: {},
-    albumCoversLoading: null
+    albumCoversLoading: null,
+    mvRows: [],
+    mvBySong: {},
+    mvLoaded: false,
+    mvLoading: false
   };
 
   let legacyOpenMusicArchive = null;
@@ -271,15 +277,172 @@
         state.songs = normalizeList(list);
         state.loaded = true;
         state.loading = false;
+        rebuildMvMap();
         render();
         return state.songs;
       })
       .catch(() => {
         state.loaded = true;
         state.loading = false;
+        rebuildMvMap();
         render();
         return [];
       });
+  }
+
+  /* ---------- 曲目 MV：联动物料库 B 站 BV ---------- */
+  function mvNormText(value) {
+    let text = String(value || '');
+    try { text = text.normalize('NFKC'); } catch (e) { /* ignore */ }
+    return text.toLowerCase().replace(/[^0-9a-z\u4e00-\u9fff]+/g, '');
+  }
+
+  function mvNormalizeBvid(value) {
+    const m = String(value || '').match(/bv[0-9a-z]{10}/i);
+    if (!m) return '';
+    return `BV${m[0].slice(2)}`;
+  }
+
+  function mvQuotedTokens(title) {
+    const tokens = [];
+    const re = /[《【「"“]([^》】」"”]{1,30})[》】」"”]/g;
+    let m;
+    while ((m = re.exec(String(title || '')))) {
+      const token = mvNormText(m[1]);
+      if (token) tokens.push(token);
+    }
+    return tokens;
+  }
+
+  function mvNormalizeRows(list) {
+    const rows = Array.isArray(list) ? list : [];
+    return rows.filter(r => r && (!r.category || String(r.category).trim() === 'MV')).map(r => ({
+      id: String(r.id || ''),
+      title: String(r.title || '').trim(),
+      bvid: mvNormalizeBvid(r.bvid),
+      p: Math.max(1, Number(r.page_num || r.p || 1) || 1),
+      startSec: Math.max(0, Number(r.start_sec || r.t || 0) || 0),
+      date: String(r.episode_date || '')
+    })).filter(r => r.bvid);
+  }
+
+  function mvReadCache() {
+    try {
+      const cached = JSON.parse(localStorage.getItem(MV_CACHE_KEY) || 'null');
+      if (cached && Date.now() - Number(cached.at || 0) < MV_CACHE_TTL && Array.isArray(cached.rows)) {
+        return mvNormalizeRows(cached.rows);
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  function mvWriteCache(rows) {
+    if (!rows || !rows.length) return;
+    try { localStorage.setItem(MV_CACHE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch (e) { /* ignore */ }
+  }
+
+  function mvMatchScore(song, row) {
+    if (!song || !row || !row.bvid) return 0;
+    const mvTitle = mvNormText(row.title);
+    const full = mvNormText(song.title);
+    const base = mvNormText(String(song.title || '').replace(/[（(].*$/, ''));
+    if (!mvTitle || (!full && !base)) return 0;
+    const tokens = mvQuotedTokens(row.title);
+    const artistLike = /^(?:oner|bc221|yue|ling|freesoul|shimeter)$/;
+    const isCjkChar = text => text.length === 1 && /[\u4e00-\u9fff]/.test(text);
+    let score = 0;
+    if (full && tokens.includes(full)) score = 130;
+    else if (base && tokens.includes(base)) score = 120;
+    else if (isCjkChar(full) && tokens.some(t => t.startsWith(full))) score = 104;
+    else if (full.length >= 2 && !artistLike.test(full) && mvTitle.includes(full)) score = 60 + Math.min(20, full.length);
+    else if (base.length >= 2 && !artistLike.test(base) && mvTitle.includes(base)) score = 42 + Math.min(20, base.length);
+    if (!score) return 0;
+    const t = String(row.title || '').toLowerCase();
+    if (/official|官方|音乐短片|音乐视觉影像/.test(t)) score += 10;
+    if (/\bmv\b/.test(t)) score += 6;
+    if (/teaser|预告|花絮|直拍|舞台|舞蹈版|练习室|翻唱|cover/.test(t)) score -= 14;
+    return score;
+  }
+
+  function rebuildMvMap() {
+    const map = {};
+    (state.mvRows || []).forEach(row => {
+      let best = null;
+      let bestScore = 0;
+      state.songs.forEach(song => {
+        const score = mvMatchScore(song, row);
+        if (score > bestScore) { best = song; bestScore = score; }
+      });
+      if (!best) return;
+      const cand = Object.assign({}, row, { score: bestScore });
+      const prev = map[best.id];
+      if (!prev || cand.score > prev.score || (cand.score === prev.score && String(cand.date || '') > String(prev.date || ''))) {
+        map[best.id] = cand;
+      }
+    });
+    state.mvBySong = map;
+  }
+
+  function songMv(song) {
+    if (!song) return null;
+    return state.mvBySong[song.id] || null;
+  }
+
+  function loadMvIndex() {
+    if (state.mvLoaded || state.mvLoading) return;
+    const cached = mvReadCache();
+    if (cached && cached.length) {
+      state.mvRows = cached;
+      state.mvLoaded = true;
+      rebuildMvMap();
+      if (state.open) render();
+      return;
+    }
+    state.mvLoading = true;
+    const fallback = () => fetch(`assets/daily_fallback.json?t=${Date.now()}`, { cache: 'no-store' })
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then(data => mvNormalizeRows(Array.isArray(data) ? data : []))
+      .catch(() => []);
+    const remote = () => {
+      if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return Promise.reject(new Error('no supabase'));
+      const url = `${SUPABASE_URL}/rest/v1/oner_daily_videos?select=id,category,title,bvid,page_num,start_sec,episode_date&category=eq.MV&order=episode_date.desc.nullslast,id.desc`;
+      const headers = typeof SB_HEADERS !== 'undefined' ? SB_HEADERS : {};
+      return fetch(url, { headers, cache: 'no-store' }).then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      }).then(rows => {
+        const clean = mvNormalizeRows(rows);
+        if (!clean.length) throw new Error('empty MV rows');
+        return clean;
+      });
+    };
+    remote().catch(fallback).then(rows => {
+      state.mvRows = rows || [];
+      state.mvLoaded = true;
+      state.mvLoading = false;
+      if (state.mvRows.length) mvWriteCache(state.mvRows);
+      rebuildMvMap();
+      if (state.open) render();
+    }).catch(() => {
+      state.mvRows = [];
+      state.mvLoaded = true;
+      state.mvLoading = false;
+      state.mvBySong = {};
+      if (state.open) render();
+    });
+  }
+
+  function mvEmbedUrl(row) {
+    const id = mvNormalizeBvid(row && row.bvid);
+    if (!id) return '';
+    if (typeof chantBilibiliEmbedUrl === 'function') return chantBilibiliEmbedUrl(id, row.p, row.startSec);
+    return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(id)}&p=${Math.max(1, Number(row.p || 1) || 1)}&t=${Math.max(0, Number(row.startSec || 0) || 0)}&high_quality=1&danmaku=0&autoplay=1`;
+  }
+
+  function mvChipHtml(song) {
+    const mv = songMv(song);
+    if (!mv) return '';
+    return `<button type="button" class="mv-plat mv-plat--mv" data-mv-bvid="${esc(mv.bvid)}" data-mv-id="${esc(song.id)}" onclick="event.stopPropagation();window.mvOpenPlayer(this.dataset.mvBvid,this.dataset.mvId)" title="看 ${esc(song.title)} MV">${mvIcon('play')}MV</button>`;
   }
 
   function normalizeLivePlaylists(data) {
@@ -535,10 +698,11 @@
 
   function platformChipsHtml(song) {
     const links = platformLinks(song);
-    if (!links.length) return '<span class="mv-plat-empty">暂无平台链接</span>';
+    const mv = mvChipHtml(song);
+    if (!links.length && !mv) return '<span class="mv-plat-empty">暂无平台链接</span>';
     return links.map(([label, key, url]) =>
       `<a class="mv-plat mv-plat--${key}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${esc(label)}</a>`
-    ).join('');
+    ).join('') + mv;
   }
 
   function trackRowHtml(song) {
@@ -807,6 +971,10 @@
     if (song.album) meta.push(`专辑：${song.album}`);
     if (song.release) meta.push(`发行：${song.release}`);
     const actions = [];
+    const mv = songMv(song);
+    if (mv) {
+      actions.push(`<button type="button" class="mv-btn mv-btn--mv" data-mv-bvid="${esc(mv.bvid)}" data-mv-id="${esc(song.id)}" onclick="window.mvOpenPlayer(this.dataset.mvBvid,this.dataset.mvId)">${mvIcon('play')}看 MV</button>`);
+    }
     if (song.lines.length) {
       actions.push(`<button type="button" class="mv-btn mv-btn--dark" data-mv-id="${esc(song.id)}" onclick="window.mvOpenPractice(this.dataset.mvId)">${mvIcon('play')}应援跟读</button>`);
     }
@@ -882,6 +1050,7 @@
     document.body.classList.add('music-v2-open');
     ensureSetlistForSongs();
     loadAlbumCovers();
+    loadMvIndex();
     if (!state.loaded && !state.loading) loadSongs();
     render();
     if (modal && modal.scrollTo) modal.scrollTo({ top: 0 });
@@ -1062,10 +1231,61 @@
     }, 50);
   };
 
+  function ensureMvPlayer() {
+    let box = document.getElementById('music-v2-mv-player');
+    if (box) return box;
+    box = document.createElement('div');
+    box.id = 'music-v2-mv-player';
+    box.className = 'hidden';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'MV 播放器');
+    box.addEventListener('click', ev => { if (ev.target === box) window.mvClosePlayer(); });
+    document.body.appendChild(box);
+    return box;
+  }
+
+  window.mvOpenPlayer = function (bvid, songId) {
+    if (!mvAdminAllowed() || !mvTrialEnabled()) return;
+    const id = mvNormalizeBvid(bvid);
+    if (!id) { toast('这条物料没有可播放的 BV 号'); return; }
+    const song = findSong(songId);
+    const mapped = song ? songMv(song) : null;
+    const info = mapped && mapped.bvid === id ? mapped : { bvid: id, title: song ? song.title : '', p: 1, startSec: 0 };
+    const embed = mvEmbedUrl(info);
+    if (!embed) { toast('暂时无法生成 MV 播放地址'); return; }
+    const title = (song && song.title) || info.title || 'MV';
+    const biliUrl = `https://www.bilibili.com/video/${encodeURIComponent(id)}/${info.p > 1 ? `?p=${info.p}` : ''}`;
+    const box = ensureMvPlayer();
+    box.classList.remove('hidden');
+    box.innerHTML = `<div class="mv-player-panel" role="document">
+      <div class="mv-player-head">
+        <div class="mv-player-copy">
+          <div class="mv-player-kicker">MV · B 站</div>
+          <h3 class="mv-player-title">${esc(title)}</h3>
+        </div>
+        <button type="button" class="mv-player-close" aria-label="关闭 MV 播放器" onclick="window.mvClosePlayer()">${mvIcon('close')}</button>
+      </div>
+      <div class="mv-player-frame"><iframe src="${esc(embed)}" title="${esc(title)} MV 播放器" scrolling="no" frameborder="0" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer"></iframe></div>
+      <div class="mv-player-foot">
+        <span>${info.date ? `收录于 ${esc(info.date)}` : '物料库 MV'}</span>
+        <a class="mv-player-link" href="${esc(biliUrl)}" target="_blank" rel="noopener noreferrer">去 B 站打开${mvIcon('external')}</a>
+      </div>
+    </div>`;
+  };
+
+  window.mvClosePlayer = function () {
+    const box = document.getElementById('music-v2-mv-player');
+    if (!box) return;
+    box.classList.add('hidden');
+    box.innerHTML = '';
+  };
+
   window.closeMusicArchiveV2 = function () {
     state.open = false;
     state.detailId = '';
     window.mvClosePractice();
+    window.mvClosePlayer();
     const modal = document.getElementById('music-v2-modal');
     if (modal) modal.classList.add('hidden');
     document.body.classList.remove('music-v2-open');
@@ -1315,6 +1535,12 @@
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     if (document.body.classList.contains('pt-modal-open')) return;
+    const player = document.getElementById('music-v2-mv-player');
+    if (player && !player.classList.contains('hidden')) {
+      event.preventDefault();
+      window.mvClosePlayer();
+      return;
+    }
     if (state.practice) {
       window.mvClosePractice();
       return;

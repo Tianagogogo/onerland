@@ -6,17 +6,50 @@ let adminEntryImgs = [];
 
 // ================= 🛠️ 独立管理台分板块 Tab =================
 const ADMIN_CONSOLE_TAB_KEY = 'onerland_admin_console_tab_v1';
-const ADMIN_CONSOLE_TABS = ['shows', 'media', 'chant', 'demand', 'out', 'wall', 'system'];
+const ADMIN_CONSOLE_TABS = ['shows', 'media', 'chant', 'review', 'system'];
+const ADMIN_REVIEW_TAB_ALIASES = { demand: 'review', out: 'review', wall: 'review', media_submissions: 'review' };
+
+function normalizeAdminConsoleTab(tab) {
+  const key = String(tab || '').trim();
+  const mapped = ADMIN_REVIEW_TAB_ALIASES[key] || key;
+  return ADMIN_CONSOLE_TABS.includes(mapped) ? mapped : 'shows';
+}
 
 function getAdminConsoleTab() {
   try {
     const saved = String(sessionStorage.getItem(ADMIN_CONSOLE_TAB_KEY) || 'shows');
-    return ADMIN_CONSOLE_TABS.includes(saved) ? saved : 'shows';
+    return normalizeAdminConsoleTab(saved);
   } catch (e) { return 'shows'; }
 }
 
+function refreshAdminReviewShortcutCounts() {
+  const counts = typeof window.getAdminPendingCounts === 'function' ? window.getAdminPendingCounts() : null;
+  const c = counts || {};
+  ['feedback', 'checkin', 'endorsement', 'proof'].forEach(key => {
+    const el = document.getElementById(`admin-review-count-${key}`);
+    if (el) el.textContent = String(Number(c[key] || 0));
+  });
+}
+
+function loadAdminReviewQueues() {
+  if (typeof loadMediaSubmissions === 'function') { try { loadMediaSubmissions(true); } catch (e) { /* ignore */ } }
+  if (typeof showDemandAdminLoad === 'function') { try { showDemandAdminLoad(); } catch (e) { /* ignore */ } }
+  if (typeof showOutAdminLoad === 'function') { try { showOutAdminLoad(); } catch (e) { /* ignore */ } }
+  if (typeof showWallAdminLoad === 'function') { try { showWallAdminLoad(); } catch (e) { /* ignore */ } }
+  refreshAdminReviewShortcutCounts();
+  if (typeof window.refreshAdminPendingSummary === 'function') {
+    try {
+      Promise.resolve(window.refreshAdminPendingSummary({ force: true })).then(refreshAdminReviewShortcutCounts).catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+}
+
+function reloadAdminReviewAll() {
+  loadAdminReviewQueues();
+}
+
 function setAdminConsoleTab(tab, persist) {
-  const target = ADMIN_CONSOLE_TABS.includes(String(tab)) ? String(tab) : 'shows';
+  const target = normalizeAdminConsoleTab(tab);
   document.querySelectorAll('[data-admin-tab]').forEach(btn => {
     const active = btn.getAttribute('data-admin-tab') === target;
     btn.classList.toggle('is-active', active);
@@ -28,20 +61,11 @@ function setAdminConsoleTab(tab, persist) {
   if (persist !== false) {
     try { sessionStorage.setItem(ADMIN_CONSOLE_TAB_KEY, target); } catch (e) { /* ignore */ }
   }
-  if (target === 'media' && typeof loadMediaSubmissions === 'function') {
-    try { loadMediaSubmissions(true); } catch (e) { /* ignore */ }
+  if (target === 'review') {
+    loadAdminReviewQueues();
   }
   if (target === 'system' && typeof loadAdminVisitStats === 'function') {
     try { loadAdminVisitStats(false); } catch (e) { /* ignore */ }
-  }
-  if (target === 'demand' && typeof showDemandAdminLoad === 'function') {
-    try { showDemandAdminLoad(); } catch (e) { /* ignore */ }
-  }
-  if (target === 'out' && typeof showOutAdminLoad === 'function') {
-    try { showOutAdminLoad(); } catch (e) { /* ignore */ }
-  }
-  if (target === 'wall' && typeof showWallAdminLoad === 'function') {
-    try { showWallAdminLoad(); } catch (e) { /* ignore */ }
   }
 }
 

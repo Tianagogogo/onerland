@@ -711,6 +711,7 @@ function normalizeAdminConsoleTarget(tab) {
   const aliases = {
     shows: 'shows', show: 'shows', tours: 'shows', tour: 'shows', tickets: 'shows',
     media: 'media', daily: 'media', videos: 'media',
+    review: 'review', demand: 'review', out: 'review', wall: 'review',
     chant: 'chant', chants: 'chant', fanchants: 'chant', fanchant: 'chant',
     system: 'system', backup: 'system', settings: 'system'
   };
