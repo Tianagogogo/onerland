@@ -3738,7 +3738,7 @@ function confirmPickBeforeStart(){
         S.startConfirmedKey=key;
         S.trimConfirmedKey=trimKey();
         diag("选人框已确认，开始跟");
-        $("startBtn").click();
+        onStartBtnClick();
       }},
       {label:"回去改选人框",fn:function(){
         showPanel("track",false);
@@ -4757,7 +4757,7 @@ function runBatchNext(){
   document.body.classList.add("reidentifying");
   diag("一次点完没认准的段重算 "+fmt(seg.start)+"-"+fmt(seg.end)+
     "，队列还剩 "+S.batchQueue.length+" 段");
-  $("startBtn").click();
+  onStartBtnClick();
 }
 function startBtnLabel(){
   return S.mode==="multi"
@@ -5904,6 +5904,14 @@ $("trimEnd").addEventListener("input",function(){
   if(S.processing || S.exporting){ this.value=S.trimEnd; toast("正在处理，先别改剪切范围，跑完再改"); return; }
   setTrim(S.trimStart,parseFloat(this.value),"end");
 });
+$("trimEnd").addEventListener("change",function(){
+  if(S.processing || S.exporting || S.selected || !S.duration) return;
+  /* 拖完结束点后不再把选人格留在最后一帧：没人选时回到截取范围中间，
+     既看得到人物正面，也不会从尾帧起追导致反向追踪没速度。 */
+  if(S.pickTime > S.trimEnd-0.35){
+    seekPick(clamp(S.trimStart+(S.trimEnd-S.trimStart)/2,S.trimStart,S.trimEnd));
+  }
+});
 $("trimFullBtn").addEventListener("click",function(){
   if(!S.duration){ toast("先选一段视频"); return; }
   setTrim(0,S.duration,null); toast("用整段，不剪");
@@ -6830,7 +6838,7 @@ function maybeOpenPickModal(){
          S.startConfirmedKey=startConfirmKey();
          S.startedFromPickModal=true;
          diag("选人弹窗确认，开始自动跟拍 "+fmtPrecise(S.selectedT));
-         $("startBtn").click();
+         onStartBtnClick();
        }},
       {label:"重新选一个", ghost:true, fn:function(){
          pickModalOpen=false;
@@ -8159,13 +8167,13 @@ function reverseSeedVelocity(fwdPts){
   // velocity at the pick frame from the forward run, negated: the
   // reverse (head) run extrapolates backwards along his real motion
   // instead of starting blind at the pick position
-  if(!fwdPts || fwdPts.length<2) return null;
+  if(!fwdPts || fwdPts.length<2) return {};
   var a=fwdPts[0], b=null;
   for(var i=1;i<fwdPts.length;i++){
     if(fwdPts[i].state==="locked") b=fwdPts[i];
     if(fwdPts[i].t-a.t>=0.5) break;
   }
-  if(!b || b===a || b.t-a.t<0.05) return null;
+  if(!b || b===a || b.t-a.t<0.05) return {};
   return {vx:-(boxCx(b.box)-boxCx(a.box))/(b.t-a.t),
           vy:-(boxCy(b.box)-boxCy(a.box))/(b.t-a.t)};
 }
@@ -11726,7 +11734,7 @@ $("cancelBtn").addEventListener("click",function(){
   resolvePauseGate({skip:true});
 });
 
-$("startBtn").addEventListener("click",function(){
+function onStartBtnClick(){
   if(S.processing){ toast("正在处理中，等这一遍跑完"); return; }
   if(!S.selected){
     toast(S.reidentifyFrom!==null ? "先在画面上点一下他本人，再点这个按钮" : "先点选要跟的人，再开始");
@@ -12189,7 +12197,8 @@ $("startBtn").addEventListener("click",function(){
       scanOthersForMosaic(false);
     }
   });
-});
+}
+$("startBtn").addEventListener("click", onStartBtnClick);
 
 /* ---------- beat camera （跟着音乐推近） ----------
    Offline onset analysis of the original audio: log-energy flux in
@@ -17333,7 +17342,7 @@ function flowBind(){
     if(typeof flowProcSet==="function") flowProcSet("识别人物中",0);
     flowSetStep(3);
     setTimeout(function(){
-      try{ $("startBtn").click(); }catch(e){}
+      try{ onStartBtnClick(); }catch(e){}
       setTimeout(function(){
         if(flowState.step===3 && !S.processing){
           flowSetStep(2);
