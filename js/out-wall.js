@@ -146,6 +146,26 @@
     return '';
   }
 
+  function owSkeleton(kind, n) {
+    let html = '';
+    for (let i = 0; i < (n || 3); i++) {
+      if (kind === 'out') {
+        html += `<div class="sd-card ow-item-card ow-skel-card"><div class="ow-item-media ow-skel-media"></div><div class="ow-item-body"><div class="ow-skel-line is-sm"></div><div class="ow-skel-line is-lg"></div><div class="ow-skel-line is-md"></div><div class="ow-skel-line is-price"></div></div></div>`;
+      } else if (kind === 'wall') {
+        html += `<div class="ow-wall-card ow-skel-card"><div class="ow-skel-line is-sm"></div><div class="ow-skel-line is-lg"></div><div class="ow-skel-line is-md"></div><div class="ow-skel-line is-sm"></div></div>`;
+      } else {
+        html += `<div class="sd-admin-card ow-skel-card"><div class="ow-skel-line is-sm"></div><div class="ow-skel-line is-md"></div><div class="ow-skel-line is-lg"></div><div class="ow-skel-line is-sm"></div></div>`;
+      }
+    }
+    return html;
+  }
+  function owEmptyHtml(kind, text, actionHtml) {
+    return `<div class="sd-empty sd-empty-state ow-empty"><span class="sd-empty-ic">${owIcon(kind === 'wall' ? 'shield' : 'box')}</span><span class="sd-empty-text">${owEsc(text)}</span>${actionHtml || ''}</div>`;
+  }
+  function owErrorHtml(text, retryAttr) {
+    return `<div class="sd-empty is-error sd-empty-state ow-empty"><span class="sd-empty-ic">${owIcon('box')}</span><span class="sd-empty-text">${owEsc(text)}</span><button type="button" class="sd-btn sd-btn--ghost" ${retryAttr}>重试</button></div>`;
+  }
+
   function owReadInfo(panel) {
     const d = panel.dataset || {};
     return {
@@ -189,12 +209,12 @@
       <div class="sd-head">
         <div class="sd-head-copy">
           <div class="sd-title">周边出物</div>
-          <div class="sd-sub">先审后发 · 站内不交易 · 点开去闲鱼沟通</div>
+          <div class="sd-sub">先审后发 · 点开去闲鱼沟通</div>
         </div>
         <button type="button" class="sd-publish-btn" data-ow-action="publish">发布出物</button>
       </div>
       <div class="sd-trial-tag${owConfig.trial_open ? ' hidden' : ''}" data-ow-trial-tag>管理员试用中 · 仅管理员可见与可用</div>
-      <div class="ow-risk-tip">站内不收款、不碰钱；只展示图片、名称、成色、价格和闲鱼链接，联系 / 跳转闲鱼前会先弹交易风险提醒。</div>
+      <div class="ow-risk-tip">发布前需审核；跳转闲鱼前会先确认交易风险。</div>
       <div class="sd-seg nav-segment" role="tablist" aria-label="出物状态筛选">
         <button type="button" class="sd-seg-btn is-active" data-ow-tab="on">在售</button>
         <button type="button" class="sd-seg-btn" data-ow-tab="sold">已售</button>
@@ -218,8 +238,13 @@
   }
 
   function owOutCards(panel, st) {
-    if (st.error) return `<div class="sd-empty is-error">${owEsc(st.error)}</div>`;
-    if (!st.items.length) return `<div class="sd-empty">${st.tab === 'sold' ? '还没有已售出的周边' : '本场还没有公开的周边出物'}</div>`;
+    if (st.error) return owErrorHtml(st.error, 'data-ow-action="retry"');
+    if (st.loading && !st.items.length) return owSkeleton('out', 3);
+    if (!st.items.length) {
+      return st.tab === 'sold'
+        ? owEmptyHtml('out', '还没有已售出的周边', '<button type="button" class="sd-btn sd-btn--ghost" data-ow-tab="on">看在售</button>')
+        : owEmptyHtml('out', '本场还没有公开的周边出物', '<button type="button" class="sd-btn sd-btn--primary" data-ow-action="publish">发布出物</button>');
+    }
     return st.items.map(it => {
       const sold = it.status === 'sold';
       return `<div class="sd-card ow-item-card" data-ow-item-id="${owEsc(it.id)}">
@@ -418,7 +443,7 @@
         <label class="sd-field"><span>备注（选填，最多 100 字）</span><textarea name="note" maxlength="100" rows="2" placeholder="只写交易方式，不要写微信 / 手机号 / 私下转账">${owEsc(note)}</textarea></label>
         <div class="sd-publish-notice">
           <div><strong>审核红线：</strong>假货 / 高仿、诈骗链接、站外私下转账、微信手机号、二维码引流、重复刷屏、与本场无关。</div>
-          <div><strong>交易原则：</strong>站内不交易、不碰钱；只放闲鱼担保链接。不要写微信或手机号，写了审核会退回。</div>
+          <div><strong>交易原则：</strong>只放闲鱼担保链接；不要写微信或手机号，写了审核会退回。</div>
         </div>
         <div class="sd-form-error hidden" data-ow-form-error></div>
       </div>
@@ -593,18 +618,23 @@
       <div class="ow-wall-foot"><span>证据自动打码 · 不公开手机号 / 身份证 / 住址</span><button type="button" class="sd-report-link" data-ow-wall-appeal="${owEsc(e.id)}">被挂者申诉</button></div>
     </div>`;
   }
-  async function owWallLoadList() {
+  async function owWallLoadList(silent) {
     const overlay = owWallEnsureModal();
-    overlay.innerHTML = `<div class="sd-sheet ow-wall-sheet"><div class="ow-wall-body"><div class="sd-empty">正在读取举报墙…</div></div></div>`;
+    const head = `<div class="sd-sheet-head"><div><div class="sd-sheet-title">举报墙</div><div class="sd-sheet-sub">只挂站内账号 + 交易证据 · 证据缺一不挂</div></div><button type="button" class="sd-sheet-close" data-ow-wall-close aria-label="关闭">✕</button></div>`;
+    if (!silent || !overlay.querySelector('.ow-wall-list')) {
+      overlay.innerHTML = `<div class="sd-sheet ow-wall-sheet"><div class="ow-wall-body">${head}<div class="ow-wall-list">${owSkeleton('wall', 2)}</div></div></div>`;
+    }
     overlay.classList.remove('hidden');
     try {
       const data = await owCall('list_wall_entries', {});
       const items = Array.isArray(data && data.items) ? data.items : [];
-      const body = items.length ? items.map(owWallEntryHtml).join('') : '<div class="sd-empty">还没有已核实的避雷记录</div>';
+      const body = items.length
+        ? items.map(owWallEntryHtml).join('')
+        : owEmptyHtml('wall', '还没有已核实的避雷记录', '<button type="button" class="sd-btn sd-btn--primary" data-ow-wall-submit>提交举报证据</button>');
       overlay.innerHTML = `<div class="sd-sheet ow-wall-sheet">
         <div class="ow-wall-body">
-          <div class="sd-sheet-head"><div><div class="sd-sheet-title">举报墙</div><div class="sd-sheet-sub">只挂站内账号 + 交易证据 · 证据缺一不挂</div></div><button type="button" class="sd-sheet-close" data-ow-wall-close aria-label="关闭">✕</button></div>
-          <div class="sd-privacy">微信号 / QQ / 闲鱼号自动打码遮位，只露特征；不公开手机号、身份证、住址；不煽动骚扰。</div>
+          ${head}
+          <div class="sd-privacy">账号自动打码；不公开手机号、身份证、住址。</div>
           <div class="ow-wall-list">${body}</div>
           <div class="ow-wall-actions">
             <button type="button" class="sd-btn sd-btn--primary" data-ow-wall-submit>提交举报证据</button>
@@ -613,7 +643,7 @@
         </div>
       </div>`;
     } catch (e) {
-      overlay.innerHTML = `<div class="sd-sheet ow-wall-sheet"><div class="ow-wall-body"><div class="sd-empty is-error">${owEsc(owFriendlyError(e))}</div><div class="ow-wall-actions"><button type="button" class="sd-btn sd-btn--ghost" data-ow-wall-close>关闭</button></div></div></div>`;
+      overlay.innerHTML = `<div class="sd-sheet ow-wall-sheet"><div class="ow-wall-body">${head}${owErrorHtml(owFriendlyError(e), 'data-ow-wall-refresh')}<div class="ow-wall-actions"><button type="button" class="sd-btn sd-btn--ghost" data-ow-wall-close>关闭</button></div></div></div>`;
     }
   }
 
@@ -793,7 +823,7 @@
       <div class="sd-admin-top"><div><div class="sd-admin-title">出物审核</div><div class="sd-admin-sub">先审后发；诈骗链接、假货、私下转账退回；售出 / 过期自动隐藏。</div></div>
         <div class="sd-admin-top-actions"><button type="button" class="sd-btn sd-btn--ghost" data-ow-admin="out-refresh">刷新</button></div></div>
       <div class="sd-admin-tabs nav-segment">${tabs.map(([k, label]) => `<button type="button" class="sd-seg-btn${owAdminState.outTab === k ? ' is-active' : ''}" data-ow-admin-tab="out" data-tab="${k}">${label} (${owEsc(counts[k] || 0)})</button>`).join('')}</div>
-      <div class="sd-admin-list">${owAdminState.loading && !items.length ? '<div class="sd-empty">正在读取…</div>' : items.length ? items.map(owAdminOutCard).join('') : '<div class="sd-empty">当前分类没有出物</div>'}</div>
+      <div class="sd-admin-list">${owAdminState.loading ? owSkeleton('admin', 3) : data.error ? owErrorHtml(data.error, 'data-ow-admin="out-refresh"') : items.length ? items.map(owAdminOutCard).join('') : owEmptyHtml('out', '当前分类没有出物', '<button type="button" class="sd-btn sd-btn--ghost" data-ow-admin="out-refresh">刷新</button>')}</div>
     </div>`;
   }
   function owRenderAdminWall() {
@@ -810,17 +840,18 @@
         <div class="sd-admin-top-actions"><button type="button" class="sd-btn sd-btn--ghost" data-ow-admin="wall-refresh">刷新</button></div></div>
       <div class="sd-admin-tabs nav-segment">${tabs.map(([k, label]) => `<button type="button" class="sd-seg-btn${owAdminState.wallTab === k ? ' is-active' : ''}" data-ow-admin-tab="wall" data-tab="${k}">${label} (${owEsc(counts[k] || 0)})</button>`).join('')}</div>
       ${appeals.length ? `<div class="sd-admin-sub">待处理申诉</div><div class="sd-admin-list">${appealsHtml}</div>` : ''}
-      <div class="sd-admin-list">${owAdminState.loading && !items.length ? '<div class="sd-empty">正在读取…</div>' : items.length ? items.map(owAdminWallCard).join('') : '<div class="sd-empty">当前分类没有举报记录</div>'}</div>
+      <div class="sd-admin-list">${owAdminState.loading ? owSkeleton('admin', 3) : data.error ? owErrorHtml(data.error, 'data-ow-admin="wall-refresh"') : items.length ? items.map(owAdminWallCard).join('') : owEmptyHtml('wall', '当前分类没有举报记录', '<button type="button" class="sd-btn sd-btn--ghost" data-ow-admin="wall-refresh">刷新</button>')}</div>
     </div>`;
   }
   window.showOutAdminLoad = async function (tab) {
     if (tab) owAdminState.outTab = tab;
     owAdminState.loading = true;
+    owRenderAdminOut();
     try {
       owAdminState.out = await owAdminRpc('admin_list_out_items', { p_tab: owAdminState.outTab, p_limit: 100 }) || {};
       const pending = Number((owAdminState.out.counts || {}).pending || 0);
       const btn = document.querySelector('#admin-console-tabs [data-admin-tab="out"]');
-      if (btn) btn.innerHTML = `📦 出物审核${pending ? ` <span class="admin-pending-badge">${pending}</span>` : ''}`;
+      if (btn) btn.innerHTML = `出物审核${pending ? ` <span class="admin-pending-badge">${pending}</span>` : ''}`;
     } catch (e) { owAdminState.out = { counts: {}, items: [], error: owFriendlyError(e) }; }
     owAdminState.loading = false;
     owRenderAdminOut();
@@ -828,6 +859,7 @@
   window.showWallAdminLoad = async function (tab) {
     if (tab) owAdminState.wallTab = tab;
     owAdminState.loading = true;
+    owRenderAdminWall();
     try {
       const [wall, appeals] = await Promise.all([
         owAdminRpc('admin_list_wall_entries', { p_tab: owAdminState.wallTab }),
@@ -837,7 +869,7 @@
       owAdminState.appeals = Array.isArray(appeals) ? appeals : (appeals && Array.isArray(appeals.items) ? appeals.items : []);
       const pending = Number((owAdminState.wall.counts || {}).pending || 0);
       const btn = document.querySelector('#admin-console-tabs [data-admin-tab="wall"]');
-      if (btn) btn.innerHTML = `🛡️ 举报墙审核${pending ? ` <span class="admin-pending-badge">${pending}</span>` : ''}`;
+      if (btn) btn.innerHTML = `举报墙审核${pending ? ` <span class="admin-pending-badge">${pending}</span>` : ''}`;
     } catch (e) { owAdminState.wall = { counts: {}, items: [], error: owFriendlyError(e) }; owAdminState.appeals = []; }
     owAdminState.loading = false;
     owRenderAdminWall();
@@ -905,7 +937,7 @@
       const st = owState(panel);
       const tab = tabBtn.getAttribute('data-ow-tab') || 'on';
       if (st.tab === tab) return;
-      st.tab = tab; st.loaded = false;
+      st.tab = tab; st.loaded = false; st.loading = true;
       owRenderPanel(panel);
       owLoadPanel(panel);
       return;
@@ -915,7 +947,13 @@
     const panel = btn.closest('[data-out-panel]');
     if (!panel) return;
     const action = btn.getAttribute('data-ow-action');
-    if (action === 'publish') {
+    if (action === 'retry') {
+      ev.preventDefault();
+      const st = owState(panel);
+      st.loaded = false;
+      st.error = '';
+      owLoadPanel(panel);
+    } else if (action === 'publish') {
       ev.preventDefault();
       owOpenOutForm(panel);
     } else if (action === 'xianyu') {
@@ -989,7 +1027,7 @@
       if (document.visibilityState !== 'visible') return;
       if (owActivePanel && owActivePanel.isConnected) owLoadPanel(owActivePanel);
       const wal = document.getElementById('ow-wall-modal');
-      if (wal && !wal.classList.contains('hidden') && wal.querySelector('.ow-wall-list')) owWallLoadList();
+      if (wal && !wal.classList.contains('hidden') && wal.querySelector('.ow-wall-list')) owWallLoadList(true);
     }, 45000);
   }
 

@@ -22,8 +22,8 @@
   };
   const SD_PANEL_TITLE = { swap: '换票', room: '拼房' };
   const SD_PANEL_SUB = {
-    swap: '同场换票 · 只换不卖 · 先审后发',
-    room: '同场拼房 · 不公开酒店名房号 · 先审后发'
+    swap: '只换不卖 · 先审后发',
+    room: '不公开酒店名房号 · 先审后发'
   };
 
   let sdConfig = { trial_open: false, loaded: false };
@@ -271,12 +271,12 @@
       <div class="sd-head">
         <div class="sd-head-copy">
           <div class="sd-title">${embedded ? '同场换票标记' : sdPanelTitle(kind)}</div>
-          <div class="sd-sub">${embedded ? '并入抢票与座位对照表 · 看清哪区想换哪区 · 先审后发' : sdEsc(SD_PANEL_SUB[kind])}</div>
+          <div class="sd-sub">${embedded ? '看清哪区想换哪区 · 先审后发' : sdEsc(SD_PANEL_SUB[kind])}</div>
         </div>
         <button type="button" class="sd-publish-btn" data-sd-action="publish">发布需求</button>
       </div>
       <div class="sd-trial-tag${sdConfig.trial_open ? ' hidden' : ''}" data-sd-trial-tag>管理员试用中 · 仅管理员可见与可用</div>
-      <div class="sd-privacy">联系方式不公开。对方点「想联系」并经你同意后，双方才互看联系方式。</div>
+      <div class="sd-privacy">联系方式仅双方同意后互看。</div>
       <div class="sd-seg nav-segment" role="tablist" aria-label="${sdPanelTitle(kind)}类型筛选">
         ${filters.map(([v, label]) => `<button type="button" class="sd-seg-btn${v === 'all' ? ' is-active' : ''}" data-sd-action="filter" data-sd-subtype="${v}">${sdEsc(label)}</button>`).join('')}
       </div>
@@ -287,6 +287,23 @@
     </div>`;
   }
   function sdPanelTitle(kind) { return SD_PANEL_TITLE[kind] || '同场需求'; }
+
+  function sdIconSvg(kind) {
+    if (kind === 'room') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20V9l9-5 9 5v11"/><path d="M9 20v-6h6v6"/></svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h11l4 4-4 4H4z"/><path d="M8 12h4"/></svg>';
+  }
+  function sdSkeletonHtml(n, variant) {
+    let html = '';
+    for (let i = 0; i < (n || 3); i++) {
+      html += variant === 'admin'
+        ? '<div class="sd-admin-card sd-skel-card"><div class="sd-skel-line is-sm"></div><div class="sd-skel-line is-lg"></div><div class="sd-skel-line is-md"></div><div class="sd-skel-line is-sm"></div></div>'
+        : '<div class="sd-card sd-skel-card"><div class="sd-skel-line is-sm"></div><div class="sd-skel-line is-md"></div><div class="sd-skel-line is-lg"></div><div class="sd-skel-line is-sm"></div></div>';
+    }
+    return html;
+  }
+  function sdEmptyHtml(kind, text, actionHtml) {
+    return `<div class="sd-empty sd-empty-state"><span class="sd-empty-ic">${sdIconSvg(kind)}</span><span class="sd-empty-text">${sdEsc(text)}</span>${actionHtml || ''}</div>`;
+  }
 
   function sdPanelFor(el) {
     return el && el.closest ? el.closest('[data-demand-panel]') : null;
@@ -399,9 +416,10 @@
   }
 
   function sdPublicCardsHtml(panel, kind, st) {
-    if (st.error) return `<div class="sd-empty is-error">${sdEsc(st.error)}</div>`;
+    if (st.error && !st.items.length) return `<div class="sd-empty is-error sd-empty-state"><span class="sd-empty-ic">${sdIconSvg(kind)}</span><span class="sd-empty-text">${sdEsc(st.error)}</span><button type="button" class="sd-btn sd-btn--ghost" data-sd-action="retry">重试</button></div>`;
+    if (st.loading && !st.items.length) return sdSkeletonHtml(3);
     if (!st.items.length) {
-      return `<div class="sd-empty">本场还没有公开的${sdPanelTitle(kind)}需求</div>`;
+      return sdEmptyHtml(kind, `本场还没有公开的${sdPanelTitle(kind)}需求`, `<button type="button" class="sd-btn sd-btn--primary" data-sd-action="publish">发布${kind === 'swap' ? '换票' : '拼房'}需求</button>`);
     }
     return st.items.map(p => {
       const reqState = String(p.my_request_status || '');
@@ -457,7 +475,7 @@
     const st = sdState(panel);
     if (!info.id || !kind) return;
     const seq = ++st.seq;
-    if (!o.silent) { st.error = ''; }
+    if (!o.silent) { st.error = ''; st.loading = true; sdRenderPanel(panel); }
     const offset = o.more ? st.items.length : 0;
     const params = {
       p_show_id: info.id,
@@ -480,11 +498,13 @@
       st.myPost = data && data.my_post ? data.my_post : null;
       st.contacts = contacts;
       st.error = '';
+      st.loading = false;
       if (data && typeof data.trial_open === 'boolean') sdConfig.trial_open = data.trial_open;
       sdRenderPanel(panel);
     } catch (e) {
       if (seq !== st.seq) return;
       st.error = sdFriendlyError(e);
+      st.loading = false;
       sdRenderPanel(panel);
     }
   }
@@ -993,6 +1013,13 @@
     if (action === 'publish') {
       ev.preventDefault();
       sdOpenFormModal(panel);
+    } else if (action === 'retry') {
+      ev.preventDefault();
+      const st = sdState(panel);
+      st.error = '';
+      st.loading = true;
+      sdRenderPanel(panel);
+      sdLoadPanel(panel);
     } else if (action === 'filter') {
       ev.preventDefault();
       const st = sdState(panel);
@@ -1115,11 +1142,11 @@
     const tabs = [['pending', '待审核'], ['approved', '已通过'], ['reported', '被举报'], ['rejected', '已驳回'], ['all', '全部']];
     const items = Array.isArray(data.items) ? data.items : [];
     const body = st.loading && !data.items
-      ? `<div class="sd-empty">正在读取审核队列…</div>`
+      ? sdSkeletonHtml(3, 'admin')
       : st.error
-        ? `<div class="sd-empty is-error">${sdEsc(st.error)}</div>`
+        ? `<div class="sd-empty is-error sd-empty-state"><span class="sd-empty-ic">${sdIconSvg('swap')}</span><span class="sd-empty-text">${sdEsc(st.error)}</span><button type="button" class="sd-btn sd-btn--ghost" data-sd-admin-action="refresh">重试</button></div>`
         : !items.length
-          ? `<div class="sd-empty">当前分类没有需求</div>`
+          ? sdEmptyHtml('swap', '当前分类没有需求', '<button type="button" class="sd-btn sd-btn--ghost" data-sd-admin-action="refresh">刷新</button>')
           : items.map(p => sdAdminCardHtml(p.kind || 'swap', p)).join('');
     root.innerHTML = `<div class="sd-admin">
       <div class="sd-admin-top">
@@ -1152,7 +1179,7 @@
       if (typeof data.trial_open === 'boolean') sdConfig.trial_open = data.trial_open;
       const pending = Number((sdAdminState.data.counts || {}).pending || 0);
       const tabBtn = document.querySelector('#admin-console-tabs [data-admin-tab="demand"]');
-      if (tabBtn) tabBtn.innerHTML = `📋 换票拼房审核${pending ? ` <span class="admin-pending-badge">${pending}</span>` : ''}`;
+      if (tabBtn) tabBtn.innerHTML = `换票拼房审核${pending ? ` <span class="admin-pending-badge">${pending}</span>` : ''}`;
     } catch (e) {
       sdAdminState.error = sdFriendlyError(e);
     } finally {
