@@ -1145,6 +1145,29 @@
   }
 
   let v2PinPreloadKey = '';
+  let v2PinResizeObserver = null;
+  function scheduleV2PinLayout() {
+    const run = () => {
+      try { if (typeof window.layoutFootprintMapPins === 'function') window.layoutFootprintMapPins(); } catch (e) { /* ignore */ }
+    };
+    run();
+    window.requestAnimationFrame(run);
+    window.setTimeout(run, 80);
+    window.setTimeout(run, 260);
+    window.setTimeout(run, 600);
+    const frame = document.querySelector('#fpv2-root .fpv2-map-frame');
+    const svg = frame && frame.querySelector('.fpv2-map-svg');
+    if (v2PinResizeObserver) {
+      try { v2PinResizeObserver.disconnect(); } catch (e) { /* ignore */ }
+      v2PinResizeObserver = null;
+    }
+    if (frame && svg && typeof window.ResizeObserver === 'function') {
+      v2PinResizeObserver = new window.ResizeObserver(run);
+      v2PinResizeObserver.observe(frame);
+      v2PinResizeObserver.observe(svg);
+    }
+  }
+
   function scheduleV2PinPreload() {
     const rows = yearItems(state.year, true);
     const key = `${state.year}:${rows.length}:${rows.map(it => it.rawId || it.key).join(',')}`;
@@ -1187,16 +1210,11 @@
     root.style.setProperty('--fpv2-sticky-top', headerH + 'px');
     try { if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs(); } catch (e) { /* ignore */ }
     if (state.view === 'map' && state.mapMode === 'pin') {
-      try {
-        if (typeof window.layoutFootprintMapPins === 'function') window.layoutFootprintMapPins();
-        window.requestAnimationFrame(() => {
-          try { if (typeof window.layoutFootprintMapPins === 'function') window.layoutFootprintMapPins(); } catch (e) { /* ignore */ }
-        });
-        window.setTimeout(() => {
-          try { if (typeof window.layoutFootprintMapPins === 'function') window.layoutFootprintMapPins(); } catch (e) { /* ignore */ }
-        }, 80);
-      } catch (e) { /* ignore */ }
+      scheduleV2PinLayout();
       scheduleV2PinPreload();
+    } else if (v2PinResizeObserver) {
+      try { v2PinResizeObserver.disconnect(); } catch (e) { /* ignore */ }
+      v2PinResizeObserver = null;
     }
     if (state.pendingSectionScroll) {
       state.pendingSectionScroll = false;

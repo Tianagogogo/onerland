@@ -232,14 +232,24 @@
     toolModeToggleVenues();
   }
 
+  const TOOL_MODE_ICON = '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>';
+  const FULL_MODE_ICON = '<circle cx="12" cy="12" r="6.4"/><ellipse cx="12" cy="12" rx="10" ry="4.1" transform="rotate(-24 12 12)"/><path d="M9.2 5.6l1.3 2.2"/><circle cx="18.7" cy="6.9" r="1" fill="currentColor" stroke="none"/>';
+
   function syncModeChrome() {
     const toggle = document.getElementById('tool-mode-toggle');
     if (toggle) {
-      toggle.classList.toggle('is-on', isToolMode());
-      toggle.setAttribute('aria-pressed', isToolMode() ? 'true' : 'false');
+      const on = isToolMode();
+      toggle.classList.toggle('is-on', on);
+      toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
       const label = toggle.querySelector('.tool-mode-toggle-label');
-      if (label) label.textContent = isToolMode() ? '完整版' : '纯工具模式';
-      toggle.title = isToolMode() ? '切回完整粉丝版' : '切换到通用纯工具模式';
+      if (label) label.textContent = on ? '完整版' : '纯工具模式';
+      const icon = toggle.querySelector('.tool-mode-svg');
+      const iconKey = on ? 'full' : 'tool';
+      if (icon && icon.dataset.modeIcon !== iconKey) {
+        icon.dataset.modeIcon = iconKey;
+        icon.innerHTML = on ? FULL_MODE_ICON : TOOL_MODE_ICON;
+      }
+      toggle.title = on ? '切回完整粉丝版' : '切换到通用纯工具模式';
     }
   }
 

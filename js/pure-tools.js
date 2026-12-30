@@ -331,7 +331,6 @@
     { key: 'limited', label: '限定' }
   ];
   const SONG_MEMBER_FILTERS = [
-    { key: 'all', label: '全部成员' },
     { key: '岳岳', label: '岳岳' },
     { key: '木子洋', label: '木子洋' },
     { key: '灵超', label: '灵超' }
@@ -918,9 +917,7 @@
         </div>
         <div class="zero-song-filter-row hidden" id="pt-song-combo-row">
           <span class="zero-song-filter-label">组合</span>
-          <div class="zero-song-chip-group" id="pt-song-combo" role="group" aria-label="按组合筛选">
-            <button type="button" class="zero-song-chip is-on" data-song-combo="all" aria-pressed="true">全部组合</button>
-          </div>
+          <div class="zero-song-chip-group is-single-row" id="pt-song-combo" role="group" aria-label="按组合筛选"></div>
         </div>
         <input type="search" id="pt-song-search" class="zero-song-search" placeholder="搜曲名 / 成员 / 组合" autocomplete="off" />
       </div>
@@ -980,6 +977,20 @@
         });
       }
     }
+    function comboShortLabel(combo) {
+      const names = String(combo || '').split(/\s*[×x]\s*/i).filter(Boolean);
+      if (names.length !== 2) return String(combo || '');
+      const shortMap = { '木子洋': '洋', '岳岳': '岳', '灵超': '灵' };
+      const trioCodes = {
+        '木子洋|岳岳': '洋岳', '岳岳|木子洋': '洋岳',
+        '木子洋|灵超': '洋灵', '灵超|木子洋': '洋灵',
+        '灵超|岳岳': '灵岳', '岳岳|灵超': '灵岳'
+      };
+      const pairKey = names[0] + '|' + names[1];
+      if (trioCodes[pairKey]) return trioCodes[pairKey];
+      return names.map(name => shortMap[name] || name).join('×');
+    }
+    let comboUseShort = false;
     function renderComboOptions() {
       if (!comboEl) return;
       const combos = [];
@@ -991,11 +1002,31 @@
         seen.add(song.combo);
         combos.push(song.combo);
       });
-      const opts = [{ key: 'all', label: '全部组合' }];
+      const opts = [];
       combos.forEach(combo => opts.push({ key: combo, label: combo }));
       if (pendingCount) opts.push({ key: '__pending__', label: `待确认（${pendingCount}）` });
       if (activeCombo !== 'all' && !opts.some(opt => opt.key === activeCombo)) activeCombo = 'all';
-      comboEl.innerHTML = opts.map(opt => `<button type="button" class="zero-song-chip${activeCombo === opt.key ? ' is-on' : ''}" data-song-combo="${esc(opt.key)}" aria-pressed="${activeCombo === opt.key ? 'true' : 'false'}">${esc(opt.label)}</button>`).join('');
+      const paint = useShort => {
+        comboEl.innerHTML = opts.map(opt => {
+          const label = useShort && opt.key !== '__pending__' ? comboShortLabel(opt.label) : opt.label;
+          return `<button type="button" class="zero-song-chip${activeCombo === opt.key ? ' is-on' : ''}" data-song-combo="${esc(opt.key)}" aria-pressed="${activeCombo === opt.key ? 'true' : 'false'}" title="${esc(opt.label)}" aria-label="${esc(opt.label)}">${esc(label)}</button>`;
+        }).join('');
+      };
+      paint(comboUseShort);
+      comboEl.classList.add('is-single-row');
+      const fitLabels = () => {
+        if (!document.body.contains(comboEl) || !comboEl.clientWidth) return;
+        if (!window.matchMedia('(max-width: 768px)').matches || comboUseShort) return;
+        const chips = Array.from(comboEl.querySelectorAll('[data-song-combo]')).slice(0, 3);
+        if (chips.length < 3) return;
+        const needed = chips.reduce((sum, chip) => sum + chip.offsetWidth, 0) + 6 * (chips.length - 1);
+        if (needed + 8 > comboEl.clientWidth) {
+          comboUseShort = true;
+          paint(true);
+        }
+      };
+      fitLabels();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLabels).catch(() => {});
     }
     function applyMine() {
       if (!listEl) return;
@@ -1073,6 +1104,7 @@
       if (cat !== 'solo') activeMember = 'all';
       if (cat !== 'duo') activeCombo = 'all';
       syncFilterUi();
+      if (cat === 'duo') renderComboOptions();
       renderList();
       if (typeof window.refreshSegmentedThumbs === 'function') window.refreshSegmentedThumbs();
     }
@@ -1108,7 +1140,8 @@
       memberEl.addEventListener('click', ev => {
         const btn = ev.target.closest ? ev.target.closest('[data-song-member]') : null;
         if (!btn) return;
-        activeMember = btn.dataset.songMember || 'all';
+        const picked = btn.dataset.songMember || 'all';
+        activeMember = activeMember === picked ? 'all' : picked;
         if (activeMember !== 'all') {
           activeCombo = 'all';
           if (activeCat === 'group' || activeCat === 'limited') activeCat = 'all';
@@ -1122,7 +1155,8 @@
       comboEl.addEventListener('click', ev => {
         const btn = ev.target.closest ? ev.target.closest('[data-song-combo]') : null;
         if (!btn) return;
-        activeCombo = btn.dataset.songCombo || 'all';
+        const picked = btn.dataset.songCombo || 'all';
+        activeCombo = activeCombo === picked ? 'all' : picked;
         if (activeCombo !== 'all') {
           activeMember = 'all';
           if (activeCat === 'group' || activeCat === 'limited') activeCat = 'all';

@@ -727,6 +727,8 @@ function layoutFootprintMapPins() {
   if (!frame || !svg || !svg.getBoundingClientRect) return;
   const fr = frame.getBoundingClientRect();
   const sr = svg.getBoundingClientRect();
+  const frStyle = window.getComputedStyle ? window.getComputedStyle(frame) : null;
+  if (frStyle && (frStyle.display === 'none' || frStyle.visibility === 'hidden')) return;
   if (!sr.width || !sr.height) return; // 地图折叠时不计算
   const vb = svg.viewBox && svg.viewBox.baseVal;
   const vw = vb && vb.width > 0 ? vb.width : 1000;
@@ -744,6 +746,8 @@ function layoutFootprintMapPins() {
 }
 window.layoutFootprintMapPins = layoutFootprintMapPins;
 window.addEventListener('resize', layoutFootprintMapPins);
+window.addEventListener('orientationchange', layoutFootprintMapPins);
+window.addEventListener('load', layoutFootprintMapPins);
 // ECharts 地图缩放/拖拽兼容事件；当前 SVG 地图不触发，外部缩放时也会重算落点
 window.addEventListener('georoam', layoutFootprintMapPins);
 

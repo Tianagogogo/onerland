@@ -1157,10 +1157,11 @@ body.fpv2-page-active {
 }
 #fpv2-root .fpv2-map-inset {
   position: absolute;
-  right: 11px;
+  left: 11px;
+  right: auto;
   bottom: 11px;
   z-index: 4;
-  width: clamp(74px, 19%, 132px);
+  width: clamp(66px, 16%, 108px);
   padding: 4px 4px 3px;
   border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.55);

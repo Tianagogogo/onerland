@@ -170,8 +170,10 @@ function syncHomeV5Chrome() {
         homeV5ChromeState.movedButtons.push({ el, parent: quick, next: el.nextSibling, oldHtml: el.innerHTML, stayInQuick: true });
       }
     };
-    const almanacBtn = document.querySelector('#view-home-page button[onclick*="openAlmanacModal"]');
-    const collectionBtn = document.querySelector('#view-home-page button[onclick*="openCollectionModal"]');
+    // 清理工具版遗留在快捷行的黄历按钮，只迁入页面原有的黄历入口，避免切换模式后重复
+    quick.querySelectorAll('button[onclick*="openAlmanacModal"].anniv-v2-btn').forEach(el => el.remove());
+    const almanacBtn = document.querySelector('#view-home-page button[onclick*="openAlmanacModal"]:not(.anniv-v2-btn)');
+    const collectionBtn = document.querySelector('#view-home-page button[onclick*="openCollectionModal"]:not(.anniv-v2-btn)');
     moveBtn(almanacBtn);
     moveBtn(collectionBtn);
     const assistantBtn = quick.querySelector('.assistant-home-entry');
@@ -602,12 +604,11 @@ function renderAnniversaryCard() {
             <div class="anniv-v2-bday-label">${escapeAnnivText(it.fullLabel)}${it.isNearest ? ' · 最近' : ''}</div>
           </div>`).join('') : '<span class="anniv-v2-empty">暂无纪念日</span>'}
       </div>
-      <div class="anniv-v2-actions${inToolMode ? ' is-five' : ''}">
+      <div class="anniv-v2-actions${inToolMode ? ' is-two' : ''}">
         <button type="button" onclick="switchMainTab('footprint')" class="anniv-v2-btn">纪念票根</button>
-        <button type="button" onclick="openChantDictModal()" class="anniv-v2-btn">应援宝典</button>
+        ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="anniv-v2-btn">今日黄历</button>` : `<button type="button" onclick="openChantDictModal()" class="anniv-v2-btn">应援宝典</button>
         <button type="button" onclick="openBrandModal()" class="anniv-v2-btn brand-entry-btn">商务档案</button>
-        <button type="button" onclick="switchMainTab('daily')" class="anniv-v2-btn home-media-entry" title="物料动态墙：按账号 / 平台 / 标签找图，直接进剪辑">物料墙</button>
-        ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="anniv-v2-btn">今日黄历</button>` : ''}
+        <button type="button" onclick="switchMainTab('daily')" class="anniv-v2-btn home-media-entry" title="物料动态墙：按账号 / 平台 / 标签找图，直接进剪辑">物料墙</button>`}
       </div>
     </div>
   `;
