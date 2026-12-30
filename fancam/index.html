@@ -7011,6 +7011,9 @@ window.__ck=function(res,i,str){
 };
 function setModelStatus(state, text, frac){
   S.modelState=state;
+  /* 模型准备阶段也是处理的一部分：刷新看门狗时间戳，避免慢网下载/初始化
+     超过 60 秒被当成处理卡死。 */
+  if(state==="loading" && S.processing) S.lastProgressAt=Date.now();
   var el=$("modelStatus");
   el.className="model-status"+(state==="idle"?"":" "+state);
   $("modelStatusText").textContent=text;
@@ -7067,10 +7070,25 @@ function chunkProgress(label){
   var done,total;
   if(scope){
     total=scope.jobs.length;
-    done=scope.jobs.filter(function(j){ return chunkValid(j[0],j[1]); }).length;
+    scope.doneMap=scope.doneMap||{};
+    done=0;
+    scope.jobs.forEach(function(j){
+      var k=j[0]+":"+j[1];
+      if(chunkValid(j[0],j[1])) scope.doneMap[k]=1;
+      if(scope.doneMap[k]) done++;
+    });
     if(done>scope.lastDone){ scope.lastDone=done; scope.lastProgressAt=Date.now(); }
   } else { done=chunksDoneCount(); total=CHUNK_MANIFEST.total; }
   var pct=total?Math.round(done/total*100):0;
+  /* 模型下载/准备发生在开始处理后的前段：同步喂给全屏进度与看门狗，
+     否则模型块还没下完时界面一直停在 0%，60 秒后会被误判成卡死。 */
+  if(S.processing){
+    S.lastProgressAt=Date.now();
+    if(S.modelState==="loading" && typeof flowMode==="function" && flowMode() &&
+       typeof flowProcSet==="function"){
+      flowProcSet("准备认人工具",Math.min(99,pct));
+    }
+  }
   var text=label+" "+done+"/"+total+" 块（"+pct+"%，失败会自动重试）";
   if(scope && scope.onProgress){
     scope.onProgress(text,total?done/total:0); return;
@@ -7669,9 +7687,11 @@ function loadYoloModel(){
   var label=modelSizeLabel(size);
   var jobs=[],i;
   for(i=0;i<CHUNK_MANIFEST.resources[res].n;i++) jobs.push([res,i]);
-  /* 运行时 65 块 + 工具块共用一个进度，只往前走。 */
+  /* 运行时 65 块 + 工具块共用一个进度，只往前走；运行时已就绪时
+     只算本次要下的工具块（运行时块组装后会释放，不能再算进分母）。 */
   var scopeJobs=[];
-  ["ort","ortglue","ortwasm",res].forEach(function(r2){
+  var scopeRes=(typeof ort==="undefined") ? ["ort","ortglue","ortwasm",res] : [res];
+  scopeRes.forEach(function(r2){
     for(var k=0;k<CHUNK_MANIFEST.resources[r2].n;k++) scopeJobs.push([r2,k]);
   });
   var prevScope=chunkProgressScope;
@@ -16627,13 +16647,12 @@ Array.prototype.forEach.call(document.querySelectorAll(".resetBtn"),function(b){
 function checkBusyWatchdogs(now){
   now=now||Date.now();
   var recovered=false;
-  if(S.processing && !S.pauseGate && S.lastProgressAt && now-S.lastProgressAt>60000){
+  if(S.processing && !S.pauseGate && S.lastProgressAt && now-S.lastProgressAt>60000 &&
+     S.modelState!=="loading"){
+    /* 真卡死时静默收回选人步；不再向用户显示“处理卡住了”的报错卡片。 */
     diag("处理看门狗触发: 60s 无进度，强制恢复");
     resetAll(false);
-    $("progStatus").innerHTML="<b>处理卡住了，已自动恢复。</b>重新选人再开始；还卡就点「复制问题记录」发给缪缪。";
-    $("pickStatus").innerHTML="<b>刚才处理卡住了，已自动恢复。</b>重新点「找出这一画面里的人」或直接点他选人，再开始。";
-    toast("处理卡住了，已自动恢复，重新选人就行");
-    $("sec-pick").scrollIntoView({behavior:"smooth",block:"start"});
+    $("progStatus").textContent="";
     recovered=true;
   } else if(S.exporting && S.lastExportAt && now-S.lastExportAt>30000){
     diag("保存看门狗触发: 30s 无进度，强制恢复");
