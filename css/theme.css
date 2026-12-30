@@ -29308,3 +29308,115 @@ strong, b, th { font-weight: 600 !important; }
   .tool-home-assistant-btn,
   .pt-fold-toggle { min-height: 40px !important; }
 }
+
+/* ===== 二级窗口与功能弹窗审查：统一热区与功能按钮圆角 ===== */
+@media (max-width: 768px) {
+  #anniversary-manager-modal .tour-action-btn--mini,
+  #feedback-modal .tour-action-btn,
+  #ticket-wallet-modal .tour-action-btn,
+  #media-submission-modal .tour-action-btn {
+    min-height: 40px !important;
+    height: auto !important;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  #collection-modal .collection-close,
+  #feedback-modal .icon-btn-normalized,
+  #woodfish-modal .woodfish-close,
+  #media-submission-modal .media-submit-close,
+  #chant-dict-modal .travel-close,
+  #series-detail-modal .icon-btn-normalized,
+  #travel-helper-modal .travel-close,
+  #postcard-modal .postcard-close-btn,
+  #ticket-wallet-modal .ticket-wallet-close {
+    min-width: 40px !important;
+    min-height: 40px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+  }
+  #series-detail-modal .series-card-top-actions .plan-chip { max-height: none !important; }
+  #anniversary-manager-modal .anniv-baseline-chip,
+  #collection-modal .collection-copy-link,
+  #collection-modal .collection-tab,
+  #collection-modal .collection-primary-btn,
+  #collection-modal .collection-toolbar-actions button,
+  #collection-modal .collection-export-actions button,
+  #collection-modal .collection-editor-actions button,
+  #collection-modal .collection-upload-btn,
+  #collection-modal .collection-empty button,
+  #feedback-modal .feedback-help-toggle,
+  #feedback-modal .feedback-cat-chip,
+  #woodfish-modal .woodfish-theme,
+  #media-submission-modal .tour-action-btn--mini,
+  #chant-dict-modal .chant-led-head-btn,
+  #chant-dict-modal .led-entry-btn,
+  #chant-dict-modal .chant-offline-btn,
+  #chant-dict-modal .chant-song-version,
+  #series-detail-modal .series-card-top-actions .plan-chip,
+  #postcard-modal .postcard-preview-btn,
+  #ticket-wallet-modal .ticket-wallet-tab,
+  #ticket-wallet-modal .tw-chip {
+    min-height: 40px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+  #series-detail-modal .series-card-top-actions .plan-chip { max-height: none !important; }
+  #anniversary-manager-modal .anniv-baseline-chip,
+  #collection-modal .collection-copy-link,
+  #collection-modal .collection-primary-btn,
+  #collection-modal .collection-toolbar-actions button,
+  #collection-modal .collection-export-actions button,
+  #collection-modal .collection-editor-actions button,
+  #collection-modal .collection-upload-btn,
+  #collection-modal .collection-empty button,
+  #collection-modal .collection-card-actions button,
+  #feedback-modal .feedback-help-toggle,
+  #chant-dict-modal .chant-offline-btn,
+  #postcard-modal .postcard-preview-btn {
+    border-radius: 8px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  :is(#almanac-modal, #assistant-panel, #pwa-guide-modal, #user-auth-modal, #password-reset-modal,
+      #admin-unlock-modal, #brand-modal, #buddy-request-modal, #release-modal, #hidden-admin-modal,
+      #external-jump-modal, #collection-editor-modal, #collection-preview-modal, #feedback-inbox-modal) button {
+    min-height: 40px !important;
+  }
+  :is(#almanac-modal, #assistant-panel, #pwa-guide-modal, #user-auth-modal, #password-reset-modal,
+      #admin-unlock-modal, #brand-modal, #buddy-request-modal, #release-modal, #hidden-admin-modal,
+      #external-jump-modal, #collection-editor-modal, #collection-preview-modal, #feedback-inbox-modal) button.icon-btn-normalized {
+    min-width: 40px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+  }
+  #brand-modal .brand-submit-btn { border-radius: 8px !important; }
+}
+
+@media (max-width: 768px) {
+  :is(#it-modal, #mt-modal, #ps-overlay) button,
+  #ps-overlay .ps-file-pick,
+  #it-modal .it-file-btn,
+  #mt-modal .mt-file-btn {
+    min-height: 40px !important;
+  }
+  #it-modal .pt-close,
+  #mt-modal .pt-close,
+  #ps-overlay .ps-icon-mini {
+    min-width: 40px !important;
+    min-height: 40px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+  }
+}
+
+@media (max-width: 768px) {
+  :is(#it-modal, #mt-modal, #ps-overlay) button { min-width: 40px !important; }
+}
