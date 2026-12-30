@@ -2021,6 +2021,9 @@
     flex:0 0 auto; font-size:12px; font-weight:700; color:#b00020;
     white-space:nowrap; letter-spacing:.02em;
   }
+  #focusFlow #pickScrub{
+    height:44px; touch-action:none; -webkit-user-select:none; user-select:none;
+  }
   #stageDock .flow-pick-label{ display:none !important; }
   .flow-pick-nav .frame-bar{ display:none !important; }
   #focusFlow #clipBox .step-next-row{ display:none !important; }
@@ -6059,12 +6062,23 @@ function onPickFrameMoved(){
   if(S.detections.length){ S._hadDetections=true; S.detections=[]; }
   drawOverlay();
 }
+function setPickScrubDrag(on){ S._pickScrubDrag=!!on; }
+["pointerdown","touchstart","mousedown"].forEach(function(ev){
+  $("pickScrub").addEventListener(ev,function(){ setPickScrubDrag(true); },{passive:true});
+});
+["pointerup","pointercancel","touchend","touchcancel","mouseup","blur","change"].forEach(function(ev){
+  $("pickScrub").addEventListener(ev,function(){ setPickScrubDrag(false); },{passive:true});
+});
+["pointerup","pointercancel","touchend","touchcancel","mouseup"].forEach(function(ev){
+  window.addEventListener(ev,function(){ if(S._pickScrubDrag) setPickScrubDrag(false); },{passive:true});
+});
 $("pickScrub").addEventListener("input",function(){
   if(S.processing || S.exporting){
     this.value=S.pickTime;
     toast(S.processing ? "正在处理中，跑完再拖进度选格" : "正在保存，存完再拖进度");
     return;
   }
+  setPickScrubDrag(true);
   onPickFrameMoved();
   seekPick(parseFloat(this.value));
 });
@@ -6116,7 +6130,9 @@ $("playBtn").addEventListener("click",function(){
   } else { vid.pause(); this.textContent="播放原视频"; }
 });
 vid.addEventListener("timeupdate",function(){
-  if(S.processing || S.exporting || S.previewPlaying) return;
+  /* 拖选帧条时视频 seek 回写的 timeupdate 不许反过来改滑块值，
+     否则 iOS Safari 上会把拇指拽回旧时间，看起来就是拖不动。 */
+  if(S.processing || S.exporting || S.previewPlaying || S._pickScrubDrag || pickSeekBusy) return;
   $("pickScrub").value=vid.currentTime;
   S.pickTime=vid.currentTime;
   updateFrameReadout();
