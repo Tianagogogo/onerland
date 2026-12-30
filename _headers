@@ -53,6 +53,11 @@
 /fancam/index.html
   Cache-Control: public, max-age=300
 
+# 单人直拍追踪：同源资源，开启跨源隔离让 ORT WASM 可用多线程
+/fancam/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
 /fancam/assets/chunks/*
   Cache-Control: public, max-age=31536000, immutable
 

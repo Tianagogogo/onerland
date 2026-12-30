@@ -2056,6 +2056,24 @@
     width:100% !important; height:100% !important;
     touch-action:none; cursor:crosshair;
   }
+  .flow-track-settings{
+    display:none; flex-direction:column; gap:10px;
+    padding:12px 12px 10px; border-radius:18px;
+    border:1px solid rgba(203,213,225,.8); background:rgba(255,255,255,.72);
+    text-align:left;
+  }
+  .flow-track-settings.is-ready{ display:flex; }
+  .flow-track-settings .flow-settings-head{
+    font-size:13px; font-weight:700; color:var(--ink); line-height:1.3;
+  }
+  .flow-track-settings .field{ margin:0; }
+  .flow-track-settings .field .lab{ margin-bottom:6px; font-size:12.5px; }
+  .flow-track-settings .seg button{ min-height:44px; padding:6px 4px; font-size:13px; }
+  .flow-track-settings .seg button small{ font-size:10.5px; line-height:1.3; }
+  .flow-track-settings .note{ display:none; }
+  .flow-track-settings .flow-settings-tip{
+    margin:0; font-size:11.5px; line-height:1.5; color:var(--muted);
+  }
   #flowStartBtn{ margin-top:2px; }
 
   /* 第 3 屏：处理中（转圈 + 进度 + 取消，中间不打扰） */
@@ -3070,6 +3088,10 @@
       <p class="flow-pick-hint" id="flowPickHint">正在框出画面里的人…</p>
       <div class="flow-stage-wrap" id="flowStageHost"></div>
       <div class="flow-pick-nav" id="flowPickNavHost"></div>
+      <div class="flow-track-settings" id="flowTrackSettings">
+        <div class="flow-settings-head">认人设置</div>
+        <p class="flow-settings-tip">想更快选「快速」，想更准选「大模型准」；手机默认自动=小模型。</p>
+      </div>
       <button type="button" class="flow-primary flow-big" id="flowStartBtn">开始处理</button>
       <button type="button" class="flow-reselect hidden" id="flowReselectBtn">重新选人</button>
       <button type="button" class="flow-more-toggle" id="flowStep2MoreBtn" aria-expanded="false" aria-controls="flowStep2More">选人说明 ▾</button>
@@ -3207,6 +3229,19 @@ var FOCUS_TRACK_BUFFER_FRAMES=15;
     var n=sd.nextSibling;
     while(n){ var nx=n.nextSibling; wrap.appendChild(n); n=nx; }
     sp.appendChild(wrap);
+  }
+  /* 四步流程把旧设置卡整块隐藏了；管理员试用把「认人细致程度」和
+     「认人工具大小」搬到第 2 步点人页，手机也能自己选速度/准确度。 */
+  if(FOCUS_FREEZE_V2){
+    var host=$("flowTrackSettings");
+    var mf=$("modelSizeField");
+    var ss=$("speedSeg");
+    var sf=ss && ss.closest ? ss.closest(".field") : null;
+    if(host && (mf || sf)){
+      if(mf) host.appendChild(mf);
+      if(sf) host.appendChild(sf);
+      host.classList.add("is-ready");
+    }
   }
 })();
 
@@ -7828,6 +7863,31 @@ function yoloDetect(session,canvas,maxNum,threshold,maxSide){
    Nothing here runs until a feature asks — with background blur
    off and no tracking started, no model chunk is ever requested. */
 var ortLoading=null;
+/* ORT 的多线程 worker 用 import.meta.url 再开嵌套 worker，并自己按
+   相对路径找 wasm 文件。这里用同源 Blob 模块 worker，把 locateFile
+   指到已下载的 wasm Blob，避免为了多线程再下一份 11 MB 文件。
+   先在探测 worker 里确认「Blob 模块 worker + 嵌套 worker」可用，
+   不可用就老实用单线程，绝不拿正式跟拍冒险。 */
+function probeOrtThreadWorker(url){
+  return new Promise(function(resolve){
+    var w=null, done=false;
+    function finish(ok){
+      if(done) return; done=true;
+      try{ if(w) w.terminate(); }catch(e){}
+      resolve(ok);
+    }
+    try{
+      w=new Worker(new URL(url),{type:"module",name:"ort-probe"});
+      w.onmessage=function(ev){
+        var d=ev&&ev.data;
+        if(d==="__ort_probe_ok") finish(true);
+        else if(d==="__ort_probe_fail") finish(false);
+      };
+      w.onerror=function(){ finish(false); };
+      setTimeout(function(){ finish(false); },1500);
+    }catch(e){ finish(false); }
+  });
+}
 function ensureOrt(label,onProgress){
   if(typeof ort!=="undefined") return Promise.resolve(true);
   if(ortLoading) return ortLoading;
@@ -7838,33 +7898,78 @@ function ensureOrt(label,onProgress){
   var ortPromise=loadChunks(jobs,label||"正在下载认人运行时",onProgress)
   .then(function(){ return yieldToUI(); }) // 组装校验前先让状态行刷新
   .then(function(){
-    var glue=assembleResource("ortglue");
-    glue=glue.split("import.meta.url").join('"https://localhost/ort-glue.mjs"');
-    var cut=glue.indexOf("export default ortWasmThreaded;");
+    var rawGlue=assembleResource("ortglue");
+    var cut=rawGlue.indexOf("export default ortWasmThreaded;");
     if(cut<0) throw new Error("ORT 胶水代码结构对不上（export 缺失）");
-    glue=glue.slice(0,cut)+"\nwindow.__ortGlueFactory=ortWasmThreaded;\n";
+    var wasmBuf=b64ToBuffer(assembleResource("ortwasm"),11210254);
+    var canTryThreads=false;
+    try{
+      canTryThreads=!!(window.crossOriginIsolated &&
+        (navigator.hardwareConcurrency||1)>=2 &&
+        typeof Worker!=="undefined" && typeof Blob!=="undefined" &&
+        typeof URL!=="undefined" && URL.createObjectURL);
+    }catch(e){}
+    var workerUrl="https://localhost/ort-glue.mjs", workerBlobUrl=null;
+    if(canTryThreads){
+      try{
+        var wasmUrl=URL.createObjectURL(new Blob([wasmBuf],
+          {type:"application/wasm"}));
+        var workerPatch="\nvar __ortWasmUrl="+JSON.stringify(wasmUrl)+";\n"+
+          "var __ortGlueOrig=ortWasmThreaded;\n"+
+          "ortWasmThreaded=function(arg){arg=arg||{};"+
+          "if(!arg.locateFile)arg.locateFile=function(){return __ortWasmUrl;};"+
+          "return __ortGlueOrig(arg);};\n";
+        var probeCode="\ntry{if(self.name&&self.name.indexOf('ort-probe')===0){"+
+          "if(self.name==='ort-probe'){"+
+          "var __pw=new Worker(new URL(import.meta.url),"+
+          "{type:'module',name:'ort-probe-child'});"+
+          "__pw.onmessage=function(e){self.postMessage(e.data);};"+
+          "__pw.onerror=function(){self.postMessage('__ort_probe_fail');};"+
+          "}else{self.postMessage('__ort_probe_ok');}"+
+          "}}catch(e){try{self.postMessage('__ort_probe_fail');}catch(_){}}\n";
+        // 胶水末尾的 isPthread && ortWasmThreaded() 是 pthread worker
+        // 的启动入口，必须和 workerPatch 一起保留，不能只切到 export。
+        var workerTail=rawGlue.slice(cut+"export default ortWasmThreaded;".length);
+        var workerSrc=rawGlue.slice(0,cut)+workerPatch+probeCode+
+          "\nexport default ortWasmThreaded;\n"+workerTail;
+        workerBlobUrl=URL.createObjectURL(new Blob([workerSrc],
+          {type:"text/javascript"}));
+        workerUrl=workerBlobUrl;
+      }catch(e){ workerBlobUrl=null; workerUrl="https://localhost/ort-glue.mjs"; }
+    }
+    var glue=rawGlue.slice(0,cut)+
+      "\nwindow.__ortGlueFactory=ortWasmThreaded;\n";
+    /* 主线程只把「启动 pthread worker」这一处换成 Blob worker 地址；
+       其他 import.meta.url（脚本基地址等）保持原占位，避免 Emscripten
+       把 blob: 当脚本目录导致主线程建立会话时卡死。 */
+    var workerCtor='new Worker(new URL(import.meta.url),{type:"module",workerData:"em-pthread",name:"em-pthread"})';
+    var workerCtorPatched='new Worker(new URL('+JSON.stringify(workerUrl)+'),{type:"module",workerData:"em-pthread",name:"em-pthread"})';
+    if(workerBlobUrl && glue.indexOf(workerCtor)>=0)
+      glue=glue.replace(workerCtor,workerCtorPatched);
+    glue=glue.split("import.meta.url").join('"https://localhost/ort-glue.mjs"');
     var ortCode=assembleResource("ort");
     var needle="Mn=async e=>(await import(/*webpackIgnore:true*/e)).default";
     if(ortCode.indexOf(needle)<0)
       throw new Error("ORT 认人工具结构对不上（动态导入点缺失）");
     ortCode=ortCode.replace(needle,"Mn=async e=>window.__ortGlueFactory");
-    var wasmBuf=b64ToBuffer(assembleResource("ortwasm"),11210254);
     window.__CKD.ort=null; window.__CKD.ortglue=null;
     window.__CKD.ortwasm=null;
-    return execEngineCode(glue,"__ortGlueFactory","ort-glue").then(function(){
-      return execEngineCode(ortCode,"ort","ort.wasm.min.js");
-    }).then(function(){
-      var threads=1;
-      try{
-        if(window.crossOriginIsolated && navigator.hardwareConcurrency)
-          threads=Math.min(4,navigator.hardwareConcurrency);
-      }catch(e){}
+    function finishOrt(threads){
       ort.env.wasm.numThreads=threads;
       ort.env.wasm.simd=true;
       ort.env.wasm.proxy=false;
       ort.env.wasm.wasmBinary=wasmBuf;
       diag("ORT wasm 准备 threads="+threads+" simd=on");
       return true;
+    }
+    return execEngineCode(glue,"__ortGlueFactory","ort-glue").then(function(){
+      return execEngineCode(ortCode,"ort","ort.wasm.min.js");
+    }).then(function(){
+      if(!workerBlobUrl) return finishOrt(1);
+      return probeOrtThreadWorker(workerBlobUrl).then(function(ok){
+        var threads=ok ? Math.min(4,navigator.hardwareConcurrency||1) : 1;
+        return finishOrt(threads);
+      }).catch(function(){ return finishOrt(1); });
     });
   }).catch(function(e){
     if(ortLoading===ortPromise) ortLoading=null;
@@ -8355,7 +8460,16 @@ function detectFrameForTrack(predBoxes, forceLadder, trackState){
     var preds=(predBoxes&&predBoxes.length)?predBoxes:[];
     var missing=preds.filter(function(pb){ return !boxesNearPred(boxes,pb); });
     var bestScore=boxes.reduce(function(m,b){ return Math.max(m,b.score||0); },0);
-    var weak=bestScore<0.32;
+    /* 只有「目标附近」的分低才算弱检测；以前全画面任何一个人
+       分低都算弱，暗场里会每帧多跑一遍整屏补检，白烧算力。 */
+    var targetScore=0;
+    preds.forEach(function(pb){
+      boxes.forEach(function(b){
+        if(boxesNearPred([b],pb))
+          targetScore=Math.max(targetScore,b.score||0);
+      });
+    });
+    var weak=preds.length ? (missing.length || targetScore<0.32) : (bestScore<0.32);
     /* 全画面里目标还在，但身份已经吃紧：不再等它真的消失才放大。
        同一份 YOLOX、同一张 416 输入，裁出目标附近再喂进去，远处
        的小头和同款衣服叠在一起的两个人更容易被分开。 */
@@ -8371,7 +8485,12 @@ function detectFrameForTrack(predBoxes, forceLadder, trackState){
         }).catch(function(){ return boxes; });
       }
     }
-    if(boxes.length && !missing.length && !forceLadder && !weak) return boxes;
+    /* 定版等待缓冲里目标其实还在且分不低：只跑主检测和按节流的
+       局部放大，不再因为 lostDur>0 每帧再补一遍整屏低分阶梯。 */
+    var v2Holding=FOCUS_FREEZE_V2 && trackState &&
+      ((trackState.holdFrames||0)>0 || trackState.occluded || trackState.lostDur>0);
+    var needLadder=forceLadder && !(v2Holding && boxes.length && !missing.length);
+    if(boxes.length && !missing.length && !needLadder && !weak) return boxes;
     function stillMissing(cur){
       return preds.some(function(pb){ return !boxesNearPred(cur,pb); });
     }
