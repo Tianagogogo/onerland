@@ -24638,6 +24638,18 @@ body.home-v5-active #home-upcoming-timeline > .timeline-card.home-v5-card {
   }
 }
 
+/* 手机端五个快捷入口改为上三下二居中，避免一排五格过挤 */
+@media (max-width: 639.98px) {
+  .anniv-v2-actions.is-five,
+  body.home-v5-active .anniv-v2-actions.is-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .anniv-v2-actions.is-five > .anniv-v2-btn,
+  body.home-v5-active .anniv-v2-actions.is-five > .anniv-v2-btn { grid-column: span 2; }
+  .anniv-v2-actions.is-five > .anniv-v2-btn:nth-child(4),
+  body.home-v5-active .anniv-v2-actions.is-five > .anniv-v2-btn:nth-child(4) { grid-column: 2 / span 2; }
+  .anniv-v2-actions.is-five > .anniv-v2-btn:nth-child(5),
+  body.home-v5-active .anniv-v2-actions.is-five > .anniv-v2-btn:nth-child(5) { grid-column: 4 / span 2; }
+}
+
 /* ----- 演出卡 v5：海报 112×152、红字倒计时、两枚大按钮、五列图标砖 ----- */
 body.home-v5-active #home-upcoming-timeline .timeline-card.home-v5-card {
   position: relative;
