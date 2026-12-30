@@ -1920,7 +1920,7 @@ function renderCheckinHelper() {
   if (show.venue && show.venue !== city) parts.push(show.venue);
   const dateText = String(show.date || '').slice(0, 10);
   if (dateText) parts.push(dateText);
-  parts.push('仅保存在本机浏览记录，投稿经审核后公开');
+  parts.push('投稿经审核后公开');
   if (sub) sub.textContent = parts.join(' · ');
 
   const titleEl = modal.querySelector('#checkin-title');

@@ -1736,7 +1736,7 @@ function buildVenueExperienceDrawerHTML(venueName, drawerId, formPrefix, showTit
           placeholder="仅自己可见：如翻包细节、寄存位置、入场排队时长、和朋友碰面的经验…"
           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">${escapeSecurityText(securityRecord && securityRecord.detail)}</textarea>
       </div>
-      <div class="text-[11px] text-slate-400" id="${formPrefix}-sec-status">${securityRecord ? `已保存 · ${escapeSecurityText(securityRecord.updatedAt)}` : '尚未填写，输入后自动保存在本机'}</div>
+      <div class="text-[11px] text-slate-400" id="${formPrefix}-sec-status">${securityRecord ? `已保存 · ${escapeSecurityText(securityRecord.updatedAt)}` : '尚未填写，输入后自动保存'}</div>
     </div>
   `;
 
@@ -2049,7 +2049,7 @@ function openSeriesModal(themeKey) {
                         : (s.postponed
                           ? `<span class="show-status-chip show-status-chip--postponed">⏳ 已延期</span>`
                           : `<span class="series-status-chip text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${s.status}</span>`))}
-                    ${s.canceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${s.date}', '${String(s.venue || '').replace(/['"<>]/g, '')}', '${String(s.artist || 'ONER').replace(/['"<>]/g, '')}')" class="plan-chip footprint-chip ${saved ? 'is-active' : ''}">${saved ? '✓ 已点亮' : '+ 足迹'}</button>`}
+                    ${s.canceled ? '' : `<button type="button" title="添加或查看该场足迹" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${s.date}', '${String(s.venue || '').replace(/['"<>]/g, '')}', '${String(s.artist || 'ONER').replace(/['"<>]/g, '')}')" class="plan-chip footprint-chip ${saved ? 'is-active' : ''}">${saved ? '✓ 已点亮' : '+ 足迹'}</button>`}
                     ${typeof tourPosterHistoryButtonHtml === 'function' ? tourPosterHistoryButtonHtml(s, safeTitle, 'plan-chip') : ''}
                   </div>
                 </div>`;
@@ -3262,7 +3262,7 @@ function renderTourCards() {
     const ticketPlanPillHtml = (isUpcomingShow && !isCanceled)
       ? `<button type="button" class="plan-chip tour-top-badge ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); togglePlannedShowFromCard(this, '${planKey.replace(/['"<>]/g, '')}')">${plannedShow ? '✓ 想去' : '+ 想去'}</button>`
       : '';
-    const ticketFootprintPillHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeCity}', '${item.show_date}', '${cleanVenue}', '${item.artist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
+    const ticketFootprintPillHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹" onclick="event.stopPropagation(); recordFootprintFromShow('${safeCity}', '${item.show_date}', '${cleanVenue}', '${item.artist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
     const ticketEditTopHtml = canEditContent() ? `<button type="button" data-edit-show="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-edit-kind="ticket" data-edit-title="${safeCity.replace(/"/g, '&quot;')}" data-edit-date="${String(item.show_date || '').slice(0, 10)}" class="plan-chip footprint-chip tour-top-badge card-edit-pill">✏️ 编辑</button>` : '';
     const ticketMetaRowHtml = ticketShowtimePillHtml ? `<div class="showtime-meta-row">${ticketShowtimePillHtml}</div>` : '';
     const ticketHasVenue = Boolean(cleanVenue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
@@ -4134,7 +4134,7 @@ function renderArchiveTimelineBody(box) {
           return `<button type="button" class="plan-chip tour-top-badge ${on ? 'is-active' : ''}" aria-pressed="${on ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); togglePlannedShowFromCard(this, '${pk}')">${on ? '✓ 想去' : '+ 想去'}</button>`;
         })()
       : '';
-    const footprintChipHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹（仅存本机）" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${item.showDate}', '${item.venue}', '${item.artist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
+    const footprintChipHtml = isCanceled ? '' : `<button type="button" title="添加或查看该场足迹" onclick="event.stopPropagation(); recordFootprintFromShow('${safeTitle}', '${item.showDate}', '${item.venue}', '${item.artist}')" class="plan-chip footprint-chip tour-top-badge ${footprintSaved ? 'is-active' : ''}">${footprintSaved ? '✓ 足迹' : '+ 足迹'}</button>`;
     const archiveShowtimePillHtml = isCanceled ? '' : buildShowtimePillHtml(item.slot, item.scheduleImgs, { galleryId: `archive-showtime-${idx}`, title: safeTitle, showId: item.cloudId || item.id });
     // 音乐节的日期行不重复展示默认开演钟点；下方专属时间表仍独立保留。
     const archiveClockTime = isFest ? '' : String(item.showTime || '').trim();

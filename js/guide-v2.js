@@ -316,7 +316,7 @@
         id: 'checklist',
         icon: 'check',
         title: '观演准备清单',
-        sub: '出发前逐项打勾，记录保存在本机',
+        sub: '出发前逐项打勾',
         body: checklistBodyHtml()
       },
       {
@@ -337,7 +337,6 @@
     return `
       <header class="gv-head">
         <div class="gv-head-left">
-          <div class="gv-eyebrow"><span class="gv-eyebrow-dot"></span>ONERLAND GUIDE</div>
           <h1 class="gv-head-title">指南</h1>
         </div>
         <div class="gv-head-right">

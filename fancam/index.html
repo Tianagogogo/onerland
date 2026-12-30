@@ -2340,10 +2340,10 @@
   </div>
 </header>
   <h1>Focus <span class="g">直拍追踪</span></h1>
-  <p class="home-subtitle">点一下要拍的人，自动跟成只拍他的直拍；视频只在本机处理。</p>
+  <p class="home-subtitle">点一下要拍的人，自动跟成只拍他的直拍。</p>
   <p class="lede">舞台上好几个人时，点一下你要拍的那个人，镜头就会全程跟着他走，做成只拍他一个人的视频（这就叫单人直拍）。已经是单人视频的，也可以让他一直待在画面正中间。</p>
-  <div class="privacy"><span class="dot"></span><div><b>视频只在你的手机里处理，不上传。</b>适合十几秒到一分钟的短视频。
-    <details class="more"><summary>用的工具和隐私说明（平时不用看）</summary><p>简单说：认人、认脸、看身形、把人和背景分开，这几样工具都和这个页面放在一起，只在你的手机里运行，不把视频发到任何地方。下面是它们的名字和许可，平时不用看：认人工具 YOLO11n（Ultralytics，AGPL-3.0），约 30 MB，等你点「找出这一画面里的人」或开始跟着他拍时才下载，选视频、加照片时不下载，不耽误打开相册；下载失败会写明哪一块出了问题，并换成你自己框住他的方式，点「再试一次下载」只补没下完的部分。认脸工具 face-api（MIT），约 10 MB，只在你存他的脸时才下载，照片不保存、不上传，只把脸的数据存在这台设备里。看身形的工具已默认关闭，不会下载也不会弹窗提示，仅用位置和认脸来判断。背景变模糊的工具 MediaPipe Selfie Segmentation（Apache-2.0），默认不下载，你打开背景变模糊时才下载（约 0.5 MB），关掉就释放；失败会写明并退回不模糊，照样能看效果、能保存。处理时手机会发热、耗电，建议先把视频剪短再处理。</p></details></div></div>
+  <div class="privacy"><span class="dot"></span><div>适合十几秒到一分钟的短视频。
+    <details class="more"><summary>用的工具和隐私说明（平时不用看）</summary><p>简单说：认人、认脸、看身形、把人和背景分开，这几样工具都和这个页面放在一起，只在你的手机里运行，不把视频发到任何地方。下面是它们的名字和许可，平时不用看：认人工具 YOLO11n（Ultralytics，AGPL-3.0），约 30 MB，等你点「找出这一画面里的人」或开始跟着他拍时才下载，选视频、加照片时不下载，不耽误打开相册；下载失败会写明哪一块出了问题，并换成你自己框住他的方式，点「再试一次下载」只补没下完的部分。认脸工具 face-api（MIT），约 10 MB，只在你存他的脸时才下载。看身形的工具已默认关闭，不会下载也不会弹窗提示，仅用位置和认脸来判断。背景变模糊的工具 MediaPipe Selfie Segmentation（Apache-2.0），默认不下载，你打开背景变模糊时才下载（约 0.5 MB），关掉就释放；失败会写明并退回不模糊，照样能看效果、能保存。处理时手机会发热、耗电，建议先把视频剪短再处理。</p></details></div></div>
 
   <p class="home-tip">点一个功能进入全屏页，每页只做一件事；左上角「返回」随时回主界面。</p>
   <button type="button" id="homeTipsBtn" class="home-tips-btn">小窍门</button>
@@ -2415,7 +2415,7 @@
       <label class="drop" for="fileInput">
         <span class="plus">+</span>
         <span class="big">从相册选视频</span>
-        <span class="small">点这个大框从相册选一段视频 · 舞台横屏、竖屏直拍都可以 · 不上传</span>
+        <span class="small">点这个大框从相册选一段视频 · 舞台横屏、竖屏直拍都可以</span>
       </label>
       <input type="file" id="fileInput" class="file-input-native" accept="video/*" aria-label="从相册选视频" />
     </div>
@@ -2507,7 +2507,7 @@
 
     <div class="field" id="faceSettings">
       <div class="group-head">在手机里认脸（可选，认准人不跳伴舞）</div>
-      <p class="note" style="margin-top:0">先存几张他清楚的正脸、侧脸照片。之后跟拍、跟丢了找回他、自动找回时，都会拿每个人的脸和存下的比一比：<b>脸明显不像的绝不认回，脸像的可以放宽位置要求</b>；他背对镜头、脸太小或被挡住时自动退回看他走的位置来判断，不会乱判。照片什么格式都能用（JPG、PNG、WebP、HEIC 都行，横竖会自动转正）。<b>照片不保存、不上传</b>，只把脸的数据存在这台设备里，随时可以删掉。第一次存下来要下载认脸工具约 10 MB，建议连 Wi-Fi；下载失败会写明，并退回不用认脸的做法，跟拍照常能用。</p>
+      <p class="note" style="margin-top:0">先存几张他清楚的正脸、侧脸照片。之后跟拍、跟丢了找回他、自动找回时，都会拿每个人的脸和存下的比一比：<b>脸明显不像的绝不认回，脸像的可以放宽位置要求</b>；他背对镜头、脸太小或被挡住时自动退回看他走的位置来判断，不会乱判。照片什么格式都能用（JPG、PNG、WebP、HEIC 都行，横竖会自动转正）。照片处理完不会保留原图，可随时删掉。第一次存下来要下载认脸工具约 10 MB，建议连 Wi-Fi；下载失败会写明，并退回不用认脸的做法，跟拍照常能用。</p>
       <div id="faceProfileList"></div>
       <div class="face-new" role="group" aria-label="新建他的脸部记录">
         <button type="button" data-face-preset="灵超">+ 灵超</button>
@@ -2522,7 +2522,7 @@
         <button type="button" id="faceRetryBtn" class="hidden">再试一次下载认脸工具</button>
       </div>
       <div class="group-head">补框学习（越补越准）</div>
-      <p class="note" style="margin-top:0">你手动逐帧框、重新指认他、或用标记点修正画面时，会把那一格他的<b>脸、骨骼身形、服装发色</b>特征学下来，更新到他的档案里。之后自动跟拍、跟丢认回、一键找回都用更新后的特征比对。特征只存在这台设备里，不上传、不保存原图；第一次学习会在后台准备认脸工具。学错了可以一键清除。</p>
+      <p class="note" style="margin-top:0">你手动逐帧框、重新指认他、或用标记点修正画面时，会把那一格他的<b>脸、骨骼身形、服装发色</b>特征学下来，更新到他的档案里。之后自动跟拍、跟丢认回、一键找回都用更新后的特征比对。特征保存在他的档案里，随时可以清除；第一次学习会在后台准备认脸工具。学错了可以一键清除。</p>
       <p class="status" id="learnStatus" role="status">还没学习：手动框他、重新指认或修正标记点后，这里会显示已学几格。</p>
       <div class="btn-row">
         <button type="button" id="learnClearBtn" class="danger">清除学习记录</button>
@@ -2991,7 +2991,7 @@
       <button type="button" class="flow-more-toggle" id="flowStep1MoreBtn" aria-expanded="false" aria-controls="flowStep1More">选视频说明 ▾</button>
       <div class="flow-more-panel hidden" id="flowStep1More">
         <p>优先选 MP4（最稳）。MOV 或特殊编码解不了时会直接提示换 MP4，不会黑屏。</p>
-        <p>视频只在本机处理、不上传；太长的话建议先剪到一分钟以内。</p>
+        <p>太长的话建议先剪到一分钟以内。</p>
       </div>
     </div>
   </section>
@@ -8542,7 +8542,7 @@ function faceStatusReady(){
   setFaceStatus("认脸工具准备好了（只在手机里运行"+(S.faceBackend?"，"+S.faceBackend:"")+
     (faceAvgMs()!==null?"，平均每张脸约 "+faceAvgMs()+"ms":"")+
     "）。已存 "+S.faceProfiles.length+" 个人的脸、共 "+n+
-    " 张，只存在这台设备里。跟拍时脸不像的人绝不认成他；他背对镜头或脸太小时，自动退回看位置判断。");
+    " 张。跟拍时脸不像的人绝不认成他；他背对镜头或脸太小时，自动退回看位置判断。");
 }
 /* --- profile storage: IndexedDB first, localStorage fallback --- */
 function faceDb(){
@@ -8588,7 +8588,7 @@ function loadFaceProfiles(){
     renderFaceUI();
     if(S.faceProfiles.length)
       setFaceStatus("已从这台设备读回 "+S.faceProfiles.length+
-        " 个人的脸（只存这台设备、没上传）。开始跟拍时会自动准备认脸工具；不用了可以在下面删掉。");
+        " 个人的脸。开始跟拍时会自动准备认脸工具；不用了可以在下面删掉。");
   }
   faceDb().then(function(db){
     return new Promise(function(resolve){
@@ -8621,7 +8621,7 @@ function ensureFaceModel(){
     for(i=0;i<CHUNK_MANIFEST.resources[res].n;i++) jobs.push([res,i]);
   });
   S.faceLoading=loadChunks(jobs,"正在下载认脸工具",function(text){
-    setFaceStatus(text+"。照片和样子都不上传，只存这台设备。");
+    setFaceStatus(text+"。");
   }).then(function(){
     var code=assembleResource("facejs");
     var manifests=JSON.parse(assembleResource("facemanifest"));
@@ -9001,7 +9001,7 @@ function createFaceProfile(name){
   // first profile defaults to the primary subject
   if(!S.faceAssign[0]) S.faceAssign[0]=profile.id;
   saveFaceProfiles(); renderFaceUI();
-  setFaceStatus("已建好「"+name+"」。点它那行的「加照片」，选 3–5 张清楚的正脸、侧脸照片（一个人出镜的最好）；照片只在这台设备上算，不保存、不上传。");
+  setFaceStatus("已建好「"+name+"」。点它那行的「加照片」，选 3–5 张清楚的正脸、侧脸照片（一个人出镜的最好）；照片处理完不会保留。");
   return profile;
 }
 function addFaceDescriptor(profile,desc,score){
@@ -9027,7 +9027,7 @@ function enrollFacePhotos(profile,files){
     files.slice(0,12).forEach(function(file){
       chain=chain.then(function(){
         fileIdx++;
-        setFaceStatus("正在算第 "+fileIdx+"/"+totalFiles+" 张照片里的脸（只在手机里算，不上传）…");
+        setFaceStatus("正在算第 "+fileIdx+"/"+totalFiles+" 张照片里的脸…");
         var info=null;
         return loadImageFile(file).then(function(loaded){
           info=loaded;
@@ -9098,7 +9098,7 @@ function enrollFacePhotos(profile,files){
       S.faceEnrollBusy=false;
       saveFaceProfiles(); renderFaceUI();
       var msg="「"+profile.name+"」这次存了 "+added+" 张，现在共 "+
-        profile.descriptors.length+" 张，只存这台设备。";
+        profile.descriptors.length+" 张。";
       if(skipped.length) msg+=" 跳过："+skipped.join("；")+"。";
       if(warns.length) msg+=" 注意："+warns.join("；")+"。";
       if(profile.descriptors.length && profile.descriptors.length<3)
@@ -9466,7 +9466,7 @@ function enrollFaceFromFrame(profile){
     saveFaceProfiles(); renderFaceUI();
     setFaceStatus(res.added
       ? "已把选人那格画面的脸加进「"+profile.name+"」记录（共 "+
-        profile.descriptors.length+" 张），只存这台设备。"
+        profile.descriptors.length+" 张）。"
       : "选人那格画面没加进去："+res.why+"。");
   }).catch(function(){
     S.faceEnrollBusy=false; renderFaceUI();
@@ -9822,7 +9822,7 @@ function refreshLearnUI(){
   }).join("、");
   el.innerHTML="<b>已学习 "+c.total+" 格</b>（"+src+"）：脸 "+c.face+
     " 格、骨骼 "+c.pose+" 格、服装发色 "+c.hist+
-    " 格。后续自动跟拍和认回会用这些特征，越补越准。只存这台设备，没上传。"+
+    " 格。后续自动跟拍和认回会用这些特征，越补越准。"+
     (S.learn.queue.length||S.learn.busy
       ? " 正在后台提取新补框的特征…" : "");
 }
@@ -10073,7 +10073,7 @@ $("learnClearBtn").addEventListener("click",function(){
   if(!S.learn.samples.length){ toast("还没有学习记录"); return; }
   showStepConfirm({
     opener:this,title:"清除学习记录吗？",
-    body:"已学习 <b>"+S.learn.samples.length+" 格</b>（脸/骨骼/服装特征，只存这台设备）。清除后自动跟拍和认回不再用这些特征；你录的脸照片档案不受影响。",
+    body:"已学习 <b>"+S.learn.samples.length+" 格</b>（脸/骨骼/服装特征）。清除后自动跟拍和认回不再用这些特征；你录的脸照片档案不受影响。",
     actions:[
       {label:"清除学习记录",primary:true,fn:clearLearnSamples},
       {label:"先留着",ghost:true}
@@ -14395,7 +14395,7 @@ function ensureSegModel(){
   if(S.segLoading) return S.segLoading;
   var gen=segGen;
   S.segState="loading"; S.segError=null;
-  bgBlurNote("正在下载背景变模糊工具（约 0.5 MB，在手机里运行、不上传）…","loading");
+  bgBlurNote("正在下载背景变模糊工具（约 0.5 MB）…","loading");
   diag("背景变模糊工具用到时才下载开始（用户打开变模糊才下载）");
   var progress=function(text,frac){
     bgBlurNote("正在下载背景变模糊工具："+text+"。下载完画面自动带上模糊背景；不想等就换回「关」。","loading"+text);

@@ -2394,7 +2394,7 @@ function renderChantDetail(song) {
     <div class="chant-detail-card">
       <div class="chant-detail-head">
         <button type="button" class="chant-back-btn" onclick="closeChantDetail()">← 返回曲目</button>
-        <span class="chant-detail-tip">💾 难度评价只存本机 · 无需登录</span>
+        <span class="chant-detail-tip">难度评价无需登录</span>
       </div>
       ${admin ? `<div class="chant-admin-row">
         <button type="button" class="chant-mini-btn" onclick="openChantEditor('${safeId}')">✏️ 编辑</button>

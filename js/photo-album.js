@@ -669,7 +669,7 @@
         <h3>📷 批量导入演出相册</h3>
         <button type="button" class="photo-album-close" onclick="closePhotoAlbumImport()" aria-label="关闭">✕</button>
       </div>
-      <p class="photo-album-modal-note">全部在本机处理：读取照片拍摄时间后自动归类到对应演出场次，照片不会上传到任何服务器。</p>
+      <p class="photo-album-modal-note">读取照片拍摄时间后自动归类到对应演出场次。</p>
       <p class="photo-album-modal-note">📷 每批最多选择 ${IMPORT_BATCH_LIMIT} 张；照片较多请分批导入，避免手机内存不足或系统相册选择器卡住。</p>
       <p class="photo-album-modal-note">💡 按照片拍摄日期自动匹配演出场次，导入后自动点亮对应城市足迹并在足迹地图「🖼️ 海报气泡」中显示现场缩略图。两天的连开场次（如八周年）可下拉选「第 1 天 / 第 2 天」分别入库。</p>
       <div id="photo-album-import-cloud-warning" class="photo-album-import-warning" hidden></div>
@@ -1173,7 +1173,7 @@
         continue;
       }
       wall.classList.remove('hidden');
-      wall.innerHTML = `<div class="fp-album-head"><span>📷 现场相册墙（共 ${items.length} 张）</span><span class="fp-album-count">仅存本机</span></div>
+      wall.innerHTML = `<div class="fp-album-head"><span>📷 现场相册墙（共 ${items.length} 张）</span></div>
         <div class="fp-album-thumbs fp-album-grid">
           ${items.map(p => `<button type="button" class="fp-album-thumb" title="点击查看大图" onclick="openFootprintPhoto('${escapePhotoHtml(p.id)}')">
             <img src="${escapePhotoHtml(p.thumb || p.full || '')}" alt="演出现场照片" loading="lazy" />

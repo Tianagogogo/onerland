@@ -1,7 +1,7 @@
 {
   "name": "Focus 直拍追踪",
   "short_name": "Focus",
-  "description": "视频只在本机处理的单人直拍追踪工具",
+  "description": "单人直拍追踪工具",
   "lang": "zh-CN",
   "start_url": "./?source=pwa",
   "scope": "./",

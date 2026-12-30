@@ -149,7 +149,7 @@ function renderLocalFanPrefBox() {
       <div class="fp-collapse-body"${fpSectionOpen.pref ? '' : ' hidden'}>
       <div class="fan-pref-head flex items-center justify-between flex-wrap gap-2">
         <div>
-          <p class="text-[11px] text-slate-500 mt-0.5">100% 仅存本机浏览器 · 服务器零存储、零统计、不对外展示，杜绝拉踩引战。CP 模式仅使用所选两位成员的官方应援色。</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">不对外展示，杜绝拉踩引战。CP 模式仅使用所选两位成员的官方应援色。</p>
         </div>
         <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
           <input type="checkbox" ${autoFilterShows ? 'checked' : ''} onchange="updateFanPref('autoFilterShows', this.checked)" />
@@ -970,7 +970,7 @@ async function renderOrphanAlbumSlot(matchedIds, token) {
   const days = Array.from(byDay.keys()).sort();
   slot.classList.remove('hidden');
   slot.innerHTML = `<div class="fp-album-head">
-      <span>📷 未归类照片（${leftover.length} 张 · 仅存本机）</span>
+      <span>未归类照片（${leftover.length} 张）</span>
       <span class="fp-album-day-actions">
         <button type="button" class="fp-album-more" data-album-select-toggle="1">🗑️ 多选</button>
         <button type="button" class="fp-album-more" data-orphan-all="1">看大图 ›</button>
@@ -1900,9 +1900,9 @@ function renderFootprintMapAndList() {
   box.innerHTML = `
     ${renderChinaProvinceMap(list)}
     <div class="p-4 sm:p-5 rounded-2xl metal-card space-y-3${fpSectionOpen.archive ? '' : ' fp-card-collapsed'}${list.length ? '' : ' fp-archive-card--empty'}">
-      ${fpCollapseHead(fpSectionOpen.archive, `🎫 足迹档案（已点亮 ${list.length} 场）`, list.length ? '本机存档 · 共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button><button type="button" class="fp-story-neu-btn is-memoir" title="查看全部写过的现场回忆" onclick="event.stopPropagation(); openFootprintMemoir()">📖 回忆录 (${memoirCount})</button>`)}
+      ${fpCollapseHead(fpSectionOpen.archive, `足迹档案（已点亮 ${list.length} 场）`, list.length ? '共 ' + list.length + ' 场' : '暂无记录', "toggleFpSection('archive')", `<button type="button" class="fp-quick-add-btn" title="手动补录一场历史演出" onclick="event.stopPropagation(); openQuickAddFootprint()">+ 添加足迹</button><button type="button" class="fp-story-neu-btn is-memoir" title="查看全部写过的现场回忆" onclick="event.stopPropagation(); openFootprintMemoir()">回忆录 (${memoirCount})</button>`)}
       <div class="fp-collapse-body"${fpSectionOpen.archive ? '' : ' hidden'}>
-      <p class="footprint-archive-note">仅保存在本机<span id="fp-archive-filter-count">${filteredList.length === list.length ? '' : ` · 筛选后 ${filteredList.length} / ${list.length} 场`}</span></p>
+      <p class="footprint-archive-note">共 ${list.length} 场<span id="fp-archive-filter-count">${filteredList.length === list.length ? '' : ` · 筛选后 ${filteredList.length} / ${list.length} 场`}</span></p>
       ${fpArchiveFilterBarHtml()}
       <div class="fp-archive-list space-y-1.5 max-h-72 overflow-y-auto no-scrollbar" data-fp-archive-list="1">
         ${filteredList.length ? fpArchiveRecordsHtml(filteredList, themeSolid) : `<div class="fp-filter-empty">没有符合筛选条件的场次<button type="button" class="fp-filter-reset-btn" onclick="fpSetArchiveFilter('reset','')">清空筛选</button></div>`}
@@ -1957,7 +1957,7 @@ function fpArchiveRecordsHtml(list, themeSolid) {
           <span class="shrink-0">🤝 同行搭子</span>
           ${f.buddyName ? `<span class="fp-buddy-tag">${escapeTicketHtml(f.buddyName)}</span>` : ''}
           <input type="text" maxlength="20" value="${escapeTicketHtml(f.buddyName || '')}"
-            placeholder="选填，仅存本机" onchange="saveFootprintBuddy('${escapeTicketHtml(String(f.id == null ? '' : f.id))}', this.value)" />
+            placeholder="选填" onchange="saveFootprintBuddy('${escapeTicketHtml(String(f.id == null ? '' : f.id))}', this.value)" />
           ${getBuddyNicknameSuggestions().filter(n => n !== f.buddyName).slice(0, 3).map(n =>
             `<button type="button" class="fp-buddy-chip" onclick="saveFootprintBuddy('${escapeTicketHtml(String(f.id == null ? '' : f.id))}', '${escapeTicketHtml(n).replace(/'/g, "&#39;")}')">${escapeTicketHtml(n)}</button>`
           ).join('')}

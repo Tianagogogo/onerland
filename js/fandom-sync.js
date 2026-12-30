@@ -180,7 +180,7 @@ function openFandomConflictModal() {
         <button type="button" class="fandom-conflict-btn" data-fc-action="to-fandom">统一为「${esc(fandom)}」</button>
         <button type="button" class="fandom-conflict-btn is-text" data-fc-action="keep">保持各自独立</button>
       </div>
-      <p class="fandom-conflict-foot">属性与应援色均只保存在本机浏览器，随时可在足迹页手动修改。</p>
+      <p class="fandom-conflict-foot">属性与应援色可随时在足迹页手动修改。</p>
     </div>
   `;
   document.body.appendChild(modal);

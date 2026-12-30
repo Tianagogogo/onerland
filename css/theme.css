@@ -29420,3 +29420,11 @@ strong, b, th { font-weight: 600 !important; }
 @media (max-width: 768px) {
   :is(#it-modal, #mt-modal, #ps-overlay) button { min-width: 40px !important; }
 }
+
+/* 管理台一级标签换行显示，避免右侧标签被横向裁切 */
+#hidden-admin-modal .admin-console-tabs {
+  flex-wrap: wrap !important;
+  overflow-x: visible !important;
+  border-radius: 12px !important;
+  row-gap: 6px;
+}
