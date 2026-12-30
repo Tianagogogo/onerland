@@ -230,7 +230,7 @@
         <div class="tw-make-head">
           <button type="button" class="tour-action-btn tour-action-btn--mini tw-back-btn" onclick="switchTicketWalletView('list')">← 返回我的票夹</button>
         </div>
-        <p class="tw-pane-tip">选好场次或传订单截图自动识别（首次约 10–30 秒），填完即可实时预览，保存图片或存入票夹；所有内容仅存本机，不上传服务器。</p>
+        <p class="tw-pane-tip">选好场次或传订单截图自动识别（首次约 10–30 秒），填完即可实时预览，保存图片或存入票夹。</p>
         <div id="tw-generator-slot" class="tw-generator-slot"></div>
         <div id="tw-save-bar" class="tw-save-bar tw-export-bar">
           <span class="tw-export-label">🖼️ 只想存图？下载上面的票根长图到手机/电脑</span>
@@ -787,7 +787,7 @@
       const ocrBtn = document.querySelector('.tw-ocr-btn');
       const ocrBtnOld = ocrBtn ? ocrBtn.textContent : '';
       if (ocrBtn) { ocrBtn.disabled = true; ocrBtn.textContent = '正在准备识别工具…'; }
-      if (typeof showToast === 'function') showToast('🔍 正在本机识别：首次会下载识别模型（约 10–30 秒），下载好自动继续识别…');
+      if (typeof showToast === 'function') showToast('正在识别订单截图：首次会下载识别模型（约 10–30 秒）…');
       if (input) input._ocrBtn = ocrBtn; if (input) input._ocrBtnOld = ocrBtnOld;
       // ① 前端 OCR（复用站内 Tesseract，中文 + 英文），仅用于自动填表，不覆盖自定义封面图
       let text = '';

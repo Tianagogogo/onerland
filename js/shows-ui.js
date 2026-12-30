@@ -1552,7 +1552,7 @@ function renderSecurityVoteBlock(host, stats) {
       </div>
       <div class="security-tag-grid">${chips}</div>
       ${venueRef}
-      <div class="security-vote-foot">匿名统计，不上传账号与图片；再次点击可取消，同一设备始终只算 1 票。</div>
+      <div class="security-vote-foot">匿名统计；再次点击可取消，同一设备始终只算 1 票。</div>
       ${degradedHtml}
     </div>
   `;
@@ -1722,7 +1722,7 @@ function buildVenueExperienceDrawerHTML(venueName, drawerId, formPrefix, showTit
         </span>
         <span class="text-[11px] text-slate-400">云端全员共享 + 本机私人备忘</span>
       </div>
-      <p class="text-[11px] text-slate-500 leading-relaxed">本场仍在演出期间（${dateRange.startDate || ctx.showDate}${dateRange.endDate && dateRange.endDate !== dateRange.startDate ? ` ~ ${dateRange.endDate}` : ''}）。公共区只做四档投票与合规标签统计，任何人不上传自由文本；私人笔记仅存本机，散场次日起自动归档到「场馆体验」与「我的足迹」。</p>
+      <p class="text-[11px] text-slate-500 leading-relaxed">本场仍在演出期间（${dateRange.startDate || ctx.showDate}${dateRange.endDate && dateRange.endDate !== dateRange.startDate ? ` ~ ${dateRange.endDate}` : ''}）。公共区只做四档投票与合规标签统计；私人笔记在散场次日起自动归档到「场馆体验」与「我的足迹」。</p>
 
       <div data-security-vote data-show-key="${safeShowKey}" data-venue="${safeCtxVenue}">
         <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-500">⏳ 正在同步全场安检投票…</div>

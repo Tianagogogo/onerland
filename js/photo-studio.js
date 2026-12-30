@@ -109,7 +109,7 @@
     el.innerHTML = `
       <div class="ps-top">
         <button type="button" class="ps-icon-btn" id="ps-close" aria-label="关闭现场修图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
-        <div class="ps-title-wrap"><div class="ps-title" id="ps-title">现场修图</div><div class="ps-sub" id="ps-sub">全部在本机处理 · 不上传原图</div></div>
+        <div class="ps-title-wrap"><div class="ps-title" id="ps-title">现场修图</div><div class="ps-sub" id="ps-sub">批量调色与打码</div></div>
         <div class="ps-tools-row">
           <button type="button" class="ps-icon-mini" id="ps-undo" aria-label="撤销" title="撤销" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/></svg></button>
           <button type="button" class="ps-icon-mini" id="ps-redo" aria-label="重做" title="重做" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 7 5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12"/></svg></button>
@@ -121,7 +121,7 @@
         <div class="ps-empty" id="ps-empty">
           <div class="ps-empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 15 3-3 2.5 2.5L16 11l3 3"/><circle cx="8" cy="9" r="1.2"/></svg></div>
           <div class="ps-empty-title">选择照片开始修图</div>
-          <div class="ps-empty-desc">支持 JPG / PNG / WebP / HEIC，可多选批量处理。<br>照片只在本机解码，不上传云端。</div>
+          <div class="ps-empty-desc">支持 JPG / PNG / WebP / HEIC，可多选批量处理。</div>
           <label class="ps-primary ps-file-pick" id="ps-pick">选择照片<input type="file" id="ps-file" accept="image/*" multiple class="ps-file-native" aria-label="选择照片" /></label>
         </div>
         <canvas class="ps-canvas ps-hidden" id="ps-canvas"></canvas>
@@ -774,7 +774,7 @@
   async function runFaceDetect() {
     const item = activeItem(); if (!item) return;
     try {
-      toast('正在本机识别人脸…');
+      toast('正在识别人脸…');
       let faceapi = window.faceapi;
       if (!faceapi) {
         const local = './assets/vendor/face-api.js';
@@ -1065,7 +1065,7 @@
         solid: '吸色盖字：框住文字，自动吸取选区外圈颜色盖住，效果与周围一致。',
         avatar: '头像快遮：在头像上点一下即可圆形遮住，拖拽可调圆形大小；按上方样式生效。',
         brush: '自由涂抹：按住拖动涂抹，粗细可调；按上方样式生效。',
-        face: '人脸检测：点上方「人脸检测」本机识别，检测到的人脸按上方样式打码；不跨图套用。'
+        face: '人脸检测：点上方「人脸检测」自动识别人脸，识别到的人脸按上方样式打码；不跨图套用。'
       };
       body = `<div class="ps-row ps-ctool-row">${tools.map(t => `<button type="button" class="ps-chip${s.censor.tool === t[0] ? ' is-on' : ''}" data-ps-ctool="${t[0]}">${t[1]}</button>`).join('')}</div>
         <div class="ps-row">${styles.map(t => `<button type="button" class="ps-chip${s.censor.style === t[0] ? ' is-on' : ''}" data-ps-cstyle="${t[0]}">${t[1]}</button>`).join('')}${s.censor.style === 'solid' ? `<label class="ps-color-wrap">纯色 <input type="color" value="${esc(s.censor.solidColor || '#f1f5f9')}" data-ps-censor-color="1" /></label>` : ''}</div>
@@ -1250,7 +1250,7 @@
   // ---------- 主界面 ----------
   function renderHeader() {
     const item = activeItem(); const sub = document.getElementById('ps-sub'); if (!sub) return;
-    sub.textContent = item ? `${state.activeIndex + 1} / ${state.items.length} · ${item.name} · ${item.width}×${item.height}` : '全部在本机处理 · 不上传原图';
+    sub.textContent = item ? `${state.activeIndex + 1} / ${state.items.length} · ${item.name} · ${item.width}×${item.height}` : '批量调色与打码';
   }
   function renderStrip() {
     const strip = document.getElementById('ps-strip'); if (!strip) return;

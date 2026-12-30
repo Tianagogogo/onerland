@@ -12,7 +12,7 @@
   const $all = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   function toast(msg) { if (typeof showToast === 'function') showToast(msg); else window.alert(msg); }
   function tick() { return new Promise(r => setTimeout(r, 0)); }
-  function localNote() { return '<div class="it-local-note">仅在本机处理，不上传</div>'; }
+  function localNote() { return ''; }
   function preview(url, opts) {
     if (typeof window.openLocalImagePreview === 'function') window.openLocalImagePreview(url, opts || {});
     else { window.open(url, '_blank'); toast('请长按/右键保存'); }
@@ -2836,7 +2836,7 @@
       </div>
       <progress id="mt-live-progress" max="100" value="0"></progress>
       <div id="mt-live-result" class="it-panel it-hidden"></div>
-      <div class="it-muted">全部在浏览器本地处理，不上传；导出的文件不会保留原始拍摄信息。</div>`;
+      <div class="it-muted">导出的文件不会保留原始拍摄信息。</div>`;
 
     let mode = 'mp4jpg';
     let files = [];

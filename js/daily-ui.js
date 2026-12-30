@@ -944,7 +944,7 @@ function dailyNoteEditorHtml(row, scope) {
   const suffix = scope === 'preview' ? '-preview' : '';
   const content = dailyNoteContent(id);
   return `<div class="daily-note-editor"${scope === 'preview' ? '' : (dailyState.noteEditId === id ? '' : ' hidden')} id="daily-note-editor-${id}${suffix}">
-      <textarea id="daily-note-input-${id}${suffix}" rows="3" class="daily-note-textarea" placeholder="随手记高能时间点、观后感、想二刷的片段…（只存本机，不上传云端）" oninput="dailySaveNoteInput('${dailyEsc(id)}', this.value, '${scope || 'card'}')">${dailyEsc(content)}</textarea>
+      <textarea id="daily-note-input-${id}${suffix}" rows="3" class="daily-note-textarea" placeholder="随手记高能时间点、观后感、想二刷的片段…" oninput="dailySaveNoteInput('${dailyEsc(id)}', this.value, '${scope || 'card'}')">${dailyEsc(content)}</textarea>
       <div class="daily-note-foot">
         <span id="daily-note-status-${id}${suffix}" class="daily-note-status">${content.trim() ? '✓ 已自动存至本机' : '自动保存至本机'}</span>
         <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="dailyClearNote('${dailyEsc(id)}')">清空笔记</button>

@@ -616,9 +616,8 @@
     const items = filteredItems();
     if (!state.data.items.length) {
       grid.innerHTML = `<div class="collection-empty">
-        <div class="collection-empty-icon">🎒</div>
         <h3>盘点箱还是空的</h3>
-        <p>把小卡、棉花娃、吧唧、立牌和应援物都收进来。图片只压缩保存在当前浏览器，不上传服务器。</p>
+        <p>把小卡、棉花娃、吧唧、立牌和应援物都收进来。</p>
         <button type="button" data-collection-action="add">＋ 录入第一件藏品</button>
       </div>`;
       return;

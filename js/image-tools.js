@@ -12,7 +12,7 @@
   const $all = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   function toast(msg) { if (typeof showToast === 'function') showToast(msg); else window.alert(msg); }
   function tick() { return new Promise(r => setTimeout(r, 0)); }
-  function localNote() { return '<div class="it-local-note">仅在本机处理，不上传</div>'; }
+  function localNote() { return ''; }
   function preview(dataUrl, opts) {
     if (typeof window.openLocalImagePreview === 'function') {
       window.openLocalImagePreview(dataUrl, opts || {});

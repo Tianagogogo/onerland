@@ -1371,7 +1371,7 @@
     if (!items.length) {
       box.innerHTML = `<div class="fp-memory-wall" onclick="event.stopPropagation()">
         <div class="fp-memory-head"><strong>📷 ${escapePhotoHtml(label || '这场演出')}${date ? ` · ${escapePhotoHtml(date)}` : ''} · 现场相册墙</strong><button type="button" class="tour-action-btn tour-action-btn--mini" onclick="closeShowMemoryWall()">关闭</button></div>
-        <p class="fp-memory-empty">这场还没有本地照片，点下面按钮把当天的照片导入进来（纯本机读取，不上传）。</p>
+        <p class="fp-memory-empty">这场还没有照片，点下面按钮把当天的照片导入进来。</p>
         <div class="fp-memory-tools">
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="event.stopPropagation(); pickPhotoAlbumFiles()">📷 追加导入照片</button>
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="event.stopPropagation(); openTicketWallet()">🎟️ 看这场票根</button>
