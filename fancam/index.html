@@ -6732,36 +6732,63 @@ function headTopFromPose(kpts,box,refH){
   }
   return null;
 }
+/* 定版防蹲伏误补：人蹲下/弯腰时，框会自然变矮、变宽；旧逻辑把
+   「脚底对齐、框变矮」一律当成上半身被切掉，把框顶拉回站立身高，
+   结果框顶全是空背景。宽矮紧凑框视为蹲伏，不再按站立身高补顶。 */
+function isFocusCompactCrouch(box,refRatio){
+  if(!FOCUS_FREEZE_V2 || !box || !(box.h>0)) return false;
+  var ratio=box.w/Math.max(box.h,1);
+  var base=refRatio>0?refRatio:0.42;
+  return ratio > Math.max(base*1.22,0.50);
+}
 function repairBoxTop(box,opts){
   if(!box || !(box.w>0) || !(box.h>0)) return false;
   opts=opts||{};
-  var evidence=[];
+  var direct=[], geometry=null, all=[];
   var fb=opts.faceBox||box._faceBox;
-  if(fb && fb.w>0 && fb.h>0)
-    evidence.push({top:fb.y-fb.h*0.40,cx:fb.x+fb.w/2,source:"face"});
+  if(fb && fb.w>0 && fb.h>0){
+    var fe={top:fb.y-fb.h*0.40,cx:fb.x+fb.w/2,source:"face"};
+    direct.push(fe); all.push(fe);
+  }
   var pe=headTopFromPose(opts.kpts||box._poseKpts,box,opts.refH);
-  if(pe) evidence.push(pe);
-  if(isFinite(opts.headTop))
-    evidence.push({top:opts.headTop,cx:box.x+box.w/2,source:"headTop"});
-  else if(isFinite(box._headTop) && box._headAnchored)
-    evidence.push({top:box._headTop,cx:box.x+box.w/2,source:"headTop"});
+  if(pe){ direct.push(pe); all.push(pe); }
+  if(isFinite(opts.headTop)){
+    var he={top:opts.headTop,cx:box.x+box.w/2,source:"headTop"};
+    direct.push(he); all.push(he);
+  } else if(isFinite(box._headTop) && box._headAnchored){
+    var he2={top:box._headTop,cx:box.x+box.w/2,source:"headTop"};
+    direct.push(he2); all.push(he2);
+  }
   /* 几何证据：脚底对齐、框顶下移、框变矮 = 上半截被切 */
   var pred=opts.predBox, refH=opts.refH;
+  var refRatio=opts.refRatio||((pred&&pred.h>0)?pred.w/pred.h:0);
   if(pred && refH>0){
     var bottom=box.y+box.h, predBottom=pred.y+pred.h;
     if(box.h<refH*0.94 && box.y>pred.y+refH*0.09 &&
        Math.abs(bottom-predBottom)<refH*0.14 &&
        Math.abs((box.x+box.w/2)-(pred.x+pred.w/2))<refH*0.50){
-      evidence.push({top:Math.max(bottom-refH,pred.y-refH*0.12),
-                     cx:box.x+box.w/2,source:"geometry"});
+      geometry={top:Math.max(bottom-refH,pred.y-refH*0.12),
+                cx:box.x+box.w/2,source:"geometry"};
+      all.push(geometry);
     }
   }
   var cx=box.x+box.w/2, best=null;
-  evidence.forEach(function(ev){
-    if(!isFinite(ev.top)) return;
-    if(ev.cx!==undefined && Math.abs(ev.cx-cx)>box.w*0.85+box.h*0.10) return;
-    if(!best || ev.top<best.top) best=ev;
-  });
+  function pick(list){
+    list.forEach(function(ev){
+      if(!isFinite(ev.top)) return;
+      if(ev.cx!==undefined && Math.abs(ev.cx-cx)>box.w*0.85+box.h*0.10) return;
+      if(!best || ev.top<best.top) best=ev;
+    });
+  }
+  if(FOCUS_FREEZE_V2){
+    /* 有脸/骨架/真实头顶证据时，以实际头位为准，不再让几何
+       「补回站立身高」盖过真实头位；实在没有头部线索且不是
+       宽矮蹲伏框，才用几何证据补被切掉的半身。 */
+    if(direct.length) pick(direct);
+    else if(geometry && !isFocusCompactCrouch(box,refRatio)) best=geometry;
+  } else {
+    pick(all);
+  }
   if(!best) return false;
   /* 肩膀横向也进框：锁上半身不能只剩一条腿宽 */
   if(best.shoulders && best.shoulders.length){
@@ -6816,6 +6843,7 @@ function extendHeldBoxTop(st,cands){
     if(Math.abs((c.x+c.w/2)-(st.box.x+st.box.w/2))>st.refH*0.28) return;
     if(overlapFrac(c,st.box)<0.55) return;
     if(c.w<st.box.w*0.72) return;
+    if(isFocusCompactCrouch(c,st.refRatio)) return;
     var floor=Math.max(0,st.box.y+st.box.h-st.refH*1.10,
       st.box.y-st.refH*0.18);
     var top=Math.max(headTop,floor);
@@ -6846,12 +6874,15 @@ function calibrateBox(box,ref){
   /* 头已证实在框顶时，框高可以比旧锚高一截：旧锚本身可能就是
      被切掉上半身的矮框，卡死 1.06 倍会把刚补回的头又切掉。 */
   var maxH=refH*(ref.edge?1.45:(headAnchored?1.32:1.06));
-  var minH=refH*(ref.edge?0.45:0.70);
+  var compactCrouch=isFocusCompactCrouch(box,refRatio);
+  var minH=refH*(ref.edge?0.45:(compactCrouch?0.30:0.70));
   var inflated=false, shrunk=false, grew=false;
   if(h>maxH){ h=maxH; inflated=true; shrunk=true; }
   else if(h<minH){ h=minH; grew=true; }
-  var maxRatio=clamp(refRatio*1.35,0.52,ref.edge?1.05:0.82);
-  if(w>h*maxRatio){ w=h*maxRatio; inflated=true; }
+  var maxRatio=compactCrouch
+    ? Math.max(clamp(refRatio*1.35,0.52,0.82), w/Math.max(h,1)+0.05)
+    : clamp(refRatio*1.35,0.52,ref.edge?1.05:0.82);
+  if(!compactCrouch && w>h*maxRatio){ w=h*maxRatio; inflated=true; }
   if(w<h*0.24) w=h*0.24;
   if(shrunk && headAnchored){
     cy=box.y+h/2; // 头在框顶：收高只能从脚底收，绝不把头推出框
@@ -6867,7 +6898,8 @@ function calibrateBox(box,ref){
     if(Math.abs(dx)>allowX)
       cx=ref.cx+Math.sign(dx)*(allowX+(Math.abs(dx)-allowX)*0.20);
   }
-  if(inflated && !headAnchored && ref.cy!==undefined && ref.cy!==null){
+  if(inflated && !compactCrouch && !headAnchored &&
+     ref.cy!==undefined && ref.cy!==null){
     var allowY=h*0.09, dy=cy-ref.cy;
     if(Math.abs(dy)>allowY)
       cy=ref.cy+Math.sign(dy)*(allowY+(Math.abs(dy)-allowY)*0.20);
@@ -6908,7 +6940,8 @@ function calibratePointBoxes(pts){
     if(hs.length>=3 && tops.length>=2){
       var medH=median(hs), medTop=median(tops), medBottom=median(bottoms);
       var medCx=cxs.length?median(cxs):p.box.x+p.box.w/2;
-      if(p.box.y>medTop+medH*0.12 && p.box.h<medH*0.96 &&
+      if(!isFocusCompactCrouch(p.box,rs.length?median(rs):0.42) &&
+         p.box.y>medTop+medH*0.12 && p.box.h<medH*0.96 &&
          Math.abs((p.box.y+p.box.h)-medBottom)<medH*0.15 &&
          Math.abs((p.box.x+p.box.w/2)-medCx)<medH*0.50){
         var newTop=Math.max(medTop,p.box.y+p.box.h-medH,0);
@@ -10589,7 +10622,7 @@ function associate(cands, st, dt){
      胸口衣服比头发锚，必然认不准、停在下半身等他。补过的
      框颜色记录已删，这里按含头的框重算。 */
   cands.forEach(function(c){
-    repairBoxTop(c,{refH:st.refH,predBox:pred,
+    repairBoxTop(c,{refH:st.refH,refRatio:st.refRatio,predBox:pred,
       kpts:c._poseKpts,faceBox:c._faceBox,headTop:c._headTop});
     if(!c._hist) c._hist=histogram(c);
   });
@@ -10599,8 +10632,10 @@ function associate(cands, st, dt){
     /* 补回头之后框比旧锚高得多，多半是旧锚本身被切矮了，
        不能再按身高把含头的框筛掉。 */
     var maxRatio=c._topRepaired?2.7:2.2;
+    var compactCrouch=isFocusCompactCrouch(c,st.refRatio);
+    var minRatio=compactCrouch?0.30:0.45;
     if(soloSole ? (hRatio<0.30 || hRatio>2.9)
-                : (hRatio<0.45 || hRatio>maxRatio)) return;
+                : (hRatio<minRatio || hRatio>maxRatio)) return;
     var cx=boxCx(c), cy=boxCy(c);
     var dist=Math.sqrt((cx-pcx)*(cx-pcx)+(cy-pcy)*(cy-pcy))/Math.max(st.refH,1);
     var simA=histSim(st.anchorHist||st.hist, c._hist);
@@ -10715,7 +10750,8 @@ function associate(cands, st, dt){
                     两个人中间露出来的一条（空地框的来源），
                     身份没强对上不许当他锁。 */
                  narrow:!!(c.w<st.refRatio*c.h*0.58),
-                 iou:ov, hRatio:hRatio, dirPen:dirPen, edge:edge,
+                 iou:ov, hRatio:hRatio, compactCrouch:compactCrouch,
+                 dirPen:dirPen, edge:edge,
                  sideEdge:sideEdge, sliver:sliver,
                  faceVerdict:fv.verdict, faceDist:fv.dist,
                  learnedSim:learned.n?learned.sim:null,
@@ -11005,9 +11041,9 @@ function associate(cands, st, dt){
     reason="appearance"; // hair colour plainly not his: never lock
   else if(!soloSole && best.dirPen>(lost?0.5:0.7)) reason="direction"; // running the wrong way through his spot
   else if(soloSole ? (best.hRatio<0.30 || best.hRatio>2.9)
-          : (best.edge ? (best.hRatio<0.42 ||
+          : (best.edge ? (best.hRatio<(best.compactCrouch?0.28:0.42) ||
                           best.hRatio>(best.box._topRepaired?2.7:2.1))
-                       : (best.hRatio<0.48 ||
+                       : (best.hRatio<(best.compactCrouch?0.30:0.48) ||
                           best.hRatio>(best.box._topRepaired?2.7:1.95))))
     reason="size";
   else if(!soloSole && second && second.cost<0.65 && second.dist<maxDist+0.35){
@@ -11110,7 +11146,7 @@ function trackStep(st, cands, dt){
        拿上一格/种子框的身高把框顶补回，再参与关联和构图，
        否则「上半身」会按被切矮的框顶取景，把真人的头切出画面。 */
     repairBoxTop(c,{kpts:c._poseKpts,faceBox:c._faceBox,
-      headTop:c._headTop,refH:st.refH,predBox:st.box});
+      headTop:c._headTop,refH:st.refH,refRatio:st.refRatio,predBox:st.box});
     if(!c._hist) c._hist=histogram(c);
   });
   /* Scene census: distinct people this frame (duplicate boxes of
@@ -17237,6 +17273,7 @@ window.FancamTest={S:S, associate:associate, trackStep:trackStep, overlapFrac:ov
   newTrackState:newTrackState, histSim:histSim, buildCamera:buildCamera,
   computeDynamicComposition:computeDynamicComposition,
   interpCam:interpCam, loadModel:loadModel, detectFrame:detectFrame,
+  repairBoxTop:repairBoxTop, calibrateBox:calibrateBox, calibratePointBoxes:calibratePointBoxes, isFocusCompactCrouch:isFocusCompactCrouch,
   detectAttempt:detectAttempt, detectWithFallbacks:detectWithFallbacks,
   detectOnCanvas:detectOnCanvas, ensureEngine:ensureEngine,
   makeTemplate:makeTemplate, searchTemplate:searchTemplate,
