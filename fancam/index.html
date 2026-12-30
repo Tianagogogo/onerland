@@ -4792,7 +4792,7 @@ function renderBatch(){
       if(!rect.width || !rect.height) return;
       var cx=crop.x+(ev.clientX-rect.left)/rect.width*crop.w;
       var cy=crop.y+(ev.clientY-rect.top)/rect.height*crop.h;
-      var h=pick.refH||S.vh*0.6, w=h*0.42;
+      var h=pick.refH||S.vh*0.6, w=h*0.62;
       pick.box={x:clamp(cx-w/2,0,Math.max(0,S.vw-w)),
         y:clamp(cy-h*0.42,0,Math.max(0,S.vh-h)),w:w,h:h};
       pick.manual=true; pick.preselected=false;
@@ -6574,7 +6574,7 @@ overlay.addEventListener("pointerup",function(e){
     var mbox;
     if(dragMoved && dragBox && dragBox.h>S.vh*0.06) mbox=clampBox(dragBox);
     else{
-      var mh=S.vh*0.55, mw=mh*0.42;
+      var mh=S.vh*0.55, mw=mh*0.62;
       mbox=clampBox({x:p.x-mw/2,y:p.y-mh/2,w:mw,h:mh});
     }
     dragStart=null; dragBox=null; dragMoved=false;
@@ -6624,7 +6624,7 @@ overlay.addEventListener("pointerup",function(e){
     } else if(dragMoved && dragBox && dragBox.h>S.vh*0.06){
       pbox=clampBox(dragBox);
     } else {
-      var ph=S.vh*(parseFloat($("boxHeight").value)/100), pw=ph*0.42;
+      var ph=S.vh*(parseFloat($("boxHeight").value)/100), pw=ph*0.62;
       pbox=clampBox({x:p.x-pw/2,y:p.y-ph/2,w:pw,h:ph});
     }
     dragStart=null; dragBox=null; dragMoved=false;
@@ -6650,7 +6650,9 @@ overlay.addEventListener("pointerup",function(e){
     if(hit) selectBox({x:hit.x,y:hit.y,w:hit.w,h:hit.h}, "已选");
     else {
       var h=S.vh*(parseFloat($("boxHeight").value)/100);
-      var w=h*0.42;
+      /* 人体自然宽高比约 0.55~0.65；旧的 0.42 会把伸出的手臂和
+         半边外套漏在框外，成片和追踪框都显得漏一大块。 */
+      var w=h*0.62;
       selectBox(clampBox({x:p.x-w/2,y:p.y-h/2,w:w,h:h}), "手动点选");
     }
   }
@@ -7141,7 +7143,7 @@ function selectBox(b, how){
   // （宽高比超过 0.88 多半框进了旁人）收回，免得一开始锚就定歪
   if(b && b.w>0 && b.h>0){
     b=clampBox({x:b.x,y:b.y,w:b.w,h:b.h});
-    if(b.w/b.h>0.88) b=calibrateBox(b,{ratio:0.45});
+    if(b.w/b.h>0.88) b=calibrateBox(b,{ratio:0.60});
     b=clampBox({x:b.x,y:b.y,w:b.w,h:b.h});
   }
   S.pickTime=vid.currentTime;
@@ -7256,7 +7258,7 @@ $("centerBoxBtn").addEventListener("click",function(){
   if(S.mode==="single" && parseFloat($("boxHeight").value)===80){
     h=S.vh*0.92; $("boxHeight").value=92; $("boxHeightVal").textContent="92%";
   }
-  var w=Math.min(S.vw*0.62, h*0.5);
+  var w=Math.min(S.vw*0.62, h*0.62);
   selectBox(clampBox({x:S.vw/2-w/2, y:S.vh*0.04, w:w, h:h}), "已框住画面中央的人");
   if(S.mode!=="original" && S.mode!=="duo"){
     $("pickStatus").innerHTML="<b>已框住画面中央的人。</b>框的位置或大小不对，就拖动画面重新画框，或用上面的拖动条调框高；对了就点下面的按钮开始。";
@@ -7266,7 +7268,7 @@ $("boxHeight").addEventListener("input",function(){
   $("boxHeightVal").textContent=this.value+"%";
   if(S.selected){
     var cx=S.selected.x+S.selected.w/2, cy=S.selected.y+S.selected.h/2;
-    var h=S.vh*(parseFloat(this.value)/100), w=h*0.42;
+    var h=S.vh*(parseFloat(this.value)/100), w=h*0.62;
     S.selected=clampBox({x:cx-w/2,y:cy-h/2,w:w,h:h});
     if(S.keepers.length) S.keepers[0].box=S.selected;
     if(S.selectedT!==null && S.selectedT!==undefined &&
