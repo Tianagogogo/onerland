@@ -1,21 +1,27 @@
-// ONERLAND 桌面小组件 · Scriptable
+// ONERLAND 桌面小组件 · Scriptable（默认模板开箱即用）
 // 导入：下载 onerland-widget.scriptable → 分享 → Scriptable → Add to My Scripts
-// 使用：桌面添加 Scriptable 小组件，选「中号 / 大号」，Script 选本脚本。
-// 说明：Scriptable 的单个按钮独立跳转（WidgetStack.url）仅支持中号 / 大号；小号会退化为整块打开演出卡。
+// 使用：桌面添加 Scriptable 大号小组件即可，不填参数就是默认最大号模板：
+//   大号 = 下一场演出 + 最近开票 + 票夹 / 演出 / 应援 / 工具 四个快捷入口
+//   中号 = 下一场演出 + 最近开票；小号 = 下一场演出（按桌面组件实际尺寸自动适配）
+//   在 Scriptable 里直接点运行也按大号预览，不用先加到桌面就能看到全部入口
+// 进阶参数（可选）：
+//   show / sale / mixed / quick:tickets / quick:shows / quick:chant / quick:tools
 
 const DATA_URL = "https://onerland.com/data/shows-fallback.json";
 const CACHE_FILE = "onerland-widget-shows.json";
-const URL_MATERIALS = "https://onerland.com/?mode=full&go=daily";
 const URL_SHOWS = "https://onerland.com/?mode=full&go=shows";
 const URL_CHANT = "https://onerland.com/?mode=full&go=chant";
 const URL_TOOLS = "https://onerland.com/?mode=tools";
+const URL_TICKETS = "https://onerland.com/?mode=full&open=wallet";
 
-const C_RED = new Color("#DC2626");
+const C_RED = new Color("#DD0514");
+const C_RED_DEEP = new Color("#8D0D0E");
 const C_INK = new Color("#0F172A");
 const C_BODY = new Color("#475569");
 const C_MUTED = new Color("#64748B");
 const C_LINE = new Color("#CBD5E1");
-const C_TILE = new Color("#C6D0DD");
+const C_TILE = new Color("#FFFFFF");
+const C_TILE_BORDER = new Color("#CBD5E1");
 
 function pad2(n) {
   return String(n).padStart(2, "0");
@@ -23,7 +29,7 @@ function pad2(n) {
 
 function shanghaiParts(date) {
   const d = new Date(date.getTime() + 8 * 60 * 60 * 1000);
-  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), hh: d.getUTCHours(), mm: d.getUTCMinutes() };
 }
 
 function ymdText(parts) {
@@ -56,6 +62,21 @@ function parseMeta(platform) {
   }
 }
 
+function parseSaleTime(raw) {
+  const s = String(raw == null ? "" : raw).trim().replace(/\s+/g, "T");
+  if (!s) return NaN;
+  let text = s;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(text)) {
+    if (/T\d{2}:\d{2}$/.test(text)) text += ":00";
+    text += "+08:00";
+  }
+  const t = Date.parse(text);
+  if (!isNaN(t)) return t;
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]) - 8, Number(m[5]), 0);
+  return NaN;
+}
+
 function stationTail(text) {
   const t = String(text || "").trim();
   const dot = Math.max(t.lastIndexOf("·"), t.lastIndexOf("•"));
@@ -76,7 +97,8 @@ function stationFrom(theme, titleBody, city, venue) {
 
 function pickNextShow(rows) {
   if (!Array.isArray(rows)) return null;
-  const today = shanghaiParts(new Date());
+  const now = new Date();
+  const today = shanghaiParts(now);
   const todayKey = ymdText(today);
   let best = null;
 
@@ -93,15 +115,16 @@ function pickNextShow(rows) {
     if (!date) date = dateFromTitle(title);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < todayKey) continue;
 
-    // 连开多天按开始日期排序，取最早一天
     if (!best || date < best.date) {
       const titleParts = title.split("|");
       const artist = titleParts[0] && titleParts[0].trim() ? titleParts[0].trim() : "ONER";
       const titleBody = titleParts.length > 1 ? titleParts[1].trim() : "";
+      const timeText = String(meta.show_time || meta.showTime || meta.slot || meta.time_slot || "").trim();
       best = {
         date,
         artist,
-        station: stationFrom(meta.theme, titleBody, meta.city, meta.venue)
+        station: stationFrom(meta.theme, titleBody, meta.city, meta.venue),
+        timeText
       };
     }
   }
@@ -111,8 +134,55 @@ function pickNextShow(rows) {
   const targetUtc = Date.UTC(p[0], p[1] - 1, p[2]);
   const todayUtc = Date.UTC(today.y, today.m - 1, today.d);
   const days = Math.round((targetUtc - todayUtc) / 86400000);
-  best.dateLabel = `${p[1]}月${p[2]}日`;
+  best.dateLabel = `${p[1]}月${p[2]}日` + (best.timeText ? ` · ${best.timeText}` : "");
   best.countdown = days <= 0 ? "今天开演" : `还有 ${days} 天`;
+  return best;
+}
+
+function pickNextSale(rows) {
+  if (!Array.isArray(rows)) return null;
+  const now = Date.now();
+  let best = null;
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || typeof row !== "object") continue;
+    const title = String(row.title || "").trim();
+    if (title.indexOf("ARCHIVE|") === 0) continue;
+    const meta = parseMeta(row.platform);
+    const showStatus = String(meta.status || "").trim().toLowerCase();
+    if (showStatus === "canceled" || showStatus === "cancelled") continue;
+    const rounds = Array.isArray(meta.rounds) ? meta.rounds : [];
+    const city = String(meta.city || "").trim()
+      || stationFrom(meta.theme, "", "", meta.venue).replace(/站$/, "");
+    for (let j = 0; j < rounds.length; j++) {
+      const round = rounds[j];
+      if (!round || typeof round !== "object") continue;
+      const status = String(round.status || "").trim().toLowerCase();
+      if (status === "soldout" || status === "canceled" || status === "cancelled" || status === "pending") continue;
+      const ts = parseSaleTime(round.sale_time);
+      if (isNaN(ts) || ts <= now) continue;
+      // 开票时间必须早于演出日之后；已结束的场次不再提醒开票
+      const showDate = normalizeDate(meta.date) || dateFromTitle(title);
+      if (showDate && showDate < ymdText(shanghaiParts(new Date(now)))) continue;
+      if (!best || ts < best.ts) {
+        best = {
+          ts,
+          city: city || "ONERLAND",
+          roundName: String(round.round_name || "开票").trim() || "开票",
+          platform: String(round.platform || "大麦").trim() || "大麦"
+        };
+      }
+    }
+  }
+
+  if (!best) return null;
+  const p = shanghaiParts(new Date(best.ts));
+  const today = shanghaiParts(new Date(now));
+  const sameDay = p.y === today.y && p.m === today.m && p.d === today.d;
+  const days = Math.ceil((best.ts - now) / 86400000);
+  best.dateLabel = `${p.m}月${p.d}日 ${pad2(p.hh)}:${pad2(p.mm)} · ${best.platform}`;
+  best.countdown = sameDay ? "今天开票" : (days <= 1 ? "明天开票" : `还有 ${days} 天`);
   return best;
 }
 
@@ -124,7 +194,7 @@ async function loadRows() {
     req.timeoutInterval = 8;
     req.headers = {
       "Accept": "application/json",
-      "User-Agent": "ONERLAND-Scriptable/1.0"
+      "User-Agent": "ONERLAND-Scriptable/2.0"
     };
     const rows = await req.loadJSON();
     if (Array.isArray(rows)) {
@@ -151,122 +221,310 @@ function nextShanghaiMidnight() {
   return new Date(next - 8 * 60 * 60 * 1000);
 }
 
-async function main() {
-  const rows = await loadRows();
-  const info = pickNextShow(rows);
-  const family = config.widgetFamily || "medium";
+function parseConfig() {
+  const raw = String((config.widgetParameter || "")).trim().toLowerCase();
+  if (!raw || raw === "mixed") return { mode: "mixed" };
+  if (raw === "show" || raw === "sale") return { mode: raw };
+  const quick = raw.match(/^quick:(tickets|shows|chant|tools)$/);
+  if (quick) return { mode: "quick", quick: quick[1] };
+  return { mode: "mixed" };
+}
 
-  const widget = new ListWidget();
-  const gradient = new LinearGradient();
-  gradient.colors = [new Color("#FFFFFF"), new Color("#E8EEF5"), new Color("#C8D2DF")];
-  gradient.locations = [0, 0.58, 1];
-  gradient.startPoint = new Point(0, 0);
-  gradient.endPoint = new Point(1, 1);
-  widget.backgroundGradient = gradient;
-  widget.setPadding(12, 14, 12, 14);
-  widget.spacing = 8;
-  widget.url = URL_SHOWS;
-  widget.refreshAfterDate = nextShanghaiMidnight();
+function sectionsFor(family, cfg) {
+  if (cfg.mode === "show") return ["show"];
+  if (cfg.mode === "sale") return ["sale"];
+  if (cfg.mode === "quick") return ["quick"];
+  const f = family || "large";
+  if (f === "small") return ["show"];
+  // 真机上的大号 Scriptable 组件可能返回 "medium" 或别的尺寸名：除小号外一律给完整三块
+  return ["show", "sale", "quick"];
+}
 
-  const top = widget.addStack();
-  top.layoutHorizontally();
-  top.centerAlignContent();
-  top.spacing = 8;
+function addKicker(parent, text, large) {
+  const row = parent.addStack();
+  row.layoutHorizontally();
+  row.centerAlignContent();
+  row.spacing = 5;
+  const bar = row.addStack();
+  bar.size = new Size(14, 3);
+  bar.backgroundColor = C_RED;
+  bar.cornerRadius = 1.5;
+  const label = row.addText(text);
+  label.font = Font.boldSystemFont(large ? 11 : 9);
+  label.textColor = C_MUTED;
+  label.lineLimit = 1;
+  return row;
+}
 
-  const left = top.addStack();
+function buildShowBlock(widget, info, compact, large) {
+  const block = widget.addStack();
+  block.url = URL_SHOWS;
+
+  if (compact) {
+    block.layoutVertically();
+    block.spacing = 1;
+    addKicker(block, "下一场演出", false);
+    const titleText = block.addText(info ? `${info.artist} · ${info.station}` : "暂无待开演场次");
+    titleText.font = Font.boldSystemFont(13);
+    titleText.textColor = C_INK;
+    titleText.lineLimit = 1;
+    titleText.minimumScaleFactor = 0.65;
+    if (info) {
+      const dateText = block.addText(info.dateLabel);
+      dateText.font = Font.systemFont(10);
+      dateText.textColor = C_BODY;
+      dateText.lineLimit = 1;
+      dateText.minimumScaleFactor = 0.75;
+    }
+    block.addSpacer();
+    const countdownText = block.addText(info ? info.countdown : "—");
+    countdownText.font = Font.boldSystemFont(info ? 20 : 13);
+    countdownText.textColor = info ? C_RED : C_MUTED;
+    countdownText.lineLimit = 1;
+    countdownText.minimumScaleFactor = 0.6;
+    return block;
+  }
+
+  block.layoutHorizontally();
+  block.centerAlignContent();
+  block.spacing = 6;
+
+  const left = block.addStack();
   left.layoutVertically();
-  left.spacing = 2;
-
-  const kicker = left.addStack();
-  kicker.layoutHorizontally();
-  kicker.centerAlignContent();
-  kicker.spacing = 5;
-  const accent = kicker.addStack();
-  accent.size = new Size(16, 3);
-  accent.backgroundColor = C_RED;
-  accent.cornerRadius = 1.5;
-  const kickerText = kicker.addText("ONERLAND · 下一场");
-  kickerText.font = Font.boldSystemFont(10);
-  kickerText.textColor = C_MUTED;
-
-  const titleText = left.addText(info ? `${info.artist} · ${info.station}` : "ONERLAND");
-  titleText.font = Font.boldSystemFont(15);
+  left.spacing = large ? 3 : 2;
+  addKicker(left, "下一场演出", large);
+  const titleText = left.addText(info ? `${info.artist} · ${info.station}` : "暂无待开演场次");
+  titleText.font = Font.boldSystemFont(large ? 18 : 15);
   titleText.textColor = C_INK;
   titleText.lineLimit = 1;
   titleText.minimumScaleFactor = 0.65;
-
   if (info) {
     const dateText = left.addText(info.dateLabel);
-    dateText.font = Font.systemFont(11);
+    dateText.font = Font.systemFont(large ? 12 : 11);
     dateText.textColor = C_BODY;
     dateText.lineLimit = 1;
+    dateText.minimumScaleFactor = 0.75;
   }
-
-  top.addSpacer();
-
-  const countdownText = top.addText(info ? info.countdown : "暂无待开演场次");
-  countdownText.font = Font.boldSystemFont(info ? 24 : 13);
-  countdownText.textColor = C_RED;
+  block.addSpacer();
+  if (large) {
+    const right = block.addStack();
+    right.layoutVertically();
+    right.spacing = 0;
+    const countdown = info ? info.countdown : "—";
+    const m = countdown.match(/^还有\s+(\d+)\s+(.+)$/);
+    if (m) {
+      const lbl = right.addText("还有");
+      lbl.font = Font.boldSystemFont(11);
+      lbl.textColor = C_MUTED;
+      lbl.lineLimit = 1;
+      const numRow = right.addStack();
+      numRow.layoutHorizontally();
+      numRow.centerAlignContent();
+      numRow.spacing = 3;
+      const num = numRow.addText(m[1]);
+      num.font = Font.boldSystemFont(40);
+      num.textColor = C_RED;
+      num.lineLimit = 1;
+      const unit = numRow.addText(m[2]);
+      unit.font = Font.boldSystemFont(14);
+      unit.textColor = C_RED;
+      unit.lineLimit = 1;
+    } else if (info && countdown.indexOf("今天") === 0) {
+      const lbl = right.addText("今天");
+      lbl.font = Font.boldSystemFont(11);
+      lbl.textColor = C_MUTED;
+      lbl.lineLimit = 1;
+      const main = right.addText("开演");
+      main.font = Font.boldSystemFont(24);
+      main.textColor = C_RED;
+      main.lineLimit = 1;
+    } else {
+      const txt = right.addText(countdown);
+      txt.font = Font.boldSystemFont(info ? 28 : 13);
+      txt.textColor = info ? C_RED : C_MUTED;
+      txt.lineLimit = 2;
+      txt.minimumScaleFactor = 0.6;
+      txt.rightAlignText();
+    }
+    return block;
+  }
+  const countdownText = block.addText(info ? info.countdown : "—");
+  countdownText.font = Font.boldSystemFont(info ? 23 : 13);
+  countdownText.textColor = info ? C_RED : C_MUTED;
   countdownText.lineLimit = 2;
   countdownText.minimumScaleFactor = 0.6;
   countdownText.rightAlignText();
+  return block;
+}
 
-  if (family === "small") {
-    widget.addSpacer();
-    const hint = widget.addText("中号 / 大号显示四个入口");
-    hint.font = Font.systemFont(10);
-    hint.textColor = C_MUTED;
-    hint.centerAlignText();
-  } else {
-    widget.addSpacer(2);
-    const row = widget.addStack();
-    row.layoutHorizontally();
-    row.centerAlignContent();
-    row.spacing = 6;
-    row.addSpacer();
+function buildSaleBlock(widget, sale, compact, large) {
+  const block = widget.addStack();
+  block.url = URL_SHOWS;
 
-    const entries = [
-      { icon: "🖼️", label: "物料主界面", url: URL_MATERIALS },
-      { icon: "🎫", label: "演出卡", url: URL_SHOWS },
-      { icon: "📣", label: "应援宝典", url: URL_CHANT },
-      { icon: "🧰", label: "工具箱", url: URL_TOOLS }
-    ];
+  if (compact) {
+    block.layoutVertically();
+    block.spacing = 1;
+    addKicker(block, "最近开票", false);
+    const titleText = block.addText(sale ? `${sale.city} · ${sale.roundName}` : "暂无待开票");
+    titleText.font = Font.boldSystemFont(13);
+    titleText.textColor = sale ? C_INK : C_MUTED;
+    titleText.lineLimit = 1;
+    titleText.minimumScaleFactor = 0.65;
+    if (sale) {
+      const dateText = block.addText(sale.dateLabel);
+      dateText.font = Font.systemFont(9);
+      dateText.textColor = C_BODY;
+      dateText.lineLimit = 1;
+      dateText.minimumScaleFactor = 0.65;
+      block.addSpacer();
+      const countdownText = block.addText(sale.countdown);
+      countdownText.font = Font.boldSystemFont(18);
+      countdownText.textColor = C_RED;
+      countdownText.lineLimit = 1;
+      countdownText.minimumScaleFactor = 0.6;
+    }
+    return block;
+  }
 
-    entries.forEach(function (entry) {
-      const btn = row.addStack();
-      btn.layoutVertically();
-      btn.centerAlignContent();
-      btn.backgroundColor = new Color("#FFFFFF", 0.72);
-      btn.cornerRadius = 10;
-      btn.borderWidth = 1;
-      btn.borderColor = C_TILE;
-      btn.setPadding(6, 4, 6, 4);
-      btn.spacing = 2;
-      btn.url = entry.url;
+  block.layoutHorizontally();
+  block.centerAlignContent();
+  block.spacing = 6;
 
-      const icon = btn.addText(entry.icon);
-      icon.font = Font.systemFont(15);
-      icon.centerAlignText();
+  const left = block.addStack();
+  left.layoutVertically();
+  left.spacing = 2;
+  addKicker(left, "最近开票", large);
+  const titleText = left.addText(sale ? `${sale.city} · ${sale.roundName}` : "暂无待开票");
+  titleText.font = Font.boldSystemFont(large ? 15 : 14);
+  titleText.textColor = sale ? C_INK : C_MUTED;
+  titleText.lineLimit = 1;
+  titleText.minimumScaleFactor = 0.65;
+  if (sale) {
+    const dateText = left.addText(sale.dateLabel);
+    dateText.font = Font.systemFont(large ? 11 : 10);
+    dateText.textColor = C_BODY;
+    dateText.lineLimit = 1;
+    dateText.minimumScaleFactor = 0.7;
+  }
+  block.addSpacer();
+  if (sale) {
+    const countdownText = block.addText(sale.countdown);
+    countdownText.font = Font.boldSystemFont(large ? 20 : 18);
+    countdownText.textColor = C_RED;
+    countdownText.lineLimit = 2;
+    countdownText.minimumScaleFactor = 0.6;
+    countdownText.rightAlignText();
+  }
+  return block;
+}
 
-      const label = btn.addText(entry.label);
-      label.font = Font.boldSystemFont(10);
-      label.textColor = new Color("#334155");
-      label.lineLimit = 1;
-      label.minimumScaleFactor = 0.6;
-      label.centerAlignText();
-    });
+function buildQuickRow(widget, onlyKey, large) {
+  const row = widget.addStack();
+  row.layoutHorizontally();
+  row.centerAlignContent();
+  row.spacing = large ? 7 : 5;
 
-    row.addSpacer();
+  const entries = [
+    { key: "tickets", label: "票夹", url: URL_TICKETS },
+    { key: "shows", label: "演出", url: URL_SHOWS },
+    { key: "chant", label: "应援", url: URL_CHANT },
+    { key: "tools", label: "工具", url: URL_TOOLS }
+  ].filter(function (entry) { return !onlyKey || entry.key === onlyKey; });
+
+  row.addSpacer();
+  entries.forEach(function (entry) {
+    const tile = row.addStack();
+    tile.layoutHorizontally();
+    tile.centerAlignContent();
+    tile.backgroundColor = C_TILE;
+    tile.cornerRadius = large ? 11 : 10;
+    tile.borderWidth = 1;
+    tile.borderColor = C_TILE_BORDER;
+    tile.setPadding(4, 4, 4, 4);
+    tile.size = entries.length === 1 ? new Size(92, large ? 44 : 34) : new Size(large ? 68 : 62, large ? 44 : 32);
+    tile.url = entry.url;
+
+    const label = tile.addText(entry.label);
+    label.font = Font.boldSystemFont(large ? 13 : 11);
+    label.textColor = new Color("#334155");
+    label.lineLimit = 1;
+    label.minimumScaleFactor = 0.7;
+    label.centerAlignText();
+  });
+  row.addSpacer();
+  return row;
+}
+
+function addDivider(widget) {
+  const line = widget.addStack();
+  line.size = new Size(0, 1);
+  line.backgroundColor = C_LINE;
+}
+
+async function main() {
+  const rows = await loadRows();
+  const show = pickNextShow(rows);
+  const sale = pickNextSale(rows);
+  const rawFamily = config.runsInWidget ? (config.widgetFamily || "large") : "large";
+  // 只区分小号；其余（包括真机误报的 medium）一律按大号完整模板渲染
+  const family = rawFamily === "small" ? "small" : "large";
+  const cfg = parseConfig();
+  const sections = sectionsFor(family, cfg);
+  const compact = family === "small";
+  const large = family === "large";
+
+  const widget = new ListWidget();
+  const gradient = new LinearGradient();
+  // 不透明底色：iOS「清透/着色」图标外观下，透明渐变会被系统当成玻璃材质并强制白字
+  gradient.colors = [new Color("#FFFFFF"), new Color("#F1F5F9"), new Color("#DCE4EE")];
+  gradient.locations = [0, 0.6, 1];
+  gradient.startPoint = new Point(0, 0);
+  gradient.endPoint = new Point(1, 1);
+  widget.backgroundGradient = gradient;
+  widget.setPadding(large ? 16 : (compact ? 10 : 12), large ? 16 : (compact ? 10 : 12), large ? 16 : (compact ? 10 : 12), large ? 16 : (compact ? 10 : 14));
+  widget.spacing = compact ? 3 : (large ? 8 : 6);
+  widget.url = URL_SHOWS;
+  widget.refreshAfterDate = nextShanghaiMidnight();
+
+  const wantShow = sections.indexOf("show") !== -1;
+  const wantSale = sections.indexOf("sale") !== -1;
+  const wantQuick = sections.indexOf("quick") !== -1;
+
+  if (wantShow) {
+    buildShowBlock(widget, show, compact, large);
+  }
+  if (wantSale) {
+    if (wantShow) addDivider(widget);
+    buildSaleBlock(widget, sale, compact && !wantShow, large);
+  }
+  if (wantQuick) {
+    if (wantShow || wantSale) addDivider(widget);
+    // 大号/中号把快捷入口压到底部，避免内容缩在上半截、下方大片留白
+    if (!compact && (wantShow || wantSale)) widget.addSpacer();
+    buildQuickRow(widget, cfg.mode === "quick" ? cfg.quick : "", large);
   }
 
   if (config.runsInWidget) {
     Script.setWidget(widget);
   } else {
-    await widget.presentMedium();
+    if (family === "small") await widget.presentSmall();
+    else if (family === "large") await widget.presentLarge();
+    else await widget.presentMedium();
   }
   Script.complete();
 }
 
-main().catch(function () {
+main().catch(function (err) {
+  // 出错时把错误显示在组件上，避免静默失败后桌面一直停留在旧快照
+  try {
+    const w = new ListWidget();
+    w.backgroundColor = new Color("#FFF7F7");
+    w.setPadding(14, 14, 14, 14);
+    const t = w.addText("ONERLAND 小组件出错\n" + (err && err.message ? err.message : String(err)));
+    t.font = Font.systemFont(10);
+    t.textColor = new Color("#B91C1C");
+    t.lineLimit = 6;
+    Script.setWidget(w);
+  } catch (e2) {}
   Script.complete();
 });

@@ -167,10 +167,10 @@
           <span class="gv-badge-dark">iPhone 第三方配置</span>
           <span class="gv-iphone-title">Scriptable 桌面面板</span>
         </div>
-        <p class="gv-iphone-desc">下载 .scriptable 文件，用 Scriptable 导入，无需复制粘贴代码；桌面按钮可直达封面墙、演出、应援和工具。</p>
+        <p class="gv-iphone-desc">点一下直接添加进 Scriptable，无需复制粘贴代码；默认大号面板包含下一场演出、最近开票和票夹 / 演出 / 应援 / 工具四个入口。</p>
         <div class="gv-actions">
           <a class="gv-btn gv-btn-primary" href="./download/#iphone">查看配置步骤${icon('arrow')}</a>
-          <a class="gv-btn" href="./download/onerland-widget.scriptable" download>${icon('download')}下载 .scriptable</a>
+          <a class="gv-btn" href="scriptable:///add?scriptName=ONERLAND%E5%B0%8F%E7%BB%84%E4%BB%B6&amp;source=https%3A%2F%2Fonerland.com%2Fdownload%2Fonerland-widget.scriptable">${icon('download')}一键添加到 Scriptable</a>
         </div>
       </div>
       <div class="gv-subblock">
