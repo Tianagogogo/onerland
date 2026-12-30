@@ -1837,9 +1837,20 @@
     padding-bottom:calc(92px + env(safe-area-inset-bottom,0px));
   }
   .flow-top{
-    flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    flex:0 0 auto; display:flex; align-items:center; justify-content:flex-start;
     gap:12px; min-height:48px; margin:0 0 12px;
   }
+  .flow-top-left{
+    display:flex; align-items:center; gap:10px; min-width:0;
+  }
+  .flow-back{
+    flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+    min-height:40px; padding:0 12px; border-radius:999px;
+    border:1px solid rgba(203,213,225,.9); background:rgba(255,255,255,.86);
+    color:var(--body); font-size:14px; font-weight:650; white-space:nowrap;
+    cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .flow-back:active{ background:#eef2f7; }
   .flow-title{
     margin:0; display:flex; align-items:center; gap:10px;
     font-size:21px; line-height:1.25; font-weight:750; letter-spacing:-.01em;
@@ -1856,8 +1867,16 @@
     min-height:40px; padding:0 14px; border-radius:999px;
     border:1px solid rgba(203,213,225,.9); background:rgba(255,255,255,.86);
     color:var(--body); text-decoration:none; font-size:14px; font-weight:650;
-    white-space:nowrap;
+    white-space:nowrap; margin-left:auto;
   }
+  .focus-trial-pill + .flow-home{ margin-left:0; }
+  .flow-reselect{
+    align-self:center; min-height:40px; padding:0 16px; border-radius:999px;
+    border:1px solid var(--line); background:#fff; color:var(--body);
+    font-size:13.5px; font-weight:650; line-height:1.2; cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .flow-reselect:active{ background:#eef2f7; }
   .focus-trial-pill{
     margin-left:auto; flex:0 0 auto; display:inline-flex; align-items:center;
     padding:4px 9px; border-radius:999px; font-size:11px; font-weight:750;
@@ -3005,13 +3024,17 @@
 
   <section class="flow-screen" id="flowStep2" data-flow-step="2" aria-labelledby="flowTitle2">
     <header class="flow-top">
-      <h1 class="flow-title" id="flowTitle2"><span class="flow-stepno">2</span>点人</h1>
+      <div class="flow-top-left">
+        <button type="button" class="flow-back" id="flowBack2" aria-label="返回选视频">‹ 返回</button>
+        <h1 class="flow-title" id="flowTitle2"><span class="flow-stepno">2</span>点人</h1>
+      </div>
       <a class="flow-home" href="/" aria-label="返回 ONERLAND 主页">主页</a>
     </header>
     <div class="flow-body">
       <p class="flow-pick-hint" id="flowPickHint">正在框出画面里的人…</p>
       <div class="flow-stage-wrap" id="flowStageHost"></div>
       <button type="button" class="flow-primary flow-big" id="flowStartBtn">开始处理</button>
+      <button type="button" class="flow-reselect hidden" id="flowReselectBtn">重新选人</button>
       <button type="button" class="flow-more-toggle" id="flowStep2MoreBtn" aria-expanded="false" aria-controls="flowStep2More">选人说明 ▾</button>
       <div class="flow-more-panel hidden" id="flowStep2More">
         <p>自动先帮你框出画面里的人；点谁选谁，以你点的为准。</p>
@@ -3022,7 +3045,10 @@
 
   <section class="flow-screen" id="flowStep3" data-flow-step="3" aria-labelledby="flowTitle3">
     <header class="flow-top">
-      <h1 class="flow-title" id="flowTitle3"><span class="flow-stepno">3</span>处理中</h1>
+      <div class="flow-top-left">
+        <button type="button" class="flow-back" id="flowBack3" aria-label="返回选人">‹ 返回</button>
+        <h1 class="flow-title" id="flowTitle3"><span class="flow-stepno">3</span>处理中</h1>
+      </div>
       <a class="flow-home" href="/" aria-label="返回 ONERLAND 主页">主页</a>
     </header>
     <div class="flow-body">
@@ -3046,7 +3072,10 @@
 
   <section class="flow-screen" id="flowStep4" data-flow-step="4" aria-labelledby="flowTitle4">
     <header class="flow-top">
-      <h1 class="flow-title" id="flowTitle4"><span class="flow-stepno">4</span>成片</h1>
+      <div class="flow-top-left">
+        <button type="button" class="flow-back" id="flowBack4" aria-label="返回重选人物">‹ 返回</button>
+        <h1 class="flow-title" id="flowTitle4"><span class="flow-stepno">4</span>成片</h1>
+      </div>
       <a class="flow-home" href="/" aria-label="返回 ONERLAND 主页">主页</a>
     </header>
     <div class="flow-body">
@@ -4730,6 +4759,7 @@ function submitBatch(){
     return {seg:p.seg,t:p.t,box:p.box,manual:p.manual};
   });
   S.batchDoneCount=0;
+  S._batchTotal=S.batchQueue.length;
   S.batchSinglePass=true;
   S.batchSuppressAutoLost=false;
   S.batchSmoothCount=0;
@@ -4737,6 +4767,9 @@ function submitBatch(){
   var wrap=$("lostBatch");
   if(wrap){ wrap.classList.add("hidden"); wrap.innerHTML=""; }
   toast("已交上 "+S.batchQueue.length+" 段，依次重算这一小段，补完直接看成片");
+  if(typeof flowMode==="function" && flowMode()){
+    try{ flowCloseLost(); flowSetStep(3); }catch(e){}
+  }
   runBatchNext();
 }
 function runBatchNext(){
@@ -4755,6 +4788,10 @@ function runBatchNext(){
     S.keepers=[{box:S.selected,manual:S.selectedManual,t:item.t}];
   }
   document.body.classList.add("reidentifying");
+  if(typeof flowState!=="undefined"){
+    var btot=Math.max(1,S._batchTotal||(S.batchDoneCount+S.batchQueue.length+1));
+    flowState.batchLabel="正在补第 "+Math.min(btot,S.batchDoneCount+1)+"/"+btot+" 段";
+  }
   diag("一次点完没认准的段重算 "+fmt(seg.start)+"-"+fmt(seg.end)+
     "，队列还剩 "+S.batchQueue.length+" 段");
   onStartBtnClick();
@@ -5900,16 +5937,23 @@ $("trimStart").addEventListener("input",function(){
   if(S.processing || S.exporting){ this.value=S.trimStart; toast("正在处理，先别改剪切范围，跑完再改"); return; }
   setTrim(parseFloat(this.value),S.trimEnd,"start");
 });
+$("trimEnd").addEventListener("pointerdown",function(){
+  S._trimPickPrev=S.pickTime;
+});
 $("trimEnd").addEventListener("input",function(){
   if(S.processing || S.exporting){ this.value=S.trimEnd; toast("正在处理，先别改剪切范围，跑完再改"); return; }
+  if(S._trimPickPrev===undefined || S._trimPickPrev===null) S._trimPickPrev=S.pickTime;
   setTrim(S.trimStart,parseFloat(this.value),"end");
 });
 $("trimEnd").addEventListener("change",function(){
+  var prev=S._trimPickPrev;
+  S._trimPickPrev=undefined;
   if(S.processing || S.exporting || S.selected || !S.duration) return;
-  /* 拖完结束点后不再把选人格留在最后一帧：没人选时回到截取范围中间，
-     既看得到人物正面，也不会从尾帧起追导致反向追踪没速度。 */
-  if(S.pickTime > S.trimEnd-0.35){
-    seekPick(clamp(S.trimStart+(S.trimEnd-S.trimStart)/2,S.trimStart,S.trimEnd));
+  /* 拖完结束点后回到拖之前停的那一格，不擅自跳中点（中点可能正好被挡住）；
+     那一格被剪出去时才落到新的范围里。 */
+  if(prev!==undefined && prev!==null){
+    var t=clamp(prev,S.trimStart,S.trimEnd);
+    if(Math.abs(t-S.pickTime)>0.05) seekPick(t);
   }
 });
 $("trimFullBtn").addEventListener("click",function(){
@@ -11736,6 +11780,8 @@ $("cancelBtn").addEventListener("click",function(){
 
 function onStartBtnClick(){
   if(S.processing){ toast("正在处理中，等这一遍跑完"); return; }
+  if(typeof flowState!=="undefined" && !S.batchQueue && !S.batchSinglePass)
+    flowState.batchLabel="";
   if(!S.selected){
     toast(S.reidentifyFrom!==null ? "先在画面上点一下他本人，再点这个按钮" : "先点选要跟的人，再开始");
     if(S.reidentifyFrom!==null) $("sec-pick").scrollIntoView({behavior:"smooth",block:"start"});
@@ -16114,6 +16160,7 @@ function finishProcessing(fallbackReason){
       return;
     }
     S.batchQueue=null;
+    if(typeof flowState!=="undefined") flowState.batchLabel="";
     if(S.batchSnapshot){
       S.selected=S.batchSnapshot.selected;
       S.selectedManual=S.batchSnapshot.selectedManual;
@@ -16932,14 +16979,15 @@ var flowState={
   step:1, fileError:false, detectFile:null, detectStarted:false,
   watchTimer:null, pollTimer:null, secondaryOpen:false, secondaryTab:"compose",
   exportReady:false, dirty:false, lostAutoShown:false, paused:false,
-  procPhase:"", procPct:0
+  procPhase:"", procPct:0, batchLabel:""
 };
 function flowMode(){ return document.body.classList.contains("flow-mode"); }
 function flowProcSet(phase,pct){
   flowState.procPhase=phase||"";
   flowState.procPct=Math.max(0,Math.min(100,Math.round(pct||0)));
   var sub=$("flowProcSub");
-  if(sub) sub.textContent=(phase?phase+" · ":"")+flowState.procPct+"%";
+  if(sub) sub.textContent=(flowState.batchLabel?flowState.batchLabel+" · ":"")+
+    (phase?phase+" · ":"")+flowState.procPct+"%";
   var bar=$("progBar");
   if(bar) bar.style.width=flowState.procPct+"%";
 }
@@ -17059,7 +17107,11 @@ function flowSyncStep1(){
 function flowSyncPick(){
   var hint=$("flowPickHint"); if(!hint) return;
   var selected=!!(S.selected && S.selected.w>0);
-  if(S.detectBusy){
+  var rb=$("flowReselectBtn");
+  if(rb) rb.classList.toggle("hidden", !selected);
+  if(S.processing && flowState.step===2){
+    hint.textContent="正在取消上一遍，稍等一下…";
+  } else if(S.detectBusy){
     hint.textContent="正在框出画面里的人… 也可以直接点画面上的人";
   } else if(selected){
     hint.textContent="已经选好了，点下面「开始处理」";
@@ -17319,6 +17371,41 @@ function flowBind(){
     setTimeout(flowSyncStep1,0);
     if(flowState.step===2){ flowLayoutStage(); setTimeout(flowLayoutStage,120); }
   });
+  var back2=$("flowBack2");
+  if(back2) back2.addEventListener("click",function(){
+    if(S.processing || S.exporting){ toast("正在处理，先等结束或点返回取消"); return; }
+    flowSetStep(1);
+    flowSyncStep1();
+  });
+  var back3=$("flowBack3");
+  if(back3) back3.addEventListener("click",function(){
+    if(S.processing){
+      S.cancelFlag=true;
+      try{ resolvePauseGate({skip:true}); }catch(e){}
+    }
+    flowSetStep(2);
+    flowSyncPick();
+    toast(S.processing ? "已取消这一遍，返回选人" : "已返回选人");
+  });
+  var back4=$("flowBack4");
+  if(back4) back4.addEventListener("click",function(){
+    if(S.processing || S.exporting){ toast("正在处理/保存，等这一遍结束再返回"); return; }
+    flowCloseLost();
+    flowSetStep(2);
+    flowSyncPick();
+  });
+  var reselect=$("flowReselectBtn");
+  if(reselect) reselect.addEventListener("click",function(){
+    if(S.processing || S.exporting){ toast("正在处理，等跑完再重新选人"); return; }
+    S.selected=null; S.selectedT=null; S.selectedManual=false;
+    S.manualBoxes=[]; S.keepers=[];
+    if(typeof clearManualBoxes==="function") clearManualBoxes();
+    refreshActionButtons(); updateStartHint(); drawOverlay();
+    var ps=$("pickStatus");
+    if(ps) ps.innerHTML="<b>已清除选框。</b>在画面上点一下要跟的人，点谁选谁。";
+    flowSyncPick();
+    toast("已清除，重新点一下要跟的人");
+  });
   var start=$("flowStartBtn");
   if(start) start.addEventListener("click",function(){
     if(S.processing || S.exporting) return;
@@ -17444,16 +17531,6 @@ function flowBind(){
       else { flowOpenLost(); }
     },380);
   });
-  document.addEventListener("click",function(e){
-    var b=e.target.closest ? e.target.closest("#batchSubmitBtn") : null;
-    if(!b) return;
-    setTimeout(function(){
-      if(S.processing || S.batchQueue){
-        flowCloseLost();
-        flowSetStep(3);
-      }
-    },90);
-  },true);
   function flowOnResize(){
     requestAnimationFrame(function(){
       if(flowState.paused) flowLayoutPauseStage(); else flowLayoutStage();
