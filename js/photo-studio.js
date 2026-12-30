@@ -183,7 +183,7 @@
       if (typeof createImageBitmap === 'function') return await createImageBitmap(file);
     } catch (e) { if (!isHeic) { /* 回退 Image */ } }
     if (isHeic) {
-      const urls = ['./assets/vendor/heic2any.min.js', 'https://registry.npmmirror.com/heic2any/0.0.4/files/dist/heic2any.min.js', 'https://unpkg.zhimg.com/heic2any@0.0.4/dist/heic2any.min.js', 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'];
+      const urls = ['./assets/vendor/heic2any.min.js', 'https://registry.npmmirror.com/heic2any-lite/1.1.0/files/dist/heic2any.min.js', 'https://unpkg.zhimg.com/heic2any-lite@1.1.0/dist/heic2any.min.js', 'https://cdn.jsdelivr.net/npm/heic2any-lite@1.1.0/dist/heic2any.min.js'];
       let lib = window.heic2any;
       if (!lib) {
         await new Promise((res, rej) => { let i = 0; const next = () => { if (i >= urls.length) return rej(new Error('HEIC 解码库加载失败')); const s = document.createElement('script'); s.src = urls[i++]; s.async = true; s.onload = () => window.heic2any ? res() : next(); s.onerror = () => { s.remove(); next(); }; document.head.appendChild(s); }; next(); });

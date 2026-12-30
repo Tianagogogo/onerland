@@ -1,5 +1,5 @@
 /* ================= Wave-2B 影像与音视频工具（纯本地 / 重库全部按需懒加载） =================
- * 零 Supabase 请求；heic2any / jsPDF / ffmpeg.wasm / gif.js 仅在用户点击对应操作时加载。
+ * 零 Supabase 请求；heic2any-lite / jsPDF / mp4-muxer / gif.js 仅在用户点击对应操作时加载。
  * 图片导出统一走 window.openLocalImagePreview（长按保存 + 下载按钮）。
  */
 (function () {
@@ -104,7 +104,7 @@
   function ensureHeic2Any() {
     if (window.heic2any) return Promise.resolve(window.heic2any);
     if (heicPromise) return heicPromise;
-    heicPromise = loadVendorLib('heic2any', '0.0.4', 'dist/heic2any.min.js', 'heic2any', './assets/vendor/heic2any.min.js').catch(e => { heicPromise = null; throw e; });
+    heicPromise = loadVendorLib('heic2any-lite', '1.1.0', 'dist/heic2any.min.js', 'heic2any', './assets/vendor/heic2any.min.js').catch(e => { heicPromise = null; throw e; });
     return heicPromise;
   }
   let jspdfPromise = null;
@@ -196,199 +196,321 @@
     return selfieSegLibPromise;
   }
 
-  // ---------- 视频处理工具懒加载（国内镜像优先 + 海外回退；25MB+ 大文件按需下载并缓存到 IndexedDB） ----------
-  const FFMPEG_ESM_BASES = [
-    'https://registry.npmmirror.com/@ffmpeg/ffmpeg/0.12.15/files/dist/esm/',
-    'https://unpkg.zhimg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm/',
-    'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/'
-  ];
-  const CORE_ESM_BASES = [
-    'https://registry.npmmirror.com/@ffmpeg/core/0.12.10/files/dist/esm/',
-    'https://unpkg.zhimg.com/@ffmpeg/core@0.12.10/dist/esm/',
-    'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/'
-  ];
-  // 固定版本资产清单（size 为实际字节数，用于首次下载真实百分比；任意镜像文件内容一致）
-  const FFMPEG_ASSET_VERSION = 'ffmpeg-0.12.15_core-0.12.10';
-  const FFMPEG_ASSETS = [
-    { path: 'utils.js', group: 'esm', size: 138 },
-    { path: 'const.js', group: 'esm', size: 1016 },
-    { path: 'errors.js', group: 'esm', size: 332 },
-    { path: 'types.js', group: 'esm', size: 295 },
-    { path: 'worker.js', group: 'esm', size: 5085 },
-    { path: 'index.js', group: 'esm', size: 58 },
-    { path: 'classes.js', group: 'esm', size: 9747 },
-    { path: 'ffmpeg-core.js', group: 'core', size: 111804 },
-    { path: 'ffmpeg-core.wasm', group: 'core', size: 32232419 }
-  ];
-  const FFMPEG_ASSET_TOTAL = FFMPEG_ASSETS.reduce((n, a) => n + a.size, 0);
-  const MEDIA_CACHE_DB = 'onerland_media_tools_v1';
-  const MEDIA_CACHE_STORE = 'assets';
-  let mediaCacheDbPromise = null;
-  function openMediaCacheDb() {
-    if (mediaCacheDbPromise) return mediaCacheDbPromise;
-    mediaCacheDbPromise = new Promise(resolve => {
-      if (typeof indexedDB === 'undefined') { resolve(null); return; }
-      try {
-        const req = indexedDB.open(MEDIA_CACHE_DB, 1);
-        req.onupgradeneeded = () => {
-          try {
-            if (!req.result.objectStoreNames.contains(MEDIA_CACHE_STORE)) req.result.createObjectStore(MEDIA_CACHE_STORE);
-          } catch (e) {}
-        };
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(null);
-        req.onblocked = () => resolve(null);
-      } catch (e) { resolve(null); }
-    });
-    return mediaCacheDbPromise;
+  // ---------- 本地音视频引擎（WebCodecs + mp4-muxer，MIT） ----------
+  let mp4MuxerPromise = null;
+  function ensureMp4Muxer() {
+    if (window.Mp4Muxer) return Promise.resolve(window.Mp4Muxer);
+    if (mp4MuxerPromise) return mp4MuxerPromise;
+    mp4MuxerPromise = loadVendorLib('mp4-muxer', '5.2.2', 'build/mp4-muxer.js', 'Mp4Muxer', './assets/vendor/mp4-muxer.js')
+      .then(() => window.Mp4Muxer)
+      .catch(err => { mp4MuxerPromise = null; throw err; });
+    return mp4MuxerPromise;
   }
-  function mediaCacheGet(key) {
-    return openMediaCacheDb().then(db => new Promise(resolve => {
-      if (!db) { resolve(null); return; }
-      try {
-        const tx = db.transaction(MEDIA_CACHE_STORE, 'readonly');
-        const req = tx.objectStore(MEDIA_CACHE_STORE).get(key);
-        req.onsuccess = () => resolve(req.result && req.result.byteLength ? req.result : null);
-        req.onerror = () => resolve(null);
-      } catch (e) { resolve(null); }
-    })).catch(() => null);
+  function hasVideoEncoder() {
+    return typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
   }
-  function mediaCachePut(key, buf) {
-    return openMediaCacheDb().then(db => new Promise(resolve => {
-      if (!db || !buf) { resolve(false); return; }
-      try {
-        const tx = db.transaction(MEDIA_CACHE_STORE, 'readwrite');
-        tx.objectStore(MEDIA_CACHE_STORE).put(buf, key);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-        tx.onabort = () => resolve(false);
-      } catch (e) { resolve(false); }
-    })).catch(() => false);
+  function hasAudioEncoder() {
+    return typeof window.AudioEncoder === 'function' && typeof window.AudioData === 'function';
   }
-  async function fetchFFmpegAsset(url, onBytes) {
-    const res = await fetch(url, { mode: 'cors' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    if (!res.body || typeof res.body.getReader !== 'function') {
-      const buf = await res.arrayBuffer();
-      onBytes(buf.byteLength);
-      return buf;
-    }
-    const reader = res.body.getReader();
-    const chunks = [];
-    let loaded = 0;
-    while (true) {
-      const step = await reader.read();
-      if (step.done) break;
-      const chunk = step.value;
-      if (!chunk || !chunk.byteLength) continue;
-      chunks.push(chunk);
-      loaded += chunk.byteLength;
-      onBytes(loaded);
-    }
-    const out = new Uint8Array(loaded);
-    let offset = 0;
-    for (const ch of chunks) { out.set(ch, offset); offset += ch.byteLength; }
-    return out.buffer;
-  }
-  const ffmpegState = { instance: null, loaded: false, loading: null, onProgress: null, onLog: null };
-  async function buildFFmpegBlobs(onProgress) {
-    let lastErr = null;
-    const loadedByPath = {};
-    let cacheHits = 0;
-    const emit = extra => {
-      if (typeof onProgress !== 'function') return;
-      let loaded = 0;
-      FFMPEG_ASSETS.forEach(a => { loaded += Math.min(a.size, loadedByPath[a.path] || 0); });
-      loaded = Math.min(FFMPEG_ASSET_TOTAL, loaded);
-      const percent = Math.min(100, Math.round(loaded / FFMPEG_ASSET_TOTAL * 100));
-      try { onProgress(Object.assign({ loaded, total: FFMPEG_ASSET_TOTAL, percent, cacheHits, allCached: cacheHits === FFMPEG_ASSETS.length }, extra || {})); } catch (e) {}
-    };
-    async function acquireAsset(asset, base) {
-      const key = FFMPEG_ASSET_VERSION + ':' + asset.path;
-      const cached = await mediaCacheGet(key);
-      if (cached) {
-        cacheHits += 1;
-        loadedByPath[asset.path] = cached.byteLength;
-        emit({ status: 'cache', file: asset.path, attempt: 0 });
-        return cached;
-      }
-      let lastLocalErr = null;
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        loadedByPath[asset.path] = 0;
-        emit({ status: attempt > 1 ? 'retry' : 'download', file: asset.path, attempt });
+  async function decodeAudioFile(file) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('浏览器不支持音频解码');
+    const ac = new AC();
+    try {
+      const buf = await file.arrayBuffer();
+      const audio = await new Promise((resolve, reject) => {
+        let settled = false;
+        const ok = b => { if (!settled) { settled = true; resolve(b); } };
+        const fail = e => { if (!settled) { settled = true; reject(e || new Error('decode-failed')); } };
         try {
-          const buf = await fetchFFmpegAsset(base + asset.path, bytes => {
-            loadedByPath[asset.path] = bytes;
-            emit({ status: 'download', file: asset.path, attempt });
-          });
-          loadedByPath[asset.path] = buf.byteLength;
-          emit({ status: 'download', file: asset.path, attempt });
-          await mediaCachePut(key, buf);
-          return buf;
-        } catch (err) {
-          lastLocalErr = err;
-          loadedByPath[asset.path] = 0;
-          if (attempt < 2) await new Promise(r => setTimeout(r, 500));
+          const p = ac.decodeAudioData(buf, ok, fail);
+          if (p && typeof p.catch === 'function') p.catch(fail);
+        } catch (e) { fail(e); }
+      });
+      try { await ac.close(); } catch (_) {}
+      if (!audio || !audio.length) throw new Error('empty-audio');
+      return audio;
+    } catch (e) {
+      try { await ac.close(); } catch (_) {}
+      throw new Error('没有读取到这个文件的音轨，请确认文件包含声音');
+    }
+  }
+  function encodeWavBlob(audio, start, dur) {
+    const sr = audio.sampleRate;
+    const ch = Math.max(1, Math.min(2, audio.numberOfChannels || 1));
+    const startF = Math.max(0, Math.floor((start || 0) * sr));
+    const endF = Math.min(audio.length, Math.ceil(((start || 0) + (dur || audio.duration || 0)) * sr));
+    const frames = Math.max(0, endF - startF);
+    const ab = new ArrayBuffer(44 + frames * ch * 2);
+    const dv = new DataView(ab);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF'); dv.setUint32(4, 36 + frames * ch * 2, true); writeStr(8, 'WAVE');
+    writeStr(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+    dv.setUint16(22, ch, true); dv.setUint32(24, sr, true);
+    dv.setUint32(28, sr * ch * 2, true); dv.setUint16(32, ch * 2, true); dv.setUint16(34, 16, true);
+    writeStr(36, 'data'); dv.setUint32(40, frames * ch * 2, true);
+    const chans = [];
+    for (let c = 0; c < ch; c++) chans.push(audio.getChannelData(c));
+    let off = 44;
+    for (let i = 0; i < frames; i++) {
+      for (let c = 0; c < ch; c++) {
+        const raw = chans[c][startF + i] || 0;
+        const v = Math.max(-1, Math.min(1, raw));
+        dv.setInt16(off, v < 0 ? v * 0x8000 : v * 0x7FFF, true);
+        off += 2;
+      }
+    }
+    return new Blob([ab], { type: 'audio/wav' });
+  }
+  async function makeAudioEncoderConfig(audio) {
+    if (!hasAudioEncoder()) return null;
+    const channels = Math.max(1, Math.min(2, audio.numberOfChannels || 1));
+    const config = { codec: 'mp4a.40.2', sampleRate: audio.sampleRate, numberOfChannels: channels, bitrate: 160000 };
+    try {
+      const res = await AudioEncoder.isConfigSupported(config);
+      if (res && res.supported) return { config, channels };
+    } catch (_) {}
+    return null;
+  }
+  async function encodeAudioChunks(audio, start, dur, channels, onProgress, isCancelled) {
+    const chunks = [];
+    let encErr = null;
+    const enc = new AudioEncoder({
+      output: (chunk, meta) => chunks.push({ chunk, meta }),
+      error: e => { encErr = e || new Error('audio-encode-failed'); }
+    });
+    enc.configure({ codec: 'mp4a.40.2', sampleRate: audio.sampleRate, numberOfChannels: channels, bitrate: 160000 });
+    const sr = audio.sampleRate;
+    const startF = Math.max(0, Math.floor((start || 0) * sr));
+    const endF = Math.min(audio.length, Math.ceil(((start || 0) + (dur || audio.duration || 0)) * sr));
+    const total = Math.max(0, endF - startF);
+    const chans = [];
+    for (let c = 0; c < channels; c++) chans.push(audio.getChannelData(c));
+    const BLOCK = 4096;
+    try {
+      for (let off = 0; off < total; off += BLOCK) {
+        if (isCancelled && isCancelled()) throw new Error('cancelled');
+        if (encErr) throw encErr;
+        const n = Math.min(BLOCK, total - off);
+        const planar = new Float32Array(n * channels);
+        for (let c = 0; c < channels; c++) {
+          planar.set(chans[c].subarray(startF + off, startF + off + n), c * n);
+        }
+        const ad = new AudioData({
+          format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: channels,
+          timestamp: Math.round(off / sr * 1e6), data: planar
+        });
+        enc.encode(ad);
+        ad.close();
+        if (onProgress) onProgress(total ? Math.min(1, (off + n) / total) : 1);
+        if (off % (BLOCK * 8) === 0) await tick();
+      }
+      await enc.flush();
+      if (encErr) throw encErr;
+    } finally {
+      try { enc.close(); } catch (_) {}
+    }
+    return chunks;
+  }
+  function centerCropRect(vw, vh, aspect) {
+    if (!aspect || !isFinite(aspect) || aspect <= 0) return { x: 0, y: 0, w: vw, h: vh };
+    const srcAspect = vw / vh;
+    if (aspect > srcAspect) {
+      const h = Math.round(vw / aspect);
+      return { x: 0, y: Math.round((vh - h) / 2), w: vw, h };
+    }
+    const w = Math.round(vh * aspect);
+    return { x: Math.round((vw - w) / 2), y: 0, w, h };
+  }
+  function seekVideoTo(video, t) {
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (done) return; done = true; clearTimeout(timer); video.removeEventListener('seeked', finish); resolve(); };
+      const timer = setTimeout(finish, 2500);
+      video.addEventListener('seeked', finish);
+      try { video.currentTime = Math.max(0, t); } catch (_) { finish(); }
+    });
+  }
+  function patchMovBrand(bytes) {
+    const out = new Uint8Array(bytes);
+    if (out.length >= 12 && String.fromCharCode(out[4], out[5], out[6], out[7]) === 'ftyp') {
+      out.set([0x71, 0x74, 0x20, 0x20], 8);
+      const size = ((out[0] << 24) | (out[1] << 16) | (out[2] << 8) | out[3]) >>> 0;
+      if (size >= 20 && size <= out.length) out.set([0x71, 0x74, 0x20, 0x20], 16);
+    }
+    return out;
+  }
+  async function extractAudioFile(file, fmt, hooks) {
+    const hook = hooks || {};
+    if (fmt === 'wav') {
+      const audio = await decodeAudioFile(file);
+      const blob = encodeWavBlob(audio, 0, audio.duration);
+      if (hook.onProgress) hook.onProgress(1);
+      return { blob, ext: 'wav', mime: 'audio/wav' };
+    }
+    if (!hasAudioEncoder()) throw new Error('当前浏览器不支持导出 M4A，请改用 WAV');
+    const audio = await decodeAudioFile(file);
+    const info = await makeAudioEncoderConfig(audio);
+    if (!info) throw new Error('当前浏览器不支持导出 M4A，请改用 WAV');
+    const chunks = await encodeAudioChunks(audio, 0, audio.duration, info.channels, hook.onProgress, hook.isCancelled);
+    const mm = await ensureMp4Muxer();
+    const muxer = new mm.Muxer({
+      target: new mm.ArrayBufferTarget(),
+      audio: { codec: 'aac', sampleRate: audio.sampleRate, numberOfChannels: info.channels },
+      fastStart: 'in-memory'
+    });
+    chunks.forEach(c => muxer.addAudioChunk(c.chunk, c.meta));
+    muxer.finalize();
+    const bytes = new Uint8Array(muxer.target.buffer);
+    return { blob: new Blob([bytes], { type: 'audio/mp4' }), ext: 'm4a', mime: 'audio/mp4' };
+  }
+  async function transcodeVideoClip(file, opts, hooks) {
+    if (!hasVideoEncoder()) throw new Error('当前浏览器不支持本地转视频，请换用新版 Chrome 或 Safari');
+    const hook = hooks || {};
+    const optsObj = opts || {};
+    const start = Math.max(0, Number(optsObj.start) || 0);
+    const dur = Math.max(0.1, Number(optsObj.duration) || 0.1);
+    const mm = await ensureMp4Muxer();
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('playsinline', '');
+    try {
+      await new Promise((resolve, reject) => {
+        let done = false;
+        const ok = () => { if (done) return; done = true; resolve(); };
+        const fail = () => { if (done) return; done = true; reject(new Error('视频读取失败')); };
+        v.addEventListener('loadedmetadata', ok, { once: true });
+        v.addEventListener('error', fail, { once: true });
+        v.src = url;
+        try { v.load(); } catch (_) {}
+        setTimeout(() => { if (v.readyState >= 1) ok(); }, 7000);
+      });
+      if (!v.videoWidth || !v.videoHeight) throw new Error('视频读取失败');
+      const srcCrop = optsObj.crop && optsObj.crop.w ? optsObj.crop : centerCropRect(v.videoWidth, v.videoHeight, optsObj.aspect || (v.videoWidth / v.videoHeight));
+      const crop = {
+        x: Math.max(0, Math.min(v.videoWidth - 2, Math.round(srcCrop.x || 0))),
+        y: Math.max(0, Math.min(v.videoHeight - 2, Math.round(srcCrop.y || 0))),
+        w: Math.max(2, Math.min(v.videoWidth - Math.max(0, Math.round(srcCrop.x || 0)), Math.round(srcCrop.w || v.videoWidth))),
+        h: Math.max(2, Math.min(v.videoHeight - Math.max(0, Math.round(srcCrop.y || 0)), Math.round(srcCrop.h || v.videoHeight)))
+      };
+      let outW = Math.max(2, Math.floor(crop.w / 2) * 2), outH = Math.max(2, Math.floor(crop.h / 2) * 2);
+      const maxSide = 1920;
+      if (Math.max(outW, outH) > maxSide) {
+        const sc = maxSide / Math.max(outW, outH);
+        outW = Math.max(2, Math.floor(outW * sc / 2) * 2);
+        outH = Math.max(2, Math.floor(outH * sc / 2) * 2);
+      }
+      const fps = 30;
+      const audio = await decodeAudioFile(file).catch(() => null);
+      let audioChunks = [], audioMeta = null;
+      if (audio) {
+        const ainfo = await makeAudioEncoderConfig(audio).catch(() => null);
+        if (ainfo) {
+          try {
+            audioChunks = await encodeAudioChunks(audio, start, dur, ainfo.channels, p => { if (hook.onProgress) hook.onProgress(0.05 + p * 0.25); }, hook.isCancelled);
+            audioMeta = { sampleRate: audio.sampleRate, channels: ainfo.channels };
+          } catch (e) {
+            if (e && e.message === 'cancelled') throw e;
+            audioChunks = []; audioMeta = null;
+          }
         }
       }
-      throw lastLocalErr;
-    }
-    for (let i = 0; i < FFMPEG_ESM_BASES.length; i++) {
-      const esmBase = FFMPEG_ESM_BASES[i];
-      const coreBase = CORE_ESM_BASES[Math.min(i, CORE_ESM_BASES.length - 1)];
-      try {
-        const bufs = {};
-        for (const asset of FFMPEG_ASSETS) {
-          bufs[asset.path] = await acquireAsset(asset, asset.group === 'core' ? coreBase : esmBase);
+      const muxerCfg = { target: new mm.ArrayBufferTarget(), video: { codec: 'avc', width: outW, height: outH }, fastStart: false };
+      if (audioMeta) muxerCfg.audio = { codec: 'aac', sampleRate: audioMeta.sampleRate, numberOfChannels: audioMeta.channels };
+      const muxer = new mm.Muxer(muxerCfg);
+      audioChunks.forEach(c => muxer.addAudioChunk(c.chunk, c.meta));
+      const bitrate = Math.max(600000, Math.min(6000000, Math.round(outW * outH * fps * 0.13)));
+      let codec = null;
+      for (const c of ['avc1.42001f', 'avc1.4d0020', 'avc1.640028']) {
+        try {
+          const r = await VideoEncoder.isConfigSupported({ codec: c, width: outW, height: outH, bitrate, framerate: fps });
+          if (r && r.supported) { codec = c; break; }
+        } catch (_) {}
+      }
+      if (!codec) throw new Error('当前浏览器不支持视频编码');
+      let encErr = null;
+      const encoder = new VideoEncoder({
+        output: (chunk, meta) => {
+          try { muxer.addVideoChunk(chunk, meta); }
+          catch (e) { encErr = e || new Error('video-mux-failed'); }
+        },
+        error: e => { encErr = e || new Error('video-encode-failed'); }
+      });
+      encoder.configure({ codec, width: outW, height: outH, bitrate, framerate: fps });
+      const canvas = document.createElement('canvas');
+      canvas.width = outW; canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      let frameCount = 0, lastT = -1, firstFrameTime = -1;
+      const encodeCanvas = (mediaTime) => {
+        ctx.drawImage(v, crop.x, crop.y, crop.w, crop.h, 0, 0, outW, outH);
+        if (firstFrameTime < 0) firstFrameTime = mediaTime;
+        const ts = Math.max(0, Math.round((mediaTime - firstFrameTime) * 1e6));
+        const frame = new VideoFrame(canvas, { timestamp: ts, duration: Math.round(1e6 / fps) });
+        encoder.encode(frame, { keyFrame: frameCount % fps === 0 });
+        frame.close();
+        frameCount++;
+      };
+      const end = Math.min(isFinite(v.duration) && v.duration > 0 ? v.duration : start + dur, start + dur);
+      const span = Math.max(0.1, end - start);
+      await seekVideoTo(v, start);
+      if (typeof v.requestVideoFrameCallback === 'function') {
+        await new Promise((resolve, reject) => {
+          let finished = false, timer = null;
+          const onEnded = () => finish();
+          const finish = err => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            v.removeEventListener('ended', onEnded);
+            try { v.pause(); } catch (_) {}
+            if (err) reject(err); else resolve();
+          };
+          v.addEventListener('ended', onEnded, { once: true });
+          const onFrame = (now, meta) => {
+            if (finished) return;
+            if (hook.isCancelled && hook.isCancelled()) { finish(new Error('cancelled')); return; }
+            if (encErr) { finish(encErr); return; }
+            const t = meta && typeof meta.mediaTime === 'number' ? meta.mediaTime : v.currentTime;
+            if (t >= start - 0.03 && (lastT < 0 || t - lastT >= 1 / (fps * 1.25))) {
+              try {
+                encodeCanvas(t);
+                lastT = t;
+                if (hook.onProgress) hook.onProgress(0.35 + Math.min(1, Math.max(0, (t - start) / span)) * 0.55);
+              } catch (e) { finish(e); return; }
+            }
+            if (t >= end - 0.05 || v.ended) { finish(); return; }
+            v.requestVideoFrameCallback(onFrame);
+          };
+          v.requestVideoFrameCallback(onFrame);
+          timer = setTimeout(() => finish(new Error('视频处理超时，请换一个更短的视频再试')), Math.max(15000, dur * 2500 + 10000));
+          const p = v.play();
+          if (p && typeof p.catch === 'function') p.catch(() => finish(new Error('浏览器阻止了视频处理播放，请再点一次按钮')));
+        });
+      } else {
+        const totalFrames = Math.max(1, Math.round(span * fps));
+        for (let i = 0; i < totalFrames; i++) {
+          if (hook.isCancelled && hook.isCancelled()) throw new Error('cancelled');
+          if (encErr) throw encErr;
+          const t = Math.min(end - 0.001, start + i / fps);
+          await seekVideoTo(v, t);
+          encodeCanvas(t);
+          if (hook.onProgress) hook.onProgress(0.35 + Math.min(1, (i + 1) / totalFrames) * 0.55);
+          if (i % 4 === 0) await tick();
         }
-        const dec = new TextDecoder('utf-8');
-        const src = p => dec.decode(new Uint8Array(bufs[p]));
-        const makeURL = (data, mime) => URL.createObjectURL(new Blob([data], { type: mime }));
-        const constURL = makeURL(src('const.js'), 'text/javascript');
-        const errURL = makeURL(src('errors.js'), 'text/javascript');
-        const utilsURL = makeURL(src('utils.js'), 'text/javascript');
-        const typesURL = makeURL(src('types.js'), 'text/javascript');
-        const classesSrc = src('classes.js')
-          .replace(/["']\.\/const\.js["']/g, JSON.stringify(constURL))
-          .replace(/["']\.\/utils\.js["']/g, JSON.stringify(utilsURL))
-          .replace(/["']\.\/errors\.js["']/g, JSON.stringify(errURL));
-        const classesURL = makeURL(classesSrc, 'text/javascript');
-        const indexSrc = src('index.js')
-          .replace(/["']\.\/classes\.js["']/g, JSON.stringify(classesURL))
-          .replace(/["']\.\/types\.js["']/g, JSON.stringify(typesURL));
-        const indexURL = makeURL(indexSrc, 'text/javascript');
-        const workerSrc = src('worker.js')
-          .replace(/["']\.\/const\.js["']/g, JSON.stringify(constURL))
-          .replace(/["']\.\/errors\.js["']/g, JSON.stringify(errURL));
-        const classWorkerURL = makeURL(workerSrc, 'text/javascript');
-        const coreURL = makeURL(bufs['ffmpeg-core.js'], 'text/javascript');
-        const wasmURL = makeURL(bufs['ffmpeg-core.wasm'], 'application/wasm');
-        const mod = await import(/* webpackIgnore: true */ indexURL);
-        if (!mod || !mod.FFmpeg) throw new Error('视频处理工具没准备好，请检查网络后重试');
-        emit({ status: 'done', file: '', attempt: 0 });
-        return { classWorkerURL, coreURL, wasmURL, mod };
-      } catch (e) { lastErr = e; }
+      }
+      if (encErr) throw encErr;
+      await encoder.flush();
+      try { encoder.close(); } catch (_) {}
+      if (encErr) throw encErr;
+      muxer.finalize();
+      let bytes = new Uint8Array(muxer.target.buffer);
+      if (optsObj.movBrand) bytes = patchMovBrand(bytes);
+      if (hook.onProgress) hook.onProgress(1);
+      return bytes;
+    } finally {
+      try { v.pause(); v.removeAttribute('src'); v.load(); } catch (_) {}
+      URL.revokeObjectURL(url);
     }
-    throw new Error('视频处理工具加载失败：国内网络若加载失败可稍后重试或检查网络' + (lastErr && lastErr.message ? '（' + lastErr.message + '）' : ''));
-  }
-  async function getFFmpeg(onLoadProgress) {
-    if (ffmpegState.loaded && ffmpegState.instance) return ffmpegState.instance;
-    if (ffmpegState.loading) return ffmpegState.loading;
-    ffmpegState.loading = (async () => {
-      const { classWorkerURL, coreURL, wasmURL, mod } = await buildFFmpegBlobs(onLoadProgress);
-      const ff = new mod.FFmpeg();
-      ff.on('progress', e => { if (typeof ffmpegState.onProgress === 'function') ffmpegState.onProgress(e); });
-      ff.on('log', e => { if (typeof ffmpegState.onLog === 'function') ffmpegState.onLog(e); });
-      await ff.load({ coreURL, wasmURL, classWorkerURL });
-      ffmpegState.instance = ff; ffmpegState.loaded = true; ffmpegState.loading = null;
-      return ff;
-    })().catch(err => { ffmpegState.loading = null; throw err; });
-    return ffmpegState.loading;
-  }
-  function resetFFmpeg() {
-    try { if (ffmpegState.instance) ffmpegState.instance.terminate(); } catch (e) { /* ignore */ }
-    ffmpegState.instance = null; ffmpegState.loaded = false; ffmpegState.loading = null;
-    ffmpegState.onProgress = null; ffmpegState.onLog = null;
   }
 
   // ---------- 统一工具弹窗 ----------
@@ -1739,31 +1861,11 @@
   // ================= Tool 9: 音视频压缩 / 转格式 / 提取音频 =================
   function avFormatOptions(mode) {
     if (mode === 'video') return '<option value="mp4">MP4</option>';
-    if (mode === 'audio') return '<option value="m4a">M4A</option><option value="flac">FLAC</option><option value="wav">WAV</option><option value="mp3">MP3</option>';
-    return '<option value="mp3">MP3</option><option value="wav">WAV</option>';
+    if (mode === 'audio') return '<option value="m4a">M4A</option><option value="wav">WAV</option>';
+    return '<option value="wav">WAV</option><option value="m4a">M4A</option>';
   }
   function avMime(fmt) {
-    return ({
-      mp3: 'audio/mpeg', wav: 'audio/wav', mp4: 'video/mp4',
-      m4a: 'audio/mp4', flac: 'audio/flac'
-    })[fmt] || 'application/octet-stream';
-  }
-  function avArgs(mode, fmt, quality, inName, outName) {
-    if (mode === 'video') {
-      const crf = { light: '23', medium: '28', high: '33' }[quality] || '28';
-      const args = ['-y', '-i', inName];
-      if (quality === 'high') args.push('-vf', 'scale=trunc(iw*0.66/2)*2:-2');
-      args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf, '-pix_fmt', 'yuv420p',
-        '-c:a', 'aac', '-b:a', quality === 'high' ? '96k' : '128k', '-movflags', '+faststart', outName);
-      return args;
-    }
-    if (mode === 'extract' || fmt === 'mp3') {
-      return ['-y', '-i', inName, '-vn', '-acodec', 'libmp3lame', '-q:a', '4', outName];
-    }
-    if (fmt === 'wav') return ['-y', '-i', inName, '-vn', '-acodec', 'pcm_s16le', outName];
-    if (fmt === 'flac') return ['-y', '-i', inName, '-vn', '-c:a', 'flac', outName];
-    if (fmt === 'm4a') return ['-y', '-i', inName, '-vn', '-c:a', 'aac', '-b:a', '192k', outName];
-    return ['-y', '-i', inName, outName];
+    return ({ wav: 'audio/wav', mp4: 'video/mp4', m4a: 'audio/mp4' })[fmt] || 'application/octet-stream';
   }
   function openAv(body) {
     body.innerHTML = `${localNote()}
@@ -1772,7 +1874,7 @@
         <button type="button" class="it-tab" role="tab" aria-selected="false" data-av-tab="shot">视频截图</button>
       </div>
       <div id="mt-av-audio-pane">
-        <div class="it-panel mt-warn"><strong>提取音频：</strong>导出 M4A 无损原音轨，或转成兼容性更好的 MP3。首次使用需要下载约 31MB 工具，之后会自动缓存。</div>
+        <div class="it-panel mt-warn"><strong>提取音频：</strong>导出 M4A（AAC）或 WAV（无损），全程在当前浏览器本地处理，不上传。</div>
         <div class="it-file-row">
           <label class="it-file-btn"><input type="file" id="mt-av-file" accept="video/*,audio/*" />选择视频或音频</label>
           <span class="it-muted" id="mt-av-file-name">先选文件</span>
@@ -1781,8 +1883,8 @@
           <div class="it-control-grid">
             <label class="it-field"><span class="pt-label">输出音频格式</span>
               <select id="mt-av-format">
-                <option value="m4a">M4A · 原音质（推荐）</option>
-                <option value="mp3">MP3 · 兼容更好</option>
+                <option value="m4a">M4A · AAC（推荐）</option>
+                <option value="wav">WAV · 无损</option>
               </select>
             </label>
           </div>
@@ -1794,7 +1896,7 @@
         <div class="mt-progress-wrap">
           <progress id="mt-av-progress" max="100" value="0"></progress>
           <span class="it-muted" id="mt-av-status">先选一段视频，再点「开始提取音频」</span>
-          <span class="it-muted" id="mt-av-engine-state">首次使用会自动准备工具</span>
+          <span class="it-muted" id="mt-av-engine-state">本地处理，不上传</span>
         </div>
         <div id="mt-av-result" class="it-panel it-hidden"></div>
         <div class="it-muted">只保留声音，不带画面。</div>
@@ -1870,48 +1972,17 @@
       if (outUrl) { URL.revokeObjectURL(outUrl); outUrl = ''; }
       resultEl.classList.add('it-hidden'); resultEl.innerHTML = '';
     }
-    async function loadEngine() {
-      if (ffmpegState.loaded && ffmpegState.instance) {
-        if (engineStateEl) engineStateEl.textContent = '工具已准备好，直接开始';
-        return ffmpegState.instance;
-      }
-      if (engineStateEl) engineStateEl.textContent = '正在准备工具…';
-      runBtn.textContent = '正在准备工具…';
-      setProgress(0, '首次使用正在准备工具（约 31 MB，之后自动缓存）…');
-      try {
-        const ff = await getFFmpeg(info => {
-          const status = info && info.status;
-          if (status === 'retry') {
-            setProgress(info.percent, `下载中断，正在重试（${info.file}，第 ${info.attempt} 次）… ${info.percent}%`);
-            return;
-          }
-          const label = status === 'cache' || info.allCached ? '正在读取本地缓存工具' : '首次使用正在下载工具（约 31 MB，之后自动缓存）';
-          setProgress(info.percent, `${label}… ${info.percent}%（${fmtBytes(info.loaded)} / ${fmtBytes(info.total)}）`);
-        });
-        if (engineStateEl) engineStateEl.textContent = '工具已准备好';
-        setProgress(0, '工具准备好了，继续提取音频…');
-        return ff;
-      } catch (err) {
-        if (engineStateEl) engineStateEl.textContent = '工具没准备好，可以重试';
-        setProgress(0, `工具加载失败，请检查网络后重试：${err && err.message ? err.message : '请检查网络'}`);
-        toast('工具没准备好，请检查网络后重试');
-        throw err;
-      } finally {
-        runBtn.textContent = '开始提取音频';
-      }
-    }
     fileInput.addEventListener('change', ev => {
-      file = (ev.target.files && ev.target.files[0]) || null;
+      const f = (ev.target.files && ev.target.files[0]) || null;
+      file = f;
       nameEl.textContent = file ? `${file.name} · ${fmtBytes(file.size)}` : '先选文件';
       cleanupOut(); cancelled = false;
       setProgress(0, file ? '文件已选好，点「开始提取音频」' : '先选一段视频');
-      ev.target.value = '';
+      try { ev.target.value = ''; } catch (_) {}
     });
     cancelBtn.addEventListener('click', () => {
       if (!busy) return;
       cancelled = true;
-      resetFFmpeg();
-      if (engineStateEl) engineStateEl.textContent = '首次使用会自动准备工具';
       runBtn.disabled = false; runBtn.textContent = '开始提取音频'; cancelBtn.classList.add('it-hidden');
       busy = false;
       setProgress(0, '已取消处理，可点击「开始提取音频」重试');
@@ -1922,56 +1993,34 @@
       busy = true; cancelled = false;
       runBtn.disabled = true; cancelBtn.classList.remove('it-hidden');
       cleanupOut();
-      let ff;
-      try { ff = await loadEngine(); }
-      catch (err) { busy = false; runBtn.disabled = false; cancelBtn.classList.add('it-hidden'); return; }
-      const fmt = fmtSel.value === 'mp3' ? 'mp3' : 'm4a';
-      const extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
-      const inExt = (extMatch && extMatch[1].toLowerCase()) || (file.type.startsWith('audio/') ? 'mp3' : 'mp4');
-      const inName = `input.${inExt}`;
-      const outName = `output.${fmt}`;
-      ffmpegState.onProgress = e => {
-        if (cancelled) return;
-        const pct = Math.max(0, Math.min(100, Math.round((e && Number(e.progress) || 0) * 100)));
-        setProgress(pct, `提取中… ${pct}%`);
-      };
-      ffmpegState.onLog = e => { if (!cancelled && e && typeof e.message === 'string' && e.message.length < 120) ffmpegState._lastLog = e.message; };
+      if (engineStateEl) engineStateEl.textContent = '本地处理，不上传';
+      const fmt = fmtSel.value === 'wav' ? 'wav' : 'm4a';
       try {
-        setProgress(0, '正在读取文件…');
-        await ff.writeFile(inName, new Uint8Array(await file.arrayBuffer()));
-        if (cancelled) throw new Error('cancelled');
-        let code;
-        if (fmt === 'mp3') {
-          setProgress(0, '正在轻转码为 MP3…');
-          code = await ff.exec(['-y', '-i', inName, '-vn', '-c:a', 'libmp3lame', '-q:a', '4', outName]);
-        } else {
-          setProgress(0, '正在无损快速复制原音轨…');
-          code = await ff.exec(['-y', '-i', inName, '-vn', '-c:a', 'copy', outName]);
-          if (code !== 0 && !cancelled) {
-            setProgress(0, '原音轨不支持直接复制，改为轻转码 AAC…');
-            code = await ff.exec(['-y', '-i', inName, '-vn', '-c:a', 'aac', '-b:a', '192k', outName]);
+        setProgress(5, '正在读取并解码音轨…');
+        await tick();
+        const out = await extractAudioFile(file, fmt, {
+          isCancelled: () => cancelled,
+          onProgress: p => {
+            if (cancelled) return;
+            const pct = 10 + Math.round(Math.max(0, Math.min(1, p)) * 85);
+            setProgress(pct, `提取中… ${pct}%`);
           }
-        }
+        });
         if (cancelled) return;
-        if (code !== 0) throw new Error(`音频提取失败（退出码 ${code}）`);
-        const data = await ff.readFile(outName);
-        const blob = new Blob([data], { type: avMime(fmt) });
-        await ff.deleteFile(inName).catch(() => {});
-        await ff.deleteFile(outName).catch(() => {});
         if (outUrl) URL.revokeObjectURL(outUrl);
-        outUrl = URL.createObjectURL(blob);
-        const downloadName = `${safeName(file.name)}-audio.${fmt}`;
-        setProgress(100, `提取完成 · ${fmtBytes(blob.size)}（原文件 ${fmtBytes(file.size)}）`);
+        outUrl = URL.createObjectURL(out.blob);
+        const downloadName = `${safeName(file.name)}-audio.${out.ext}`;
+        setProgress(100, `提取完成 · ${fmtBytes(out.blob.size)}（原文件 ${fmtBytes(file.size)}）`);
         resultEl.classList.remove('it-hidden');
-        resultEl.innerHTML = `<div class="pt-label">提取完成 · ${fmtBytes(blob.size)} · 输出 ${esc(fmt.toUpperCase())}</div>
+        resultEl.innerHTML = `<div class="pt-label">提取完成 · ${fmtBytes(out.blob.size)} · 输出 ${esc(out.ext.toUpperCase())}</div>
           <audio class="mt-media-preview" controls src="${outUrl}"></audio>
           <div class="pt-row"><button type="button" class="pt-primary" id="mt-av-download">下载 ${esc(downloadName)}</button><button type="button" class="pt-secondary" id="mt-av-retry">重新提取</button></div>`;
-        $('#mt-av-download', body).addEventListener('click', () => downloadBlob(blob, downloadName));
+        $('#mt-av-download', body).addEventListener('click', () => downloadBlob(out.blob, downloadName));
         $('#mt-av-retry', body).addEventListener('click', () => runAv());
       } catch (err) {
         if (cancelled || (err && err.message === 'cancelled')) return;
         setProgress(0, `提取失败：${err && err.message ? err.message : '请重试'}`);
-        toast('提取失败，可点击「开始提取音频」重试');
+        toast('提取失败，可点击「开始提取音频」尝试其他格式');
       } finally {
         busy = false;
         runBtn.disabled = false;
@@ -2247,7 +2296,7 @@
     });
     updateShotButtons();
     return () => {
-      if (busy) { cancelled = true; resetFFmpeg(); }
+      if (busy) { cancelled = true; }
       if (outUrl) URL.revokeObjectURL(outUrl);
       clearTimeout(shotScrubTimer);
       cancelPendingShotSeek();
@@ -3196,33 +3245,8 @@
           });
           return;
         }
-        // Android Motion Photo / iPhone Live Photo 素材：点生成时自动加载 ffmpeg.wasm 并继续
-        runBtn.textContent = '正在准备工具…';
-        setProgress(0, ffmpegState.loaded ? '工具准备好了，继续处理…' : '首次使用正在准备工具（约 31 MB，之后自动缓存）…');
+        setProgress(0, '正在准备本地处理…');
         await tick();
-        const ff = await getFFmpeg(info => {
-          if (cancelled) return;
-          const status = info && info.status;
-          if (status === 'retry') {
-            setProgress(info.percent, `下载中断，正在重试（${info.file}，第 ${info.attempt} 次）… ${info.percent}%`);
-            return;
-          }
-          const label = status === 'cache' || info.allCached ? '正在读取本地缓存工具' : '首次使用正在下载工具（约 31 MB，之后自动缓存）';
-          setProgress(info.percent, `${label}… ${info.percent}%（${fmtBytes(info.loaded)} / ${fmtBytes(info.total)}）`);
-        });
-        runBtn.textContent = '正在生成…';
-        if (cancelled) return;
-        ffmpegState.onProgress = e => {
-          if (cancelled) return;
-          const pct = Math.max(0, Math.min(100, Math.round((e && Number(e.progress) || 0) * 100)));
-          setProgress(8 + pct * 0.9, `处理中… ${pct}%`);
-        };
-        ffmpegState.onLog = e => { if (e && typeof e.message === 'string') ffmpegState._lastLog = e.message; };
-        const extMatch = files[0].name.match(/\.([a-zA-Z0-9]+)$/);
-        const inExt = (extMatch && extMatch[1].toLowerCase()) || 'mp4';
-        const inName = `input.${inExt}`;
-        await ff.writeFile(inName, new Uint8Array(await files[0].arrayBuffer()));
-        if (cancelled) return;
         const editOpts = liveEditOpts();
         setProgress(8, '正在截取封面帧…');
         let coverBlob;
@@ -3230,28 +3254,27 @@
         catch (coverErr) { throw new Error('封面帧生成失败：' + (coverErr && coverErr.message ? coverErr.message : '无法截取视频首帧')); }
         if (cancelled) return;
         const coverBytes = new Uint8Array(await coverBlob.arrayBuffer());
-        const trimInputArgs = ['-ss', String(editOpts.start)];
-        const trimOutputArgs = ['-t', String(editOpts.duration)];
-        const cropArgs = [];
-        if (editOpts.crop) {
-          const c = editOpts.crop;
-          cropArgs.push('-vf', `crop=${c.w}:${c.h}:${c.x}:${c.y}`);
-        } else if (editOpts.aspect > 0) {
-          const ar = editOpts.aspect.toFixed(6);
-          cropArgs.push('-vf', `crop=w='trunc(min(iw,ih*${ar})/2)*2':h='trunc(min(ih,iw/${ar})/2)*2'`);
-        }
-        let code;
+        setProgress(10, '正在处理视频…');
+        const mp4Bytes = await transcodeVideoClip(files[0], {
+          start: editOpts.start,
+          duration: editOpts.duration,
+          aspect: editOpts.aspect,
+          crop: editOpts.crop,
+          movBrand: mode === 'ioslive'
+        }, {
+          isCancelled: () => cancelled,
+          onProgress: p => {
+            if (cancelled) return;
+            const pct = Math.round(Math.max(0, Math.min(1, p)) * 100);
+            setProgress(10 + Math.round(pct * 88), `处理中… ${pct}%`);
+          }
+        });
+        if (cancelled) return;
         if (mode === 'mp4jpg') {
-          setProgress(15, '正在生成安卓 Live…');
-          code = await ff.exec(['-y', ...trimInputArgs, '-i', inName, ...trimOutputArgs, ...cropArgs, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'motion.mp4']);
-          if (cancelled) return;
-          if (code !== 0) throw new Error('视频转码失败（退出码 ' + code + '）');
-          const mp4Bytes = await ff.readFile('motion.mp4');
+          setProgress(98, '正在封装安卓 Live…');
           const combined = buildMotionPhotoJpeg(coverBytes, mp4Bytes);
           const blob = new Blob([combined], { type: 'image/jpeg' });
           const url = URL.createObjectURL(blob); outUrls.push(url);
-          await ff.deleteFile(inName).catch(() => {});
-          await ff.deleteFile('motion.mp4').catch(() => {});
           setProgress(100, `安卓 Live 已生成 · ${fmtBytes(blob.size)}`);
           preview(url, {
             title: '安卓 Live',
@@ -3260,20 +3283,14 @@
             alt: '安卓 Live 封面'
           });
         } else {
-          setProgress(15, '正在生成 iPhone Live 素材…');
+          setProgress(98, '正在生成 iPhone Live 素材…');
           const uuid = (window.crypto && typeof window.crypto.randomUUID === 'function')
             ? window.crypto.randomUUID()
             : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
                 const r = Math.random() * 16 | 0;
                 return (c === 'x' ? r : (r & 3 | 8)).toString(16);
               });
-          code = await ff.exec(['-y', ...trimInputArgs, '-i', inName, ...trimOutputArgs, ...cropArgs, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+use_metadata_tags', '-metadata', `com.apple.quicktime.content.identifier=${uuid}`, '-f', 'mov', 'live.mov']);
-          if (cancelled) return;
-          if (code !== 0) throw new Error('MOV 转码失败（退出码 ' + code + '）');
-          const rawMovBytes = await ff.readFile('live.mov');
-          await ff.deleteFile(inName).catch(() => {});
-          await ff.deleteFile('live.mov').catch(() => {});
-          const movBytes = lpInjectLivePhoto(rawMovBytes, { uuid, stillTimeSec: editOpts.duration / 2 });
+          const movBytes = lpInjectLivePhoto(mp4Bytes, { uuid, stillTimeSec: editOpts.duration / 2 });
           const coverJpegBytes = lpInsertExifIntoJpeg(coverBytes, lpBuildExifApp1(uuid));
           const base = `LIVE_${uuid.slice(0, 8)}`;
           const coverBlob = new File([coverJpegBytes], `${base}.jpg`, { type: 'image/jpeg' });
@@ -3331,11 +3348,8 @@
         }
       } catch (err) {
         if (cancelled || (err && err.message === 'cancelled')) return;
-        setProgress(0, /加载|加载失败|fetch|Worker/i.test(err && err.message || '')
-          ? `工具加载失败，请检查网络后重试：${err && err.message ? err.message : '请重试'}`
-          : `生成失败：${err && err.message ? err.message : '请重试'}`);
-        toast(/加载|fetch|Worker/i.test(err && err.message || '') ? '工具没准备好，请检查网络后重试' : '生成失败，可点击「开始生成」重试');
-        if (err && /ffmpeg|组件|Worker|加载/.test(err.message || '')) resetFFmpeg();
+        setProgress(0, `生成失败：${err && err.message ? err.message : '请重试'}`);
+        toast('生成失败，可点击「开始生成」重试');
       } finally {
         busy = false; runBtn.disabled = false; runBtn.textContent = '开始生成';
       }
@@ -3343,7 +3357,7 @@
     $('#mt-live-run', body).addEventListener('click', generateLive);
     updateModeUI();
     return () => {
-      if (busy) { cancelled = true; resetFFmpeg(); }
+      if (busy) { cancelled = true; }
       outUrls.forEach(u => URL.revokeObjectURL(u));
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onCropMove);

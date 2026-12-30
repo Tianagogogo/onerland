@@ -1,4 +1,4 @@
-const CACHE_NAME = 'onerland-pwa-v986';
+const CACHE_NAME = 'onerland-pwa-v987';
 const IMAGE_CACHE_NAME = 'onerland-images-v3';
 const STATIC_ASSETS = [
   './',
@@ -47,6 +47,7 @@ const STATIC_ASSETS = [
   './assets/vendor/jszip.min.js',
   './assets/vendor/exifr-lite.umd.js',
   './assets/vendor/heic2any.min.js',
+  './assets/vendor/mp4-muxer.js',
   './assets/vendor/face-api.js',
   './assets/vendor/face-api-model/tiny_face_detector_model-weights_manifest.json',
   './assets/vendor/face-api-model/tiny_face_detector_model.bin',

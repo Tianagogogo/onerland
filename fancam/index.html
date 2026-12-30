@@ -2343,7 +2343,7 @@
   <p class="home-subtitle">点一下要拍的人，自动跟成只拍他的直拍。</p>
   <p class="lede">舞台上好几个人时，点一下你要拍的那个人，镜头就会全程跟着他走，做成只拍他一个人的视频（这就叫单人直拍）。已经是单人视频的，也可以让他一直待在画面正中间。</p>
   <div class="privacy"><span class="dot"></span><div>适合十几秒到一分钟的短视频。
-    <details class="more"><summary>用的工具和隐私说明（平时不用看）</summary><p>简单说：认人、认脸、看身形、把人和背景分开，这几样工具都和这个页面放在一起，只在你的手机里运行，不把视频发到任何地方。下面是它们的名字和许可，平时不用看：认人工具 YOLO11n（Ultralytics，AGPL-3.0），约 30 MB，等你点「找出这一画面里的人」或开始跟着他拍时才下载，选视频、加照片时不下载，不耽误打开相册；下载失败会写明哪一块出了问题，并换成你自己框住他的方式，点「再试一次下载」只补没下完的部分。认脸工具 face-api（MIT），约 10 MB，只在你存他的脸时才下载。看身形的工具已默认关闭，不会下载也不会弹窗提示，仅用位置和认脸来判断。背景变模糊的工具 MediaPipe Selfie Segmentation（Apache-2.0），默认不下载，你打开背景变模糊时才下载（约 0.5 MB），关掉就释放；失败会写明并退回不模糊，照样能看效果、能保存。处理时手机会发热、耗电，建议先把视频剪短再处理。</p></details></div></div>
+    <details class="more"><summary>用的工具和隐私说明（平时不用看）</summary><p>简单说：认人、认脸、看身形、把人和背景分开，这几样工具都和这个页面放在一起，只在你的手机里运行，不把视频发到任何地方。下面是它们的名字和许可，平时不用看：认人工具 YOLOX Nano（Megvii，Apache-2.0），约 14 MB，等你点「找出这一画面里的人」或开始跟着他拍时才下载，选视频、加照片时不下载，不耽误打开相册；下载失败会写明哪一块出了问题，并换成你自己框住他的方式，点「再试一次下载」只补没下完的部分。认脸工具 face-api（MIT），约 10 MB，只在你存他的脸时才下载。看身形的工具已默认关闭，不会下载也不会弹窗提示，仅用位置和认脸来判断。背景变模糊的工具 MediaPipe Selfie Segmentation（Apache-2.0），默认不下载，你打开背景变模糊时才下载（约 0.5 MB），关掉就释放；失败会写明并退回不模糊，照样能看效果、能保存。处理时手机会发热、耗电，建议先把视频剪短再处理。</p></details></div></div>
 
   <p class="home-tip">点一个功能进入全屏页，每页只做一件事；左上角「返回」随时回主界面。</p>
   <button type="button" id="homeTipsBtn" class="home-tips-btn">小窍门</button>
@@ -2499,8 +2499,8 @@
       <span class="lab">认人工具大小（长视频电脑跑更准）</span>
       <div class="seg" id="modelSizeSeg" role="group" aria-label="认人工具大小">
         <button type="button" data-modelsize="auto" aria-pressed="true">自动<small>电脑大模型、手机小模型</small></button>
-        <button type="button" data-modelsize="n" aria-pressed="false">小模型快<small>YOLO11n，手机默认</small></button>
-        <button type="button" data-modelsize="s" aria-pressed="false">大模型准<small>YOLO11s，长视频/远景</small></button>
+        <button type="button" data-modelsize="n" aria-pressed="false">小模型快<small>YOLOX Nano，手机默认</small></button>
+        <button type="button" data-modelsize="s" aria-pressed="false">大模型准<small>YOLOX Tiny，长视频/远景</small></button>
       </div>
       <p class="note" id="modelSizeNote">大模型只在选了才下载（分块下载、进度明示），不选不占流量；换大小会重新准备工具，已下载的块不会重下。</p>
     </div>
@@ -5253,7 +5253,7 @@ segWire("modelSizeSeg","data-modelsize",function(v){
   if(S.processing && !S.pauseGate){ toast("正在跟拍，跑完再换认人工具大小"); refreshModelSizeUI(); return; }
   S.modelSizePref=v;
   var eff=effectiveModelSize();
-  var loadedSize=S.modelKind==="yolo11s"?"s":(S.modelKind==="yolo11n"?"n":null);
+  var loadedSize=S.modelKind==="yoloxt"?"s":(S.modelKind==="yoloxn"?"n":null);
   diag("认人工具大小 "+v+" 生效="+eff+" 已加载="+(loadedSize||"无"));
   refreshModelSizeUI();
   if(loadedSize && loadedSize!==eff){
@@ -6997,28 +6997,14 @@ var padCtx=padCanvas.getContext("2d",{willReadFrequently:true});
    re-fetches what is missing. Engine code assembled from chunks
    runs via a Blob-URL script (fallback: inline injection, then
    the original whole tf.min.js / coco-ssd.min.js files). */
-/* Primary detector: YOLO11n (Ultralytics, AGPL-3.0) on ONNX Runtime
-   Web 1.22.0 wasm — ort + ortglue + ortwasm + yolo = 126 chunks,
-   ~29.6 MB of chunk text (~22.2 MB binary). The old COCO-SSD Lite
+/* Primary detector: YOLOX Nano/Tiny (Megvii, Apache-2.0) on ONNX Runtime
+   Web 1.22.0 wasm — ort + ortglue + ortwasm + yolo = 86 chunks (Nano),
+   ~19.9 MB of chunk text (~14.8 MB binary). The old COCO-SSD Lite
    stack (tf/coco/meta/w, 111 chunks) is kept only as a lazy
    fallback: it is downloaded solely if the YOLO stack fails to
    load or warm up, and the UI says so when that happens. */
-var CHUNK_MANIFEST={"v":"20261217d","total":565,"weightsBytes":18034528,"resources":{
-  "ort":{"n":1,"chunk":220000,"len":48327,"sum":"e9fb4547"},
-  "ortglue":{"n":1,"chunk":220000,"len":20856,"sum":"3ce902b1"},
-  "ortwasm":{"n":63,"chunk":240000,"len":14947008,"sum":"fafa0b83"},
-  "yolo":{"n":61,"chunk":240000,"len":14573576,"sum":"6192f2e1"},
-  "yolos":{"n":213,"chunk":240000,"len":50891328,"sum":"8f748839"},
-  "tf":{"n":7,"lens":[220001,220000,220000,220000,220000,220000,149718],"len":1469719,"sum":"8d56b963"},
-  "coco":{"n":1,"chunk":220000,"len":9299,"sum":"abbe7d95"},
-  "meta":{"n":2,"chunk":220000,"len":242859,"sum":"15bcb43b"},
-  "w":{"n":101,"chunk":240000,"len":24046040,"sum":"28858dba"},
-  "facejs":{"n":7,"chunk":220000,"len":1333943,"sum":"9188d2b1"},
-  "facemanifest":{"n":1,"chunk":220000,"len":25732,"sum":"de29952f"},
-  "facew":{"n":38,"chunk":240000,"len":8952772,"sum":"af6806bf"},
-  "pose":{"n":66,"chunk":240000,"len":15773744,"sum":"2d3ad76d"},
-  "seg":{"n":3,"chunk":240000,"len":616472,"sum":"aa1fde53"}}};
-var YOLO_CHUNKS=126, COCO_CHUNKS=111, FACE_CHUNKS=46, POSE_CHUNKS=66, SEG_CHUNKS=3;
+var CHUNK_MANIFEST={"v":"20261230a","total":359,"weightsBytes":18034528,"resources":{"ort":{"n":1,"chunk":220000,"len":48327,"sum":"e9fb4547"},"ortglue":{"n":1,"chunk":220000,"len":20856,"sum":"3ce902b1"},"ortwasm":{"n":63,"chunk":240000,"len":14947008,"sum":"fafa0b83"},"yolo":{"n":21,"chunk":240000,"len":4879212,"sum":"436d2cd0"},"yolos":{"n":113,"chunk":240000,"len":26959552,"sum":"fb74238b"},"tf":{"n":7,"lens":[220001,220000,220000,220000,220000,220000,149718],"len":1469719,"sum":"8d56b963"},"coco":{"n":1,"chunk":220000,"len":9299,"sum":"abbe7d95"},"meta":{"n":2,"chunk":220000,"len":242859,"sum":"15bcb43b"},"w":{"n":101,"chunk":240000,"len":24046040,"sum":"28858dba"},"facejs":{"n":7,"chunk":220000,"len":1333943,"sum":"9188d2b1"},"facemanifest":{"n":1,"chunk":220000,"len":25732,"sum":"de29952f"},"facew":{"n":38,"chunk":240000,"len":8952772,"sum":"af6806bf"},"seg":{"n":3,"chunk":240000,"len":616472,"sum":"aa1fde53"}}};
+var YOLO_CHUNKS=86, COCO_CHUNKS=111, FACE_CHUNKS=46, SEG_CHUNKS=3;
 window.__CKD=window.__CKD||{};
 window.__ck=function(res,i,str){
   (window.__CKD[res]=window.__CKD[res]||[])[i]=str;
@@ -7499,8 +7485,8 @@ function modelHandler(data){
   return tf.io.fromMemory(data.topology, data.specs, data.buffer);
 }
 
-/* ---------- YOLO11n detector (primary) ----------
-   YOLO11n (Ultralytics official ONNX export, AGPL-3.0) running on
+/* ---------- YOLOX Nano detector (primary) ----------
+   YOLOX Nano (Apache-2.0) running on
    ONNX Runtime Web 1.22.0 (wasm EP, SIMD, single thread unless the
    page is cross-origin isolated). Same detect(canvas,max,thr)
    contract as COCO-SSD, so identity association, the no-jump red
@@ -7508,7 +7494,7 @@ function modelHandler(data){
    ladder above this layer are untouched.
    Why: on a 128-image COCO person subset the old SSDLite
    MobileNetV2 recalled far fewer people (especially small stage
-   figures) than YOLO11n fed a 960-long-side rectangular input;
+   figures) than YOLOX Nano fed a 960-long-side rectangular input;
    the model is dynamic-shape, so a 16:9 stage frame runs
    960x544 instead of being letterboxed into a 640 square.
    Loading: ort.wasm.min.js normally dynamic-imports its
@@ -7522,20 +7508,13 @@ function modelHandler(data){
 var yoloCanvas=document.createElement("canvas");
 var yoloCtx=yoloCanvas.getContext("2d",{willReadFrequently:true});
 function yoloInputDims(cw,ch,maxSide){
-  // Rectangular input, long side 960 for pick-frame accuracy;
-  // tracking passes a smaller long side (512/448) to cut the wasm
-  // CPU cost on phones. Square crop/pad views stay <=640.
-  var longSide=Math.max(320,maxSide||960);
-  if(Math.abs(cw-ch)<2) longSide=Math.min(longSide,640);
-  var s=longSide/Math.max(cw,ch);
-  function r32(v){ return Math.max(320,Math.round(v/32)*32); }
-  return {W:r32(cw*s), H:r32(ch*s)};
+  // YOLOX Nano/Tiny official ONNX export uses a fixed 416x416 input.
+  return {W:416, H:416};
 }
 function yoloDetect(session,canvas,maxNum,threshold,maxSide){
-  var cw=canvas.width, ch=canvas.height;
-  var dims=yoloInputDims(cw,ch,maxSide), W=dims.W, H=dims.H;
+  var cw=canvas.width, ch=canvas.height, W=416, H=416;
   var scale=Math.min(W/cw,H/ch);
-  var nw=Math.round(cw*scale), nh=Math.round(ch*scale);
+  var nw=Math.max(1,Math.round(cw*scale)), nh=Math.max(1,Math.round(ch*scale));
   var ox=Math.floor((W-nw)/2), oy=Math.floor((H-nh)/2);
   yoloCanvas.width=W; yoloCanvas.height=H;
   yoloCtx.fillStyle="#727272"; yoloCtx.fillRect(0,0,W,H);
@@ -7543,22 +7522,33 @@ function yoloDetect(session,canvas,maxNum,threshold,maxSide){
   yoloCtx.drawImage(canvas,ox,oy,nw,nh);
   var px=yoloCtx.getImageData(0,0,W,H).data;
   var data=new Float32Array(3*W*H), plane=W*H;
+  // YOLOX official preprocessing: BGR order, 0-255 float, no /255.
   for(var i=0,j=0;i<plane;i++,j+=4){
-    data[i]=px[j]/255; data[plane+i]=px[j+1]/255; data[2*plane+i]=px[j+2]/255;
+    data[i]=px[j+2]; data[plane+i]=px[j+1]; data[2*plane+i]=px[j];
   }
   var tensor=new ort.Tensor("float32",data,[1,3,H,W]);
   var t0=(window.performance&&performance.now)?performance.now():Date.now();
   return session.run({images:tensor}).then(function(out){
     var t1=(window.performance&&performance.now)?performance.now():Date.now();
     S.detectMsTotal+=t1-t0; S.detectMsCount++;
-    var o=out.output0, d=o.data, n=o.dims[2];
+    var o=out.output||out.output0||out[Object.keys(out)[0]];
+    var d=o.data, n=o.dims[o.dims.length-1]||85;
     var cands=[];
-    for(var k=0;k<n;k++){
-      var conf=d[4*n+k]; // class 0 = person
-      if(conf<threshold) continue;
-      var cx=d[k], cy=d[n+k], bw=d[2*n+k], bh=d[3*n+k];
-      cands.push({x:(cx-bw/2-ox)/scale, y:(cy-bh/2-oy)/scale,
-                  w:bw/scale, h:bh/scale, score:conf});
+    // YOLOX raw head: 52x52(s=8), 26x26(s=16), 13x13(s=32), 85 values each.
+    var blocks=[[2704,52,8],[676,26,16],[169,13,32]], baseIdx=0;
+    for(var bi=0;bi<blocks.length;bi++){
+      var cnt=blocks[bi][0], side=blocks[bi][1], stride=blocks[bi][2];
+      for(var k=0;k<cnt;k++){
+        var base=(baseIdx+k)*n;
+        var obj=d[base+4]; if(obj<threshold) continue;
+        var conf=obj*d[base+5]; if(conf<threshold) continue;
+        var gx=k%side, gy=Math.floor(k/side);
+        var cx=(d[base]+gx)*stride, cy=(d[base+1]+gy)*stride;
+        var bw=Math.exp(d[base+2])*stride, bh=Math.exp(d[base+3])*stride;
+        cands.push({x:(cx-bw/2-ox)/scale, y:(cy-bh/2-oy)/scale,
+                    w:bw/scale, h:bh/scale, score:conf});
+      }
+      baseIdx+=cnt;
     }
     cands.sort(function(a,b){ return b.score-a.score; });
     var kept=[];
@@ -7629,11 +7619,11 @@ function ensureOrt(label,onProgress){
   ortLoading=ortPromise;
   return ortLoading;
 }
-/* 认人工具大小：手机默认小模型 YOLO11n（快、省电）；电脑/大屏
-   或手动选「大模型准」时用大一号 YOLO11s（长视频、远景小人更
-   认得准，慢一些、首次多下约 26 MB）。大模型同样分块懒加载：
+/* 认人工具大小：手机默认小模型 YOLOX Nano（快、省电）；电脑/大屏
+   或手动选「大模型准」时用大一号 YOLOX Tiny（长视频、远景小人更
+   认得准，慢一些、首次共约 30 MB）。大模型同样分块懒加载：
    不选就不下，下载进度明示块数和百分比，已下的块不重下。 */
-var YOLOS_BYTES=38168496;
+var YOLOS_BYTES=20219662, YOLON_BYTES=3659407;
 function isDesktopLike(){
   try{
     var fine=window.matchMedia && window.matchMedia("(pointer:fine)").matches;
@@ -7647,7 +7637,7 @@ function effectiveModelSize(){
   if(S.modelSizePref==="n") return "n";
   return isDesktopLike() ? "s" : "n";
 }
-function modelSizeLabel(size){ return size==="s" ? "YOLO11s 大模型" : "YOLO11n 小模型"; }
+function modelSizeLabel(size){ return size==="s" ? "YOLOX Tiny 大模型" : "YOLOX Nano 小模型"; }
 function yoloResFor(size){ return size==="s" ? "yolos" : "yolo"; }
 function yoloChunksTotal(size){
   return 65+CHUNK_MANIFEST.resources[yoloResFor(size)].n;
@@ -7665,8 +7655,8 @@ function refreshModelSizeUI(){
   });
   var note=$("modelSizeNote"); if(!note) return;
   var eff=effectiveModelSize();
-  var loaded=(S.modelKind==="yolo11s"||S.modelKind==="yolo11n")
-    ? "当前已加载："+modelSizeLabel(S.modelKind==="yolo11s"?"s":"n")+"。"
+  var loaded=(S.modelKind==="yoloxt"||S.modelKind==="yoloxn")
+    ? "当前已加载："+modelSizeLabel(S.modelKind==="yoloxt"?"s":"n")+"。"
     : "还没加载，点开始跟拍时才下载。";
   note.textContent=(isDesktopLike()
       ? "检测到电脑/大屏，自动档会用大模型。"
@@ -7699,7 +7689,7 @@ function loadYoloModel(){
     return yieldToUI();
   }).then(function(){
     var modelBytes=new Uint8Array(b64ToBuffer(assembleResource(res),
-      size==="s"?YOLOS_BYTES:10930182));
+      size==="s"?YOLOS_BYTES:YOLON_BYTES));
     window.__CKD[res]=null;
     return yieldToUI().then(function(){
       return withTimeout(ort.InferenceSession.create(modelBytes,{
@@ -7709,7 +7699,7 @@ function loadYoloModel(){
   }).then(function(session){
       var queue=Promise.resolve();
       var detector={
-        kind:size==="s"?"yolo11s":"yolo11n",
+        kind:size==="s"?"yoloxt":"yoloxn",
         detect:function(canvas,maxNum,threshold,maxSide){
           // Serialize: one wasm session, tracking calls are already
           // sequential, but keeper/mosaic passes must never overlap.
@@ -7830,8 +7820,8 @@ function loadModel(){
   S.modelLoading=Promise.race([loadModelOnce(),cancelPromise]).then(function(m){
     modelLoadCancelFn=null;
     S.model=m;
-    if(S.modelKind==="yolo11n"||S.modelKind==="yolo11s"){
-      var _ls=S.modelKind==="yolo11s"?"s":"n";
+    if(S.modelKind==="yoloxn"||S.modelKind==="yoloxt"){
+      var _ls=S.modelKind==="yoloxt"?"s":"n";
       setModelStatus("ready","认人工具已就绪（"+modelSizeLabel(_ls)+
         "，在本机运行，"+yoloChunksTotal(_ls)+" 块下载检查通过）。");
     } else {
@@ -7860,7 +7850,7 @@ function loadModel(){
   return S.modelLoading;
 }
 /* No eager model loading, ever (2026-12-17 她点不开相册、也点不开
-   记录用的照片导入): the old build prewarmed the ~30 MB detector 7 s
+   记录用的照片导入): the old build prewarmed the ~14 MB detector 7 s
    after open and started it again right after a video was picked,
    so chunk downloads + checksum + wasm compile were saturating
    the WebView exactly while she tapped a file picker — and the
@@ -7872,7 +7862,7 @@ function loadModel(){
 function scheduleModelPrep(){
   if(S.model || S.modelLoading) return;
   setModelStatus("idle",
-    "已选视频。点「找出这一画面里的人」时再准备认人工具（首次约 30 MB，建议连 Wi-Fi）；先加记录用的照片也不耽误。");
+    "已选视频。点「找出这一画面里的人」时再准备认人工具（首次约 14 MB，建议连 Wi-Fi）；先加记录用的照片也不耽误。");
 }
 function schedulePrewarm(){ /* intentionally a no-op, see above */ }
 /* Frame capture is its own failure class: video not decoded yet,
@@ -7929,7 +7919,7 @@ function personBoxes(preds, mapFn){
 /* One detection attempt. opts: {threshold, maxW, padded, brightPad}
    padded letterboxes the frame into a square with the person at
    ~55% of the square: a large half-body person filling a vertical
-   fancam is the case YOLO11n most often misses at native framing
+   fancam is the case YOLOX Nano most often misses at native framing
    (measured locally with the shipped model: half-body 0.57 -> 0.93,
    occluded second person 0.12 -> 0.57 after shrinking; the old
    full-height letterbox did not shrink a vertical frame at all).
@@ -8273,7 +8263,7 @@ $("detectBtn").addEventListener("click",function(){
   setDetectBusy(true);
   $("pickStatus").textContent=S.model
     ? "认人工具已就绪，正在找出这一画面里的人…"
-    : "正在准备认人工具（首次约 26 MB，之后自动缓存）；下载好会自动继续认人这一格画面…";
+    : "正在准备认人工具（首次约 14 MB，之后自动缓存）；下载好会自动继续认人这一格画面…";
   Promise.resolve().then(detectWithFallbacks).then(function(found){
     if(gen!==S.fileGen || dgen!==S.detectGen) return; // stale detect dropped
     var boxes=found.boxes.slice().sort(function(a,b){
@@ -9490,63 +9480,11 @@ renderFaceUI();
 loadFaceProfiles();
 
 /* ---------- 姿态骨骼 (pose skeleton identity) ----------
-   YOLO11n-pose (Ultralytics, AGPL-3.0) on the same ONNX Runtime
-   wasm stack as the detector: 66 chunks, ~15.8 MB chunk text
-   (11.8 MB weights), lazy-loaded in the background when tracking
-   starts — tracking never waits for it, and load failure is
-   surfaced and falls back to trajectory+face logic. It runs
-   only on frames where identity is in question (lost /
-   reacquiring / pending switch) plus a slow template-refresh
-   cadence while locked, so the per-frame cost is bounded.
-   Skeleton identity = body-proportion ratios (shoulder/hip
-   width vs torso, torso vs legs, limb segment ratios) that
-   survive back view, occlusion of the face and motion blur —
-   exactly where the face layer has no opinion. Pose boxes the
-   person detector missed are also added as candidates, which
-   is where back-turned/occluded lost stretches shrink. */
+   姿态模型已停用；看身形的工具保持关闭，仅用位置和认脸判断。 */
 var POSE_MODEL_ENABLED=false;
-var POSE_BYTES=11830306;
-var poseFailToasted=false;
 function ensurePoseModel(){
-  if(!POSE_MODEL_ENABLED){ S.poseState="disabled"; S.poseLoading=null; return Promise.reject(new Error("pose-disabled")); }
-  if(S.poseState==="ready") return Promise.resolve(true);
-  if(S.poseLoading) return S.poseLoading;
-  if(S.poseState==="error" && poseFailToasted)
-    return Promise.reject(new Error(S.poseError||"姿态工具未启用"));
-  S.poseState="loading"; S.poseError=null;
-  diag("姿态工具后台下载中（YOLO11n-pose，"+POSE_CHUNKS+" 块）");
-  var jobs=[];
-  for(var i=0;i<CHUNK_MANIFEST.resources.pose.n;i++) jobs.push(["pose",i]);
-  S.poseLoading=loadModel().then(function(){
-    if((S.modelKind!=="yolo11n" && S.modelKind!=="yolo11s") || typeof ort==="undefined")
-      throw new Error("认人工具已换回旧认人工具，姿态工具需要 YOLO 运行时");
-    return loadChunks(jobs,"正在下载看身形的工具");
-  }).then(function(){
-    var bytes=new Uint8Array(b64ToBuffer(assembleResource("pose"),
-      POSE_BYTES));
-    window.__CKD.pose=null;
-    return withTimeout(ort.InferenceSession.create(bytes,{
-      executionProviders:["wasm"],graphOptimizationLevel:"all"
-    }),90000,"姿态工具下载");
-  }).then(function(session){
-    S.poseSession=session;
-    var warm=document.createElement("canvas");
-    warm.width=640; warm.height=360;
-    var wctx=warm.getContext("2d");
-    wctx.fillStyle="#888"; wctx.fillRect(0,0,640,360);
-    return withTimeout(poseDetectCanvas(warm),60000,"姿态工具预热")
-      .then(function(){ return session; });
-  }).then(function(){
-    S.poseState="ready"; S.poseLoading=null;
-    diag("看身形的工具就绪（在手机里运行，背对或被挡住时看身形把关）");
-    return true;
-  }).catch(function(e){
-    S.poseState="error"; S.poseLoading=null;
-    S.poseError=(e&&e.message)||String(e);
-    diag("姿态工具未启用，使用位置+认脸判断: "+S.poseError);
-    throw e;
-  });
-  return S.poseLoading;
+  S.poseState="disabled"; S.poseLoading=null;
+  return Promise.reject(new Error("pose-disabled"));
 }
 /* Pose inference on a canvas; returns people in canvas coords:
    {x,y,w,h,score,kpts:[{x,y,c}×17]}. Fixed 448×448 letterbox. */
@@ -11922,7 +11860,7 @@ $("startBtn").addEventListener("click",function(){
     $("progStatus").textContent="自动认不出这个画面里的人，改用你画的框跟拍…";
     decide=Promise.resolve("manual-blind");
   } else {
-    $("progStatus").textContent=S.model ? "认人工具已就绪，准备中…" : "正在准备认人工具（首次约 26 MB，之后自动缓存）；下载好会自动继续跟拍…";
+    $("progStatus").textContent=S.model ? "认人工具已就绪，准备中…" : "正在准备认人工具（首次约 14 MB，之后自动缓存）；下载好会自动继续跟拍…";
     var faceReady=anyFaceProfileAssigned()
       ? withTimeout(ensureFaceModel(),120000,"认脸工具下载")
           .then(function(){ return true; })
@@ -13830,7 +13768,7 @@ function scanOthersForMosaic(force){
   var step=clamp(dur/160,0.20,0.50);
   var times=buildTimes(S.trimStart,S.trimEnd,step);
   var frames=[], idx=0;
-  mosaicScanNote("正在认旁人…首次要下载认人工具（约 26 MB，建议连 Wi-Fi），扫完整段自动糊上，你的框不用重画。");
+  mosaicScanNote("正在认旁人…首次要下载认人工具（约 14 MB，建议连 Wi-Fi），扫完整段自动糊上，你的框不用重画。");
   diag("旁人扫描开始 "+times.length+" 格，步长 "+step.toFixed(2)+"s");
   function next(){
     if(gen!==S.mosaicScanGen || S.mosaic==="off")

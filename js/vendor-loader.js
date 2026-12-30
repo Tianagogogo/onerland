@@ -4,7 +4,8 @@
 
   const LOCAL_VENDOR = {
     'jszip': './assets/vendor/jszip.min.js',
-    'heic2any': './assets/vendor/heic2any.min.js',
+    'heic2any-lite': './assets/vendor/heic2any.min.js',
+    'mp4-muxer': './assets/vendor/mp4-muxer.js',
     'exifr': './assets/vendor/exifr-lite.umd.js',
     '@vladmandic/face-api': './assets/vendor/face-api.js'
   };

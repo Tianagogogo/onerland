@@ -359,7 +359,7 @@
   /* 苹果相机默认拍 HEIC：桌面 Chrome / Edge 自带解码器不认识它，
      所以这里只在「浏览器自己解不开」时，才懒加载一个 wasm 解码器转成 JPEG，
      Safari / 安卓系统能直接解的不会触发这段，不白白下载。 */
-  const HEIC_CDN = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+  const HEIC_CDN = 'https://cdn.jsdelivr.net/npm/heic2any-lite@1.1.0/dist/heic2any.min.js';
   const HEIC_MIME = /^image\/(heic|heif)$/i;
   const HEIC_EXT = /\.(heic|heif)$/i;
   let heicLibPromise = null;
@@ -372,7 +372,7 @@
   function loadHeicLib() {
     if (window.heic2any) return Promise.resolve(window.heic2any);
     if (heicLibPromise) return heicLibPromise;
-    heicLibPromise = loadScriptFallback(['./assets/vendor/heic2any.min.js'].concat(vendorUrls('heic2any', '0.0.4', 'dist/heic2any.min.js')), () => window.heic2any || null)
+    heicLibPromise = loadScriptFallback(['./assets/vendor/heic2any.min.js'].concat(vendorUrls('heic2any-lite', '1.1.0', 'dist/heic2any.min.js')), () => window.heic2any || null)
       .catch(err => { heicLibPromise = null; throw err; });
     return heicLibPromise;
   }
