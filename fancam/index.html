@@ -3181,7 +3181,9 @@ var $ = function(id){ return document.getElementById(id); };
 var vid = $("vid"), overlay = $("overlay"), octx = overlay.getContext("2d"), stageEl = $("stage");
 var preview = $("preview"), pctx = preview.getContext("2d");
 /* Focus 定版（管理员试用）：跟丢即冻结断点，人脸 0.50 只做候选高亮，
-   不再自动人脸重锁；检测 track_buffer 给短暂漏检留缓冲，过期就冻结。
+   不做正向自动人脸锁人/重锁；跟踪时仅把「明显不像」当否决票。
+   检测 track_buffer 给短暂漏检留缓冲，过期就冻结；等待缓冲和遮挡
+    suspicious 帧会用同一模型局部放大重认，并让姿态骨架参与判断。
    访客保持原有逻辑，不改变现有体验。 */
 var FOCUS_TRIAL_KEY="onerland_focus_v2_admin_trial_v1";
 var FOCUS_FREEZE_V2=(function(){
@@ -8313,7 +8315,37 @@ function detectCropAttempt(predBox){
     });
   }).catch(function(){ return []; });
 }
-function detectFrameForTrack(predBoxes, forceLadder){
+/* Focus 定版高精度：跟踪已经吃紧（等待缓冲/被遮挡）时，用同一套
+   YOLOX 把目标附近裁出来放大再认一遍；放大后的框只替换「明显并框」
+   或「只剩半截」的旧框，避免把同一个人的两个框一起送进关联。 */
+function reconcileV2Crop(cur, cb, pred, st){
+  if(!cb || !cb.length || !pred) return cur;
+  var out=cur.slice();
+  var refH=(st&&st.refH)||pred.h||1;
+  var refW=(st&&st.refRatio)?st.refRatio*refH:0;
+  var pcx=boxCx(pred), pcy=boxCy(pred);
+  cb.forEach(function(z){
+    if(!(z && z.w>0 && z.h>0)) return;
+    if(Math.abs(boxCx(z)-pcx)>Math.max(pred.w,z.w)*0.55) return;
+    if(Math.abs(boxCy(z)-pcy)>refH*0.85) return;
+    if(refW>0 && (z.w<refW*0.60 || z.w>refW*1.35)) return;
+    if(z.h<refH*0.45 || z.h>refH*2.6) return;
+    var zBottom=z.y+z.h;
+    for(var i=out.length-1;i>=0;i--){
+      var b=out[i];
+      if(!b) continue;
+      if(Math.hypot(boxCx(b)-boxCx(z),boxCy(b)-boxCy(z))>
+         Math.max(z.h,b.h)*0.85) continue;
+      var wideBad=refW>0 && b.w>refW*1.32 && z.w<=refW*1.25;
+      var shortBad=b.h<z.h*0.86 &&
+        Math.abs((b.y+b.h)-zBottom)<Math.max(z.h*0.30,8);
+      if(wideBad||shortBad) out.splice(i,1);
+    }
+    out.push(z);
+  });
+  return dedupePersonBoxes(out);
+}
+function detectFrameForTrack(predBoxes, forceLadder, trackState){
   var tick=(S._trackDetectTick=(S._trackDetectTick||0))+1;
   S._trackDetectTick=tick;
   /* 跟踪阶段是性能大头：wasm CPU 上每次推理都很贵。主检测固定
@@ -8324,6 +8356,21 @@ function detectFrameForTrack(predBoxes, forceLadder){
     var missing=preds.filter(function(pb){ return !boxesNearPred(boxes,pb); });
     var bestScore=boxes.reduce(function(m,b){ return Math.max(m,b.score||0); },0);
     var weak=bestScore<0.32;
+    /* 全画面里目标还在，但身份已经吃紧：不再等它真的消失才放大。
+       同一份 YOLOX、同一张 416 输入，裁出目标附近再喂进去，远处
+       的小头和同款衣服叠在一起的两个人更容易被分开。 */
+    var v2Zoom=FOCUS_FREEZE_V2 && trackState && !trackState.frozen &&
+      preds.length && ((trackState.holdFrames||0)>0 || trackState.occluded);
+    if(v2Zoom && !missing.length && boxesNearPred(boxes,preds[0])){
+      var hf=trackState.holdFrames||0;
+      var doZoom=hf>0 ? (hf<=1 || hf%2===0)
+                      : (((trackState.frameNo||0)%3)===0);
+      if(doZoom){
+        return detectCropAttempt(preds[0]).then(function(cb){
+          return reconcileV2Crop(boxes,cb,preds[0],trackState);
+        }).catch(function(){ return boxes; });
+      }
+    }
     if(boxes.length && !missing.length && !forceLadder && !weak) return boxes;
     function stillMissing(cur){
       return preds.some(function(pb){ return !boxesNearPred(cur,pb); });
@@ -9044,7 +9091,8 @@ function enrichCandidatesFace(cands,states,frameIdx){
      在那几格，等固定间隔轮到时锁已经交出去了。 */
   var urgent=needy.some(function(st){
     return st.lostDur>0 || st.pending || st.occluded ||
-      st.switchPending; });
+      st.switchPending ||
+      (FOCUS_FREEZE_V2 && (st.holdFrames||0)>0); });
   var avg=faceAvgMs();
   var faceEvery=urgent ? (avg!==null && avg>250 ? 8 : 4) : faceVerifyEvery();
   if(frameIdx>1 && frameIdx%faceEvery!==0)
@@ -9085,7 +9133,8 @@ function enrichCandidatesFace(cands,states,frameIdx){
   return chain.then(function(){ return cands; });
 }
 /* Focus 定版：冻结断点暂停时，人脸只在 0.50 阈值内给候选高亮，
-   不参与自动锁人/重锁；没有档案或没检测到脸时保持普通白框。 */
+   不做正向自动锁人/重锁；跟踪时只把「明显不像」当否决票。
+   没有档案或没检测到脸时保持普通白框。 */
 function annotateFaceCandidatesForPause(cands, profile){
   if(!FOCUS_FREEZE_V2 || !profile || !cands || !cands.length ||
      S.faceState!=="ready" || S.faceSlow)
@@ -9943,7 +9992,9 @@ function enrichCandidatesPose(cands,states,frameIdx){
   if(!cands || !cands.length || !states || !states.length) return Promise.resolve(cands);
   var needy=states.some(function(st){
     return st && (st.lostDur>0 || st.pending || st.switchPending ||
-      st.occluded || !st.poseFeat);
+      st.occluded || !st.poseFeat ||
+      (FOCUS_FREEZE_V2 && (st.holdFrames||0)>0) ||
+      (FOCUS_FREEZE_V2 && st.lastAssoc && st.lastAssoc.reason==="v2-weak"));
   });
   /* 框顶疑似被切（比上一格矮、框顶下移、横向还在他附近）时
      也要跑骨骼：肩膀/头关节是把框顶补回上半身的证据，不能
@@ -9960,7 +10011,11 @@ function enrichCandidatesPose(cands,states,frameIdx){
      慢机上再拉长间隔。RTMPose 按框逐个算，只跑离他最近的几个
      候选（交叉时够用来分辨是不是他），不把整屏人都算一遍。 */
   var poseAvg=S.poseStats.runs?S.poseStats.msTotal/S.poseStats.runs:0;
-  var poseEvery=needy ? (poseAvg>140?12:6) : (poseAvg>140?48:24);
+  var holding=states.some(function(st){
+    return st && FOCUS_FREEZE_V2 && (st.holdFrames||0)>0;
+  });
+  var poseEvery=holding ? (poseAvg>140?8:4)
+    : (needy ? (poseAvg>140?12:6) : (poseAvg>140?48:24));
   if(frameIdx>1 && frameIdx%poseEvery!==0) return Promise.resolve(cands);
   var scale;
   try{ scale=captureFrame(640); }
@@ -10511,8 +10566,12 @@ function associate(cands, st, dt){
        down, mismatch pushes it up and hard-rejects below,
        neutral/unknown (back view, small, occluded) changes
        nothing — trajectory logic decides as before. */
-    var fv=FOCUS_FREEZE_V2 ? {verdict:"unknown",dist:null} :
-      faceVerdict(c._faceDesc,c._faceScore||0,c._faceW||0,st.faceProfile);
+    var fvRaw=faceVerdict(c._faceDesc,c._faceScore||0,c._faceW||0,st.faceProfile);
+    /* 定版：脸只做「明显不像」的否决票，不做「脸像就自动锁」；
+       脸对得上仍按 unknown 处理，交给服装/发色/骨架/位置判断。 */
+    var fv=FOCUS_FREEZE_V2
+      ? (fvRaw.verdict==="mismatch" ? fvRaw : {verdict:"unknown",dist:null})
+      : fvRaw;
     if(fv.verdict==="match") cost-=0.14;
     else if(fv.verdict==="mismatch") cost+=0.35;
     /* Skeleton identity complements the face: when the face has
@@ -10523,14 +10582,16 @@ function associate(cands, st, dt){
     if(pv.verdict==="match")
       cost-=(fv.verdict==="match"?0.03:0.10);
     else if(pv.verdict==="mismatch") cost+=0.28;
+    var poseBacked=FOCUS_FREEZE_V2 && pv.verdict==="match" &&
+      typeof pv.sim==="number" && pv.sim>=0.80 &&
+      simA>=0.56 && headSimA>=0.48;
     scored.push({box:c, cost:cost, dist:dist, sim:sim, simAnchor:simA,
                  headSim:headSimA, disp:disp,
                  contHead:contHead, contSim:contSim,
-                 /* 身份强对上：服装+发色都和锚点高度一致。
-                    这样的人站在哪儿都先认他，站位便宜的
-                    旁人不许靠位置把他挤掉。 */
+                 /* 身份强对上：服装+发色都和锚点高度一致；
+                    定版另加「骨架明确对上 + 服装发色也像」作辅证。 */
                  identityStrong:(simA>=0.62 && headSimA>=0.52) ||
-                   fv.verdict==="match",
+                   fv.verdict==="match" || poseBacked,
                  /* 窄框：宽度不到他已知宽高比的六成，多半是
                     两个人中间露出来的一条（空地框的来源），
                     身份没强对上不许当他锁。 */
@@ -10539,7 +10600,8 @@ function associate(cands, st, dt){
                  sideEdge:sideEdge, sliver:sliver,
                  faceVerdict:fv.verdict, faceDist:fv.dist,
                  learnedSim:learned.n?learned.sim:null,
-                 poseVerdict:pv.verdict, poseSim:pv.sim});
+                 poseVerdict:pv.verdict, poseSim:pv.sim,
+                 poseBacked:!!poseBacked});
   });
   st.lastAssoc=null;
   if(!scored.length){ st.lastAssoc={reason:"none"}; return null; }
@@ -10977,7 +11039,8 @@ function trackStep(st, cands, dt){
   }
   /* 定版更严：宁可停住冻结让人补，也不许跟到别人身上零点几秒再回来。
      只有服装+发色都强对上、整体/即时发色连续、且拥挤时确实拉开
-     间隔的命中才算“认准”；稍弱就按没认到走 track_buffer，超时冻结。 */
+     间隔的命中才算「认准」；姿态骨架只作辅助，不降低这里的硬门槛。
+     稍弱就按没认到走 track_buffer，超时冻结。 */
   if(FOCUS_FREEZE_V2 && hit && hit.box){
     var v2Solid=hit.identityStrong && hit.cost<0.34 &&
       hit.sim>=0.56 && hit.simAnchor>=0.56 && hit.headSim>=0.47 &&
@@ -11721,7 +11784,7 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
     if(S.cancelFlag) return Promise.reject({cancelled:true});
     var t=times[i], dt=Math.abs(t-times[i-1]);
     return seekTo(t).then(function(){
-      return detectFrameForTrack([st.box], st.lostDur>0);
+      return detectFrameForTrack([st.box], st.lostDur>0, st);
     }).then(function(cands){
       return enrichCandidatesFace(cands,[st],i);
     }).then(function(cands){
