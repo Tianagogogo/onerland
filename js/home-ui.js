@@ -608,7 +608,7 @@ function renderAnniversaryCard() {
         <button type="button" onclick="switchMainTab('footprint')" class="anniv-v2-btn">纪念票根</button>
         ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="anniv-v2-btn">今日黄历</button>` : `<button type="button" onclick="openChantDictModal()" class="anniv-v2-btn">应援宝典</button>
         <button type="button" onclick="openBrandModal()" class="anniv-v2-btn brand-entry-btn">商务档案</button>
-        <button type="button" onclick="switchMainTab('daily')" class="anniv-v2-btn home-media-entry" title="物料动态墙：按账号 / 平台 / 标签找图，直接进剪辑">物料墙</button>`}
+        <button type="button" onclick="switchMainTab('daily')" class="anniv-v2-btn home-media-entry" title="物料合集：按账号 / 平台 / 标签找图，直接进剪辑">物料合集</button>`}
       </div>
     </div>
   `;
@@ -1602,14 +1602,10 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
     const homeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
     const homeVenueName = String(item.venue || '场馆待定');
     const homeVenueArg = homeVenueName.replace(/['"<>]/g, '');
-    const homeLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(homeVenueName)}`;
     const homeCanShowLive = isUpcomingShow && !isCanceled;
     const homeHasVenue = Boolean(item.venue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
-    const homeSeatBtnHtml = (homeHasVenue && (homeSeatUrl || item.hasSeatMap))
-      ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${escapeContributorText(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(homeSeatUrl) : homeSeatUrl)}" class="tour-action-btn home-v5-btn home-v5-btn--seat">查看座位图</button>`
-      : '';
-    const homeLiveBtnHtml = (homeHasVenue && homeCanShowLive)
-      ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${homeLiveUrl}', '视野 live（非官方座位视野工具站）', '${homeVenueArg}')" class="tour-action-btn home-v5-btn">视野 live ↗</button>`
+    const homeSeatBtnHtml = (homeHasVenue && !isCanceled && (homeCanShowLive || homeSeatUrl || item.hasSeatMap))
+      ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位与视野', { venue: '${homeVenueArg}' })" data-seat-url="${escapeContributorText(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(homeSeatUrl) : homeSeatUrl)}" class="tour-action-btn home-v5-btn home-v5-btn--seat">查看座位与视野</button>`
       : '';
     const planPillHtml = `<button type="button" class="plan-chip tour-top-badge tl-plan-action v5-want-pill ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" aria-label="想去（计划前往，不计入已观演）" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${homeV5PillIcon('heart')}<span class="home-v5-pill-label">想去</span></button>`;
     const safeVenue = String(item.venue || '').replace(/['"<>]/g, '');
@@ -1666,7 +1662,7 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
           </div>
         </div>
         <div class="home-v5-sale">${homeTimelineSaleStatusHtml(item, { isCanceled, idx })}</div>
-        <div class="home-v5-actions">${homeSeatBtnHtml}${homeLiveBtnHtml}</div>
+        <div class="home-v5-actions">${homeSeatBtnHtml}</div>
         ${mobileActionsHtml}
         <div class="tl-quick-bar home-v5-quick" data-tl-bar="${idx}">${quickHtml}</div>
       </div>
@@ -1800,12 +1796,10 @@ function renderUpcomingMiniTimeline() {
     const homeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/['"<>]/g, '');
     const homeVenueName = String(item.venue || '场馆待定');
     const homeVenueArg = homeVenueName.replace(/['"<>]/g, '');
-    const homeLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(homeVenueName)}`;
     const homeCanShowLive = isUpcomingShow && !isCanceled;
     const homeHasVenue = Boolean(item.venue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
-    const homeSeatBtnHtml = (homeHasVenue && (homeSeatUrl || item.hasSeatMap)) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位图')" data-seat-url="${escapeContributorText(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(homeSeatUrl) : homeSeatUrl)}" class="tour-action-btn tour-action-btn--mini">💺 查看座位图</button>` : '';
-    const homeLiveBtnHtml = (homeHasVenue && homeCanShowLive) ? `<button type="button" onclick="event.stopPropagation(); requestExternalToolJump('${homeLiveUrl}', '视野 live（非官方座位视野工具站）', '${homeVenueArg}')" class="tour-action-btn tour-action-btn--mini">🔭 视野 live ↗</button>` : '';
-    const homeVenueActionsHtml = (!isCanceled && (homeSeatBtnHtml || homeLiveBtnHtml)) ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${homeSeatBtnHtml}${homeLiveBtnHtml}</div></div>` : '';
+    const homeSeatBtnHtml = (homeHasVenue && !isCanceled && (homeCanShowLive || homeSeatUrl || item.hasSeatMap)) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${homeCloudId}', this.dataset.seatUrl || '', '座位与视野', { venue: '${homeVenueArg}' })" data-seat-url="${escapeContributorText(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(homeSeatUrl) : homeSeatUrl)}" class="tour-action-btn tour-action-btn--mini">查看座位与视野</button>` : '';
+    const homeVenueActionsHtml = homeSeatBtnHtml ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${homeSeatBtnHtml}</div></div>` : '';
     const planPillHtml = (isUpcomingShow && !isCanceled)
       ? `<button type="button" class="plan-chip tour-top-badge tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 想去' : '+ 想去'}</button>`
       : '';

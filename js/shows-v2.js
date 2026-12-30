@@ -556,8 +556,9 @@
     const planned = upcoming && !canceled && typeof isShowPlanned === 'function' && isShowPlanned(planKey);
     const wantHtml = (upcoming && !canceled) ? `<button type="button" class="sp-pill sp-pill--want${planned ? ' is-active' : ''}" aria-pressed="${planned ? 'true' : 'false'}" onclick="event.stopPropagation(); if(typeof togglePlannedShowFromCard==='function')togglePlannedShowFromCard(this, '${spAttr(planKey)}')">${spIcon('heart')}想去</button>` : '';
     const footHtml = canceled ? '' : `<button type="button" class="sp-pill sp-pill--foot${footprintSaved ? ' is-active' : ''}" aria-pressed="${footprintSaved ? 'true' : 'false'}" onclick="event.stopPropagation(); if(typeof recordFootprintFromShow==='function')recordFootprintFromShow('${spAttr(safeTitle)}', '${spAttr(date)}', '${spAttr(safeVenue)}', '${spAttr(artist)}')">${spIcon('footprint')}足迹</button>`;
-    const seatHtml = canceled ? '' : (seat.has
-      ? `<button type="button" class="sp-pill sp-pill--seat" data-seat-url="${spAttr(seat.inlineUrl)}" onclick="event.stopPropagation(); if(typeof openSeatMapForShow==='function')openSeatMapForShow('${spAttr(cloudId)}', this.dataset.seatUrl || '', '座位图')">${spIcon('seat')}座位图</button>`
+    const canOpenViewer = !canceled && Boolean(venue) && (upcoming || seat.has);
+    const seatHtml = canceled ? '' : (canOpenViewer
+      ? `<button type="button" class="sp-pill sp-pill--seat${seat.has ? '' : ' sp-pill--live-only'}" data-seat-url="${spAttr(seat.inlineUrl)}" onclick="event.stopPropagation(); if(typeof openSeatMapForShow==='function')openSeatMapForShow('${spAttr(cloudId)}', this.dataset.seatUrl || '', '座位与视野', { venue: '${spAttr(venue || item.city || title)}' })">${spIcon('seat')}${seat.has ? '座位与视野' : '3D 视野'}</button>`
       : `<button type="button" class="sp-pill sp-pill--seat is-disabled" disabled aria-disabled="true" title="该场暂未收录座位图">${spIcon('seat')}座位图</button>`);
     if (o.hero) return `${wantHtml}${footHtml}${seatHtml}`;
     return `${wantHtml}${footHtml}${seatHtml}`;

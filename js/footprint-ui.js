@@ -1175,7 +1175,7 @@ function renderFootprintMemoirContent() {
         </div>
       </div>
     </article>`;
-  }).join('') : `<div class="fp-memoir-empty">还没有写过现场回忆。去「📷 现场相册墙」底部点「✍️ 现场回忆」，把这一晚记下来吧～</div>`;
+  }).join('') : `<div class="fp-memoir-empty">还没有写过现场回忆。去「现场相册墙」底部点「现场回忆」，把这一晚记下来吧。</div>`;
   box.innerHTML = `<div class="fp-memoir-dialog" onclick="event.stopPropagation()">
     <div class="fp-memoir-head">
       <strong>📖 回忆录</strong>
@@ -1501,7 +1501,7 @@ function renderChinaProvinceMap(list) {
       <div class="flex items-center gap-1.5 flex-wrap">
         ${litProvinces.length
           ? litProvinces.map(p => `<button type="button" class="fp-province-chip ${active === p ? 'is-active' : ''}" onclick="showProvinceFootprints('${p}')">${p} · ${stats[p].shows.length} 场</button>`).join('')
-          : `<span class="text-[11px] text-slate-400">还没有点亮任何省份，去「演出」点「+ 足迹」或点右上角「📷 批量导入演出相册」，自动点亮城市并在地图生成现场照片气泡～</span>`}
+          : `<span class="text-[11px] text-slate-400">还没有点亮任何省份，去「演出」点「+ 足迹」或点右上角「📷 批量导入演出相册」，自动点亮城市并在地图生成现场照片气泡。</span>`}
       </div>
       ${active && activeShows.length ? `
         <div class="space-y-1.5 pt-1 border-t border-slate-200/70">

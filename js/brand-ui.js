@@ -1036,10 +1036,10 @@ function renderBrandPage() {
       : `<div class="brand-empty">${brandState.error && !all.length
         ? '☁️ 云端商务档案读取失败，请按下方提示处理后再刷新。'
         : (all.length
-          ? '当前筛选下没有商务记录，换个状态或合作对象看看吧～'
+          ? '当前筛选下没有商务记录，换个状态或合作对象看看吧'
           : (brandIsAdmin()
-            ? '商务档案还是空的：点「+ 新增商务合作」记录第一条代言吧～'
-            : '商务档案整理中，敬请期待～'))}</div>`)}
+            ? '商务档案还是空的：点「+ 新增商务合作」记录第一条代言吧'
+            : '商务档案整理中，敬请期待'))}</div>`)}
     ${brandState.error ? `<p class="brand-sync-note">⚠️ ${brandEsc(brandState.error)}</p>` : ''}
     ${brandState.batchMode ? `<div class="brand-batch-bar">
       <div class="brand-batch-head">

@@ -78,7 +78,7 @@
     writeDismissed();
     if (!banner) return;
     banner.classList.add('is-hidden');
-    window.setTimeout(() => { if (banner) banner.remove(); banner = null; }, 220);
+    window.setTimeout(() => { if (banner) banner.remove(); banner = null; }, 150);
   }
 
   async function triggerNativeInstall() {
@@ -115,14 +115,15 @@
     banner.className = 'install-hint-bar pwa-install-bar';
     banner.setAttribute('role', 'status');
     banner.innerHTML = `
-      <span class="install-hint-icon">📲</span>
       <span class="install-hint-text">${copy.text}</span>
       <span class="pwa-install-actions">
         <button type="button" class="pwa-install-action" data-pwa-action="${copy.action}">${copy.actionLabel}</button>
         <button type="button" class="pwa-install-action" data-pwa-action="guide">用法</button>
         ${copy.action === 'install' ? '<button type="button" class="install-hint-close" data-pwa-close aria-label="关闭安装引导">✕</button>' : ''}
       </span>`;
-    document.body.appendChild(banner);
+    const main = document.querySelector('main');
+    if (main && main.parentNode) main.parentNode.insertBefore(banner, main);
+    else document.body.appendChild(banner);
     bindActions();
     window.setTimeout(() => banner && banner.classList.add('is-visible'), 30);
   }

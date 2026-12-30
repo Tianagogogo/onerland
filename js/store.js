@@ -1630,8 +1630,9 @@ async function findLocalSeatUrl(cloudId, curItem, allLists) {
   return '';
 }
 
-async function openSeatMapForShow(cloudId, fallbackUrl, caption) {
+async function openSeatMapForShow(cloudId, fallbackUrl, caption, opts) {
   const localUrl = String(fallbackUrl || '').trim();
+  const viewerOpts = Object.assign({}, opts || {});
   const state = (typeof AppState !== 'undefined' && AppState) || {};
   const allLists = [
     ...(Array.isArray(state.cloudTickets) ? state.cloudTickets : []),
@@ -1641,6 +1642,11 @@ async function openSeatMapForShow(cloudId, fallbackUrl, caption) {
     ? findShowRecordById(cloudId)
     : allLists.find(it => String(it && it.cloudId || '') === String(cloudId || ''));
   const memUrl = curItem ? String(curItem.seatUrl || curItem.seatMapUrl || curItem.seat_url || '').trim() : '';
+  const liveVenueRaw = viewerOpts.venue || (curItem && (curItem.venue || curItem.city)) || '';
+  const liveVenue = String(liveVenueRaw || '').trim();
+  const liveUrl = viewerOpts.liveUrl || (liveVenue ? `https://shijiao.xingpaste.com/?q=${encodeURIComponent(liveVenue)}` : 'https://shijiao.xingpaste.com/');
+  viewerOpts.venue = liveVenue;
+  viewerOpts.liveUrl = liveUrl;
 
   // P0.1 严格顺序：内存/入参 → 本地快照 → IndexedDB → 同场馆本地缓存；命中即秒开，零云端请求
   const immediateUrl = memUrl || localUrl || await findLocalSeatUrl(cloudId, curItem, allLists);
@@ -1648,7 +1654,7 @@ async function openSeatMapForShow(cloudId, fallbackUrl, caption) {
     if (cloudId && window.OnerShowsIDB && typeof window.OnerShowsIDB.setSeatUrl === 'function') {
       window.OnerShowsIDB.setSeatUrl(cloudId, immediateUrl);
     }
-    openLightbox(immediateUrl, caption || '座位图');
+    openSeatViewer(immediateUrl, caption || '座位图', viewerOpts);
     return;
   }
 
@@ -1658,7 +1664,13 @@ async function openSeatMapForShow(cloudId, fallbackUrl, caption) {
     result = await fetchSeatUrlByCloudId(cloudId, true);
   }
   if (result && result.url) {
-    openLightbox(result.url, caption || '座位图');
+    openSeatViewer(result.url, caption || '座位图', viewerOpts);
+    return;
+  }
+
+  // 没有平面座位图但已知场馆：仍打开同一弹窗，默认落在 3D 视野 Live 标签
+  if (liveVenue) {
+    openSeatViewer('', caption || '座位与视野', Object.assign({}, viewerOpts, { defaultTab: 'live' }));
     return;
   }
 
@@ -1784,12 +1796,15 @@ function bindLightboxGestures() {
   }, { passive: false });
 }
 
+const seatViewerState = { active: false, venue: '', liveUrl: '', caption: '', mode: 'plan', hasSeat: true };
+
 function openLightbox(src, caption = '') {
   if (!src) return;
   const box = document.getElementById('image-lightbox');
   const img = document.getElementById('lightbox-img');
   const cap = document.getElementById('lightbox-caption');
   if (!box || !img) return;
+  resetSeatViewerChrome();
   document.body.appendChild(box);
   box.style.zIndex = '9999';
   lightboxState.src = src;
@@ -1804,6 +1819,137 @@ function openLightbox(src, caption = '') {
   updateLightboxGalleryNav();
   box.classList.remove('hidden');
   bindLightboxGestures();
+}
+
+function resetSeatViewerChrome() {
+  seatViewerState.active = false;
+  seatViewerState.mode = 'plan';
+  const tabs = document.getElementById('lightbox-seat-tabs');
+  const livePane = document.getElementById('lightbox-live-pane');
+  const stage = document.getElementById('lightbox-stage');
+  const empty = document.getElementById('lightbox-empty-seat');
+  const img = document.getElementById('lightbox-img');
+  const shell = document.querySelector('#image-lightbox .lightbox-shell');
+  if (tabs) tabs.classList.add('hidden');
+  if (livePane) livePane.classList.add('hidden');
+  if (stage) stage.style.display = '';
+  if (empty) empty.classList.add('hidden');
+  if (img) img.classList.remove('hidden');
+  if (shell) shell.classList.remove('mode-live');
+}
+
+function closeLightbox() {
+  const box = document.getElementById('image-lightbox');
+  if (!box) return;
+  box.classList.add('hidden');
+  resetSeatViewerChrome();
+}
+
+function openSeatViewer(seatUrl, caption, opts) {
+  const o = Object.assign({ venue: '', liveUrl: 'https://shijiao.xingpaste.com/', defaultTab: 'plan' }, opts || {});
+  const box = document.getElementById('image-lightbox');
+  const img = document.getElementById('lightbox-img');
+  const cap = document.getElementById('lightbox-caption');
+  const tabs = document.getElementById('lightbox-seat-tabs');
+  if (!box || !img) return;
+  if (seatUrl) {
+    openLightbox(seatUrl, caption || '座位图');
+  } else {
+    resetSeatViewerChrome();
+    document.body.appendChild(box);
+    box.style.zIndex = '9999';
+    lightboxState.src = '';
+    img.removeAttribute('src');
+    img.classList.add('hidden');
+    const empty = document.getElementById('lightbox-empty-seat');
+    if (empty) empty.classList.remove('hidden');
+    if (cap) cap.textContent = caption || '座位与视野';
+    box.classList.remove('hidden');
+    bindLightboxGestures();
+  }
+  seatViewerState.active = true;
+  seatViewerState.hasSeat = !!seatUrl;
+  seatViewerState.venue = String(o.venue || '').trim();
+  seatViewerState.liveUrl = String(o.liveUrl || 'https://shijiao.xingpaste.com/');
+  seatViewerState.caption = caption || '座位图';
+  const venueEl = document.getElementById('lightbox-live-venue');
+  if (venueEl) venueEl.textContent = seatViewerState.venue ? `场馆：${seatViewerState.venue}` : '当前演出场馆';
+  if (tabs) tabs.classList.remove('hidden');
+  const wantLive = o.defaultTab === 'live' || !seatUrl;
+  setSeatViewerMode(wantLive ? 'live' : 'plan');
+}
+
+function setSeatViewerMode(mode) {
+  if (!seatViewerState.active) return;
+  const live = mode === 'live';
+  seatViewerState.mode = live ? 'live' : 'plan';
+  const shell = document.querySelector('#image-lightbox .lightbox-shell');
+  const planTab = document.getElementById('lightbox-tab-plan');
+  const liveTab = document.getElementById('lightbox-tab-live');
+  const stage = document.getElementById('lightbox-stage');
+  const livePane = document.getElementById('lightbox-live-pane');
+  const img = document.getElementById('lightbox-img');
+  const empty = document.getElementById('lightbox-empty-seat');
+  const cap = document.getElementById('lightbox-caption');
+  if (shell) shell.classList.toggle('mode-live', live);
+  if (planTab) {
+    planTab.classList.toggle('is-active', !live);
+    planTab.setAttribute('aria-selected', String(!live));
+  }
+  if (liveTab) {
+    liveTab.classList.toggle('is-active', live);
+    liveTab.setAttribute('aria-selected', String(live));
+  }
+  if (stage) stage.style.display = live ? 'none' : '';
+  if (livePane) livePane.classList.toggle('hidden', !live);
+  if (img) img.classList.toggle('hidden', !seatViewerState.hasSeat);
+  if (empty) empty.classList.toggle('hidden', seatViewerState.hasSeat);
+  if (cap) cap.textContent = live ? '3D 视野 Live' : (seatViewerState.caption || '座位图');
+}
+
+function copySeatViewerVenue() {
+  const venue = seatViewerState.venue || '';
+  if (!venue) {
+    if (typeof showGlobalToast === 'function') showGlobalToast('这场暂未填写场馆名');
+    return;
+  }
+  const done = () => { if (typeof showGlobalToast === 'function') showGlobalToast(`已复制场馆名：${venue}`); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(venue).then(done).catch(() => fallbackCopySeatVenue(venue, done));
+  } else {
+    fallbackCopySeatVenue(venue, done);
+  }
+}
+
+function fallbackCopySeatVenue(venue, done) {
+  const ta = document.createElement('textarea');
+  ta.value = venue;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { if (typeof showGlobalToast === 'function') showGlobalToast('复制失败，请长按场馆名手动复制'); }
+  document.body.removeChild(ta);
+}
+
+function openSeatViewerLive() {
+  const url = seatViewerState.liveUrl || 'https://shijiao.xingpaste.com/';
+  const venue = seatViewerState.venue || '';
+  closeLightbox();
+  if (typeof requestExternalToolJump === 'function') {
+    requestExternalToolJump(url, '视野 live（非官方座位视野工具站）', venue, null);
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
+if (!window.__lightboxEscapeBound) {
+  window.__lightboxEscapeBound = true;
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const box = document.getElementById('image-lightbox');
+    if (box && !box.classList.contains('hidden')) closeLightbox();
+  });
 }
 
 // ================= 灯箱多图画廊（音乐节时间表多张切换） =================

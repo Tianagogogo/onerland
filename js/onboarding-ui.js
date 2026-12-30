@@ -119,8 +119,8 @@
       <div class="onb-welcome-card" role="dialog" aria-modal="true" aria-label="欢迎来到 ONERLAND">
         <div class="onb-welcome-head">
           <div>
-            <div class="onb-welcome-title">👋 欢迎来到 ONERLAND · 30秒玩法速览</div>
-            <div class="onb-welcome-sub">非盈利追星档案站 · 所有数据只存在你自己的浏览器里</div>
+            <div class="onb-welcome-title">欢迎来到 ONERLAND · 30秒玩法速览</div>
+            <div class="onb-welcome-sub">非盈利追星档案站</div>
           </div>
           <button type="button" class="onb-welcome-x" onclick="closeWelcomeModal()" aria-label="关闭">✕</button>
         </div>
@@ -136,7 +136,7 @@
             <span class="onb-step-no">2</span>
             <div>
               <div class="onb-step-title">记计划 / 足迹 · 点亮中国地图</div>
-              <div class="onb-step-desc">在演出页点「🎫 计划前往」和「+ 足迹」，足迹页会自动点亮去过的省份。</div>
+              <div class="onb-step-desc">在演出页点「计划前往」和「+ 足迹」，足迹页会自动点亮去过的省份。</div>
             </div>
           </div>
           <div class="onb-step">
@@ -148,10 +148,10 @@
           </div>
         </div>
         <div class="onb-welcome-actions">
-          <button type="button" class="onb-btn-primary" onclick="finishWelcomeModal()">✨ 开始探索</button>
-          <button type="button" class="onb-btn-ghost" onclick="openGuideFromWelcome()">📖 查看完整分类指南</button>
+          <button type="button" class="onb-btn-primary" onclick="finishWelcomeModal()">开始探索</button>
+          <button type="button" class="onb-btn-ghost" onclick="openGuideFromWelcome()">查看完整分类指南</button>
         </div>
-        <div class="onb-welcome-foot">随时可点顶部「❓ 指南」再看一次</div>
+        <div class="onb-welcome-foot">随时可点顶部「指南」再看一次</div>
       </div>`;
     document.body.appendChild(modal);
     modal.addEventListener('click', event => {

@@ -437,7 +437,7 @@
       }
       .card .who {
         font-size: 13px;
-        font-weight: 700;
+        font-weight: 600;
         color: #171106;
         background: linear-gradient(180deg, var(--gold-soft), var(--gold));
         border-radius: 999px;
@@ -469,7 +469,7 @@
       .card .actions a {
         background: linear-gradient(180deg, var(--gold-soft), var(--gold));
         color: #171106;
-        font-weight: 700;
+        font-weight: 600;
         border: 1px solid var(--gold);
       }
       .card .actions button {
@@ -570,7 +570,7 @@
       #gestureState {
         margin: 0;
         font-size: 12.5px;
-        font-weight: 700;
+        font-weight: 600;
         line-height: 1.45;
         color: #171106;
         background: linear-gradient(180deg, var(--gold-soft), var(--gold));
@@ -867,12 +867,13 @@
       @media (prefers-reduced-motion: reduce) { .gateStar { animation: none; } }
     </style>
   <script src="../js/official-accounts.js?v=20261209_2430"></script>
-  </head>
+    <style>b,strong,em{font-weight:600}</style>
+</head>
   <body>
     <!-- 管理员预览门：没解锁管理员密码时先挡在这里（同一站点共享 onerland_admin_token_v1） -->
     <div id="previewGate" hidden>
       <div class="pg-card">
-        <p class="pg-emoji" aria-hidden="true">🎄</p>
+        
         <h2>圣诞树还在内部调试</h2>
         <p>这一版仅管理员可预览。在 ONERLAND 里用管理员密码解锁后，刷新本页即可体验。</p>
         <a class="pg-btn" id="pgBackHome" href="https://onerland.com/" target="_top" rel="noopener">回 ONERLAND 首页</a>
@@ -980,7 +981,7 @@
         </button>
         <p class="gateHint">点礼物拆开</p>
         <button type="button" id="enterNoCam" class="gateAlt">不用手势，直接看</button>
-        <p class="gateNote">点礼物会请求摄像头，只在本机识别、不上传；不给权限也能用鼠标／触摸玩。</p>
+        <p class="gateNote">点礼物会请求摄像头；不给权限也能用鼠标／触摸玩。</p>
       </div>
       <div class="gateGlow" aria-hidden="true"></div>
       <div id="stageCover" aria-hidden="true"><img id="stageCoverImg" alt="ONER 最新团封面"></div>
@@ -1024,7 +1025,7 @@
       <p id="targetCaption" role="status">把想看的照片转到屏幕正中心，捏开就能打开它</p>
       <div class="row">
         <button type="button" id="morphBtn">散开成星尘</button>
-        <button type="button" id="musicBtn" aria-pressed="false">🎵 音乐开</button>
+        <button type="button" id="musicBtn" aria-pressed="false">音乐开</button>
         <button type="button" id="prevBtn" title="把上一张照片转到正中">◀ 上一张</button>
         <button type="button" id="nextBtn" title="把下一张照片转到正中">下一张 ▶</button>
         <button type="button" id="resetBtn" title="旋转和俯仰一起归零（双击屏幕也行）">回正</button>
@@ -2183,7 +2184,7 @@
 
       /* ================= 足迹相册联动 =================
          读本站「足迹 · 演出相册」存在本机的照片（IndexedDB onerland_photo_album_v1 / photos），
-         当成额外封面挂上树：全本地、不上传，只出现在「全部」筛选里。
+         当成额外封面挂上树：只出现在「全部」筛选里。
          相册里还没照片时这段静默跳过，不影响原有封面。 */
       var albumItemsCache = null;
       var albumLoading = false;
@@ -4536,7 +4537,7 @@
         audio.volume = 0.5;
         var playing = false;
         function sync() {
-          btn.textContent = playing ? "🎵 音乐关" : "🎵 音乐开";
+          btn.textContent = playing ? "音乐关" : "音乐开";
           btn.classList.toggle("on", playing);
           btn.setAttribute("aria-pressed", playing ? "true" : "false");
         }

@@ -1374,11 +1374,17 @@ function renderChantPage() {
   }
   grid.innerHTML = pageSongs.length
     ? pageSongs.map(chantSongCardHtml).join('')
-    : `<div class="chant-empty">${query
-      ? `🔍 没有找到与「${travelEsc(chantState.searchQuery.trim())}」匹配的应援词，换个关键词试试～`
-      : (songs.length
-        ? '该难度区间下还没有曲目，去详情页给歌曲打个星级吧～'
-        : '应援词库还在整理中，先去看看别的曲目吧～')}</div>`;
+    : `<div class="chant-empty chant-empty--action">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <p>${query
+        ? `没有找到与「${travelEsc(chantState.searchQuery.trim())}」匹配的应援词，换个关键词试试。`
+        : (songs.length
+          ? '该难度区间下还没有曲目，去详情页给歌曲打个星级吧。'
+          : '应援词库还在整理中，先去看看别的曲目吧。')}</p>
+      ${query
+        ? `<button type="button" class="tour-action-btn tour-action-btn--mini" onclick="clearChantSearchQuery()">清空搜索</button>`
+        : (chantState.filter !== 'all' ? `<button type="button" class="tour-action-btn tour-action-btn--mini" onclick="setChantFilter('all')">查看全部难度</button>` : '')}
+    </div>`;
 }
 
 function setChantSearchQuery(value) {

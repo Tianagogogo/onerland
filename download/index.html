@@ -29,11 +29,11 @@
     a { color: inherit; }
     .wrap { max-width: 920px; margin: 0 auto; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 26px; }
-    .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: .04em; text-decoration: none; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .04em; text-decoration: none; }
     .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 4px rgba(220, 38, 38, .12); }
     .back { font-size: 12px; color: var(--body); text-decoration: none; padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, .45); background: rgba(255, 255, 255, .55); }
     .hero { margin-bottom: 20px; }
-    .kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .12em; }
+    .kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .12em; }
     .kicker-line { width: 20px; height: 3px; border-radius: 2px; background: var(--red); }
     h1 { font-size: clamp(25px, 5vw, 38px); line-height: 1.15; margin: 10px 0 10px; letter-spacing: -.02em; }
     .lead { margin: 0; color: var(--body); font-size: 14px; line-height: 1.75; max-width: 680px; }
@@ -44,40 +44,39 @@
       font-size: 13px; color: var(--body);
     }
     .next-show strong { color: var(--ink); font-size: 14px; }
-    .next-show .days { color: var(--red); font-weight: 800; font-size: 16px; }
+    .next-show .days { color: var(--red); font-weight: 600; font-size: 16px; }
     .wechat-tip {
       margin-top: 12px; display: flex; gap: 6px; align-items: flex-start;
       padding: 11px 13px; border-radius: 14px;
       border: 1px solid rgba(220, 38, 38, .18); background: rgba(255, 247, 247, .92);
       color: #7f1d1d; font-size: 12.5px; line-height: 1.65;
     }
-    .wechat-tip strong { flex: 0 0 auto; font-weight: 800; }
+    .wechat-tip strong { flex: 0 0 auto; font-weight: 600; }
     .grid { display: grid; gap: 14px; margin-top: 22px; }
     .grid > #iphone { order: -1; }
     #iphone, #android { scroll-margin-top: 16px; }
     @media (min-width: 780px) { .grid { grid-template-columns: 1fr 1fr; } .card-wide { grid-column: 1 / -1; } }
     .card {
       position: relative; overflow: hidden;
-      padding: 20px 18px 18px; border-radius: 22px;
-      border: 1px solid rgba(255, 255, 255, .86);
-      background: linear-gradient(145deg, rgba(255, 255, 255, .9), rgba(241, 245, 249, .72) 58%, rgba(203, 213, 225, .6));
-      box-shadow: 0 16px 36px rgba(15, 23, 42, .09), inset 0 1px 0 rgba(255, 255, 255, .9);
+      padding: 20px 18px 18px; border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      box-shadow: none;
     }
-    .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--red), rgba(220, 38, 38, 0)); opacity: .8; }
     .card h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.01em; }
     .card .sub { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: rgba(15, 23, 42, .06); color: var(--body); font-size: 11px; font-weight: 700; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: rgba(15, 23, 42, .06); color: var(--body); font-size: 11px; font-weight: 600; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      min-height: 44px; padding: 10px 16px; border-radius: 12px;
-      font-size: 14px; font-weight: 800; text-decoration: none; cursor: pointer;
-      border: 1px solid rgba(255, 255, 255, .7);
-      transition: transform .15s ease, box-shadow .15s ease;
+      min-height: 44px; padding: 10px 16px; border-radius: 8px;
+      font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer;
+      border: 1px solid #e2e8f0;
+      transition: opacity 150ms ease-out;
     }
-    .btn:active { transform: translateY(1px); }
-    .btn-primary { color: #fff; background: linear-gradient(180deg, #ef4444, var(--red)); box-shadow: 0 10px 20px rgba(220, 38, 38, .24); }
-    .btn-dark { color: #fff; background: linear-gradient(180deg, #334155, #0f172a); box-shadow: 0 10px 20px rgba(15, 23, 42, .22); }
-    .btn-ghost { color: var(--ink); background: rgba(255, 255, 255, .72); border-color: rgba(148, 163, 184, .45); box-shadow: 0 6px 14px rgba(15, 23, 42, .06); }
+    .btn:active { opacity: .78; }
+    .btn-primary { color: #fff; background: var(--red); }
+    .btn-dark { color: #fff; background: #0f172a; }
+    .btn-ghost { color: var(--ink); background: #fff; border-color: #cbd5e1; }
     .actions { display: flex; flex-wrap: wrap; gap: 9px; margin: 14px 0 4px; }
     ol { margin: 12px 0 0; padding-left: 20px; color: var(--body); font-size: 12.5px; line-height: 1.85; }
     li + li { margin-top: 2px; }
@@ -88,6 +87,7 @@
     code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; background: rgba(15, 23, 42, .06); padding: 1px 5px; border-radius: 5px; }
     footer { margin-top: 22px; text-align: center; color: var(--muted); font-size: 11px; line-height: 1.7; }
   </style>
+  <style>h1,h2,h3,h4,h5,h6,b,strong{font-weight:600}</style>
 </head>
 <body>
   <div class="wrap">
@@ -111,7 +111,7 @@
 
     <main class="grid">
       <section class="card" id="android">
-        <h2>🤖 安卓 APK</h2>
+        <h2>安卓 APK</h2>
         <p class="sub"><span class="pill">v1.1.2 · versionCode 10</span>　APK 内置桌面小组件与四条长按快捷方式</p>
         <div class="features">
           <span class="feature">下一场倒计时</span>
@@ -120,7 +120,7 @@
           <span class="feature">每日刷新</span>
         </div>
         <div class="actions">
-          <a class="btn btn-dark" href="./ONERLAND-Shell-1.1.2.apk" download>⬇️ 下载安卓 APK</a>
+          <a class="btn btn-dark" href="./ONERLAND-Shell-1.1.2.apk" download>下载安卓 APK</a>
         </div>
         <ol>
           <li>下载并安装 APK（可覆盖旧版，无需卸载）。</li>
@@ -132,7 +132,7 @@
       </section>
 
       <section class="card" id="iphone">
-        <h2>🍎 iPhone · Scriptable</h2>
+        <h2>iPhone · Scriptable</h2>
         <p class="sub"><span class="pill">.scriptable 导入</span>　无需复制粘贴代码</p>
         <div class="features">
           <span class="feature">四个独立按钮</span>
@@ -140,7 +140,7 @@
           <span class="feature">断网读缓存</span>
         </div>
         <div class="actions">
-          <a class="btn btn-primary" href="./onerland-widget.scriptable" download>⬇️ 下载 .scriptable 文件</a>
+          <a class="btn btn-primary" href="./onerland-widget.scriptable" download>下载 .scriptable 文件</a>
         </div>
         <ol>
           <li>先在 App Store 安装 <b>Scriptable</b>（iOS 17 及以上）。</li>
@@ -153,7 +153,7 @@
       </section>
 
       <section class="card card-wide">
-        <h2>📅 日历订阅 · 免安装补充</h2>
+        <h2>日历订阅 · 免安装补充</h2>
         <p class="sub">订阅后，今天及以后的演出会自动出现在系统日历；取消场次与历史档案不写入，日期按北京时间。</p>
         <div class="features">
           <span class="feature">全天日程</span>
@@ -162,8 +162,8 @@
           <span class="feature">提前 1 天提醒</span>
         </div>
         <div class="actions">
-          <a class="btn btn-primary" href="webcal://onerland.com/data/shows-calendar.ics">📅 用系统日历订阅</a>
-          <a class="btn btn-ghost" href="../data/shows-calendar.ics" download>⬇️ 下载 .ics 文件</a>
+          <a class="btn btn-primary" href="webcal://onerland.com/data/shows-calendar.ics">用系统日历订阅</a>
+          <a class="btn btn-ghost" href="../data/shows-calendar.ics" download>下载 .ics 文件</a>
         </div>
         <ol>
           <li>iPhone / iPad：点「用系统日历订阅」→ 系统日历弹出订阅确认 → 点「订阅」。</li>
@@ -176,7 +176,7 @@
 
     <footer>
       <p>ONERLAND 为非盈利、非商业粉丝档案与观演实用工具站。</p>
-      <p>安装包与脚本仅包含本站桌面入口，不收集个人信息。</p>
+      <p>安装包与脚本提供 ONERLAND 桌面快捷入口。</p>
     </footer>
   </div>
 

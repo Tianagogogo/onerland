@@ -1477,7 +1477,7 @@
     const needToggle = row.scrollHeight > singleRow;
     row.classList.toggle('is-collapsed', !dailyYearExpanded);
     toggle.classList.toggle('hidden', !needToggle);
-    toggle.textContent = dailyYearExpanded ? '收起 ▴' : '展开 ▾';
+    toggle.textContent = dailyYearExpanded ? '收起年份 ▴' : '展开年份 ▾';
     if (dailyYearExpanded && active) {
       try { active.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignore */ }
     }
@@ -1488,7 +1488,7 @@
     const row = document.getElementById('daily-year-row');
     const toggle = document.getElementById('daily-year-toggle');
     if (row) row.classList.toggle('is-collapsed', !dailyYearExpanded);
-    if (toggle) toggle.textContent = dailyYearExpanded ? '收起 ▴' : '展开 ▾';
+    if (toggle) toggle.textContent = dailyYearExpanded ? '收起年份 ▴' : '展开年份 ▾';
   }
 
 

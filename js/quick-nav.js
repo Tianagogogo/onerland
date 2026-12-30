@@ -7,7 +7,7 @@
     countdown: { tab: 'shows', label: '抢票倒计时', scroll: 'shows-countdown-card' },
     shows: { tab: 'shows', label: '演出' },
     chant: { tab: 'chant', label: '应援宝典', fn: 'openChantDictModal' },
-    daily: { tab: 'daily', label: '物料墙' },
+    daily: { tab: 'daily', label: '物料合集' },
     footprint: { tab: 'footprint', label: '我的足迹' },
     home: { tab: 'home', label: '首页' },
     almanac: { tab: 'home', label: '今日黄历与签运', fn: 'openAlmanacModal', arg: 'almanac' },

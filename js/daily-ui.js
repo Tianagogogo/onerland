@@ -857,7 +857,7 @@ function dailyTagFilterHtml() {
   return `<div class="daily-tag-filter-wrap${open ? ' is-open' : ''}">
     <button type="button" class="daily-tag-filter-toggle" aria-expanded="${open}" onclick="toggleMediaTagFilterOpen()">
       <span class="daily-tag-filter-toggle-title">🏷️ 热门看点 · ${dailyEsc(summary)}</span>
-      <span class="daily-tag-filter-toggle-arrow">${open ? '收起 ▴' : '展开 ▾'}</span>
+      <span class="daily-tag-filter-toggle-arrow">${open ? '收起标签 ▴' : '展开标签 ▾'}</span>
     </button>
     <div class="daily-tag-filter-row">
       <div class="daily-tag-filter-chips">
@@ -1134,30 +1134,38 @@ function renderOnerDaily() {
       .join('')}
   </div>`;
 
+  const hasActiveMoreFilter = dailyState.year !== 'all' || dailyState.month !== 'all' || Boolean(dailyState.tagFilter) || dailyState.notesOnly || dailyState.unwatchedOnly;
   host.innerHTML = `
     <div class="daily-order-block">
-    ${dailyTagFilterHtml()}
-    <div class="daily-tool-row">
-        <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '⬇️ 最新在前' : '⬆️ 最早在前'}</button>
-        <button type="button" class="tour-action-btn daily-notes-only-btn${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">📝 有笔记(<span id="daily-notes-filter-count">${noteCount}</span>)</button>
-        <button type="button" class="tour-action-btn daily-unwatched-only-btn${unwatchedOnly ? ' is-active' : ''}" aria-pressed="${unwatchedOnly}" onclick="toggleOnerDailyUnwatchedOnly()">⬜ 未看(${unwatchedCount})</button>
-        <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 笔记 / 日期，回车检索" enterkeyhint="search" oninput="handleOnerDailySearchInput(event, this)" onkeydown="handleOnerDailySearchKeydown(event, this)" onblur="handleOnerDailySearchBlur(this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" />
+    <div class="daily-search-row">
+      <input id="oner-daily-search" type="search" value="${dailyEsc(dailyState.query)}" placeholder="搜索标题 / 笔记 / 日期" enterkeyhint="search" oninput="handleOnerDailySearchInput(event, this)" onkeydown="handleOnerDailySearchKeydown(event, this)" onblur="handleOnerDailySearchBlur(this)" oncompositionstart="handleOnerDailySearchCompositionStart()" oncompositionend="handleOnerDailySearchCompositionEnd(event, this)" class="daily-search" aria-label="搜索物料" />
     </div>
+    <div class="daily-channel-row">${channelChips}</div>
+    <details class="daily-more-filter"${hasActiveMoreFilter ? ' open' : ''}>
+      <summary>筛选（标签、年份、排序、未看）</summary>
+      <div class="daily-more-filter-body">
+        ${dailyTagFilterHtml()}
+        <div class="daily-tool-row">
+          <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailySort()">${dailyState.sort === 'desc' ? '最新在前' : '最早在前'}</button>
+          <button type="button" class="tour-action-btn daily-notes-only-btn${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">有笔记(<span id="daily-notes-filter-count">${noteCount}</span>)</button>
+          <button type="button" class="tour-action-btn daily-unwatched-only-btn${unwatchedOnly ? ' is-active' : ''}" aria-pressed="${unwatchedOnly}" onclick="toggleOnerDailyUnwatchedOnly()">未看(${unwatchedCount})</button>
+        </div>
+        <div class="daily-year-row" id="daily-year-row">${yearChips}</div>
+        <button type="button" id="daily-year-toggle" class="daily-year-toggle hidden" onclick="toggleDailyYearExpand()">展开年份 ▾</button>
+        ${monthChips}
+      </div>
+    </details>
     ${isAdmin ? `<div class="daily-batch-bar">
-      <button type="button" id="daily-select-all" class="tour-action-btn tour-action-btn--mini" onclick="selectAllOnerDailyRows()">☑️ 全选当前列表</button>
+      <button type="button" id="daily-select-all" class="tour-action-btn tour-action-btn--mini" onclick="selectAllOnerDailyRows()">全选当前列表</button>
       <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="clearOnerDailySelection()">取消全选</button>
       <span id="daily-selected-count" class="text-[11px] font-semibold text-slate-600">已选 ${dailyState.selected.size} 条</span>
       <select id="daily-batch-category" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px]" onchange="setOnerDailyBatchCategory(this.value)">
         ${getOnerMediaCategoryOptions().map(channel => `<option value="${dailyEsc(channel.value)}"${dailyState.batchCategory === channel.value ? ' selected' : ''}>${dailyEsc(channel.label)}</option>`).join('')}
       </select>
-      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="addCustomOnerDailyChannel()">➕ 新增分类</button>
-      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="moveSelectedOnerDailyCategory()">📂 批量移动到分类</button>
-      <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteSelectedOnerDailyRows()">🗑️ 批量删除选中</button>
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="addCustomOnerDailyChannel()">新增分类</button>
+      <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="moveSelectedOnerDailyCategory()">批量移动到分类</button>
+      <button type="button" class="tour-action-btn tour-action-btn--mini text-rose-600" onclick="deleteSelectedOnerDailyRows()">批量删除选中</button>
     </div>` : ''}
-    <div class="daily-channel-row">${channelChips}</div>
-    <div class="daily-year-row" id="daily-year-row">${yearChips}</div>
-    <button type="button" id="daily-year-toggle" class="daily-year-toggle hidden" onclick="toggleDailyYearExpand()">展开 ▾</button>
-    ${monthChips}
     </div>
     <div class="daily-filter-bar">
       ${notesOnly ? dailyNotesFilterSortHtml(noteItems.length) : ''}
@@ -1169,7 +1177,7 @@ function renderOnerDaily() {
         ? `${standaloneNoteItems.length ? `<div class="daily-note-group-title">📝 独立观看笔记</div>${standaloneNoteItems.map(dailyNoteCardHtml).join('')}` : ''}
            ${mediaNoteItems.length ? `<div class="daily-note-group-title">🎬 物料观看笔记</div>${mediaNoteItems.map(dailyNoteCardHtml).join('')}` : ''}`
         : (dailyState.loading && !dailyState.rows.length ? '' : `<div class="daily-notes-empty">
-             <p>还没有本地观看笔记。去物料里点开视频，边看边记下高能时间点吧～</p>
+             <p>还没有本地观看笔记。去物料里点开视频，边看边记下高能时间点吧。</p>
              <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyNotesOnly()">← 返回全部物料</button>
            </div>`)) : ''}
       ${notesOnly ? '' : `<div class="daily-list-main">
@@ -1245,7 +1253,7 @@ function setupDailyYearRowCollapse() {
   const needToggle = row.scrollHeight > singleRow;
   row.classList.toggle('is-collapsed', !dailyYearExpanded);
   toggle.classList.toggle('hidden', !needToggle);
-  toggle.textContent = dailyYearExpanded ? '收起 ▴' : '展开 ▾';
+  toggle.textContent = dailyYearExpanded ? '收起年份 ▴' : '展开年份 ▾';
   if (dailyYearExpanded && active) {
     try { active.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignore */ }
   }
@@ -1256,7 +1264,7 @@ function toggleDailyYearExpand() {
   const row = document.getElementById('daily-year-row');
   const toggle = document.getElementById('daily-year-toggle');
   if (row) row.classList.toggle('is-collapsed', !dailyYearExpanded);
-  if (toggle) toggle.textContent = dailyYearExpanded ? '收起 ▴' : '展开 ▾';
+  if (toggle) toggle.textContent = dailyYearExpanded ? '收起年份 ▴' : '展开年份 ▾';
 }
 
 window.setupDailyYearRowCollapse = setupDailyYearRowCollapse;

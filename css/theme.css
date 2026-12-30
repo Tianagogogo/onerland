@@ -4018,44 +4018,41 @@ body.phd-open { overflow: hidden; }
 }
 .pwa-install-bar {
   display: none;
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: 64px;
-  z-index: 25;
+  position: static;
+  width: auto;
+  max-width: 44rem;
   gap: 7px;
-  margin: 0 auto;
+  margin: 8px auto 0;
   padding: 8px 10px;
-  border-radius: var(--r-xl);
-  border: 1px solid var(--c-slate-300);
-  background: linear-gradient(135deg, var(--c-white) 0%, var(--c-slate-100) 55%, var(--c-slate-200) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 10px 24px rgba(100, 116, 139, 0.18);
+  border-radius: 8px;
+  border: 1px solid #dbe3ec;
+  background: #fff;
+  box-shadow: none;
   opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity 150ms ease-out;
 }
-.pwa-install-bar.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-.pwa-install-bar.is-hidden {
-  opacity: 0;
-  transform: translateY(10px);
-  pointer-events: none;
-}
+.pwa-install-bar.is-visible { opacity: 1; }
+.pwa-install-bar.is-hidden { opacity: 0; pointer-events: none; }
 .pwa-install-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .pwa-install-action {
-  border: 1px solid var(--c-slate-300);
-  border-radius: var(--r-pill);
-  background: linear-gradient(135deg, var(--c-white), #e8eef5);
-  color: var(--c-slate-800);
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 5px 9px;
+  border: 1px solid #dbe3ec;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 11px;
+  font-weight: 600;
+  min-height: 32px;
+  padding: 4px 10px;
   white-space: nowrap;
 }
+.install-hint-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 14px;
+}
 @media (max-width: 639.98px) {
-  .pwa-install-bar { display: flex; }
+  .pwa-install-bar { display: flex; margin-left: 16px; margin-right: 16px; }
 }
 @media (max-width: 768px) {
   .install-hint-bar {
@@ -22688,30 +22685,32 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
   }
 
   #daily-header-actions {
-    position: fixed;
-    right: 16px;
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-    z-index: 60;
-    width: max-content;
-    max-width: calc(100vw - 32px);
-    margin: 0;
-    gap: 8px;
+    position: static;
+    right: auto;
+    bottom: auto;
+    z-index: auto;
+    flex: 0 0 auto;
+    width: auto;
+    max-width: none;
+    margin: 0 0 0 auto;
+    gap: 6px;
   }
 
   .daily-header-actions .daily-hero-btn {
-    height: 48px;
-    min-height: 48px;
-    padding: 0 20px;
-    font-size: 15px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+    border-radius: 8px;
   }
 
   .daily-header-actions .daily-admin-only {
-    width: 44px;
-    height: 44px;
-    min-height: 44px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
     padding: 0;
-    border-radius: 50%;
-    font-size: 18px;
+    border-radius: 8px;
+    font-size: 16px;
   }
 
   .daily-admin-only .daily-header-btn-text {
@@ -22741,21 +22740,19 @@ body.seg-dragging { user-select: none; -webkit-user-select: none; }
     padding: 0 11px;
     font-size: 12px;
   }
-  #daily-header-actions {
-    right: 12px;
-    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
-  }
+  #daily-header-actions { margin-left: auto; }
 
   .daily-header-actions .daily-hero-btn {
-    height: 46px;
-    padding: 0 18px;
-    font-size: 14px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
   }
 
   .daily-header-actions .daily-admin-only {
-    width: 42px;
-    height: 42px;
-    min-height: 42px;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
   }
 }
 
@@ -28316,3 +28313,998 @@ details.release-note-card:not([open]) > summary {
 }
 .fandom-conflict-name strong { font-weight: 800; }
 .zero-song-filter-row.hidden { display: none !important; }
+
+/* 座位与视野统一弹窗：平面座位图 / 3D 视野 Live */
+.lightbox-seat-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.lightbox-seat-tabs.hidden { display: none; }
+.lightbox-seat-tab {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
+}
+.lightbox-seat-tab:hover { color: #fff; }
+.lightbox-seat-tab.is-active {
+  background: #fff;
+  color: #0f172a;
+}
+.lightbox-seat-tab:focus-visible,
+.lightbox-live-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.lightbox-empty-seat {
+  max-width: 78vw;
+  padding: 28px 20px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
+}
+.lightbox-empty-seat.hidden { display: none; }
+.lightbox-live-pane {
+  width: min(92vw, 560px);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  padding: 22px 20px;
+  text-align: left;
+}
+.lightbox-live-pane.hidden { display: none; }
+.lightbox-live-card { display: flex; flex-direction: column; gap: 10px; }
+.lightbox-live-kicker {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #e8eef7;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.lightbox-live-card h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: #0f172a;
+}
+.lightbox-live-venue {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  word-break: break-word;
+}
+.lightbox-live-note {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.lightbox-live-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.lightbox-live-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 150ms ease-out, background-color 150ms ease-out;
+}
+.lightbox-live-btn:active { opacity: 0.78; }
+.lightbox-live-btn--primary {
+  background: #dd0514;
+  border-color: #dd0514;
+  color: #fff;
+}
+.lightbox-shell.mode-live .lightbox-image-only,
+.lightbox-shell.mode-live #lightbox-gallery-nav { display: none !important; }
+@media (max-width: 480px) {
+  .lightbox-seat-tabs { width: 100%; max-width: 92vw; }
+  .lightbox-seat-tab { flex: 1; min-height: 40px; padding: 0 10px; }
+  .lightbox-live-pane { padding: 18px 16px; }
+  .lightbox-live-actions { flex-direction: column; }
+  .lightbox-live-btn { width: 100%; }
+}
+
+/* 统一座位与视野入口后，单按钮占满整行 */
+.card-venue-actions .card-venue-quick-pair > :only-child,
+.card-venue-quick-pair > :only-child {
+  grid-column: 1 / -1 !important;
+}
+
+/* ===== 全站审查整改：物料页首层只留搜索、分类与筛选折叠入口 ===== */
+#view-daily-page .daily-search-row { display: flex; width: 100%; margin: 0 0 8px; }
+#view-daily-page .daily-search-row #oner-daily-search,
+#view-daily-page .daily-search-row .daily-search {
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: 1 1 100% !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #fff !important;
+  color: #0f172a;
+  box-shadow: none !important;
+  font-size: 13px !important;
+}
+.daily-more-filter {
+  margin-top: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+.daily-more-filter > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 12px;
+  list-style: none;
+  cursor: pointer;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+.daily-more-filter > summary::-webkit-details-marker { display: none; }
+.daily-more-filter > summary::after {
+  content: "展开 ▾";
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 400;
+}
+.daily-more-filter[open] > summary::after { content: "收起 ▴"; }
+.daily-more-filter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+.daily-more-filter .daily-tool-row { flex-wrap: wrap !important; }
+.daily-more-filter .daily-tool-row > .tour-action-btn { height: 32px !important; min-height: 32px !important; border-radius: 8px !important; font-size: 12px !important; }
+
+/* ===== 首页首屏成员色收敛：主色只留红，生日大数字改墨蓝，成员色缩成小圆点 ===== */
+body.home-v5-active .anniv-v2-days {
+  color: var(--hv5-red) !important;
+  font-weight: 600 !important;
+}
+body.home-v5-active .anniv-v2-target { color: #1b2440 !important; font-weight: 600 !important; }
+body.home-v5-active .anniv-v2-bday-num {
+  color: #1b2440 !important;
+  font-weight: 600 !important;
+}
+body.home-v5-active .anniv-v2-bday.is-nearest .anniv-v2-bday-num {
+  color: #0f172a !important;
+  border-bottom-color: var(--bday-color) !important;
+}
+body.home-v5-active .anniv-v2-bday-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #64748b !important;
+  font-weight: 600 !important;
+}
+body.home-v5-active .anniv-v2-bday-label::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bday-color);
+}
+body.home-v5-active .anniv-v2-bday.is-nearest .anniv-v2-bday-label { color: #334155 !important; }
+body.home-v5-active .anniv-v2-btn {
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+body.home-v5-active .anniv-v2-btn:active { transform: none !important; opacity: .78; }
+
+/* ===== 全站审查整改：纯工具模式去卡片套卡片 ===== */
+#view-tools-page #tool-mode-home {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#view-tools-page #tool-mode-home .pt-card,
+#view-tools-page #tool-mode-home .pt-feature-card {
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+}
+#view-tools-page #tool-mode-home .pt-card-row { gap: 8px !important; }
+#view-tools-page #tool-mode-home .pt-group { margin-top: 16px; }
+#view-tools-page #tool-mode-home .pt-group-title { margin-bottom: 6px; }
+
+/* ===== 应援宝典空态：图标、说明与下一步按钮 ===== */
+.chant-empty--action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 16px;
+  text-align: center;
+  color: #64748b;
+}
+.chant-empty--action svg { color: #94a3b8; }
+.chant-empty--action p { margin: 0; line-height: 1.6; }
+
+/* ===== 功能按钮统一 8px 圆角（导航/标签胶囊保留 999px） ===== */
+.tour-action-btn,
+.anniv-v2-btn,
+.home-v5-btn,
+.plan-chip,
+.daily-channel-chip,
+.daily-year-chip,
+.daily-month-chip,
+.daily-tag-filter,
+.daily-tag-chip,
+.daily-tag-filter-toggle,
+.daily-year-toggle,
+.daily-notes-only-btn,
+.daily-unwatched-only-btn,
+.chant-filter-chip,
+.chant-empty .tour-action-btn {
+  border-radius: 8px !important;
+  font-weight: 600;
+}
+.tour-action-btn,
+.daily-tag-filter-toggle,
+.daily-year-toggle {
+  min-height: 34px;
+}
+body.home-v5-active .anniv-v2-btn,
+.home-v5-actions .home-v5-btn { min-height: 40px; }
+@media (max-width: 639.98px) {
+  .daily-channel-chip,
+  .daily-year-chip,
+  .daily-month-chip,
+  .daily-tag-filter,
+  .daily-tag-chip {
+    min-height: 36px;
+  }
+}
+
+/* ===== 全站审查整改：字重收敛为 400 / 600 ===== */
+.sale-round-name,
+.sale-round-status,
+.sale-round-ics,
+.poster-fallback-label,
+.poster-square-box.is-poster-fallback::after,
+/* 时光提醒内联可编辑项 */
+.anniv-editable,
+.anniv-day-item .anniv-days,
+/* ===== 时光提醒核心数字热区：仅纯数字可点击 ===== */
+.anniv-hot-number,
+/* 主标题中的可切换对象名：虚线下划线 + 指针 */
+.anniv-target-btn,
+.tl-sale-status--countdown .tl-sale-countdown,
+.tl-sale-remind-cue,
+.tl-sale-status--done .tl-sale-status-text,
+/* ================= 首页时间轴：🗓️ 时间表 银白金属微胶囊按钮 ================= */
+.timeline-table-btn,
+.security-vote-title,
+.security-tag-count,
+.travel-title,
+.chant-led-head-btn,
+.travel-link-label,
+.travel-link-arrow,
+.global-toast,
+.security-admin-clear,
+.security-tag-admin-x,
+.feedback-entry-badge,
+.feedback-counter.is-over,
+.feedback-inbox-cat,
+.travel-group-title,
+.travel-group-count,
+.fandom-conflict-title,
+.fandom-conflict-preview,
+.fandom-conflict-btn,
+.help-guide-action,
+.help-guide-points li::before,
+.help-guide-pt-title,
+.fb-thanks-title,
+.poster-square-box .poster-placeholder .poster-fallback-label,
+.seat-table th,
+.onb-welcome-title,
+.onb-step-no,
+.onb-step-title,
+.onb-btn-primary,
+.onb-tip-badge,
+.onb-help-dot,
+.feedback-inbox-tab,
+.seat-confirm-title,
+.seat-confirm-row strong,
+.seat-confirm-actions button,
+.ticket-mode-btn,
+.ticket-photo-upload,
+.ticket-journal-note-label > span,
+.ticket-sticker-label,
+.ticket-sticker-chip,
+.ticket-save-title,
+.ticket-save-actions button,
+/* ================= 🍜 同款打卡 v2：成员检索 / 投稿表单 / 静默审核 ================= */
+.checkin-section-head,
+.checkin-member-title,
+.checkin-name,
+.checkin-toggle-form,
+.checkin-submit,
+.checkin-admin-head,
+.checkin-quick-head,
+.travel-hotel-head,
+.chant-filter-label,
+.chant-song-title,
+.chant-song-level,
+.chant-detail-title,
+.chant-detail-legend,
+.chant-singer-tag,
+.chant-part-tag,
+.chant-image-page figcaption,
+.chant-print-title,
+.chant-print-legend,
+.chant-sync-btn,
+.chant-add-btn,
+.chant-practice-title,
+/* 🎧 B站视频「仅听音频」：银白新拟态胶囊，不销毁 iframe */
+.chant-practice-audio-toggle,
+.chant-audio-only-note,
+.chant-practice-fallback summary,
+/* 行内应援高亮（[..] / 【..】 / **..**） */
+.chant-hl,
+.chant-member,
+.chant-import-btn,
+.chant-form-label,
+.chant-audio-tool,
+.chant-print-hl,
+.chant-print-member,
+.brand-toolbar-title,
+.brand-submit-btn,
+.brand-add-btn,
+.brand-sync-btn,
+.brand-refresh-btn,
+.brand-filter-label,
+.brand-filter-chip,
+.brand-filter-count,
+.brand-badge,
+.brand-name,
+.brand-status,
+.brand-mini-btn,
+.brand-back-btn,
+.brand-editor-tip,
+.brand-form-label,
+.brand-action-btn,
+.chant-import-preview-title,
+.chant-import-draft-page,
+.chant-import-draft-title,
+.chant-album-badge,
+.chant-album-create-confirm,
+.chant-album-create-cancel,
+/* ================= 演出状态：已取消 / 已延期 ================= */
+.show-status-chip,
+.tour-status-badge,
+.poster-cancelled-stamp,
+.poster-rescheduled-stamp,
+.daily-title,
+.admin-console-tab.is-active,
+.daily-row-toggle,
+.chant-batch-count,
+.chant-admin-batch-title,
+.daily-tag-filter-toggle,
+.daily-tag-filter-toggle-arrow,
+.daily-tag-filter-label,
+.daily-hot-tag,
+.daily-tag-chip-count,
+.media-submit-head h3,
+.media-submit-field > span,
+#admin-media-submissions-title,
+.media-submission-admin-meta span,
+.media-submission-admin-title,
+.endorsement-submit-head h3,
+.endorsement-submit-field > span,
+.endorsement-submit-primary,
+#endorsement-submission-title,
+.endorsement-submission-meta span,
+.endorsement-submission-brand,
+.contributor-credits-head h2,
+.contributor-credits-count,
+.contributor-credits-badge,
+.contributor-credits-times,
+.tour-reschedule-pill,
+.travel-dest-head > span,
+.travel-dest-chip,
+.meta-popover-copy,
+.show-info-kicker,
+.show-info-title,
+.show-info-calendar-btn,
+.checkin-flavor-title,
+.checkin-flavor-pill > b,
+/* ================= 📅 今日黄历 / 答案之书 / 今日灵感签 ================= */
+.almanac-entry-pill,
+.chant-detail-link-row a.papaya-entry-pill,
+.almanac-dialog-kicker,
+.almanac-dialog-head h3,
+.almanac-tab,
+.almanac-nav-btn,
+.almanac-date-input,
+.almanac-solar-date,
+.almanac-weekday,
+.almanac-lunar-date,
+.almanac-term-pill, .almanac-festival-pill,
+.almanac-info-grid span,
+.almanac-yiji-title,
+.almanac-yiji-tags span,
+.almanac-auspicious-title,
+.almanac-auspicious-filter,
+.almanac-auspicious-pill,
+.almanac-auspicious-hit,
+.almanac-copy-btn,
+.almanac-draw-eyebrow,
+.almanac-answer-text,
+.almanac-inspiration-title,
+.almanac-inspiration-verse,
+.almanac-yiji-trigger,
+.almanac-auspicious-toggle,
+/* ===== 答案之书 / 灵感签：抽签交互与仪式感动画 ===== */
+.almanac-draw-btn,
+.oracle-book-visual span,
+.oracle-book-visual strong,
+.oracle-primary-btn,
+.oracle-ghost-btn,
+.oracle-tube span,
+.oracle-lot-rank,
+.oracle-lot-verse,
+.oracle-lot-tips span,
+.woodfish-fab-float,
+.woodfish-fab::after,
+.woodfish-kicker,
+.woodfish-head h3,
+.woodfish-theme,
+.woodfish-custom-wrap input,
+.woodfish-float,
+.woodfish-hit-hint,
+.woodfish-stats,
+.woodfish-stats strong,
+.woodfish-toggle,
+.collection-kicker,
+.collection-head h3,
+.collection-stats span,
+.collection-stats strong,
+.collection-filters select,
+.collection-toolbar-actions button,
+.collection-export-actions button,
+.collection-editor-actions button,
+.collection-upload-btn,
+.collection-image-preview-wrap button,
+.collection-badge.is-duo,
+.collection-badge,
+.collection-price-tag,
+.collection-sold-stamp b,
+.collection-sold-stamp small,
+.collection-card-body h4,
+.collection-card-meta,
+.collection-card-actions button,
+.collection-empty h3,
+.collection-empty button,
+.collection-editor-head h3,
+.collection-form-grid label > span,
+.collection-image-field > span,
+.collection-preview-head strong,
+.collection-tab,
+.checklist-toolbar select,
+.checklist-progress span,
+.checklist-template-btn,
+.checklist-delete,
+.ledger-stats span,
+.ledger-stats strong,
+.ledger-stats small,
+.ledger-filters select,
+.ledger-actions button,
+.ledger-form-actions button,
+.ledger-empty button,
+.ledger-form-grid label > span,
+.ledger-section-head span,
+.ledger-section-head small,
+.ledger-bar-label,
+.ledger-bar-row b,
+.ledger-row-title b,
+.ledger-source,
+.ledger-row-amount,
+.ledger-empty h4,
+.exit-guide-transport-title,
+.exit-guide-kicker,
+.exit-guide-heading h4,
+.exit-guide-source,
+.exit-guide-offline,
+.exit-guide-item b,
+.exit-guide-copy,
+.chant-speaker-label,
+.chant-speaker-pill,
+.phd-reschedule,
+.chant-filter-summary,
+.chant-filter-summary-toggle,
+.collection-copy-link,
+.help-guide-hit,
+.show-empty-upcoming-text,
+.show-empty-archive-btn,
+.theme-collapse-toggle,
+.theme-collapse-action,
+.assistant-panel-head,
+.assistant-welcome,
+.assistant-card-title,
+.assistant-card-action,
+.ext-ticket-pill,
+.assistant-send,
+/* ================= 📱 手机端表单与标签防裁切兜底 ================= */
+.footprint-map-toggle,
+.daily-hero .daily-hero-btn-group .tour-action-btn.daily-hero-btn,
+/* 首页「💖 特别鸣谢」超过 6 位自动折叠：展开/收起按钮 */
+.contributor-credits-more,
+.fp-collapse-title,
+.fb-copy-pending-btn,
+.anniv-day-item--compact .anniv-days,
+.archive-sale-round .archive-sale-countdown,
+/* ================= 🥚 电子木鱼连击彩蛋：专属飘字 / 光效 / 高光提示 ================= */
+/* 悬浮木鱼左上角「收起」按钮：折叠贴边隐藏，左下角「🐟 木鱼」一键恢复 */
+.woodfish-fab-hide,
+/* 彩蛋飘字：更大字号 + 同色描边光晕 */
+.woodfish-float.is-egg,
+.woodfish-fab-float.is-egg,
+.woodfish-egg-toast,
+.postcard-modal-title,
+.postcard-tab,
+.postcard-list-stamp,
+.postcard-list-label,
+.postcard-postmark span,
+.postcard-recipient-label,
+.postcard-recipient-name,
+.postcard-recipient-edit,
+.postcard-title-badge,
+.postcard-reminder-kicker,
+.postcard-preview-btn,
+.postcard-anniversary-stamp,
+.postcard-note-label,
+.postcard-note-editor label,
+.postcard-quote-btn,
+.postcard-compose-title,
+.postcard-quick-dates > span,
+.capsule-list-title,
+.capsule-item-title,
+.fp-album-head,
+.fp-album-day-head,
+.fp-album-more,
+/* 相册墙折叠：最后一张缩略图位置放「+N」展开块 */
+.fp-album-fold,
+.fp-album-selbar-count,
+.photo-album-modal-head h3,
+.photo-album-import-warning,
+.photo-album-summary,
+.photo-album-group-head,
+.photo-album-pick-btn,
+.photo-album-thumb-pick,
+.album-picker-head h3,
+.album-picker-year,
+.album-picker-title,
+.album-picker-select,
+.album-picker-day.is-active,
+.ticket-wallet-head h3,
+.ticket-wallet-tab,
+.tw-card-title,
+/* 冷白银灰小胶囊：📖 现场回忆 */
+.tw-mem-btn,
+.ticket-wallet-row-title,
+.tw-badge,
+.tw-stub-platform,
+.tw-stub-title,
+.tw-stub-price,
+.tw-status-pill,
+.tw-stub-status,
+.tw-used-stamp,
+.tw-pending-ribbon,
+.tw-wall-status,
+/* ================= 🎨 票夹：4 套票根模版 ================= */
+.tw-filter-label,
+.tw-stub-tpl-tag,
+.tw-stub-route,
+.fp-map-mode-btn,
+.fp-pin-badge,
+.fp-pin-date,
+/* ================= 📱 手持弹幕：入口按钮 / 每句口号快捷投屏 / 全屏横屏灯牌 ================= */
+/* 应援宝典顶部工具栏：冷白银灰微拟态 */
+.led-entry-btn,
+.led-banner-text,
+.led-panel-title,
+.led-panel-exit,
+.led-chip,
+.led-row-label,
+.led-preset,
+.led-color-field,
+.led-seg-btn,
+.led-toggle,
+/* ================= 🎫 足迹档案标题栏：+ 添加足迹（银白灰微拟态） ================= */
+.fp-quick-add-btn,
+.daily-notes-sort-label,
+.daily-notes-sort-btn,
+.daily-note-group-title,
+.daily-note-card-cat,
+.daily-note-card-title,
+.fp-story-neu-btn,
+.fp-story-field > span,
+.tw-generator-slot .ticket-mode-btn,
+.tw-album-bridge-check,
+/* ================= 顶部工具栏 / 管理功能区：统一胶囊按钮（卡片内按钮不受影响） ================= */
+/* 普通工具栏：今日黄历同款银白胶囊 */
+#view-home-page .almanac-entry-pill,
+#view-shows-page .almanac-entry-pill,
+.almanac-entry-pill,
+.tool-home-head h2,
+.tool-home-badge,
+.tool-home-card strong,
+.tool-home-card--split button,
+.tool-venue-head h3,
+.tool-venue-custom-row button,
+.tool-venue-name,
+.tool-acc-title,
+.cancelled-compact-title,
+.cq-title,
+.wallet-pane-summary,
+.wallet-row-title,
+.wallet-row-price,
+.wallet-row-btn,
+.tw-primary-save-btn,
+.brand-gallery-cover-tag,
+.brand-gallery-mini,
+.brand-gallery-entry,
+.brand-card-poster-count,
+.brand-period-tilde,
+.brand-batch-check,
+.fp-pin-strip-head,
+.fp-pin-strip-badge,
+.fp-pin-strip-date,
+.fp-pin-city-chip b,
+.fb-reply-btn--primary,
+.fb-shot-download,
+.domain-move-primary,
+.domain-move-link,
+.domain-move-later,
+.setlist-show-main strong,
+.admin-pending-badge,
+.admin-pending-title,
+.admin-pending-chip b,
+.setlist-stat b,
+.ma-title,
+.ma-wb > summary,
+.chant-sec-badge,
+.chant-only-call-btn,
+.site-notice-title,
+.site-notice-countdown,
+.site-notice-toggle,
+.site-notice-label,
+.site-notice-toast strong,
+#daily-header-actions .daily-submit-entry,
+#daily-header-actions .daily-submit-entry:hover,
+#daily-header-actions .daily-submit-entry:active,
+.daily-submit-plus,
+.global-toast__action,
+.oner-confirm-title,
+.oner-confirm-btn,
+/* 全局断网提示条：仅真离线（navigator.onLine=false）时出现，接口错误走各页文案 */
+#oner-net-banner,
+#oner-net-banner .oner-net-retry,
+.pt-group-title,
+.pt-card-title,
+.pt-title,
+.pt-label,
+.pt-primary,
+.pt-tab.is-on,
+.pt-countdown-big,
+.pt-settle-title,
+.wf-blend-chip.is-on,
+.tool-home-assistant-btn,
+.pt-ticket-block-title,
+/* 多人 AA：全选按钮、共享账本入口、长图预览弹窗与轻组抽屉 */
+.pt-aa-mini-btn,
+.pt-share-section-title,
+.pt-share-code,
+.it-local-note,
+.it-file-btn,
+.it-tab,
+.it-sort-name,
+.it-mini-btn,
+.it-range-label,
+.it-slice-no,
+.it-pen-btn,
+.pt-rule-head,
+.pt-rule-bad,
+.pt-rule-good,
+.mt-result-badge,
+.mt-face-box span,
+.tool-recent-head h2,
+.tool-recent-all-btn,
+.zero-room-code strong,
+.zero-lock-badge,
+.zero-section-title,
+.zero-trip-dot,
+.zero-check-mark,
+.zero-status-count,
+.zero-status-btn.is-on,
+.zero-song-seg .nav-pill,
+.zero-song-seg .nav-pill.nav-pill-active,
+.zero-song-filter-label,
+.zero-song-chip.is-on,
+.zero-song-btn.is-on,
+.zero-song-count,
+.pt-rule-count,
+.ma-member-line,
+.guide-btn.is-on.is-have,
+.guide-btn.is-on.is-miss,
+.guide-btn.is-on.is-like,
+.pt-practice-count,
+.pt-practice-title,
+.pt-practice-score,
+.pt-practice-paper-head,
+.pt-practice-tier-main span,
+.pt-practice-tier-side,
+.pt-practice-fail-badge,
+.pt-practice-fail-reason,
+.ab-title,
+.ab-tab,
+.ab-panel h4,
+.ab-primary, .ab-soft, .ab-danger,
+.ab-qr-meta,
+.ab-preview h4,
+.anniv-v2-hello,
+.anniv-v2-nick,
+.anniv-v2-target,
+.anniv-v2-days,
+.anniv-v2-bday-num,
+body.home-v5-active .anniv-v2-days,
+body.home-v5-active .anniv-v2-target,
+body.home-v5-active .anniv-v2-btn,
+body.home-v5-active .micro-timeline-head-main h2,
+body.home-v5-active .home-v5-next,
+body.home-v5-active .home-v5-perks[aria-expanded="true"],
+body.home-v5-active .home-v5-title,
+body.home-v5-active .home-v5-sale .tl-sale-status-text,
+body.home-v5-active .home-v5-sale .tl-sale-status-days,
+body.home-v5-active #home-contributor-credits .contributor-credits-badges::before,
+body.home-v5-active .header-brand h1,
+body.home-v5-active header .nav-segment .nav-pill,
+body.home-v5-active .header-actions .header-unified-btn,
+body.home-v5-active .header-actions #user-auth-btn.header-unified-btn,
+body.home-v5-active .header-actions #top-guide-btn.header-unified-btn,
+body.home-v5-active .home-v5-perks,
+body.home-v5-active #home-contributor-credits .contributor-credits-label,
+/* 第七轮补充：特别鸣谢折叠胶囊按文字自适应，位数增加时自动撑开不溢出 */
+body.home-v5-active #home-contributor-credits .contributor-credits-more,
+/* 2026-12-26: Live 图提醒、裁剪形状/时长与 iPhone 快捷指令自动化 */
+.mt-live-tip-inline,
+.mt-live-ios-guide summary,
+.ma-live-title,
+.ma-live-plat,
+.ma-live-confirm,
+.ma-live-new,
+#media-archive-root .ma-group-head.ma-month-sep strong,
+#ma-detail-modal .ma-modal-filter,
+#media-archive-root .ma-live-ticker-acct,
+.pt-feature-badge,
+.pt-feature-title,
+.pt-feature-cta,
+.pt-fold-toggle,
+.dt-title,
+.dt-resume-label,
+.dt-thumb-fallback,
+.fb-oss-details > summary,
+.fb-oss-name,
+.fb-oss-license,
+#view-chant-page .chant-page-title,
+#view-chant-page .chant-filter-group .chant-filter-label,
+#view-chant-page .chant-song-title,
+#view-chant-page .chant-filter-summary-toggle,
+/* 演出小队「4 位编辑口令」：清晰的开关选择，不再用含糊圆圈勾选 */
+.pt-check--switch,
+.buddy-choice-btn.is-active,
+.buddy-choice-check,
+.fandom-conflict-name strong { font-weight: 600 !important; }
+/* ============ 统一冷银白液态金属按钮（8px 圆角 / 30~32px 高） ============ */ .liquid-silver-btn
+,.tour-action-btn,
+.nav-pill,
+.seg-btn,
+.help-guide-sub,
+.buddy-matched-summary::after,
+/* ================= 📅 近期演出微时间轴：计划前往 / 详情 统一操作胶囊 ================= */
+#home-upcoming-timeline .timeline-title-row .timeline-card-actions .plan-chip.tl-plan-action,
+#home-upcoming-timeline .timeline-title-row .timeline-card-actions .tl-detail-btn,
+.chant-filter-count,
+.archive-strip .archive-title-row .archive-top-actions .plan-chip,
+.chant-practice-file,
+.admin-console-tab,
+.travel-dest-chip small,
+.meta-popover,
+.title-chevron,
+.tour-title-tip,
+.card-venue-actions--desktop .tour-action-btn,
+  .showtime-meta-row .showtime-pill,
+.checkin-flavor-title > span:last-child,
+.woodfish-custom-wrap input::placeholder,
+.collection-export-fields input::placeholder,
+.help-guide-search input::placeholder,
+.assistant-welcome-sub,
+#view-footprint-page input::placeholder,
+#chant-pager .chant-pager-btn,
+  .daily-pager .daily-pager-btn,
+  .archive-pager .archive-pager-btn,
+nav.fixed.bottom-0 .nav-segment--block .nav-pill,
+  nav.fixed.bottom-0 .nav-segment--block .nav-segment button,
+nav.fixed.bottom-0 .nav-segment--block .nav-pill,
+  nav.fixed.bottom-0 .nav-segment--block .nav-segment button,
+  nav.fixed.bottom-0 .nav-segment--block #bottom-tab-home,
+nav.fixed.bottom-0 .nav-segment--block .nav-pill,
+#chant-pager .chant-pager-info,
+  .daily-pager .daily-pager-info,
+  .archive-pager .archive-pager-info,
+.fp-album-count,
+.photo-album-group-count,
+.led-text-input::placeholder,
+.fp-pin-strip-head span,
+.setlist-song-row.is-locked .setlist-song-name,
+.ab-field input, .ab-field select, .ab-field textarea,
+.anniv-v2-manage,
+.anniv-v2-action,
+body.home-v5-active .micro-timeline-all-btn,
+body.home-v5-active .home-v5-eyebrow-state,
+body.home-v5-active .home-v5-perks,
+body.home-v5-active #home-upcoming-timeline .timeline-card .tl-quick-bar.home-v5-quick .tl-quick-btn.home-v5-tile,
+body.home-v5-active #admin-console-entry,
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill,
+body.home-v5-active #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill,
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .home-v5-assistant-pill,
+body.home-v5-active #home-anniversary-box #home-quick-tools-mobile.home-v5-assistant-row .almanac-entry-pill,
+#view-daily-page #daily-header-actions .dt-plus,
+.dt-inline-tag,
+/* ==========================================================================
+   署名补完：天气 / 汇率就地链接 + 访客旧指南开源署名区
+   ========================================================================== */
+.tool-venue-weather-credit,
+.timeline-weather-credit,
+body.home-v5-active .home-v5-meta .timeline-weather-badge .timeline-weather-credit,
+body.home-v5-active .timeline-card-meta .timeline-weather-badge .timeline-weather-credit,
+body.home-v5-active .timeline-meta-head .timeline-weather-badge .timeline-weather-credit { font-weight: 400 !important; }
+.font-bold, .font-extrabold, .font-black { font-weight: 600 !important; }
+.font-medium { font-weight: 400 !important; }
+
+/* 首页成员色收敛（不依赖 body.home-v5-active） */
+.anniv-v2-bday-num,
+body.home-v5-active .anniv-v2-bday-num {
+  color: #1b2440 !important;
+  font-weight: 600 !important;
+}
+.anniv-v2-bday.is-nearest .anniv-v2-bday-num,
+body.home-v5-active .anniv-v2-bday.is-nearest .anniv-v2-bday-num {
+  color: #0f172a !important;
+  border-bottom-color: var(--bday-color) !important;
+}
+.anniv-v2-bday-label,
+body.home-v5-active .anniv-v2-bday-label {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #64748b !important;
+  font-weight: 600 !important;
+}
+.anniv-v2-bday-label::before,
+body.home-v5-active .anniv-v2-bday-label::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bday-color);
+}
+.anniv-v2-bday.is-nearest .anniv-v2-bday-label,
+body.home-v5-active .anniv-v2-bday.is-nearest .anniv-v2-bday-label { color: #334155 !important; }
+.anniv-v2-days { color: var(--c-brand) !important; font-weight: 600 !important; }
+.anniv-v2-target { color: #1b2440 !important; font-weight: 600 !important; }
+
+/* ===== 全站审查整改：演出卡只保留主操作，其余工具收进说明清楚的折叠入口 ===== */
+.tour-actions-row--primary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.tour-more-tools {
+  margin-top: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+  text-align: left;
+}
+.tour-more-tools > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  list-style: none;
+  cursor: pointer;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.tour-more-tools > summary::-webkit-details-marker { display: none; }
+.tour-more-tools > summary::after {
+  content: "展开 ▾";
+  flex: 0 0 auto;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 400;
+}
+.tour-more-tools[open] > summary::after { content: "收起 ▴"; }
+.tour-more-tools .tour-actions-row {
+  margin: 0;
+  padding: 0 10px 10px;
+  border: 0;
+}
+strong, b, th { font-weight: 600 !important; }
+
+/* 全站审查整改：关键操作热区提升（导航/状态标签不强行撑高） */
+@media (max-width: 768px) {
+  body.home-v5-active .anniv-v2-btn,
+  .home-v5-actions .home-v5-btn { min-height: 44px !important; height: 44px !important; }
+  .tour-actions-row .tour-action-btn,
+  .card-venue-quick-pair .tour-action-btn,
+  .tour-more-tools > summary,
+  .daily-more-filter > summary { min-height: 44px !important; }
+  .card-venue-quick-pair .tour-action-btn { height: 40px !important; max-height: 40px !important; }
+  .tour-actions-row .tour-action-btn { height: 40px !important; max-height: 40px !important; }
+  .daily-channel-chip,
+  .daily-year-chip,
+  .daily-month-chip,
+  .daily-subtab,
+  .chant-filter-summary,
+  .daily-pager-btn { min-height: 40px !important; }
+  .tool-home-assistant-btn,
+  .pt-fold-toggle { min-height: 40px !important; }
+}
