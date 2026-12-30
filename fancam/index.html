@@ -11042,12 +11042,7 @@ function trackStep(st, cands, dt){
     hit.contHead<0.55;
   if(FOCUS_FREEZE_V2){
     st.switchPending=null;
-    /* 快速摇镜/他猛地横移时一帧位移也能超过 0.30 个身高；这种
-       强身份对上（服装+发色都高度一致）的正常移动不是跳人，
-       不该直接冻结成断点。身份不强或发色跳变才按红线冻住。 */
-    var strongFastMove=hit.identityStrong && hit.cost<0.30 &&
-      hit.sim>0.55 && hit.simAnchor>0.58 && hit.headSim>0.48;
-    if(((hit.dist>0.30 && hit.disp>0.30) && !strongFastMove) || identityJump){
+    if((hit.dist>0.30 && hit.disp>0.30) || identityJump){
       st.frozen=true;
       st.pending=null;
       var fjBox=st.confidentBox||st.box;
