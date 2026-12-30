@@ -8878,6 +8878,10 @@ function histSim(a,b){
   }
   return wsum?s/wsum:0.5;
 }
+function blendHistToward(dst,src,alpha){
+  if(!dst||!src||dst.length!==src.length) return;
+  for(var bi=0;bi<dst.length;bi++) dst[bi]=dst[bi]*(1-alpha)+src[bi]*alpha;
+}
 function iou(a,b){
   var x0=Math.max(a.x,b.x), y0=Math.max(a.y,b.y);
   var x1=Math.min(a.x+a.w,b.x+b.w), y1=Math.min(a.y+a.h,b.y+b.h);
@@ -10223,7 +10227,7 @@ function enrichCandidatesPose(cands,states,frameIdx){
    的不重复学；样本上限 60 格，超了丢最旧的；界面明示已
    学几格（脸/骨骼/服装各几格），可一键清除。 */
 var LEARN_MAX=60, LEARN_SOURCE_LABEL={
-  manual:"手动逐帧框", reidentify:"重新指认",
+  seed:"选人帧", manual:"手动逐帧框", reidentify:"重新指认",
   keyframe:"标记点修正", pause:"跟丢点他续追"};
 function learnSamplesFor(idx,profileId){
   idx=clamp(idx||0,0,2);
@@ -11092,6 +11096,11 @@ function associate(cands, st, dt){
     contHead:(best.contHead===null||best.contHead===undefined)
       ? null : +best.contHead.toFixed(3),
     soloSole:!!soloSole};
+  st.lastBest={box:{x:best.box.x,y:best.box.y,w:best.box.w,h:best.box.h},
+    cost:best.cost, margin:best.margin, sim:best.sim,
+    simAnchor:best.simAnchor, headSim:best.headSim,
+    dist:best.dist, handover:!!handover, occluded:!!occluded,
+    compactCrouch:!!best.compactCrouch};
   if(reason){ best.rejected=reason; return null; }
   return best;
 }
@@ -11113,6 +11122,7 @@ function newTrackState(box, hist, opts){
            soleCandidate:false,
            poseFeat:learnedPose, poseAnchor:learnedPose,
            switchPending:null, resumeGrace:0,
+           anchorGraceLeft:opts.anchorGrace||0, anchorCoastLeft:0, graceFollowing:false,
            frozen:false, holdFrames:0,
            /* prevHist：上一格认准的他的外观，逐帧比发色防
               交叉换头。confidentBox：最后一次身份扎实认准
@@ -11131,14 +11141,14 @@ function holdResult(st, dt, reason){
      里出发；绝不停在伴舞身上、也不飘到没人的空地。
      速度保留：associate() 按跟丢时长衰减它的影响，
      方向是他出来时认回他的线索。 */
-  if(!st.lastLockSolid && st.confidentBox)
+  if(!st.lastLockSolid && st.confidentBox && !st.graceFollowing)
     st.box={x:st.confidentBox.x,y:st.confidentBox.y,
             w:st.confidentBox.w,h:st.confidentBox.h};
   st.lostDur+=dt;
   return { box:{x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h},
            state:"lost", cost:1, reason:reason||"lost" };
 }
-function trackStep(st, cands, dt){
+function trackStep(st, cands, dt, frameInfo){
   st.frameNo=(st.frameNo||0)+1;
   cands=dedupePersonBoxes(cands);
   cands.forEach(function(c){
@@ -11180,7 +11190,109 @@ function trackStep(st, cands, dt){
                state:"lost", cost:1, reason:"frozen" };
     }
   }
+  /* 管理员定版：手动点框续锁后的短锚点宽限。只围绕用户点下的锚
+     及其速度预测附近选候选，用锚点服装/发色核对，不改写模板；没
+     合格候选时按速度短暂滑行，宽限结束回到正常 v2Solid 硬门槛。 */
+  var anchorGraceNow=FOCUS_FREEZE_V2 && (st.anchorGraceLeft||0)>0;
+  if(anchorGraceNow){
+    st.anchorGraceLeft=Math.max(0,(st.anchorGraceLeft||0)-dt);
+    var gRefW=st.refRatio*st.refH;
+    var gPredCx=boxCx(st.box)+st.vx*dt, gPredCy=boxCy(st.box)+st.vy*dt;
+    var gHair=findHairBox(st, frameInfo, dt);
+    if(gHair && gHair.box){
+      var ghb=gHair.box, ghvx=(boxCx(ghb)-boxCx(st.box))/Math.max(dt,0.01);
+      var ghvy=(boxCy(ghb)-boxCy(st.box))/Math.max(dt,0.01);
+      var ghCap=st.refH*4, ghKeep=0.35;
+      st.vx=st.vx*ghKeep+clamp(ghvx,-ghCap,ghCap)*(1-ghKeep);
+      st.vy=st.vy*ghKeep+clamp(ghvy,-ghCap,ghCap)*(1-ghKeep);
+      st.box={x:ghb.x,y:ghb.y,w:ghb.w,h:ghb.h};
+      st.confidentBox={x:ghb.x,y:ghb.y,w:ghb.w,h:ghb.h};
+      st.holdFrames=0; st.lostDur=0; st.graceFollowing=true;
+      st.anchorCoastLeft=0.45; st.hairLostDur=0;
+      if(st.anchorGraceLeft<0.55) st.anchorGraceLeft=0.55;
+      st.pending=null; st.switchPending=null;
+      st.lastAssoc={reason:"hair-anchor", cost:0, occluded:false, identityStrong:true};
+      return {box:{x:ghb.x,y:ghb.y,w:ghb.w,h:ghb.h}, state:"locked",
+        cost:0, reason:"hair-anchor"};
+    }
+    st.hairLostDur=(st.hairLostDur||0)+dt;
+    var gBest=null, gBestScore=-1e9;
+    cands.forEach(function(c){
+      if(!c || !c._hist) return;
+      var gd=Math.hypot(boxCx(c)-gPredCx,boxCy(c)-gPredCy)/
+        Math.max(st.refH,1);
+      if(gd>0.60) return;
+      /* 单帧不许跨到远处另一人身上：和上一格当前位置比，位移
+         超过约 0.2 个参考身高直接不算同一人。 */
+      var gNow=Math.hypot(boxCx(c)-boxCx(st.box),boxCy(c)-boxCy(st.box))/
+        Math.max(st.refH,1);
+      if(gNow>0.30) return;
+      /* 脚底/框底被观众或旁人挡掉时候选底边会突然抬高，不能
+         把它当成人在往上跳，否则滑行会把框带到天上。 */
+      var gBot=Math.abs((c.y+c.h)-(st.box.y+st.box.h))/
+        Math.max(st.refH,1);
+      if(gBot>0.15) return;
+      if(Math.abs(Math.log(c.w/Math.max(st.box.w,1)))>0.35) return;
+      if(Math.abs(Math.log(c.h/Math.max(st.box.h,1)))>0.35) return;
+      var hr=c.h/Math.max(st.refH,1);
+      if(hr<0.80 || hr>1.45) return;
+      if(c.w<gRefW*0.78 || c.w>gRefW*1.45) return;
+      var gs=histSim(st.anchorHist,c._hist);
+      var gh=histBandSim(st.anchorHist,c._hist,0);
+      if(gs<0.50 || gh<0.45) return;
+      var sc=gs+gh*0.55-gd*0.80-Math.abs(Math.log(hr))*0.15;
+      if(sc>gBestScore){ gBestScore=sc; gBest={c:c,sim:gs,head:gh,dist:gd}; }
+    });
+    if(gBest){
+      var gc=gBest.c;
+      var gnvx=(boxCx(gc)-boxCx(st.box))/Math.max(dt,0.01);
+      var gnyy=(boxCy(gc)-boxCy(st.box))/Math.max(dt,0.01);
+      var gCap=st.refH*4, gKeep=0.35;
+      st.vx=st.vx*gKeep+clamp(gnvx,-gCap,gCap)*(1-gKeep);
+      st.vy=st.vy*gKeep+clamp(gnyy,-gCap,gCap)*(1-gKeep);
+      var gb=clampBox({x:gc.x,y:gc.y,w:gc.w,h:gc.h});
+      st.box={x:gb.x,y:gb.y,w:gb.w,h:gb.h};
+      st.confidentBox={x:gb.x,y:gb.y,w:gb.w,h:gb.h};
+      /* 宽限内认准的候选外观缓慢并入锚点，人物转身/蹲下时
+         不至于只认一开始那一面；锚点仍是连续约束过的同一个人。 */
+      blendHistToward(st.anchorHist,gc._hist,0.25);
+      blendHistToward(st.prevHist,gc._hist,0.35);
+      blendHistToward(st.hist,gc._hist,0.35);
+      st.holdFrames=0; st.lostDur=0; st.graceFollowing=true; st.anchorCoastLeft=0.30;
+      st.pending=null; st.switchPending=null;
+      st.lastAssoc={reason:"anchor-grace", cost:0,
+        margin:0, sim:+gBest.sim.toFixed(3),
+        simAnchor:+gBest.sim.toFixed(3), headSim:+gBest.head.toFixed(3),
+        dist:+gBest.dist.toFixed(3), occluded:false, identityStrong:true};
+      return {box:{x:gb.x,y:gb.y,w:gb.w,h:gb.h}, state:"locked",
+        cost:0, reason:"anchor-grace"};
+    }
+    /* 没合格候选：只允许很短一段速度滑行；超过就退回最后认准框
+       并冻结，绝不长期滑到空舞台或旁人身上。 */
+    st.anchorCoastLeft=(st.anchorCoastLeft||0)-dt;
+    if(st.anchorCoastLeft<=0){
+      st.anchorGraceLeft=0; st.graceFollowing=false;
+      var gStop=st.confidentBox||st.box;
+      st.box={x:gStop.x,y:gStop.y,w:gStop.w,h:gStop.h};
+      st.frozen=true; st.lostDur+=dt;
+      st.holdFrames=FOCUS_TRACK_BUFFER_FRAMES;
+      st.lastAssoc={reason:"anchor-lost", occluded:false};
+      return {box:{x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h},
+        state:"lost", cost:1, reason:"anchor-lost"};
+    }
+    var gStepX=clamp(st.vx*dt,-st.refH*0.08,st.refH*0.08);
+    var gStepY=clamp(st.vy*dt,-st.refH*0.05,st.refH*0.05);
+    var coast=clampBox({x:st.box.x+gStepX,y:st.box.y+gStepY,
+      w:st.box.w,h:st.box.h});
+    st.box={x:coast.x,y:coast.y,w:coast.w,h:coast.h};
+    st.vx*=0.82; st.vy*=0.82;
+    st.holdFrames=0; st.lostDur=0; st.graceFollowing=true;
+    st.lastAssoc={reason:"anchor-coast", occluded:false};
+    return {box:{x:coast.x,y:coast.y,w:coast.w,h:coast.h},
+      state:"locked", cost:1, reason:"anchor-coast"};
+  }
   var wasLost=FOCUS_FREEZE_V2 ? false : st.lostDur>0;
+  st.lastBest=null;
   var hit=associate(cands, st, dt);
   /* 定版：两人贴在一起时检测器偶尔把两个人并成一个宽框。
      宽到明显不是一个人就当作本帧没认到，宁可冻结让她点一下，
@@ -11206,6 +11318,7 @@ function trackStep(st, cands, dt){
       hit=null;
     }
   }
+  if(FOCUS_FREEZE_V2 && hit && hit.box) st.graceFollowing=false;
   if(!hit){
     if(FOCUS_FREEZE_V2){
       st.pending=null; st.switchPending=null;
@@ -11646,6 +11759,127 @@ function searchTemplate(canvas, prevBox, template, scale, lostDur, predCx, predC
           margin:(second?second.score:1)-best.score};
 }
 
+/* ---------- 金发/暖色头发锚点（管理员试用 FOCUS_FREEZE_V2） ----------
+   人 2 的金色卷发是同款银灰外套里唯一稳定的身份线索：中段被黑 T 恤
+   挡住时检测器只能给出合并框，但头发仍从遮挡边缘露出来。这里在
+   360px 小画面上按种子帧学一份「暖色头发」参考，再围绕速度预测找
+   最近的同尺度暖色团块，用团块中心反推全身框。只在宽限内启用，
+   找不到就回退原有候选/滑行/冻结逻辑，不影响访客旧版。 */
+function hairWarmPixel(r,g,b){
+  return r>=88 && r-g>=6 && g>=64 && r-b>=20;
+}
+function buildHairRef(canvas, box){
+  if(!canvas || !box || !canvas.width || !canvas.height) return null;
+  var ctx=canvas.getContext("2d",{willReadFrequently:true});
+  var W=canvas.width,H=canvas.height,img;
+  try{ img=ctx.getImageData(0,0,W,H).data; }catch(e){ return null; }
+  var sc=W/Math.max(S.vw||W,1);
+  var x0=Math.max(0,Math.floor((box.x+box.w*0.06)*sc));
+  var x1=Math.min(W,Math.ceil((box.x+box.w*0.94)*sc));
+  var y0=Math.max(0,Math.floor((box.y+box.h*0.00)*sc));
+  var y1=Math.min(H,Math.ceil((box.y+box.h*0.32)*sc));
+  var ww=x1-x0, hh=y1-y0; if(ww<3||hh<3) return null;
+  var mask=new Uint8Array(ww*hh), total=ww*hh;
+  for(var y=0;y<hh;y++){
+    var fy=y0+y;
+    for(var x=0;x<ww;x++){
+      var fx=x0+x, i=(fy*W+fx)*4;
+      if(hairWarmPixel(img[i],img[i+1],img[i+2])) mask[y*ww+x]=1;
+    }
+  }
+  var seen=new Uint8Array(ww*hh), stack=new Int32Array(ww*hh);
+  var best=null;
+  for(var idx=0;idx<ww*hh;idx++){
+    if(!mask[idx]||seen[idx]) continue;
+    var top=0; stack[top++]=idx; seen[idx]=1;
+    var area=0,sx=0,sy=0,minx=ww,miny=hh,maxx=0,maxy=0;
+    while(top>0){
+      var q=stack[--top], qy=(q/ww)|0, qx=q-qy*ww; area++;
+      sx+=qx; sy+=qy;
+      if(qx<minx)minx=qx; if(qx>maxx)maxx=qx;
+      if(qy<miny)miny=qy; if(qy>maxy)maxy=qy;
+      if(qx>0){var n1=q-1;if(mask[n1]&&!seen[n1]){seen[n1]=1;stack[top++]=n1;}}
+      if(qx<ww-1){var n2=q+1;if(mask[n2]&&!seen[n2]){seen[n2]=1;stack[top++]=n2;}}
+      if(qy>0){var n3=q-ww;if(mask[n3]&&!seen[n3]){seen[n3]=1;stack[top++]=n3;}}
+      if(qy<hh-1){var n4=q+ww;if(mask[n4]&&!seen[n4]){seen[n4]=1;stack[top++]=n4;}}
+    }
+    if(!best || area>best.area) best={area:area,sx:sx,sy:sy,minx:minx,maxx:maxx,miny:miny,maxy:maxy};
+  }
+  if(!best || best.area<Math.max(20,total*0.05)) return null;
+  var bw=(best.maxx-best.minx+1), bh=(best.maxy-best.miny+1);
+  if(bw>W*0.30 || bh>H*0.20) return null;
+  if(bw/bh<0.35 || bw/bh>2.5) return null;
+  var cxp=(x0+best.sx/best.area)/sc, cyp=(y0+best.sy/best.area)/sc;
+  var topPx=(y0+best.miny)/sc;
+  var boxCx=box.x+box.w/2;
+  return {count:best.area, frac:best.area/total,
+    dx:(cxp-boxCx)/box.w, dy:(cyp-(box.y+box.h/2))/box.h,
+    hw:bw/sc/box.w, hh:bh/sc/box.h,
+    topGap:box.y-topPx};
+}
+function findHairBox(st, finfo, dt){
+  var ref=st.hairRef; if(!ref || !finfo || !finfo.canvas) return null;
+  var canvas=finfo.canvas, W=canvas.width, H=canvas.height, sc=finfo.scale;
+  if(!W || !H || !sc) return null;
+  var ctx=canvas.getContext("2d",{willReadFrequently:true});
+  var img; try{ img=ctx.getImageData(0,0,W,H).data; }catch(e){ return null; }
+  var bodyW=(st.refRatio||0.36)*st.refH;
+  var predCx=boxCx(st.box)+(st.vx||0)*dt;
+  var predCy=boxCy(st.box)+(st.vy||0)*dt;
+  var ex=predCx+ref.dx*bodyW, ey=predCy+ref.dy*st.refH;
+  var lost=st.hairLostDur||0;
+  var rx=Math.min(st.refH*0.80, st.refH*(0.22+lost*0.48));
+  var ry=Math.min(st.refH*0.30, st.refH*(0.12+lost*0.18));
+  var px0=Math.max(0,Math.floor((ex-rx)*sc)), px1=Math.min(W,Math.ceil((ex+rx)*sc));
+  var py0=Math.max(0,Math.floor((ey-ry)*sc)), py1=Math.min(H,Math.ceil((ey+ry)*sc));
+  var ww=px1-px0, hh=py1-py0;
+  if(ww<3 || hh<3) return null;
+  var mask=new Uint8Array(ww*hh);
+  for(var y=0;y<hh;y++){
+    var fy=py0+y;
+    for(var x=0;x<ww;x++){
+      var fx=px0+x, i=(fy*W+fx)*4;
+      if(hairWarmPixel(img[i],img[i+1],img[i+2])) mask[y*ww+x]=1;
+    }
+  }
+  var seen=new Uint8Array(ww*hh);
+  var expW=ref.hw*bodyW*sc, expH=ref.hh*st.refH*sc;
+  var best=null, bestScore=-1e9;
+  var stack=new Int32Array(ww*hh);
+  for(var idx=0;idx<ww*hh;idx++){
+    if(!mask[idx] || seen[idx]) continue;
+    var top=0; stack[top++]=idx; seen[idx]=1;
+    var area=0,sx=0,sy=0,minx=ww,miny=hh,maxx=0,maxy=0;
+    while(top>0){
+      var q=stack[--top], qy=(q/ww)|0, qx=q-qy*ww; area++;
+      sx+=qx; sy+=qy;
+      if(qx<minx)minx=qx; if(qx>maxx)maxx=qx;
+      if(qy<miny)miny=qy; if(qy>maxy)maxy=qy;
+      if(qx>0){var n1=q-1;if(mask[n1]&&!seen[n1]){seen[n1]=1;stack[top++]=n1;}}
+      if(qx<ww-1){var n2=q+1;if(mask[n2]&&!seen[n2]){seen[n2]=1;stack[top++]=n2;}}
+      if(qy>0){var n3=q-ww;if(mask[n3]&&!seen[n3]){seen[n3]=1;stack[top++]=n3;}}
+      if(qy<hh-1){var n4=q+ww;if(mask[n4]&&!seen[n4]){seen[n4]=1;stack[top++]=n4;}}
+    }
+    if(area<Math.max(10,ref.count*0.32) || area>ref.count*4.5) continue;
+    var cw=(maxx-minx+1), ch=(maxy-miny+1);
+    if(ch<expH*0.30 || ch>expH*1.9) continue;
+    if(cw<expW*0.25 || cw>expW*2.0) continue;
+    if(cw/ch<0.25 || cw/ch>3.2) continue;
+    var ccx=(px0+(minx+maxx)/2)/sc, ccy=(py0+(miny+maxy)/2)/sc;
+    var compTop=(py0+miny)/sc;
+    var dist=Math.hypot(ccx-ex,ccy-ey);
+    var score=area*Math.exp(-dist/Math.max(st.refH*0.55,1))*(0.5+Math.min(1,cw/Math.max(expW,1)));
+    if(score>bestScore){ bestScore=score; best={x:ccx,y:ccy,top:compTop,area:area,dist:dist}; }
+  }
+  if(!best) return null;
+  var newH=st.refH, newW=(st.refRatio||0.36)*newH;
+  var cxBox=best.x-ref.dx*newW;
+  var cyBox=(best.top-ref.topGap)+(newH/2);
+  var distBox=Math.hypot(cxBox-boxCx(st.box), cyBox-boxCy(st.box));
+  if(distBox>st.refH*0.48) return null;
+  var box=clampBox({x:cxBox-newW/2,y:cyBox-newH/2,w:newW,h:newH});
+  return {box:box, dist:best.dist/Math.max(st.refH,1), area:best.area};
+}
 /* ---------- 分段跟着拍：停下来点框续 ----------
    单人跟着拍跟丢超过约 0.8 秒、又没连续认准就停在那一格画面：画面框出这一格画面所有人，
    她点一下他本人就从这里接着追（修正点打标记）；跳过则镜头
@@ -11930,8 +12164,16 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
   var st=newTrackState(initBox, initHist,
     {vx:opts&&opts.vx, vy:opts&&opts.vy, strictIdentity:reverse,
      soloScene:!!(opts&&opts.soloScene),
+     anchorGrace:(opts&&opts.anchorGrace)||0,
      learnIdx:(opts&&opts.learnIdx!==undefined)?opts.learnIdx:0,
      faceProfile:opts?opts.faceProfile:undefined});
+  if(FOCUS_FREEZE_V2 && vid && vid.readyState>=2){
+    var seedSc=captureManualFrame();
+    if(seedSc){
+      st.hairRef=buildHairRef(manualCanvas, initBox);
+    }
+  }
+  var curFrame=null;
   var out=[{t:times[0], box:{x:initBox.x,y:initBox.y,w:initBox.w,h:initBox.h}, state:"locked", cost:0}];
   var i=1, pausedEpisode=false, resumeCooldownUntil=0;
   function next(){
@@ -11939,13 +12181,17 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
     if(S.cancelFlag) return Promise.reject({cancelled:true});
     var t=times[i], dt=Math.abs(t-times[i-1]);
     return seekTo(t).then(function(){
+      if(FOCUS_FREEZE_V2 && vid && vid.readyState>=2){
+        var curSc=captureManualFrame();
+        curFrame=curSc?{canvas:manualCanvas,scale:curSc}:null;
+      }
       return detectFrameForTrack([st.box], st.lostDur>0, st);
     }).then(function(cands){
       return enrichCandidatesFace(cands,[st],i);
     }).then(function(cands){
       return enrichCandidatesPose(cands,[st],i);
     }).then(function(cands){
-      var r=trackStep(st, cands, dt);
+      var r=trackStep(st, cands, dt, curFrame);
       if(collectAll){
         collectAll.push({t:t,boxes:cands.map(function(c){
           return collectBox(c,r.state==="locked");
@@ -12006,6 +12252,8 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
                重新采当前帧特征；访客旧版后面约 2.5 秒宽限贴着她点的框走，
                管理员定版取消宽限，严格按锚点跟，宁可再冻结也不跳人。 */
             st.resumeGrace=FOCUS_FREEZE_V2?0:2.5;
+            st.anchorGraceLeft=FOCUS_FREEZE_V2?1.5:0;
+            st.graceFollowing=false;
             resumeCooldownUntil=t+2.5;
             st.refH=nb.h; st.refRatio=nb.w/Math.max(nb.h,1);
             drawDetectCanvas();
@@ -12394,14 +12642,19 @@ function onStartBtnClick(){
        found only him, so sole-candidate frames may relax from
        the first frame instead of after a census warm-up. */
     var soloSeed=S.detections.length===1;
+    var seedLearnIdx=(S.reidentifySubject!==null?S.reidentifySubject:0);
     return seekTo(seedT).then(function(){
       drawDetectCanvas();
+      /* 首次选人帧也自动存一份服装/发色/骨架档案，后续转身或遮挡时
+         有多一份外观证据；手动重新指认时 pick 阶段已单独入档。 */
+      if(!reidentify && typeof queueLearnSample==="function")
+        queueLearnSample(initBox, seedT, "seed", seedLearnIdx);
       var hist=histogram(initBox);
       return runDirection(fwd, initBox, hist, progress, rejoinCheck, otherCollect, allCollect,
         {soloScene:soloSeed, allowPause:!reidentify,
-         learnIdx:(S.reidentifySubject!==null?S.reidentifySubject:0),
-         faceProfile:faceProfileForKeeper(
-          S.reidentifySubject!==null?S.reidentifySubject:0)});
+         anchorGrace:reidentify?1.5:0.8,
+         learnIdx:seedLearnIdx,
+         faceProfile:faceProfileForKeeper(seedLearnIdx)});
     }).then(function(fwdPts){
       if(bwd.length<=1) return fwdPts;
       return seekTo(seedT).then(function(){
@@ -12409,6 +12662,7 @@ function onStartBtnClick(){
         var hist2=histogram(initBox);
         var bwdOpts=reverseSeedVelocity(fwdPts);
         bwdOpts.soloScene=soloSeed;
+        bwdOpts.anchorGrace=reidentify?1.5:0.8;
         bwdOpts.learnIdx=(S.reidentifySubject!==null?S.reidentifySubject:0);
         bwdOpts.faceProfile=faceProfileForKeeper(
           S.reidentifySubject!==null?S.reidentifySubject:0);
@@ -17239,7 +17493,7 @@ function checkBusyWatchdogs(now){
 setInterval(function(){ checkBusyWatchdogs(); },5000);
 
 /* exposed for self-test */
-window.FancamTest={S:S, associate:associate, trackStep:trackStep, overlapFrac:overlapFrac, iou:iou,
+window.FancamTest={S:S, associate:associate, trackStep:trackStep, queueLearnSample:queueLearnSample, processLearnQueue:processLearnQueue, overlapFrac:overlapFrac, iou:iou, captureManualFrame:captureManualFrame, buildHairRef:buildHairRef, findHairBox:findHairBox, getManualCanvas:function(){return manualCanvas;},
   FOCUS_FREEZE_V2:FOCUS_FREEZE_V2, FACE_HIGHLIGHT_DIST:FACE_HIGHLIGHT_DIST,
   FOCUS_TRACK_BUFFER_FRAMES:FOCUS_TRACK_BUFFER_FRAMES,
   runDirection:runDirection, buildTimes:buildTimes, histogram:histogram,
