@@ -1,5 +1,5 @@
-/* 🗂️ 资源档案：奖项认证 / 时间线 / 官方入口 / 周边联名
-   数据源：data/archive-awards.json / archive-timeline.json / archive-official.json / archive-merch.json
+/* 🗂️ 资源档案：奖项认证 / 时间线 / 官方入口 / 周边联名 / 周边商品
+   数据源：data/archive-awards.json / archive-timeline.json / archive-official.json / archive-merch.json / archive-products.json
    所有条目均展示来源与证据档位；品牌限定周边与团体官方周边分类型呈现。 */
 (function () {
   'use strict';
@@ -8,13 +8,15 @@
     awards: './data/archive-awards.json',
     timeline: './data/archive-timeline.json',
     official: './data/archive-official.json',
-    merch: './data/archive-merch.json'
+    merch: './data/archive-merch.json',
+    products: './data/archive-products.json'
   };
   const VIEWS = [
     { key: 'awards', label: '奖项认证' },
     { key: 'timeline', label: '时间线' },
     { key: 'official', label: '官方入口' },
-    { key: 'merch', label: '周边 / 联名' }
+    { key: 'merch', label: '周边 / 联名' },
+    { key: 'products', label: '周边商品' }
   ];
   const MEMBERS = [
     { key: 'all', label: '全部' },
@@ -26,7 +28,7 @@
 
   const state = {
     view: 'awards',
-    data: { awards: [], timeline: [], official: [], merch: [] },
+    data: { awards: [], timeline: [], official: [], merch: [], products: [] },
     loaded: false,
     loading: false,
     error: '',
@@ -34,7 +36,8 @@
       awards: { type: 'all', member: 'all' },
       timeline: { category: 'all', member: 'all' },
       official: { type: 'all' },
-      merch: { type: 'all', member: 'all' }
+      merch: { type: 'all', member: 'all' },
+      products: { category: 'all' }
     },
     query: '',
     searchFocus: false
@@ -106,6 +109,7 @@
     if (state.view === 'awards') return '搜索奖项、主办方或成员';
     if (state.view === 'timeline') return '搜索事件、成员或备注';
     if (state.view === 'official') return '搜索账号、平台或说明';
+    if (state.view === 'products') return '搜索商品名称、分类、价格或编号';
     return '搜索周边、品牌或备注';
   }
 
@@ -147,6 +151,7 @@
     const hay = [
       row.title, row.award, row.organization, row.type, row.category,
       row.name, row.platform, row.description, row.summary, row.note,
+      row.category, row.price, row.index,
       ...(row.members || [])
     ].join(' ').toLowerCase();
     return hay.includes(q);
@@ -191,6 +196,15 @@
     }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }
 
+  function productsFiltered() {
+    const f = state.filters.products;
+    const q = state.query.trim().toLowerCase();
+    return state.data.products.filter(row => {
+      if (f.category !== 'all' && String(row.category || '').trim() !== f.category) return false;
+      return queryMatch(row, q);
+    });
+  }
+
   function normalizeFilters() {
     const d = state.data;
     const fa = state.filters.awards;
@@ -204,6 +218,8 @@
     const fm = state.filters.merch;
     if (fm.type !== 'all' && !uniqueTypes(d.merch).includes(fm.type)) fm.type = 'all';
     if (fm.member !== 'all' && !MEMBERS.some(o => o.key === fm.member)) fm.member = 'all';
+    const fp = state.filters.products;
+    if (fp.category !== 'all' && !uniqueTypes(d.products, 'category').includes(fp.category)) fp.category = 'all';
   }
 
   function awardsHtml() {
@@ -354,6 +370,40 @@
       }).join('')}</div>` : '<div class="resource-empty">当前筛选下没有周边记录，换个类型、成员或关键词试试</div>'}`;
   }
 
+  function productsHtml() {
+    normalizeFilters();
+    const all = state.data.products;
+    const f = state.filters.products;
+    const rows = productsFiltered();
+    const catOpts = typeOptions(all, 'category', f.category);
+    return `<div class="resource-section-head">
+        <span class="resource-section-title">坤音商城周边</span>
+        <span class="resource-section-stat">${all.length} 件商品 · ${uniqueTypes(all, 'category').length} 类</span>
+      </div>
+      <div class="resource-filters">
+        ${filterBlock('分类', catOpts, f.category, 'setResourceProductCategory')}
+        ${searchBoxHtml()}
+      </div>
+      <div class="resource-count">当前显示 ${rows.length} 件${rows.length !== all.length ? ' / 共 ' + all.length + ' 件' : ''}</div>
+      ${rows.length ? `<div class="resource-product-grid">${rows.map(row => {
+        const image = safeUrl(row.image);
+        return `<article class="resource-product-card">
+          <div class="resource-product-thumb">
+            ${image ? `<img src="${esc(image)}" alt="${esc(row.name || '')}" loading="lazy" decoding="async">` : ''}
+          </div>
+          <div class="resource-product-body">
+            <div class="resource-product-top">
+              <span class="resource-product-cat">${esc(row.category || '周边')}</span>
+            </div>
+            <h3 class="resource-product-name">${esc(row.name || '')}</h3>
+            <div class="resource-product-price">¥${esc(row.price || '')}</div>
+          </div>
+        </article>`;
+      }).join('')}</div>`
+      : '<div class="resource-empty">当前筛选下没有周边商品，换个分类或关键词试试</div>'}
+      <div class="resource-products-disclaimer" id="resource-foot-disclaimer">非官方粉丝整理，数据来源坤音商城，价格以小程序为准</div>`;
+  }
+
   function renderResourceArchive() {
     const body = document.getElementById('resource-archive-body');
     if (!body) return;
@@ -370,6 +420,8 @@
       content = officialHtml();
     } else if (state.view === 'merch') {
       content = merchHtml();
+    } else if (state.view === 'products') {
+      content = productsHtml();
     } else {
       content = awardsHtml();
     }
@@ -422,7 +474,7 @@
         <div class="travel-head">
           <div class="travel-title-wrap">
             <div class="travel-title">资源档案</div>
-            <div class="travel-sub">奖项认证 · 时间线 · 官方入口 · 周边 / 联名</div>
+            <div class="travel-sub">奖项认证 · 时间线 · 官方入口 · 周边联名 · 周边商品</div>
           </div>
           <button type="button" class="travel-close" data-resource-close aria-label="关闭">✕</button>
         </div>
@@ -499,6 +551,7 @@
   window.setResourceOfficialType = v => updateFilter('official', 'type', v);
   window.setResourceMerchType = v => updateFilter('merch', 'type', v);
   window.setResourceMerchMember = v => updateFilter('merch', 'member', v);
+  window.setResourceProductCategory = v => updateFilter('products', 'category', v);
   document.addEventListener('onerland:auth-change', () => {
     if (!(typeof canEditContent === 'function' && canEditContent())) closeResourceArchive();
   });
