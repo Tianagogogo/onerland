@@ -1526,22 +1526,28 @@
   };
 
   window.setDailySubTab = function (tab) {
-    const next = tab === 'archive' ? 'archive' : 'materials';
+    let next = ['materials', 'archive', 'press'].includes(tab) ? tab : 'materials';
+    if (next === 'press' && !(typeof canEditContent === 'function' && canEditContent())) next = 'materials';
     document.querySelectorAll('#daily-subtabs [data-daily-subtab]').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.dailySubtab === next);
     });
     const materials = document.getElementById('oner-daily-root');
     const archive = document.getElementById('media-archive-root');
+    const press = document.getElementById('press-archive-root');
     const headerActions = document.getElementById('daily-header-actions');
     if (materials) materials.classList.toggle('hidden', next !== 'materials');
     if (archive) archive.classList.toggle('hidden', next !== 'archive');
-    if (headerActions) headerActions.classList.toggle('hidden', next === 'archive');
+    if (press) press.classList.toggle('hidden', next !== 'press');
+    if (headerActions) headerActions.classList.toggle('hidden', next === 'archive' || next === 'press');
     if (next === 'archive') {
       if (!state.loaded) loadData();
       else render();
+    } else if (next === 'press') {
+      if (typeof window.renderPressArchive === 'function') window.renderPressArchive();
     } else if (typeof renderOnerDaily === 'function') {
       renderOnerDaily();
     }
+    try { if (typeof refreshSegmentedThumbs === 'function') setTimeout(refreshSegmentedThumbs, 30); } catch (e) { /* ignore */ }
     updateBackTop();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

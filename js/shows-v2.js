@@ -309,10 +309,7 @@
     const o = opts || {};
     const raw = item.posterUrl || item.poster_url || item.poster || item.cover || item.image || '';
     const ps = typeof posterSrcFor === 'function' ? posterSrcFor(item, raw) : raw;
-    if (!ps) {
-      if (typeof posterPlaceholderHtml === 'function') return posterPlaceholderHtml(safeTitle, item.cloudId || item.id || '');
-      return `<div class="sp-poster-placeholder">ONER</div>`;
-    }
+    if (!ps) return '';
     const hd = typeof posterHdSrcFor === 'function' ? posterHdSrcFor(item, raw) : ps;
     return `<img src="${spAttr(ps)}" alt="${spAttr(safeTitle)}" loading="${o.eager ? 'eager' : 'lazy'}" data-cap="${spAttr(safeTitle)} · 演出海报" data-original-poster="${spAttr(item.originalPosterUrl || '')}" data-hd-src="${spAttr(hd || ps)}" data-reschedule-info="${spAttr(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" ${typeof posterAttrsFor === 'function' ? posterAttrsFor(item, raw, idx) : ''} onload="this.classList.add('is-loaded')" onerror="if(typeof handlePosterImageError==='function')handlePosterImageError(this)" onclick="event.stopPropagation(); if(typeof openPosterLightbox==='function')openPosterLightbox(this.dataset.hdSrc||this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="sp-poster-img" title="点击查看海报" />`;
   }
@@ -699,11 +696,12 @@
     const tools = spToolsButtonsHtml(item, 'sp-up', title, safeCity, {});
     const panels = spFeaturePanelsHtml(item, 'sp-up', safeTitle, safeCity, false);
     const poster = spPosterImg(item, safeTitle, idx);
-    return `<article class="sp-up-card${canceled ? ' is-canceled' : ''}" data-show-card="sp-up-${spAttr(cloudId || idx)}" data-show-venue="${spAttr(venue || safeCity)}" style="--sp-member:${spArtistHex(item)}">
-      <div class="sp-up-cover poster-square-box tour-poster-wrap">
+    const hasPoster = Boolean(spPosterBgUrl(item));
+    return `<article class="sp-up-card${canceled ? ' is-canceled' : ''}${hasPoster ? '' : ' is-no-poster'}" data-show-card="sp-up-${spAttr(cloudId || idx)}" data-show-venue="${spAttr(venue || safeCity)}" style="--sp-member:${spArtistHex(item)}">
+      ${hasPoster ? `<div class="sp-up-cover poster-square-box tour-poster-wrap">
         ${poster}
         ${canceled ? '<span class="sp-poster-cancel">已取消</span>' : ''}
-      </div>
+      </div>` : ''}
       <div class="sp-up-body">
         <div class="sp-up-top">
           <span class="sp-up-artist"><span class="sp-member-dot" style="background:${spArtistHex(item)}" aria-hidden="true"></span>${spEsc(artist)}</span>
@@ -743,6 +741,7 @@
       ? `<button type="button" class="sp-tl-edit" data-edit-show="${spAttr(item.cloudId || '')}" data-edit-kind="archive" data-edit-title="${spAttr(safeTitle)}" data-edit-date="${spAttr(String(item._originShowDate || date).slice(0, 10))}">${spIcon('edit')}编辑</button>`
       : '';
     const poster = spPosterImg(item, safeTitle, idx, { eager: o.eager });
+    const hasPoster = Boolean(spPosterBgUrl(item));
     let setlistBtn = '';
     if (!canceled) {
       if (typeof window.setlistEntryButtonHtml === 'function') {
@@ -758,9 +757,9 @@
       venue ? venue : ''
     ].filter(Boolean);
     if (canceled) {
-      return `<article class="sp-tl-row sp-tl-row--cancel is-canceled" data-show-card="sp-arc-${spAttr(keyId)}" data-show-venue="${spAttr(venue)}" style="--sp-member:${spArtistHex(item)}">
+      return `<article class="sp-tl-row sp-tl-row--cancel is-canceled${hasPoster ? '' : ' sp-tl-row--no-poster'}" data-show-card="sp-arc-${spAttr(keyId)}" data-show-venue="${spAttr(venue)}" style="--sp-member:${spArtistHex(item)}">
         <span class="sp-tl-rail" aria-hidden="true"><span class="sp-tl-dot"></span></span>
-        <div class="sp-tl-thumb poster-square-box tour-poster-wrap">${poster}<span class="sp-poster-cancel">已取消</span></div>
+        ${hasPoster ? `<div class="sp-tl-thumb poster-square-box tour-poster-wrap">${poster}<span class="sp-poster-cancel">已取消</span></div>` : ''}
         <div class="sp-tl-main">
           <div class="sp-tl-top">
             <span class="sp-tl-artist"><span class="sp-member-dot" style="background:${spArtistHex(item)}" aria-hidden="true"></span>${spEsc(artist)}</span>
@@ -772,9 +771,9 @@
         </div>
       </article>`;
     }
-    return `<article class="sp-tl-row" data-show-card="sp-arc-${spAttr(keyId)}" data-show-venue="${spAttr(venue)}" style="--sp-member:${spArtistHex(item)}">
+    return `<article class="sp-tl-row${hasPoster ? '' : ' sp-tl-row--no-poster'}" data-show-card="sp-arc-${spAttr(keyId)}" data-show-venue="${spAttr(venue)}" style="--sp-member:${spArtistHex(item)}">
       <span class="sp-tl-rail" aria-hidden="true"><span class="sp-tl-dot"></span></span>
-      <div class="sp-tl-thumb poster-square-box tour-poster-wrap">${poster}</div>
+      ${hasPoster ? `<div class="sp-tl-thumb poster-square-box tour-poster-wrap">${poster}</div>` : ''}
       <div class="sp-tl-main">
         <div class="sp-tl-top">
           <span class="sp-tl-artist"><span class="sp-member-dot" style="background:${spArtistHex(item)}" aria-hidden="true"></span>${spEsc(artist)}</span>
@@ -881,7 +880,8 @@
   function applyShowsV2Filter(filter, opts) {
     const o = opts || {};
     if (!isShowsV2TrialEnabled()) return;
-    const next = filter === 'ended' ? 'ended' : (filter === 'upcoming' ? 'upcoming' : 'all');
+    let next = filter === 'ended' ? 'ended' : (filter === 'upcoming' ? 'upcoming' : (filter === 'screen' ? 'screen' : 'all'));
+    if (next === 'screen' && !(typeof canEditContent === 'function' && canEditContent())) next = 'upcoming';
     if (typeof AppState !== 'undefined') AppState.showsV2Filter = next;
     const seg = document.getElementById('sp-filter-seg');
     if (seg) {
@@ -893,11 +893,15 @@
     }
     const upPane = document.getElementById('shows-pane-upcoming');
     const pastPane = document.getElementById('shows-pane-past');
-    if (upPane) upPane.classList.toggle('hidden', next === 'ended');
-    if (pastPane) pastPane.classList.toggle('hidden', next === 'upcoming');
+    const screenPane = document.getElementById('shows-pane-screen');
+    if (upPane) upPane.classList.toggle('hidden', next === 'ended' || next === 'screen');
+    if (pastPane) pastPane.classList.toggle('hidden', next === 'upcoming' || next === 'screen');
+    if (screenPane) screenPane.classList.toggle('hidden', next !== 'screen');
+    document.body.classList.toggle('shows-v2-screen-active', next === 'screen');
     if (o.render !== false) {
-      if (next !== 'ended' && typeof renderTourCards === 'function') renderTourCards();
-      if (next !== 'upcoming' && typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+      if (next !== 'ended' && next !== 'screen' && typeof renderTourCards === 'function') renderTourCards();
+      if (next !== 'upcoming' && next !== 'screen' && typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+      if (next === 'screen' && typeof renderScreenWorks === 'function') renderScreenWorks();
     }
     try { if (typeof refreshSegmentedThumbs === 'function') setTimeout(refreshSegmentedThumbs, 30); } catch (e) { /* ignore */ }
   }

@@ -604,10 +604,11 @@ function renderAnniversaryCard() {
             <div class="anniv-v2-bday-label">${escapeAnnivText(it.fullLabel)}${it.isNearest ? ' · 最近' : ''}</div>
           </div>`).join('') : '<span class="anniv-v2-empty">暂无纪念日</span>'}
       </div>
-      <div class="anniv-v2-actions${inToolMode ? ' is-two' : ''}">
+      <div class="anniv-v2-actions${inToolMode ? ' is-two' : ' is-five'}">
         <button type="button" onclick="switchMainTab('footprint')" class="anniv-v2-btn">纪念票根</button>
         ${inToolMode ? `<button type="button" onclick="openAlmanacModal('almanac')" class="anniv-v2-btn">今日黄历</button>` : `<button type="button" onclick="openChantDictModal()" class="anniv-v2-btn">应援宝典</button>
         <button type="button" onclick="openBrandModal()" class="anniv-v2-btn brand-entry-btn">商务档案</button>
+        <button type="button" onclick="openResourceArchive('awards')" class="anniv-v2-btn">资源档案</button>
         <button type="button" onclick="switchMainTab('daily')" class="anniv-v2-btn home-media-entry" title="物料合集：按账号 / 平台 / 标签找图，直接进剪辑">物料合集</button>`}
       </div>
     </div>

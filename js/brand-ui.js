@@ -8,7 +8,7 @@
 
 const BRAND_TABLE = 'brand_endorsements';
 const BRAND_LOCAL_KEY = 'onerland_brand_endorsements_v1';
-const BRAND_CATEGORIES = ['ONER全员', '岳岳', '木子洋', '灵超'];
+const BRAND_CATEGORIES = ['ONER全员', '岳岳', '木子洋', '灵超', '木子洋、灵超'];
 const BRAND_ONER_DB_LEGACY = 'ONER';
 const BRAND_STATUSES = [
   { key: 'active', label: '🟢 正在合作中' },
@@ -33,12 +33,61 @@ const brandState = {
   syncing: false,
   batchMode: false,
   batchSelected: [],
+  view: 'endorsement',
   error: ''
 };
 
 let brandRemoteRows = [];
 let brandLoadPromise = null;
 let brandLoadedRemote = false;
+
+// 本地补录预览：仅带 ?local-resources=1 时把 data/brand-endorsements-extra.json 合并进商务档案
+const BRAND_LOCAL_EXTRA_URL = './data/brand-endorsements-extra.json';
+let brandLocalExtraRows = [];
+let brandLocalExtrasPromise = null;
+
+function localResourcePreviewEnabled() {
+  try {
+    if (typeof location === 'undefined') return false;
+    const host = String(location.hostname || '');
+    const isLocalHost = host === '127.0.0.1' || host === 'localhost' || host === '';
+    return isLocalHost && new URLSearchParams(location.search).has('local-resources');
+  } catch (e) { return false; }
+}
+
+function brandMergeIdentity(row) {
+  const brand = String(row && (row.brand_name || row.brand || row.name) || '').replace(/\s+/g, '').toLowerCase();
+  const title = String(row && (row.title || row.role) || '').trim().toLowerCase();
+  const artist = String(row && (row.artist || row.category) || '').trim();
+  return `${brand}|${title}|${artist}`;
+}
+
+function mergeBrandLocalExtras(rows) {
+  const out = Array.isArray(rows) ? rows.slice() : [];
+  if (!brandLocalExtraRows.length) return out;
+  const seen = new Set(out.map(brandMergeIdentity));
+  brandLocalExtraRows.forEach(row => {
+    const key = brandMergeIdentity(row);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push(row);
+  });
+  return out;
+}
+
+function brandUseExtraRecords() {
+  return localResourcePreviewEnabled() || brandIsAdmin();
+}
+
+function loadBrandLocalExtras() {
+  if (!brandUseExtraRecords()) return Promise.resolve([]);
+  if (brandLocalExtrasPromise) return brandLocalExtrasPromise;
+  brandLocalExtrasPromise = fetch(BRAND_LOCAL_EXTRA_URL, { cache: 'no-store' })
+    .then(res => res.ok ? res.json() : [])
+    .then(list => { brandLocalExtraRows = Array.isArray(list) ? list : []; return brandLocalExtraRows; })
+    .catch(() => []);
+  return brandLocalExtrasPromise;
+}
 
 function brandEsc(v) {
   if (typeof travelEsc === 'function') return travelEsc(v);
@@ -328,6 +377,7 @@ function brandIsAdmin() {
 }
 
 function brandCategoryColor(category) {
+  if (category === '木子洋、灵超') return { bg: 'linear-gradient(135deg, #F59E0B 0%, #EC4899 100%)', hex: '#D97706' };
   const colors = (typeof ARTIST_COLORS !== 'undefined' && ARTIST_COLORS) || {};
   const key = (category === 'ONER全员' || category === 'ONER') ? 'ONER' : category;
   const item = colors[key] || colors['ONER'] || {};
@@ -535,7 +585,8 @@ async function loadBrands(force) {
   force = Boolean(force);
   if (brandLoadPromise && !force) return brandLoadPromise;
   if (force) publicDataCacheClear('brand:list');
-  const cachedRows = !force ? publicDataCacheRead('brand:list', BRAND_LIST_CACHE_TTL_MS) : null;
+  const useExtra = brandUseExtraRecords();
+  const cachedRows = (!force && !useExtra) ? publicDataCacheRead('brand:list', BRAND_LIST_CACHE_TTL_MS) : null;
   if (Array.isArray(cachedRows)) {
     brandRemoteRows = cachedRows;
     brandLoadedRemote = true;
@@ -548,15 +599,16 @@ async function loadBrands(force) {
   brandState.error = '';
   renderBrandPage();
   brandLoadPromise = (async () => {
+    await loadBrandLocalExtras();
     const result = await fetchBrandRemote();
     if (result.ok) {
-      brandRemoteRows = result.rows;
+      brandRemoteRows = mergeBrandLocalExtras(result.rows);
       brandLoadedRemote = true;
-      publicDataCacheWrite('brand:list', result.rows);
+      if (!useExtra) publicDataCacheWrite('brand:list', result.rows);
     } else {
-      brandRemoteRows = [];
+      brandRemoteRows = mergeBrandLocalExtras([]);
       brandLoadedRemote = false;
-      brandState.error = `云端读取失败：${result.error || '未知错误'}`;
+      brandState.error = brandRemoteRows.length ? '' : `云端读取失败：${result.error || '未知错误'}`;
     }
     brandState.loading = false;
     renderBrandPage();
@@ -1001,6 +1053,23 @@ async function applyBrandBatchEdit() {
   }
 }
 
+function brandViewSegHtml() {
+  if (!brandIsAdmin()) return '';
+  const view = ['endorsement', 'recognition', 'welfare'].includes(brandState.view) ? brandState.view : 'endorsement';
+  return `<div class="nav-segment brand-view-seg" role="tablist" aria-label="商务档案视图">
+    <button type="button" role="tab" aria-selected="${view === 'endorsement' ? 'true' : 'false'}" class="nav-pill ${view === 'endorsement' ? 'is-active' : ''}" onclick="setBrandView('endorsement')">代言合作</button>
+    <button type="button" role="tab" aria-selected="${view === 'recognition' ? 'true' : 'false'}" class="nav-pill ${view === 'recognition' ? 'is-active' : ''}" onclick="setBrandView('recognition')">品牌认领</button>
+    <button type="button" role="tab" aria-selected="${view === 'welfare' ? 'true' : 'false'}" class="nav-pill ${view === 'welfare' ? 'is-active' : ''}" onclick="setBrandView('welfare')">公益 / 大使</button>
+  </div>`;
+}
+
+function setBrandView(view) {
+  brandState.view = (brandIsAdmin() && ['endorsement', 'recognition', 'welfare'].includes(view)) ? view : 'endorsement';
+  brandState.editorId = null;
+  renderBrandPage();
+}
+window.setBrandView = setBrandView;
+
 function renderBrandPage() {
   const body = document.getElementById('brand-modal-body');
   if (!body) return;
@@ -1008,10 +1077,20 @@ function renderBrandPage() {
     renderBrandEditor(brandState.editorId);
     return;
   }
+  const activeView = brandIsAdmin() ? brandState.view : 'endorsement';
+  if (activeView === 'recognition' && typeof window.renderBrandRecognitionPage === 'function') {
+    window.renderBrandRecognitionPage();
+    return;
+  }
+  if (activeView === 'welfare' && typeof window.renderBrandWelfarePage === 'function') {
+    window.renderBrandWelfarePage();
+    return;
+  }
   const items = brandFilteredList();
   const all = getBrands();
   const localDraftCount = brandIsAdmin() ? brandLocalDraftRecords().length : 0;
   body.innerHTML = `
+    ${brandViewSegHtml()}
     <div class="brand-toolbar">
       <div class="brand-toolbar-copy">
         <span class="brand-toolbar-title">📌 代言与合作记录</span>
@@ -1076,6 +1155,7 @@ function renderBrandPage() {
     </div>` : ''}
   `;
   renderBrandFilters();
+  try { if (typeof refreshSegmentedThumbs === 'function') setTimeout(refreshSegmentedThumbs, 30); } catch (e) { /* ignore */ }
   requestAnimationFrame(() => brandSweepPosterOrient());
 }
 
@@ -1469,7 +1549,7 @@ function ensureBrandModal() {
       <div class="travel-head">
         <div class="travel-title-wrap">
           <div class="travel-title">💼 商务档案</div>
-          <div class="travel-sub">代言 / 品牌合作 · 正在合作与历史回顾</div>
+          <div class="travel-sub">代言合作 · 品牌认领 · 公益 / 大使</div>
         </div>
         <button type="button" class="travel-close" data-brand-close aria-label="关闭">✕</button>
       </div>
@@ -1498,6 +1578,7 @@ function openBrandModal(status) {
   const requested = String(status || '').trim();
   brandState.status = ['active', 'ended'].includes(requested) ? requested : 'all';
   brandState.category = 'all';
+  brandState.view = 'endorsement';
   brandState.editorId = null;
   modal.classList.remove('hidden');
   document.body.classList.add('travel-modal-open');
@@ -1867,3 +1948,14 @@ function ensureBrandsLoadedForOpen() {
   if (!brandLoadPromise && !brandLoadedRemote && !brandRemoteRows.length) loadBrands();
 }
 window.ensureBrandsLoadedForOpen = ensureBrandsLoadedForOpen;
+// 管理员解锁/锁定时重新合并或移除本地补录（访客不加载额外记录）
+document.addEventListener('onerland:auth-change', () => {
+  brandLocalExtrasPromise = null;
+  brandLocalExtraRows = [];
+  if (brandLoadedRemote || brandRemoteRows.length || (document.getElementById('brand-modal') && !document.getElementById('brand-modal').classList.contains('hidden'))) {
+    loadBrands(true);
+  } else if (typeof renderBrandPage === 'function') {
+    renderBrandPage();
+  }
+});
+

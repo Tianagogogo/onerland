@@ -273,17 +273,20 @@ function switchMainTab(tabId) {
 
 // 档案页顶部并列切换：近期演出 / 往期演出
 function setShowsArchiveTab(tab) {
+  if (tab === 'screen' && !(typeof canEditContent === 'function' && canEditContent())) tab = 'upcoming';
   if (typeof window.setShowsV2Filter === 'function' && typeof window.isShowsV2TrialEnabled === 'function' && window.isShowsV2TrialEnabled()) {
-    window.setShowsV2Filter(tab === 'past' ? 'ended' : 'upcoming');
+    window.setShowsV2Filter(tab === 'past' ? 'ended' : (tab === 'screen' ? 'screen' : 'upcoming'));
     return;
   }
-  const next = tab === 'past' ? 'past' : 'upcoming';
+  const next = tab === 'past' ? 'past' : (tab === 'screen' ? 'screen' : 'upcoming');
   AppState.showsArchiveTab = next;
   const upPane = document.getElementById('shows-pane-upcoming');
   const pastPane = document.getElementById('shows-pane-past');
+  const screenPane = document.getElementById('shows-pane-screen');
   if (upPane) upPane.classList.toggle('hidden', next !== 'upcoming');
   if (pastPane) pastPane.classList.toggle('hidden', next !== 'past');
-  [['upcoming', 'shows-seg-upcoming'], ['past', 'shows-seg-past']].forEach(([key, id]) => {
+  if (screenPane) screenPane.classList.toggle('hidden', next !== 'screen');
+  [['upcoming', 'shows-seg-upcoming'], ['past', 'shows-seg-past'], ['screen', 'shows-seg-screen']].forEach(([key, id]) => {
     const btn = document.getElementById(id);
     if (!btn) return;
     const active = key === next;
@@ -292,9 +295,12 @@ function setShowsArchiveTab(tab) {
   });
   if (next === 'past') {
     if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+  } else if (next === 'screen') {
+    if (typeof renderScreenWorks === 'function') renderScreenWorks();
   } else if (typeof renderTourCards === 'function') {
     renderTourCards();
   }
+  try { if (typeof refreshSegmentedThumbs === 'function') setTimeout(refreshSegmentedThumbs, 30); } catch (e) { /* ignore */ }
 }
 window.setShowsArchiveTab = setShowsArchiveTab;
 
@@ -3365,14 +3371,16 @@ function renderTourCards() {
             <span class="text-slate-500">距开演还有 <strong class="countdown-value font-mono">${daysToShow === null ? '待定' : daysToShow}</strong> 天</span>
           </div>`;
 
+    const ticketPosterRaw = item.posterUrl || item.poster_url || item.poster || item.cover || item.image || '';
+    const ticketPosterPs = (typeof posterSrcFor === 'function') ? posterSrcFor(item, ticketPosterRaw) : ticketPosterRaw;
     return `
       <div class="show-card relative p-4 rounded-2xl metal-card h-full flex flex-col gap-3 justify-between ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('ticket', item.cloudId) : '')}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}" data-show-card="${item.cloudId || idx}" data-show-venue="${String(cleanVenue || safeCity).replace(/"/g, '&quot;')}" style="--fan-theme:${getFanPrefThemeColor()}">
         ${(typeof adminBatchCheckboxHtml === 'function' ? adminBatchCheckboxHtml('ticket', item.cloudId) : '')}
         <div class="show-card-main flex gap-3.5">
-          <div class="w-24 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
-            ${(() => { const raw = item.posterUrl || item.poster_url || item.poster || item.cover || item.image || ''; const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, raw) : raw; return ps ? `<img src="${ps}" alt="${safeCity}" data-cap="${safeCity} · 演出海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, raw, idx) : posterImgAttrs(ps, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" title="点击查看海报" />` : ((typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeCity, item.cloudId || item.id || '') : `<div class="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">ONER</div>`); })()}
+          ${ticketPosterPs ? `<div class="w-24 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
+            <img src="${ticketPosterPs}" alt="${safeCity}" data-cap="${safeCity} · 演出海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, ticketPosterRaw, idx) : posterImgAttrs(ticketPosterPs, idx)} onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" title="点击查看海报" />
             ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
-          </div>
+          </div>` : ''}
           <div class="show-card-body flex-1 min-w-0 space-y-1.5">
             <div class="show-card-head">
               <div class="show-card-top-row${ticketEditTopHtml ? ' has-admin-edit' : ''}">
@@ -3783,6 +3791,225 @@ function getArchiveSourceList() {
     return true;
   });
 }
+
+// ================= 品牌认领活动 ↔ 演出库 / 足迹联动 =================
+function brEventNorm(v) {
+  return String(v == null ? '' : v).toLowerCase()
+    .replace(/[\s·•・「」『』《》【】\[\]()（）\-—–_/\\|,，.。!！?？:：'"“”‘’+]/g, '');
+}
+
+function brEventLcs(a, b) {
+  if (!a || !b) return 0;
+  let best = 0;
+  const prev = new Array(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = 0;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = prev[j];
+      if (a[i - 1] === b[j - 1]) {
+        prev[j] = diag + 1;
+        if (prev[j] > best) best = prev[j];
+      } else {
+        prev[j] = 0;
+      }
+      diag = tmp;
+    }
+  }
+  return best;
+}
+
+const BR_EVENT_STOPS = [
+  '巡回演唱会', '音乐嘉年华', '收官站', '特别站', '签售会', '活动造型', '日常造型',
+  '同款造型', '同日活动', '独家专访', '音乐季', '音乐节', '巡回', '巡演', '演唱会',
+  '认领帖', '拍摄', '直播', '活动', '造型', '加场', '专场', '站'
+].sort((a, b) => b.length - a.length);
+
+const BR_EXTRA_CITIES = [
+  '北京', '上海', '广州', '深圳', '成都', '杭州', '南京', '武汉', '西安', '重庆', '天津', '青岛',
+  '大连', '厦门', '长沙', '郑州', '合肥', '福州', '济南', '昆明', '贵阳', '南宁', '海口', '三亚',
+  '太原', '石家庄', '沈阳', '长春', '哈尔滨', '呼和浩特', '银川', '兰州', '西宁', '乌鲁木齐',
+  '南昌', '苏州', '无锡', '宁波', '佛山', '东莞', '珠海', '温州', '烟台', '威海', '包头', '赤峰',
+  '东营', '唐山', '保定', '大同', '临汾', '洛阳', '宜昌', '襄阳', '柳州', '桂林', '绵阳', '宜宾'
+];
+
+function brParseShowRecord(item) {
+  if (!item) return null;
+  let rawTitle = String(item.title || item.name || item.city || '').trim();
+  let title = rawTitle;
+  if (rawTitle.includes('|')) {
+    const parts = rawTitle.split('|');
+    if (parts[0] === 'ARCHIVE') title = parts[2] || rawTitle;
+    else if (parts.length >= 4) title = parts[1] || rawTitle;
+  }
+  let meta = {};
+  const rawPlat = String(item.platform || '');
+  const jsonStart = rawPlat.indexOf('{');
+  if (jsonStart >= 0) {
+    try { meta = JSON.parse(rawPlat.slice(jsonStart)) || {}; } catch (e) { meta = {}; }
+  }
+  const rawDate = item.showDate || item.show_date || item.date || item.ticket_time
+    || (rawTitle.includes('|') ? (rawTitle.split('|')[3] || '') : '')
+    || meta.date || '';
+  const date = String(rawDate).slice(0, 10);
+  let city = String(item.city || meta.city || '').trim();
+  if (!city && typeof getArchiveCity === 'function') {
+    try { city = String(getArchiveCity(item) || '').trim(); } catch (e) { city = ''; }
+  }
+  city = city.replace(/站$/, '').trim();
+  if (city.includes('未知')) city = '';
+  const theme = String(item.theme || meta.theme || '').trim();
+  const venue = String(item.venue || meta.venue || '').trim();
+  const cloudId = item.cloudId != null && String(item.cloudId).trim() !== ''
+    ? String(item.cloudId).trim()
+    : (item.id != null ? String(item.id).trim() : '');
+  const cleanTitle = title.replace(/^ONER\s*[|\/]\s*/i, '').trim() || rawTitle;
+  let displayTitle = cleanTitle;
+  if (typeof formatShowTitle === 'function') {
+    try {
+      displayTitle = formatShowTitle({ ...item, title: cleanTitle, theme, city }, cleanTitle) || cleanTitle;
+    } catch (e) { displayTitle = cleanTitle; }
+  }
+  return {
+    title: displayTitle,
+    rawTitle: cleanTitle,
+    theme,
+    venue,
+    city,
+    date,
+    cloudId,
+    raw: item
+  };
+}
+
+function brCollectShowRecords() {
+  const out = [];
+  const seen = new Set();
+  const add = (item) => {
+    const rec = brParseShowRecord(item);
+    if (!rec || !rec.title) return;
+    const key = rec.cloudId ? `id:${rec.cloudId}` : `${rec.date}|${rec.title}|${rec.venue}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(rec);
+  };
+  try {
+    if (typeof getArchiveSourceList === 'function') getArchiveSourceList().forEach(add);
+  } catch (e) { /* ignore */ }
+  try {
+    (Array.isArray(AppState.cloudTickets) ? AppState.cloudTickets : []).forEach(add);
+  } catch (e) { /* ignore */ }
+  return out;
+}
+
+function brPickShowByDate(cands, rowDate) {
+  if (!cands.length) return null;
+  if (cands.length === 1) return cands[0];
+  let pool = cands.slice();
+  if (rowDate) {
+    const exact = pool.filter(x => x.date === rowDate);
+    if (exact.length === 1) return exact[0];
+    if (exact.length > 1) pool = exact;
+    else {
+      const before = pool.filter(x => x.date && x.date <= rowDate).sort((a, b) => b.date.localeCompare(a.date));
+      if (before.length) return before[0];
+      const after = pool.filter(x => x.date && x.date > rowDate).sort((a, b) => a.date.localeCompare(b.date));
+      if (after.length) return after[0];
+    }
+  }
+  const signatures = new Set(pool.map(x => `${brEventNorm(x.title)}|${brEventNorm(x.city)}`));
+  if (signatures.size === 1) {
+    return pool.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  }
+  return null;
+}
+
+function findShowForBrandEvent(eventName, rowDate) {
+  const ev = String(eventName || '').trim();
+  if (!ev) return null;
+  const records = brCollectShowRecords();
+  if (!records.length) return null;
+  const evNorm = brEventNorm(ev);
+  const cities = Array.from(new Set(
+    records.map(r => brEventNorm(r.city)).concat(BR_EXTRA_CITIES.map(brEventNorm))
+  )).filter(c => c.length >= 2).sort((a, b) => b.length - a.length);
+  let rem = evNorm.split('oner').join('');
+  cities.forEach(c => { if (rem.includes(c)) rem = rem.split(c).join(''); });
+  BR_EVENT_STOPS.forEach(sw => { rem = rem.split(brEventNorm(sw)).join(''); });
+  const rowDateNorm = /^\d{4}-\d{2}-\d{2}$/.test(String(rowDate || '')) ? String(rowDate).slice(0, 10) : '';
+  const scored = records.map(rec => {
+    const cityNorm = brEventNorm(rec.city);
+    const cityHit = Boolean(cityNorm && evNorm.includes(cityNorm));
+    const blob = brEventNorm([rec.title, rec.theme, rec.venue, rec.city].filter(Boolean).join(' '));
+    const lcs = rem ? brEventLcs(rem, blob) : 0;
+    return { ...rec, cityHit, lcs, blob };
+  });
+  const maxLcs = scored.reduce((m, x) => Math.max(m, x.lcs), 0);
+  let picked = null;
+  if (maxLcs >= 3) {
+    let pool = scored.filter(x => x.lcs === maxLcs);
+    if (pool.length > 1 && pool.some(x => x.cityHit)) {
+      const cityPool = pool.filter(x => x.cityHit);
+      if (cityPool.length) pool = cityPool;
+    }
+    picked = brPickShowByDate(pool, rowDateNorm);
+  } else if (maxLcs === 2) {
+    let pool = scored.filter(x => x.lcs === maxLcs);
+    if (pool.length > 1 && pool.some(x => x.cityHit)) {
+      const cityPool = pool.filter(x => x.cityHit);
+      if (cityPool.length) pool = cityPool;
+    }
+    picked = brPickShowByDate(pool, rowDateNorm);
+  } else if (!rem && rowDateNorm) {
+    const pool = scored.filter(x => x.cityHit && x.date === rowDateNorm);
+    if (pool.length === 1) picked = pool[0];
+  }
+  return picked;
+}
+
+function openShowInfoFromRecord(rec) {
+  if (!rec) return;
+  const tmp = document.createElement('div');
+  tmp.dataset.infoTitle = rec.title || '';
+  tmp.dataset.infoVenue = rec.venue || '';
+  tmp.dataset.infoPrice = rec.price || '';
+  tmp.dataset.infoDate = rec.date || '';
+  tmp.dataset.infoSlot = rec.slot || '';
+  tmp.dataset.infoSale = rec.sale || '';
+  tmp.dataset.infoCloudId = rec.cloudId || '';
+  tmp.dataset.infoCity = rec.city || '';
+  if (typeof openShowInfoModal === 'function') openShowInfoModal(tmp);
+}
+
+function focusShowFromBrandEvent(eventName, rowDate) {
+  const rec = findShowForBrandEvent(eventName, rowDate);
+  if (!rec) {
+    if (typeof showToast === 'function') showToast('演出库里暂时没找到这场');
+    return false;
+  }
+  try { if (typeof closeBrandModal === 'function') closeBrandModal(); } catch (e) { /* ignore */ }
+  try { if (typeof switchMainTab === 'function') switchMainTab('shows'); } catch (e) { /* ignore */ }
+  try {
+    const yearEl = document.getElementById('archive-year-filter');
+    const cityEl = document.getElementById('archive-city-filter');
+    if (yearEl) yearEl.value = 'all';
+    if (cityEl) cityEl.value = 'all';
+    if (typeof AppState !== 'undefined' && AppState) {
+      AppState.activeArchiveType = 'ALL';
+      AppState.activeArchiveYear = 'ALL';
+      AppState.activeArchiveCity = 'ALL';
+    }
+    if (typeof resetArchivePage === 'function') resetArchivePage();
+    if (typeof setShowsArchiveTab === 'function') setShowsArchiveTab('past');
+    if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
+  } catch (e) { /* ignore */ }
+  window.setTimeout(() => {
+    try { openShowInfoFromRecord(rec); } catch (e) { /* ignore */ }
+  }, 80);
+  return true;
+}
+
+window.findShowForBrandEvent = findShowForBrandEvent;
+window.focusShowFromBrandEvent = focusShowFromBrandEvent;
 
 // 连开多日的档案：云端仍是一条记录，仅在展示层按日期拆成多张日次卡片。
 // 每张卡片保留原 cloudId 供编辑/专题/场馆等共享能力使用，但用独立的 data-show-card 键避免面板串场。
@@ -4207,18 +4434,19 @@ function renderArchiveTimelineBody(box) {
     const archiveCardKey = String(item._cardKey || archiveCloudId).replace(/['"<>]/g, '');
     const archiveSplitDayText = item._splitTotal > 1 ? ` · 第${item._splitDayIndex + 1}场` : '';
     const archiveCanShowLive = !isCanceled && typeof isShowUpcomingOrToday === 'function' && isShowUpcomingOrToday(item.showDate);
-    const archiveHasVenue = Boolean(item.venue) && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
+    const archiveVenueKnown = Boolean(item.venue) && String(item.venue).trim() !== '未知';
+    const archiveHasVenue = archiveVenueKnown && !(typeof isVenueFreeShow === 'function' && isVenueFreeShow(item));
     const archiveSeatBtnHtml = (archiveHasVenue && !isCanceled && (archiveCanShowLive || archiveSeatUrl || item.hasSeatMap)) ? `<button type="button" onclick="event.stopPropagation(); openSeatMapForShow('${archiveCloudId}', this.dataset.seatUrl || '', '座位与视野', { venue: '${attrEsc(item.venue)}' })" data-seat-url="${attrEsc(typeof seatMapInlineUrl === 'function' ? seatMapInlineUrl(archiveSeatUrl) : archiveSeatUrl)}" class="tour-action-btn tour-action-btn--mini">查看座位与视野</button>` : '';
     const archiveVenueActionsHtml = archiveSeatBtnHtml ? `<div class="card-venue-actions--desktop"><div class="card-venue-quick-pair">${archiveSeatBtnHtml}</div></div>` : '';
+    const archivePosterPs = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl;
 
     return `
       <div class="show-card archive-strip relative p-4 rounded-2xl metal-card space-y-3 ${isCanceled ? 'show-card--canceled' : ''} ${isPostponed ? 'show-card--postponed' : ''}${(typeof adminBatchCardClass === 'function' ? adminBatchCardClass('archive', item.cloudId) : '')}" data-show-card="${archiveCardKey}" data-batch-card="${String(item.cloudId == null ? '' : item.cloudId).replace(/"/g, '&quot;')}">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="archive-card-main flex items-center gap-3.5 min-w-0 w-full sm:w-auto sm:flex-1">
-            <div class="w-16 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
+            ${archivePosterPs ? `<div class="w-16 poster-square-box tour-poster-wrap shrink-0${isCanceled ? ' is-cancelled' : ''}">
               ${(() => {
-                const ps = (typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl) : item.posterUrl;
-                if (!ps) return (typeof posterPlaceholderHtml === 'function') ? posterPlaceholderHtml(safeTitle, item.cloudId || item.id || '') : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">ONER</div>`;
+                const ps = archivePosterPs;
                 const crop = resolveArchivePosterCrop(item);
                 const cropKey = getArchivePosterCropKey(item);
                 const cropStyle = `--poster-pos:${attrEsc(crop.position)};--poster-scale:${crop.scale};object-position:${attrEsc(crop.position)};transform:scale(${crop.scale});transform-origin:${attrEsc(crop.position)};`;
@@ -4226,7 +4454,7 @@ function renderArchiveTimelineBody(box) {
                 return `<img src="${ps}" alt="${safeTitle}" data-crop-key="${attrEsc(cropKey)}" data-cap="${safeTitle} · 往日海报" data-original-poster="${String(item.originalPosterUrl || '').replace(/"/g, '&quot;')}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" ${(typeof posterAttrsFor === 'function') ? posterAttrsFor(item, item.posterUrl, idx) : posterImgAttrs(ps, idx)} style="${cropStyle}" onload="this.classList.add(&#39;is-loaded&#39;)" onerror="handlePosterImageError(this)" onclick="event.stopPropagation(); openPosterLightbox(this.dataset.hdSrc || this.src, this.dataset.cap, this.dataset.originalPoster, undefined, this.dataset.rescheduleInfo)" class="cursor-zoom-in" title="点击查看海报" />${cropBtn}`;
               })()}
               ${isCanceled ? '<span class="poster-cancelled-stamp">已取消</span>' : (isRescheduled ? '<span class="poster-rescheduled-stamp">已改期</span>' : '')}
-            </div>
+            </div>` : ''}
             <div class="min-w-0 flex-1 space-y-1 archive-strip-body">
               <div class="archive-title-row${archiveEditTopHtml ? ' has-admin-edit' : ''}">
                 <div class="archive-head-left${archiveEditTopHtml ? ' has-admin-edit' : ''}">
@@ -4259,13 +4487,13 @@ function renderArchiveTimelineBody(box) {
             ${item.originalPosterUrl ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-official-poster="${attrEsc((typeof posterSrcFor === 'function') ? posterSrcFor(item, item.posterUrl || '') : (item.posterUrl || ''))}" data-original-poster="${attrEsc(item.originalPosterUrl)}" data-reschedule-info="${attrEsc(typeof buildRescheduleInfoText === 'function' ? buildRescheduleInfoText(item) : '')}" data-poster-title="${attrEsc(safeTitle)} · 往日海报" onclick="event.stopPropagation(); openPosterLightboxFromButton(this)">🖼️ 初版海报</button>` : ''}
             ${archivePosterHistoryHtml}
             ${hasSeries ? `<button type="button" data-theme="${safeJumpTheme}" onclick="openSeriesModal(this.dataset.theme)" class="tour-action-btn tour-action-btn--mini font-medium">${isFest ? '🎪 音乐节合集' : `🏛️ 专题页${seriesCount > 1 ? ` (${seriesCount}场)` : ''}`} ↗</button>` : ''}
-            ${(!isVenueFreeShow(item) && !isCanceled) ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-travel-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>` : ''}
-            ${!isVenueFreeShow(item) ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-checkin-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''} onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>` : ''}
-            ${(item.venue && !isVenueFreeShow(item)) ? `<button type="button" data-tour-toggle="vexp-arc-drawer-${idx}" class="tour-action-btn tour-action-btn--mini" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>📊 场馆体验<span class="hidden sm:inline text-[10px] opacity-70 ml-1">${venueStats.total}${venueStats.unlocked ? '' : '/5'}</span></button>` : ''}
+            ${(archiveHasVenue && !isCanceled) ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-travel-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" onclick="event.stopPropagation(); openTravelHelperFromButton(this)">🚄 出行比价</button>` : ''}
+            ${archiveHasVenue ? `<button type="button" class="tour-action-btn tour-action-btn--mini" data-checkin-btn data-city="${attrEsc(getArchiveCity(item) || '')}" data-venue="${attrEsc(item.venue || '')}" data-date="${attrEsc(String(item.showDate || '').slice(0, 10))}" data-title="${attrEsc(safeTitle)}" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''} onclick="event.stopPropagation(); openCheckinFromButton(this)">🍜 同款打卡</button>` : ''}
+            ${(archiveHasVenue && !isVenueFreeShow(item)) ? `<button type="button" data-tour-toggle="vexp-arc-drawer-${idx}" class="tour-action-btn tour-action-btn--mini" ${isCanceled ? 'disabled aria-disabled="true" hidden' : ''}>📊 场馆体验<span class="hidden sm:inline text-[10px] opacity-70 ml-1">${venueStats.total}${venueStats.unlocked ? '' : '/5'}</span></button>` : ''}
           </div>
         </div>
 
-        ${(item.venue && !isVenueFreeShow(item)) ? buildVenueExperienceDrawerHTML(item.venue, `vexp-arc-drawer-${idx}`, `vexp-arc-${item.cloudId || idx}`, safeTitle, 'archive', { showDate: item.showDate, artist: item.artist, city: getArchiveCity(item) }) : ''}
+        ${(archiveHasVenue && !isVenueFreeShow(item)) ? buildVenueExperienceDrawerHTML(item.venue, `vexp-arc-drawer-${idx}`, `vexp-arc-${item.cloudId || idx}`, safeTitle, 'archive', { showDate: item.showDate, artist: item.artist, city: getArchiveCity(item) }) : ''}
       </div>
     `;
   };
@@ -4813,12 +5041,63 @@ function showInfoEscape(value) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+function findFootprintForShowInfo(p) {
+  const list = Array.isArray(AppState.footprints) ? AppState.footprints : [];
+  if (!list.length) return null;
+  const info = p || {};
+  const date = String(info.date || '').slice(0, 10);
+  const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+  const title = norm(info.title);
+  const venue = norm(info.venue);
+  let hit = null;
+  if (date) {
+    hit = list.find(f => {
+      if (String((f && f.date) || '').slice(0, 10) !== date) return false;
+      const fTitle = norm(f.title);
+      const fVenue = norm(f.venue);
+      return (title && fTitle && (fTitle === title || fTitle.includes(title) || title.includes(fTitle)))
+        || (venue && fVenue && fVenue === venue);
+    });
+  }
+  if (!hit && date && title) {
+    const city = norm(info.city);
+    if (city) {
+      hit = list.find(f => String((f && f.date) || '').slice(0, 10) === date && norm(f.city) && norm(f.city).includes(city));
+    }
+  }
+  return hit || null;
+}
+
+function openShowInfoFootprint() {
+  const p = window.__showInfoActive || {};
+  const hit = findFootprintForShowInfo(p);
+  if (!hit) {
+    if (typeof showToast === 'function') showToast('足迹里还没有这场');
+    return;
+  }
+  try { if (typeof closeShowFeatureModal === 'function') closeShowFeatureModal(); } catch (e) { /* ignore */ }
+  window.setTimeout(() => {
+    try {
+      if (typeof window.fpJumpToLiveMemory === 'function') {
+        window.fpJumpToLiveMemory({
+          date: hit.date,
+          title: hit.title,
+          venue: hit.venue,
+          city: hit.city,
+          showKey: hit.showKey
+        });
+      }
+    } catch (e) { /* ignore */ }
+  }, 160);
+}
+
 function openShowInfoModal(titleEl) {
   if (!titleEl) return;
   const d = titleEl.dataset || {};
   const payload = {
     title: String(d.infoTitle || '').trim(),
     venue: String(d.infoVenue || '').trim(),
+    city: String(d.infoCity || '').trim(),
     price: String(d.infoPrice || '').trim(),
     date: String(d.infoDate || '').trim(),
     slot: String(d.infoSlot || '').trim(),
@@ -4826,6 +5105,7 @@ function openShowInfoModal(titleEl) {
     cloudId: String(d.infoCloudId || '').trim()
   };
   window.__showInfoActive = payload;
+  const fpEntry = findFootprintForShowInfo(payload);
   const metaLine = [payload.date, payload.slot].filter(Boolean).join(' · ');
   const html = `
     <div class="show-info-detail">
@@ -4840,6 +5120,7 @@ function openShowInfoModal(titleEl) {
         <div class="show-info-row"><span>⏰ 演出时段</span><strong>${showInfoEscape(payload.slot || '待公布')}</strong></div>
         <div class="show-info-row"><span>🎟️ 开票信息</span><strong>${showInfoEscape(payload.sale || '以官方开票公告为准')}</strong></div>
       </div>
+      ${fpEntry ? `<button type="button" class="show-info-calendar-btn show-info-footprint-btn" onclick="openShowInfoFootprint()">📍 查看我的足迹</button>` : ''}
       <button type="button" class="show-info-calendar-btn" onclick="exportShowInfoCalendar()">📅 添加日历提醒</button>
       <p class="show-info-hint">点击后生成标准 .ics 文件，可在手机或电脑系统日历中确认添加，并保留开演前提醒。</p>
     </div>`;
@@ -4926,6 +5207,7 @@ document.addEventListener('keydown', function (event) {
 
 window.openShowInfoModal = openShowInfoModal;
 window.exportShowInfoCalendar = exportShowInfoCalendar;
+window.openShowInfoFootprint = openShowInfoFootprint;
 window.ticketPlatformPillsHtml = ticketPlatformPillsHtml;
 /* 歌单数据就绪后，补渲染演出卡片上的歌单胶囊 */
 document.addEventListener('onerland:setlist-ready', () => {

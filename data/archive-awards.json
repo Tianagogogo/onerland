@@ -1,0 +1,146 @@
+[
+  {
+    "id": "aw-001",
+    "title": "2018 流行金曲排行榜新声力量集结号年度盛典",
+    "award": "最受欢迎组合奖",
+    "type": "音乐奖项",
+    "organization": "流行金曲排行榜协会",
+    "date": "2018-11-03",
+    "scope": "group",
+    "members": ["ONER"],
+    "summary": "2018 流行金曲排行榜新声力量集结号年度盛典，ONER 获得「最受欢迎组合奖」（现场报道写作「最受欢迎组合」）。",
+    "sources": [
+      {
+        "label": "新浪娱乐资料页",
+        "url": "https://ent.sina.com.cn/ku/star_info_index.d.html?type=star&id=hqhqcir7723779",
+        "tier": "媒体资料库"
+      },
+      {
+        "label": "环球网盛典报道",
+        "url": "https://ent.huanqiu.com/article/9CaKrnKeuo6",
+        "tier": "媒体报道"
+      },
+      {
+        "label": "QQ音乐 ONER 主页",
+        "url": "https://y.qq.com/n/ryqq_v2/singer/001O93tk2nlY9T",
+        "tier": "音乐平台"
+      }
+    ],
+    "note": "四人时期；据报道当晚 ONER 未到场领奖。"
+  },
+  {
+    "id": "aw-002",
+    "title": "2018 腾讯视频星光盛典",
+    "award": "年度人气团体奖",
+    "type": "音乐奖项",
+    "organization": "腾讯视频",
+    "date": "2018-12-18",
+    "scope": "group",
+    "members": ["ONER"],
+    "summary": "2018 腾讯视频星光盛典，ONER 获得「年度人气团体奖」。",
+    "sources": [
+      {
+        "label": "腾讯视频星光盛典页",
+        "url": "http://m.v.qq.com/cover/1/1t9m5x3j0zq4xzq.html?vid=t0029en68l8",
+        "tier": "平台官方"
+      },
+      {
+        "label": "QQ音乐 ONER 主页",
+        "url": "https://y.qq.com/n/ryqq_v2/singer/001O93tk2nlY9T",
+        "tier": "音乐平台"
+      }
+    ],
+    "note": "四人时期；腾讯视频页面标注日期为 2018-12-19，QQ音乐与百科记录为 12-18。"
+  },
+  {
+    "id": "aw-003",
+    "title": "2018 搜狐时尚盛典",
+    "award": "年度偶像组合奖",
+    "type": "时尚荣誉",
+    "organization": "搜狐",
+    "date": "2018-12-20",
+    "scope": "group",
+    "members": ["ONER"],
+    "summary": "2018 搜狐时尚盛典在北京举行，ONER 获得「年度偶像组合」荣誉。",
+    "sources": [
+      {
+        "label": "搜狐盛典官方报道",
+        "url": "https://www.sohu.com/a/283330521_576700",
+        "tier": "平台官方"
+      },
+      {
+        "label": "人民网盛典报道",
+        "url": "http://ent.people.com.cn/n1/2018/1221/c1012-30481501-2.html",
+        "tier": "媒体报道"
+      }
+    ],
+    "note": "四人时期；官方报道写作「年度偶像组合」。"
+  },
+  {
+    "id": "aw-004",
+    "title": "2019 慈善名人盛典",
+    "award": "星慈善·年度正能量团体奖",
+    "type": "公益荣誉",
+    "organization": "2019 慈善名人盛典",
+    "date": "2019-03-26",
+    "scope": "group",
+    "members": ["ONER"],
+    "summary": "2019 慈善名人盛典，ONER 获得「星慈善·年度正能量团体奖」。",
+    "sources": [
+      {
+        "label": "人民网公益报道",
+        "url": "http://gongyi.people.com.cn/n1/2019/0327/c151132-30999182.html",
+        "tier": "媒体报道"
+      },
+      {
+        "label": "新浪公益报道",
+        "url": "https://gongyi.sina.cn/gyzx/qt/2019-03-27/detail-ihsxncvh6013619.d.html",
+        "tier": "媒体报道"
+      }
+    ],
+    "note": "四人时期；当天岳岳因行程缺席，由其他成员领奖。"
+  },
+  {
+    "id": "aw-005",
+    "title": "2019 ELLEMEN 睿士电影英雄盛典",
+    "award": "年度潜力艺人奖",
+    "type": "时尚荣誉",
+    "organization": "ELLEMEN 睿士",
+    "date": "2019-11-14",
+    "scope": "personal",
+    "members": ["木子洋"],
+    "summary": "2019 ELLEMEN 睿士电影英雄盛典，木子洋获得「年度潜力艺人奖」。",
+    "sources": [
+      {
+        "label": "QQ音乐 木子洋主页",
+        "url": "http://y.qq.com/n/ryqq_v2/singer/003BWlyV3aUKJw",
+        "tier": "音乐平台"
+      },
+      {
+        "label": "抖音百科 木子洋",
+        "url": "https://m.baike.com/wiki/%E6%9C%A8%E5%AD%90%E6%B4%8B/11821607",
+        "tier": "第三方资料"
+      }
+    ],
+    "note": "个人荣誉；三人时期。"
+  },
+  {
+    "id": "aw-006",
+    "title": "《过敏》实体专辑双白金认证",
+    "award": "双白金唱片",
+    "type": "销量认证",
+    "organization": "EOE Studios（合作制作方公示）",
+    "date": "2018-11-23",
+    "scope": "group",
+    "members": ["ONER"],
+    "summary": "《过敏》实体专辑达成双白金，公示口径为实体销量 6 万+、销售额 1000 万+。",
+    "sources": [
+      {
+        "label": "EOE Studios 公示",
+        "url": "https://www.eoestudios.com/20181123-oner-allergy-2x-platinum",
+        "tier": "合作方官方"
+      }
+    ],
+    "note": "认证口径来自参与制作方公告，未见 IFPI 中文原页；按补充来源档位收录，不写作「IFPI 官方认证」。"
+  }
+]

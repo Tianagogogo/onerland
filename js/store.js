@@ -815,6 +815,20 @@ function canEditContent() {
 }
 window.canEditContent = canEditContent;
 
+function canSeeResourceAdminTrial() {
+  return typeof canEditContent === 'function' ? canEditContent() : false;
+}
+function syncResourceAdminTrialUi() {
+  const on = canSeeResourceAdminTrial();
+  if (document.body) document.body.classList.toggle('resource-admin-enabled', on);
+  document.querySelectorAll('.resource-admin-only').forEach(el => el.classList.toggle('hidden', !on));
+}
+window.canSeeResourceAdminTrial = canSeeResourceAdminTrial;
+window.syncResourceAdminTrialUi = syncResourceAdminTrialUi;
+document.addEventListener('onerland:auth-change', syncResourceAdminTrialUi);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncResourceAdminTrialUi);
+else syncResourceAdminTrialUi();
+
 window.ARTIST_COLORS = window.ARTIST_COLORS || {
   'ONER': { id: 'ONER', bg: 'linear-gradient(135deg, #DD0514 0%, #8D0D0E 100%)', hex: '#DD0514' },
   '岳岳': { id: 'YUEYUE', bg: '#9C73EF', hex: '#9C73EF' },
@@ -1437,7 +1451,12 @@ function posterAttrsFor(item, rawUrl, index) {
 
 // 无海报时的专属渐变文字封面（不再出现灰色 ONER 方块）
 function posterPlaceholderHtml(label, showId) {
-  const text = String(label || 'ONER').replace(/[<>"]/g, '').slice(0, 16) || 'ONER';
+  const rawLabel = String(label || 'ONER').replace(/[<>"]/g, '').trim();
+  if (/签售会/.test(rawLabel)) {
+    const city = rawLabel.match(/(上海|北京|成都|广州|西安|台北|武汉|青岛|天津|深圳|杭州|南京|重庆|长沙)/);
+    return `<div class="w-full h-full poster-placeholder signing-placeholder"><span class="poster-fallback-label">${city ? `签售会 · ${city[1]}` : '签售会'}</span></div>`;
+  }
+  const text = rawLabel.slice(0, 16) || 'ONER';
   const id = String(showId == null ? '' : showId).replace(/[^\d]/g, '');
   if (id) {
     return `<button type="button" class="w-full h-full poster-placeholder" onclick="event.stopPropagation(); openShowPosterDetail('${id}')" title="点击按需加载完整海报"><span class="poster-fallback-label">${text} · 点击加载海报</span></button>`;

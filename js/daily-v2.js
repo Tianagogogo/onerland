@@ -1295,7 +1295,9 @@
     const isAdmin = typeof canEditContent === 'function' && canEditContent();
     const dailyHeaderActions = document.getElementById('daily-header-actions');
     if (dailyHeaderActions) {
-      dailyHeaderActions.classList.remove('hidden');
+      const activeDailySub = document.querySelector('#daily-subtabs [data-daily-subtab].is-active');
+      const onMaterialsTab = !activeDailySub || activeDailySub.dataset.dailySubtab === 'materials';
+      dailyHeaderActions.classList.toggle('hidden', !onMaterialsTab);
       dailyHeaderActions.innerHTML = `
         ${isAdmin ? `<button type="button" class="dt-head-btn daily-admin-only" onclick="loadOnerDaily(true)" title="刷新合集">刷新</button>` : ''}
         <button type="button" class="dt-head-btn dt-head-btn--primary daily-submit-entry" onclick="openMediaSubmissionModal()" title="投稿物料"><span class="dt-plus" aria-hidden="true">+</span>投稿物料</button>

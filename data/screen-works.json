@@ -1,0 +1,550 @@
+[
+  {
+    "id": "sw-01",
+    "year": "2018",
+    "title": "偶像练习生",
+    "category": "variety",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_偶像练习生",
+    "participants": "ONER 四子",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-02",
+    "year": "2018 / 2021",
+    "title": "天天向上",
+    "category": "variety",
+    "platform": "芒果TV",
+    "url": "https://so.mgtv.com/so?q=天天向上",
+    "participants": "ONER 团体首秀 / 木子洋",
+    "members": [
+      "木子洋",
+      "岳岳",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-03",
+    "year": "2018",
+    "title": "非常静距离",
+    "category": "variety",
+    "platform": "深圳卫视",
+    "url": "https://search.bilibili.com/all?keyword=非常静距离%20BC221",
+    "participants": "BC221 / ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-04",
+    "year": "2018",
+    "title": "机器人争霸",
+    "category": "variety",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_机器人争霸",
+    "participants": "ONER（复活大使）",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-05",
+    "year": "2018",
+    "title": "由你音乐榜样",
+    "category": "variety",
+    "platform": "腾讯视频",
+    "url": "https://v.qq.com/x/search/?q=由你音乐榜样",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-06",
+    "year": "2019",
+    "title": "花花万物 第二季",
+    "category": "variety",
+    "platform": "优酷",
+    "url": "https://so.youku.com/search/q_花花万物第二季",
+    "participants": "岳岳、木子洋、灵超",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-07",
+    "year": "2019",
+    "title": "超新星全运会 第二季",
+    "category": "variety",
+    "platform": "腾讯视频",
+    "url": "https://v.qq.com/x/cover/mzc002001hbpnc1.html",
+    "participants": "岳岳、木子洋、灵超",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-08",
+    "year": "2019",
+    "title": "奇葩说 第六季",
+    "category": "variety",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_奇葩说第六季",
+    "participants": "岳岳",
+    "members": [
+      "岳岳"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-09",
+    "year": "2020",
+    "title": "见面吧！电台",
+    "category": "variety",
+    "platform": "QQ音乐",
+    "url": "https://y.qq.com/n/ryqq/search?w=见面吧电台",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-10",
+    "year": "2020",
+    "title": "宅家运动会",
+    "category": "variety",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_宅家运动会",
+    "participants": "木子洋",
+    "members": [
+      "木子洋"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-11",
+    "year": "2021",
+    "title": "宇宙打歌中心",
+    "category": "variety",
+    "platform": "优酷",
+    "url": "https://so.youku.com/search/q_宇宙打歌中心",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-12",
+    "year": "2021",
+    "title": "一桌年夜饭 第二季",
+    "category": "variety",
+    "platform": "优酷",
+    "url": "https://so.youku.com/search/q_一桌年夜饭第二季",
+    "participants": "岳岳、木子洋、灵超",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-13",
+    "year": "2021",
+    "title": "跨界喜剧王 第五季",
+    "category": "variety",
+    "platform": "北京卫视",
+    "url": "https://search.bilibili.com/all?keyword=跨界喜剧王第五季%20灵超",
+    "participants": "灵超",
+    "members": [
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-14",
+    "year": "2021",
+    "title": "少年说唱企划",
+    "category": "variety",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_少年说唱企划",
+    "participants": "灵超",
+    "members": [
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-15",
+    "year": "2021",
+    "title": "一周的说唱歌手",
+    "category": "variety",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_一周的说唱歌手",
+    "participants": "灵超",
+    "members": [
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-16",
+    "year": "2021",
+    "title": "幸福中转站",
+    "category": "variety",
+    "platform": "平台待核实",
+    "url": "https://search.bilibili.com/all?keyword=幸福中转站%20木子洋",
+    "participants": "木子洋",
+    "members": [
+      "木子洋"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-17",
+    "year": "2022",
+    "title": "超有趣滑雪大会",
+    "category": "variety",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_超有趣滑雪大会",
+    "participants": "灵超",
+    "members": [
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-18",
+    "year": "2022",
+    "title": "2022毕业歌会·闪光毕业季",
+    "category": "variety",
+    "platform": "酷狗",
+    "url": "https://search.bilibili.com/all?keyword=2022毕业歌会%20闪光毕业季%20ONER",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-19",
+    "year": "2022",
+    "title": "为了我们的荣耀",
+    "category": "variety",
+    "platform": "微博",
+    "url": "https://search.bilibili.com/all?keyword=为了我们的荣耀%20ONER",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-20",
+    "year": "2022",
+    "title": "哔哩哔哩向前冲",
+    "category": "variety",
+    "platform": "哔哩哔哩",
+    "url": "https://search.bilibili.com/all?keyword=哔哩哔哩向前冲%20ONER",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-21",
+    "year": "2022",
+    "title": "御风少年",
+    "category": "variety",
+    "platform": "平台待核实",
+    "url": "https://search.bilibili.com/all?keyword=御风少年%20木子洋",
+    "participants": "木子洋",
+    "members": [
+      "木子洋"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-22",
+    "year": "2022",
+    "title": "朝阳打歌中心",
+    "category": "variety",
+    "platform": "优酷",
+    "url": "https://so.youku.com/search/q_朝阳打歌中心",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-23",
+    "year": "2022",
+    "title": "百分百开麦",
+    "category": "variety",
+    "platform": "芒果TV",
+    "url": "https://so.mgtv.com/so?q=百分百开麦",
+    "participants": "灵超",
+    "members": [
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-24",
+    "year": "2023",
+    "title": "力争上游·旱鸭子季",
+    "category": "variety",
+    "platform": "优酷",
+    "url": "https://so.youku.com/search/q_力争上游旱鸭子季",
+    "participants": "岳岳",
+    "members": [
+      "岳岳"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-25",
+    "year": "2024",
+    "title": "2024元宵奇妙游",
+    "category": "variety",
+    "platform": "优酷",
+    "url": "https://so.youku.com/search/q_元宵奇妙游2024",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-26",
+    "year": "2024",
+    "title": "2024抖音仲夏毕业歌会",
+    "category": "variety",
+    "platform": "抖音",
+    "url": "https://www.douyin.com/search/2024抖音仲夏毕业歌会",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-27",
+    "year": "2025",
+    "title": "2025抖音小年夜晚会",
+    "category": "variety",
+    "platform": "抖音",
+    "url": "https://www.douyin.com/search/2025抖音小年夜晚会",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-28",
+    "year": "2025",
+    "title": "打歌2025",
+    "category": "variety",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_打歌2025",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-29",
+    "year": "2026",
+    "title": "2026山东春晚",
+    "category": "variety",
+    "platform": "山东卫视",
+    "url": "https://search.bilibili.com/all?keyword=2026山东春晚%20ONER",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-30",
+    "year": "2019",
+    "title": "宠爱",
+    "category": "movie",
+    "platform": "腾讯视频",
+    "url": "https://v.qq.com/x/search/?q=宠爱%202019",
+    "participants": "ONER",
+    "members": [
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-31",
+    "year": "2021",
+    "title": "千古玦尘",
+    "category": "tv",
+    "platform": "腾讯视频",
+    "url": "https://v.qq.com/x/search/?q=千古玦尘",
+    "participants": "灵超 饰 迦叶",
+    "members": [
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-32",
+    "year": "2021",
+    "title": "你微笑时很美",
+    "category": "tv",
+    "platform": "腾讯视频",
+    "url": "https://v.qq.com/x/search/?q=你微笑时很美",
+    "participants": "灵超 饰 昆",
+    "members": [
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-33",
+    "year": "2021",
+    "title": "大妈的世界",
+    "category": "tv",
+    "platform": "腾讯视频",
+    "url": "https://v.qq.com/x/search/?q=大妈的世界",
+    "participants": "灵超 饰 小白 / 木子洋",
+    "members": [
+      "木子洋",
+      "灵超"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-34",
+    "year": "2022",
+    "title": "拜托了！大侠",
+    "category": "tv",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_拜托了大侠",
+    "participants": "木子洋",
+    "members": [
+      "木子洋"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-35",
+    "year": "2022",
+    "title": "女士的法则",
+    "category": "tv",
+    "platform": "腾讯视频",
+    "url": "https://v.qq.com/x/search/?q=女士的法则",
+    "participants": "木子洋",
+    "members": [
+      "木子洋"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-36",
+    "year": "2023",
+    "title": "积极的生活吧",
+    "category": "tv",
+    "platform": "爱奇艺",
+    "url": "https://so.iqiyi.com/so/q_积极的生活吧",
+    "participants": "木子洋 饰 何阳光",
+    "members": [
+      "木子洋"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-37",
+    "year": "2025",
+    "title": "御渊令",
+    "category": "tv",
+    "platform": "优酷",
+    "url": "https://so.youku.com/search/q_御渊令",
+    "participants": "岳岳",
+    "members": [
+      "岳岳"
+    ],
+    "status": "available"
+  },
+  {
+    "id": "sw-38",
+    "year": "2021",
+    "title": "做梦吧！晶晶",
+    "category": "short",
+    "platform": "抖音",
+    "url": "",
+    "participants": "木子洋",
+    "members": [
+      "木子洋"
+    ],
+    "status": "pending"
+  },
+  {
+    "id": "sw-39",
+    "year": "待核",
+    "title": "猫总白一航",
+    "category": "short",
+    "platform": "抖音",
+    "url": "",
+    "participants": "岳岳",
+    "members": [
+      "岳岳"
+    ],
+    "status": "pending"
+  }
+]

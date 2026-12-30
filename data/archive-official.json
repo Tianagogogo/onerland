@@ -1,0 +1,200 @@
+[
+  {
+    "id": "off-001",
+    "name": "ONER",
+    "platform": "微博",
+    "type": "团体官微",
+    "scope": "group",
+    "members": ["ONER"],
+    "url": "https://weibo.com/u/6524267181",
+    "description": "坤音娱乐旗下组合 ONER 官方微博；认证信息为「坤音娱乐旗下组合ONER」。",
+    "sources": [
+      {
+        "label": "微博主页",
+        "url": "https://weibo.com/u/6524267181",
+        "tier": "官方账号"
+      }
+    ],
+    "note": "账号创建于 2018-04-10；截至 2026-12 粉丝约 329.9 万。"
+  },
+  {
+    "id": "off-002",
+    "name": "岳岳 PINKRAY",
+    "platform": "微博",
+    "type": "成员官微",
+    "scope": "personal",
+    "members": ["岳岳"],
+    "url": "https://www.sina.cn/media/6392771552",
+    "description": "成员岳岳（PINKRAY）官方微博主页；新浪新闻镜像展示其微博内容。",
+    "sources": [
+      {
+        "label": "新浪新闻镜像主页",
+        "url": "https://www.sina.cn/media/6392771552",
+        "tier": "官方账号"
+      }
+    ],
+    "note": "原微博账号 @岳岳PINKRAY。"
+  },
+  {
+    "id": "off-003",
+    "name": "木子洋 KWIN",
+    "platform": "微博",
+    "type": "成员官微",
+    "scope": "personal",
+    "members": ["木子洋"],
+    "url": "https://www.sina.cn/media/6400910760",
+    "description": "成员木子洋（KWIN）官方微博主页；新浪新闻镜像展示其微博内容。",
+    "sources": [
+      {
+        "label": "新浪新闻镜像主页",
+        "url": "https://www.sina.cn/media/6400910760",
+        "tier": "官方账号"
+      }
+    ],
+    "note": "原微博账号 @木子洋KWIN。"
+  },
+  {
+    "id": "off-004",
+    "name": "灵超 DIDI",
+    "platform": "微博",
+    "type": "成员官微",
+    "scope": "personal",
+    "members": ["灵超"],
+    "url": "https://www.sina.cn/media/6400910962",
+    "description": "成员灵超（DIDI）官方微博主页；新浪新闻镜像展示其微博内容。",
+    "sources": [
+      {
+        "label": "新浪新闻镜像主页",
+        "url": "https://www.sina.cn/media/6400910962",
+        "tier": "官方账号"
+      }
+    ],
+    "note": "原微博账号 @灵超DIDI。"
+  },
+  {
+    "id": "off-005",
+    "name": "坤音娱乐",
+    "platform": "微博",
+    "type": "公司官微",
+    "scope": "group",
+    "members": ["ONER"],
+    "url": "https://www.sina.cn/media/6062604272",
+    "description": "北京坤音娱乐经纪有限公司官方微博；发布 ONER 演出、专辑、声明等官方信息。",
+    "sources": [
+      {
+        "label": "新浪新闻镜像主页",
+        "url": "https://www.sina.cn/media/6062604272",
+        "tier": "官方账号"
+      }
+    ],
+    "note": "原微博账号 @坤音娱乐。"
+  },
+  {
+    "id": "off-006",
+    "name": "坤音娱乐",
+    "platform": "官网",
+    "type": "官方网站",
+    "scope": "group",
+    "members": ["ONER"],
+    "url": "http://www.qinsent.com/",
+    "description": "坤音娱乐官方网站；用于公司介绍、新闻与部分官方周边 / 活动入口。",
+    "sources": [
+      {
+        "label": "坤音娱乐官网",
+        "url": "http://www.qinsent.com/",
+        "tier": "官方站点"
+      }
+    ],
+    "note": "官网早期曾作为应援棒、周边开售渠道；现行周边与活动票务以「坤音商城」小程序为准。"
+  },
+  {
+    "id": "off-007",
+    "name": "烤鸭集团",
+    "platform": "B站",
+    "type": "公司官方账号",
+    "scope": "group",
+    "members": ["ONER"],
+    "url": "https://space.bilibili.com/172392717",
+    "description": "坤音娱乐官方 B 站 up 主「烤鸭集团」，主页简介标注 @ONER @HIGH5_官方版 @BC221官方；发布 MV、VLOG 与官方物料。",
+    "sources": [
+      {
+        "label": "B站 烤鸭集团主页",
+        "url": "https://space.bilibili.com/172392717",
+        "tier": "官方账号"
+      }
+    ],
+    "note": "公司官方账号，非 ONER 单独账号；站内物料墙以其作为官方视频来源之一。"
+  },
+  {
+    "id": "off-008",
+    "name": "坤音商城",
+    "platform": "微信小程序",
+    "type": "官方周边 / 票务",
+    "scope": "group",
+    "members": ["ONER"],
+    "url": "",
+    "description": "官方周边、生写、应援物与部分演出票务入口；在微信内搜索「坤音商城」小程序进入。",
+    "sources": [
+      {
+        "label": "ONER 官方微博 七周年售票说明",
+        "url": "https://m.weibo.cn/detail/5196923738259879",
+        "tier": "官方账号"
+      }
+    ],
+    "note": "无网页端入口；此条展示为文字说明，不提供外部链接。"
+  },
+  {
+    "id": "off-009",
+    "name": "ONER",
+    "platform": "QQ音乐",
+    "type": "音乐平台主页",
+    "scope": "group",
+    "members": ["ONER"],
+    "url": "https://y.qq.com/n/ryqq_v2/singer/001O93tk2nlY9T",
+    "description": "QQ音乐 ONER 歌手主页；专辑、单曲、MV 与歌手简介索引。",
+    "sources": [
+      {
+        "label": "QQ音乐 ONER 主页",
+        "url": "https://y.qq.com/n/ryqq_v2/singer/001O93tk2nlY9T",
+        "tier": "平台主页"
+      }
+    ],
+    "note": "音乐平台官方账号页，非经纪公司官微。"
+  },
+  {
+    "id": "off-010",
+    "name": "ONER",
+    "platform": "网易云音乐",
+    "type": "音乐平台主页",
+    "scope": "group",
+    "members": ["ONER"],
+    "url": "https://y.music.163.com/m/artist/album?id=29148386",
+    "description": "网易云音乐 ONER 歌手页；专辑与歌曲索引。",
+    "sources": [
+      {
+        "label": "网易云音乐 ONER 歌手页",
+        "url": "https://y.music.163.com/m/artist/album?id=29148386",
+        "tier": "平台主页"
+      }
+    ],
+    "note": "音乐平台官方账号页。"
+  },
+  {
+    "id": "off-011",
+    "name": "ONER",
+    "platform": "Apple Music",
+    "type": "音乐平台主页",
+    "scope": "group",
+    "members": ["ONER"],
+    "url": "https://music.apple.com/cn/artist/oner/1433404857",
+    "description": "Apple Music ONER 艺人页；专辑、单曲与现场专辑索引。",
+    "sources": [
+      {
+        "label": "Apple Music ONER 艺人页",
+        "url": "https://music.apple.com/cn/artist/oner/1433404857",
+        "tier": "平台主页"
+      }
+    ],
+    "note": "音乐平台官方账号页。"
+  }
+]

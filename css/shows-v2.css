@@ -66,6 +66,7 @@ body.shows-v2-active #view-shows-page .shows-seg-head .shows-admin-toolbar:empty
 /* 筛选分段下方的卡片网格、时间轴与管理员工具栏沿用与新版头部相同的 1024/16 留白 */
 body.shows-v2-active #view-shows-page > #shows-pane-upcoming,
 body.shows-v2-active #view-shows-page > #shows-pane-past,
+body.shows-v2-active #view-shows-page > #shows-pane-screen,
 body.shows-v2-active #view-shows-page > .shows-seg-head {
   width: 100%;
   max-width: 1024px;
@@ -461,7 +462,7 @@ body.shows-v2-active #view-shows-page > .shows-seg-head {
 /* 用高优先级覆盖 home-v5 对通用 .nav-segment 的居中和移动端隐藏规则，保证等宽三格 */
 body.shows-v2-active #sp-filter-seg.nav-segment {
   display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   gap: 0 !important;
   width: 100% !important;
   max-width: none !important;
@@ -717,6 +718,9 @@ body.shows-v2-active #tour-grid.sp-tour-grid--single .sp-up-card {
 /* ---------- 已结束时间轴 ---------- */
 body.shows-v2-active #shows-pane-past { display: flex; flex-direction: column; gap: var(--space-2-5); }
 body.shows-v2-active #shows-pane-past.hidden { display: none; }
+body.shows-v2-active #shows-pane-screen { display: flex; flex-direction: column; gap: var(--space-3); }
+body.shows-v2-active #shows-pane-screen.hidden { display: none !important; }
+body.shows-v2-screen-active #sp-next-host { display: none !important; }
 body.shows-v2-active #tour-themes-bar {
   display: flex;
   flex-wrap: nowrap;
@@ -1086,3 +1090,8 @@ body.shows-v2-active #archive-city-filter {
 /* 分类筛选：单行横滑，去掉「更多」按钮，不换行不靠展开 */
 body.shows-v2-active .archive-filter-bar > #arc-type-filter { flex: 1 1 auto; min-width: 0; }
 body.shows-v2-active #arc-type-filter .seg-btn { flex: 0 0 auto; }
+
+
+/* 无封面场次：直接让文字区占满剩余列，不保留空封面位 */
+.sp-tl-row.sp-tl-row--no-poster { grid-template-columns: 18px minmax(0, 1fr); }
+.sp-tl-row.sp-tl-row--cancel.sp-tl-row--no-poster { grid-template-columns: 18px minmax(0, 1fr); }

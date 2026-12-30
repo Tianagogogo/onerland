@@ -1,0 +1,1560 @@
+[
+  {
+    "id": "pr-001",
+    "title": "ONER：无滤镜少年",
+    "type": "杂志",
+    "subtype": "封面 / 专访",
+    "publication": "VogueMe",
+    "date": "2019-03-21",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "VogueMe 官方网易号",
+        "url": "https://www.163.com/dy/article/EAPSDF9E0530SHCA.html",
+        "tier": "杂志官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "四人时期"
+  },
+  {
+    "id": "pr-002",
+    "title": "ONER 偶像集结！ONER 式团魂燃爆夏日",
+    "type": "画报",
+    "subtype": "杂志画报 / 快问快答",
+    "publication": "红秀 GRAZIA",
+    "date": "2018-07-11",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "红秀GRAZIA 官方微博",
+        "url": "https://card.weibo.com/article/m/show/id/2309634260598350237979",
+        "tier": "杂志官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "GRAZIA SNAP 第三十八期 · 四人时期"
+  },
+  {
+    "id": "pr-003",
+    "title": "ONER 三重光",
+    "type": "专访",
+    "subtype": "杂志专访",
+    "publication": "芭莎男士",
+    "date": "2021-06-02",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "时尚集团官网（来源：芭莎男士）",
+        "url": "http://www.trendsgroup.com.cn/2021/0602/226481.shtml",
+        "tier": "杂志官方"
+      },
+      {
+        "label": "时尚网文章页",
+        "url": "http://www.trends.com.cn/author/entity/10/843d6df1-2c15-41f6-a4c0-0f459318c7e0",
+        "tier": "杂志官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "原文署名来源：芭莎男士"
+  },
+  {
+    "id": "pr-004",
+    "title": "封面人物 | ONER 镜象宇宙",
+    "type": "杂志",
+    "subtype": "封面人物 / 专访",
+    "publication": "TOPS 时尚人物",
+    "date": "2022-10-24",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "TOPS时尚人物 官方微博",
+        "url": "https://www.sina.cn/news/detail/4828160653528709.html",
+        "tier": "杂志官方（新浪转载）"
+      }
+    ],
+    "cover_url": "",
+    "note": "秋季特辑"
+  },
+  {
+    "id": "pr-005",
+    "title": "风度 men's uno 10 月号封面人物 ONER",
+    "type": "画报",
+    "subtype": "封面 / 拍摄花絮",
+    "publication": "风度 men's uno",
+    "date": "2019-10-15",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "风度men's uno 官方微博（新浪转载）",
+        "url": "https://k.sina.cn/article_2782682084_ma5dc5be403300jwos.html",
+        "tier": "杂志官方（新浪转载）"
+      },
+      {
+        "label": "芒果TV 官方视频",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm6V9.666V9mV.a62fb9fb4580e6b4&from=doubao",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "2019 年 10 月号封面 · 三人时期"
+  },
+  {
+    "id": "pr-006",
+    "title": "“成年男团”ONER：三个野路子的人",
+    "type": "专访",
+    "subtype": "媒体专访",
+    "publication": "南方都市报",
+    "date": "2021-01-28",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "南方都市报 头条号",
+        "url": "https://m.toutiao.com/group/6922778673091346952/",
+        "tier": "媒体官方"
+      }
+    ],
+    "cover_url": "",
+    "note": ""
+  },
+  {
+    "id": "pr-007",
+    "title": "想和她环游世界后，开一家店",
+    "type": "电子刊",
+    "subtype": "电子刊 / 专访",
+    "publication": "时尚芭莎",
+    "date": "2019-08-14",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "sources": [
+      {
+        "label": "时尚芭莎 搜狐号",
+        "url": "https://m.sohu.com/a/333601129_105446/",
+        "tier": "杂志官方（转载）"
+      }
+    ],
+    "cover_url": "",
+    "note": "2019 七夕电子刊 · 木子洋单人封面与专访"
+  },
+  {
+    "id": "pr-008",
+    "title": "大男孩 小世界",
+    "type": "专访",
+    "subtype": "杂志专访 / 画报",
+    "publication": "芭莎男士",
+    "date": "2020-08-06",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "sources": [
+      {
+        "label": "时尚集团官网",
+        "url": "http://www.trendsgroup.com.cn/2020/0806/225825.shtml",
+        "tier": "杂志官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "2020 年 7 月号内页专访（官网 8 月 6 日上线）"
+  },
+  {
+    "id": "pr-009",
+    "title": "岳岳、木子洋｜在未知的世界里探索，总有惊喜",
+    "type": "专访",
+    "subtype": "杂志专访 / 画报",
+    "publication": "时尚先生",
+    "date": "2020-03-23",
+    "scope": "multi",
+    "members": [
+      "岳岳",
+      "木子洋"
+    ],
+    "sources": [
+      {
+        "label": "凤凰网（来源：时尚先生）",
+        "url": "https://fashion.ifeng.com/c/7v5BtnQU7TW",
+        "tier": "媒体官方（杂志供稿）"
+      },
+      {
+        "label": "时尚集团官网（来源：时尚先生）",
+        "url": "http://www.trendsgroup.com.cn/2020/0506/225587.shtml",
+        "tier": "杂志官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "双人封面专访"
+  },
+  {
+    "id": "pr-010",
+    "title": "南都娱乐周刊 × ONER 封面特刊",
+    "type": "杂志",
+    "subtype": "封面特刊 / 专访",
+    "publication": "南都娱乐周刊",
+    "date": "2018-04",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "南都娱乐周刊 官方微博",
+        "url": "https://m.weibo.cn/1216431741/4233013607095641",
+        "tier": "杂志官方"
+      },
+      {
+        "label": "南都娱乐周刊拍摄花絮（B站存档）",
+        "url": "https://www.bilibili.com/video/BV1vW41157n3/",
+        "tier": "平台存档"
+      }
+    ],
+    "cover_url": "",
+    "note": "2018 年 4 月封面特刊 · 四人时期"
+  },
+  {
+    "id": "pr-011",
+    "title": "上海电视周刊 × ONER 专访",
+    "type": "杂志",
+    "subtype": "封面 / 内页专访",
+    "publication": "上海电视周刊",
+    "date": "2018-05",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "上海电视周刊 官方微博",
+        "url": "https://m.weibo.cn/2140760321/4236764451291992",
+        "tier": "杂志官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "2018 年 5B 期 · 四人时期"
+  },
+  {
+    "id": "pr-012",
+    "title": "SoCool × ONER 封面专访",
+    "type": "杂志",
+    "subtype": "封面 / 内页专访",
+    "publication": "SoCool",
+    "date": "2018-05",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "SoCool 官方微博",
+        "url": "https://m.weibo.cn/1822198633/4233734397513662",
+        "tier": "杂志官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "2018 年 5 月刊 · 四人时期"
+  },
+  {
+    "id": "pr-013",
+    "title": "SIZE潮流生活 6 月刊：ONER 潮流大片",
+    "type": "杂志",
+    "subtype": "封面 / 内页专访",
+    "publication": "SIZE潮流生活",
+    "date": "2018-06",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "SIZE潮流生活 搜狐号",
+        "url": "https://www.sohu.com/a/232094468_173436",
+        "tier": "杂志官方（转载）"
+      },
+      {
+        "label": "SIZE潮流生活 官方微博",
+        "url": "https://m.weibo.cn/1829483361/4232675881616993",
+        "tier": "杂志官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "2018 年 6 月刊 · 四人时期"
+  },
+  {
+    "id": "pr-014",
+    "title": "ELLEMEN 新青年 × ONER 内页大片",
+    "type": "画报",
+    "subtype": "内页大片 / 专访",
+    "publication": "ELLEMEN 睿士",
+    "date": "2018-05-06",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "ELLEMEN 官方微博（新浪转载）",
+        "url": "https://www.sina.cn/news/detail/4236710093125233.html",
+        "tier": "杂志官方（新浪转载）"
+      }
+    ],
+    "cover_url": "",
+    "note": "ELLEMEN 新青年 · 四人时期"
+  },
+  {
+    "id": "pr-015",
+    "title": "时尚先生 × ONER 黑白正装大片",
+    "type": "画报",
+    "subtype": "内页大片",
+    "publication": "时尚先生",
+    "date": "2018-07-11",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "摄影师 Galvin古西 站酷作品页",
+        "url": "https://www.zcool.com.cn/work/ZMjg5Mzk3MzY=.html",
+        "tier": "摄影师发布"
+      },
+      {
+        "label": "搜狐时尚报道",
+        "url": "https://www.sohu.com/a/252119511_479945",
+        "tier": "媒体转载"
+      }
+    ],
+    "cover_url": "",
+    "note": "四人时期"
+  },
+  {
+    "id": "pr-016",
+    "title": "时尚芭莎 9 月刊 × ONER 眼妆大片",
+    "type": "画报",
+    "subtype": "内页大片",
+    "publication": "时尚芭莎",
+    "date": "2018-09",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "搜狐时尚报道",
+        "url": "https://www.sohu.com/a/252119511_479945",
+        "tier": "媒体转载"
+      }
+    ],
+    "cover_url": "",
+    "note": "2018 年 9 月刊 · 四人时期"
+  },
+  {
+    "id": "pr-017",
+    "title": "壹号 THE ONE | ONER：圣诞晚宴",
+    "type": "杂志",
+    "subtype": "封面 / 专访",
+    "publication": "壹号 THE ONE",
+    "date": "2019-12-25",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "壹号THE ONE 官方视频（B站）",
+        "url": "https://www.bilibili.com/video/BV1aJ411W7Kw/",
+        "tier": "杂志官方"
+      },
+      {
+        "label": "甜麦圈文章转载",
+        "url": "https://www.tianmaiquan.com/%E5%A3%B9%E5%8F%B7-the-one-oner%EF%BC%9A%E5%9C%A3%E8%AF%9E%E6%99%9A%E5%AE%B4/",
+        "tier": "媒体转载"
+      }
+    ],
+    "cover_url": "",
+    "note": "2019 圣诞刊封面 · 三人时期"
+  },
+  {
+    "id": "pr-018",
+    "title": "Easy音乐世界 × ONER 封面大片",
+    "type": "杂志",
+    "subtype": "封面 / 内页大片",
+    "publication": "Easy音乐世界",
+    "date": "2018-06",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "ONER《EASY》拍摄花絮（B站存档）",
+        "url": "https://m.bilibili.com/video/av24438203",
+        "tier": "平台存档"
+      },
+      {
+        "label": "Easy音乐世界封面报道转载",
+        "url": "http://www.shturl.cc/a237db468a7af1fac211e6198cab9f83",
+        "tier": "媒体转载"
+      }
+    ],
+    "cover_url": "",
+    "note": "2018 年 6 月号 · 四人时期"
+  },
+  {
+    "id": "pr-019",
+    "title": "昕薇 2023 年 5 月刊封面人物 ONER",
+    "type": "杂志",
+    "subtype": "封面人物 / 个人内页大片",
+    "publication": "昕薇 VIVI",
+    "date": "2023-05",
+    "scope": "group",
+    "members": [
+      "ONER",
+      "岳岳",
+      "木子洋",
+      "灵超"
+    ],
+    "sources": [
+      {
+        "label": "孔夫子旧书网期刊实物信息",
+        "url": "https://mbook.kongfz.com/143195/9876142845/",
+        "tier": "第三方存档"
+      }
+    ],
+    "cover_url": "",
+    "note": "2023 年 5 月刊 总第 249 期；内页含岳岳、木子洋、灵超个人大片"
+  },
+  {
+    "id": "pr-020",
+    "title": "时尚先生fine 电子刊《Waiting For You》",
+    "type": "电子刊",
+    "subtype": "情人节电影大片 / 电子刊",
+    "publication": "时尚先生fine",
+    "date": "2021-02-14",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "sources": [
+      {
+        "label": "ESQUIREfine 官方微博（新浪转载）",
+        "url": "https://sina.cn/news/detail/4600493643140578.html",
+        "tier": "杂志官方（新浪转载）"
+      }
+    ],
+    "cover_url": "",
+    "note": "2021 情人节电子刊，2 月 7 日预售"
+  },
+  {
+    "id": "pr-021",
+    "title": "百搭星君｜木子洋熔岩红光影大片",
+    "type": "画报",
+    "subtype": "时尚栏目大片",
+    "publication": "新浪时尚",
+    "date": "2022-09-16",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "sources": [
+      {
+        "label": "新浪时尚 百搭星君报道",
+        "url": "https://k.sina.com.cn/article_1765148101_p693605c5027015bnm.html",
+        "tier": "媒体官方"
+      },
+      {
+        "label": "新浪时尚 高清图集",
+        "url": "https://slide.fashion.sina.com.cn/slide_24_84625_151769.html",
+        "tier": "媒体官方"
+      }
+    ],
+    "cover_url": "",
+    "note": ""
+  },
+  {
+    "id": "pr-022",
+    "title": "香蕉街拍 ChicBanana × 木子洋",
+    "type": "画报",
+    "subtype": "街拍大片",
+    "publication": "香蕉街拍 ChicBanana",
+    "date": "2018-05-17",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "sources": [
+      {
+        "label": "香蕉街拍 独家大片（B站存档）",
+        "url": "https://www.bilibili.com/video/av27338740/",
+        "tier": "平台存档"
+      },
+      {
+        "label": "豆瓣硬照整理帖（含官微花絮链接）",
+        "url": "http://www.shturl.cc/77f63e59316c94c5b9262264fb03d8c4",
+        "tier": "第三方存档"
+      }
+    ],
+    "cover_url": "",
+    "note": ""
+  },
+  {
+    "id": "pr-023",
+    "title": "ELLEMEN 睿士 10 月刊｜木子洋内页采访",
+    "type": "专访",
+    "subtype": "内页采访 / 画报",
+    "publication": "ELLEMEN 睿士",
+    "date": "2020-10-22",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "sources": [
+      {
+        "label": "ELLEMEN 采访视频（爱奇艺转载）",
+        "url": "http://www.iqiyi.com/v_1cgn71vcqyw.html",
+        "tier": "平台存档"
+      },
+      {
+        "label": "ELLEMEN 2020 年 10 月刊实物信息",
+        "url": "https://www.taobao.com/list/product/%E9%A9%AC%E4%BC%AF%E9%AA%9E%E6%9D%82%E5%BF%97.htm",
+        "tier": "第三方存档"
+      }
+    ],
+    "cover_url": "",
+    "note": "井柏然封面期，木子洋内页采访"
+  },
+  {
+    "id": "pr-024",
+    "title": "时装LOFFICIEL 6 月刊｜灵超内页大片",
+    "type": "杂志",
+    "subtype": "内页大片 / 特别海报",
+    "publication": "时装LOFFICIEL",
+    "date": "2019-06",
+    "scope": "personal",
+    "members": [
+      "灵超"
+    ],
+    "sources": [
+      {
+        "label": "《时装》杂志官方店预售页",
+        "url": "https://weidian.com/item.html?itemID=2769647844",
+        "tier": "杂志官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "2019 年 6 月刊；2019-05-14 开启 24 小时限时预售，随刊 AB 版双海报"
+  },
+  {
+    "id": "pr-025",
+    "title": "时尚先生fine 电子刊｜岳岳：此时彼刻 四处皆然",
+    "type": "电子刊",
+    "subtype": "单人电子刊 / 封面",
+    "publication": "时尚先生fine",
+    "date": "2019-11-01",
+    "scope": "personal",
+    "members": [
+      "岳岳"
+    ],
+    "sources": [
+      {
+        "label": "芒果TV 官方视频",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=9cyMV9.6mytMct.1fd63c6fe3cafc86&from=doubao",
+        "tier": "平台官方"
+      },
+      {
+        "label": "时尚先生电子刊岳岳内容存档（B站）",
+        "url": "https://www.bilibili.com/video/BV1kJ411S7xv/",
+        "tier": "平台存档"
+      }
+    ],
+    "cover_url": "",
+    "note": "岳岳首个单人电子刊"
+  },
+  {
+    "id": "pr-026",
+    "title": "ONER专访 这个男团也太欢乐了",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "芒果TV",
+    "date": "2019-12-06",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "9:51",
+    "video_url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm96Q.mQyQyV9.0b27f2527a209030&from=doubao",
+    "sources": [
+      {
+        "label": "芒果TV 官方视频",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm96Q.mQyQyV9.0b27f2527a209030&from=doubao",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "芒果TV 平台自采专访；2019 年上线。",
+    "outlet_type": "平台自采",
+    "platform": "芒果TV"
+  },
+  {
+    "id": "pr-027",
+    "title": "ONER专访 岳岳“吐槽”老板没综艺感？",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "芒果TV",
+    "date": "2019-12-06",
+    "scope": "personal",
+    "members": [
+      "岳岳"
+    ],
+    "duration": "5:25",
+    "video_url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm96Q.mQyQyVt.4809f585f4435da8&from=doubao",
+    "sources": [
+      {
+        "label": "芒果TV 官方视频",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm96Q.mQyQyVt.4809f585f4435da8&from=doubao",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "芒果TV 平台自采专访；以岳岳为主要受访对象。",
+    "outlet_type": "平台自采",
+    "platform": "芒果TV"
+  },
+  {
+    "id": "pr-028",
+    "title": "ONER专访 相声社男团又上线啦",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "芒果TV",
+    "date": "2020-01-02",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "8:34",
+    "video_url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm9ym.m9VcRMc.09f0c4cd3ab58ad5&from=doubao",
+    "sources": [
+      {
+        "label": "芒果TV 官方视频",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm9ym.m9VcRMc.09f0c4cd3ab58ad5&from=doubao",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "芒果TV 平台自采专访；页面标注上线年份 2019，发布时间为 2020-01-02。",
+    "outlet_type": "平台自采",
+    "platform": "芒果TV"
+  },
+  {
+    "id": "pr-029",
+    "title": "【大嘴鱼星访】Oner专访来啦！木子洋让岳岳当众“脱衣”？",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "大嘴鱼星访",
+    "date": "2020-01-17",
+    "scope": "group",
+    "members": [
+      "ONER",
+      "木子洋",
+      "岳岳"
+    ],
+    "duration": "4:43",
+    "video_url": "https://www.bilibili.com/video/BV1jJ411E7vY/",
+    "sources": [
+      {
+        "label": "大嘴鱼星访 B站原片",
+        "url": "https://www.bilibili.com/video/BV1jJ411E7vY/",
+        "tier": "账号原发"
+      },
+      {
+        "label": "芒果TV 收录页",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=99MVR9.mtyV96m.f6d85bdfaf220521&from=doubao",
+        "tier": "平台收录"
+      }
+    ],
+    "cover_url": "",
+    "note": "中华万年历专访旗下娱乐综艺视频自媒体账号「大嘴鱼星访」原发 B站/微博，非芒果TV自采；正片 2020-01-17 上线，芒果TV 收录页为 2020-02-25。",
+    "outlet_type": "自媒体账号",
+    "platform": "哔哩哔哩 / 微博 / 芒果TV"
+  },
+  {
+    "id": "pr-030",
+    "title": "木子洋专访 最爱的秋冬时尚单品居然是“秋裤”！",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "芒果TV",
+    "date": "2019-12-06",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "duration": "1:44",
+    "video_url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm9ym.mQyccVm.22cfc6809b6d754d&from=doubao",
+    "sources": [
+      {
+        "label": "芒果TV 官方视频",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm9ym.mQyccVm.22cfc6809b6d754d&from=doubao",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "芒果TV 平台自采单人专访。",
+    "outlet_type": "平台自采",
+    "platform": "芒果TV"
+  },
+  {
+    "id": "pr-031",
+    "title": "【ONER坤音四子专访】穿越到过去想干什么？木子洋直言在古装剧的话活六十集就够了！",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "芒果TV",
+    "date": "2019-08-03",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "1:43",
+    "video_url": "https://tb.mgtv.com/mgunion/play/?vcode=99RVyV.6Qct6V6.f8b11294abb2e9aa&from=doubao",
+    "sources": [
+      {
+        "label": "芒果TV 官方视频",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=99RVyV.6Qct6V6.f8b11294abb2e9aa&from=doubao",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "芒果TV 平台自采专访片段；标题为「坤音四子」时期。",
+    "outlet_type": "平台自采",
+    "platform": "芒果TV"
+  },
+  {
+    "id": "pr-032",
+    "title": "【ONER坤音四子专访】灵超想当木子洋的“爸爸”？还说最想普渡众生？",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "芒果TV",
+    "date": "2019-08-05",
+    "scope": "group",
+    "members": [
+      "ONER",
+      "灵超",
+      "木子洋"
+    ],
+    "duration": "1:15",
+    "video_url": "https://tb.mgtv.com/mgunion/play/?vcode=99RVyV.6Qct6VQ.70f8d0b54feb1bec&from=doubao",
+    "sources": [
+      {
+        "label": "芒果TV 官方视频",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=99RVyV.6Qct6VQ.70f8d0b54feb1bec&from=doubao",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "芒果TV 平台自采专访片段；以灵超 / 木子洋互动为主。",
+    "outlet_type": "平台自采",
+    "platform": "芒果TV"
+  },
+  {
+    "id": "pr-033",
+    "title": "ONER木子洋灵超独家专访笑不停！",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "爱奇艺时尚频道",
+    "date": "2020-11-09",
+    "scope": "group",
+    "members": [
+      "ONER",
+      "木子洋",
+      "灵超"
+    ],
+    "duration": "",
+    "video_url": "http://www.iqiyi.com/v_2eax8sv6nec.html?vfm=m_549_db&fv=a06e575fdaf7486f",
+    "sources": [
+      {
+        "label": "爱奇艺时尚频道 官方视频",
+        "url": "http://www.iqiyi.com/v_2eax8sv6nec.html?vfm=m_549_db&fv=a06e575fdaf7486f",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "爱奇艺平台创作者账号「爱奇艺时尚频道」专访，非爱奇艺全站自采；页面显示 2020-11-09 18:39。",
+    "outlet_type": "平台频道账号",
+    "platform": "爱奇艺"
+  },
+  {
+    "id": "pr-034",
+    "title": "【橘子辣访】灵超岳岳可爱表情大PK，木子洋卜凡看了简直想哭！",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "橘子娱乐《橘子辣访》",
+    "date": "2018-04-24",
+    "scope": "group",
+    "members": [
+      "ONER",
+      "灵超",
+      "岳岳",
+      "木子洋"
+    ],
+    "duration": "8:46",
+    "video_url": "https://tb.mgtv.com/mgunion/play/?vcode=9cQtmy.M969yMQ.815624a2c29d5054&from=doubao",
+    "sources": [
+      {
+        "label": "橘子娱乐《橘子辣访》（芒果TV收录）",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=9cQtmy.M969yMQ.815624a2c29d5054&from=doubao",
+        "tier": "账号节目"
+      },
+      {
+        "label": "QQ音乐 MV 页",
+        "url": "https://y.qq.com/n/yqq/mv/m/013n6Vrj4ME5em.html",
+        "tier": "音乐平台"
+      }
+    ],
+    "cover_url": "",
+    "note": "橘子娱乐旗下《橘子辣访》，非芒果TV自采；芒果TV 为收录播出页，嘉宾栏为灵超、岳岳、木子洋。",
+    "outlet_type": "媒体账号",
+    "platform": "芒果TV / 橘子娱乐"
+  },
+  {
+    "id": "pr-035",
+    "title": "【吾是青年】第五期 | 木子洋：《偶像练习生》让我找到完整的自己",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "人民视频《吾是青年》",
+    "date": "2018-05-06",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "duration": "",
+    "video_url": "http://v.people.cn/BIG5/n1/2018/0506/c390090-29967266.html",
+    "sources": [
+      {
+        "label": "人民视频 官方页",
+        "url": "http://v.people.cn/BIG5/n1/2018/0506/c390090-29967266.html",
+        "tier": "媒体官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "人民网人民视频《吾是青年》五四青年节系列访谈第五期。",
+    "outlet_type": "媒体视频品牌",
+    "platform": "人民网"
+  },
+  {
+    "id": "pr-036",
+    "title": "独家对话坤音四子ONER：不给自己的实力画终点线",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "新浪娱乐",
+    "date": "2018-11-24",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "",
+    "video_url": "https://ent.sina.com.cn/y/yneidi/2018-11-24/doc-ihpevhck4615935.shtml",
+    "sources": [
+      {
+        "label": "新浪娱乐 官方页",
+        "url": "https://ent.sina.com.cn/y/yneidi/2018-11-24/doc-ihpevhck4615935.shtml",
+        "tier": "媒体官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "新浪娱乐独家对话，页面内嵌专访视频。",
+    "outlet_type": "媒体官方",
+    "platform": "新浪网"
+  },
+  {
+    "id": "pr-037",
+    "title": "对话坤音四子：八月将正式出道 目前会以练习为重",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "新浪娱乐",
+    "date": "2018-06-21",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "",
+    "video_url": "https://ent.sina.cn/zy/2018-06-21/detail-ihefphqk7577797.d.html",
+    "sources": [
+      {
+        "label": "新浪娱乐 官方页",
+        "url": "https://ent.sina.cn/zy/2018-06-21/detail-ihefphqk7577797.d.html",
+        "tier": "媒体官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "新浪娱乐对话，页面内嵌专访视频；提及八月正式出道计划。",
+    "outlet_type": "媒体官方",
+    "platform": "新浪网"
+  },
+  {
+    "id": "pr-038",
+    "title": "【百分百·趣后台】灵超：一个人开麦有点困难？百分百“鉴别真伪”！",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "大芒趣后台",
+    "date": "2023-01-21",
+    "scope": "personal",
+    "members": [
+      "灵超"
+    ],
+    "duration": "9:34",
+    "video_url": "https://tb.mgtv.com/mgunion/play/?vcode=tQQcRV.QVQ9VctV.6e9c9833e0bc6c19&from=doubao",
+    "sources": [
+      {
+        "label": "芒果TV 官方视频",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=tQQcRV.QVQ9VctV.6e9c9833e0bc6c19&from=doubao",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "芒果TV 大芒计划旗下《百分百·趣后台》/《百分百开麦》后台采访，非芒果TV全站自采；页面标注上线年份 2022，发布时间为 2023-01-21。",
+    "outlet_type": "平台节目账号",
+    "platform": "芒果TV"
+  },
+  {
+    "id": "pr-039",
+    "title": "【理娱】独家对话 ONER：你准备好当一个大人了吗？",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "理娱打挺疼《理娱客》",
+    "date": "2018-06-19",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "17:48",
+    "video_url": "https://www.bilibili.com/video/av25170461/",
+    "outlet_type": "自媒体 / 娱乐节目账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "理娱打挺疼 B站原片",
+        "url": "https://www.bilibili.com/video/av25170461/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "理娱打挺疼《理娱客》第二季「二十而立」专访，非平台自采。"
+  },
+  {
+    "id": "pr-040",
+    "title": "【橘子辣访】ONER 回应在舞台上看到对方裤子裂了怎么办？",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "橘子娱乐《橘子辣访》",
+    "date": "2018-04-17",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "6:56",
+    "video_url": "https://www.bilibili.com/video/av22221582/",
+    "outlet_type": "媒体账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "橘子娱乐 B站原片",
+        "url": "https://www.bilibili.com/video/av22221582/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "橘子娱乐《橘子辣访》原发 B站，非平台自采。"
+  },
+  {
+    "id": "pr-041",
+    "title": "【橘子辣访】ONER 模仿粉丝听到新专辑后的反应",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "橘子娱乐《橘子辣访》",
+    "date": "2018-08-29",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "4:37",
+    "video_url": "https://www.bilibili.com/video/av30614523/",
+    "outlet_type": "媒体账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "橘子娱乐 B站原片",
+        "url": "https://www.bilibili.com/video/av30614523/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "橘子娱乐《橘子辣访》原发 B站，非平台自采。"
+  },
+  {
+    "id": "pr-042",
+    "title": "【橘子辣访】ONER 因“李云龙”笑成北京瘫，模仿游乐王子口胡金句",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "橘子娱乐《橘子辣访》",
+    "date": "2019-06-15",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "8:03",
+    "video_url": "https://www.bilibili.com/video/av55708862/",
+    "outlet_type": "媒体账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "橘子娱乐 B站原片",
+        "url": "https://www.bilibili.com/video/av55708862/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "橘子娱乐《橘子辣访》原发 B站，非平台自采。"
+  },
+  {
+    "id": "pr-043",
+    "title": "坤音四子 ONER 专访：WE ARE THE ONER【bilibili星访问 第22期】",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "bilibili星访问",
+    "date": "2018-08-28",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "13:30",
+    "video_url": "https://www.bilibili.com/video/av30571225/",
+    "outlet_type": "平台自制节目",
+    "platform": "哔哩哔哩",
+    "sources": [
+      {
+        "label": "bilibili星访问 B站原片",
+        "url": "https://www.bilibili.com/video/av30571225/",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "B站官方自制访谈节目第22期。"
+  },
+  {
+    "id": "pr-044",
+    "title": "【ONER×Owhat】宛如高考现场的专访，看四人机智应答",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "Owhat",
+    "date": "2018-05-28",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "10:16",
+    "video_url": "https://www.bilibili.com/video/av24062090/",
+    "outlet_type": "粉丝平台官方账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "Owhat官方账号 B站原片",
+        "url": "https://www.bilibili.com/video/av24062090/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "Owhat 官方账号专访，非媒体平台自采。"
+  },
+  {
+    "id": "pr-045",
+    "title": "【ONER】Ep150：自评内娱男团段位！内含粤语清唱福利",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "娱乐新鲜派",
+    "date": "2022-07-14",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "10:52",
+    "video_url": "https://www.bilibili.com/video/BV173411F7Be/",
+    "outlet_type": "媒体账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "娱乐新鲜派 B站原片",
+        "url": "https://www.bilibili.com/video/BV173411F7Be/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "网易娱乐《娱乐新鲜派》账号专访。"
+  },
+  {
+    "id": "pr-046",
+    "title": "ONER 独家专访：与横店的缘分、新专辑和穿搭心得",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "横店影视城",
+    "date": "2024-05-09",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "2:20",
+    "video_url": "https://www.bilibili.com/video/BV1iJ4m1P7Dn/",
+    "outlet_type": "品牌官方账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "横店影视城 B站原片",
+        "url": "https://www.bilibili.com/video/BV1iJ4m1P7Dn/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "横店影视城官方账号专访，非媒体平台自采。"
+  },
+  {
+    "id": "pr-047",
+    "title": "【岳岳·星生报道】ONER 这感天动地兄弟情…灵超想冬泳咋整？",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "橘子娱乐《星生报道》",
+    "date": "2019-11-03",
+    "scope": "personal",
+    "members": [
+      "岳岳"
+    ],
+    "duration": "11:54",
+    "video_url": "https://www.bilibili.com/video/av74453086/",
+    "outlet_type": "媒体账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "橘子娱乐 B站原片",
+        "url": "https://www.bilibili.com/video/av74453086/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "橘子娱乐旗下《星生报道》岳岳单人专访，原发 B站。"
+  },
+  {
+    "id": "pr-048",
+    "title": "星生报道 木子洋单人专访",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "星生报道",
+    "date": "2019-12-15",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "duration": "",
+    "video_url": "https://m.weibo.cn/6065217953/4449824927699389",
+    "outlet_type": "微博娱乐媒体账号",
+    "platform": "微博",
+    "sources": [
+      {
+        "label": "星生报道 微博原帖",
+        "url": "https://m.weibo.cn/6065217953/4449824927699389",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "星生报道 2019-12-15 木子洋单人采访原帖。"
+  },
+  {
+    "id": "pr-049",
+    "title": "木子洋《狼狈》单人专访",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "大眼睛推荐",
+    "date": "2020-04-22",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "duration": "",
+    "video_url": "https://m.weibo.cn/6270560922/4496467756976976",
+    "outlet_type": "微博娱乐博主",
+    "platform": "微博",
+    "sources": [
+      {
+        "label": "大眼睛推荐 微博原帖",
+        "url": "https://m.weibo.cn/6270560922/4496467756976976",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "微博娱乐博主「大眼睛推荐」木子洋单人专访；原帖发布于 2020-04-22。"
+  },
+  {
+    "id": "pr-050",
+    "title": "【专访】深井烧鹅 × 在吗卡吗说话呀：木子洋 ONER 微信群钓人回复",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "腾讯综艺《深井烧鹅》",
+    "date": "2020-05-15",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "duration": "5:05",
+    "video_url": "https://www.bilibili.com/video/BV1ff4y117Sw/",
+    "outlet_type": "平台节目账号",
+    "platform": "哔哩哔哩 / 微博 / 腾讯视频",
+    "sources": [
+      {
+        "label": "腾讯综艺 B站原片",
+        "url": "https://www.bilibili.com/video/BV1ff4y117Sw/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "腾讯视频《深井烧鹅》×《在吗卡吗说话呀》木子洋单人专访；由「腾讯综艺」官方账号发布。"
+  },
+  {
+    "id": "pr-051",
+    "title": "ONER 快乐来袭：究竟是什么原因对粉丝发出夺命警告？",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "会火-娱乐先知",
+    "date": "2019-06-29",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "7:22",
+    "video_url": "https://www.bilibili.com/video/av57248265/",
+    "outlet_type": "自媒体账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "会火-娱乐先知 B站原片",
+        "url": "https://www.bilibili.com/video/av57248265/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "会火旗下「会火-娱乐先知」官方账号专访，非平台自采。"
+  },
+  {
+    "id": "pr-052",
+    "title": "【会火的小张】大型群口相声现场——会火的 ONER（完整版）",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "会火的小张（会火-娱乐先知）",
+    "date": "2018-11-23",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "12:02",
+    "video_url": "https://www.bilibili.com/video/BV1mt411y79h/",
+    "outlet_type": "自媒体账号",
+    "platform": "哔哩哔哩 / 微博",
+    "sources": [
+      {
+        "label": "会火-娱乐先知 B站原片",
+        "url": "https://www.bilibili.com/video/BV1mt411y79h/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "会火短视频旗下《会火的小张》专访，由官方账号「会火-娱乐先知」发布；B站上传于 2018-11-24。"
+  },
+  {
+    "id": "pr-053",
+    "title": "ONER 幕后采访 | 太空奇缘城市音乐派对·武汉站",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "太空奇缘音乐嘉年华",
+    "date": "2025-06-28",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "0:51",
+    "video_url": "https://www.bilibili.com/video/BV1eJKzzeE37/",
+    "outlet_type": "活动官方账号",
+    "platform": "哔哩哔哩",
+    "sources": [
+      {
+        "label": "太空奇缘音乐嘉年华 B站原片",
+        "url": "https://www.bilibili.com/video/BV1eJKzzeE37/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "音乐节主办方官方账号幕后采访，非媒体专访。"
+  },
+  {
+    "id": "pr-054",
+    "title": "长隆独家专访坤音四子 ONER（上篇·官方正式版）",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "长隆集团",
+    "date": "2018-12-06",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "20:50",
+    "video_url": "https://www.bilibili.com/video/av37541385/",
+    "outlet_type": "品牌官方账号",
+    "platform": "哔哩哔哩",
+    "sources": [
+      {
+        "label": "长隆集团 B站原片",
+        "url": "https://www.bilibili.com/video/av37541385/",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "长隆集团官方账号专访上篇。"
+  },
+  {
+    "id": "pr-055",
+    "title": "娱乐新鲜派 灵超单人专访",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "娱乐新鲜派",
+    "date": "2019-09-15",
+    "scope": "personal",
+    "members": [
+      "灵超"
+    ],
+    "duration": "",
+    "video_url": "https://weibo.com/tv/v/I74Vrp9dy?fid=1034:4416870774949198",
+    "outlet_type": "媒体账号",
+    "platform": "微博",
+    "sources": [
+      {
+        "label": "娱乐新鲜派 微博原视频",
+        "url": "https://weibo.com/tv/v/I74Vrp9dy?fid=1034:4416870774949198",
+        "tier": "账号原发"
+      }
+    ],
+    "cover_url": "",
+    "note": "网易娱乐《娱乐新鲜派》灵超单人专访；B站流传版本为粉丝搬运。"
+  },
+  {
+    "id": "pr-056",
+    "title": "「乐见大牌·前线君」EP15 坤音女孩的专属解药——ONER 独家专访（上）",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "乐见大牌·前线君",
+    "date": "2018-06-06",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "",
+    "video_url": "http://y.qq.com/n/ryqq_v2/mv/v0026muuhel",
+    "outlet_type": "音乐平台节目账号",
+    "platform": "QQ音乐",
+    "sources": [
+      {
+        "label": "QQ音乐 乐见大牌 官方 MV 页",
+        "url": "http://y.qq.com/n/ryqq_v2/mv/v0026muuhel",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "QQ音乐官方节目《乐见大牌·前线君》EP15；上集 2018-06-06，下集 2018-06-14。"
+  },
+  {
+    "id": "pr-057",
+    "title": "《音乐潮我看》第38期：ONER 专访——偶像相声团体又营业了",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "音乐潮我看",
+    "date": "2018-12-21",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "8:33",
+    "video_url": "https://v.qq.com/x/cover/yh8cuysumnc1k34/y08159cwqj0.html",
+    "outlet_type": "平台自制节目",
+    "platform": "腾讯视频",
+    "sources": [
+      {
+        "label": "腾讯视频《音乐潮我看》官方页",
+        "url": "https://v.qq.com/x/cover/yh8cuysumnc1k34/y08159cwqj0.html",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "腾讯视频音乐频道自制资讯+专访节目第38期；同集另有花絮与分段短片。"
+  },
+  {
+    "id": "pr-058",
+    "title": "【Hi！时尚COSMO】ONER 独家专访：演唱会、专辑、穿搭心得",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "时尚COSMO",
+    "date": "2019-06-20",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "2:15",
+    "video_url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm6tV.tVMVy6c.4bc0fb147508e490&from=doubao",
+    "outlet_type": "媒体账号",
+    "platform": "芒果TV",
+    "sources": [
+      {
+        "label": "芒果TV 收录页（时尚COSMO）",
+        "url": "https://tb.mgtv.com/mgunion/play/?vcode=9cm6tV.tVMVy6c.4bc0fb147508e490&from=doubao",
+        "tier": "平台收录"
+      }
+    ],
+    "cover_url": "",
+    "note": "时尚COSMO 账号专访，芒果TV 为收录播出页，非芒果TV自采。"
+  },
+  {
+    "id": "pr-059",
+    "title": "ONER-岳岳×【迷妹专访】年终特辑纯享",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "迷妹专访",
+    "date": "2019-12-24",
+    "scope": "personal",
+    "members": [
+      "岳岳"
+    ],
+    "duration": "1:17",
+    "video_url": "https://v.qq.com/x/cover/mzc002007pvb2wi/g0033q43tl7.html",
+    "outlet_type": "平台自制节目",
+    "platform": "腾讯视频",
+    "sources": [
+      {
+        "label": "腾讯视频《迷妹专访》官方页",
+        "url": "https://v.qq.com/x/cover/mzc002007pvb2wi/g0033q43tl7.html",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "腾讯视频官方 SNS 衍生原创视频节目「迷妹专访」年终特辑纯享；同系列另有木子洋、灵超单人。"
+  },
+  {
+    "id": "pr-060",
+    "title": "ONER-木子洋×【迷妹专访】年终特辑纯享",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "迷妹专访",
+    "date": "2019-12-24",
+    "scope": "personal",
+    "members": [
+      "木子洋"
+    ],
+    "duration": "",
+    "video_url": "https://v.qq.com/x/cover/mzc002007pvb2wi/k003380jeu6.html",
+    "outlet_type": "平台自制节目",
+    "platform": "腾讯视频",
+    "sources": [
+      {
+        "label": "腾讯视频《迷妹专访》官方页",
+        "url": "https://v.qq.com/x/cover/mzc002007pvb2wi/k003380jeu6.html",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "腾讯视频官方 SNS 衍生原创视频节目「迷妹专访」年终特辑纯享；同系列另有岳岳、灵超单人。"
+  },
+  {
+    "id": "pr-061",
+    "title": "ONER-灵超×【迷妹专访】年终特辑纯享",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "迷妹专访",
+    "date": "2019-12-24",
+    "scope": "personal",
+    "members": [
+      "灵超"
+    ],
+    "duration": "",
+    "video_url": "https://v.qq.com/x/cover/mzc002007pvb2wi/x003340b264.html",
+    "outlet_type": "平台自制节目",
+    "platform": "腾讯视频",
+    "sources": [
+      {
+        "label": "腾讯视频《迷妹专访》官方页",
+        "url": "https://v.qq.com/x/cover/mzc002007pvb2wi/x003340b264.html",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "腾讯视频官方 SNS 衍生原创视频节目「迷妹专访」年终特辑纯享；同系列另有岳岳、木子洋单人。"
+  },
+  {
+    "id": "pr-062",
+    "title": "“成年男团”ONER：三个野路子的人",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "南都娱乐",
+    "date": "2021-01-27",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "",
+    "video_url": "https://news.qq.com/rain/a/20210127A0FDCV00",
+    "outlet_type": "媒体官方",
+    "platform": "腾讯新闻 / 南都娱乐",
+    "sources": [
+      {
+        "label": "南都娱乐周刊 官方账号原文",
+        "url": "https://news.qq.com/rain/a/20210127A0FDCV00",
+        "tier": "媒体官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "南都娱乐周刊官方账号专访，文章内嵌视频；2020 年 12 月末在广州采访。"
+  },
+  {
+    "id": "pr-063",
+    "title": "ONER 做客《娱乐圈》 宝藏男团在线互怼",
+    "type": "视频专访",
+    "subtype": "视频专访",
+    "publication": "优酷全娱乐《这就是娱乐圈》",
+    "date": "2018-12-21",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "duration": "",
+    "video_url": "https://list.youku.com/albumlist/show/id_52003171.html",
+    "outlet_type": "平台频道账号",
+    "platform": "优酷",
+    "sources": [
+      {
+        "label": "优酷全娱乐 官方播单",
+        "url": "https://list.youku.com/albumlist/show/id_52003171.html",
+        "tier": "平台官方"
+      }
+    ],
+    "cover_url": "",
+    "note": "优酷全娱乐上传的《这就是娱乐圈》1221 ONER 专访播单，含「宝藏男团在线互怼」「现场狂撒糖」两条片段。"
+  }
+]
