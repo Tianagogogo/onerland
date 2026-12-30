@@ -6120,7 +6120,7 @@ function schedulePickBoxRefresh(){
     detectAttempt({threshold:0.08,padded:true}).then(function(boxes){
       if(gen!==S.fileGen || Math.abs(S.pickTime-t)>0.01) return;
       var shown=boxes.filter(function(b){return (b.score||0)>=0.08;});
-      S.detections=(shown.length?shown:boxes).slice(0,12);
+      S.detections=dedupePersonBoxes(shown.length?shown:boxes).slice(0,12);
       S._hadDetections=S.detections.length>0;
       drawOverlay();
     }).catch(function(){});
@@ -8525,7 +8525,8 @@ $("detectBtn").addEventListener("click",function(){
     // keep weak candidates tappable (he may be the 0.08 box) but
     // drop pure noise below 0.08 unless that is all there is
     var shown=boxes.filter(function(b){ return (b.score||0)>=0.08; });
-    if(shown.length) boxes=shown.slice(0,12);
+    if(shown.length) boxes=shown;
+    boxes=dedupePersonBoxes(boxes).slice(0,12);
     S.detections=boxes; S._hadDetections=boxes.length>0;
     if(Math.abs(found.t-S.pickTime)>0.05){
       S.pickTime=found.t;
@@ -10355,6 +10356,30 @@ function overlapFrac(a,b){ // intersection over the smaller box
   if(x1<=x0||y1<=y0) return 0;
   return ((x1-x0)*(y1-y0))/Math.max(Math.min(a.w*a.h,b.w*b.h),1);
 }
+/* 同一个人常被检测器报好几层（全身框 + 半身框 + 局部框）。
+   以前原样进跟踪池：点人时取“面积最小”的框会选到局部窄框，
+   认人时又把同一人的另一层框当成第二名，margin 不够就判
+   ambiguous 冻住。画框/点选/跟踪统一先合并同人重复框：
+   身高接近、中心横向基本重合、彼此高度重叠，只留面积最大的
+   全身框；挨着的两个真人中心错开，不会被并掉。 */
+function dedupePersonBoxes(boxes){
+  var arr=(boxes||[]).slice().sort(function(a,b){
+    return (b.w*b.h)-(a.w*a.h) || (b.score||0)-(a.score||0);
+  });
+  var out=[];
+  arr.forEach(function(c){
+    if(!(c && c.w>0 && c.h>0)) return;
+    var dup=out.some(function(d){
+      var hr=Math.min(c.h,d.h)/Math.max(c.h,d.h);
+      if(hr<0.62) return false;
+      var cdx=Math.abs((c.x+c.w/2)-(d.x+d.w/2));
+      if(cdx>Math.max(c.w,d.w)*0.32) return false;
+      return overlapFrac(c,d)>0.55;
+    });
+    if(!dup) out.push(c);
+  });
+  return out;
+}
 function associate(cands, st, dt){
   /* 点一次续上宽限：她刚亲手点过他本人，接下来约 2.5 秒只要求
      位置连续（贴着她点的框走），外观/间隔门槛放宽一档，它自己
@@ -10898,6 +10923,7 @@ function holdResult(st, dt, reason){
 }
 function trackStep(st, cands, dt){
   st.frameNo=(st.frameNo||0)+1;
+  cands=dedupePersonBoxes(cands);
   cands.forEach(function(c){
     /* 检测器有时只框到胸口以下（框高变矮、底边还在脚底附近）。
        拿上一格/种子框的身高把框顶补回，再参与关联和构图，
@@ -11016,7 +11042,12 @@ function trackStep(st, cands, dt){
     hit.contHead<0.55;
   if(FOCUS_FREEZE_V2){
     st.switchPending=null;
-    if((hit.dist>0.30 && hit.disp>0.30) || identityJump){
+    /* 快速摇镜/他猛地横移时一帧位移也能超过 0.30 个身高；这种
+       强身份对上（服装+发色都高度一致）的正常移动不是跳人，
+       不该直接冻结成断点。身份不强或发色跳变才按红线冻住。 */
+    var strongFastMove=hit.identityStrong && hit.cost<0.30 &&
+      hit.sim>0.55 && hit.simAnchor>0.58 && hit.headSim>0.48;
+    if(((hit.dist>0.30 && hit.disp>0.30) && !strongFastMove) || identityJump){
       st.frozen=true;
       st.pending=null;
       var fjBox=st.confidentBox||st.box;
