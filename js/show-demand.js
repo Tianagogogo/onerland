@@ -226,7 +226,7 @@
   window.showDemandPanelsHtml = function (info, prefix) {
     if (!sdEntryAllowed() || !sdCanUseShow(info)) return '';
     const p = String(prefix || '');
-    return `<div id="${p}-room" data-drawer-inner data-footer-panel="room" data-demand-panel="room" ${sdPanelAttrs(info)} class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-300"></div>`;
+    return `<div id="${p}-room" data-drawer-inner data-footer-panel="room" data-demand-panel="room" ${sdPanelAttrs(info)} class="hidden p-0 bg-transparent"></div>`;
   };
 
   // 换票并入抢票与座位对照表：由座位统计面板创建宿主并调用

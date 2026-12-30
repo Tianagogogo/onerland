@@ -128,3 +128,10 @@
   .ow-item-media { width: 74px; height: 92px; }
   .ow-risk-modal-inner { width: calc(100vw - 28px); padding: 14px; }
 }
+
+/* 浮层内只保留一层容器：模块面板不再叠加描边与圆角 */
+.feature-body > .feature-panel[data-out-panel],
+.feature-body > .feature-panel[data-demand-panel="room"],
+.feature-body > .feature-panel[data-footer-panel="seats"] {
+  padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}

@@ -441,7 +441,7 @@
     const p = `${prefix}-${uid}`;
     let html = '';
     if (venue) {
-      html += `<div id="${p}-seats" data-footer-panel="seats" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200"><div data-seat-table-host="${spAttr(item.cloudId == null ? '' : item.cloudId)}"></div></div>`;
+      html += `<div id="${p}-seats" data-footer-panel="seats" class="hidden p-0 bg-transparent"><div data-seat-table-host="${spAttr(item.cloudId == null ? '' : item.cloudId)}"></div></div>`;
       html += `<div id="${p}-guide" data-footer-panel="traffic" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2.5 leading-relaxed">
         <div class="space-y-1.5">
           <div class="font-bold text-slate-900">交通路线</div>

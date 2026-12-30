@@ -197,7 +197,7 @@
   window.outWallPanelsHtml = function (info, prefix) {
     if (!owEntryAllowed() || !owCanUseShow(info)) return '';
     const p = String(prefix || '');
-    return `<div id="${p}-out" data-drawer-inner data-footer-panel="out" data-out-panel ${owInfoAttrs(info)} class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-300"></div>`;
+    return `<div id="${p}-out" data-drawer-inner data-footer-panel="out" data-out-panel ${owInfoAttrs(info)} class="hidden p-0 bg-transparent"></div>`;
   };
 
   function owState(panel) {
@@ -243,7 +243,7 @@
     if (!st.items.length) {
       return st.tab === 'sold'
         ? owEmptyHtml('out', '还没有已售出的周边', '<button type="button" class="sd-btn sd-btn--ghost" data-ow-tab="on">看在售</button>')
-        : owEmptyHtml('out', '本场还没有公开的周边出物', '<button type="button" class="sd-btn sd-btn--primary" data-ow-action="publish">发布出物</button>');
+        : owEmptyHtml('out', '本场还没有公开的周边出物', '<button type="button" class="sd-btn sd-btn--primary" data-ow-action="publish">发布第一件出物</button>');
     }
     return st.items.map(it => {
       const sold = it.status === 'sold';
@@ -630,16 +630,16 @@
       const items = Array.isArray(data && data.items) ? data.items : [];
       const body = items.length
         ? items.map(owWallEntryHtml).join('')
-        : owEmptyHtml('wall', '还没有已核实的避雷记录', '<button type="button" class="sd-btn sd-btn--primary" data-ow-wall-submit>提交举报证据</button>');
+        : owEmptyHtml('wall', '还没有已核实的避雷记录', '<button type="button" class="sd-btn sd-btn--primary" data-ow-wall-submit>提交第一份证据</button>');
+      const wallActions = items.length
+        ? `<div class="ow-wall-actions"><button type="button" class="sd-btn sd-btn--primary" data-ow-wall-submit>提交举报证据</button><button type="button" class="sd-btn sd-btn--ghost" data-ow-wall-refresh>刷新</button></div>`
+        : '';
       overlay.innerHTML = `<div class="sd-sheet ow-wall-sheet">
         <div class="ow-wall-body">
           ${head}
           <div class="sd-privacy">账号自动打码；不公开手机号、身份证、住址。</div>
           <div class="ow-wall-list">${body}</div>
-          <div class="ow-wall-actions">
-            <button type="button" class="sd-btn sd-btn--primary" data-ow-wall-submit>提交举报证据</button>
-            <button type="button" class="sd-btn sd-btn--ghost" data-ow-wall-refresh>刷新</button>
-          </div>
+          ${wallActions}
         </div>
       </div>`;
     } catch (e) {
