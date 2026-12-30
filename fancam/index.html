@@ -2024,6 +2024,14 @@
   #focusFlow #pickScrub{
     height:44px; touch-action:none; -webkit-user-select:none; user-select:none;
   }
+  .pick-scrub-wrap{
+    position:relative; flex:1; display:flex; align-items:center;
+    height:44px; touch-action:none; cursor:pointer;
+    -webkit-user-select:none; user-select:none;
+  }
+  #focusFlow .pick-scrub-wrap #pickScrub{
+    width:100%; pointer-events:none;
+  }
   #stageDock .flow-pick-label{ display:none !important; }
   .flow-pick-nav .frame-bar{ display:none !important; }
   #focusFlow #clipBox .step-next-row{ display:none !important; }
@@ -2762,8 +2770,10 @@
     </div>
     <div class="scrub-row">
       <span class="time" id="pickTime">0.0s</span>
-      <span class="flow-pick-label">选帧</span>
-      <input type="range" id="pickScrub" min="0" max="0" step="0.01" value="0" aria-label="选人那格画面位置" />
+      <span class="flow-pick-label">拖选帧</span>
+      <span class="pick-scrub-wrap" id="pickScrubWrap">
+        <input type="range" id="pickScrub" min="0" max="0" step="0.01" value="0" aria-label="选人那格画面位置" />
+      </span>
       <span class="time" id="durTime">0.0s</span>
     </div>
     <div class="frame-bar" role="group" aria-label="一格一格挪画面">
@@ -6082,6 +6092,63 @@ $("pickScrub").addEventListener("input",function(){
   onPickFrameMoved();
   seekPick(parseFloat(this.value));
 });
+/* 手机 Safari 对原生 range 拖拽很挑（点轨道不跟手、只认小圆点），
+   这里给「拖选帧」整条轨道铺一层自己的触摸/鼠标拖动：按到哪跳到哪、按住可连续拖。 */
+(function(){
+  var wrap=$("pickScrubWrap"), inp=$("pickScrub");
+  if(!wrap || !inp) return;
+  function setFromX(clientX){
+    var r=inp.getBoundingClientRect();
+    if(!r.width) return;
+    var min=parseFloat(inp.min)||0, max=parseFloat(inp.max)||0;
+    if(!(max>min)) return;
+    if(S.processing || S.exporting){
+      if(S._pickScrubDrag){ setPickScrubDrag(false); }
+      toast(S.processing ? "正在处理中，跑完再拖进度选格" : "正在保存，存完再拖进度");
+      return;
+    }
+    var pad=11.5;
+    var ratio=clamp((clientX-r.left-pad)/Math.max(1,r.width-pad*2),0,1);
+    var v=Math.round((min+ratio*(max-min))*100)/100;
+    inp.value=v;
+    setPickScrubDrag(true);
+    onPickFrameMoved();
+    seekPick(v);
+  }
+  var dragging=false, touchId=null;
+  function endDrag(){ dragging=false; touchId=null; setPickScrubDrag(false); }
+  wrap.addEventListener("touchstart",function(e){
+    if(!e.changedTouches || !e.changedTouches.length) return;
+    e.preventDefault(); e.stopPropagation();
+    dragging=true; touchId=e.changedTouches[0].identifier;
+    setFromX(e.changedTouches[0].clientX);
+  },{passive:false});
+  wrap.addEventListener("touchmove",function(e){
+    if(!dragging) return;
+    for(var i=0;i<e.changedTouches.length;i++){
+      if(e.changedTouches[i].identifier===touchId){
+        e.preventDefault(); e.stopPropagation();
+        setFromX(e.changedTouches[i].clientX); return;
+      }
+    }
+  },{passive:false});
+  ["touchend","touchcancel"].forEach(function(ev){
+    wrap.addEventListener(ev,function(e){
+      if(!dragging) return;
+      for(var i=0;i<e.changedTouches.length;i++){
+        if(e.changedTouches[i].identifier===touchId){ endDrag(); return; }
+      }
+    },{passive:true});
+  });
+  wrap.addEventListener("mousedown",function(e){
+    if(e.button!==0) return;
+    e.preventDefault(); e.stopPropagation();
+    dragging=true; setFromX(e.clientX);
+    function mm(ev){ if(dragging){ ev.preventDefault(); setFromX(ev.clientX); } }
+    function mu(){ window.removeEventListener("mousemove",mm); window.removeEventListener("mouseup",mu); endDrag(); }
+    window.addEventListener("mousemove",mm); window.addEventListener("mouseup",mu);
+  });
+})();
 /* 一格一格挪画面：点一下走一格画面（1/30 秒），长按连走且越走越快。
    拇指区大按钮，选人/重新点他确认/截取微调共用同一格画面位置。 */
 function stepFrame(dir){
