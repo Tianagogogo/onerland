@@ -6708,15 +6708,8 @@ function repairBoxTop(box,opts){
     evidence.push({top:opts.headTop,cx:box.x+box.w/2,source:"headTop"});
   else if(isFinite(box._headTop) && box._headAnchored)
     evidence.push({top:box._headTop,cx:box.x+box.w/2,source:"headTop"});
-  /* 上一格已经补过头：这一格就算没认出脸/骨骼，也把头顶锚带过来，
-     防跟到身子的框把已经找回来的头又丢掉。只带横向基本重合的候选。 */
-  var pred=opts.predBox, refH=opts.refH;
-  if(pred && pred._headAnchored && isFinite(pred._headTop)){
-    var pcx=pred.x+pred.w/2, bcx=box.x+box.w/2;
-    if(Math.abs(bcx-pcx) < Math.max(box.w,pred.w)*0.9 + box.h*0.12)
-      evidence.push({top:pred._headTop,cx:bcx,source:"headTop-prev"});
-  }
   /* 几何证据：脚底对齐、框顶下移、框变矮 = 上半截被切 */
+  var pred=opts.predBox, refH=opts.refH;
   if(pred && refH>0){
     var bottom=box.y+box.h, predBottom=pred.y+pred.h;
     if(box.h<refH*0.94 && box.y>pred.y+refH*0.09 &&
@@ -6746,8 +6739,7 @@ function repairBoxTop(box,opts){
   /* 补高封顶防坏关节撑爆框；但只剩下半身时要补的本来就接近
      一整个框高——脸/髋证据和已知全身高允许补得更多，补完
      总高不超过已知全身高 1.12 倍。 */
-  var maxExtend=box.h*((best.source==="face"||best.source==="pose-hip"||
-    best.source==="headTop"||best.source==="headTop-prev")
+  var maxExtend=box.h*((best.source==="face"||best.source==="pose-hip")
     ?1.10:0.75);
   var minTop=box.y-maxExtend;
   if(opts.refH>0)
@@ -6871,10 +6863,7 @@ function calibratePointBoxes(pts){
     var out={};
     for(var k in p) out[k]=p[k];
     out.box={x:p.box.x,y:p.box.y,w:p.box.w,h:p.box.h};
-    if(p.box._headAnchored){
-      out.box._headAnchored=true;
-      out.box._headTop=isFinite(p.box._headTop)?p.box._headTop:p.box.y;
-    }
+    if(p.box._headAnchored){ out.box._headAnchored=true; out.box._headTop=p.box.y; }
     /* 时间邻居补头：这一格框顶比邻近锁定格明显低、脚底却对齐、
        横向也在同一人附近，就是上半截被切的框（含跟丢停住的
        下半身框）。按脚底对齐把框顶补回邻居身高，画面安排才
@@ -11243,9 +11232,7 @@ function trackStep(st, cands, dt){
   st.lostDur=0;
   st.holdFrames=0;
   st.frozen=false;
-  var lockOut={x:b.x,y:b.y,w:b.w,h:b.h};
-  if(b._headAnchored){ lockOut._headAnchored=true; lockOut._headTop=b.y; }
-  return { box:lockOut, state:"locked",
+  return { box:{x:b.x,y:b.y,w:b.w,h:b.h}, state:"locked",
            cost:hit.cost, reason:hit.occluded?"occluded-locked":"locked" };
 }
 
@@ -11724,11 +11711,6 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
           others.push(collectBox(c,true));
         });
         collectOthers.push({t:t,boxes:others});
-      }
-      if(st.box && st.box._headAnchored){
-        if(!r.box._headAnchored) r.box._headAnchored=true;
-        if(!isFinite(r.box._headTop))
-          r.box._headTop=isFinite(st.box._headTop)?st.box._headTop:st.box.y;
       }
       out.push({t:t, box:r.box, state:r.state, cost:r.cost, reason:r.reason});
       progress(r.state, r.box, st.lostDur);
