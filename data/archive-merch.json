@@ -6,7 +6,9 @@
     "organization": "坤音娱乐",
     "date": "2019-05-23",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "「第七场舞会」演唱会发布会揭晓官方应援物「万能超级棒」（粉丝称「万能超」），同日 16:00 在坤音商城 / 坤音娱乐官网开售。",
     "sources": [
       {
@@ -23,31 +25,15 @@
     "note": "「万能超级棒」为官方名称；早期购买渠道为微信「坤音商城」小程序 / 坤音娱乐官网。"
   },
   {
-    "id": "mc-002",
-    "title": "ONER 万能超级棒（2代）",
-    "type": "官方应援物",
-    "organization": "坤音娱乐",
-    "date": "2026-12-13",
-    "scope": "group",
-    "members": ["ONER"],
-    "summary": "「极尽声色」西安站观演攻略列明本场仅限携带官方指定应援棒「ONER 万能超级棒（2代）」入场，需自备并通过安检。",
-    "sources": [
-      {
-        "label": "新浪财经观演攻略",
-        "url": "https://cj.sina.cn/articles/view/7879776328/1d5abd84806802l2oq",
-        "tier": "媒体报道"
-      }
-    ],
-    "note": "2026 巡演指定场控应援物；具体发售日期与官方售卖原文待补。"
-  },
-  {
     "id": "mc-003",
     "title": "2025 ONER「时光典藏生写」",
     "type": "官方生写",
     "organization": "坤音娱乐",
     "date": "2025-08-13",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "2025 年 8 月 13 日发售的 PB 系列生写，含岳岳 / 木子洋 / 灵超个人版本（ver.A/B/C）与岳洋、洋灵、岳灵双人版本。",
     "sources": [
       {
@@ -70,7 +56,9 @@
     "organization": "坤音娱乐 / 坤音商城",
     "date": "2025-08-30",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "8 月 30 日 15:00 起在坤音商城发售的团体 BIGDAY 生写。",
     "sources": [
       {
@@ -82,49 +70,15 @@
     "note": "售卖信息来自认证后援会转载的坤音商城通知；官方原文待补。"
   },
   {
-    "id": "mc-005",
-    "title": "2026 ANER 纪念日生写",
-    "type": "官方生写",
-    "organization": "坤音娱乐 / 坤音商城",
-    "date": "2026-11-03",
-    "scope": "group",
-    "members": ["ONER"],
-    "summary": "11 月 3 日 21:00 起在坤音商城发售的「ANER 纪念日生写」，以蕾丝、缎带与玫瑰窗为视觉主题。",
-    "sources": [
-      {
-        "label": "ONER全球后援会售卖通知",
-        "url": "https://www.sina.cn/news/detail/5361273896437762.html",
-        "tier": "后援会转载"
-      }
-    ],
-    "note": "售卖信息来自认证后援会转载的坤音商城通知；官方原文待补。"
-  },
-  {
-    "id": "mc-006",
-    "title": "2026 ONER 木子洋生日生写",
-    "type": "官方生写",
-    "organization": "坤音娱乐 / 坤音商城",
-    "date": "2026-04-21",
-    "scope": "personal",
-    "members": ["木子洋"],
-    "summary": "4 月 21 日 16:21 起在坤音商城发售的木子洋生日生写。",
-    "sources": [
-      {
-        "label": "ONER全球后援会售卖通知",
-        "url": "https://www.sina.cn/news/detail/5290176017335072.html",
-        "tier": "后援会转载"
-      }
-    ],
-    "note": "生日节点成员生写；售卖信息来自认证后援会转载，官方原文待补。"
-  },
-  {
     "id": "mc-007",
     "title": "OLAPLEX 欧拉裴 × ONER「芯」上人限定周边",
     "type": "品牌限定周边",
     "organization": "OLAPLEX 欧拉裴",
     "date": "2026-10-21",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "欧拉裴「焕芯」时刻推出 ONER 限定周边：越感棱镜包挂、无界滤境透卡、万能叠影光栅大卡；同批官宣 ONER 为欧拉裴中国区品牌焕芯大使。",
     "sources": [
       {
@@ -142,7 +96,9 @@
     "organization": "Minayo 美那有",
     "date": "2026-09-23",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "ONER 官宣美那有品牌元气大使，同步上线「元气万能」限定套组，周边含 ONER 成员 ID 卡、卡套、挂绳与贴纸；套组在抖音直播间及官方旗舰店发售。",
     "sources": [
       {
@@ -165,7 +121,9 @@
     "organization": "坤音娱乐 · 坤音小卖部",
     "date": "2026-12-05",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "「极尽声色」巡演北京 / 西安 / 合肥 / 青岛站设置坤音小卖部，现场售卖巡演周边；北京站 12 月 5–6 日、西安站 12 月 12 日、青岛站 12 月 31 日–1 月 2 日营业。",
     "sources": [
       {

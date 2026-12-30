@@ -1,4 +1,4 @@
-/* 🗂️ 资源档案：奖项认证 / 时间线 / 官方入口 / 周边联名 / 周边商品
+/* 🗂️ 资源档案：奖项认证 / 时间线 / 官方入口 / 联名限定 / 周边商品
    数据源：data/archive-awards.json / archive-timeline.json / archive-official.json / archive-merch.json / archive-products.json
    所有条目均展示来源与证据档位；品牌限定周边与团体官方周边分类型呈现。 */
 (function () {
@@ -15,7 +15,7 @@
     { key: 'awards', label: '奖项认证' },
     { key: 'timeline', label: '时间线' },
     { key: 'official', label: '官方入口' },
-    { key: 'merch', label: '周边 / 联名' },
+    { key: 'merch', label: '联名 / 限定' },
     { key: 'products', label: '周边商品' }
   ];
   const MEMBERS = [
@@ -342,7 +342,7 @@
     const memberOpts = memberOptions(all, f.member);
     const typeOpts = typeOptions(all, 'type', f.type);
     return `<div class="resource-section-head">
-        <span class="resource-section-title">周边 / 联名</span>
+        <span class="resource-section-title">联名 / 限定</span>
         <span class="resource-section-stat">${all.length} 条记录 · ${uniqueTypes(all).length} 类</span>
       </div>
       <div class="resource-filters">
@@ -474,7 +474,7 @@
         <div class="travel-head">
           <div class="travel-title-wrap">
             <div class="travel-title">资源档案</div>
-            <div class="travel-sub">奖项认证 · 时间线 · 官方入口 · 周边联名 · 周边商品</div>
+            <div class="travel-sub">奖项认证 · 时间线 · 官方入口 · 联名限定 · 周边商品</div>
           </div>
           <button type="button" class="travel-close" data-resource-close aria-label="关闭">✕</button>
         </div>
