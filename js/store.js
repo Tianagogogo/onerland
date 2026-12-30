@@ -822,6 +822,7 @@ function syncResourceAdminTrialUi() {
   const on = canSeeResourceAdminTrial();
   if (document.body) document.body.classList.toggle('resource-admin-enabled', on);
   document.querySelectorAll('.resource-admin-only').forEach(el => el.classList.toggle('hidden', !on));
+  if (typeof window.syncWorksAdminChrome === 'function') window.syncWorksAdminChrome();
 }
 window.canSeeResourceAdminTrial = canSeeResourceAdminTrial;
 window.syncResourceAdminTrialUi = syncResourceAdminTrialUi;
@@ -2282,9 +2283,10 @@ const SHOW_CATEGORY_META = {
   festival: { key: 'festival', label: '音乐节', icon: '🎪' },
   anniversary: { key: 'anniversary', label: '周年派对', icon: '🎂' },
   fanmeeting: { key: 'fanmeeting', label: '见面会', icon: '🤝' },
-  other: { key: 'other', label: '晚会/歌会/其他', icon: '✨' }
+  other: { key: 'other', label: '晚会/歌会/其他', icon: '✨' },
+  activity: { key: 'activity', label: '活动/盛典', icon: '🏆' }
 };
-const SHOW_CATEGORY_ORDER = ['tour', 'festival', 'anniversary', 'fanmeeting', 'other'];
+const SHOW_CATEGORY_ORDER = ['tour', 'festival', 'anniversary', 'fanmeeting', 'other', 'activity'];
 const SHOW_CATEGORY_ALIASES = {
   tour: 'tour', '巡演': 'tour', '巡回': 'tour', '巡回演唱会': 'tour', tour_show: 'tour',
   concert: 'tour', '演唱会': 'tour',
@@ -2292,7 +2294,8 @@ const SHOW_CATEGORY_ALIASES = {
   anniversary: 'anniversary', '周年': 'anniversary', '周年派对': 'anniversary', '周年庆': 'anniversary',
   '派对': 'anniversary', '生日会': 'anniversary', party: 'anniversary', birthday: 'anniversary',
   fanmeeting: 'fanmeeting', fan_meeting: 'fanmeeting', fansign: 'fanmeeting', '见面会': 'fanmeeting', '签售会': 'fanmeeting',
-  other: 'other', '其他': 'other', '其他演出': 'other', '晚会/歌会/其他': 'other', '晚会': 'other', '歌会': 'other', gala: 'other'
+  other: 'other', '其他': 'other', '其他演出': 'other', '晚会/歌会/其他': 'other', '晚会': 'other', '歌会': 'other', gala: 'other',
+  activity: 'activity', '活动/盛典': 'activity', '活动': 'activity', '盛典': 'activity'
 };
 
 // 仅按文案推断分类：识别不到返回 ''（交给调用方决定默认值）
@@ -2306,6 +2309,7 @@ function detectShowCategoryFromText(text) {
   if (/极尽声色/.test(probe)) return 'tour';
   if (/周年|anniversary/i.test(probe)) return 'anniversary';
   if (/晚会|歌会|gala/i.test(probe)) return 'other';
+  if (/盛典|颁奖|发布会|天然大会|品牌活动/i.test(probe)) return 'activity';
   if (/巡演|巡回|演唱会|concert|tour|派对|party|狂欢|chill/i.test(probe)) return 'tour';
   if (/见面会|签售|fan\s*meeting|fansign/i.test(probe)) return 'fanmeeting';
   return '';

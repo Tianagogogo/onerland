@@ -880,8 +880,7 @@
   function applyShowsV2Filter(filter, opts) {
     const o = opts || {};
     if (!isShowsV2TrialEnabled()) return;
-    let next = filter === 'ended' ? 'ended' : (filter === 'upcoming' ? 'upcoming' : (filter === 'screen' ? 'screen' : 'all'));
-    if (next === 'screen' && !(typeof canEditContent === 'function' && canEditContent())) next = 'upcoming';
+    let next = filter === 'ended' ? 'ended' : (filter === 'upcoming' ? 'upcoming' : 'all');
     if (typeof AppState !== 'undefined') AppState.showsV2Filter = next;
     const seg = document.getElementById('sp-filter-seg');
     if (seg) {
@@ -893,15 +892,11 @@
     }
     const upPane = document.getElementById('shows-pane-upcoming');
     const pastPane = document.getElementById('shows-pane-past');
-    const screenPane = document.getElementById('shows-pane-screen');
-    if (upPane) upPane.classList.toggle('hidden', next === 'ended' || next === 'screen');
-    if (pastPane) pastPane.classList.toggle('hidden', next === 'upcoming' || next === 'screen');
-    if (screenPane) screenPane.classList.toggle('hidden', next !== 'screen');
-    document.body.classList.toggle('shows-v2-screen-active', next === 'screen');
+    if (upPane) upPane.classList.toggle('hidden', next === 'ended');
+    if (pastPane) pastPane.classList.toggle('hidden', next === 'upcoming');
     if (o.render !== false) {
-      if (next !== 'ended' && next !== 'screen' && typeof renderTourCards === 'function') renderTourCards();
-      if (next !== 'upcoming' && next !== 'screen' && typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
-      if (next === 'screen' && typeof renderScreenWorks === 'function') renderScreenWorks();
+      if (next !== 'ended' && typeof renderTourCards === 'function') renderTourCards();
+      if (next !== 'upcoming' && typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
     }
     try { if (typeof refreshSegmentedThumbs === 'function') setTimeout(refreshSegmentedThumbs, 30); } catch (e) { /* ignore */ }
   }

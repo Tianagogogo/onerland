@@ -1,5 +1,5 @@
 /* 🎬 影视资源：ONER 团体与成员参演的综艺 / 电视剧 / 电影 / 短剧
-   独立于演出场次表，挂在演出页「影视资源」分段。数据源：./data/screen-works.json */
+   独立于演出场次表，挂在作品页「作品」顶部分段下的「影视」Tab。数据源：./data/screen-works.json */
 (function () {
   'use strict';
 
@@ -38,9 +38,15 @@
     return screenWorksState.type === 'all' || row.category === screenWorksState.type;
   }
 
+  function matchesMember(row, member) {
+    if (member === 'all') return true;
+    if (member === 'group') return Boolean(row.group);
+    if (row.group) return false;
+    return Array.isArray(row.members) && row.members.includes(member);
+  }
+
   function byMember(row) {
-    if (screenWorksState.member === 'all') return true;
-    return Array.isArray(row.members) && row.members.includes(screenWorksState.member);
+    return matchesMember(row, screenWorksState.member);
   }
 
   function filteredRows() {
@@ -48,7 +54,7 @@
   }
 
   function countForMember(member) {
-    return screenWorksState.rows.filter(row => byType(row) && (member === 'all' || (Array.isArray(row.members) && row.members.includes(member)))).length;
+    return screenWorksState.rows.filter(row => byType(row) && matchesMember(row, member)).length;
   }
 
   function loadScreenWorks(force) {
@@ -118,7 +124,7 @@
 
     const memberBox = document.getElementById('film-member-chips');
     if (memberBox) {
-      const options = [{ key: 'all', label: '全部' }].concat(SCREEN_MEMBERS.map(name => ({ key: name, label: name })));
+      const options = [{ key: 'all', label: '全部' }, { key: 'group', label: '团体' }].concat(SCREEN_MEMBERS.map(name => ({ key: name, label: name })));
       memberBox.innerHTML = options.map(opt => {
         const active = screenWorksState.member === opt.key;
         return `<button type="button" class="film-chip ${active ? 'is-active' : ''}" data-film-member="${esc(opt.key)}" onclick="setScreenWorkMember('${esc(opt.key)}')">${esc(opt.label)}<span class="film-chip-count">${countForMember(opt.key)}</span></button>`;
@@ -159,7 +165,7 @@
   }
 
   function setScreenWorkMember(member) {
-    const next = member === 'all' || SCREEN_MEMBERS.includes(member) ? member : 'all';
+    const next = member === 'all' || member === 'group' || SCREEN_MEMBERS.includes(member) ? member : 'all';
     screenWorksState.member = next;
     renderScreenWorks();
   }

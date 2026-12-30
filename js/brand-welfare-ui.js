@@ -50,7 +50,20 @@
   }
 
   function memberLabel(row) {
-    return rowMembers(row).join(' / ');
+    const members = rowMembers(row);
+    if (row && row.scope === 'group' && (members.includes('ONER') || members.length > 1)) return '全员';
+    return members.join(' / ');
+  }
+
+  function memberColor(row) {
+    const colors = (typeof ARTIST_COLORS !== 'undefined' && ARTIST_COLORS) || {};
+    const oner = colors['ONER'] || { bg: 'linear-gradient(135deg, #DD0514 0%, #8D0D0E 100%)', hex: '#DD0514' };
+    if (row && row.scope === 'group') return { bg: oner.bg || oner.hex, hex: oner.hex || '#DD0514' };
+    const names = rowMembers(row).filter(name => name && name !== 'ONER');
+    if (!names.length) return { bg: oner.bg || oner.hex, hex: oner.hex || '#DD0514' };
+    if (typeof brandCategoryColor === 'function') return brandCategoryColor(names.join('、'));
+    const item = colors[names[0]] || oner;
+    return { bg: item.bg || item.hex || oner.bg, hex: item.hex || oner.hex || '#DD0514' };
   }
 
   function matchesMember(row, member) {
@@ -104,15 +117,16 @@
   function cardHtml(row) {
     const poster = safeUrl(row.poster_url);
     const period = String(row.period_text || '').trim();
+    const color = memberColor(row);
     return `<article class="welfare-card">
       ${poster ? `<a class="welfare-poster" href="${esc(poster)}" target="_blank" rel="noopener noreferrer"><img src="${esc(poster)}" alt="${esc(row.title || '')}" loading="lazy" decoding="async"></a>` : ''}
       <div class="welfare-rail">
         <span class="welfare-date">${esc(formatDate(row.date))}</span>
-        <span class="welfare-dot" aria-hidden="true"></span>
+        <span class="welfare-dot" aria-hidden="true" style="background:${esc(color.hex)};box-shadow:0 0 0 3px color-mix(in srgb, ${esc(color.hex)} 12%, transparent)"></span>
       </div>
       <div class="welfare-content">
         <div class="welfare-top">
-          <span class="welfare-badge welfare-member">${esc(memberLabel(row))}</span>
+          <span class="welfare-badge welfare-member" style="background:${esc(color.bg)}">${esc(memberLabel(row))}</span>
           <span class="welfare-badge welfare-type">${esc(rowType(row))}</span>
           ${period ? `<span class="welfare-period">${esc(period)}</span>` : ''}
         </div>

@@ -377,9 +377,22 @@ function brandIsAdmin() {
 }
 
 function brandCategoryColor(category) {
-  if (category === '木子洋、灵超') return { bg: 'linear-gradient(135deg, #F59E0B 0%, #EC4899 100%)', hex: '#D97706' };
   const colors = (typeof ARTIST_COLORS !== 'undefined' && ARTIST_COLORS) || {};
-  const key = (category === 'ONER全员' || category === 'ONER') ? 'ONER' : category;
+  const raw = String(category || '').trim();
+  const key = (raw === 'ONER全员' || raw === 'ONER' || raw === '全员') ? 'ONER' : raw;
+  const parts = key.split(/[、,，/]+/).map(s => s.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    const items = parts.map(name => colors[name]).filter(Boolean);
+    if (items.length === parts.length) {
+      const hexes = items.map(item => item.hex).filter(Boolean);
+      const bg = hexes.length === parts.length
+        ? (typeof makeCpGradient === 'function' ? makeCpGradient(hexes[0], hexes[1]) : `linear-gradient(135deg, ${hexes[0]} 0%, ${hexes[1]} 100%)`)
+        : items[0].bg;
+      return { bg, hex: hexes[0] || items[0].hex || '#DD0514' };
+    }
+    const first = colors[parts[0]];
+    if (first) return { bg: first.bg || first.hex, hex: first.hex || '#DD0514' };
+  }
   const item = colors[key] || colors['ONER'] || {};
   return {
     bg: item.bg || 'linear-gradient(135deg, #DD0514 0%, #8D0D0E 100%)',

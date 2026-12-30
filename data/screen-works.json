@@ -12,7 +12,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-02",
@@ -27,7 +28,8 @@
       "岳岳",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-03",
@@ -42,7 +44,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-04",
@@ -57,7 +60,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-05",
@@ -72,7 +76,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-06",
@@ -87,7 +92,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-07",
@@ -102,7 +108,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-08",
@@ -130,7 +137,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-10",
@@ -158,7 +166,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-12",
@@ -173,7 +182,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-13",
@@ -253,7 +263,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-19",
@@ -268,7 +279,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-20",
@@ -283,7 +295,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-21",
@@ -311,7 +324,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-23",
@@ -352,7 +366,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-26",
@@ -367,7 +382,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-27",
@@ -382,7 +398,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-28",
@@ -397,7 +414,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-29",
@@ -412,7 +430,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-30",
@@ -427,7 +446,8 @@
       "木子洋",
       "灵超"
     ],
-    "status": "available"
+    "status": "available",
+    "group": true
   },
   {
     "id": "sw-31",

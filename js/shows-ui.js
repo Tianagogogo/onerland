@@ -243,6 +243,7 @@ function switchMainTab(tabId) {
   if (shouldRenderTab(tabId)) {
     if (tabId === 'home' && typeof renderHomeDashboard === 'function') renderHomeDashboard();
     if (tabId === 'shows') {
+      if (typeof resetWorksModeForEntry === 'function') resetWorksModeForEntry();
       if (typeof syncShowsV2Chrome === 'function') syncShowsV2Chrome();
       if (typeof renderTourCards === 'function') renderTourCards();
       if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
@@ -273,20 +274,17 @@ function switchMainTab(tabId) {
 
 // 档案页顶部并列切换：近期演出 / 往期演出
 function setShowsArchiveTab(tab) {
-  if (tab === 'screen' && !(typeof canEditContent === 'function' && canEditContent())) tab = 'upcoming';
   if (typeof window.setShowsV2Filter === 'function' && typeof window.isShowsV2TrialEnabled === 'function' && window.isShowsV2TrialEnabled()) {
-    window.setShowsV2Filter(tab === 'past' ? 'ended' : (tab === 'screen' ? 'screen' : 'upcoming'));
+    window.setShowsV2Filter(tab === 'past' ? 'ended' : 'upcoming');
     return;
   }
-  const next = tab === 'past' ? 'past' : (tab === 'screen' ? 'screen' : 'upcoming');
+  const next = tab === 'past' ? 'past' : 'upcoming';
   AppState.showsArchiveTab = next;
   const upPane = document.getElementById('shows-pane-upcoming');
   const pastPane = document.getElementById('shows-pane-past');
-  const screenPane = document.getElementById('shows-pane-screen');
   if (upPane) upPane.classList.toggle('hidden', next !== 'upcoming');
   if (pastPane) pastPane.classList.toggle('hidden', next !== 'past');
-  if (screenPane) screenPane.classList.toggle('hidden', next !== 'screen');
-  [['upcoming', 'shows-seg-upcoming'], ['past', 'shows-seg-past'], ['screen', 'shows-seg-screen']].forEach(([key, id]) => {
+  [['upcoming', 'shows-seg-upcoming'], ['past', 'shows-seg-past']].forEach(([key, id]) => {
     const btn = document.getElementById(id);
     if (!btn) return;
     const active = key === next;
@@ -295,8 +293,6 @@ function setShowsArchiveTab(tab) {
   });
   if (next === 'past') {
     if (typeof renderArchiveTimeline === 'function') renderArchiveTimeline();
-  } else if (next === 'screen') {
-    if (typeof renderScreenWorks === 'function') renderScreenWorks();
   } else if (typeof renderTourCards === 'function') {
     renderTourCards();
   }
