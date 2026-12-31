@@ -83,9 +83,10 @@ begin
 end;
 $$;
 
-revoke all on function public.admin_list_archive_category_overrides() from public;
-revoke all on function public.admin_set_archive_category_overrides(jsonb) from public;
-revoke all on function public.admin_delete_archive_category_overrides(text[]) from public;
+-- Supabase 会给新函数默认授予 anon/authenticated，必须显式一起收回
+revoke all on function public.admin_list_archive_category_overrides() from public, anon, authenticated;
+revoke all on function public.admin_set_archive_category_overrides(jsonb) from public, anon, authenticated;
+revoke all on function public.admin_delete_archive_category_overrides(text[]) from public, anon, authenticated;
 
 grant execute on function public.admin_list_archive_category_overrides() to service_role;
 grant execute on function public.admin_set_archive_category_overrides(jsonb) to service_role;
