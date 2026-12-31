@@ -858,8 +858,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1gcDjBsEEj",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7626031649851442082",
+   "url": "https://www.douyin.com/video/7626031649851442082",
+   "source": "ONER",
+   "date": "2026-04-08",
+   "desc": "又解锁一个新身份~ 很高兴成为 @airee安伊妮企业店 品牌大使 \n青春，不被定义\n而是一场自信发光、奔赴热爱的旅程 \n在人生的每个阶段——\n我们都需要把TOP级好状态拉满 \n未来，希望能和安伊妮一起\n开启万能控油新章，共赴青春之约💛 \n#安伊妮 #ONER #ONER岳岳 #ONER木子洋 #ONER灵超",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -2581,8 +2590,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1pSHQz4Eov",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7548417658086133042",
+   "url": "https://www.douyin.com/video/7548417658086133042",
+   "source": "岳岳",
+   "date": "2025-09-10",
+   "desc": "#星动营业中#",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -2606,8 +2624,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1oKHCz9Eih",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7548084466029727012",
+   "url": "https://www.douyin.com/video/7548084466029727012",
+   "source": "木子洋",
+   "date": "2025-09-09",
+   "desc": "😧#爱了爱了 #夏天该有的样子 #专业动作请勿模仿 #我又心动了",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -3070,8 +3097,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1p7tbzrEZa",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7536479206977310004",
+   "url": "https://www.douyin.com/video/7536479206977310004",
+   "source": "ONER",
+   "date": "2025-08-09",
+   "desc": "夏日炎炎，ONER如何保持肌肤状态时刻在线？修护泛红，强韧维稳，和#珀莱雅源力精华 一起，解锁ONER的夏日修护“肌”密！#珀莱雅",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -4446,8 +4482,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1tndfYfEzW",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7493506236667661605",
+   "url": "https://www.douyin.com/video/7493506236667661605",
+   "source": "",
+   "date": "2025-04-15",
+   "desc": "练习室报数 #舞蹈课堂随拍 #日常练舞记录 #今日份舞蹈打卡 #ONER #HIGH5",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -4501,8 +4546,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1a2o7Y9Eyz",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7493142526136700219",
+   "url": "https://www.douyin.com/video/7493142526136700219",
+   "source": "",
+   "date": "2025-04-14",
+   "desc": "今日声乐练习 #ootd穿搭 #反差感 #声乐练习",
+   "match_type": "manual-copy",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -4687,8 +4741,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1QVdLYyEDY",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7491680265190821179",
+   "url": "https://www.douyin.com/video/7491680265190821179",
+   "source": "",
+   "date": "2025-04-10",
+   "desc": "pong！#我收藏的春天 #浅跳一下 #ootd",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -4750,8 +4813,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1pxdpYSEQy",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7490942018999340298",
+   "url": "https://www.douyin.com/video/7490942018999340298",
+   "source": "木子洋",
+   "date": "2025-04-08",
+   "desc": "怎么没人用这歌🌚 #禁欲系 #硬照 #翻镜子反差感变装",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -4775,8 +4847,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1HtdpYEEdV",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7490908403812814137",
+   "url": "https://www.douyin.com/video/7490908403812814137",
+   "source": "岳岳",
+   "date": "2025-04-08",
+   "desc": "这把上点难度 #wakawaka #声乐练习 #我收藏的春天",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -4800,8 +4881,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1BvdpYCEkP",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7490550451742477628",
+   "url": "https://www.douyin.com/video/7490550451742477628",
+   "source": "",
+   "date": "2025-04-07",
+   "desc": "变一下👉 #镜头听指挥给我变装 #没见过系列 #我收藏的春天",
+   "match_type": "exact",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -4865,8 +4955,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1JjR6YdEVz",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7490175327205870905",
+   "url": "https://www.douyin.com/video/7490175327205870905",
+   "source": "灵超",
+   "date": "2025-04-06",
+   "desc": "天气不错，和@FunFun-范范 老师一起浅跳一下#抖音潮流舞蹈地图 #街头舞蹈 #我收藏的春天",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -4890,8 +4989,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1nVR6YZEJm",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7490170500321234236",
+   "url": "https://www.douyin.com/video/7490170500321234236",
+   "source": "岳岳",
+   "date": "2025-04-06",
+   "desc": "我也来看看“亚运会”！#XG北京演唱会 #ootd穿搭 #演唱会vlog",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -4992,8 +5100,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1kfRdYGEzh",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7489802728063929650",
+   "url": "https://www.douyin.com/video/7489802728063929650",
+   "source": "",
+   "date": "2025-04-05",
+   "desc": "墨镜大赏🕶️ #日常跳舞 #舞蹈随拍 #男团 #ONER #HIGH5",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -5017,8 +5134,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1FQZoYmEKb",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7489451245061606714",
+   "url": "https://www.douyin.com/video/7489451245061606714",
+   "source": "岳岳",
+   "date": "2025-04-04",
+   "desc": "和@FunFun-范范 老师下课一起随意跳跳🕺   #likejennie #浅跳一下 #舞蹈练习室",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -5080,8 +5206,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV17XZRYuE5Q",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7489069998523141433",
+   "url": "https://www.douyin.com/video/7489069998523141433",
+   "source": "岳岳",
+   "date": "2025-04-03",
+   "desc": "🎤 #浅唱一下 #声乐练习 #反差感",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -5196,8 +5331,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1XwZdYwER4",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7489064229274733881",
+   "url": "https://www.douyin.com/video/7489064229274733881",
+   "source": "木子洋",
+   "date": "2025-04-03",
+   "desc": "和阿麟来个双人版 #沈载伦进行曲 #太酷了 #腿长一米八 #舞蹈练习",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -5338,8 +5482,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1LvfNYhEJP",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7480509408863128851",
+   "url": "https://www.douyin.com/video/7480509408863128851",
+   "source": "木子洋",
+   "date": "2025-03-11",
+   "desc": "高跟鞋舞台挑战👌#Scandle#舞台 #练习室",
+   "match_type": "bili-source-link",
+   "date_diff_days": 22
+  },
   "weibo_post": null
  },
  {
@@ -5426,8 +5579,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV19YZ6YREkL",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7486113106893065532",
+   "url": "https://www.douyin.com/video/7486113106893065532",
+   "source": "岳岳",
+   "date": "2025-03-26",
+   "desc": "这首是真难唱啊，要去上声乐课了 #音域练习 #声乐练习 #citymovie",
+   "match_type": "bili-source-link",
+   "date_diff_days": 5
+  },
   "weibo_post": null
  },
  {
@@ -5451,8 +5613,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1XvZ6YWE6j",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7484980814178995516",
+   "url": "https://www.douyin.com/video/7484980814178995516",
+   "source": "岳岳",
+   "date": "2025-03-23",
+   "desc": "妆发间隙小唱 #音域练习 #citymovie",
+   "match_type": "bili-source-link",
+   "date_diff_days": 8
+  },
   "weibo_post": null
  },
  {
@@ -5476,8 +5647,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1SkZ6YUEjU",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7481639578428853561",
+   "url": "https://www.douyin.com/video/7481639578428853561",
+   "source": "灵超",
+   "date": "2025-03-14",
+   "desc": "突击训练小有成果 #初中生恋爱 #练习室",
+   "match_type": "bili-source-link",
+   "date_diff_days": 17
+  },
   "weibo_post": null
  },
  {
@@ -5501,8 +5681,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1oxZ6Y8E1J",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7487597633662455099",
+   "url": "https://www.douyin.com/video/7487597633662455099",
+   "source": "木子洋",
+   "date": "2025-03-30",
+   "desc": "Vlog来了！（下） #我收藏的春天 #vlog #去想去的地方",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -5526,8 +5715,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1ZxZ6Y8Eak",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7486827628406656308",
+   "url": "https://www.douyin.com/video/7486827628406656308",
+   "source": "木子洋",
+   "date": "2025-03-28",
+   "desc": "Vlog来了！（上） #旅行 #旅行vlog #钓鱼之王 #我收藏的春天",
+   "match_type": "bili-source-link",
+   "date_diff_days": 2
+  },
   "weibo_post": null
  },
  {
@@ -7081,8 +7279,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1NH4y1N7CK",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7359802553158077696",
+   "url": "https://www.douyin.com/video/7359802553158077696",
+   "source": "木子洋",
+   "date": "2024-04-20",
+   "desc": "春意正浓，牡丹盛开，欢迎大家来我的家乡菏泽游玩，感受菏泽的别样景色，尝尝菏泽的特色美食 #来给菏泽牡丹上分 #菏泽值得被大家看到",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -7497,8 +7704,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1NH4y1q7BV",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "65509f850000000017034e5e",
+   "url": "https://www.xiaohongshu.com/explore/65509f850000000017034e5e",
+   "source": "",
+   "date": "2023-11-12",
+   "desc": "马上见面！",
+   "match_type": "manual-copy",
+   "date_diff_days": 2
+  },
   "weibo_post": null
  },
  {
@@ -7576,8 +7792,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Fu4y1b7zE",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7297954312314014976",
+   "url": "https://www.douyin.com/video/7297954312314014976",
+   "source": "灵超",
+   "date": "2023-11-05",
+   "desc": "🧩🎃🪓･.｡#星引力计划 #星动日记 #治愈系",
+   "match_type": "bili-source-link",
+   "date_diff_days": 8
+  },
   "weibo_post": null
  },
  {
@@ -7979,8 +8204,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1oC4y1U7vF",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7297949983305714979",
+   "url": "https://www.douyin.com/video/7297949983305714979",
+   "source": "木子洋",
+   "date": "2023-11-05",
+   "desc": "👌👌🏿#星引力计划 #这谁顶得住啊 #氛围感",
+   "match_type": "bili-source-link",
+   "date_diff_days": 7
+  },
   "weibo_post": null
  },
  {
@@ -8029,8 +8263,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1wC4y1S7gE",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7298312799971822883",
+   "url": "https://www.douyin.com/video/7298312799971822883",
+   "source": "",
+   "date": "2023-11-06",
+   "desc": "👓来了 #星引力计划 #生图 #禁欲系",
+   "match_type": "exact",
+   "date_diff_days": 6
+  },
   "weibo_post": null
  },
  {
@@ -8054,8 +8297,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1ia4y1S732",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7297952194018413876",
+   "url": "https://www.douyin.com/video/7297952194018413876",
+   "source": "岳岳",
+   "date": "2023-11-05",
+   "desc": "⛺.· ★☠️*.☆#星引力计划 #氛围感",
+   "match_type": "bili-source-link",
+   "date_diff_days": 7
+  },
   "weibo_post": null
  },
  {
@@ -8442,8 +8694,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1ca4y197Te",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7296457759321640244",
+   "url": "https://www.douyin.com/video/7296457759321640244",
+   "source": "木子洋",
+   "date": "2023-11-01",
+   "desc": "👌#星引力计划 #星动秋游季",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -8620,8 +8881,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1wc411Z7Qh",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7293518152002964751",
+   "url": "https://www.douyin.com/video/7293518152002964751",
+   "source": "",
+   "date": "2023-10-24",
+   "desc": "人生打卡地👌#星动秋游季 #150种星体验  #保持热爱奔赴山海",
+   "match_type": "exact",
+   "date_diff_days": 2
+  },
   "weibo_post": null
  },
  {
@@ -8684,8 +8954,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV18Q4y1W7oc",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7293853131543252264",
+   "url": "https://www.douyin.com/video/7293853131543252264",
+   "source": "木子洋",
+   "date": "2023-10-25",
+   "desc": "👌#星动秋游季 #150种星体验",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -8759,8 +9038,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1vj411i7Ht",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7293107486419111208",
+   "url": "https://www.douyin.com/video/7293107486419111208",
+   "source": "灵超",
+   "date": "2023-10-23",
+   "desc": "各位最近天冷加衣#氛围感 #星动秋游季 #150种星体验",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": {
    "post_id": "4960091725627701",
    "mblogid": "Npdg8nC1n",
@@ -8789,8 +9077,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1tc411o7Nh",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7293095355254689064",
+   "url": "https://www.douyin.com/video/7293095355254689064",
+   "source": "",
+   "date": "2023-10-23",
+   "desc": "sit🤞#150种星体验 #星动秋游季#薇霖编舞",
+   "match_type": "exact",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -9049,8 +9346,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1DN4y1y73Y",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7287924027975306548",
+   "url": "https://www.douyin.com/video/7287924027975306548",
+   "source": "灵超",
+   "date": "2023-10-09",
+   "desc": "💥#打卡一个新look  #星引力计划",
+   "match_type": "bili-source-link",
+   "date_diff_days": 2
+  },
   "weibo_post": null
  },
  {
@@ -9358,8 +9664,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1w94y1h7Tc",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7285286395394952482",
+   "url": "https://www.douyin.com/video/7285286395394952482",
+   "source": "岳岳",
+   "date": "2023-10-02",
+   "desc": "游泳圈可以不要，但是这个浮板用一下应该也没关系吧！10月5日来看#力争上游旱鸭子季 #运动 #游泳",
+   "match_type": "bili-source-link",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -9596,8 +9911,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1iu411u79G",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "6516942e0000000022029b35",
+   "url": "https://www.xiaohongshu.com/explore/6516942e0000000022029b35",
+   "source": "",
+   "date": "2023-09-29",
+   "desc": "假日灵｜中秋节快乐🌕",
+   "match_type": "similar",
+   "date_diff_days": 1
+  },
   "weibo_post": {
    "post_id": "4951389535738519",
    "mblogid": "NlySlo4QL",
@@ -9690,8 +10014,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV16N4y1Z7sN",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7283817183430413620",
+   "url": "https://www.douyin.com/video/7283817183430413620",
+   "source": "",
+   "date": "2023-09-28",
+   "desc": "银发限定 #打卡一个新look",
+   "match_type": "exact",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -9966,8 +10299,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1rj41187co",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7282718023868271924",
+   "url": "https://www.douyin.com/video/7282718023868271924",
+   "source": "",
+   "date": "2023-09-25",
+   "desc": "𝐇𝐨𝐨！#打卡一个新look #hello时尚季",
+   "match_type": "exact",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -10030,8 +10372,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1J84y1D7vK",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7281632440857201955",
+   "url": "https://www.douyin.com/video/7281632440857201955",
+   "source": "木子洋",
+   "date": "2023-09-22",
+   "desc": "#亚运盲盒 #杭州亚运会 亚运会加油⛽️",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -10055,8 +10406,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1k8411y7UB",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7281633147207421218",
+   "url": "https://www.douyin.com/video/7281633147207421218",
+   "source": "灵超",
+   "date": "2023-09-22",
+   "desc": "#亚运盲盒 #杭州亚运会 为杭州亚运会加油！",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -10257,8 +10617,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Pz4y1L7oR",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7279030480803024163",
+   "url": "https://www.douyin.com/video/7279030480803024163",
+   "source": "木子洋",
+   "date": "2023-09-15",
+   "desc": "🍺#迷走神经木子洋 #打卡一个新look #氛围感",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -10360,8 +10729,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1oV411w7PU",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7278641174401830178",
+   "url": "https://www.douyin.com/video/7278641174401830178",
+   "source": "岳岳",
+   "date": "2023-09-14",
+   "desc": "和 @ONER 一起 #合拍 整一个！#咒快嘴rap挑战 #什么叫说唱天花板",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -10424,8 +10802,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV12F411D7LN",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7278278738255629583",
+   "url": "https://www.douyin.com/video/7278278738255629583",
+   "source": "",
+   "date": "2023-09-13",
+   "desc": "你在干嘛#小猪登场 #打卡一个新look",
+   "match_type": "exact",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -10555,8 +10942,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1ZP41187jo",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7277905666839285044",
+   "url": "https://www.douyin.com/video/7277905666839285044",
+   "source": "木子洋",
+   "date": "2023-09-12",
+   "desc": "🍺#迷走神经木子洋 #氛围感 #黑白系",
+   "match_type": "bili-source-link",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -10912,8 +11308,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1vH4y1Q7vs",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7270066150262820111",
+   "url": "https://www.douyin.com/video/7270066150262820111",
+   "source": "灵超",
+   "date": "2023-08-22",
+   "desc": "今晚8点，抖音#七夕限定星动 直播歌会，记得来看～",
+   "match_type": "bili-source-link",
+   "date_diff_days": 14
+  },
   "weibo_post": null
  },
  {
@@ -11003,8 +11408,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1tu4y1y7mw",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7270107320779164980",
+   "url": "https://www.douyin.com/video/7270107320779164980",
+   "source": "灵超",
+   "date": "2023-08-22",
+   "desc": "#ONER 全新单曲《𝙎𝙝𝙢𝙞𝙡𝙮》预告\n真挚心意诉说 浪漫乐声流淌\n 𝟮𝟬𝟮𝟯.𝟬𝟴.𝟯𝟬 𝟭𝟵:𝟮𝟭 🎶聆听爱\n#岳岳 #木子洋 #灵超 #Shmily",
+   "match_type": "bili-source-link",
+   "date_diff_days": 14
+  },
   "weibo_post": null
  },
  {
@@ -11108,8 +11522,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1qG411o7Xz",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7267488529653959971",
+   "url": "https://www.douyin.com/video/7267488529653959971",
+   "source": "灵超",
+   "date": "2023-08-15",
+   "desc": "‧⁺◟꒰🧚🌳꒱˚ ༘♡🍃#少年感",
+   "match_type": "bili-source-link",
+   "date_diff_days": 5
+  },
   "weibo_post": null
  },
  {
@@ -11167,8 +11590,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1e14y117UE",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7267135492741713206",
+   "url": "https://www.douyin.com/video/7267135492741713206",
+   "source": "木子洋",
+   "date": "2023-08-14",
+   "desc": "😊",
+   "match_type": "bili-source-link",
+   "date_diff_days": 6
+  },
   "weibo_post": null
  },
  {
@@ -11225,8 +11657,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1v14y117mj",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7268941440611290420",
+   "url": "https://www.douyin.com/video/7268941440611290420",
+   "source": "",
+   "date": "2023-08-19",
+   "desc": "𝟮𝟬𝟮𝟯 𝑶𝑵𝑬𝑹 夏日五周年派对 「𝑺𝑼𝑴𝑴𝑬𝑹 𝑻𝑰𝑴𝑬 𝟱𝒕𝒉 𝑭𝑨𝑵 𝑴𝑬𝑬𝑻𝑰𝑵𝑮 」8月26日青岛不见不散！#ONER夏日五周年派对#好好生活节#抖音演出季",
+   "match_type": "similar",
+   "date_diff_days": 1
+  },
   "weibo_post": {
    "post_id": "4936540851280183",
    "mblogid": "NfkAR5n27",
@@ -11254,8 +11695,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1zN4y1d7qv",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7268941440611290420",
+   "url": "https://www.douyin.com/video/7268941440611290420",
+   "source": "",
+   "date": "2023-08-19",
+   "desc": "𝟮𝟬𝟮𝟯 𝑶𝑵𝑬𝑹 夏日五周年派对 「𝑺𝑼𝑴𝑴𝑬𝑹 𝑻𝑰𝑴𝑬 𝟱𝒕𝒉 𝑭𝑨𝑵 𝑴𝑬𝑬𝑻𝑰𝑵𝑮 」8月26日青岛不见不散！#ONER夏日五周年派对#好好生活节#抖音演出季",
+   "match_type": "contains/high",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -11554,8 +12004,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1B14y1q7qF",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7265652350432349479",
+   "url": "https://www.douyin.com/video/7265652350432349479",
+   "source": "ONER",
+   "date": "2023-08-10",
+   "desc": "2023 𝑶𝑵𝑬𝑹 夏日五周年派对\n「𝑺𝑼𝑴𝑴𝑬𝑹 𝑻𝑰𝑴𝑬 𝟓𝐭𝐡 𝑭𝑨𝑵 𝑴𝑬𝑬𝑻𝑰𝑵𝑮 」\n                      \n            「海边户外狂欢 等你来玩」\n                   ⏳8月26日 青岛⏳\n                   🎫8月12日 启售 🎫",
+   "match_type": "bili-source-link",
+   "date_diff_days": 4
+  },
   "weibo_post": null
  },
  {
@@ -11721,8 +12180,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1J94y1q7LZ",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7257724963464023357",
+   "url": "https://www.douyin.com/video/7257724963464023357",
+   "source": "",
+   "date": "2023-07-20",
+   "desc": "早上好呀😄#迷之角度 #赖床分子 #躺在床上的你 #不想起床 #起床困难户",
+   "match_type": "exact",
+   "date_diff_days": 2
+  },
   "weibo_post": null
  },
  {
@@ -11746,8 +12214,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1B14y1Q7eb",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7257861163428465961",
+   "url": "https://www.douyin.com/video/7257861163428465961",
+   "source": "",
+   "date": "2023-07-20",
+   "desc": "周日见\n#oner无限未来巡演",
+   "match_type": "exact",
+   "date_diff_days": 2
+  },
   "weibo_post": null
  },
  {
@@ -11771,8 +12248,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Uu4y1m7uD",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7257530876710407443",
+   "url": "https://www.douyin.com/video/7257530876710407443",
+   "source": "",
+   "date": "2023-07-19",
+   "desc": "说点什么8 \n#oner无限未来巡演",
+   "match_type": "exact",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -11825,8 +12311,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1ZW4y1R7iq",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7255646398979296568",
+   "url": "https://www.douyin.com/video/7255646398979296568",
+   "source": "岳岳",
+   "date": "2023-07-14",
+   "desc": "#AI改编大貔貅  科学青年岳岳@岳岳PINKRAY  通过给AI指令，将《大貔貅》改编为《大未来》，一起来听听这魔性又洗脑的旋律吧 #未来中国",
+   "match_type": "bili-source-link",
+   "date_diff_days": 2
+  },
   "weibo_post": null
  },
  {
@@ -11977,8 +12472,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV18V4y1b7qj",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7254174279401606461",
+   "url": "https://www.douyin.com/video/7254174279401606461",
+   "source": "木子洋",
+   "date": "2023-07-10",
+   "desc": "🍺#oner无限未来巡演",
+   "match_type": "bili-source-link",
+   "date_diff_days": 4
+  },
   "weibo_post": null
  },
  {
@@ -12002,8 +12506,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1rm4y1E7g1",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7253429701249617211",
+   "url": "https://www.douyin.com/video/7253429701249617211",
+   "source": "",
+   "date": "2023-07-08",
+   "desc": "小酌一下#oner无限未来巡演 #星引力计划",
+   "match_type": "exact",
+   "date_diff_days": 6
+  },
   "weibo_post": null
  },
  {
@@ -12398,8 +12911,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1xP411v7H3",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7247761377069174074",
+   "url": "https://www.douyin.com/video/7247761377069174074",
+   "source": "岳岳",
+   "date": "2023-06-23",
+   "desc": "🖤舞台见#oner无限未来巡演 #星引力计划",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -12423,8 +12945,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1PW4y1D7Ev",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7247447975436275001",
+   "url": "https://www.douyin.com/video/7247447975436275001",
+   "source": "岳岳",
+   "date": "2023-06-22",
+   "desc": "♥️#oner无限未来巡演 #星引力计划",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -12448,8 +12979,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1d14y1m7mL",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7246404435314838841",
+   "url": "https://www.douyin.com/video/7246404435314838841",
+   "source": "",
+   "date": "2023-06-19",
+   "desc": "嘿 #oner无限未来巡演 #星引力计划",
+   "match_type": "exact",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -12541,8 +13081,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1cM4y1e7qP",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7245216390548966713",
+   "url": "https://www.douyin.com/video/7245216390548966713",
+   "source": "",
+   "date": "2023-06-16",
+   "desc": "一遍过😎#oner无限未来巡演 #星引力计划 #拍拿放挑战",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -12664,8 +13213,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1ZW4y1D7Jx",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7244775937961708859",
+   "url": "https://www.douyin.com/video/7244775937961708859",
+   "source": "",
+   "date": "2023-06-15",
+   "desc": "谁还不会唱？#oner无限未来巡演 #星引力计划",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -12750,8 +13308,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1TV4y1m7V7",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7243426609586392375",
+   "url": "https://www.douyin.com/video/7243426609586392375",
+   "source": "ONER",
+   "date": "2023-06-11",
+   "desc": "沈阳巡演下班之“人类返祖现场”#oner无限未来巡演 #岳岳pinkray #木子洋 #灵超",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": {
    "post_id": "4911567588301074",
    "mblogid": "N4QVoyPui",
@@ -12818,8 +13385,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1sL411i7MF",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7242641314137902393",
+   "url": "https://www.douyin.com/video/7242641314137902393",
+   "source": "",
+   "date": "2023-06-09",
+   "desc": "沈阳见💙#oner无限未来巡演",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -12882,8 +13458,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1oL411v7zR",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7241526268838038844",
+   "url": "https://www.douyin.com/video/7241526268838038844",
+   "source": "",
+   "date": "2023-06-06",
+   "desc": "“阿童木”候场#oner无限未来巡演 #星引力计划",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -12936,8 +13521,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1WX4y187Wh",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7240755906848329019",
+   "url": "https://www.douyin.com/video/7240755906848329019",
+   "source": "",
+   "date": "2023-06-04",
+   "desc": "重庆🟦#oner无限未来巡演 #我收藏的夏天",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -13023,8 +13617,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1HM4y1e754",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7239689234733452603",
+   "url": "https://www.douyin.com/video/7239689234733452603",
+   "source": "",
+   "date": "2023-06-01",
+   "desc": "节日快乐 #straight #我收藏的夏天 #六一限定小可爱上线",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -13082,8 +13685,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Lk4y1s791",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7239692007415778620",
+   "url": "https://www.douyin.com/video/7239692007415778620",
+   "source": "",
+   "date": "2023-06-01",
+   "desc": "六一快乐嘿 #我收藏的夏天 #纸飞机童年变装",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -13285,8 +13897,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV15o4y1M7xK",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7238579248116600120",
+   "url": "https://www.douyin.com/video/7238579248116600120",
+   "source": "",
+   "date": "2023-05-29",
+   "desc": "进淄赶烤了#夜市里的烟火气 #淄博美食 #星引力计划",
+   "match_type": "contains/high",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -13339,8 +13960,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV12h4y1R7MA",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7238232172384111931",
+   "url": "https://www.douyin.com/video/7238232172384111931",
+   "source": "",
+   "date": "2023-05-28",
+   "desc": "集合！拍照啦！#oner无限未来巡演 #岳岳pinkray #木子洋 #灵超",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -13465,8 +14095,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Ld4y1f7oq",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7237470883458125093",
+   "url": "https://www.douyin.com/video/7237470883458125093",
+   "source": "",
+   "date": "2023-05-26",
+   "desc": "南京🧩#oner无限未来巡演 #oner寻找最强万能人 #星引力计划",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -13490,8 +14129,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1ud4y1f7yn",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7237468894414359868",
+   "url": "https://www.douyin.com/video/7237468894414359868",
+   "source": "",
+   "date": "2023-05-26",
+   "desc": "南京回顾#oner无限未来巡演 #oner寻找最强万能人 #星引力计划",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -14411,8 +15059,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Yg4y1V7nv",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7232997942209137923",
+   "url": "https://www.douyin.com/video/7232997942209137923",
+   "source": "",
+   "date": "2023-05-14",
+   "desc": "准备就绪 #oner无限未来巡演 #星引力计划 #听一场live",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -14508,8 +15165,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Ws4y137KD",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7230397987485256997",
+   "url": "https://www.douyin.com/video/7230397987485256997",
+   "source": "ONER",
+   "date": "2023-05-07",
+   "desc": "ONER【无限未来·Future X】春夏全国巡演南京站-舞台时刻#岳岳pinkray #木子洋 #灵超 #现场版live #神级现场",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": {
    "post_id": "4898842624136368",
    "mblogid": "MFtlAhm3C",
@@ -14902,8 +15568,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Cs4y1R7r5",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7222643100844313913",
+   "url": "https://www.douyin.com/video/7222643100844313913",
+   "source": "",
+   "date": "2023-04-16",
+   "desc": "出道第一天，一些小beautiful😉#星引力计划 #耽误你几秒心动一下 #氛围感",
+   "match_type": "contains/high",
+   "date_diff_days": 0
+  },
   "weibo_post": {
    "post_id": "4891269719655291",
    "mblogid": "MCildEvMv",
@@ -15201,8 +15876,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1wM4y1C72p",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7208112098117733687",
+   "url": "https://www.douyin.com/video/7208112098117733687",
+   "source": "",
+   "date": "2023-03-08",
+   "desc": "佩特拉古城—久违的徒步之旅 #抖音星愿季 #星引力计划 #旅行vlog",
+   "match_type": "contains/high",
+   "date_diff_days": 1
+  },
   "weibo_post": {
    "post_id": "4877180046148876",
    "mblogid": "MwnNWpNBq",
@@ -15710,8 +16394,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1uj411V7iB",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7202575837546220838",
+   "url": "https://www.douyin.com/video/7202575837546220838",
+   "source": "",
+   "date": "2023-02-21",
+   "desc": "来点正经的 #眨眼卡点挑战#抖音星愿季",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -16171,8 +16864,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1w8411u7iY",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7197033440905055499",
+   "url": "https://www.douyin.com/video/7197033440905055499",
+   "source": "",
+   "date": "2023-02-06",
+   "desc": "我准备好了！！！哈哈哈哈哈",
+   "match_type": "contains/high",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -16196,8 +16898,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Z8411M78K",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7197028553874017573",
+   "url": "https://www.douyin.com/video/7197028553874017573",
+   "source": "",
+   "date": "2023-02-06",
+   "desc": "人生如旷野 #星引力计划 #这个bgm的氛围感太绝了",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -16276,8 +16987,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1N841137SM",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7196154866278927672",
+   "url": "https://www.douyin.com/video/7196154866278927672",
+   "source": "灵超",
+   "date": "2023-02-04",
+   "desc": "🕶️💥#帅炸了 #巡演",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -16369,8 +17089,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1xT411d792",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7196152157551283514",
+   "url": "https://www.douyin.com/video/7196152157551283514",
+   "source": "",
+   "date": "2023-02-04",
+   "desc": "相逢终有期#向全世界安利 #感受舞台魅力",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -16864,8 +17593,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1rd4y1W75f",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7187322164645825847",
+   "url": "https://www.douyin.com/video/7187322164645825847",
+   "source": "木子洋",
+   "date": "2023-01-11",
+   "desc": "#木子洋新剧定档 何不微笑，阳光正好， 1月16日与何阳光一起共赴青春之约！#网剧积极的生活吧",
+   "match_type": "visual-cover",
+   "date_diff_days": 17
+  },
   "weibo_post": null
  },
  {
@@ -17312,8 +18050,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV168411K7Sj",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7185394183648152888",
+   "url": "https://www.douyin.com/video/7185394183648152888",
+   "source": "",
+   "date": "2023-01-06",
+   "desc": "I think I‘ve seen this film before#星引力计划 #氛围感 #耽误你几秒心动一下",
+   "match_type": "contains/high",
+   "date_diff_days": 1
+  },
   "weibo_post": {
    "post_id": "4855070577921545",
    "mblogid": "Mn6DvxeKR",
@@ -17449,8 +18196,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV15D4y1V7eo",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7185137960390544677",
+   "url": "https://www.douyin.com/video/7185137960390544677",
+   "source": "",
+   "date": "2023-01-05",
+   "desc": "mua～#舞台 #livehouse #向全世界安利",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -17761,8 +18517,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1wd4y1E7Kt",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7183302084601662781",
+   "url": "https://www.douyin.com/video/7183302084601662781",
+   "source": "",
+   "date": "2022-12-31",
+   "desc": "小总结一波🥳#星引力计划 #这一年的变化 #我的12个月回忆卡点",
+   "match_type": "exact",
+   "date_diff_days": 5
+  },
   "weibo_post": null
  },
  {
@@ -18215,8 +18980,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1j14y1P7L8",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7179519390998711612",
+   "url": "https://www.douyin.com/video/7179519390998711612",
+   "source": "",
+   "date": "2022-12-21",
+   "desc": "晒娃瘾犯了😁#萌宠出道计划 #可爱到爆炸💥 #小奶狗成长记",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -18449,8 +19223,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1s14y1T7L6",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7175827836098465084",
+   "url": "https://www.douyin.com/video/7175827836098465084",
+   "source": "木子洋",
+   "date": "2022-12-11",
+   "desc": "😁#星引力计划 #气氛到这了 #上才艺",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -18513,8 +19296,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1uG411M7aR",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7174770129597762876",
+   "url": "https://www.douyin.com/video/7174770129597762876",
+   "source": "",
+   "date": "2022-12-08",
+   "desc": "绷带艺术 #星引力计划 #舞台 #感受舞台魅力",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -18577,8 +19369,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1B14y1K729",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7174728045629099301",
+   "url": "https://www.douyin.com/video/7174728045629099301",
+   "source": "",
+   "date": "2022-12-08",
+   "desc": "🍼fufu #星引力计划 #小奶狗成长记  #萌宠出道计划",
+   "match_type": "contains/high",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -18626,8 +19427,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Rv4y1d7gv",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7171412406097169671",
+   "url": "https://www.douyin.com/video/7171412406097169671",
+   "source": "",
+   "date": "2022-11-29",
+   "desc": "夜幕已降临 #星引力计划 #舞台 #感受舞台魅力",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -18690,8 +19500,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1SW4y1H7pF",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7169197291658644749",
+   "url": "https://www.douyin.com/video/7169197291658644749",
+   "source": "",
+   "date": "2022-11-23",
+   "desc": "哈🫤#星引力计划 #舞台 #一眼沦陷",
+   "match_type": "exact",
+   "date_diff_days": 3
+  },
   "weibo_post": null
  },
  {
@@ -18754,8 +19573,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1bG4y157nb",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7169937760210472222",
+   "url": "https://www.douyin.com/video/7169937760210472222",
+   "source": "",
+   "date": "2022-11-25",
+   "desc": "岁寒 时深 #星引力计划 #氛围感 #禁欲系",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -18818,8 +19646,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1AG4y1d755",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7169179848777288968",
+   "url": "https://www.douyin.com/video/7169179848777288968",
+   "source": "",
+   "date": "2022-11-23",
+   "desc": "如果你喜欢 #蛊王 #星引力计划 #舞台 #巡演",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -18980,8 +19817,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1X24y1y78V",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7167289279255678245",
+   "url": "https://www.douyin.com/video/7167289279255678245",
+   "source": "",
+   "date": "2022-11-18",
+   "desc": "啊哦 #星引力计划 #舞台 #气氛到这了",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -19207,8 +20053,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV13G411c7Rs",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7166196071717260551",
+   "url": "https://www.douyin.com/video/7166196071717260551",
+   "source": "",
+   "date": "2022-11-15",
+   "desc": "暖冬限定 #一眼沦陷 #糟糕是心动的感觉",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -19763,8 +20618,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1cK411m7uG",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7162124152759930149",
+   "url": "https://www.douyin.com/video/7162124152759930149",
+   "source": "",
+   "date": "2022-11-04",
+   "desc": "无限靠近我 #星引力计划 #禁欲系 #氛围感 #破碎感 #舞台",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -20013,8 +20877,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1F14y1V7et",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7161048887170534670",
+   "url": "https://www.douyin.com/video/7161048887170534670",
+   "source": "岳岳",
+   "date": "2022-11-01",
+   "desc": "快给🍬！妆容指路👉🏻@郭郭YOYO   #万圣节 #万圣节妆容 #星引力计划 #不给糖就捣蛋",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -20397,8 +21270,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1o14y1j7f1",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7153223386376719647",
+   "url": "https://www.douyin.com/video/7153223386376719647",
+   "source": "",
+   "date": "2022-10-11",
+   "desc": "风起心动 #星引力计划 #慢动作 #氛围感",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -20422,8 +21304,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1oB4y1j7qQ",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "6343fdf1000000001d012ad8",
+   "url": "https://www.xiaohongshu.com/explore/6343fdf1000000001d012ad8",
+   "source": "灵超",
+   "date": "2022-10-10",
+   "desc": "逛展灵｜Art Time",
+   "match_type": "visual-cover",
+   "date_diff_days": 1
+  },
   "weibo_post": {
    "post_id": "4822745147247191",
    "mblogid": "M9xHIupkb",
@@ -20491,8 +21382,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1tD4y1y71Y",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7152837538414103815",
+   "url": "https://www.douyin.com/video/7152837538414103815",
+   "source": "木子洋",
+   "date": "2022-10-10",
+   "desc": "试试这个bgm8\n #星引力计划 #少年感",
+   "match_type": "visual-cover",
+   "date_diff_days": 3
+  },
   "weibo_post": {
    "post_id": "4822007710221703",
    "mblogid": "M9ewj0VFR",
@@ -20520,8 +21420,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV15N4y1N7Vb",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "633bcd78000000000b012d52",
+   "url": "https://www.xiaohongshu.com/explore/633bcd78000000000b012d52",
+   "source": "灵超",
+   "date": "2022-10-04",
+   "desc": "鉴香灵｜闻香",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -21042,8 +21951,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV19D4y1q7Ns",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7143931265937460493",
+   "url": "https://www.douyin.com/video/7143931265937460493",
+   "source": "",
+   "date": "2022-09-16",
+   "desc": "感觉至上 #星引力计划 #禁欲系 #闪亮星造型",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -21793,8 +22711,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Qd4y1d72D",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7136465637441883406",
+   "url": "https://www.douyin.com/video/7136465637441883406",
+   "source": "",
+   "date": "2022-08-27",
+   "desc": "明天展现一下无敌臂力💪猜猜我会往冰箱里放什么🤔 #向前冲@向前冲",
+   "match_type": "contains/high",
+   "date_diff_days": 0
+  },
   "weibo_post": {
    "post_id": "4807149765527548",
    "mblogid": "M2ZZSnbY0",
@@ -22718,8 +23645,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1cY4y1c7ki",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7130974310151326989",
+   "url": "https://www.douyin.com/video/7130974310151326989",
+   "source": "",
+   "date": "2022-08-12",
+   "desc": "唔唔唔…#星引力计划 #艳绝了 #艳这首歌绝了 #艳翻唱",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -22827,8 +23763,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1914y1t79s",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7130237953044909348",
+   "url": "https://www.douyin.com/video/7130237953044909348",
+   "source": "ONER",
+   "date": "2022-08-10",
+   "desc": "#向前冲 又来整活儿了，冰箱应援来一波儿！@向前冲 #星引力计划",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": {
    "post_id": "4801031034378058",
    "mblogid": "M0qOXimVQ",
@@ -23107,8 +24052,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1PS4y147qc",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7127997510769052964",
+   "url": "https://www.douyin.com/video/7127997510769052964",
+   "source": "",
+   "date": "2022-08-04",
+   "desc": "比巴啵啵啵 #星引力计划 #七夕星动一下",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -23132,8 +24086,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1PB4y1k7LV",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7127997428938099975",
+   "url": "https://www.douyin.com/video/7127997428938099975",
+   "source": "",
+   "date": "2022-08-04",
+   "desc": "来，抱一下 #星引力计划 #七夕星动一下",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -24180,8 +25143,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1TU4y1B78C",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7119859130587712782",
+   "url": "https://www.douyin.com/video/7119859130587712782",
+   "source": "",
+   "date": "2022-07-13",
+   "desc": "你在看哪里 #黑马计划 #眼神杀",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -24632,8 +25604,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1mG411s7p1",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7114433517374770446",
+   "url": "https://www.douyin.com/video/7114433517374770446",
+   "source": "",
+   "date": "2022-06-29",
+   "desc": "《单身俱乐部》舞台纯享版 #ONER镜象马戏团首唱会",
+   "match_type": "similar",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -24759,8 +25740,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1mv4y1M7ao",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7113135294961995039",
+   "url": "https://www.douyin.com/video/7113135294961995039",
+   "source": "",
+   "date": "2022-06-25",
+   "desc": "真的栓Q了……但我觉得这条视频值得一百万点赞！！！#御兽甩鞭变装挑战 #御兽",
+   "match_type": "manual-copy",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -24909,8 +25899,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1z94y127sk",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7109798801120021775",
+   "url": "https://www.douyin.com/video/7109798801120021775",
+   "source": "ONER",
+   "date": "2022-06-16",
+   "desc": "原来还可以这样逗猫 #御兽甩鞭变装挑战 #御兽 #夏日星能量",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -25081,8 +26080,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1aS4y1e7hj",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7107916949027343647",
+   "url": "https://www.douyin.com/video/7107916949027343647",
+   "source": "ONER",
+   "date": "2022-06-11",
+   "desc": "请戴上耳机调整好坐姿 否则后果自负！【线索5-生日派对】沉浸版\n#ONER镜象马戏团怪谈#ONER沉浸式音乐专辑#ONER镜象马戏团@岳岳PINKRAY@木子洋KWIN@灵超DIDI",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -25105,8 +26113,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV19t4y1H7yM",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7107532970784754974",
+   "url": "https://www.douyin.com/video/7107532970784754974",
+   "source": "ONER",
+   "date": "2022-06-10",
+   "desc": "请带上耳机调整好坐姿 否则后果自负！【线索4-中餐厅的秘密】沉浸版\n#ONER镜象马戏团怪谈#ONER沉浸式音乐专辑#ONER镜象马戏团@岳岳PINKRAY@木子洋KWIN@灵超DIDI",
+   "match_type": "visual-cover",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -25129,8 +26146,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1uW4y1y7Xz",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7107168248432463117",
+   "url": "https://www.douyin.com/video/7107168248432463117",
+   "source": "ONER",
+   "date": "2022-06-09",
+   "desc": "请戴上耳机调整好坐姿 否则后果自负！【线索3-权利与质疑】沉浸版\n#ONER镜象马戏团怪谈#ONER沉浸式音乐专辑#ONER镜象马戏团@岳岳PINKRAY@木子洋KWIN@灵超DIDI",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -25177,8 +26203,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1y94y1174n",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7106791021962448164",
+   "url": "https://www.douyin.com/video/7106791021962448164",
+   "source": "ONER",
+   "date": "2022-06-08",
+   "desc": "请戴上耳机调整好坐姿 否则后果自负！【线索2-面试】沉浸版\n#ONER镜象马戏团怪谈 #ONER沉浸式音乐专辑 #ONER镜象马戏团 @岳岳PINKRAY @木子洋KWIN @灵超DIDI",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -25201,8 +26236,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV11Z4y1i7pg",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7106422213712104712",
+   "url": "https://www.douyin.com/video/7106422213712104712",
+   "source": "ONER",
+   "date": "2022-06-07",
+   "desc": "请戴上耳机调整好坐姿 否则后果自负！【线索1-封闭的衣柜】沉浸版\n#ONER镜象马戏团怪谈 #ONER沉浸式音乐专辑 #ONER镜象马戏团 @岳岳PINKRAY @木子洋KWIN @灵超DIDI",
+   "match_type": "visual-cover",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -25374,8 +26418,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1rt4y1x7Wu",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7098735137013108006",
+   "url": "https://www.douyin.com/video/7098735137013108006",
+   "source": "",
+   "date": "2022-05-17",
+   "desc": "今天真是热热闹闹的一期我的兄弟们齐聚一堂～也是盯住“任可乐”“任肉肉”“任想吃”的一期ᥬᥬ😂ᩤᩤ大家一起来帮我监督@任子墨 任老师啊！我也会盯住你们！一起运动岳来岳健康🥳 #疫情下的生活 #刘畊宏男孩",
+   "match_type": "contains/high",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -25424,8 +26477,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1xT4y1z7ds",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7098646317769051430",
+   "url": "https://www.douyin.com/video/7098646317769051430",
+   "source": "",
+   "date": "2022-05-17",
+   "desc": "运动健康也要吃得健康🥗今晚7点一起来运动吧！#刘畊宏男孩 #运动 #疫情下的生活",
+   "match_type": "manual-copy",
+   "date_diff_days": 0
+  },
   "weibo_post": {
    "post_id": "4770180901376922",
    "mblogid": "LtrJ05Mcq",
@@ -25747,8 +26809,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1q34y1a7aQ",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7092335873429130528",
+   "url": "https://www.douyin.com/video/7092335873429130528",
+   "source": "岳岳",
+   "date": "2022-04-30",
+   "desc": "响应号召，五一不停歇！今晚7点携密友“人马”组合@马思涵SAI @任子墨 再战毽子操！有胆你就来🏇🏻！#刘畊宏男孩 #本草纲目毽子操挑战 #五一去哪嗨 #黑马计划 #运动",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -25797,8 +26868,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1vT4y1r761",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7092009846987345159",
+   "url": "https://www.douyin.com/video/7092009846987345159",
+   "source": "",
+   "date": "2022-04-29",
+   "desc": "速看！COVER [SuperM Performance Video：TAEMIN] #舞蹈 #翻跳 #dance #SuperM #TAEMIN #黑马计划",
+   "match_type": "contains/high",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -25916,8 +26996,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1rY411P7cb",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7091668861858172197",
+   "url": "https://www.douyin.com/video/7091668861858172197",
+   "source": "",
+   "date": "2022-04-28",
+   "desc": "畊宏男孩永不言败！大家一起运动起来！✊下一期你们想看谁一起动起来？#刘畊宏男孩 #刘畊宏女孩 #刘畊宏本草纲目健身操 #黑马计划 #本草纲目健身操",
+   "match_type": "manual-copy",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -25941,8 +27030,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Za411Y7xs",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7091113166993739044",
+   "url": "https://www.douyin.com/video/7091113166993739044",
+   "source": "岳岳",
+   "date": "2022-04-27",
+   "desc": "用一杯“成功”的荔枝气泡美式开启愉快的清晨#初夏是荔枝味的 #DOU来尝鲜",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -25965,8 +27063,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1KF411u7Qq",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "626272fc000000002103f604",
+   "url": "https://www.xiaohongshu.com/explore/626272fc000000002103f604",
+   "source": "",
+   "date": "2022-04-22",
+   "desc": "I put my summer in your hand.",
+   "match_type": "contains/high",
+   "date_diff_days": 0
+  },
   "weibo_post": {
    "post_id": "4761121116128482",
    "mblogid": "LpE2rpIiu",
@@ -26095,8 +27202,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1qR4y1N7Hq",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7087925304760470798",
+   "url": "https://www.douyin.com/video/7087925304760470798",
+   "source": "",
+   "date": "2022-04-18",
+   "desc": "爆炸头比赛#黑马计划 #专治不开心#炸街",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -26294,8 +27410,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1b5411D7aE",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7083820936201260318",
+   "url": "https://www.douyin.com/video/7083820936201260318",
+   "source": "",
+   "date": "2022-04-07",
+   "desc": "来卡个点儿#闪亮星造型 #卡点 #星dou计划",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -26319,8 +27444,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1NT4y1Y7C3",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7083148722296638723",
+   "url": "https://www.douyin.com/video/7083148722296638723",
+   "source": "岳岳",
+   "date": "2022-04-05",
+   "desc": "和 @英文主播石头哥 一起 #合拍",
+   "match_type": "visual-cover",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -26404,8 +27538,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1xY411J79L",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "624812e5000000000102ad45",
+   "url": "https://www.xiaohongshu.com/explore/624812e5000000000102ad45",
+   "source": "",
+   "date": "2022-04-02",
+   "desc": "一个关于木子洋与羊的故事",
+   "match_type": "contains/high",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -26554,8 +27697,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1hZ4y1B7k5",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "623dbdb4000000002103b5d5",
+   "url": "https://www.xiaohongshu.com/explore/623dbdb4000000002103b5d5",
+   "source": "",
+   "date": "2022-03-25",
+   "desc": "单板滑雪板的一些喷绘小创作😎",
+   "match_type": "contains/high",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -27372,8 +28524,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1Xi4y1f7YM",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7064121507173223718",
+   "url": "https://www.douyin.com/video/7064121507173223718",
+   "source": "岳岳",
+   "date": "2022-02-13",
+   "desc": "",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -27397,8 +28558,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1dS4y1G7BQ",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "6203f2c7000000002103dc0e",
+   "url": "https://www.xiaohongshu.com/explore/6203f2c7000000002103dc0e",
+   "source": "岳岳",
+   "date": "2022-02-10",
+   "desc": "咱也算是参与北京冬奥了❄️",
+   "match_type": "visual-cover",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -27422,8 +28592,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1rY411L7Xg",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "62052052000000000102e395",
+   "url": "https://www.xiaohongshu.com/explore/62052052000000000102e395",
+   "source": "",
+   "date": "2022-02-10",
+   "desc": "我的亢奋妆",
+   "match_type": "contains/high",
+   "date_diff_days": 1
+  },
   "weibo_post": null
  },
  {
@@ -27843,8 +29022,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1R44y1W7g8",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "xiaohongshu",
+   "id": "61f39bc7000000002103b4ac",
+   "url": "https://www.xiaohongshu.com/explore/61f39bc7000000002103b4ac",
+   "source": "",
+   "date": "2022-01-28",
+   "desc": "放飞许愿灯 记录第一次滑雪日记",
+   "match_type": "manual-copy",
+   "date_diff_days": 3
+  },
   "weibo_post": null
  },
  {
@@ -28568,8 +29756,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV16Q4y1y7BU",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "7007331065593466120",
+   "url": "https://www.douyin.com/video/7007331065593466120",
+   "source": "ONER",
+   "date": "2021-09-13",
+   "desc": "#oner #岳岳 借一些阳光来明媚整个秋天 #秋日星分享 #颜值",
+   "match_type": "visual-cover",
+   "date_diff_days": 7
+  },
   "weibo_post": null
  },
  {
@@ -29244,8 +30441,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1N64y1q7RQ",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "6996149832205274398",
+   "url": "https://www.douyin.com/video/6996149832205274398",
+   "source": "ONER",
+   "date": "2021-08-14",
+   "desc": "#oner #木子洋 微风轻轻地吹🍃夏天从没有结尾 #七夕星动大赏",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -29269,8 +30475,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1QU4y177eu",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "6996241516318461215",
+   "url": "https://www.douyin.com/video/6996241516318461215",
+   "source": "灵超",
+   "date": "2021-08-14",
+   "desc": "为七夕写了首歌，先放出一点点小demo给你们听，之后发 #七夕我想对你说",
+   "match_type": "visual-cover",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -29644,8 +30859,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1f44y1C7zU",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "6993297049152261383",
+   "url": "https://www.douyin.com/video/6993297049152261383",
+   "source": "",
+   "date": "2021-08-06",
+   "desc": "摊牌了🌚",
+   "match_type": "exact",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -30090,8 +31314,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV18o4y1Q7TV",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "6987202306639023397",
+   "url": "https://www.douyin.com/video/6987202306639023397",
+   "source": "",
+   "date": "2021-07-21",
+   "desc": "这歌我要听三天！！#李鑫一三天翻唱挑战",
+   "match_type": "manual-copy",
+   "date_diff_days": 3
+  },
   "weibo_post": null
  },
  {
@@ -30647,8 +31880,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV1uv411H72K",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "6978109649849535775",
+   "url": "https://www.douyin.com/video/6978109649849535775",
+   "source": "木子洋",
+   "date": "2021-06-26",
+   "desc": "我想周六应该需要些音乐和酒精你觉着呢#夏日星能量",
+   "match_type": "contains",
+   "date_diff_days": 0
+  },
   "weibo_post": null
  },
  {
@@ -30806,8 +32048,17 @@
   "source_uid": "609184725",
   "source_url": "https://www.bilibili.com/video/BV17v411W7SZ",
   "is_official": false,
-  "status": "unique",
-  "duplicate_media": null,
+  "status": "duplicate_media",
+  "duplicate_media": {
+   "platform": "douyin",
+   "id": "6969166626621082893",
+   "url": "https://www.douyin.com/video/6969166626621082893",
+   "source": "灵超",
+   "date": "2021-06-02",
+   "desc": "和 @任子墨 一起 #合拍 我对任子墨的这张脸简直太心动了哈哈哈哈哈哈#那一刻心动 #造音行动",
+   "match_type": "bili-source-link",
+   "date_diff_days": 15
+  },
   "weibo_post": null
  },
  {

@@ -29451,9 +29451,13 @@ strong, b, th { font-weight: 600 !important; }
   .admin-review-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* 物料页分类标签较多时：手机端 4 列自动换行，避免一行挤成不可读 */
+.dt-cat-toggle { display: none !important; }
+
+/* 物料页分类标签较多时：手机端 4 列自动换行，默认折叠为一行，点「更多」展开全部分类 */
 @media (max-width: 720px) {
   .dt-page .dt-cat-seg.nav-segment {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
+  .dt-page .dt-cat-seg .dt-cat-toggle { display: inline-flex !important; }
+  .dt-page .dt-cat-seg:not(.is-expanded) .dt-cat-btn.dt-cat-extra { display: none !important; }
 }

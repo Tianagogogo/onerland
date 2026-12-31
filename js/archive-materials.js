@@ -6,7 +6,6 @@
     resourceBili: './data/archive-resource-bili.json',
     live: './data/archive-live.json',
     bili: './data/archive-bili.json',
-    photo: './data/archive-photo.json',
     dailyFallback: './assets/daily_fallback.json'
   };
   let cachePromise = null;
@@ -99,9 +98,8 @@
         readJson(URLS.resourceBili),
         readJson(URLS.live),
         readJson(URLS.bili),
-        readJson(URLS.photo).catch(() => []),
         readJson(URLS.dailyFallback).catch(() => [])
-      ]).then(([resourceBili, live, bili, photo, dailyFallback]) => ({ resourceBili, live, bili, photo, dailyFallback }));
+      ]).then(([resourceBili, live, bili, dailyFallback]) => ({ resourceBili, live, bili, dailyFallback }));
     }
     return cachePromise;
   }
@@ -127,7 +125,11 @@
       if (title) seenTitle.add(title);
     });
 
-    const resourceRows = raw.resourceBili.filter(row => row && row.status !== 'duplicate_media');
+    // 采访/节目已迁入「媒体 / 平面」，妆造舞台照同样迁出（见 js/press-archive.js）
+    const MOVED_TO_PRESS = new Set(['采访/节目']);
+    const resourceRows = raw.resourceBili.filter(row => row
+      && row.status !== 'duplicate_media'
+      && !MOVED_TO_PRESS.has(String(row.category || '').trim()));
     const resourceWeiboIds = new Set();
     resourceRows.forEach(row => {
       const postId = String(row && row.weibo_post && row.weibo_post.post_id || '');
@@ -218,38 +220,7 @@
       });
     });
 
-    (raw.photo || []).forEach(row => {
-      if (!row) return;
-      const photoId = String(row.id || '').trim();
-      if (!photoId) return;
-      const photoKey = 'photo:' + photoId;
-      if (seenTitle.has(photoKey)) return;
-      seenTitle.add(photoKey);
-      out.push({
-        id: 'photo-' + photoId,
-        category: '妆造舞台照',
-        title: String(row.title || '未命名图集'),
-        bvid: '',
-        page_num: 1,
-        start_sec: 0,
-        episode_date: row.date || '',
-        episode_note: '',
-        sort_order: 0,
-        created_at: row.date || '',
-        source: '资源博',
-        source_kind: 'photo',
-        source_url: row.source_url || '',
-        original_url: row.original_url || '',
-        cover_url: row.cover || '',
-        photo_id: photoId,
-        pic_count: Number(row.pic_count) || 0,
-        members: Array.isArray(row.members) ? row.members : [],
-        duration_sec: 0,
-        static_import: true
-      });
-    });
-
-    const categoryOrder = ['直播录屏', '日常短视频', '采访/节目', '舞台现场', '妆造舞台照', '音乐/翻唱', '影视短剧', '商务/品牌', '官方 B 站'];
+    const categoryOrder = ['直播录屏', '日常短视频', '舞台现场', '音乐/翻唱', '影视短剧', '商务/品牌', '官方 B 站'];
     const imported = out.slice(base.length).sort((a, b) => {
       const ai = categoryOrder.indexOf(a.category);
       const bi = categoryOrder.indexOf(b.category);

@@ -128,6 +128,7 @@
     batchOpen: false,
     batchCategory: 'ONER小日常',
     channel: 'all',
+    catExpanded: false,
     tagFilter: '',
     tagFilterOpen: false,
     tagOpenId: '',
@@ -1339,26 +1340,41 @@
     const channelCount = channel => channel.key === 'all'
       ? dailyState.rows.length
       : dailyState.rows.filter(row => dailyCategoryKey(row.category) === channel.key).length;
-    const visibleChannels = allChannels.filter(channel => isAdmin || channel.key === 'all' || channelCount(channel) > 0);
-    // 访客：隐藏 0 条分类与自定义空分类，并复位失效分类/年份
-    if (!isAdmin) {
+    // 0 条分类不展示（演唱会、已迁出到媒体 / 平面的分类等）
+    const visibleChannels = allChannels.filter(channel => channel.key === 'all' || channelCount(channel) > 0);
+    // 手机端分类默认只占一行，折叠其余分类；当前选中分类始终保留在首行
+    const collapseCats = visibleChannels.length > 4;
+    const collapsedKeys = new Set(visibleChannels.slice(0, 3).map(channel => channel.key));
+    if (collapseCats && dailyState.channel !== 'all' && !collapsedKeys.has(dailyState.channel)) {
+      const replaceKey = Array.from(collapsedKeys).reverse().find(key => key !== 'all');
+      if (replaceKey) collapsedKeys.delete(replaceKey);
+      collapsedKeys.add(dailyState.channel);
+    }
+    // 复位失效分类（0 条分类不再展示）/年份；访客同样隐藏空年份
+    {
       const currentChannel = allChannels.find(ch => ch.key === dailyState.channel);
       if (currentChannel && channelCount(currentChannel) === 0) {
         dailyState.channel = 'all';
       }
-      if (dailyState.year !== 'all' && !years.some(([y, c]) => String(y) === String(dailyState.year) && c > 0)) {
-        dailyState.year = 'all';
-        dailyState.month = 'all';
-      } else if (dailyState.month !== 'all') {
-        const monthCount = dailyMonthCounts(dailyState.year).find(([m]) => String(m) === String(dailyState.month));
-        if (!monthCount || Number(monthCount[1]) === 0) dailyState.month = 'all';
+      if (!isAdmin) {
+        if (dailyState.year !== 'all' && !years.some(([y, c]) => String(y) === String(dailyState.year) && c > 0)) {
+          dailyState.year = 'all';
+          dailyState.month = 'all';
+        } else if (dailyState.month !== 'all') {
+          const monthCount = dailyMonthCounts(dailyState.year).find(([m]) => String(m) === String(dailyState.month));
+          if (!monthCount || Number(monthCount[1]) === 0) dailyState.month = 'all';
+        }
       }
     }
+    const hiddenCatCount = collapseCats
+      ? visibleChannels.filter(channel => !collapsedKeys.has(channel.key)).length
+      : 0;
     const channelChips = visibleChannels.map(channel => {
       const count = channelCount(channel);
       const delBtn = (isAdmin && channel.custom && count === 0) ? `<span role="button" title="删除空标签" onclick="event.stopPropagation(); removeCustomOnerDailyChannel('${dailyEsc(channel.value)}')" class="dt-cat-del">×</span>` : '';
-      return `<button type="button" class="nav-pill dt-cat-btn${dailyState.channel === channel.key ? ' nav-pill-active' : ''}" onclick="setOnerDailyChannel('${dailyEsc(channel.key)}')"><span class="dt-cat-label">${dailyEsc(channel.label)}</span><span class="dt-cat-count">${count}</span>${delBtn}</button>`;
-    }).join('');
+      const extraClass = collapseCats && !collapsedKeys.has(channel.key) ? ' dt-cat-extra' : '';
+      return `<button type="button" class="nav-pill dt-cat-btn${extraClass}${dailyState.channel === channel.key ? ' nav-pill-active' : ''}" onclick="setOnerDailyChannel('${dailyEsc(channel.key)}')"><span class="dt-cat-label">${dailyEsc(channel.label)}</span><span class="dt-cat-count">${count}</span>${delBtn}</button>`;
+    }).join('') + (collapseCats ? `<button type="button" class="nav-pill dt-cat-btn dt-cat-toggle" aria-expanded="${dailyState.catExpanded}" onclick="toggleOnerDailyCatExpand()"><span class="dt-cat-label">${dailyState.catExpanded ? '收起' : '更多'}</span><span class="dt-cat-count">${dailyState.catExpanded ? '▴' : '+' + hiddenCatCount}</span></button>` : '');
     const lastRow = last && dailyState.rows.find(r => String(r.id) === String(last.id));
     const yearOptions = [`<option value="all"${dailyState.year === 'all' ? ' selected' : ''}>全部年份 (${dailyState.rows.length})</option>`]
       .concat(years.filter(([year, count]) => isAdmin || count > 0)
@@ -1386,7 +1402,7 @@
 
     host.innerHTML = `
       <div class="dt-filter-card">
-        <div class="dt-cat-seg nav-segment" style="--dt-cat-cols:${catCols}" role="tablist" aria-label="物料分类">
+        <div class="dt-cat-seg nav-segment${dailyState.catExpanded ? ' is-expanded' : ''}" style="--dt-cat-cols:${catCols}" role="tablist" aria-label="物料分类">
           ${channelChips}
         </div>
         <div class="dt-controls">
@@ -1558,6 +1574,11 @@
     renderOnerDaily();
   }
 
+  function toggleOnerDailyCatExpand() {
+    dailyState.catExpanded = !dailyState.catExpanded;
+    renderOnerDaily();
+  }
+
   function setOnerDailyYear(year) {
     dailyState.page = 1;
     dailyState.year = String(year || 'all');
@@ -1577,6 +1598,7 @@
     dailyState.page = 1;
     dailyState.query = '';
     dailyState.channel = 'all';
+    dailyState.catExpanded = false;
     dailyState.year = 'all';
     dailyState.month = 'all';
     dailyState.tagFilter = '';
@@ -3018,6 +3040,7 @@
     window.dailyEsc = dailyEsc;
     window.dailyRowHeadKeydown = dailyRowHeadKeydown;
     window.setOnerDailyChannel = setOnerDailyChannel;
+    window.toggleOnerDailyCatExpand = toggleOnerDailyCatExpand;
     window.toggleDailyFav = toggleDailyFav;
     window.toggleOnerDailyUnwatchedOnly = toggleOnerDailyUnwatchedOnly;
   }

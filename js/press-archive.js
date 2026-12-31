@@ -4,7 +4,10 @@
   'use strict';
 
   const PRESS_DATA_URL = './data/press-archive.json';
-  const PRESS_TYPES = ['杂志', '画报', '专访', '电子刊', '视频专访'];
+  const PRESS_RESOURCE_BILI_URL = './data/archive-resource-bili.json';
+  const PRESS_PHOTO_URL = './data/archive-photo.json';
+  const PRESS_TYPES = ['杂志', '画报', '专访', '电子刊', '视频专访', '妆造舞台照'];
+  const RESOURCE_ACCOUNT = 'ONER-Only资源博';
   const PRESS_MEMBERS = ['ONER', '岳岳', '木子洋', '灵超'];
 
   const pressArchiveState = {
@@ -39,6 +42,70 @@
   function typeKey(row) {
     const t = String(row && row.type || '').trim();
     return t || '其他';
+  }
+
+  /* 从物料合集迁入的两类：采访/节目（并入视频专访）、妆造舞台照（图集） */
+  function resourceBiliToPressRow(row) {
+    const account = String(row.source_account || RESOURCE_ACCOUNT).trim() || RESOURCE_ACCOUNT;
+    const url = safeUrl(row.source_url) || (row.bvid ? `https://www.bilibili.com/video/${row.bvid}` : '');
+    const members = Array.isArray(row.members) && row.members.length ? row.members.map(v => String(v).trim()).filter(Boolean) : ['ONER'];
+    const scope = members.length > 1 || members.includes('ONER') ? 'group' : 'personal';
+    return {
+      id: 'pr-rb-' + String(row.id || row.bvid || ''),
+      title: String(row.title || ''),
+      type: '视频专访',
+      subtype: '采访 / 节目',
+      publication: account,
+      outlet_type: 'B站视频',
+      platform: 'B站',
+      duration: String(row.duration || ''),
+      date: String(row.date || ''),
+      scope,
+      members,
+      sources: url ? [{ label: `${account} · B站`, url, tier: '资源博' }] : [],
+      cover_url: safeUrl(row.cover || ''),
+      note: String(row.category || '').trim() === '采访/节目' ? '采访 / 节目' : '',
+      video_url: url
+    };
+  }
+
+  function photoToPressRow(row) {
+    const photoId = String(row && row.id || '').trim();
+    if (!photoId) return null;
+    const members = Array.isArray(row.members) && row.members.length ? row.members.map(v => String(v).trim()).filter(Boolean) : ['ONER'];
+    const picCount = Number(row.pic_count) || (Array.isArray(row.pics) ? row.pics.length : 0);
+    const cover = safeUrl(row.cover) || safeUrl((Array.isArray(row.pics) && row.pics[0]) || '');
+    const sourceUrl = safeUrl(row.source_url);
+    return {
+      id: 'pr-photo-' + photoId,
+      photoId,
+      title: String(row.title || '未命名图集'),
+      type: '妆造舞台照',
+      subtype: '图集',
+      publication: RESOURCE_ACCOUNT,
+      outlet_type: '微博图集',
+      platform: '微博',
+      date: String(row.date || ''),
+      scope: String(row.scope || (members.length > 1 || members.includes('ONER') ? 'group' : 'personal')),
+      members,
+      sources: sourceUrl ? [{ label: `${RESOURCE_ACCOUNT} · 微博`, url: sourceUrl, tier: '资源博' }] : [],
+      cover_url: cover,
+      pic_count: picCount,
+      note: picCount ? `${picCount} 图` : ''
+    };
+  }
+
+  function fetchPressJson(url, optional) {
+    return fetch(url, { cache: 'no-store' })
+      .then(res => {
+        if (!res.ok) throw new Error(url + ' ' + res.status);
+        return res.json();
+      })
+      .catch(err => {
+        if (!optional) throw err;
+        console.warn('[press-archive] 附加数据读取失败:', url, err);
+        return [];
+      });
   }
 
   function allTypes() {
@@ -102,12 +169,15 @@
     const cover = safeUrl(row.cover_url);
     const people = (row.members || []).join(' / ') || 'ONER';
     const video = safeUrl(row.video_url);
-    const isVideo = typeKey(row) === '视频专访' || !!video;
-    const meta = isVideo
-      ? [row.publication, row.outlet_type, row.platform ? `平台 ${row.platform}` : '', row.duration ? `时长 ${row.duration}` : ''].filter(Boolean).join(' · ')
-      : [row.publication, row.subtype].filter(Boolean).join(' · ');
+    const isPhoto = typeKey(row) === '妆造舞台照' || !!row.photoId;
+    const isVideo = !isPhoto && (typeKey(row) === '视频专访' || !!video);
+    const meta = isPhoto
+      ? [row.publication, row.subtype, row.pic_count ? `${row.pic_count} 图` : ''].filter(Boolean).join(' · ')
+      : (isVideo
+        ? [row.publication, row.outlet_type, row.platform ? `平台 ${row.platform}` : '', row.duration ? `时长 ${row.duration}` : ''].filter(Boolean).join(' · ')
+        : [row.publication, row.subtype].filter(Boolean).join(' · '));
     return `<article class="press-card">
-      ${cover ? `<div class="press-cover"><img src="${esc(cover)}" alt="${esc(row.title || '')}" loading="lazy" decoding="async"></div>` : ''}
+      ${cover ? `<div class="press-cover"><img src="${esc(cover)}" alt="${esc(row.title || '')}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>` : ''}
       <div class="press-card-main">
         <div class="press-card-top">
           <span class="press-type press-type--${esc(typeKey(row))}">${esc(typeKey(row))}</span>
@@ -119,6 +189,7 @@
           <span class="press-member">${esc(people)}</span>
           ${row.note ? `<span class="press-note">${esc(row.note)}</span>` : ''}
         </div>
+        ${isPhoto && row.photoId ? `<div class="press-video-row"><button type="button" class="press-video-btn" onclick="openResourcePhoto('${esc(row.photoId)}')">查看图集${row.pic_count ? ` (${row.pic_count})` : ''}</button></div>` : ''}
         ${isVideo && video ? `<div class="press-video-row"><a class="press-video-btn" href="${esc(video)}" target="_blank" rel="noopener noreferrer">观看视频 ↗</a>${row.duration ? `<span class="press-video-duration">${esc(row.duration)}</span>` : ''}</div>` : ''}
         ${sourcesHtml(row)}
       </div>
@@ -185,13 +256,18 @@
     pressArchiveState.loading = true;
     pressArchiveState.error = '';
     renderPressArchive();
-    fetch(PRESS_DATA_URL, { cache: 'no-store' })
-      .then(res => {
-        if (!res.ok) throw new Error('读取失败');
-        return res.json();
-      })
-      .then(data => {
-        pressArchiveState.rows = Array.isArray(data) ? data : [];
+    Promise.all([
+      fetchPressJson(PRESS_DATA_URL, false),
+      fetchPressJson(PRESS_RESOURCE_BILI_URL, true),
+      fetchPressJson(PRESS_PHOTO_URL, true)
+    ])
+      .then(([pressData, resourceBili, photoData]) => {
+        const pressRows = Array.isArray(pressData) ? pressData : [];
+        const movedInterviews = (Array.isArray(resourceBili) ? resourceBili : [])
+          .filter(row => row && String(row.category || '').trim() === '采访/节目' && row.status !== 'duplicate_media')
+          .map(resourceBiliToPressRow);
+        const photoRows = (Array.isArray(photoData) ? photoData : []).map(photoToPressRow).filter(Boolean);
+        pressArchiveState.rows = pressRows.concat(movedInterviews, photoRows);
         pressArchiveState.rows.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
         pressArchiveState.loaded = true;
       })

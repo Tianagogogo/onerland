@@ -856,6 +856,7 @@
 
 /* ===== 媒体 / 平面：视频专访 ===== */
 .press-type--视频专访 { color: #0f766e; background: rgba(20, 184, 166, 0.12); }
+.press-type--妆造舞台照 { color: #9d174d; background: rgba(236, 72, 153, 0.11); }
 .press-video-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 .press-video-btn {
   display: inline-flex;
@@ -863,13 +864,16 @@
   justify-content: center;
   height: 29px;
   padding: 0 11px;
+  border: 0;
   border-radius: 999px;
   background: #1e293b;
   color: #fff;
   font-size: 11px;
   font-weight: 700;
+  font-family: inherit;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
 }
 .press-video-btn:hover { background: #334155; color: #fff; }
 .press-video-duration { font-size: 11px; font-weight: 700; color: var(--c-slate-400); font-variant-numeric: tabular-nums; }
