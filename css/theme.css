@@ -29461,3 +29461,18 @@ strong, b, th { font-weight: 600 !important; }
   .dt-page .dt-cat-seg .dt-cat-toggle { display: inline-flex !important; }
   .dt-page .dt-cat-seg:not(.is-expanded) .dt-cat-btn.dt-cat-extra { display: none !important; }
 }
+
+/* iOS Safari 聚焦搜索框会因字号 <16px 自动放大页面；移动端/触屏统一 16px 防缩放 */
+@media (max-width: 720px), (pointer: coarse) {
+  #view-daily-page #oner-daily-search,
+  #view-daily-page .daily-search,
+  #view-daily-page.dt-page .dt-filter-card #oner-daily-search.dt-search,
+  #view-daily-page .daily-search-row #oner-daily-search {
+    font-size: 16px !important;
+    line-height: 1.3 !important;
+  }
+  #view-daily-page #oner-daily-search::placeholder,
+  #view-daily-page .daily-search::placeholder {
+    font-size: 16px !important;
+  }
+}

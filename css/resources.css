@@ -1097,3 +1097,8 @@ body:not(.resource-admin-enabled) .resource-admin-only { display: none !importan
   .resource-photo-lightbox { padding: 10px; }
   .resource-photo-lightbox-panel { padding: 12px; border-radius: 16px; }
 }
+
+/* iOS Safari 聚焦搜索框防缩放 */
+@media (max-width: 720px), (pointer: coarse) {
+  .press-search-input { font-size: 16px !important; }
+}
