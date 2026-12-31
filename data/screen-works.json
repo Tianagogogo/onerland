@@ -300,11 +300,11 @@
   },
   {
     "id": "sw-21",
-    "year": "2022",
+    "year": "2023",
     "title": "御风少年",
     "category": "variety",
-    "platform": "平台待核实",
-    "url": "https://search.bilibili.com/all?keyword=御风少年%20木子洋",
+    "platform": "搜狐视频",
+    "url": "https://tv.sohu.com/s2023/yfsnpc/index.shtml",
     "participants": "木子洋",
     "members": [
       "木子洋"
@@ -547,12 +547,21 @@
     "title": "做梦吧！晶晶",
     "category": "short",
     "platform": "抖音",
-    "url": "",
+    "url": "https://www.douyin.com/video/6925392688732720388",
     "participants": "木子洋",
     "members": [
       "木子洋"
     ],
-    "status": "pending"
+    "status": "available",
+    "extras": [
+      "https://www.douyin.com/video/6922830167517809931",
+      "https://www.douyin.com/video/6925051444647251213",
+      "https://www.douyin.com/video/6913385331794414862",
+      "https://www.douyin.com/video/6925047845691133197",
+      "https://www.douyin.com/video/6925049798517148941",
+      "https://www.douyin.com/video/6932086639355268365",
+      "https://www.douyin.com/video/6925326152961723652"
+    ]
   },
   {
     "id": "sw-39",
@@ -560,11 +569,11 @@
     "title": "猫总白一航",
     "category": "short",
     "platform": "抖音",
-    "url": "",
+    "url": "https://www.iesdouyin.com/share/playlet/detail/7120533394668128263/",
     "participants": "岳岳",
     "members": [
       "岳岳"
     ],
-    "status": "pending"
+    "status": "available"
   }
 ]

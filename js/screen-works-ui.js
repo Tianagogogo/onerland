@@ -87,6 +87,7 @@
 
   function cardHtml(row) {
     const url = safeUrl(row.url);
+    const extras = (Array.isArray(row.extras) ? row.extras : []).map(safeUrl).filter(Boolean);
     const cat = String(row.category || 'variety');
     const pending = row.status === 'pending' || !url;
     return `<article class="film-card" data-film-id="${esc(row.id)}">
@@ -96,6 +97,10 @@
       </div>
       <h3 class="film-title">${esc(row.title || '')}</h3>
       <p class="film-part"><span class="film-part-label">参演</span>${esc(row.participants || '')}</p>
+      ${extras.length ? `<div class="film-extras">
+        <span class="film-extras-label">预告 / 花絮</span>
+        ${extras.map((link, idx) => `<a class="film-extra-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">花絮 ${idx + 1}</a>`).join('')}
+      </div>` : ''}
       <div class="film-card-foot">
         <span class="film-platform">${esc(platformLabel(row.platform))}</span>
         ${pending
