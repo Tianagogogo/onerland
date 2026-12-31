@@ -138,6 +138,7 @@ body.shows-v2-active #view-shows-page > .shows-seg-head {
 }
 .sp-head-btn:hover { background: var(--color-white); color: var(--color-text-strong); border-color: var(--color-border-strong); }
 .sp-head-btn .sp-ic { width: 14px; height: 14px; }
+.sp-head-btn-short { display: none; }
 .sp-head-btn--toggle {
   border-style: dashed;
   color: var(--color-text-muted);
@@ -1016,10 +1017,11 @@ body.shows-v2-active #view-shows-page .archive-crop-body { color: var(--color-te
 
 @media (max-width: 639.98px) {
   .sp-head { flex-direction: column; align-items: stretch; gap: var(--space-2-5); }
-  .sp-head-tools { justify-content: flex-start; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: var(--space-1-5); }
-  .sp-head-btn { width: 100%; padding: 0 var(--space-1-5); font-size: var(--font-size-xs); gap: var(--space-1); min-width: 0; white-space: nowrap; }
-  .sp-head-btn .sp-ic { width: 13px; height: 13px; }
-  .sp-head-btn--status { grid-column: 1 / -1; }
+  .sp-head-tools { justify-content: flex-start; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; gap: 4px; }
+  .sp-head-btn { width: 100%; padding: 0 3px; font-size: 10.5px; gap: 2px; min-width: 0; white-space: nowrap; }
+  .sp-head-btn .sp-ic { width: 11px; height: 11px; flex: 0 0 auto; }
+  .sp-head-btn-full { display: none; }
+  .sp-head-btn-short { display: inline; }
   .sp-next-card { padding: var(--space-4); border-radius: var(--radius-xl); }
   .sp-next-countdown-wrap { padding: var(--space-3); margin-top: var(--space-4); max-width: none; }
   .sp-cd-cell { padding: var(--space-3) var(--space-2-5); }
@@ -1156,4 +1158,11 @@ body.shows-v2-active .works-mode-bar--legacy { display: none !important; }
   .works-mode-seg > button { height: 32px !important; font-size: var(--font-size-xs) !important; }
   .works-mode-bar--legacy { padding-bottom: var(--space-2-5); }
   .sp-v2-shell .works-mode-bar { padding-bottom: var(--space-2-5); }
+}
+
+@media (max-width: 379.98px) {
+  .sp-head-tools .sp-head-btn .sp-ic { display: none; }
+}
+@media (max-width: 339.98px) {
+  .sp-head-tools .sp-head-btn { font-size: 10px; padding: 0 2px; }
 }
