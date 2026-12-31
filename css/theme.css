@@ -26798,8 +26798,9 @@ body.home-v5-active .header-brand-logo { height: 40px; }
   -webkit-backdrop-filter: blur(var(--glass-blur));
 }
 .dt-cat-seg.nav-segment {
-  display: grid;
-  grid-template-columns: repeat(var(--dt-cat-cols, 5), minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
   width: 100%;
   padding: 4px;
@@ -26813,13 +26814,14 @@ body.home-v5-active .header-brand-logo { height: 40px; }
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 .dt-cat-btn.nav-pill {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   height: var(--dt-ctl-h);
   min-width: 0;
-  padding: 0 4px;
+  padding: 0 10px;
   border-radius: var(--dt-ctl-radius);
   color: var(--color-text-muted);
   font-size: var(--dt-ctl-font);
@@ -26829,7 +26831,7 @@ body.home-v5-active .header-brand-logo { height: 40px; }
   cursor: pointer;
 }
 .dt-cat-seg.seg-slide-host .dt-cat-btn.nav-pill-active { color: var(--color-text-strong) !important; }
-.dt-cat-btn .dt-cat-label { overflow: hidden; text-overflow: ellipsis; }
+.dt-cat-btn .dt-cat-label { overflow: visible; text-overflow: clip; white-space: nowrap; }
 .dt-cat-btn .dt-cat-count { font-size: var(--font-size-2xs); font-weight: 600; color: var(--color-text-faint); font-variant-numeric: tabular-nums; }
 .dt-cat-btn .dt-cat-del { margin-left: 1px; opacity: 0.65; font-size: 10px; }
 
@@ -29552,6 +29554,7 @@ strong, b, th { font-weight: 600 !important; }
 /* 物料页分类标签较多时：手机端 4 列自动换行，默认折叠为一行，点「更多」展开全部分类 */
 @media (max-width: 720px) {
   .dt-page .dt-cat-seg.nav-segment {
+    display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
   .dt-page .dt-cat-seg .dt-cat-toggle { display: inline-flex !important; }
