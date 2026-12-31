@@ -4207,6 +4207,78 @@ function markLedgerDone(seg,status){
   diag("没认准的那一小段已处理并锁定（"+entry.status+"） "+fmt(seg.start)+"-"+
     fmt(seg.end)+"，进度 "+lostProgressText());
 }
+/* 管理员定版：补段重算正向追到下一次丢失就停，只有 [seg.start,
+   fixedEnd] 这段真的算处理完；残余 [fixedEnd, seg.end] 必须作为
+   新的 pending 段留在账本里，下一次补段/弹窗如实出现，不能替她
+   把整段原丢人段打勾。 */
+function markLedgerPartial(seg,fixedEnd,status,fixedStart){
+  if(!seg) return;
+  fixedStart=(fixedStart===undefined||fixedStart===null)?seg.start:fixedStart;
+  fixedStart=clamp(fixedStart,seg.start,seg.end);
+  fixedEnd=clamp(fixedEnd,fixedStart,seg.end);
+  if(!(fixedStart>seg.start+0.05) && !(fixedEnd<seg.end-0.05)){
+    markLedgerDone(seg,status);
+    return;
+  }
+  var ledger=currentLedger(), entry=seg.ledgerEntry||null;
+  if(!entry || ledger.indexOf(entry)<0){
+    for(var i=0;i<ledger.length;i++){
+      if(ledger[i].status==="pending" && segOverlapsEntry(seg,ledger[i])){
+        entry=ledger[i]; break;
+      }
+    }
+  }
+  if(!entry){
+    entry={start:seg.start,end:seg.end,
+      person:(seg.person===undefined?null:seg.person),
+      segId:(seg.segId===undefined?null:seg.segId),status:"pending"};
+    ledger.push(entry);
+  }
+  status=status||"done";
+  var startFixed=fixedStart;
+  var endFixed=fixedEnd;
+  entry.status=status;
+  entry.start=startFixed;
+  entry.end=endFixed;
+  if(typeof addCorrectionMark==="function") addCorrectionMark(startFixed);
+  /* 用户从丢人段中间点下去时，前一段 [seg.start,startFixed] 没被重算，
+     也必须如实留在 pending 账本里，不能跟着后半段一起打勾。 */
+  if(startFixed>seg.start+0.05){
+    var headEntry=null;
+    for(var h=0;h<ledger.length;h++){
+      if(ledger[h]!==entry && ledger[h].status==="pending" &&
+         ledger[h].start<=seg.start+0.12 && ledger[h].end>=startFixed-0.12){
+        headEntry=ledger[h]; break;
+      }
+    }
+    if(!headEntry){
+      ledger.push({start:seg.start,end:startFixed,
+        person:(seg.person===undefined?null:seg.person),
+        segId:(seg.segId===undefined?null:seg.segId),status:"pending"});
+    }
+  }
+  var tail=null;
+  for(var j=0;j<ledger.length;j++){
+    if(ledger[j]!==entry && ledger[j].status==="pending" &&
+       ledger[j].start<=endFixed+0.12 && ledger[j].end>=seg.end-0.12){
+      tail=ledger[j]; break;
+    }
+  }
+  if(!tail){
+    tail={start:endFixed,end:seg.end,
+      person:(seg.person===undefined?null:seg.person),
+      segId:(seg.segId===undefined?null:seg.segId),status:"pending"};
+    ledger.push(tail);
+  }
+  seg.done=true; seg.suppressed=false; seg.status=status;
+  seg.ledgerEntry=entry;
+  S.lostLedgerDone=ledger.filter(function(e){return e.status!=="pending";});
+  S.lostLedgerTotal=lostProgressParts().total;
+  diag("分段补完 "+fmt(startFixed)+"-"+fmt(endFixed)+
+    (startFixed>seg.start+0.05?"，前头 "+fmt(seg.start)+"-"+fmt(startFixed):"")+
+    (endFixed<seg.end-0.05?"，残余 "+fmt(endFixed)+"-"+fmt(seg.end):"")+" 留 pending");
+  refreshNavBadge();
+}
 /* Splice a re-identified stretch back into the old trajectory.
    Only [rangeStart, spliceAt] is replaced; everything before and
    after — including stretches already fixed — is preserved byte for
@@ -4252,16 +4324,28 @@ function anchorFillPoints(points,start,end,anchors){
       if(keys[i].t<=p.t+0.001) prev=keys[i];
       if(keys[i].t>=p.t-0.001){ next=keys[i]; break; }
     }
-    if(prev && next && next.t>prev.t+0.001){
-      var f=(p.t-prev.t)/(next.t-prev.t);
-      f=f*f*(3-2*f);
-      copy.box=lerpBox(prev.box,next.box,f);
+    /* 管理员定版（FOCUS_FREEZE_V2）：只有前后都有可靠锁定锚点
+       才允许插值。缺后锚点（尾段）或只有单边锚点时不再 hold
+       最后一格并伪装成 anchored——保持原 lost/frozen，交给
+       collectLostSegs 重新列出 pending。访客旧版保持原样。 */
+    if(FOCUS_FREEZE_V2){
+      if(!(prev && next && next.t>prev.t+0.001)) return copy;
+    } else if(prev && next && next.t>prev.t+0.001){
+      // fall through to interpolation below
     } else if(prev || next){
       var k=prev||next;
       copy.box={x:k.box.x,y:k.box.y,w:k.box.w,h:k.box.h};
     } else {
       return copy; // no anchor anywhere: leave honestly lost
     }
+    if(prev && next && next.t>prev.t+0.001){
+      var f=(p.t-prev.t)/(next.t-prev.t);
+      f=f*f*(3-2*f);
+      copy.box=lerpBox(prev.box,next.box,f);
+    } else if(!FOCUS_FREEZE_V2){
+      var k2=prev||next;
+      copy.box={x:k2.box.x,y:k2.box.y,w:k2.box.w,h:k2.box.h};
+    } else return copy;
     copy.state="locked"; copy.reason="anchored"; copy.anchored=true;
     copy.cost=0.5;
     return copy;
@@ -12220,7 +12304,7 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
       progress(r.state, r.box, st.lostDur);
       i++;
       if(r.state==="locked") pausedEpisode=false;
-      if(stopCheck && stopCheck(t, r.box, r.state)) return out;
+      if(stopCheck && stopCheck(t, r.box, r.state, r.reason)) return out;
       var shouldPause=FOCUS_FREEZE_V2
         ? !!st.frozen
         : (st.lostDur>=0.8 &&
@@ -12541,7 +12625,7 @@ function onStartBtnClick(){
       ? S.subjectTracks[S.reidentifySubject].slice() : S.points.slice())
     : null;
   var otherCollect=[], allCollect=[];
-  var rejoinStreak=0, spliceAt=null;
+  var rejoinStreak=0, spliceAt=null, reidentifyStopAt=null;
   // Cap the recompute: even if the new track never provably rejoins,
   // stop shortly after the lost stretch and splice the old tail
   // back. Re-tracking to the end of the clip is what used to wipe
@@ -12549,7 +12633,17 @@ function onStartBtnClick(){
   var reidentifyCapT=reidentify
     ? Math.min(S.trimEnd,(S.reidentifySeg?S.reidentifySeg.end:seedT)+2.5)
     : null;
-  function rejoinCheck(t, box, state){
+  function rejoinCheck(t, box, state, reason){
+    /* 管理员定版：用户补点后，正向追到下一次冻结丢人就停，
+       不再一路跑完整条片段；残余段保留在旧轨迹里，由
+       collectLostSegs 重新列为 pending。 */
+    if(reidentify && FOCUS_FREEZE_V2 && state==="lost" && t>seedT+0.05){
+      reidentifyStopAt=t;
+      spliceAt=t;
+      diag("补段重算追到下一次丢失 @"+fmtPrecise(t)+
+        "（"+reason+"），只算追住的部分，残余段留 pending");
+      return true;
+    }
     if(reidentify && reidentifyCapT!==null && t>=reidentifyCapT-0.001){
       spliceAt=t;
       diag("重新点他确认重算到上限 "+fmt(t)+"，保留原尾巴（含已点他确认段）");
@@ -12831,13 +12925,30 @@ function onStartBtnClick(){
       var segFixed=S.reidentifySeg;
       var ratio=S._reidentifyRatio||0;
       S._reidentifyRatio=null;
-      // unconditional: pointed = handled, remaining drops by one
-      markLedgerDone(segFixed,"done");
-      S.reidentifyOutcome=ratio>=0.5
-        ? "这一段点他确认好了，已打勾锁定，不用再点他确认。"
-        : "已按你点他确认的位置把这一段接上并锁定——认不准的那几格镜头平滑滑过，不用再点他确认这一段。";
-      diag("重新点他确认完成，该段重算锁定率 "+Math.round(ratio*100)+
-        "%，已锚点补边并锁定");
+      // 管理员定版：只把实际追住的 [seg.start, reidentifyStopAt]
+      // 标为已处理，残余段作为新的 pending 留下；没遇到下一次
+      // 冻结时仍按旧逻辑整段处理。
+      var partialEnd=(reidentifyStopAt!==null?reidentifyStopAt:segFixed.end);
+      var stopTxt=fmtPrecise(reidentifyStopAt!==null?reidentifyStopAt:partialEnd);
+      if(FOCUS_FREEZE_V2 &&
+         (seedT>segFixed.start+0.05 || partialEnd<segFixed.end-0.05)){
+        markLedgerPartial(segFixed,partialEnd,"done",seedT);
+        S.reidentifyOutcome=ratio>=0.5
+          ? "这一段先补到 "+stopTxt+
+            "，下一次跟丢处已停下；后面没认准的段还留着，继续点或跳过。"
+          : "已按你点他确认的位置补到 "+stopTxt+
+            "，下一次跟丢处已停下；后面没认准的段还留着。";
+        diag("重新点他确认完成，该段重算锁定率 "+Math.round(ratio*100)+
+          "%，追到 "+stopTxt+" 后停下，残余 pending");
+      } else {
+        // unconditional: pointed = handled, remaining drops by one
+        markLedgerDone(segFixed,"done");
+        S.reidentifyOutcome=ratio>=0.5
+          ? "这一段点他确认好了，已打勾锁定，不用再点他确认。"
+          : "已按你点他确认的位置把这一段接上并锁定——认不准的那几格镜头平滑滑过，不用再点他确认这一段。";
+        diag("重新点他确认完成，该段重算锁定率 "+Math.round(ratio*100)+
+          "%，已锚点补边并锁定");
+      }
     }
     S.reidentifyFrom=null; S.reidentifySeg=null; S.reidentifySubject=null;
     $("startBtn").textContent = S.mode==="multi"
@@ -16848,23 +16959,31 @@ function finishProcessing(fallbackReason){
       S.batchSnapshot=null;
     }
     if(S.batchSinglePass){
-      /* 单轮直出：一轮补跟后仍未认准的残余小段，按前后已确认锚点
-         自动平滑插值过渡；保留为 pending，只有用户主动点提示条
-         才重新打开跟丢列表做第二轮手动微调。 */
-      var residual=pendingLostSegs();
-      residual.forEach(function(seg){
-        var tr=segTrack(seg);
-        tr.apply(anchorFillPoints(tr.points,seg.start,seg.end,null));
-      });
-      S.batchSmoothCount=residual.length;
-      S.batchSinglePass=false;
-      S.batchSuppressAutoLost=true;
-      if(residual.length){
-        afterSegFills();
-        buildCamera();
-        updatePreviewSize(); updateResLabels(); updateExportLabels(); refreshKeyframeUI();
-        storeTrackCache("批量补跟平滑过渡");
-        refreshLostUI();
+      if(FOCUS_FREEZE_V2){
+        /* 管理员定版：残余没认准的段不再用 anchorFillPoints
+           假装平滑填满，也不再用 batchSuppressAutoLost 把补段
+           弹窗藏掉。保持 pending，让 focusFlowAfterTrack 如实
+           打开补段弹窗，由她继续点或明确选择跳过。 */
+        S.batchSinglePass=false;
+        S.batchSmoothCount=0;
+        S.batchSuppressAutoLost=false;
+      } else {
+        /* 访客旧版保持原样 */
+        var residual=pendingLostSegs();
+        residual.forEach(function(seg){
+          var tr=segTrack(seg);
+          tr.apply(anchorFillPoints(tr.points,seg.start,seg.end,null));
+        });
+        S.batchSmoothCount=residual.length;
+        S.batchSinglePass=false;
+        S.batchSuppressAutoLost=true;
+        if(residual.length){
+          afterSegFills();
+          buildCamera();
+          updatePreviewSize(); updateResLabels(); updateExportLabels(); refreshKeyframeUI();
+          storeTrackCache("批量补跟平滑过渡");
+          refreshLostUI();
+        }
       }
     }
     if(document.body.classList.contains("flow-mode")){
