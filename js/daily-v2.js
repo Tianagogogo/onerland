@@ -50,8 +50,7 @@
     { key: 'daily', label: '小日常', value: 'ONER小日常', aliases: ['ONER小日常', '小日常', '日常', 'daily'] },
     { key: 'mv', label: 'MV', value: 'MV', aliases: ['MV', 'mv'] },
     { key: 'cover', label: 'cover', value: 'cover', aliases: ['cover', 'COVER', 'Cover', '翻唱'] },
-    { key: 'concert', label: '演唱会', value: '演唱会', aliases: ['演唱会', '现场', 'concert', 'live'] },
-    { key: 'photo', label: '妆造舞台照', value: '妆造舞台照', aliases: ['妆造舞台照', '妆造图', '舞台照'] }
+    { key: 'concert', label: '演唱会', value: '演唱会', aliases: ['演唱会', '现场', 'concert', 'live'] }
   ];
 
   const DAILY_CUSTOM_CHANNELS_KEY = 'onerland_daily_custom_channels_v1';
@@ -189,21 +188,8 @@
       createdAt: row.created_at || '',
       videoUrl: String(row.video_url || row.videoUrl || '').trim(),
       cover: String(row.cover_url || row.cover || meta.cover || '').replace(/^http:\/\//i, 'https://').trim(),
-      duration: Math.max(0, Number(row.duration_sec || row.duration || meta.duration || 0) || 0),
-      source: String(row.source || '').trim(),
-      sourceKind: String(row.source_kind || row.sourceKind || '').trim(),
-      sourceUrl: String(row.source_url || row.sourceUrl || '').trim(),
-      photoId: String(row.photo_id || row.photoId || '').trim(),
-      picCount: Number(row.pic_count || row.picCount || 0) || 0
+      duration: Math.max(0, Number(row.duration_sec || row.duration || meta.duration || 0) || 0)
     };
-  }
-
-  async function dailyMergeArchiveRows(rows) {
-    if (typeof window.mergeArchiveMaterialRows !== 'function') return rows;
-    try {
-      const merged = await window.mergeArchiveMaterialRows(rows);
-      return merged.map(row => row && row.static_import && !row.episodeDate ? dailyNormalizeRow(row) : row);
-    } catch (e) { return rows; }
   }
 
   function dailyApplyCoverMeta(rows) {
@@ -293,7 +279,6 @@
       const cached = dailyReadCache();
       if (cached) {
         dailyState.rows = dailyDedupMediaRows(cached.rows.map(dailyNormalizeRow));
-        dailyState.rows = await dailyMergeArchiveRows(dailyState.rows);
         dailyApplyCoverMeta(dailyState.rows);
         renderOnerDaily();
         loadMediaTagStats(false);
@@ -308,7 +293,6 @@
         const preSnapshot = await dailyStaticSnapshotRead();
         if (preSnapshot && preSnapshot.length) {
           dailyState.rows = dailyDedupMediaRows(preSnapshot.map(dailyNormalizeRow));
-          dailyState.rows = await dailyMergeArchiveRows(dailyState.rows);
           dailyApplyCoverMeta(dailyState.rows);
           dailyState.loading = false;
           renderOnerDaily();
@@ -322,7 +306,6 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const rows = await res.json();
       dailyState.rows = dailyDedupMediaRows((Array.isArray(rows) ? rows : []).map(dailyNormalizeRow));
-      dailyState.rows = await dailyMergeArchiveRows(dailyState.rows);
       dailyApplyCoverMeta(dailyState.rows);
       dailyWriteCache(rows);
     } catch (e) {
@@ -336,8 +319,6 @@
           ? dailyDedupMediaRows(snapshot.map(dailyNormalizeRow))
           : [];
       }
-      dailyState.rows = await dailyMergeArchiveRows(dailyState.rows);
-      dailyApplyCoverMeta(dailyState.rows);
     } finally {
       dailyState.loading = false;
       renderOnerDaily();
@@ -1218,7 +1199,7 @@
       ? `<img src="${dailyEsc(row.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />`
       : '';
     return `<span class="dt-thumb${row.cover ? '' : ' is-missing'}" aria-hidden="true">
-      <span class="dt-thumb-fallback"><span>${dailyEsc(row.source || 'B站')}</span></span>
+      <span class="dt-thumb-fallback"><span>B站</span></span>
       ${cover}
       ${dur ? `<span class="dt-duration">${dailyEsc(dur)}</span>` : ''}
     </span>`;
@@ -1235,55 +1216,47 @@
     const fav = dailyIsFav(id);
     const categoryKey = dailyCategoryKey(row.category);
     const categoryText = mediaCategoryLabel(row.category);
-    const isPhoto = row.sourceKind === 'photo';
-    const photoArg = dailyEsc(row.photoId || id.replace(/^photo-/, ''));
-    const videoUrl = isPhoto ? '' : (row.bvid ? dailyVideoUrl(row) : (row.sourceUrl || ''));
-    const videoLabel = row.bvid ? '去 B 站看' : '看原帖';
+    const videoUrl = row.bvid ? dailyVideoUrl(row) : '';
     const catClass = categoryKey === 'daily' ? 'is-daily' : (categoryKey === 'mv' ? 'is-mv' : (categoryKey === 'cover' ? 'is-cover' : (categoryKey === 'concert' ? 'is-concert' : 'is-custom')));
     const dateText = row.episodeDate || '日期待补';
     return `<article class="dt-row${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}${rowOpen ? ' is-row-open' : ''}" data-daily-id="${dailyEsc(id)}">
       ${ctx.isAdmin && dailyState.batchOpen ? `<label class="dt-check-wrap" title="选择这条物料"><input type="checkbox" class="daily-row-check" data-daily-select="${dailyEsc(id)}"${selected ? ' checked' : ''} onchange="toggleOnerDailySelection('${dailyEsc(id)}', this.checked)" aria-label="选择这条物料" /></label>` : ''}
-      <div class="dt-row-head" role="button" tabindex="0" aria-expanded="${isPhoto ? 'false' : rowOpen}" aria-controls="daily-row-body-${dailyEsc(id)}" ${isPhoto ? `onclick="openResourcePhoto('${photoArg}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openResourcePhoto('${photoArg}')}"` : `onclick="toggleDailyRow('${dailyEsc(id)}')" onkeydown="dailyRowHeadKeydown(event, '${dailyEsc(id)}')"`}>
+      <div class="dt-row-head" role="button" tabindex="0" aria-expanded="${rowOpen}" aria-controls="daily-row-body-${dailyEsc(id)}" onclick="toggleDailyRow('${dailyEsc(id)}')" onkeydown="dailyRowHeadKeydown(event, '${dailyEsc(id)}')">
         ${dailyThumbHtml(row)}
         <div class="dt-row-copy">
           <h3 class="dt-row-title">${dailyEsc(row.title)}</h3>
           <div class="dt-row-meta">
             <span class="dt-meta-date"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>${dailyEsc(dateText)}</span>
             <span class="dt-meta-dot"></span>
-            <span class="dt-meta-src">${dailyEsc(row.source || 'B站')}</span>
+            <span class="dt-meta-src">B站</span>
             ${watched && ctx.isAdmin ? `<span class="dt-meta-flag is-watched">已看</span>` : ''}
             ${noteContent ? `<span class="dt-meta-flag is-note">已记笔记</span>` : ''}
             ${invalid ? `<span class="dt-meta-flag is-invalid">疑似失效</span>` : ''}
           </div>
           <div class="dt-row-tags">
-            ${row.category !== row.source ? `<button type="button" class="dt-cat-tag ${catClass}" onclick="event.stopPropagation();setOnerDailyChannel('${dailyEsc(categoryKey)}')">${dailyEsc(categoryText)}</button>` : ''}
-            ${isPhoto ? '' : dailyHotTagsHtml(id)}
+            <button type="button" class="dt-cat-tag ${catClass}" onclick="event.stopPropagation();setOnerDailyChannel('${dailyEsc(categoryKey)}')">${dailyEsc(categoryText)}</button>
+            ${dailyHotTagsHtml(id)}
           </div>
         </div>
-        ${isPhoto ? `<button type="button" class="dt-row-bili" onclick="event.stopPropagation();openResourcePhoto('${photoArg}')">看 图集<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>` : (videoUrl ? `<a class="dt-row-bili" href="${dailyEsc(videoUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${videoLabel}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></a>` : '')}
-        <span class="dt-row-caret" aria-hidden="true">${isPhoto ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>' : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'}</span>
+        ${videoUrl ? `<a class="dt-row-bili" href="${dailyEsc(videoUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">去 B 站看<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></a>` : ''}
+        <span class="dt-row-caret" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
       </div>
       <div class="dt-row-body" id="daily-row-body-${dailyEsc(id)}"${rowOpen ? '' : ' hidden'}>
-        ${isPhoto ? `<div class="dt-row-actions">
-          <button type="button" class="dt-action dt-action--primary" onclick="openResourcePhoto('${photoArg}')">查看图集${row.picCount ? ` (${row.picCount})` : ''}</button>
-          ${row.sourceUrl ? `<a class="dt-action" href="${dailyEsc(row.sourceUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">看原帖</a>` : ''}
-          <button type="button" class="dt-action" onclick="copyDailyLink('${dailyEsc(id)}')">复制链接</button>
-          <button type="button" class="dt-action${fav ? ' is-active' : ''}" aria-pressed="${fav}" onclick="toggleDailyFav('${dailyEsc(id)}')">${fav ? '已收藏' : '收藏'}</button>
-        </div>` : `<div class="dt-row-actions">
+        <div class="dt-row-actions">
           ${watched && !ctx.isAdmin ? `<span class="dt-row-watched-flag">已看</span>` : ''}
-          ${videoUrl ? `<a class="dt-action dt-action--primary" href="${dailyEsc(videoUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${videoLabel}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></a>` : ''}
+          ${videoUrl ? `<a class="dt-action dt-action--primary" href="${dailyEsc(videoUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">去 B 站看<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></a>` : ''}
           <button type="button" class="dt-action" onclick="copyDailyLink('${dailyEsc(id)}')">复制链接</button>
           <button type="button" class="dt-action${fav ? ' is-active' : ''}" aria-pressed="${fav}" onclick="toggleDailyFav('${dailyEsc(id)}')">${fav ? '已收藏' : '收藏'}</button>
           <button type="button" class="dt-action${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(id)}')">${watched ? '已看过' : '标记已看'}</button>
           <button type="button" class="dt-action${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(id)}')">${noteContent ? '编辑笔记' : '写笔记'}</button>
           <button type="button" class="dt-action${tagOpen ? ' is-active' : ''}" onclick="toggleMediaTagPanel('${dailyEsc(id)}')">点亮看点</button>
-          ${row.bvid ? `<button type="button" class="dt-action" onclick="toggleOnerDailyPreview('${dailyEsc(id)}')">小窗预览</button>` : ''}
+          <button type="button" class="dt-action" onclick="toggleOnerDailyPreview('${dailyEsc(id)}')">小窗预览</button>
         </div>
         ${row.episodeNote ? `<p class="dt-row-note">${dailyEsc(row.episodeNote)}</p>` : ''}
         <div id="daily-note-preview-${dailyEsc(id)}" class="daily-note-preview"${noteContent ? '' : ' hidden'}>${noteContent ? `笔记：${dailyEsc(noteContent.slice(0, 120))}${noteContent.length > 120 ? '…' : ''}` : ''}</div>
         ${dailyNoteEditorHtml(row, 'card')}
         ${dailyTagPanelHtml(row)}
-        <div class="daily-preview" id="daily-preview-${dailyEsc(id)}" hidden></div>`}
+        <div class="daily-preview" id="daily-preview-${dailyEsc(id)}" hidden></div>
       </div>
     </article>`;
   }
@@ -1814,7 +1787,7 @@
   function toggleOnerDailyPreview(id) {
     const row = dailyRowById(id);
     const box = document.getElementById(`daily-preview-${id}`);
-    if (!row || !row.bvid || !box) return;
+    if (!row || !box) return;
     if (dailyState.previewId === String(id) && !box.hidden) {
       box.hidden = true;
       box.innerHTML = '';

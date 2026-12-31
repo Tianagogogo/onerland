@@ -134,63 +134,6 @@
     "note": "四人时期。"
   },
   {
-    "id": "tl-070",
-    "date": "2018-12-24",
-    "title": "圣诞单曲《Baby I Do》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行圣诞单曲《Baby I Do》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4320713345080744",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-071",
-    "date": "2019-01-18",
-    "title": "贺岁单曲《红包红包》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行贺岁单曲《红包红包》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4329601473810925",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-072",
-    "date": "2019-02-14",
-    "title": "情人节限定单曲《for》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行情人节限定单曲《for》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4339385916350377",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-007",
     "date": "2019-03-26",
     "title": "获 2019 慈善名人盛典「星慈善·年度正能量团体奖」",
@@ -344,44 +287,6 @@
     "note": "此后团体以岳岳、木子洋、灵超三人形式活动。"
   },
   {
-    "id": "tl-073",
-    "date": "2019-10-22",
-    "title": "专辑《Attack》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "资源博记录 ONER《Attack》专辑在 QQ 音乐、酷狗音乐、咪咕音乐上线。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4430136542193368",
-        "tier": "资源博"
-      }
-    ],
-    "note": "资源博的表述为“全新专辑”；与 2019 年 6 月《舞会》视觉专辑的版本关系待核。"
-  },
-  {
-    "id": "tl-074",
-    "date": "2019-11-01",
-    "title": "万圣节单曲《Monkey》发布",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行万圣节单曲《Monkey》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4433606812171099",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-022",
     "date": "2019-11-08",
     "title": "木子洋发行个人单曲《Take me out to the ball game》",
@@ -401,25 +306,6 @@
     "note": ""
   },
   {
-    "id": "tl-075",
-    "date": "2019-12-03",
-    "title": "「第七场舞会」演唱会 Live 专辑上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 第七场舞会演唱会现场 Live 专辑上线。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4445411957880632",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-023",
     "date": "2020-01-09",
     "title": "灵超发行个人单曲《拾捌》",
@@ -434,44 +320,6 @@
         "label": "QQ音乐单曲页",
         "url": "https://y.qq.com/n/ryqq_v2/albumDetail/000FaSYt1v443V",
         "tier": "音乐平台"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-076",
-    "date": "2020-01-11",
-    "title": "贺岁单曲《红包摇》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行贺岁单曲《红包摇》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4459621454359952",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-077",
-    "date": "2020-03-14",
-    "title": "白色情人节单曲《Mi Amor》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行白色情人节单曲《Mi Amor》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4482462786712757",
-        "tier": "资源博"
       }
     ],
     "note": ""
@@ -558,25 +406,6 @@
     "note": ""
   },
   {
-    "id": "tl-078",
-    "date": "2021-02-14",
-    "title": "情人节单曲《相信我》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行情人节单曲《相信我》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4604296144621665",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-026",
     "date": "2021-04-14",
     "title": "木子洋发行个人 EP《Your Kwin》",
@@ -651,25 +480,6 @@
       }
     ],
     "note": ""
-  },
-  {
-    "id": "tl-079",
-    "date": "2021-06-29",
-    "title": "灵超发行单曲《靠近》",
-    "category": "音乐",
-    "scope": "personal",
-    "members": [
-      "灵超"
-    ],
-    "summary": "灵超发行夏日 EP 首发单曲《靠近》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4653214693854280",
-        "tier": "资源博"
-      }
-    ],
-    "note": "后收录于 2021-09-17 发行的个人专辑《幻岛》。"
   },
   {
     "id": "tl-030",
@@ -800,25 +610,6 @@
         "label": "QQ音乐单曲页",
         "url": "https://y.qq.com/n/ryqq_v2/albumDetail/000ggb7b38GFqI",
         "tier": "音乐平台"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-080",
-    "date": "2022-01-31",
-    "title": "贺岁单曲《红包大作战》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "坤音全员贺岁单曲《红包大作战》上线，ONER 参与演唱。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4731676363855479",
-        "tier": "资源博"
       }
     ],
     "note": ""
@@ -957,25 +748,6 @@
     "note": "《积极的生活吧》影视剧插曲。与吴幸键合作。"
   },
   {
-    "id": "tl-081",
-    "date": "2023-01-18",
-    "title": "合作单曲《大貔貅》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 与宋木子合作发行单曲《大貔貅》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4859326450109273",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-043",
     "date": "2023-01-26",
     "title": "灵超与lil milk、ksovii合作发行单曲《BKStore Cypher》",
@@ -1009,25 +781,6 @@
         "label": "QQ音乐单曲页",
         "url": "https://y.qq.com/n/ryqq_v2/albumDetail/001x4E813p1c4m",
         "tier": "音乐平台"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-082",
-    "date": "2023-02-14",
-    "title": "情人节单曲《Review旧爱》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行情人节单曲《Review旧爱》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4869022360014619",
-        "tier": "资源博"
       }
     ],
     "note": ""
@@ -1128,44 +881,6 @@
     "note": ""
   },
   {
-    "id": "tl-083",
-    "date": "2023-08-30",
-    "title": "五周年单曲《Shmily》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 出道五周年发行单曲《Shmily》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4940535887823552",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-084",
-    "date": "2023-09-05",
-    "title": "单曲《这世界最动听的声音》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行单曲《这世界最动听的声音》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4942564009708292",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-050",
     "date": "2023-09-07",
     "title": "木子洋发行个人单曲《迷走神经》",
@@ -1247,25 +962,6 @@
     "note": ""
   },
   {
-    "id": "tl-085",
-    "date": "2024-01-29",
-    "title": "过年神曲《九天狂龙》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行过年神曲《九天狂龙》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/4995603459737957",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-053",
     "date": "2024-02-20",
     "title": "岳岳与RENOLD合作发行单曲《黑洞》",
@@ -1280,25 +976,6 @@
         "label": "QQ音乐单曲页",
         "url": "https://y.qq.com/n/ryqq_v2/albumDetail/00448Q7c069Cia",
         "tier": "音乐平台"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-086",
-    "date": "2024-02-25",
-    "title": "元宵单曲《龙舞九州》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行元宵单曲《龙舞九州》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/5005397376635947",
-        "tier": "资源博"
       }
     ],
     "note": ""
@@ -1342,25 +1019,6 @@
     "note": ""
   },
   {
-    "id": "tl-087",
-    "date": "2024-05-11",
-    "title": "岳岳发行单曲《Lnduige（沉溺）》",
-    "category": "音乐",
-    "scope": "personal",
-    "members": [
-      "岳岳"
-    ],
-    "summary": "岳岳发行个人单曲《Lnduige（沉溺）》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/5032822605355792",
-        "tier": "资源博"
-      }
-    ],
-    "note": "同一天站内另有岳岳合作单曲《甲辰碎笔》。"
-  },
-  {
     "id": "tl-055",
     "date": "2024-08-10",
     "title": "木子洋发行个人单曲《Mark》",
@@ -1394,25 +1052,6 @@
         "label": "QQ音乐单曲页",
         "url": "https://y.qq.com/n/ryqq_v2/albumDetail/0020ymjk2AyQlI",
         "tier": "音乐平台"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-088",
-    "date": "2024-08-30",
-    "title": "六周年生日单曲《心之所向》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 出道六周年发行生日单曲《心之所向》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/5072976732488100",
-        "tier": "资源博"
       }
     ],
     "note": ""
@@ -1494,25 +1133,6 @@
     "note": ""
   },
   {
-    "id": "tl-089",
-    "date": "2025-01-18",
-    "title": "新年单曲《金蛇狂舞》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行 2025 新年单曲《金蛇狂舞》，改编自聂耳同名经典作品。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/5124293035820205",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-061",
     "date": "2025-01-23",
     "title": "岳岳与冯陈思楠Merman合作发行单曲《SUGAR BABY》",
@@ -1570,44 +1190,6 @@
     "note": ""
   },
   {
-    "id": "tl-090",
-    "date": "2025-08-24",
-    "title": "灵超发行个人专辑《Dream Photographs》",
-    "category": "音乐",
-    "scope": "personal",
-    "members": [
-      "灵超"
-    ],
-    "summary": "灵超发行个人专辑《Dream Photographs》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/5203097789924377",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-091",
-    "date": "2025-09-09",
-    "title": "七周年单曲《memo》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 出道七周年发行单曲《memo》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/5209072750038447",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-064",
     "date": "2025-10-22",
     "title": "岳岳与邹沛沛合作发行单曲《愉悦 (stay loyal)》",
@@ -1651,25 +1233,6 @@
     "note": "三人时期。"
   },
   {
-    "id": "tl-092",
-    "date": "2026-02-07",
-    "title": "过年单曲《神笔马良》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 发行 2026 过年单曲《神笔马良》。",
-    "sources": [
-      {
-        "label": "ONER-Only 资源博整理",
-        "url": "https://m.weibo.cn/detail/5263994178503112",
-        "tier": "资源博"
-      }
-    ],
-    "note": ""
-  },
-  {
     "id": "tl-065",
     "date": "2026-07-12",
     "title": "岳岳发行个人单曲《Something about you》",
@@ -1706,54 +1269,6 @@
       }
     ],
     "note": ""
-  },
-  {
-    "id": "tl-068",
-    "date": "2026-09-16",
-    "title": "八周年单曲《朋友》上线",
-    "category": "音乐",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "ONER 与对角巷乐队合作演绎八周年单曲《朋友》，于 2026 年 9 月 16 日上线。",
-    "sources": [
-      {
-        "label": "QQ音乐单曲页",
-        "url": "https://y.qq.com/n/ryqq_v2/albumDetail/0042WyEi1mFA7W",
-        "tier": "音乐平台"
-      },
-      {
-        "label": "ONER 官方微博",
-        "url": "https://m.weibo.cn/detail/5343762222941186",
-        "tier": "官方账号"
-      }
-    ],
-    "note": ""
-  },
-  {
-    "id": "tl-069",
-    "date": "2026-09-25",
-    "title": "出席 BAZAAR GALA 2026「超级玩家·芭莎之夜」",
-    "category": "活动",
-    "scope": "group",
-    "members": [
-      "ONER"
-    ],
-    "summary": "BAZAAR GALA 2026「超级玩家·芭莎之夜」于 9 月 25–26 日在武汉空港音乐广场举行，ONER 盛装出席 9 月 25 日盛典并获「BAZAAR GALA 闪耀组合」。",
-    "sources": [
-      {
-        "label": "时尚芭莎官方报道",
-        "url": "http://m.bazaar.com.cn/bazaarfashion/2026/1008/359353.shtml",
-        "tier": "官方账号"
-      },
-      {
-        "label": "时尚芭莎 BAZAAR GALA 官方微博",
-        "url": "https://www.sina.cn/news/detail/5348062153151987.html",
-        "tier": "官方账号"
-      }
-    ],
-    "note": "奖项目录同步收录于奖项认证。"
   },
   {
     "id": "tl-018",
