@@ -11257,9 +11257,11 @@ function trackStep(st, cands, dt, frameInfo){
       st.confidentBox={x:gb.x,y:gb.y,w:gb.w,h:gb.h};
       /* 宽限内认准的候选外观缓慢并入锚点，人物转身/蹲下时
          不至于只认一开始那一面；锚点仍是连续约束过的同一个人。 */
-      blendHistToward(st.anchorHist,gc._hist,0.25);
-      blendHistToward(st.prevHist,gc._hist,0.35);
-      blendHistToward(st.hist,gc._hist,0.35);
+      /* 手动点选的松框会把背景/上方灯光采进锚点模板；宽限里
+         第一次认到贴身检测框时，更快用本人真实框替换脏锚。 */
+      blendHistToward(st.anchorHist,gc._hist,0.45);
+      blendHistToward(st.prevHist,gc._hist,0.45);
+      blendHistToward(st.hist,gc._hist,0.45);
       st.holdFrames=0; st.lostDur=0; st.graceFollowing=true; st.anchorCoastLeft=0.30;
       st.pending=null; st.switchPending=null;
       st.lastAssoc={reason:"anchor-grace", cost:0,
@@ -11269,29 +11271,10 @@ function trackStep(st, cands, dt, frameInfo){
       return {box:{x:gb.x,y:gb.y,w:gb.w,h:gb.h}, state:"locked",
         cost:0, reason:"anchor-grace"};
     }
-    /* 没合格候选：只允许很短一段速度滑行；超过就退回最后认准框
-       并冻结，绝不长期滑到空舞台或旁人身上。 */
-    st.anchorCoastLeft=(st.anchorCoastLeft||0)-dt;
-    if(st.anchorCoastLeft<=0){
-      st.anchorGraceLeft=0; st.graceFollowing=false;
-      var gStop=st.confidentBox||st.box;
-      st.box={x:gStop.x,y:gStop.y,w:gStop.w,h:gStop.h};
-      st.frozen=true; st.lostDur+=dt;
-      st.holdFrames=FOCUS_TRACK_BUFFER_FRAMES;
-      st.lastAssoc={reason:"anchor-lost", occluded:false};
-      return {box:{x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h},
-        state:"lost", cost:1, reason:"anchor-lost"};
-    }
-    var gStepX=clamp(st.vx*dt,-st.refH*0.08,st.refH*0.08);
-    var gStepY=clamp(st.vy*dt,-st.refH*0.05,st.refH*0.05);
-    var coast=clampBox({x:st.box.x+gStepX,y:st.box.y+gStepY,
-      w:st.box.w,h:st.box.h});
-    st.box={x:coast.x,y:coast.y,w:coast.w,h:coast.h};
-    st.vx*=0.82; st.vy*=0.82;
-    st.holdFrames=0; st.lostDur=0; st.graceFollowing=true;
-    st.lastAssoc={reason:"anchor-coast", occluded:false};
-    return {box:{x:coast.x,y:coast.y,w:coast.w,h:coast.h},
-      state:"locked", cost:1, reason:"anchor-coast"};
+    /* 锚点宽限里没捞到合格候选，不再一帧就滑行/冻结；
+       交给下面正常的定版关联（强外观 + 距离/身份防跳门槛）。
+       能认准就继续，认不准走 track_buffer，宁可稍后冻结也不跳人。 */
+    st.graceFollowing=false;
   }
   var wasLost=FOCUS_FREEZE_V2 ? false : st.lostDur>0;
   st.lastBest=null;
@@ -11301,7 +11284,7 @@ function trackStep(st, cands, dt, frameInfo){
      也不把并框当成本人——否则冻结框本身就已经横跨旁人。 */
   if(FOCUS_FREEZE_V2 && hit && hit.box){
     var v2RefW=st.refRatio*st.refH;
-    if(v2RefW>0 && (hit.box.w>v2RefW*1.35 || hit.box.w<v2RefW*0.65)){
+    if(v2RefW>0 && (hit.box.w>v2RefW*1.35 || hit.box.w<v2RefW*0.35)){
       st.lastAssoc={reason:"merged-width", occluded:false};
       hit=null;
     }
@@ -11334,6 +11317,10 @@ function trackStep(st, cands, dt, frameInfo){
         return { box:{x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h},
                  state:"lost", cost:1, reason:"frozen" };
       }
+      /* 缓冲等待时速度逐格衰减：避免蹲下/站起造成的框心跳变
+         速度在接下来几格继续把预测甩出去，导致本可认回的帧
+         距离越等越远、最后被冻结。 */
+      st.vx*=0.55; st.vy*=0.55;
       var heldBuf=holdResult(st, dt,
         (st.lastAssoc&&st.lastAssoc.reason)||"track-buffer");
       heldBuf.box={x:st.box.x,y:st.box.y,w:st.box.w,h:st.box.h};
@@ -11348,9 +11335,16 @@ function trackStep(st, cands, dt, frameInfo){
     return held;
   }
   if(FOCUS_FREEZE_V2 && (st.holdFrames||0)>0){
-    var strongReturn=hit.identityStrong && hit.cost<0.26 && hit.margin>0.22 &&
-      hit.sim>0.58 && hit.simAnchor>0.62 && hit.headSim>0.52 &&
-      hit.dist<0.55 && !hit.handover && !hit.occluded;
+    var strongReturn=hit.identityStrong && (
+      (hit.cost<0.26 && hit.margin>0.22 && hit.sim>0.58 &&
+       hit.simAnchor>0.62 && hit.headSim>0.52 && hit.dist<0.55 &&
+       !hit.handover && !hit.occluded) ||
+      /* 蹲下/起身时框心会跳、速度会失真，handover 可能是
+         误报；外观/发色高度一致、间隔清楚且仍在近处时允许
+         认回，避免动作转换后一直卡在缓冲直到冻结。 */
+      (hit.cost<0.32 && hit.margin>0.12 && hit.sim>0.72 &&
+       hit.simAnchor>0.75 && hit.headSim>0.60 && hit.dist<0.65 &&
+       !hit.occluded));
     if(!strongReturn){
       st.holdFrames++;
       st.pending=null; st.switchPending=null;
@@ -12264,6 +12258,9 @@ function runDirection(times, initBox, initHist, progress, stopCheck, collectOthe
             resumeCooldownUntil=t+2.5;
             st.refH=nb.h; st.refRatio=nb.w/Math.max(nb.h,1);
             drawDetectCanvas();
+            if(FOCUS_FREEZE_V2 && manualCanvas && manualCanvas.width){
+              st.hairRef=buildHairRef(manualCanvas,nb);
+            }
             var pointedHist=null;
             try{
               pointedHist=histogram(nb);
