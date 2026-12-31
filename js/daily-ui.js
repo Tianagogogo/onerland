@@ -27,6 +27,7 @@ const ONER_DAILY_CHANNELS = [
   { key: 'mv', label: 'MV', value: 'MV', aliases: ['MV', 'mv'] },
   { key: 'practice', label: '练习室', value: '练习室', aliases: ['练习室', '练习', 'practice'] },
   { key: 'stage', label: '舞台直拍', value: '舞台直拍', aliases: ['舞台直拍', '舞台', '直拍', 'stage'] },
+  { key: 'photo', label: '妆造舞台照', value: '妆造舞台照', aliases: ['妆造舞台照', '妆造图', '舞台照', '剧照'] },
   { key: 'variety', label: '综艺访谈', value: '综艺访谈', aliases: ['综艺访谈', '综艺', '访谈', 'variety'] },
   { key: 'aner', label: 'Aner专题', value: 'Aner专题', aliases: ['Aner专题', 'ANER专题', 'Aner 专题', '团体团综', '团综', 'Aner', 'aner'] }
 ];
@@ -158,8 +159,22 @@ function dailyNormalizeRow(row) {
     episodeNote: String(row.episode_note || '').trim(),
     sortOrder: Number(row.sort_order || 0) || 0,
     createdAt: row.created_at || '',
-    videoUrl: String(row.video_url || row.videoUrl || '').trim()
+    videoUrl: String(row.video_url || row.videoUrl || '').trim(),
+    source: String(row.source || '').trim(),
+    sourceKind: String(row.source_kind || row.sourceKind || '').trim(),
+    sourceUrl: String(row.source_url || row.sourceUrl || '').trim(),
+    photoId: String(row.photo_id || row.photoId || '').trim(),
+    picCount: Number(row.pic_count || row.picCount || 0) || 0,
+    cover: String(row.cover_url || row.cover || '').trim()
   };
+}
+
+async function dailyMergeArchiveRows(rows) {
+  if (typeof window.mergeArchiveMaterialRows !== 'function') return rows;
+  try {
+    const merged = await window.mergeArchiveMaterialRows(rows);
+    return merged.map(row => row && row.static_import && !row.episodeDate ? dailyNormalizeRow(row) : row);
+  } catch (e) { return rows; }
 }
 
 function getMediaDedupKey(item) {
@@ -222,6 +237,7 @@ async function loadOnerDaily(force) {
     const cached = dailyReadCache();
     if (cached) {
       dailyState.rows = dailyDedupMediaRows(cached.rows.map(dailyNormalizeRow));
+      dailyState.rows = await dailyMergeArchiveRows(dailyState.rows);
       renderOnerDaily();
       loadMediaTagStats(false);
       return;
@@ -235,6 +251,7 @@ async function loadOnerDaily(force) {
       const preSnapshot = await dailyStaticSnapshotRead();
       if (preSnapshot && preSnapshot.length) {
         dailyState.rows = dailyDedupMediaRows(preSnapshot.map(dailyNormalizeRow));
+        dailyState.rows = await dailyMergeArchiveRows(dailyState.rows);
         dailyState.loading = false;
         renderOnerDaily();
       }
@@ -247,6 +264,7 @@ async function loadOnerDaily(force) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = await res.json();
     dailyState.rows = dailyDedupMediaRows((Array.isArray(rows) ? rows : []).map(dailyNormalizeRow));
+    dailyState.rows = await dailyMergeArchiveRows(dailyState.rows);
     dailyWriteCache(rows);
   } catch (e) {
     console.warn('加载 ONER 小日常失败:', e);
@@ -259,6 +277,7 @@ async function loadOnerDaily(force) {
         ? dailyDedupMediaRows(snapshot.map(dailyNormalizeRow))
         : [];
     }
+    dailyState.rows = await dailyMergeArchiveRows(dailyState.rows);
   } finally {
     dailyState.loading = false;
     renderOnerDaily();
@@ -1193,29 +1212,34 @@ function renderOnerDaily() {
         const tagOpen = dailyState.tagOpenId === String(row.id);
         const hasTagVotes = ONER_MEDIA_TAGS.some(tag => mediaTagVoted(row.id, tag.key));
         const rowOpen = dailyState.rowOpenIds.has(String(row.id));
-        return `<article class="daily-row${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}${rowOpen ? ' is-row-open' : ''}" data-daily-id="${dailyEsc(row.id)}">
+        const isPhoto = row.sourceKind === 'photo';
+        const photoIdArg = dailyEsc(row.photoId || String(row.id || '').replace(/^photo-/, ''));
+        return `<article class="daily-row${isPhoto ? ' is-photo' : ''}${watched ? ' is-watched' : ''}${invalid ? ' is-invalid' : ''}${selected ? ' is-selected' : ''}${rowOpen ? ' is-row-open' : ''}" data-daily-id="${dailyEsc(row.id)}">
           ${isAdmin ? `<input type="checkbox" class="daily-row-check" data-daily-select="${dailyEsc(row.id)}"${selected ? ' checked' : ''} onchange="toggleOnerDailySelection('${dailyEsc(row.id)}', this.checked)" aria-label="选择这条物料" />` : ''}
-          <div class="daily-row-main" role="button" tabindex="0" aria-expanded="${rowOpen}" onclick="toggleDailyRow('${dailyEsc(row.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDailyRow('${dailyEsc(row.id)}')}">
-            <span class="daily-date">📅 ${dailyEsc(row.episodeDate || '日期待补')}</span>
+          <div class="daily-row-main" role="button" tabindex="0" aria-expanded="${isPhoto ? 'false' : rowOpen}" ${isPhoto ? `onclick="openResourcePhoto('${photoIdArg}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openResourcePhoto('${photoIdArg}')}"` : `onclick="toggleDailyRow('${dailyEsc(row.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDailyRow('${dailyEsc(row.id)}')}"`}>
+            <span class="daily-date">📅 ${dailyEsc(row.episodeDate || '日期待补')}${row.source ? ` · ${dailyEsc(row.source)}` : ''}</span>
             <div class="daily-title-line">
               <h3 class="daily-title">${dailyEsc(row.title)}</h3>
-              <span class="daily-row-status-badges">${noteContent ? '<span class="daily-row-dot is-note" title="个人笔记"></span>' : ''}</span>
-              ${dailyHotTagsHtml(row.id)}
+              <span class="daily-row-status-badges">${!isPhoto && noteContent ? '<span class="daily-row-dot is-note" title="个人笔记"></span>' : ''}</span>
+              ${isPhoto ? '' : dailyHotTagsHtml(row.id)}
             </div>
-            <span class="daily-row-toggle" aria-hidden="true">${rowOpen ? '▴' : '▾'}</span>
+            ${isPhoto ? `<span class="daily-row-toggle" aria-hidden="true">🖼️</span>` : `<span class="daily-row-toggle" aria-hidden="true">${rowOpen ? '▴' : '▾'}</span>`}
           </div>
-          <div class="daily-row-actions" onclick="event.stopPropagation()">
+          ${isPhoto ? `<div class="daily-row-actions" onclick="event.stopPropagation()">
+            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openResourcePhoto('${photoIdArg}')">🖼️ 查看图集${row.picCount ? ` (${row.picCount})` : ''}</button>
+            ${row.sourceUrl ? `<a class="tour-action-btn tour-action-btn--mini" href="${dailyEsc(row.sourceUrl)}" target="_blank" rel="noopener noreferrer">🔗 看原帖</a>` : ''}
+          </div>` : `<div class="daily-row-actions" onclick="event.stopPropagation()">
             ${watched ? '<span class="daily-row-watched-tag">✓ 已看</span>' : ''}
-            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 直达B站</button>
-            <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 小窗预览</button>
+            ${row.bvid ? `<button type="button" class="tour-action-btn tour-action-btn--mini" onclick="openOnerDailyApp('${dailyEsc(row.id)}')">📱 直达B站</button>` : (row.sourceUrl ? `<a class="tour-action-btn tour-action-btn--mini" href="${dailyEsc(row.sourceUrl)}" target="_blank" rel="noopener noreferrer">🔗 看原帖</a>` : '')}
+            ${row.bvid ? `<button type="button" class="tour-action-btn tour-action-btn--mini" onclick="toggleOnerDailyPreview('${dailyEsc(row.id)}')">▶️ 小窗预览</button>` : ''}
             <button type="button" id="daily-watch-btn-${dailyEsc(row.id)}" class="daily-watch-btn tour-action-btn tour-action-btn--mini${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(row.id)}')">${watched ? '✅ 已看过' : '⬜ 标记已看'}</button>
             <button type="button" id="daily-note-btn-${dailyEsc(row.id)}" class="tour-action-btn tour-action-btn--mini${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(row.id)}')">📝 ${noteContent ? '已记笔记' : '笔记'}</button>
             <button type="button" class="tour-action-btn tour-action-btn--mini${tagOpen || hasTagVotes ? ' is-active' : ''}" onclick="toggleMediaTagPanel('${dailyEsc(row.id)}')">${tagOpen || hasTagVotes ? '🔥 已标记看点' : '🔥 看点'}</button>
-          </div>
-          ${dailyTagPanelHtml(row)}
-          <div id="daily-note-preview-${dailyEsc(row.id)}" class="daily-note-preview"${noteContent ? '' : ' hidden'}>${noteContent ? `📝 ${dailyEsc(noteContent.slice(0, 80))}${noteContent.length > 80 ? '…' : ''}` : ''}</div>
-          ${dailyNoteEditorHtml(row, 'card')}
-          <div class="daily-preview" id="daily-preview-${dailyEsc(row.id)}" hidden></div>
+          </div>`}
+          ${isPhoto ? '' : dailyTagPanelHtml(row)}
+          ${isPhoto ? '' : `<div id="daily-note-preview-${dailyEsc(row.id)}" class="daily-note-preview"${noteContent ? '' : ' hidden'}>${noteContent ? `📝 ${dailyEsc(noteContent.slice(0, 80))}${noteContent.length > 80 ? '…' : ''}` : ''}</div>`}
+          ${isPhoto ? '' : dailyNoteEditorHtml(row, 'card')}
+          <div class="daily-preview" id="daily-preview-${dailyEsc(row.id)}"${isPhoto ? ' hidden' : ' hidden'}></div>
         </article>`;
       }).join('')}
       </div>`}
@@ -1569,7 +1593,7 @@ function dailyPreviewHtml(row) {
 function toggleOnerDailyPreview(id) {
   const row = dailyRowById(id);
   const box = document.getElementById(`daily-preview-${id}`);
-  if (!row || !box) return;
+  if (!row || !row.bvid || !box) return;
   if (dailyState.previewId === String(id) && !box.hidden) {
     box.hidden = true;
     box.innerHTML = '';

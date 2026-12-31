@@ -7,7 +7,9 @@
     "organization": "流行金曲排行榜协会",
     "date": "2018-11-03",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "2018 流行金曲排行榜新声力量集结号年度盛典，ONER 获得「最受欢迎组合奖」（现场报道写作「最受欢迎组合」）。",
     "sources": [
       {
@@ -29,6 +31,27 @@
     "note": "四人时期；据报道当晚 ONER 未到场领奖。"
   },
   {
+    "id": "aw-006",
+    "title": "《过敏》实体专辑双白金认证",
+    "award": "双白金唱片",
+    "type": "销量认证",
+    "organization": "EOE Studios（合作制作方公示）",
+    "date": "2018-11-23",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "summary": "《过敏》实体专辑达成双白金，公示口径为实体销量 6 万+、销售额 1000 万+。",
+    "sources": [
+      {
+        "label": "EOE Studios 公示",
+        "url": "https://www.eoestudios.com/20181123-oner-allergy-2x-platinum",
+        "tier": "合作方官方"
+      }
+    ],
+    "note": "认证口径来自参与制作方公告，未见 IFPI 中文原页；按补充来源档位收录，不写作「IFPI 官方认证」。"
+  },
+  {
     "id": "aw-002",
     "title": "2018 腾讯视频星光盛典",
     "award": "年度人气团体奖",
@@ -36,7 +59,9 @@
     "organization": "腾讯视频",
     "date": "2018-12-18",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "2018 腾讯视频星光盛典，ONER 获得「年度人气团体奖」。",
     "sources": [
       {
@@ -60,7 +85,9 @@
     "organization": "搜狐",
     "date": "2018-12-20",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "2018 搜狐时尚盛典在北京举行，ONER 获得「年度偶像组合」荣誉。",
     "sources": [
       {
@@ -77,6 +104,27 @@
     "note": "四人时期；官方报道写作「年度偶像组合」。"
   },
   {
+    "id": "aw-008",
+    "title": "QQ音乐巅峰榜 2018 年终榜单",
+    "award": "新人组合；《过敏》十大内地专辑；《瞬》十大MV",
+    "type": "音乐荣誉",
+    "organization": "QQ音乐",
+    "date": "2019-01-30",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "summary": "QQ音乐巅峰榜 2018 年终榜单，ONER 获「新人组合」，首张专辑《过敏》获「十大内地专辑」，MV《瞬》获「十大MV」。",
+    "sources": [
+      {
+        "label": "ONER-Only 资源博整理",
+        "url": "https://m.weibo.cn/detail/4334140075465655",
+        "tier": "资源博"
+      }
+    ],
+    "note": "资源博当日转述榜单结果。"
+  },
+  {
     "id": "aw-004",
     "title": "2019 慈善名人盛典",
     "award": "星慈善·年度正能量团体奖",
@@ -84,7 +132,9 @@
     "organization": "2019 慈善名人盛典",
     "date": "2019-03-26",
     "scope": "group",
-    "members": ["ONER"],
+    "members": [
+      "ONER"
+    ],
     "summary": "2019 慈善名人盛典，ONER 获得「星慈善·年度正能量团体奖」。",
     "sources": [
       {
@@ -108,7 +158,9 @@
     "organization": "ELLEMEN 睿士",
     "date": "2019-11-14",
     "scope": "personal",
-    "members": ["木子洋"],
+    "members": [
+      "木子洋"
+    ],
     "summary": "2019 ELLEMEN 睿士电影英雄盛典，木子洋获得「年度潜力艺人奖」。",
     "sources": [
       {
@@ -125,22 +177,177 @@
     "note": "个人荣誉；三人时期。"
   },
   {
-    "id": "aw-006",
-    "title": "《过敏》实体专辑双白金认证",
-    "award": "双白金唱片",
-    "type": "销量认证",
-    "organization": "EOE Studios（合作制作方公示）",
-    "date": "2018-11-23",
+    "id": "aw-009",
+    "title": "2019 凤凰网时尚之选",
+    "award": "年度时尚组合先锋",
+    "type": "时尚荣誉",
+    "organization": "凤凰网",
+    "date": "2019-12-17",
     "scope": "group",
-    "members": ["ONER"],
-    "summary": "《过敏》实体专辑达成双白金，公示口径为实体销量 6 万+、销售额 1000 万+。",
+    "members": [
+      "ONER"
+    ],
+    "summary": "2019 凤凰网时尚之选，ONER 获「年度时尚组合先锋」。",
     "sources": [
       {
-        "label": "EOE Studios 公示",
-        "url": "https://www.eoestudios.com/20181123-oner-allergy-2x-platinum",
-        "tier": "合作方官方"
+        "label": "ONER-Only 资源博整理",
+        "url": "https://m.weibo.cn/detail/4450630683207090",
+        "tier": "资源博"
       }
     ],
-    "note": "认证口径来自参与制作方公告，未见 IFPI 中文原页；按补充来源档位收录，不写作「IFPI 官方认证」。"
+    "note": ""
+  },
+  {
+    "id": "aw-010",
+    "title": "2019 瑞丽美容大赏",
+    "award": "年度人气偶像组合",
+    "type": "时尚荣誉",
+    "organization": "瑞丽",
+    "date": "2019-12-23",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "summary": "2019 瑞丽美容大赏，ONER 获「年度人气偶像组合」。",
+    "sources": [
+      {
+        "label": "ONER-Only 资源博整理",
+        "url": "https://m.weibo.cn/detail/4452800488492761",
+        "tier": "资源博"
+      }
+    ],
+    "note": ""
+  },
+  {
+    "id": "aw-011",
+    "title": "2020 精品风格盛典",
+    "award": "年度潮流组合",
+    "type": "时尚荣誉",
+    "organization": "精品购物指南",
+    "date": "2020-01-06",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "summary": "2020 精品风格盛典，ONER 获「年度潮流组合」。",
+    "sources": [
+      {
+        "label": "ONER-Only 资源博整理",
+        "url": "https://m.weibo.cn/detail/4457829178253680",
+        "tier": "资源博"
+      }
+    ],
+    "note": "凤凰网报道口径为「YOUTURE 不可限量年度潮流组合」。"
+  },
+  {
+    "id": "aw-012",
+    "title": "2020 中国国际广告节",
+    "award": "阳光代言人",
+    "type": "行业荣誉",
+    "organization": "中国国际广告节",
+    "date": "2020-11-15",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "summary": "2020 中国国际广告节，ONER 获「阳光代言人」。",
+    "sources": [
+      {
+        "label": "ONER-Only 资源博整理",
+        "url": "https://m.weibo.cn/detail/4571671589039214",
+        "tier": "资源博"
+      }
+    ],
+    "note": "资源博同时记录为「2020 中国内容商业大会」。"
+  },
+  {
+    "id": "aw-013",
+    "title": "2020 瑞丽时尚盛典",
+    "award": "2020 瑞丽最具潜力全能偶像",
+    "type": "时尚荣誉",
+    "organization": "瑞丽",
+    "date": "2020-12-21",
+    "scope": "personal",
+    "members": [
+      "灵超"
+    ],
+    "summary": "2020 瑞丽时尚盛典，灵超获「2020 瑞丽最具潜力全能偶像」。",
+    "sources": [
+      {
+        "label": "ONER-Only 资源博整理",
+        "url": "https://m.weibo.cn/detail/4584673127177045",
+        "tier": "资源博"
+      }
+    ],
+    "note": ""
+  },
+  {
+    "id": "aw-014",
+    "title": "2020 瑞丽时尚盛典",
+    "award": "2020 瑞丽年度时尚先锋",
+    "type": "时尚荣誉",
+    "organization": "瑞丽",
+    "date": "2020-12-21",
+    "scope": "personal",
+    "members": [
+      "岳岳",
+      "木子洋"
+    ],
+    "summary": "2020 瑞丽时尚盛典，岳岳、木子洋获「2020 瑞丽年度时尚先锋」。",
+    "sources": [
+      {
+        "label": "ONER-Only 资源博整理",
+        "url": "https://m.weibo.cn/detail/4584678025070821",
+        "tier": "资源博"
+      }
+    ],
+    "note": ""
+  },
+  {
+    "id": "aw-015",
+    "title": "2021 精品风格云盛典",
+    "award": "年度潮流影响力组合奖",
+    "type": "时尚荣誉",
+    "organization": "精品购物指南",
+    "date": "2021-01-07",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "summary": "2021 精品风格云盛典，ONER 获「年度潮流影响力组合奖」。",
+    "sources": [
+      {
+        "label": "ONER-Only 资源博整理",
+        "url": "https://m.weibo.cn/detail/4590836040606227",
+        "tier": "资源博"
+      }
+    ],
+    "note": ""
+  },
+  {
+    "id": "aw-007",
+    "title": "2026 BAZAAR GALA「超级玩家·芭莎之夜」",
+    "award": "BAZAAR GALA 闪耀组合",
+    "type": "时尚荣誉",
+    "organization": "时尚芭莎",
+    "date": "2026-09-25",
+    "scope": "group",
+    "members": [
+      "ONER"
+    ],
+    "summary": "ONER 出席 2026 BAZAAR GALA「超级玩家·芭莎之夜」并获得「BAZAAR GALA 闪耀组合」。",
+    "sources": [
+      {
+        "label": "时尚芭莎官方报道",
+        "url": "http://m.bazaar.com.cn/bazaarfashion/2026/1008/359353.shtml",
+        "tier": "官方账号"
+      },
+      {
+        "label": "时尚芭莎 BAZAAR GALA 官方微博",
+        "url": "https://www.sina.cn/news/detail/5348062153151987.html",
+        "tier": "官方账号"
+      }
+    ],
+    "note": "2026 年 9 月 25–26 日于武汉空港音乐广场举行，融合盛典颁奖与音乐嘉年华。"
   }
 ]
