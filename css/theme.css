@@ -26949,11 +26949,8 @@ body.home-v5-active .header-brand-logo { height: 40px; }
   color: var(--color-text-strong);
 }
 .dt-clear-all { color: var(--color-text-muted); border-style: dashed; background: transparent; }
-.dt-tag-filter { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; position: relative; }
-.dt-tag-toggle svg { transition: transform 0.2s ease; }
-.dt-tag-filter.is-open .dt-tag-toggle svg { transform: rotate(180deg); }
-.dt-tag-panel { display: none; align-items: center; flex-wrap: wrap; gap: 5px; width: 100%; padding-top: 2px; }
-.dt-tag-filter.is-open .dt-tag-panel { display: flex; }
+.dt-tag-filter { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: 100%; min-width: 0; }
+.dt-tag-label { flex: 0 0 auto; color: var(--color-text-muted); font-size: var(--font-size-2xs); font-weight: 600; }
 .dt-tag-chip, .dt-tag-clear { height: var(--dt-ctl-h); padding: 0 10px; font-size: var(--dt-ctl-font); }
 .dt-tag-clear { border-style: dashed; background: transparent; }
 

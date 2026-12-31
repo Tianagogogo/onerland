@@ -1232,18 +1232,10 @@
 
   function dailyTagFilterHtml() {
     const active = dailyState.tagFilter;
-    const activeTag = ONER_MEDIA_TAGS.find(tag => tag.key === active);
-    const summary = activeTag ? activeTag.label : '全部标签';
-    const open = Boolean(dailyState.tagFilterOpen);
-    return `<div class="dt-tag-filter${open ? ' is-open' : ''}">
-      <button type="button" class="dt-tag-toggle${active ? ' is-active' : ''}" aria-expanded="${open}" onclick="toggleMediaTagFilterOpen()">
-        <span>标签筛选 · ${dailyEsc(summary)}</span>
-        <svg class="dt-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-      </button>
-      <div class="dt-tag-panel">
-        ${ONER_MEDIA_TAGS.map(tag => `<button type="button" class="dt-tag-chip${active === tag.key ? ' is-active' : ''}" onclick="setMediaTagFilter('${tag.key}')">${dailyEsc(tag.label)}<span>${mediaTagTotal(tag.key)}</span></button>`).join('')}
-        ${active ? `<button type="button" class="dt-tag-clear" onclick="setMediaTagFilter('')">清除</button>` : ''}
-      </div>
+    return `<div class="dt-tag-filter" role="group" aria-label="按看点标签筛选">
+      <span class="dt-tag-label">看点</span>
+      ${ONER_MEDIA_TAGS.map(tag => `<button type="button" class="dt-tag-chip${active === tag.key ? ' is-active' : ''}" aria-pressed="${active === tag.key}" onclick="setMediaTagFilter('${tag.key}')">${dailyEsc(tag.label)}<span>${mediaTagTotal(tag.key)}</span></button>`).join('')}
+      ${active ? `<button type="button" class="dt-tag-clear" onclick="setMediaTagFilter('')">清除</button>` : ''}
     </div>`;
   }
 
@@ -1765,9 +1757,9 @@
             <button type="button" class="dt-quick-chip${dailyState.notesOnly ? ' is-active' : ''}" aria-pressed="${dailyState.notesOnly}" onclick="toggleOnerDailyNotesOnly()">有笔记 <span>${noteCount}</span></button>
             <button type="button" class="dt-quick-chip${unwatchedOnly ? ' is-active' : ''}" aria-pressed="${unwatchedOnly}" onclick="toggleOnerDailyUnwatchedOnly()">未看 <span>${unwatchedCount}</span></button>
           </div>
-          ${dailyTagFilterHtml()}
           ${activeFilterCount ? `<button type="button" class="dt-clear-all" onclick="resetOnerDailyFilters()">清空筛选 ${activeFilterCount}</button>` : ''}
         </div>
+        ${dailyTagFilterHtml()}
         ${showMemberFilter ? `<div class="dt-member-filter" role="group" aria-label="按成员筛选">
           <span class="dt-member-label">成员</span>
           ${memberChips}

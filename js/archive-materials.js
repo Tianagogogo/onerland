@@ -3,7 +3,7 @@
   'use strict';
 
   const URLS = {
-    resourceBili: './data/archive-resource-bili.json?v=20261231_1630',
+    resourceBili: './data/archive-resource-bili.json?v=20261231_1645',
     live: './data/archive-live.json',
     bili: './data/archive-bili.json',
     press: './data/press-archive.json',
