@@ -745,7 +745,7 @@
     panel.innerHTML = `<div class="resource-photo-lightbox-head">
         <div>
           <div class="resource-photo-lightbox-title">${esc(row.title || '')}</div>
-          <div class="resource-photo-lightbox-sub">${esc(formatDate(row.date))} · ${pics.length} 图${row.source_url ? ` · <a href="${esc(safeUrl(row.source_url))}" target="_blank" rel="noopener noreferrer">ONER-Only资源博 ↗</a>` : ''}</div>
+          <div class="resource-photo-lightbox-sub">${esc(formatDate(row.date))} · ${pics.length} 图${(safeUrl(row.original_url) || safeUrl(row.source_url)) ? ` · <a href="${esc(safeUrl(row.original_url) || safeUrl(row.source_url))}" target="_blank" rel="noopener noreferrer">ONER官博 ↗</a>` : ''}</div>
         </div>
         <button type="button" class="resource-photo-lightbox-close" data-resource-photo-close aria-label="关闭">✕</button>
       </div>

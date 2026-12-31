@@ -6,7 +6,7 @@
   const PRESS_DATA_URL = './data/press-archive.json';
   const PRESS_PHOTO_URL = './data/archive-photo.json';
   const PRESS_TYPES = ['杂志', '画报', '专访', '电子刊', '妆造舞台照'];
-  const RESOURCE_ACCOUNT = 'ONER-Only资源博';
+  const OFFICIAL_ACCOUNT = 'ONER官博';
   const PRESS_MEMBERS = ['ONER', '岳岳', '木子洋', '灵超'];
   const PRESS_TYPE_LABELS = { '专访': '平面专访' };
 
@@ -48,27 +48,27 @@
     return PRESS_TYPE_LABELS[type] || type;
   }
 
-  /* 妆造舞台照图集（来自资源博） */
+  /* 妆造舞台照图集（来自 ONER 官博原帖） */
   function photoToPressRow(row) {
     const photoId = String(row && row.id || '').trim();
     if (!photoId) return null;
     const members = Array.isArray(row.members) && row.members.length ? row.members.map(v => String(v).trim()).filter(Boolean) : ['ONER'];
     const picCount = Number(row.pic_count) || (Array.isArray(row.pics) ? row.pics.length : 0);
     const cover = safeUrl(row.cover) || safeUrl((Array.isArray(row.pics) && row.pics[0]) || '');
-    const sourceUrl = safeUrl(row.source_url);
+    const sourceUrl = safeUrl(row.original_url) || safeUrl(row.source_url);
     return {
       id: 'pr-photo-' + photoId,
       photoId,
       title: String(row.title || '未命名图集'),
       type: '妆造舞台照',
       subtype: '图集',
-      publication: RESOURCE_ACCOUNT,
+      publication: OFFICIAL_ACCOUNT,
       outlet_type: '微博图集',
       platform: '微博',
       date: String(row.date || ''),
       scope: String(row.scope || (members.length > 1 || members.includes('ONER') ? 'group' : 'personal')),
       members,
-      sources: sourceUrl ? [{ label: `${RESOURCE_ACCOUNT} · 微博`, url: sourceUrl, tier: '资源博' }] : [],
+      sources: sourceUrl ? [{ label: `${OFFICIAL_ACCOUNT} · 微博`, url: sourceUrl, tier: '官博' }] : [],
       cover_url: cover,
       pic_count: picCount,
       note: picCount ? `${picCount} 图` : ''
