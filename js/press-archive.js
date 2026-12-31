@@ -1,14 +1,14 @@
 /* 📰 媒体 / 平面档案
-   数据源：./data/press-archive.json（只收录可溯源的杂志、画报、专访与电子刊） */
+   只收录平面出版与图集：杂志、画报、平面专访、电子刊、妆造舞台照 */
 (function () {
   'use strict';
 
   const PRESS_DATA_URL = './data/press-archive.json';
-  const PRESS_RESOURCE_BILI_URL = './data/archive-resource-bili.json';
   const PRESS_PHOTO_URL = './data/archive-photo.json';
-  const PRESS_TYPES = ['杂志', '画报', '专访', '电子刊', '视频专访', '妆造舞台照'];
+  const PRESS_TYPES = ['杂志', '画报', '专访', '电子刊', '妆造舞台照'];
   const RESOURCE_ACCOUNT = 'ONER-Only资源博';
   const PRESS_MEMBERS = ['ONER', '岳岳', '木子洋', '灵超'];
+  const PRESS_TYPE_LABELS = { '专访': '平面专访' };
 
   const pressArchiveState = {
     rows: [],
@@ -44,31 +44,11 @@
     return t || '其他';
   }
 
-  /* 从物料合集迁入的两类：采访/节目（并入视频专访）、妆造舞台照（图集） */
-  function resourceBiliToPressRow(row) {
-    const account = String(row.source_account || RESOURCE_ACCOUNT).trim() || RESOURCE_ACCOUNT;
-    const url = safeUrl(row.source_url) || (row.bvid ? `https://www.bilibili.com/video/${row.bvid}` : '');
-    const members = Array.isArray(row.members) && row.members.length ? row.members.map(v => String(v).trim()).filter(Boolean) : ['ONER'];
-    const scope = members.length > 1 || members.includes('ONER') ? 'group' : 'personal';
-    return {
-      id: 'pr-rb-' + String(row.id || row.bvid || ''),
-      title: String(row.title || ''),
-      type: '视频专访',
-      subtype: '采访 / 节目',
-      publication: account,
-      outlet_type: 'B站视频',
-      platform: 'B站',
-      duration: String(row.duration || ''),
-      date: String(row.date || ''),
-      scope,
-      members,
-      sources: url ? [{ label: `${account} · B站`, url, tier: '资源博' }] : [],
-      cover_url: safeUrl(row.cover || ''),
-      note: String(row.category || '').trim() === '采访/节目' ? '采访 / 节目' : '',
-      video_url: url
-    };
+  function typeLabel(type) {
+    return PRESS_TYPE_LABELS[type] || type;
   }
 
+  /* 妆造舞台照图集（来自资源博） */
   function photoToPressRow(row) {
     const photoId = String(row && row.id || '').trim();
     if (!photoId) return null;
@@ -149,7 +129,7 @@
       if (pressArchiveState.type !== 'all' && typeKey(row) !== pressArchiveState.type) return false;
       if (!matchesMember(row, pressArchiveState.member)) return false;
       if (q) {
-        const hay = [row.title, row.publication, row.outlet_type, row.platform, row.subtype, row.note, ...(row.members || [])].join(' ').toLowerCase();
+        const hay = [row.title, typeLabel(typeKey(row)), row.publication, row.outlet_type, row.platform, row.subtype, row.note, ...(row.members || [])].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -180,7 +160,7 @@
       ${cover ? `<div class="press-cover"><img src="${esc(cover)}" alt="${esc(row.title || '')}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>` : ''}
       <div class="press-card-main">
         <div class="press-card-top">
-          <span class="press-type press-type--${esc(typeKey(row))}">${esc(typeKey(row))}</span>
+          <span class="press-type press-type--${esc(typeKey(row))}">${esc(typeLabel(typeKey(row)))}</span>
           <span class="press-date">${esc(formatDate(row.date))}</span>
         </div>
         <h3 class="press-title">${esc(row.title || '')}</h3>
@@ -226,7 +206,7 @@
             <span class="press-filter-label">类型</span>
             <div class="press-chip-row">
               <button type="button" class="press-chip ${pressArchiveState.type === 'all' ? 'is-active' : ''}" onclick="setPressArchiveType('all')">全部<span class="press-chip-count">${countsByType('all')}</span></button>
-              ${types.map(t => `<button type="button" class="press-chip ${pressArchiveState.type === t ? 'is-active' : ''}" onclick="setPressArchiveType('${esc(t)}')">${esc(t)}<span class="press-chip-count">${countsByType(t)}</span></button>`).join('')}
+              ${types.map(t => `<button type="button" class="press-chip ${pressArchiveState.type === t ? 'is-active' : ''}" onclick="setPressArchiveType('${esc(t)}')">${esc(typeLabel(t))}<span class="press-chip-count">${countsByType(t)}</span></button>`).join('')}
             </div>
           </div>
           <div class="press-filter-row">
@@ -258,16 +238,13 @@
     renderPressArchive();
     Promise.all([
       fetchPressJson(PRESS_DATA_URL, false),
-      fetchPressJson(PRESS_RESOURCE_BILI_URL, true),
       fetchPressJson(PRESS_PHOTO_URL, true)
     ])
-      .then(([pressData, resourceBili, photoData]) => {
-        const pressRows = Array.isArray(pressData) ? pressData : [];
-        const movedInterviews = (Array.isArray(resourceBili) ? resourceBili : [])
-          .filter(row => row && String(row.category || '').trim() === '采访/节目' && row.status !== 'duplicate_media')
-          .map(resourceBiliToPressRow);
+      .then(([pressData, photoData]) => {
+        const pressRows = (Array.isArray(pressData) ? pressData : [])
+          .filter(row => row && row.type !== '视频专访' && row.type !== '采访/节目');
         const photoRows = (Array.isArray(photoData) ? photoData : []).map(photoToPressRow).filter(Boolean);
-        pressArchiveState.rows = pressRows.concat(movedInterviews, photoRows);
+        pressArchiveState.rows = pressRows.concat(photoRows);
         pressArchiveState.rows.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
         pressArchiveState.loaded = true;
       })

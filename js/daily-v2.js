@@ -54,6 +54,15 @@
     { key: 'photo', label: '妆造舞台照', value: '妆造舞台照', aliases: ['妆造舞台照', '妆造图', '舞台照'] }
   ];
 
+  const DAILY_MEMBER_FILTERS = [
+    { value: 'all', label: '全部' },
+    { value: 'ONER', label: 'ONER' },
+    { value: '岳岳', label: '岳岳' },
+    { value: '木子洋', label: '木子洋' },
+    { value: '灵超', label: '灵超' }
+  ];
+  const DAILY_SPECIFIC_MEMBERS = ['岳岳', '木子洋', '灵超'];
+
   const DAILY_CUSTOM_CHANNELS_KEY = 'onerland_daily_custom_channels_v1';
   const DAILY_CATEGORY_OVERRIDES_KEY = 'onerland_material_category_overrides_v1';
   const DAILY_CATEGORY_OVERRIDES_PENDING_KEY = 'onerland_material_category_override_pending_v1';
@@ -307,6 +316,7 @@
     batchCategory: 'ONER小日常',
     catEditId: '',
     channel: 'all',
+    member: 'all',
     catExpanded: false,
     tagFilter: '',
     tagFilterOpen: false,
@@ -346,6 +356,29 @@
       .trim();
   }
 
+  function dailyMemberFilterVisible(channelKey) {
+    const key = String(channelKey == null ? dailyState.channel : channelKey);
+    return key !== 'daily' && key !== 'mv';
+  }
+
+  function dailyNormalizeMembers(rawMembers, title) {
+    const list = Array.isArray(rawMembers) ? rawMembers.map(v => String(v || '').trim()).filter(Boolean) : [];
+    const specific = DAILY_SPECIFIC_MEMBERS.filter(name => list.includes(name));
+    if (specific.length) return specific;
+    const text = String(title || '');
+    const fromTitle = DAILY_SPECIFIC_MEMBERS.filter(name => text.includes(name));
+    if (fromTitle.length) return fromTitle;
+    return ['ONER'];
+  }
+
+  function dailyRowMatchesMember(row, member) {
+    if (!member || member === 'all') return true;
+    const members = Array.isArray(row && row.members) && row.members.length
+      ? row.members
+      : dailyNormalizeMembers([], row && row.title);
+    return members.includes(member);
+  }
+
   function dailyNormalizeRow(row) {
     const title = dailyCleanTitle(row.title).slice(0, 200);
     let episodeDate = String(row.episode_date || '').trim().slice(0, 10);
@@ -360,6 +393,7 @@
       category: row.category || 'ONER小日常',
       title,
       rawTitle: String(row.title || '').trim(),
+      members: dailyNormalizeMembers(row.members || row.member || row.artist, title),
       bvid,
       pageNum: Math.max(1, Number(row.page_num || 1) || 1),
       startSec: Math.max(0, Number(row.start_sec || 0) || 0),
@@ -533,6 +567,13 @@
     let rows = dailyState.rows.slice();
     const q = dailyState.query.trim().toLowerCase();
     if (dailyState.channel !== 'all') rows = rows.filter(r => dailyCategoryKey(r.category) === dailyState.channel);
+    if (dailyMemberFilterVisible() && dailyState.member !== 'all') {
+      rows = rows.filter(r => {
+        const channelKey = dailyCategoryKey(r.category);
+        if (channelKey === 'daily' || channelKey === 'mv') return false;
+        return dailyRowMatchesMember(r, dailyState.member);
+      });
+    }
     if (dailyState.year !== 'all') {
       rows = rows.filter(r => String(r.episodeDate || '').slice(0, 4) === dailyState.year);
       if (dailyState.month !== 'all') {
@@ -583,6 +624,7 @@
     const hasQuery = Boolean(dailyState.query.trim());
     const hasFilter = hasQuery
       || dailyState.channel !== 'all'
+      || (dailyMemberFilterVisible() && dailyState.member !== 'all')
       || dailyState.year !== 'all'
       || dailyState.month !== 'all'
       || Boolean(dailyState.tagFilter)
@@ -1656,6 +1698,14 @@
         }
       }
     }
+    if (!dailyMemberFilterVisible()) dailyState.member = 'all';
+    const showMemberFilter = dailyMemberFilterVisible();
+    const memberChips = showMemberFilter
+      ? DAILY_MEMBER_FILTERS.map(item => {
+          const active = dailyState.member === item.value;
+          return `<button type="button" class="dt-quick-chip dt-member-chip${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setOnerDailyMember('${dailyEsc(item.value)}')">${dailyEsc(item.label)}</button>`;
+        }).join('')
+      : '';
     const hiddenCatCount = collapseCats
       ? visibleChannels.filter(channel => !collapsedKeys.has(channel.key)).length
       : 0;
@@ -1679,6 +1729,7 @@
     </select>${selectChevronSvg}</span>`;
     const activeFilterCount = [
       dailyState.channel !== 'all',
+      showMemberFilter && dailyState.member !== 'all',
       dailyState.year !== 'all',
       dailyState.month !== 'all',
       Boolean(dailyState.tagFilter),
@@ -1717,6 +1768,10 @@
           ${dailyTagFilterHtml()}
           ${activeFilterCount ? `<button type="button" class="dt-clear-all" onclick="resetOnerDailyFilters()">清空筛选 ${activeFilterCount}</button>` : ''}
         </div>
+        ${showMemberFilter ? `<div class="dt-member-filter" role="group" aria-label="按成员筛选">
+          <span class="dt-member-label">成员</span>
+          ${memberChips}
+        </div>` : ''}
         ${isAdmin ? `<div class="dt-batch-wrap${dailyState.batchOpen ? ' is-open' : ''}">
           <button type="button" class="dt-batch-toggle" aria-expanded="${dailyState.batchOpen}" onclick="toggleOnerDailyBatchBar()">
             <span>批量管理</span>
@@ -1860,7 +1915,15 @@
     // 自定义分类的 key 是 custom:<名称>，必须按当前完整分类列表校验，不能只认内置项
     const validKey = getOnerDailyChannels().some(channel => channel.key === key);
     dailyState.channel = validKey ? key : 'all';
+    if (!dailyMemberFilterVisible(dailyState.channel)) dailyState.member = 'all';
     dailyState.month = 'all';
+    renderOnerDaily();
+  }
+
+  function setOnerDailyMember(member) {
+    const next = String(member || 'all');
+    dailyState.page = 1;
+    dailyState.member = DAILY_MEMBER_FILTERS.some(item => item.value === next) ? next : 'all';
     renderOnerDaily();
   }
 
@@ -1888,6 +1951,7 @@
     dailyState.page = 1;
     dailyState.query = '';
     dailyState.channel = 'all';
+    dailyState.member = 'all';
     dailyState.catExpanded = false;
     dailyState.year = 'all';
     dailyState.month = 'all';
@@ -3357,6 +3421,7 @@
     window.dailyEsc = dailyEsc;
     window.dailyRowHeadKeydown = dailyRowHeadKeydown;
     window.setOnerDailyChannel = setOnerDailyChannel;
+    window.setOnerDailyMember = setOnerDailyMember;
     window.toggleOnerDailyCatExpand = toggleOnerDailyCatExpand;
     window.toggleDailyFav = toggleDailyFav;
     window.toggleOnerDailyUnwatchedOnly = toggleOnerDailyUnwatchedOnly;

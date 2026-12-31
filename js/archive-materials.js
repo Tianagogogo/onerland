@@ -3,9 +3,10 @@
   'use strict';
 
   const URLS = {
-    resourceBili: './data/archive-resource-bili.json',
+    resourceBili: './data/archive-resource-bili.json?v=20261231_1553',
     live: './data/archive-live.json',
     bili: './data/archive-bili.json',
+    press: './data/press-archive.json',
     dailyFallback: './assets/daily_fallback.json'
   };
   let cachePromise = null;
@@ -92,14 +93,21 @@
       .then(data => (Array.isArray(data) ? data : []));
   }
 
+  function durationToSec(value) {
+    const parts = String(value || '').trim().split(':').map(n => Number(n) || 0);
+    if (!parts.length) return 0;
+    return parts.reduce((sum, n) => sum * 60 + n, 0);
+  }
+
   function loadArchiveRaw() {
     if (!cachePromise) {
       cachePromise = Promise.all([
         readJson(URLS.resourceBili),
         readJson(URLS.live),
         readJson(URLS.bili),
+        readJson(URLS.press).catch(() => []),
         readJson(URLS.dailyFallback).catch(() => [])
-      ]).then(([resourceBili, live, bili, dailyFallback]) => ({ resourceBili, live, bili, dailyFallback }));
+      ]).then(([resourceBili, live, bili, press, dailyFallback]) => ({ resourceBili, live, bili, press, dailyFallback }));
     }
     return cachePromise;
   }
@@ -125,11 +133,8 @@
       if (title) seenTitle.add(title);
     });
 
-    // 采访/节目已迁入「媒体 / 平面」，妆造舞台照同样迁出（见 js/press-archive.js）
-    const MOVED_TO_PRESS = new Set(['采访/节目']);
-    const resourceRows = raw.resourceBili.filter(row => row
-      && row.status !== 'duplicate_media'
-      && !MOVED_TO_PRESS.has(String(row.category || '').trim()));
+    // 旧的「采访/节目」统一按内容拆为「采访/专访」与「节目/花絮」（妆造舞台照仍在媒体 / 平面）
+    const resourceRows = raw.resourceBili.filter(row => row && row.status !== 'duplicate_media');
     const resourceWeiboIds = new Set();
     resourceRows.forEach(row => {
       const postId = String(row && row.weibo_post && row.weibo_post.post_id || '');
@@ -142,10 +147,13 @@
       seenBvid.add(bvid);
       const title = normTitle(row.title);
       if (title) seenTitle.add(title);
+      let category = String(row.category || '日常短视频').trim() || '日常短视频';
+      if (category === '采访/节目') category = '节目/花絮';
       out.push({
         id: row.id || 'rbili-' + row.bvid,
-        category: String(row.category || '日常短视频').trim() || '日常短视频',
+        category,
         title: String(row.title || ''),
+        members: Array.isArray(row.members) ? row.members : [],
         bvid: row.bvid,
         page_num: 1,
         start_sec: 0,
@@ -153,7 +161,7 @@
         episode_note: '',
         sort_order: 0,
         created_at: row.datetime || row.date || '',
-        source: '资源博',
+        source: row.source_account || 'ONER-Only资源博',
         source_kind: 'bilibili',
         source_url: row.source_url || '',
         cover_url: row.cover || '',
@@ -173,6 +181,7 @@
         id: row.id || 'live-' + postId,
         category: '直播录屏',
         title: String(row.title || ''),
+        members: Array.isArray(row.members) ? row.members : [],
         bvid: '',
         page_num: 1,
         start_sec: 0,
@@ -180,7 +189,7 @@
         episode_note: '',
         sort_order: 0,
         created_at: row.date || '',
-        source: '资源博',
+        source: row.source_account || 'ONER-Only资源博',
         source_kind: 'weibo',
         source_url: row.source_url || '',
         video_url: row.video_url || '',
@@ -211,7 +220,7 @@
         episode_note: '',
         sort_order: 0,
         created_at: row.date || '',
-        source: '资源博',
+        source: row.source_account || 'ONER-Only资源博',
         source_kind: 'weibo',
         source_url: row.source_url || '',
         cover_url: row.cover || '',
@@ -220,7 +229,40 @@
       });
     });
 
-    const categoryOrder = ['直播录屏', '日常短视频', '舞台现场', '音乐/翻唱', '影视短剧', '商务/品牌', '官方 B 站'];
+    // 原媒体 / 平面的 38 条视频专访迁回物料合集，归入「采访/专访」
+    (raw.press || []).forEach(row => {
+      if (!row || String(row.type || '').trim() !== '视频专访') return;
+      const titleText = String(row.title || row.label || '');
+      const title = normTitle(titleText);
+      if (title && seenTitle.has(title)) return;
+      if (title) seenTitle.add(title);
+      const sourceList = (Array.isArray(row.sources) ? row.sources : []).filter(item => item && item.url);
+      const firstSource = sourceList[0] || {};
+      const videoUrl = String(row.video_url || '').trim() || String(firstSource.url || '').trim();
+      const sourceName = String(row.publication || firstSource.label || '媒体专访').trim();
+      out.push({
+        id: 'press-' + String(row.id || row.date || titleText).trim(),
+        category: '采访/专访',
+        title: titleText,
+        members: Array.isArray(row.members) ? row.members : [],
+        bvid: '',
+        page_num: 1,
+        start_sec: 0,
+        episode_date: row.date || '',
+        episode_note: '',
+        sort_order: 0,
+        created_at: row.date || '',
+        source: sourceName,
+        source_kind: 'press_video',
+        source_url: String(firstSource.url || videoUrl || '').trim(),
+        video_url: videoUrl,
+        cover_url: row.cover_url || '',
+        duration_sec: durationToSec(row.duration),
+        static_import: true
+      });
+    });
+
+    const categoryOrder = ['直播录屏', '日常短视频', '舞台现场', '音乐/翻唱', '影视短剧', '商务/品牌', '采访/专访', '节目/花絮', '官方 B 站'];
     const imported = out.slice(base.length).sort((a, b) => {
       const ai = categoryOrder.indexOf(a.category);
       const bi = categoryOrder.indexOf(b.category);

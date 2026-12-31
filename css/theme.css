@@ -26935,6 +26935,9 @@ body.home-v5-active .header-brand-logo { height: 40px; }
 .dt-tag-chip, .dt-tag-clear { height: var(--dt-ctl-h); padding: 0 10px; font-size: var(--dt-ctl-font); }
 .dt-tag-clear { border-style: dashed; background: transparent; }
 
+.dt-member-filter { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.dt-member-label { flex: 0 0 auto; color: var(--color-text-muted); font-size: var(--font-size-2xs); font-weight: 600; }
+
 .dt-batch-wrap { display: flex; flex-direction: column; gap: 7px; }
 .dt-batch-toggle {
   align-self: flex-start;
@@ -27413,6 +27416,16 @@ body.home-v5-active .header-brand-logo { height: 40px; }
   .dt-controls { gap: 6px; }
   .dt-select-btn { padding: 0 10px; }
   .dt-subcontrols { gap: 5px; }
+  .dt-member-filter {
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 1px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dt-member-filter::-webkit-scrollbar { display: none; }
+  .dt-member-filter > * { flex: 0 0 auto; }
   .dt-subcontrols-main {
     flex: 0 0 100%;
     flex-wrap: nowrap;
