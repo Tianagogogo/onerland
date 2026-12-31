@@ -4,8 +4,8 @@
 
   const URLS = {
     resourceBili: './data/archive-resource-bili.json?v=20261231_1645',
-    live: './data/archive-live.json',
-    bili: './data/archive-bili.json',
+    live: './data/archive-live.json?v=20261231_1738',
+    bili: './data/archive-bili.json?v=20261231_1738',
     press: './data/press-archive.json',
     dailyFallback: './assets/daily_fallback.json'
   };

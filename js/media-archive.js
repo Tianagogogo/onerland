@@ -1938,7 +1938,7 @@
   window.clearMediaArchiveBasket = clearBasket;
   window.reloadMediaArchive = function () { state.loaded = false; state.liveLoaded = false; loadData(true); loadLiveFeed(true); };
 
-  // ================= 左下角回顶部 + 滚动自动加载 =================
+  // ================= 全站长列表回顶部 + 滚动自动加载 =================
   function ensureBackTop() {
     let btn = document.getElementById('ma-backtop');
     if (btn) return btn;
@@ -1947,6 +1947,7 @@
     btn.type = 'button';
     btn.className = 'ma-backtop hidden';
     btn.setAttribute('aria-label', '回到顶部');
+    btn.setAttribute('title', '回到顶部');
     btn.textContent = '↑';
     btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
     document.body.appendChild(btn);
@@ -1978,7 +1979,7 @@
     const visible = archiveVisible();
     document.body.classList.toggle('ma-wall-active', visible);
     const btn = ensureBackTop();
-    const show = visible && window.scrollY > window.innerHeight;
+    const show = window.scrollY > Math.max(480, window.innerHeight * 0.8);
     btn.classList.toggle('hidden', !show);
   }
 

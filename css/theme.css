@@ -21794,7 +21794,7 @@ body {
 .ma-backtop.hidden { display: none; }
 .ma-backtop:active { transform: scale(0.94); }
 @media (max-width: 640px) {
-  .ma-backtop { left: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 36px; height: 36px; font-size: 15px; }
+  .ma-backtop { left: 12px; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); width: 36px; height: 36px; font-size: 15px; z-index: 860; }
 }
 
 /* ================= 🕰️ 微博考古直达 + 🎵 音乐档案 ================= */
