@@ -6,7 +6,7 @@
     resourceBili: './data/archive-resource-bili.json?v=20261231_1645',
     live: './data/archive-live.json?v=20261231_1738',
     bili: './data/archive-bili.json?v=20261231_1738',
-    press: './data/press-archive.json',
+    press: './data/press-archive.json?v=20261231_1805',
     dailyFallback: './assets/daily_fallback.json'
   };
   let cachePromise = null;

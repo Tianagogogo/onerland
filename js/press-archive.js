@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const PRESS_DATA_URL = './data/press-archive.json';
+  const PRESS_DATA_URL = './data/press-archive.json?v=20261231_1805';
   const PRESS_PHOTO_URL = './data/archive-photo.json';
   const PRESS_TYPES = ['杂志', '画报', '专访', '电子刊', '妆造舞台照'];
   const OFFICIAL_ACCOUNT = 'ONER官博';
