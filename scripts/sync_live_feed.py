@@ -3,7 +3,7 @@
 - Cookie 只留在本机 WebMoniter/config.yml 与 Docker，不进入本脚本或输出。
 - 新动态进入 pending；管理员在封面墙点「确认入库」后由 /api/admin 移到 confirmed。
 - 数据存 Supabase Storage 公开桶 media-live/feed.json（含 confirmed 与云端封面墙档案 archive），前端通过 /sb 读取；同时写仓库 data/live-feed.json 作离线兜底。
-- 抖音开播提醒不属于封面墙动态，不再进入本 feed。
+- 抖音开播提醒保留在实时动态条 pending（kind=live），只做开播提醒，不进入封面墙 confirmed/archive。
 - B站动态不走本脚本：由 scripts/sync_bili_daily.py 直接写入「ONER小日常」，不进封面墙/实时动态条。
 用法：python3 scripts/sync_live_feed.py [--dry-run] [--no-upload]
 """
@@ -425,8 +425,9 @@ def read_social_rss_candidates(env, upload, known_covers=None):
     return out
 
 
-def read_candidates(env, upload, known_covers=None):
+def read_candidates(env, upload, known_covers=None, live_ids=None):
     known_covers = known_covers or {}
+    live_ids = live_ids or {}
     """返回候选动态（按平台顺序）。cover 上传成功时返回公开 URL。
 
     读库失败必须抛出并让本轮失败退出，保留现有 feed，由 LaunchAgent 下一轮重试；
@@ -541,7 +542,30 @@ def read_candidates(env, upload, known_covers=None):
             'detected_at': xhs_now.isoformat(),
             'kind': 'post',
         })
-    # 抖音开播提醒归开播提醒，不进入封面墙动态 feed。
+    # 抖音开播：保留为实时动态条的开播提醒（kind=live），不进入封面墙 confirmed/archive。
+    rows = query_rows(con, 'select douyin_id, name, is_live from douyin', 'douyin')
+    live_now = datetime.datetime.now(TZ)
+    for row in rows:
+        did = str(row['douyin_id'])
+        if str(row['is_live']) != '1':
+            continue
+        member = MEMBER_DOUYIN.get(did, '')
+        # 同一次开播沿用已有 pending 的 ID，避免每轮同步冒出新条；下播后旧条被清理，下次开播生成新 ID。
+        lid = str(live_ids.get(did) or f"live-douyin-{did}-{live_now.strftime('%Y%m%d%H%M')}")
+        candidates.append({
+            'id': lid,
+            'platform': 'douyin',
+            'member': member,
+            'members': [],
+            'date': live_now.strftime('%Y-%m-%d'),
+            'desc': f"{row['name'] or ''} 正在抖音开播",
+            'source': row['name'] or '',
+            'url': f'https://live.douyin.com/{urllib.parse.quote(did)}',
+            'cover': '',
+            'tags': [],
+            'detected_at': live_now.isoformat(),
+            'kind': 'live',
+        })
     con.close()
     candidates.extend(read_social_rss_candidates(env, upload, known_covers))
     return candidates
@@ -564,13 +588,26 @@ def main():
     feed.setdefault('confirmed', [])
     feed.setdefault('dismissed', [])
     feed.setdefault('archive', [])
-    # 清理历史误入的直播开播条目（封面墙不接收直播提醒）
-    feed['pending'] = [x for x in feed['pending'] if not is_live_notice(x)]
+    # pending 里的直播开播提醒保留；confirmed/archive 绝不能出现直播提醒（历史脏数据清理）
+    feed['pending'] = [x for x in feed['pending'] if isinstance(x, dict)]
     feed['confirmed'] = [x for x in feed['confirmed'] if not is_live_notice(x)]
     feed['archive'] = [x for x in feed['archive'] if not is_live_notice(x)]
     # 修复 URL 字段，保持与现有封面墙一致
     old_pending = {str(x.get('id')): x for x in (feed.get('pending') or [])}
     keys = load_archive_keys()
+    live_ids = {}
+    for x in feed.get('pending') or []:
+        if isinstance(x, dict) and is_live_notice(x):
+            did = ''
+            m = re.search(r'live\.douyin\.com/([^/?#]+)', str(x.get('url') or ''))
+            if m:
+                did = urllib.parse.unquote(m.group(1))
+            if not did:
+                m = re.search(r'^live-douyin-(.+?)-\d{12}$', str(x.get('id') or ''))
+                if m:
+                    did = m.group(1)
+            if did:
+                live_ids[did] = str(x.get('id'))
     known_covers = {}
     for key in ('pending', 'confirmed'):
         for x in feed.get(key) or []:
@@ -580,7 +617,7 @@ def main():
         if isinstance(x, dict) and x.get('from_live_id') and x.get('cover'):
             known_covers[str(x['from_live_id'])] = x['cover']
     try:
-        candidates = read_candidates(env, upload=(not args.dry_run and not args.no_upload), known_covers=known_covers)
+        candidates = read_candidates(env, upload=(not args.dry_run and not args.no_upload), known_covers=known_covers, live_ids=live_ids)
     except Exception as exc:
         print(f'[sync_live_feed] 读库失败，本轮保留远端 feed 不更新，下一轮重试: {exc}', file=sys.stderr)
         return 1
@@ -590,6 +627,7 @@ def main():
     # 已进入待确认队列的动态先保留：监控源临时不可用（如 Cookie 过期返回空行）时
     # 不把已有 pending 冲掉；待管理员确认或忽略后再移出。
     for cid, old in old_pending.items():
+        # 直播提醒每轮按当前 is_live 重新生成；下播即从 pending 移除。
         if cid in blocked or cid in confirmed_ids or is_live_notice(old):
             continue
         token = old['url'].rsplit('/', 1)[-1] if old.get('platform') in ('xiaohongshu', 'weibo') else ''
@@ -601,7 +639,7 @@ def main():
     added = 0
     for c in candidates:
         cid = c['id']
-        if cid in blocked or cid in confirmed_ids or is_live_notice(c):
+        if cid in blocked or cid in confirmed_ids:
             continue
         token = c['url'].rsplit('/', 1)[-1] if c['platform'] in ('xiaohongshu', 'weibo') else ''
         if c['platform'] != 'xiaohongshu' and archive_has_item(keys, c['url'], cid, (token,) if token else ()):
@@ -620,7 +658,7 @@ def main():
     # 最近优先；同一轮发现的小红书按笔记 ID 倒序，保证动态条先显示最新一条；最多保留 30 条待确认
     def pending_sort_key(x):
         token = x.get('url', '').rsplit('/', 1)[-1] if x.get('platform') == 'xiaohongshu' else ''
-        return (x.get('first_seen_at') or '', token)
+        return (1 if is_live_notice(x) else 0, x.get('first_seen_at') or '', token)
     pending.sort(key=pending_sort_key, reverse=True)
     feed['pending'] = pending[:30]
     now = datetime.datetime.now(TZ).isoformat(timespec='seconds')

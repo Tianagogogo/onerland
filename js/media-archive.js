@@ -431,12 +431,14 @@
   }
   function mergeFeedState(feed) {
     const localDismissed = readLocalDismissedSet();
-    const clean = arr => (Array.isArray(arr) ? arr : [])
-      .filter(x => x && x.id && !isLiveNotice(x));
-    const pending = clean(feed && feed.pending)
+    const cleanAll = arr => (Array.isArray(arr) ? arr : [])
+      .filter(x => x && x.id);
+    const cleanWall = arr => cleanAll(arr).filter(x => !isLiveNotice(x));
+    // 直播开播提醒留在实时动态条 pending；confirmed/archive 是封面墙档案，不接受直播提醒。
+    const pending = cleanAll(feed && feed.pending)
       .filter(x => !localDismissed.has(String(x.id)));
-    const confirmed = clean(feed && feed.confirmed);
-    const archive = clean(feed && feed.archive);
+    const confirmed = cleanWall(feed && feed.confirmed);
+    const archive = cleanWall(feed && feed.archive);
     state.liveFeed = {
       pending,
       confirmed,
@@ -532,6 +534,10 @@
       if (typeof showToast === 'function') showToast('请先解锁管理员后再确认入库');
       return;
     }
+    if (isLiveNotice(item)) {
+      if (typeof showToast === 'function') showToast('直播开播提醒不用入库，点卡片可直达直播间');
+      return;
+    }
     if (state.liveBusy) return;
     state.liveBusy = key;
     render();
@@ -612,6 +618,11 @@
     const key = String(id || '');
     if (!isAdminNow()) {
       if (typeof showToast === 'function') showToast('请先解锁管理员后再补封面');
+      return;
+    }
+    const coverItem = findLiveItem(key);
+    if (coverItem && isLiveNotice(coverItem)) {
+      if (typeof showToast === 'function') showToast('直播开播提醒不需要封面，点卡片可直达直播间');
       return;
     }
     state.liveCoverEditId = state.liveCoverEditId === key ? '' : key;
@@ -764,13 +775,15 @@
       const coverBtn = admin && !liveNotice
         ? `<button type="button" class="ma-live-cover-btn${hasCover ? '' : ' is-missing'}" ${busy || coverBusy ? 'disabled' : ''} onclick="event.stopPropagation(); window.openLiveMediaCoverEditor('${esc(key)}')">${hasCover ? '换封面' : '补封面'}</button>`
         : '';
-      const ops = admin
-        ? `<span class="ma-live-ops">
-            ${coverBtn}
-            ${liveNotice ? '' : `<button type="button" class="ma-live-confirm" ${busy || coverBusy ? 'disabled' : ''} onclick="event.stopPropagation(); window.confirmLiveMedia('${esc(key)}')">${busy ? '处理中…' : '✓ 入库'}</button>`}
-            <button type="button" class="ma-live-dismiss" ${busy || coverBusy ? 'disabled' : ''} onclick="event.stopPropagation(); window.dismissLiveMedia('${esc(key)}')" aria-label="忽略这条动态">✕</button>
-          </span>`
-        : '<span class="ma-live-new">新动态</span>';
+      const ops = liveNotice
+        ? '<span class="ma-live-live-badge">直播中</span>'
+        : (admin
+          ? `<span class="ma-live-ops">
+              ${coverBtn}
+              <button type="button" class="ma-live-confirm" ${busy || coverBusy ? 'disabled' : ''} onclick="event.stopPropagation(); window.confirmLiveMedia('${esc(key)}')">${busy ? '处理中…' : '✓ 入库'}</button>
+              <button type="button" class="ma-live-dismiss" ${busy || coverBusy ? 'disabled' : ''} onclick="event.stopPropagation(); window.dismissLiveMedia('${esc(key)}')" aria-label="忽略这条动态">✕</button>
+            </span>`
+          : '<span class="ma-live-new">新动态</span>');
       const thumb = hasCover
         ? `<img class="ma-live-thumb" src="${esc(coverSrc(item.cover))}" alt="" loading="lazy" onerror="this.style.display='none'">`
         : '';

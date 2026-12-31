@@ -1086,8 +1086,8 @@ async function readLiveMediaFeed(env) {
   feed.confirmed = Array.isArray(feed.confirmed) ? feed.confirmed : [];
   feed.dismissed = Array.isArray(feed.dismissed) ? feed.dismissed.map(String) : [];
   feed.archive = Array.isArray(feed.archive) ? feed.archive : [];
-  // 直播开播提醒归开播提醒，不进入封面墙动态；历史脏数据读取时直接剔除。
-  feed.pending = feed.pending.filter(x => x && !liveNoticeIsLive(x));
+  // 直播开播提醒只留在实时动态条 pending；confirmed/archive 是封面墙档案，不接收直播提醒。
+  feed.pending = feed.pending.filter(x => x && typeof x === 'object');
   feed.confirmed = feed.confirmed.filter(x => x && !liveNoticeIsLive(x));
   feed.archive = feed.archive.filter(x => x && !liveNoticeIsLive(x));
   return { feed, objectUrl, headers };
@@ -1182,6 +1182,9 @@ async function handleSetLiveMediaCover(env, payload = {}, id) {
   };
   const item = findItem();
   if (!item) return json({ error: 'item not found' }, 404);
+  if (liveNoticeIsLive(item)) {
+    return json({ error: '直播开播提醒不需要封面，点卡片可直达直播间', code: 'live_not_archiveable' }, 422);
+  }
   let coverUrl = String(payload.cover || '').trim();
   if (payload.dataUrl) {
     const parsed = parseMediaDataUrl(payload.dataUrl);

@@ -4,7 +4,7 @@
 规则（用户 2026-12-31 裁决）：
 1. 确认入库终点是封面墙档案 feed.archive，按原帖 ID / URL 去重；静态 media-archive.json 已有的原帖不重复建档。
 2. confirmed 里空封面记录：先按原帖 ID/URL 从静态档案回填封面；再尝试微博/小红书现抓补齐；补不到的退回 pending，不静默删。
-3. 抖音开播提醒（live.douyin.com / kind=live）直接移出，不进封面墙。
+3. 抖音开播提醒（live.douyin.com / kind=live）保留在实时动态条 pending，只做开播提醒，不进封面墙 confirmed/archive。
 4. 缺文案/日期/链接/封面的 confirmed 也退回 pending，等管理员补封面后再确认。
 
 用法：
@@ -232,14 +232,19 @@ def main():
             archive.append(x)
             seen_archive |= ks
 
-    # pending 保留（清理 live，去重）
+    # pending 保留（直播开播提醒留在实时动态条；普通动态去重）
     pending = []
     seen_pending = set()
+    seen_live_pending = set()
     for x in feed.get('pending') or []:
         if not isinstance(x, dict) or not x.get('id'):
             continue
         if is_live_notice(x):
-            report['removed_live_notices'].append(x.get('id'))
+            lid = str(x.get('id'))
+            if lid in seen_live_pending:
+                continue
+            pending.append(x)
+            seen_live_pending.add(lid)
             continue
         ks = set(item_keys(x))
         if ks and (ks & seen_pending):
