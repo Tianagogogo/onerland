@@ -2,7 +2,8 @@
 """把本地 WebMoniter 抓到的微博/小红书/抖音新动态同步到封面墙「实时动态条」。
 - Cookie 只留在本机 WebMoniter/config.yml 与 Docker，不进入本脚本或输出。
 - 新动态进入 pending；管理员在封面墙点「确认入库」后由 /api/admin 移到 confirmed。
-- 数据存 Supabase Storage 公开桶 media-live/feed.json，前端通过 /sb 读取；同时写仓库 data/live-feed.json 作离线兜底。
+- 数据存 Supabase Storage 公开桶 media-live/feed.json（含 confirmed 与云端封面墙档案 archive），前端通过 /sb 读取；同时写仓库 data/live-feed.json 作离线兜底。
+- 抖音开播提醒不属于封面墙动态，不再进入本 feed。
 - B站动态不走本脚本：由 scripts/sync_bili_daily.py 直接写入「ONER小日常」，不进封面墙/实时动态条。
 用法：python3 scripts/sync_live_feed.py [--dry-run] [--no-upload]
 """
@@ -15,6 +16,7 @@ ARCHIVE = os.path.join(ROOT, 'data', 'media-archive.json')
 LOCAL_FEED = os.path.join(ROOT, 'data', 'live-feed.json')
 FEEDS_FILE = os.path.join(ROOT, 'feeds_data.json')
 ENV_FILE = os.path.join(ROOT, '.env.backup')
+ENV_FILE_FALLBACK = os.path.join(os.path.dirname(ROOT), 'onerland', '.env.backup')
 BUCKET = 'media-live'
 TZ = datetime.timezone(datetime.timedelta(hours=8))
 
@@ -49,6 +51,8 @@ WEIBO_AVATAR_DIR = {
 
 def load_env(path):
     env = {}
+    if not os.path.exists(path) and os.path.exists(ENV_FILE_FALLBACK):
+        path = ENV_FILE_FALLBACK
     if not os.path.exists(path):
         return env
     for line in open(path, encoding='utf-8'):
@@ -106,23 +110,30 @@ def upload_object(env, path, content, content_type='application/json', cache='60
     return True
 
 
-def fetch_xhs_cover(note_id):
-    """尝试用本机 WebMoniter 的小红书 Cookie 读取笔记页 og:image；失败返回空。"""
+def read_wm_cookie(section):
+    """读取 WebMoniter/config.yml 指定分段的 cookie；只留在内存，不打印。"""
     cfg_path = os.path.join(WM_DIR, 'config.yml')
-    cookie = ''
     try:
-        s = open(cfg_path, encoding='utf-8').read()
-        m = re.search(r'^xhs:\n(.*?)(?=^[a-zA-Z0-9_]+:|\Z)', s, re.M | re.S)
-        if m:
-            cm = re.search(r'^\s+cookie:\s*("(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|.*)$', m.group(1), re.M)
-            if cm:
-                cookie = cm.group(1).strip()
-                if cookie.startswith('"'):
-                    cookie = json.loads(cookie)
-                elif cookie.startswith("'"):
-                    cookie = cookie[1:-1]
+        text = open(cfg_path, encoding='utf-8').read()
+        block = re.search(r'^' + re.escape(section) + r':\n(.*?)(?=^[a-zA-Z0-9_]+:|\Z)', text, re.M | re.S)
+        if not block:
+            return ''
+        cm = re.search(r'^\s+cookie:\s*("(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|.*)$', block.group(1), re.M)
+        if not cm:
+            return ''
+        cookie = cm.group(1).strip()
+        if cookie.startswith('"'):
+            cookie = json.loads(cookie)
+        elif cookie.startswith("'"):
+            cookie = cookie[1:-1]
+        return cookie
     except Exception:
-        cookie = ''
+        return ''
+
+
+def fetch_xhs_cover(note_id):
+    """尝试用本机 WebMoniter 的小红书 Cookie 读取笔记页 og:image；失败或登录页占位图返回空。"""
+    cookie = read_wm_cookie('xhs')
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -141,11 +152,132 @@ def fetch_xhs_cover(note_id):
             r'"urlDefault"\s*:\s*"([^"]+)"',
         ]:
             m = re.search(pat, html, re.I)
-            if m and m.group(1):
-                return m.group(1).replace('&amp;', '&')
+            if not m or not m.group(1):
+                continue
+            url = m.group(1).replace('&amp;', '&')
+            if url.startswith('//'):
+                url = 'https:' + url
+            # 登录页/占位图，不能当笔记封面入库
+            if 'picasso-static.xiaohongshu.com' in url or '/fe-platform/' in url:
+                continue
+            return url
     except Exception:
         pass
     return ''
+
+
+def detect_image_type(raw):
+    if raw.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png', '.png'
+    if raw[:4] == b'RIFF' and raw[8:12] == b'WEBP':
+        return 'image/webp', '.webp'
+    if raw[:6] in (b'GIF87a', b'GIF89a'):
+        return 'image/gif', '.gif'
+    if raw[:3] == b'\xff\xd8\xff':
+        return 'image/jpeg', '.jpg'
+    if raw[4:12] == b'ftypavif':
+        return 'image/avif', '.avif'
+    return 'image/jpeg', '.jpg'
+
+
+def weibo_cover_url_from_json(j):
+    """从微博 status show JSON 里提取首图或视频封面。"""
+    if not isinstance(j, dict):
+        return ''
+    root = j.get('data') if isinstance(j.get('data'), dict) else j
+    for obj in (root, root.get('retweeted_status') if isinstance(root.get('retweeted_status'), dict) else {}):
+        if not isinstance(obj, dict):
+            continue
+        for p in obj.get('pics') or []:
+            if not isinstance(p, dict):
+                continue
+            val = ((p.get('large') or {}).get('url')
+                   or (p.get('largest') or {}).get('url')
+                   or p.get('url'))
+            if val:
+                return str(val).replace('&amp;', '&')
+        pi = obj.get('page_info')
+        if isinstance(pi, dict):
+            pp = pi.get('page_pic')
+            if isinstance(pp, dict) and pp.get('url'):
+                return str(pp['url']).replace('&amp;', '&')
+            if isinstance(pp, str) and pp:
+                return pp.replace('&amp;', '&')
+            media = pi.get('media_info') or {}
+            if isinstance(media, dict):
+                b64 = media.get('stream_url') or media.get('mp4_url') or ''
+                # 视频 mp4 不能当图片；只取 page_pic
+        mmi = obj.get('mix_media_info')
+        if isinstance(mmi, dict):
+            for item in mmi.get('items') or []:
+                data = (item or {}).get('data') if isinstance(item, dict) else None
+                if not isinstance(data, dict):
+                    continue
+                for key in ('media_info', 'pic_info'):
+                    pass
+                if data.get('url'):
+                    return str(data['url']).replace('&amp;', '&')
+                if data.get('large_url'):
+                    return str(data['large_url']).replace('&amp;', '&')
+    return ''
+
+
+def fetch_weibo_cover_bytes(mid, uid=''):
+    """微博封面补齐：优先 status show JSON 的 pics/page_pic，再退回单帖页 og:image。失败返回空。"""
+    cookie = read_wm_cookie('weibo')
+    ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+    referer = f'https://weibo.com/{uid}/{mid}' if uid else f'https://weibo.com/{mid}'
+    json_headers = {
+        'User-Agent': ua,
+        'Accept': 'application/json, text/plain, */*',
+        'Accept-Language': 'zh-CN,zh;q=0.9',
+        'Referer': referer,
+        'X-Requested-With': 'XMLHttpRequest',
+        'MWeibo-Pwa': '1',
+    }
+    if cookie:
+        json_headers['Cookie'] = cookie
+    img_url = ''
+    for url in [f'https://weibo.com/ajax/statuses/show?id={mid}', f'https://m.weibo.cn/statuses/show?id={mid}']:
+        try:
+            req = urllib.request.Request(url, headers=json_headers)
+            with urllib.request.urlopen(req, timeout=20) as r:
+                data = json.loads(r.read().decode('utf-8', 'replace'))
+            img_url = weibo_cover_url_from_json(data)
+            if img_url:
+                break
+        except Exception:
+            continue
+    if not img_url:
+        try:
+            html_headers = {'User-Agent': ua, 'Accept': 'text/html,*/*', 'Referer': 'https://weibo.com/'}
+            if cookie:
+                html_headers['Cookie'] = cookie
+            req = urllib.request.Request(referer, headers=html_headers)
+            with urllib.request.urlopen(req, timeout=20) as r:
+                html = r.read().decode('utf-8', 'replace')
+            for pat in [
+                r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)',
+                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
+            ]:
+                m = re.search(pat, html, re.I)
+                if m and m.group(1) and 'default' not in m.group(1):
+                    img_url = m.group(1).replace('&amp;', '&')
+                    break
+        except Exception:
+            pass
+    if not img_url:
+        return b''
+    if img_url.startswith('//'):
+        img_url = 'https:' + img_url
+    img_headers = {'User-Agent': ua, 'Referer': 'https://weibo.com/', 'Accept': 'image/avif,image/webp,image/*,*/*;q=0.8'}
+    return download_url(img_url, img_headers)
+
+
+def is_live_notice(item):
+    if not isinstance(item, dict):
+        return False
+    return str(item.get('kind') or '').strip().lower() == 'live' or 'live.douyin.com' in str(item.get('url') or '').lower()
 
 
 def download_url(url, headers=None):
@@ -233,7 +365,8 @@ def compress_image(src_path):
         return raw
 
 
-def read_social_rss_candidates(env, upload):
+def read_social_rss_candidates(env, upload, known_covers=None):
+    known_covers = known_covers or {}
     """把每小时巡检写入 feeds_data.json 的 TikTok / Instagram 新帖转成待确认动态。"""
     out = []
     if not os.path.exists(FEEDS_FILE):
@@ -267,9 +400,9 @@ def read_social_rss_candidates(env, upload):
         if ts > 10 ** 12:
             ts = ts // 1000
         dt = datetime.datetime.fromtimestamp(ts, TZ) if ts else datetime.datetime.now(TZ)
-        cover_url = ''
+        cover_url = str(known_covers.get(f'live-{platform}-{token}') or '')
         imgs = post.get('imgs') or []
-        if upload and imgs:
+        if not cover_url and upload and imgs:
             raw = download_url(imgs[0], {'User-Agent': 'Mozilla/5.0'})
             if raw:
                 obj = f'covers/{platform}_{token}.jpg'
@@ -292,7 +425,8 @@ def read_social_rss_candidates(env, upload):
     return out
 
 
-def read_candidates(env, upload):
+def read_candidates(env, upload, known_covers=None):
+    known_covers = known_covers or {}
     """返回候选动态（按平台顺序）。cover 上传成功时返回公开 URL。
 
     读库失败必须抛出并让本轮失败退出，保留现有 feed，由 LaunchAgent 下一轮重试；
@@ -335,8 +469,8 @@ def read_candidates(env, upload):
             imgs = json.loads(row['图片'] or '[]')
         except Exception:
             pass
-        cover_url = ''
-        if imgs:
+        cover_url = str(known_covers.get(f'live-weibo-{mid}') or '')
+        if not cover_url and imgs:
             img_path = str(imgs[0] or '')
             rel = img_path.replace('/weibo_img/', '', 1).lstrip('/')
             local_img = os.path.join(WM_DIR, 'data', 'weibo', urllib.parse.unquote(rel))
@@ -348,6 +482,14 @@ def read_candidates(env, upload):
                         cover_url = f"{env['SUPABASE_URL']}/storage/v1/object/public/{BUCKET}/{obj}"
                 else:
                     cover_url = ''
+        # 本地 WebMoniter 没存图的微博（含纯文字/视频/转发帖），现抓一次封面兜底
+        if not cover_url and upload:
+            raw_cover = fetch_weibo_cover_bytes(mid, uid)
+            if raw_cover:
+                ctype, ext = detect_image_type(raw_cover)
+                obj = f"covers/weibo_{mid}{ext}"
+                if upload_object(env, obj, raw_cover, ctype, cache=604800):
+                    cover_url = f"{env['SUPABASE_URL']}/storage/v1/object/public/{BUCKET}/{obj}"
         ts = float(row['published_at'] or 0)
         dt = datetime.datetime.fromtimestamp(ts, TZ)
         desc = clean_text(row['文本'])
@@ -376,13 +518,14 @@ def read_candidates(env, upload):
         member = MEMBER_XHS.get(pid, '')
         if not member:
             continue
-        cover_url = ''
-        if upload:
-            # 已上传过则复用 feed 中 cover，这里简单覆盖一次（失败不影响）
-            img = download_url(fetch_xhs_cover(nid), {'Referer': 'https://www.xiaohongshu.com/'})
+        cover_url = str(known_covers.get(f'live-xhs-{nid}') or '')
+        if not cover_url and upload:
+            img_url = fetch_xhs_cover(nid)
+            img = download_url(img_url, {'Referer': 'https://www.xiaohongshu.com/'}) if img_url else b''
             if img:
-                obj = f'covers/xhs_{nid}.jpg'
-                if upload_object(env, obj, img, 'image/jpeg', cache=604800):
+                ctype, ext = detect_image_type(img)
+                obj = f'covers/xhs_{nid}{ext}'
+                if upload_object(env, obj, img, ctype, cache=604800):
                     cover_url = f"{env['SUPABASE_URL']}/storage/v1/object/public/{BUCKET}/{obj}"
         candidates.append({
             'id': f'live-xhs-{nid}',
@@ -398,30 +541,9 @@ def read_candidates(env, upload):
             'detected_at': xhs_now.isoformat(),
             'kind': 'post',
         })
-    # 抖音开播（仅开播中进入实时动态条）
-    rows = query_rows(con, 'select douyin_id, name, is_live from douyin', 'douyin')
-    for row in rows:
-        did = str(row['douyin_id'])
-        if str(row['is_live']) != '1':
-            continue
-        member = MEMBER_DOUYIN.get(did, '')
-        now = datetime.datetime.now(TZ)
-        candidates.append({
-            'id': f"live-douyin-{did}-{now.strftime('%Y%m%d%H%M')}",
-            'platform': 'douyin',
-            'member': member,
-            'members': [],
-            'date': now.strftime('%Y-%m-%d'),
-            'desc': f"{row['name'] or ''} 正在抖音开播",
-            'source': row['name'] or '',
-            'url': f'https://live.douyin.com/{urllib.parse.quote(did)}',
-            'cover': '',
-            'tags': [],
-            'detected_at': now.isoformat(),
-            'kind': 'live',
-        })
+    # 抖音开播提醒归开播提醒，不进入封面墙动态 feed。
     con.close()
-    candidates.extend(read_social_rss_candidates(env, upload))
+    candidates.extend(read_social_rss_candidates(env, upload, known_covers))
     return candidates
 
 
@@ -438,13 +560,27 @@ def main():
         ensure_bucket(env)
     feed = fetch_remote_feed(env) if not args.dry_run else (json.load(open(LOCAL_FEED, encoding='utf-8')) if os.path.exists(LOCAL_FEED) else {'version': 1, 'pending': [], 'confirmed': [], 'dismissed': []})
     feed.setdefault('version', 1)
+    feed.setdefault('pending', [])
     feed.setdefault('confirmed', [])
     feed.setdefault('dismissed', [])
+    feed.setdefault('archive', [])
+    # 清理历史误入的直播开播条目（封面墙不接收直播提醒）
+    feed['pending'] = [x for x in feed['pending'] if not is_live_notice(x)]
+    feed['confirmed'] = [x for x in feed['confirmed'] if not is_live_notice(x)]
+    feed['archive'] = [x for x in feed['archive'] if not is_live_notice(x)]
     # 修复 URL 字段，保持与现有封面墙一致
     old_pending = {str(x.get('id')): x for x in (feed.get('pending') or [])}
     keys = load_archive_keys()
+    known_covers = {}
+    for key in ('pending', 'confirmed'):
+        for x in feed.get(key) or []:
+            if isinstance(x, dict) and x.get('id') and x.get('cover'):
+                known_covers[str(x['id'])] = x['cover']
+    for x in feed.get('archive') or []:
+        if isinstance(x, dict) and x.get('from_live_id') and x.get('cover'):
+            known_covers[str(x['from_live_id'])] = x['cover']
     try:
-        candidates = read_candidates(env, upload=(not args.dry_run and not args.no_upload))
+        candidates = read_candidates(env, upload=(not args.dry_run and not args.no_upload), known_covers=known_covers)
     except Exception as exc:
         print(f'[sync_live_feed] 读库失败，本轮保留远端 feed 不更新，下一轮重试: {exc}', file=sys.stderr)
         return 1
@@ -454,7 +590,7 @@ def main():
     # 已进入待确认队列的动态先保留：监控源临时不可用（如 Cookie 过期返回空行）时
     # 不把已有 pending 冲掉；待管理员确认或忽略后再移出。
     for cid, old in old_pending.items():
-        if cid in blocked or cid in confirmed_ids:
+        if cid in blocked or cid in confirmed_ids or is_live_notice(old):
             continue
         token = old['url'].rsplit('/', 1)[-1] if old.get('platform') in ('xiaohongshu', 'weibo') else ''
         # 小红书最新笔记即使已在封面墙归档，也保留在实时动态条展示最新文案；
@@ -465,7 +601,7 @@ def main():
     added = 0
     for c in candidates:
         cid = c['id']
-        if cid in blocked or cid in confirmed_ids:
+        if cid in blocked or cid in confirmed_ids or is_live_notice(c):
             continue
         token = c['url'].rsplit('/', 1)[-1] if c['platform'] in ('xiaohongshu', 'weibo') else ''
         if c['platform'] != 'xiaohongshu' and archive_has_item(keys, c['url'], cid, (token,) if token else ()):

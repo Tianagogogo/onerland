@@ -42,6 +42,7 @@ const ALLOWED_ACTIONS = new Set([
   'visitStats',
   'confirmLiveMedia',
   'dismissLiveMedia',
+  'setLiveMediaCover',
 ]);
 
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -970,10 +971,101 @@ async function handleChantAudioUpload(env, request) {
 
 // ===== 封面墙「实时动态条」：管理员确认/忽略待入库动态 =====
 // 数据存 Supabase Storage 公开桶 media-live/feed.json；写入用 service_role，前端只读公开对象。
-async function handleLiveMediaAction(env, action, payload = {}, id) {
-  const itemId = String(id || payload.id || '').trim();
-  if (!itemId) return json({ error: 'missing id' }, 400);
-  const bucket = 'media-live';
+const LIVE_MEDIA_BUCKET = 'media-live';
+const LIVE_REQUIRED_FIELDS = [
+  ['id', '帖子 ID'],
+  ['platform', '平台'],
+  ['date', '日期'],
+  ['desc', '文案'],
+  ['url', '原帖链接'],
+  ['cover', '封面'],
+];
+
+function liveNoticeIsLive(item) {
+  if (!item || typeof item !== 'object') return false;
+  if (String(item.kind || '').trim().toLowerCase() === 'live') return true;
+  return /live\.douyin\.com/i.test(String(item.url || ''));
+}
+
+function canonicalLivePostId(item) {
+  const raw = String((item && (item.id || item.post_id)) || '').trim();
+  if (!raw) return '';
+  return raw.replace(/^live-(?:xiaohongshu|xhs|weibo|douyin|tiktok|instagram)-/i, '');
+}
+
+function canonicalLivePostUrl(value) {
+  let s = String(value || '').trim();
+  if (!s) return '';
+  s = s.replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+  let m = s.match(/xiaohongshu\.com\/(?:explore|discovery\/item)\/([a-z0-9]+)/);
+  if (m) return `xhs:${m[1]}`;
+  m = s.match(/weibo\.(?:com|cn)\/(?:\d+|u\/\d+)\/([a-z0-9]+)/);
+  if (m) return `weibo:${m[1]}`;
+  m = s.match(/douyin\.com\/video\/(\d+)/);
+  if (m) return `douyin:${m[1]}`;
+  m = s.match(/(?:tiktok\.com\/.*\/video\/|instagram\.com\/(?:p|reel)\/)([^/?#]+)/);
+  if (m) return `social:${m[1]}`;
+  return s;
+}
+
+function livePostKeys(item) {
+  const keys = [];
+  const cid = canonicalLivePostId(item);
+  if (cid) keys.push(`id:${cid.toLowerCase()}`);
+  const urlKey = canonicalLivePostUrl(item && item.url);
+  if (urlKey) keys.push(`url:${urlKey}`);
+  return keys;
+}
+
+function liveMissingFields(item) {
+  return LIVE_REQUIRED_FIELDS.filter(([key]) => !String(item && item[key] != null ? item[key] : '').trim());
+}
+
+function liveArchiveRecord(item) {
+  const cid = canonicalLivePostId(item);
+  const members = Array.isArray(item && item.members)
+    ? item.members.map(x => String(x || '').trim()).filter(Boolean)
+    : [];
+  const member = String((item && item.member) || '').trim();
+  return {
+    id: cid,
+    platform: String((item && item.platform) || '').trim().toLowerCase(),
+    member,
+    members: members.length ? members : (member ? [member] : []),
+    date: String((item && item.date) || '').slice(0, 10),
+    desc: String((item && item.desc) || '').trim(),
+    source: String((item && item.source) || '').trim(),
+    url: String((item && item.url) || '').trim(),
+    cover: String((item && item.cover) || '').trim(),
+    tags: Array.isArray(item && item.tags) ? item.tags.map(x => String(x || '').trim()).filter(Boolean) : [],
+    from_live_id: String((item && item.id) || '').trim(),
+    archived_at: new Date().toISOString(),
+  };
+}
+
+function mergeArchiveRecord(archive, item, skipIfExists) {
+  const list = Array.isArray(archive) ? archive : [];
+  const rec = liveArchiveRecord(item);
+  if (!rec.id || !rec.url) return list;
+  const keys = new Set(livePostKeys(rec));
+  const existing = list.find(x => {
+    if (!x || typeof x !== 'object') return false;
+    return livePostKeys(x).some(k => keys.has(k));
+  });
+  if (existing) {
+    // 已有档案记录只补空字段，不重复追加；保留第一次归档时间。
+    if (!existing.cover && rec.cover) existing.cover = rec.cover;
+    if (!existing.desc && rec.desc) existing.desc = rec.desc;
+    if (!existing.source && rec.source) existing.source = rec.source;
+    return list;
+  }
+  if (skipIfExists) return list;
+  list.unshift(rec);
+  return list;
+}
+
+async function readLiveMediaFeed(env) {
+  const bucket = LIVE_MEDIA_BUCKET;
   const objectUrl = `${env.SUPABASE_URL}/storage/v1/object/${bucket}/feed.json`;
   const headers = {
     'apikey': env.SUPABASE_SERVICE_ROLE_KEY,
@@ -981,42 +1073,27 @@ async function handleLiveMediaAction(env, action, payload = {}, id) {
   };
   const readRes = await fetch(`${objectUrl}?t=${Date.now()}`, { headers });
   if (!readRes.ok) {
-    return json({ error: `feed read failed ${readRes.status}`, detail: (await readRes.text()).slice(0, 300) }, 500);
+    return { error: json({ error: `feed read failed ${readRes.status}`, detail: (await readRes.text()).slice(0, 300) }, 500) };
   }
   let feed;
   try {
     feed = await readRes.json();
   } catch (e) {
-    return json({ error: 'invalid feed json' }, 500);
+    return { error: json({ error: 'invalid feed json' }, 500) };
   }
   feed.version = feed.version || 1;
   feed.pending = Array.isArray(feed.pending) ? feed.pending : [];
   feed.confirmed = Array.isArray(feed.confirmed) ? feed.confirmed : [];
   feed.dismissed = Array.isArray(feed.dismissed) ? feed.dismissed.map(String) : [];
-  const idx = feed.pending.findIndex(x => x && String(x.id) === itemId);
-  if (idx < 0) {
-    // 幂等：可能已被其他标签页确认过
-    const already = action === 'confirmLiveMedia'
-      ? feed.confirmed.some(x => x && String(x.id) === itemId)
-      : feed.dismissed.includes(itemId);
-    if (already) return json({ ok: true, data: { feed, id: itemId, unchanged: true } });
-    return json({ error: 'item not found in pending' }, 404);
-  }
-  const item = feed.pending.splice(idx, 1)[0];
-  if (action === 'confirmLiveMedia') {
-    const confirmedItem = {
-      ...item,
-      id: String(item.id || itemId),
-      confirmed_at: new Date().toISOString(),
-    };
-    feed.confirmed = feed.confirmed.filter(x => x && String(x.id) !== confirmedItem.id);
-    feed.confirmed.unshift(confirmedItem);
-    feed.dismissed = feed.dismissed.filter(x => x !== confirmedItem.id);
-  } else {
-    if (!feed.dismissed.includes(itemId)) feed.dismissed.push(itemId);
-    // 只保留最近 200 条已忽略记录
-    if (feed.dismissed.length > 200) feed.dismissed = feed.dismissed.slice(-200);
-  }
+  feed.archive = Array.isArray(feed.archive) ? feed.archive : [];
+  // 直播开播提醒归开播提醒，不进入封面墙动态；历史脏数据读取时直接剔除。
+  feed.pending = feed.pending.filter(x => x && !liveNoticeIsLive(x));
+  feed.confirmed = feed.confirmed.filter(x => x && !liveNoticeIsLive(x));
+  feed.archive = feed.archive.filter(x => x && !liveNoticeIsLive(x));
+  return { feed, objectUrl, headers };
+}
+
+async function writeLiveMediaFeed(env, objectUrl, headers, feed) {
   feed.updated_at = new Date().toISOString();
   const body = JSON.stringify(feed);
   const writeRes = await fetch(objectUrl, {
@@ -1032,7 +1109,127 @@ async function handleLiveMediaAction(env, action, payload = {}, id) {
   if (!writeRes.ok) {
     return json({ error: `feed write failed ${writeRes.status}`, detail: (await writeRes.text()).slice(0, 300) }, 500);
   }
+  return null;
+}
+
+async function handleLiveMediaAction(env, action, payload = {}, id) {
+  const itemId = String(id || payload.id || '').trim();
+  if (!itemId) return json({ error: 'missing id' }, 400);
+  const loaded = await readLiveMediaFeed(env);
+  if (loaded.error) return loaded.error;
+  const { feed, objectUrl, headers } = loaded;
+  const idx = feed.pending.findIndex(x => x && String(x.id) === itemId);
+  if (idx < 0) {
+    // 幂等：可能已被其他标签页确认过
+    const already = action === 'confirmLiveMedia'
+      ? feed.confirmed.some(x => x && String(x.id) === itemId)
+      : feed.dismissed.includes(itemId);
+    if (already) return json({ ok: true, data: { feed, id: itemId, unchanged: true } });
+    return json({ error: 'item not found in pending' }, 404);
+  }
+  const item = feed.pending[idx];
+  if (action === 'confirmLiveMedia') {
+    if (liveNoticeIsLive(item)) {
+      return json({ error: '直播开播提醒不入封面墙，请忽略这条', code: 'live_not_archiveable' }, 422);
+    }
+    const missing = liveMissingFields(item);
+    if (missing.length) {
+      const labels = missing.map(([, label]) => label).join('、');
+      return json({
+        error: `缺少${labels}，不能入库`,
+        message: `请先补全：${labels}`,
+        code: 'missing_fields',
+        fields: missing.map(([key]) => key),
+      }, 422);
+    }
+    feed.pending.splice(idx, 1);
+    const confirmedItem = {
+      ...item,
+      id: String(item.id || itemId),
+      cover: String(item.cover || '').trim(),
+      confirmed_at: new Date().toISOString(),
+    };
+    feed.confirmed = feed.confirmed.filter(x => x && String(x.id) !== confirmedItem.id);
+    feed.confirmed.unshift(confirmedItem);
+    feed.dismissed = feed.dismissed.filter(x => x !== confirmedItem.id);
+    // 入库终点：写入云端封面墙档案；按原帖 ID / URL 去重。
+    // 前端已加载静态档案，若原帖 ID 已存在会传 existing_archive=true，避免重复云端档案条目。
+    feed.archive = mergeArchiveRecord(feed.archive, confirmedItem, payload && payload.existing_archive === true);
+  } else {
+    feed.pending.splice(idx, 1);
+    if (!feed.dismissed.includes(itemId)) feed.dismissed.push(itemId);
+    // 只保留最近 200 条已忽略记录
+    if (feed.dismissed.length > 200) feed.dismissed = feed.dismissed.slice(-200);
+  }
+  const writeError = await writeLiveMediaFeed(env, objectUrl, headers, feed);
+  if (writeError) return writeError;
   return json({ ok: true, data: { feed, id: itemId } });
+}
+
+// 管理员手动补/换动态封面：支持图片直链，或前端压缩后的 data URL 上传到 media-live/covers。
+async function handleSetLiveMediaCover(env, payload = {}, id) {
+  const itemId = String(id || payload.id || '').trim();
+  if (!itemId) return json({ error: 'missing id' }, 400);
+  const loaded = await readLiveMediaFeed(env);
+  if (loaded.error) return loaded.error;
+  const { feed, objectUrl, headers } = loaded;
+  const findItem = () => {
+    let it = feed.pending.find(x => x && String(x.id) === itemId);
+    if (it) return it;
+    it = feed.confirmed.find(x => x && String(x.id) === itemId);
+    if (it) return it;
+    return feed.archive.find(x => x && (String(x.id) === itemId || String(x.from_live_id || '') === itemId)) || null;
+  };
+  const item = findItem();
+  if (!item) return json({ error: 'item not found' }, 404);
+  let coverUrl = String(payload.cover || '').trim();
+  if (payload.dataUrl) {
+    const parsed = parseMediaDataUrl(payload.dataUrl);
+    if (!parsed) return json({ error: '图片格式不支持或 base64 无效（仅支持 JPG / PNG / WebP / GIF / AVIF）' }, 415);
+    const maxBytes = 6 * 1024 * 1024;
+    if (parsed.bytes.length > maxBytes) return json({ error: '封面图片不能超过 6MB' }, 413);
+    const ext = TICKET_MEDIA_EXT[parsed.mime] || 'jpg';
+    const safeId = (canonicalLivePostId(item) || itemId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || 'cover';
+    const objectPath = `covers/manual_${safeId}_${Date.now()}.${ext}`;
+    const uploadRes = await fetch(
+      `${env.SUPABASE_URL}/storage/v1/object/${LIVE_MEDIA_BUCKET}/${objectPath}`,
+      {
+        method: 'POST',
+        headers: {
+          'apikey': env.SUPABASE_SERVICE_ROLE_KEY,
+          'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+          'Content-Type': parsed.mime,
+          'x-upsert': 'false',
+          'cache-control': 'public, max-age=31536000, immutable',
+        },
+        body: parsed.bytes,
+      }
+    );
+    if (!uploadRes.ok) {
+      const text = await uploadRes.text().catch(() => '');
+      return json({ error: `封面上传失败：${text.slice(0, 200)}` }, uploadRes.status || 500);
+    }
+    coverUrl = `${env.SUPABASE_URL}/storage/v1/object/public/${LIVE_MEDIA_BUCKET}/${objectPath}`;
+  }
+  if (!/^https?:\/\//i.test(coverUrl)) {
+    return json({ error: '请填写 http(s) 封面图片直链，或上传图片' }, 422);
+  }
+  item.cover = coverUrl;
+  item.updated_at = new Date().toISOString();
+  // 若该动态已在档案 / 已确认列表，同步更新档案封面的空值。
+  const keys = new Set(livePostKeys(item));
+  feed.confirmed.forEach(x => {
+    if (x && livePostKeys(x).some(k => keys.has(k)) && !x.cover) x.cover = coverUrl;
+  });
+  feed.archive.forEach(x => {
+    if (!x) return;
+    const same = livePostKeys(x).some(k => keys.has(k))
+      || (item.from_live_id && String(x.from_live_id || '') === String(item.from_live_id));
+    if (same) x.cover = coverUrl;
+  });
+  const writeError = await writeLiveMediaFeed(env, objectUrl, headers, feed);
+  if (writeError) return writeError;
+  return json({ ok: true, data: { feed, id: itemId, cover: coverUrl } });
 }
 
 export async function onRequest(context) {
@@ -1159,6 +1356,10 @@ export async function onRequest(context) {
 
   if (action === 'confirmLiveMedia' || action === 'dismissLiveMedia') {
     return handleLiveMediaAction(env, action, payload, id);
+  }
+
+  if (action === 'setLiveMediaCover') {
+    return handleSetLiveMediaCover(env, payload, id);
   }
 
   if (action === 'relocateTicketMedia') {

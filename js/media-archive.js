@@ -80,8 +80,10 @@
     igMediaLoaded: false,
     igMediaLoading: false,
     igMediaItems: {},
-    liveFeed: { pending: [], confirmed: [], dismissed: [] },
+    liveFeed: { pending: [], confirmed: [], archive: [], dismissed: [] },
     liveBusy: '',
+    liveCoverEditId: '',
+    liveCoverBusy: '',
     liveExpanded: false,
     tagsExpanded: false,
     monthsLimit: 4,
@@ -363,28 +365,84 @@
     urls.push(`${LIVE_FEED_URL}${LIVE_FEED_URL.includes('?') ? '&' : '?'}t=${Date.now()}`);
     return urls;
   }
+  function isLiveNotice(item) {
+    if (!item || typeof item !== 'object') return false;
+    if (String(item.kind || '').trim().toLowerCase() === 'live') return true;
+    return /live\.douyin\.com/i.test(String(item.url || ''));
+  }
+  function canonicalLivePostId(item) {
+    const raw = String((item && item.id) || '').trim();
+    if (!raw) return '';
+    return raw.replace(/^live-(?:xiaohongshu|xhs|weibo|douyin|tiktok|instagram)-/i, '');
+  }
+  function canonicalLivePostUrl(value) {
+    let s = String(value || '').trim();
+    if (!s) return '';
+    s = s.replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+    let m = s.match(/xiaohongshu\.com\/(?:explore|discovery\/item)\/([a-z0-9]+)/);
+    if (m) return `xhs:${m[1]}`;
+    m = s.match(/weibo\.(?:com|cn)\/(?:\d+|u\/\d+)\/([a-z0-9]+)/);
+    if (m) return `weibo:${m[1]}`;
+    m = s.match(/douyin\.com\/video\/(\d+)/);
+    if (m) return `douyin:${m[1]}`;
+    m = s.match(/(?:tiktok\.com\/.*\/video\/|instagram\.com\/(?:p|reel)\/)([^/?#]+)/);
+    if (m) return `social:${m[1]}`;
+    return s;
+  }
+  function livePostKeys(item) {
+    const keys = [];
+    const cid = canonicalLivePostId(item);
+    if (cid) keys.push(`id:${cid.toLowerCase()}`);
+    const urlKey = canonicalLivePostUrl(item && item.url);
+    if (urlKey) keys.push(`url:${urlKey}`);
+    return keys;
+  }
   function applyLiveConfirmedToItems() {
     if (!Array.isArray(state.items)) state.items = [];
-    const seenId = new Set(state.items.map(it => String(it.id)));
-    const seenUrl = new Set(state.items.map(it => it.url).filter(Boolean));
+    const seen = new Set();
+    state.items.forEach(it => livePostKeys(it).forEach(k => seen.add(k)));
     const extra = [];
-    const candidates = [].concat(state.liveFeed.confirmed || [], readLocalConfirmed());
-    candidates.forEach(raw => {
+    const mergeOne = raw => {
+      if (!raw || isLiveNotice(raw)) return;
       const it = normalizeItem(raw);
       if (!it) return;
-      if (seenId.has(it.id) || (it.url && seenUrl.has(it.url))) return;
+      const keys = livePostKeys(it);
+      if (!keys.length) return;
+      if (keys.some(k => seen.has(k))) {
+        // 已展示的云端动态若补/换了封面，同步刷新；静态档案本身不被空值覆盖。
+        if (it.cover) {
+          const existing = state.items.find(x => livePostKeys(x).some(k => keys.includes(k)));
+          if (existing && (existing._liveExtra || !existing.cover)) existing.cover = it.cover;
+        }
+        return;
+      }
+      it._liveExtra = true;
       extra.push(it);
-      seenId.add(it.id);
-      if (it.url) seenUrl.add(it.url);
-    });
-    if (extra.length) state.items = extra.concat(state.items);
+      keys.forEach(k => seen.add(k));
+    };
+    // 云端档案 overlay 优先，再兼容旧的 confirmed 记录；都与静态档案按原帖 ID / URL 去重。
+    (state.liveFeed.archive || []).forEach(mergeOne);
+    (state.liveFeed.confirmed || []).forEach(mergeOne);
+    readLocalConfirmed().forEach(mergeOne);
+    if (extra.length) {
+      extra.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      state.items = extra.concat(state.items);
+    }
   }
   function mergeFeedState(feed) {
     const localDismissed = readLocalDismissedSet();
-    const pending = (Array.isArray(feed && feed.pending) ? feed.pending : [])
-      .filter(x => x && x.id && !localDismissed.has(String(x.id)));
-    const confirmed = Array.isArray(feed && feed.confirmed) ? feed.confirmed.filter(x => x && x.id) : [];
-    state.liveFeed = { pending, confirmed, dismissed: Array.isArray(feed && feed.dismissed) ? feed.dismissed : [] };
+    const clean = arr => (Array.isArray(arr) ? arr : [])
+      .filter(x => x && x.id && !isLiveNotice(x));
+    const pending = clean(feed && feed.pending)
+      .filter(x => !localDismissed.has(String(x.id)));
+    const confirmed = clean(feed && feed.confirmed);
+    const archive = clean(feed && feed.archive);
+    state.liveFeed = {
+      pending,
+      confirmed,
+      archive,
+      dismissed: Array.isArray(feed && feed.dismissed) ? feed.dismissed.map(String) : []
+    };
   }
   function loadLiveFeed(force) {
     if (state.liveLoading) return Promise.resolve();
@@ -447,6 +505,13 @@
     }
     state.liveFeed.confirmed = (state.liveFeed.confirmed || []).filter(x => String(x.id) !== String(id));
     state.liveFeed.confirmed.unshift({ ...item, confirmed_at: new Date().toISOString() });
+    const archiveItem = {
+      ...item,
+      id: canonicalLivePostId(item) || item.id,
+      archived_at: new Date().toISOString()
+    };
+    state.liveFeed.archive = (state.liveFeed.archive || []).filter(x => !livePostKeys(x).some(k => livePostKeys(archiveItem).includes(k)));
+    state.liveFeed.archive.unshift(archiveItem);
     applyLiveConfirmedToItems();
     render();
     if (typeof showToast === 'function') showToast('已确认入库，已出现在封面墙');
@@ -485,13 +550,18 @@
       if (typeof showToast === 'function') showToast('已确认入库，已出现在封面墙');
     };
     if (typeof adminApi === 'function') {
-      adminApi('confirmLiveMedia', {}, key)
+      const itemKeys = livePostKeys(item);
+      const existingArchive = state.items.some(it => it && livePostKeys(it).some(k => itemKeys.includes(k)));
+      adminApi('confirmLiveMedia', { existing_archive: existingArchive }, key)
         .then(data => done(data && data.feed))
         .catch(err => {
           state.liveBusy = '';
           if (isLocalPreview()) { confirmLiveLocal(key); return; }
+          const msg = String((err && err.message) || err || '');
+          // 缺封面时直接展开手动补封面入口，补完再确认。
+          if (/封面/.test(msg)) state.liveCoverEditId = key;
           render();
-          if (typeof showToast === 'function') showToast(`确认失败：${(err && err.message) || err}`);
+          if (typeof showToast === 'function') showToast(`确认失败：${msg}`);
         });
     } else if (isLocalPreview()) {
       confirmLiveLocal(key);
@@ -537,6 +607,144 @@
     }
   };
 
+  // ================= 管理员手动补/换动态封面（小红书抓不到封面时的兜底入口） =================
+  window.openLiveMediaCoverEditor = function (id) {
+    const key = String(id || '');
+    if (!isAdminNow()) {
+      if (typeof showToast === 'function') showToast('请先解锁管理员后再补封面');
+      return;
+    }
+    state.liveCoverEditId = state.liveCoverEditId === key ? '' : key;
+    render();
+    if (state.liveCoverEditId) {
+      setTimeout(() => {
+        const input = document.getElementById(`ma-live-cover-url-${key}`);
+        if (input) input.focus();
+      }, 0);
+    }
+  };
+  window.closeLiveMediaCoverEditor = function () {
+    state.liveCoverEditId = '';
+    render();
+  };
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('读取图片失败'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function compressCoverFile(file) {
+    if (!file) throw new Error('请选择图片');
+    if (!/^image\//i.test(String(file.type || ''))) throw new Error('只能选择图片文件');
+    if (file.size > 15 * 1024 * 1024) throw new Error('图片不能超过 15MB');
+    const raw = await readFileAsDataUrl(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('图片解码失败'));
+        el.src = raw;
+      });
+      const maxSide = 1600;
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+      const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+      const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL('image/jpeg', 0.86);
+    } catch (e) {
+      if (/^data:image\/(?:jpeg|jpg|png|webp|gif|avif);base64,/i.test(raw)) return raw;
+      throw e;
+    }
+  }
+
+  async function submitLiveMediaCover(id, payload) {
+    const key = String(id || '');
+    if (!isAdminNow()) {
+      if (typeof showToast === 'function') showToast('请先解锁管理员后再补封面');
+      return;
+    }
+    if (state.liveCoverBusy) return;
+    state.liveCoverBusy = key;
+    render();
+    const applyLocal = cover => {
+      const target = (state.liveFeed.pending || []).find(x => String(x.id) === key)
+        || (state.liveFeed.confirmed || []).find(x => String(x.id) === key);
+      if (target) target.cover = cover;
+      const arch = (state.liveFeed.archive || []).find(x => livePostKeys(x).some(k => livePostKeys(target || {}).includes(k)));
+      if (arch && !arch.cover) arch.cover = cover;
+      state.liveCoverBusy = '';
+      state.liveCoverEditId = '';
+      applyLiveConfirmedToItems();
+      render();
+      if (typeof showToast === 'function') showToast('封面已更新，可以确认入库了');
+    };
+    if (typeof adminApi === 'function') {
+      try {
+        const data = await adminApi('setLiveMediaCover', payload, key);
+        state.liveCoverBusy = '';
+        state.liveCoverEditId = '';
+        if (data && data.feed) {
+          mergeFeedState(data.feed);
+          const localConfirmed = readLocalConfirmed();
+          if (localConfirmed.length) {
+            const ids = new Set(state.liveFeed.confirmed.map(x => String(x.id)));
+            localConfirmed.forEach(x => { if (x && x.id && !ids.has(String(x.id))) { state.liveFeed.confirmed.push(x); ids.add(String(x.id)); } });
+          }
+        } else {
+          applyLocal(payload.cover || '');
+          return;
+        }
+        applyLiveConfirmedToItems();
+        render();
+        if (typeof showToast === 'function') showToast('封面已更新，可以确认入库了');
+      } catch (err) {
+        state.liveCoverBusy = '';
+        render();
+        if (isLocalPreview() && payload.cover) { applyLocal(payload.cover); return; }
+        if (typeof showToast === 'function') showToast(`补封面失败：${(err && err.message) || err}`);
+      }
+      return;
+    }
+    if (isLocalPreview() && payload.cover) {
+      applyLocal(payload.cover);
+      return;
+    }
+    state.liveCoverBusy = '';
+    render();
+    if (typeof showToast === 'function') showToast('补封面失败：管理接口未加载');
+  }
+
+  window.saveLiveMediaCoverUrl = function (id) {
+    const key = String(id || '');
+    const input = document.getElementById(`ma-live-cover-url-${key}`);
+    const cover = String((input && input.value) || '').trim();
+    if (!/^https?:\/\//i.test(cover)) {
+      if (typeof showToast === 'function') showToast('请填写 http(s) 开头的封面图片直链');
+      return;
+    }
+    submitLiveMediaCover(key, { cover });
+  };
+
+  window.uploadLiveMediaCoverFile = async function (id, input) {
+    const key = String(id || '');
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressCoverFile(file);
+      submitLiveMediaCover(key, { dataUrl });
+    } catch (err) {
+      if (typeof showToast === 'function') showToast(`补封面失败：${(err && err.message) || err}`);
+    }
+  };
+
   function liveBarHtml() {
     const pending = state.liveFeed.pending || [];
     if (!pending.length) return '';
@@ -547,20 +755,47 @@
       const member = MEMBER_LABEL[item.member] || item.member || '';
       const rawDesc = String(item.desc || '').replace(/\s+/g, ' ');
       const desc = rawDesc.length > 72 ? rawDesc.slice(0, 72) + '…' : rawDesc;
-      const busy = state.liveBusy === String(item.id);
+      const key = String(item.id);
+      const busy = state.liveBusy === key;
+      const coverBusy = state.liveCoverBusy === key;
+      const liveNotice = isLiveNotice(item);
+      const hasCover = Boolean(String(item.cover || '').trim());
+      const editingCover = admin && state.liveCoverEditId === key;
+      const coverBtn = admin && !liveNotice
+        ? `<button type="button" class="ma-live-cover-btn${hasCover ? '' : ' is-missing'}" ${busy || coverBusy ? 'disabled' : ''} onclick="event.stopPropagation(); window.openLiveMediaCoverEditor('${esc(key)}')">${hasCover ? '换封面' : '补封面'}</button>`
+        : '';
       const ops = admin
         ? `<span class="ma-live-ops">
-            <button type="button" class="ma-live-confirm" ${busy ? 'disabled' : ''} onclick="event.stopPropagation(); window.confirmLiveMedia('${esc(item.id)}')">${busy ? '处理中…' : '✓ 入库'}</button>
-            <button type="button" class="ma-live-dismiss" ${busy ? 'disabled' : ''} onclick="event.stopPropagation(); window.dismissLiveMedia('${esc(item.id)}')" aria-label="忽略这条动态">✕</button>
+            ${coverBtn}
+            ${liveNotice ? '' : `<button type="button" class="ma-live-confirm" ${busy || coverBusy ? 'disabled' : ''} onclick="event.stopPropagation(); window.confirmLiveMedia('${esc(key)}')">${busy ? '处理中…' : '✓ 入库'}</button>`}
+            <button type="button" class="ma-live-dismiss" ${busy || coverBusy ? 'disabled' : ''} onclick="event.stopPropagation(); window.dismissLiveMedia('${esc(key)}')" aria-label="忽略这条动态">✕</button>
           </span>`
         : '<span class="ma-live-new">新动态</span>';
-      return `<div class="ma-live-item" data-live-id="${esc(item.id)}">
-        <button type="button" class="ma-live-main" onclick="window.openLiveMediaItem('${esc(item.id)}')" title="打开原帖">
+      const thumb = hasCover
+        ? `<img class="ma-live-thumb" src="${esc(coverSrc(item.cover))}" alt="" loading="lazy" onerror="this.style.display='none'">`
+        : '';
+      const editor = editingCover
+        ? `<div class="ma-live-cover-edit">
+            <div class="ma-live-cover-edit-row">
+              <input id="ma-live-cover-url-${esc(key)}" class="ma-live-cover-url" type="url" inputmode="url" placeholder="粘贴封面图片直链 https://…" autocomplete="off">
+              <button type="button" class="ma-live-cover-save" ${coverBusy ? 'disabled' : ''} onclick="event.stopPropagation(); window.saveLiveMediaCoverUrl('${esc(key)}')">${coverBusy ? '保存中…' : '保存链接'}</button>
+            </div>
+            <div class="ma-live-cover-edit-row">
+              <label class="ma-live-cover-upload">${coverBusy ? '上传中…' : '上传本地图片'}<input type="file" accept="image/*" ${coverBusy ? 'disabled' : ''} onchange="event.stopPropagation(); window.uploadLiveMediaCoverFile('${esc(key)}', this)"></label>
+              <button type="button" class="ma-live-cover-cancel" onclick="event.stopPropagation(); window.closeLiveMediaCoverEditor()">取消</button>
+            </div>
+            <div class="ma-live-cover-hint">小红书抓不到封面时可用：粘贴图片直链，或上传本地图片（压缩后存云端）。</div>
+          </div>`
+        : '';
+      return `<div class="ma-live-item${editingCover ? ' is-cover-editing' : ''}" data-live-id="${esc(key)}">
+        <button type="button" class="ma-live-main" onclick="window.openLiveMediaItem('${esc(key)}')" title="打开原帖">
+          ${thumb}
           <span class="ma-live-plat ma-live-plat-${esc(item.platform || '')}">${esc(platform)}</span>
           <span class="ma-live-text">${member ? `<b>${esc(member)}</b>` : ''}${esc(desc)}</span>
           <span class="ma-live-date">${esc(item.date || '')}</span>
         </button>
         ${ops}
+        ${editor}
       </div>`;
     }).join('');
     const chevron = '<svg class="ma-live-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
