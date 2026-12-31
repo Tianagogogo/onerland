@@ -211,7 +211,10 @@
           <div class="sd-title">周边出物</div>
           <div class="sd-sub">先审后发 · 点开去闲鱼沟通</div>
         </div>
-        <button type="button" class="sd-publish-btn" data-ow-action="publish">发布出物</button>
+        <div class="sd-head-actions">
+          <button type="button" class="sd-head-wall-btn" data-wall-entry data-ow-wall-open>${owIcon('shield')}举报墙</button>
+          <button type="button" class="sd-publish-btn" data-ow-action="publish">发布出物</button>
+        </div>
       </div>
       <div class="sd-trial-tag${owConfig.trial_open ? ' hidden' : ''}" data-ow-trial-tag>管理员试用中 · 仅管理员可见与可用</div>
       <div class="ow-risk-tip">发布前需审核；跳转闲鱼前会先确认交易风险。</div>

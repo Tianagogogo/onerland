@@ -7,6 +7,14 @@
 .sd-panel--embedded .sd-head { margin-bottom: 6px; }
 .sd-panel--embedded .sd-title { font-size: 12.5px; }
 .sd-panel--embedded .sd-sub { font-size: 10px; }
+.sd-head-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.sd-head-wall-btn {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 10px;
+  border: 1px solid #dbe4ef; border-radius: 8px; background: #fff; color: #475569;
+  font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.sd-head-wall-btn .sp-ic { width: 13px; height: 13px; }
+.sd-head-wall-btn:active { opacity: .86; }
 
 .ow-panel .ow-risk-tip {
   padding: 8px 9px; border-radius: 8px; background: #f4f8fc; border: 0;

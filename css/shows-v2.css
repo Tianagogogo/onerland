@@ -1019,6 +1019,7 @@ body.shows-v2-active #view-shows-page .archive-crop-body { color: var(--color-te
   .sp-head-tools { justify-content: flex-start; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: var(--space-1-5); }
   .sp-head-btn { width: 100%; padding: 0 var(--space-1-5); font-size: var(--font-size-xs); gap: var(--space-1); min-width: 0; white-space: nowrap; }
   .sp-head-btn .sp-ic { width: 13px; height: 13px; }
+  .sp-head-btn--status { grid-column: 1 / -1; }
   .sp-next-card { padding: var(--space-4); border-radius: var(--radius-xl); }
   .sp-next-countdown-wrap { padding: var(--space-3); margin-top: var(--space-4); max-width: none; }
   .sp-cd-cell { padding: var(--space-3) var(--space-2-5); }
