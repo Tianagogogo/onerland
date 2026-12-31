@@ -29450,3 +29450,10 @@ strong, b, th { font-weight: 600 !important; }
 @media (min-width: 640px) {
   .admin-review-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* 物料页分类标签较多时：手机端 4 列自动换行，避免一行挤成不可读 */
+@media (max-width: 720px) {
+  .dt-page .dt-cat-seg.nav-segment {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}

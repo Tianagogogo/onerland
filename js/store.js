@@ -4071,6 +4071,26 @@ function applyTourRowsToState(rows) {
   AppState.lastTourSyncAt = Date.now();
 }
 
+// 新增补录的早期演出默认只在管理员态合并展示，避免游客云端刷新后丢失静态快照里的补录记录
+async function mergeAdminFallbackShowRows(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  try {
+    if (!(typeof canEditContent === 'function' && canEditContent())) return list;
+  } catch (e) { return list; }
+  try {
+    const snapRows = await loadShowsFallbackRows();
+    if (!Array.isArray(snapRows) || !snapRows.length) return list;
+    const seen = new Set(list.map(row => {
+      return String(row && row.id != null ? row.id : '').trim();
+    }).filter(Boolean));
+    const extra = snapRows.filter(row => {
+      const id = String(row && row.id != null ? row.id : '').trim();
+      return id && !seen.has(id);
+    });
+    return extra.length ? list.concat(extra) : list;
+  } catch (e) { return list; }
+}
+
 // 快照优先渲染之后，用极小响应的版本号接口判断云端是否有更新；有更新才静默拉一次全量。
 let tourBackgroundRefreshStarted = false;
 function maybeRefreshTourInBackground() {
@@ -4089,11 +4109,12 @@ function maybeRefreshTourInBackground() {
       if (cached && String(cached.v) === String(version)) return;
       const rows = await fetchTicketRowsFromCloud();
       if (!Array.isArray(rows) || !rows.length) return;
+      const mergedRows = await mergeAdminFallbackShowRows(rows);
       const before = (AppState.cloudTickets || []).length + (AppState.cloudArchives || []).length;
-      applyTourRowsToState(rows);
+      applyTourRowsToState(mergedRows);
       const after = (AppState.cloudTickets || []).length + (AppState.cloudArchives || []).length;
       // 数据量没变化就不重绘，避免打断用户正在看的内容
-      if (before && before === after) return;
+      if (before && before === after && mergedRows.length === rows.length) return;
       setShowsFallbackMode(false);
       renderLoadedTourData();
       if (typeof writeOfflineTourSnapshot === 'function') writeOfflineTourSnapshot(rows);
@@ -4241,7 +4262,8 @@ async function loadTourData(force) {
     try { localStorage.setItem(LITE_ROWS_CACHE_KEY, JSON.stringify(liteRows)); } catch (e) { /* 配额满忽略 */ }
     // 新轻量结果不能覆盖本机已有的海报 / 票价 / 座位图 / 开票轮次，等待完整数据期间也保留详情。
     const cachedRichRows = publicDataCacheReadStale('tour:full') || readOfflineTourSnapshot();
-    const liteState = buildTourStateFromRows(mergeTourSnapshotPlatforms(liteRows, cachedRichRows));
+    const adminLiteRows = await mergeAdminFallbackShowRows(liteRows);
+    const liteState = buildTourStateFromRows(mergeTourSnapshotPlatforms(adminLiteRows, cachedRichRows));
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(liteState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(liteState.archives, true));
     AppState.showLoadError = '';
@@ -4264,7 +4286,7 @@ async function loadTourData(force) {
 
   // ===== 阶段三：后台补全海报/交通/座位等重字段，到了再就地刷新 =====
   try {
-    const list = await fetchTicketRows((firstRows) => {
+    const rawList = await fetchTicketRows((firstRows) => {
       if (loadSeq !== tourLoadSeq) return;
       const quickState = buildTourStateFromRows(firstRows);
       AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(quickState.tickets, false));
@@ -4273,6 +4295,7 @@ async function loadTourData(force) {
       renderLoadedTourData();
     });
     if (loadSeq !== tourLoadSeq) return;
+    const list = await mergeAdminFallbackShowRows(rawList);
     const fullState = buildTourStateFromRows(list);
     AppState.cloudTickets = filterVisibleShowRecords(dedupeCloudShowList(fullState.tickets, false));
     AppState.cloudArchives = filterVisibleShowRecords(dedupeCloudShowList(fullState.archives, true));
@@ -4280,15 +4303,15 @@ async function loadTourData(force) {
     AppState.lastTourSyncAt = Date.now();
     // 静态兜底数据不回写完整缓存，避免下次启动把只读快照误当成云端新数据。
     if (!AppState.showsFallbackMode) {
-      publicDataCacheWrite('tour:full', list);
+      publicDataCacheWrite('tour:full', rawList);
       // 云端完整数据到位后清掉空海报重复场次（同城同日同专题，仅保留带海报的一条）
       const fullPrune = typeof cleanupPosterlessDuplicateShows === 'function'
         ? cleanupPosterlessDuplicateShows()
         : null;
       const prunedIds = (fullPrune && fullPrune.ids) || [];
       writeOfflineTourSnapshot(prunedIds.length
-        ? list.filter(row => !prunedIds.includes(String(row && row.id)))
-        : list);
+        ? rawList.filter(row => !prunedIds.includes(String(row && row.id)))
+        : rawList);
     }
   } catch (err) {
     const fallbackRows = readOfflineTourSnapshot() || publicDataCacheReadStale('tour:full');
