@@ -48,6 +48,7 @@ FALLBACK_TABLES = [
     "oner_media_submissions",
     "oner_media_tag_votes",
     "oner_daily_videos",
+    "archive_category_overrides",
     "oner_site_meta",
     "oner_site_views",
     "oner_visitor_nicknames",

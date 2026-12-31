@@ -32,6 +32,9 @@ const ALLOWED_ACTIONS = new Set([
   'updateOnerDailyCategory',
   'deleteOnerDaily',
   'deleteOnerDailyBatch',
+  'listArchiveCategoryOverrides',
+  'setArchiveCategoryOverrides',
+  'deleteArchiveCategoryOverrides',
   'relocateTicketMedia',
   'relocateScheduleMedia',
   'uploadTicketMedia',
@@ -1281,6 +1284,41 @@ export async function onRequest(context) {
         : [];
       if (!ids.length) return json({ error: 'missing ids' }, 400);
       url = `${env.SUPABASE_URL}/rest/v1/rpc/admin_delete_oner_daily`;
+      method = 'POST';
+      data = { p_ids: ids };
+      break;
+    }
+
+    // 物料合集 · 资源博静态视频手动分类覆盖（云端跨设备同步）
+    case 'listArchiveCategoryOverrides':
+      url = `${env.SUPABASE_URL}/rest/v1/rpc/admin_list_archive_category_overrides`;
+      method = 'POST';
+      data = {};
+      break;
+
+    case 'setArchiveCategoryOverrides': {
+      const rows = Array.isArray(payload && payload.rows)
+        ? payload.rows
+            .map(row => ({
+              row_id: String(row && row.row_id || '').trim().slice(0, 120),
+              category: String(row && row.category || '').trim().slice(0, 40),
+            }))
+            .filter(row => row.row_id && row.category)
+            .slice(0, 500)
+        : [];
+      if (!rows.length) return json({ error: 'missing rows' }, 400);
+      url = `${env.SUPABASE_URL}/rest/v1/rpc/admin_set_archive_category_overrides`;
+      method = 'POST';
+      data = { p_rows: rows };
+      break;
+    }
+
+    case 'deleteArchiveCategoryOverrides': {
+      const ids = Array.isArray(payload && payload.ids)
+        ? payload.ids.map(v => String(v || '').trim().slice(0, 120)).filter(Boolean).slice(0, 500)
+        : [];
+      if (!ids.length) return json({ error: 'missing ids' }, 400);
+      url = `${env.SUPABASE_URL}/rest/v1/rpc/admin_delete_archive_category_overrides`;
       method = 'POST';
       data = { p_ids: ids };
       break;

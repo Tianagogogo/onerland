@@ -55,6 +55,184 @@
   ];
 
   const DAILY_CUSTOM_CHANNELS_KEY = 'onerland_daily_custom_channels_v1';
+  const DAILY_CATEGORY_OVERRIDES_KEY = 'onerland_material_category_overrides_v1';
+  const DAILY_CATEGORY_OVERRIDES_PENDING_KEY = 'onerland_material_category_override_pending_v1';
+  const DAILY_CATEGORY_OVERRIDES_MIGRATED_KEY = 'onerland_material_category_overrides_cloud_migrated_v1';
+  let materialCategoryOverridesMemo = null;
+  let materialCategoryOverridesLoaded = false;
+  let materialCategoryOverridesLoading = null;
+
+  function readMaterialCategoryOverrides() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(DAILY_CATEGORY_OVERRIDES_KEY) || '{}');
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    } catch (e) { return {}; }
+  }
+
+  function writeMaterialCategoryOverrides(map) {
+    try {
+      localStorage.setItem(DAILY_CATEGORY_OVERRIDES_KEY, JSON.stringify(map || {}));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function readPendingCategoryOverrides() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(DAILY_CATEGORY_OVERRIDES_PENDING_KEY) || '{}');
+      const set = raw && raw.set && typeof raw.set === 'object' && !Array.isArray(raw.set) ? raw.set : {};
+      const del = raw && Array.isArray(raw.del) ? raw.del.map(String) : [];
+      return { set, del: Array.from(new Set(del)) };
+    } catch (e) { return { set: {}, del: [] }; }
+  }
+
+  function writePendingCategoryOverrides(pending) {
+    try {
+      localStorage.setItem(DAILY_CATEGORY_OVERRIDES_PENDING_KEY, JSON.stringify({
+        set: pending && pending.set ? pending.set : {},
+        del: pending && Array.isArray(pending.del) ? pending.del : []
+      }));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function pendingCategoryOverrideCount(pending) {
+    const p = pending || readPendingCategoryOverrides();
+    return Object.keys(p.set || {}).length + (p.del || []).length;
+  }
+
+  function setLocalCategoryOverride(id, category) {
+    const key = String(id || '').trim();
+    if (!key) return null;
+    const map = readMaterialCategoryOverrides();
+    const pending = readPendingCategoryOverrides();
+    const value = String(category || '').trim().slice(0, 40);
+    if (value) {
+      map[key] = value;
+      pending.set[key] = value;
+      pending.del = pending.del.filter(x => x !== key);
+    } else {
+      delete map[key];
+      delete pending.set[key];
+      if (!pending.del.includes(key)) pending.del.push(key);
+    }
+    if (!writeMaterialCategoryOverrides(map)) return null;
+    writePendingCategoryOverrides(pending);
+    materialCategoryOverridesMemo = map;
+    return map;
+  }
+
+  function isCloudDailyRowId(id) {
+    return /^\d+$/.test(String(id || '').trim());
+  }
+
+  async function fetchCloudMaterialCategoryOverrides() {
+    if (typeof adminApi !== 'function') return null;
+    try {
+      const data = await adminApi('listArchiveCategoryOverrides', {});
+      const list = Array.isArray(data) ? data : (data && Array.isArray(data.rows) ? data.rows : []);
+      const map = {};
+      list.forEach(item => {
+        const id = String(item && (item.row_id || item.rowId) || '').trim();
+        const category = String(item && item.category || '').trim().slice(0, 40);
+        if (id && category) map[id] = category;
+      });
+      return map;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function flushPendingCategoryOverrides() {
+    if (typeof adminApi !== 'function') return { ok: false, error: '管理接口未加载' };
+    const pending = readPendingCategoryOverrides();
+    const setRows = Object.entries(pending.set || {})
+      .map(([rowId, category]) => ({ row_id: String(rowId).trim(), category: String(category || '').trim().slice(0, 40) }))
+      .filter(row => row.row_id && row.category);
+    const delIds = (pending.del || []).map(id => String(id || '').trim()).filter(Boolean);
+    if (!setRows.length && !delIds.length) return { ok: true };
+    try {
+      if (setRows.length) await adminApi('setArchiveCategoryOverrides', { rows: setRows });
+      if (delIds.length) await adminApi('deleteArchiveCategoryOverrides', { ids: delIds });
+      const latest = readPendingCategoryOverrides();
+      setRows.forEach(row => {
+        if (latest.set[row.row_id] === row.category) delete latest.set[row.row_id];
+      });
+      delIds.forEach(id => {
+        latest.del = latest.del.filter(x => x !== id);
+      });
+      writePendingCategoryOverrides(latest);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e && e.message) ? e.message : '云端同步失败' };
+    }
+  }
+
+  async function loadMaterialCategoryOverrides(force) {
+    if (!force && materialCategoryOverridesLoaded) return materialCategoryOverridesMemo || {};
+    if (!force && materialCategoryOverridesLoading) return materialCategoryOverridesLoading;
+    const task = (async () => {
+      const local = readMaterialCategoryOverrides();
+      const cloud = await fetchCloudMaterialCategoryOverrides();
+      if (!cloud) {
+        materialCategoryOverridesMemo = local;
+        materialCategoryOverridesLoaded = true;
+        return local;
+      }
+      const pending = readPendingCategoryOverrides();
+      const map = { ...cloud };
+      // 旧版本只存在本机的分类：首次连上云端表时补传一次，避免升级后丢失
+      try {
+        if (localStorage.getItem(DAILY_CATEGORY_OVERRIDES_MIGRATED_KEY) !== '1') {
+          Object.entries(local).forEach(([id, category]) => {
+            const value = String(category || '').trim().slice(0, 40);
+            if (!value) return;
+            if (cloud[id] !== value && !pending.del.includes(id)) {
+              map[id] = value;
+              pending.set[id] = value;
+            }
+          });
+          writePendingCategoryOverrides(pending);
+          localStorage.setItem(DAILY_CATEGORY_OVERRIDES_MIGRATED_KEY, '1');
+        }
+      } catch (e) { /* ignore */ }
+      Object.entries(pending.set || {}).forEach(([id, category]) => {
+        const value = String(category || '').trim().slice(0, 40);
+        if (value) map[id] = value;
+      });
+      (pending.del || []).forEach(id => { delete map[id]; });
+      writeMaterialCategoryOverrides(map);
+      materialCategoryOverridesMemo = map;
+      materialCategoryOverridesLoaded = true;
+      if (pendingCategoryOverrideCount()) {
+        await flushPendingCategoryOverrides();
+      }
+      return map;
+    })();
+    materialCategoryOverridesLoading = task;
+    try {
+      return await task;
+    } finally {
+      if (materialCategoryOverridesLoading === task) materialCategoryOverridesLoading = null;
+    }
+  }
+
+  function applyMaterialCategoryOverrides(rows, overrideMap) {
+    const overrides = overrideMap || materialCategoryOverridesMemo || readMaterialCategoryOverrides();
+    return (Array.isArray(rows) ? rows : []).map(row => {
+      if (!row || isCloudDailyRowId(row.id)) return row;
+      const id = String(row.id);
+      const auto = String(row.category || '').trim() || '日常短视频';
+      row.autoCategory = auto;
+      const manual = String(overrides[id] || '').trim();
+      if (manual && manual !== auto) {
+        row.category = manual;
+        row.manualCategory = true;
+      } else {
+        row.manualCategory = false;
+      }
+      return row;
+    });
+  }
 
   function readCustomDailyChannels() {
     try {
@@ -127,6 +305,7 @@
     selected: new Set(),
     batchOpen: false,
     batchCategory: 'ONER小日常',
+    catEditId: '',
     channel: 'all',
     catExpanded: false,
     tagFilter: '',
@@ -206,7 +385,8 @@
     if (typeof window.mergeArchiveMaterialRows !== 'function') return rows;
     try {
       const merged = await window.mergeArchiveMaterialRows(rows);
-      return merged.map(row => row && row.static_import && !row.episodeDate ? dailyNormalizeRow(row) : row);
+      const overrides = await loadMaterialCategoryOverrides();
+      return applyMaterialCategoryOverrides(merged.map(row => row && row.static_import && !row.episodeDate ? dailyNormalizeRow(row) : row), overrides);
     } catch (e) { return rows; }
   }
 
@@ -993,6 +1173,7 @@
     if (wasOpen) {
       if (dailyState.tagOpenId === key) dailyState.tagOpenId = '';
       if (dailyState.noteEditId === key) dailyState.noteEditId = '';
+      if (dailyState.catEditId === key) dailyState.catEditId = '';
     }
     renderOnerDaily();
   }
@@ -1105,6 +1286,112 @@
           <button type="button" class="tour-action-btn tour-action-btn--mini" onclick="dailyClearNote('${dailyEsc(id)}')">清空笔记</button>
         </div>
       </div>`;
+  }
+
+  function dailyCategoryEditorHtml(row) {
+    const id = String(row.id);
+    const open = dailyState.catEditId === id;
+    const current = String(row.category || '').trim();
+    const auto = String(row.autoCategory || '').trim();
+    const names = [];
+    const seen = new Set();
+    const addName = value => {
+      const text = String(value || '').trim();
+      if (!text) return;
+      const lower = text.toLowerCase();
+      if (seen.has(lower)) return;
+      seen.add(lower);
+      names.push(text);
+    };
+    getOnerMediaCategoryOptions().forEach(item => addName(item.value));
+    addName(auto);
+    addName(current);
+    return `<div class="daily-cat-editor" id="daily-cat-editor-${dailyEsc(id)}"${open ? '' : ' hidden'}>
+      <div class="daily-cat-editor-head">
+        <span class="daily-cat-editor-title">手动分类</span>
+        <span class="daily-cat-editor-hint">${row.manualCategory && auto ? `当前为手动分类，自动分类是「${dailyEsc(auto)}」` : '输入或选择一个分类，保存后立即生效'}</span>
+      </div>
+      <div class="daily-cat-editor-row">
+        <input id="daily-cat-input-${dailyEsc(id)}" class="daily-cat-input" type="text" value="${dailyEsc(current)}" list="daily-cat-suggestions-${dailyEsc(id)}" placeholder="输入或选择分类，如：采访/专访、节目/花絮" maxlength="24" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();saveDailyRowCategory('${dailyEsc(id)}');}" />
+        <datalist id="daily-cat-suggestions-${dailyEsc(id)}">
+          ${names.map(name => `<option value="${dailyEsc(name)}"></option>`).join('')}
+        </datalist>
+        <button type="button" class="daily-cat-save" onclick="saveDailyRowCategory('${dailyEsc(id)}')">保存分类</button>
+      </div>
+      <div class="daily-cat-editor-foot">
+        ${row.manualCategory && !isCloudDailyRowId(id) ? `<button type="button" class="daily-cat-reset" onclick="resetDailyRowCategory('${dailyEsc(id)}')">恢复自动分类</button>` : ''}
+        <button type="button" class="daily-cat-cancel" onclick="toggleDailyCategoryEditor('${dailyEsc(id)}')">取消</button>
+      </div>
+    </div>`;
+  }
+
+  function toggleDailyCategoryEditor(videoId) {
+    const id = String(videoId || '');
+    if (!id) return;
+    dailyState.catEditId = dailyState.catEditId === id ? '' : id;
+    if (dailyState.catEditId) openDailyRow(id);
+    renderOnerDaily();
+    if (dailyState.catEditId) {
+      const editor = document.getElementById(`daily-cat-editor-${id}`);
+      if (editor && typeof editor.scrollIntoView === 'function') {
+        try { editor.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+      }
+      const input = document.getElementById(`daily-cat-input-${id}`);
+      if (input) { input.focus({ preventScroll: true }); try { input.select(); } catch (e) { /* ignore */ } }
+    }
+  }
+
+  async function saveDailyRowCategory(videoId, explicitValue) {
+    if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
+    const id = String(videoId || '');
+    const row = dailyRowById(id);
+    if (!row) return toastError('找不到这条物料');
+    const input = document.getElementById(`daily-cat-input-${id}`);
+    const category = String(explicitValue != null ? explicitValue : (input ? input.value : '')).trim().slice(0, 40);
+    if (!category) return toastError('请填写或选择分类');
+    if (isCloudDailyRowId(id)) {
+      if (category === String(row.category || '').trim()) {
+        dailyState.catEditId = '';
+        renderOnerDaily();
+        return;
+      }
+      try {
+        await adminApi('updateOnerDailyCategory', { ids: [id], category });
+        dailyState.catEditId = '';
+        await loadOnerDaily(true);
+        showToast(`已改到「${category}」`);
+      } catch (e) {
+        toastError(`改分类失败：${e && e.message ? e.message : '未知错误'}`);
+      }
+      return;
+    }
+    const auto = String(row.autoCategory || row.category || '').trim();
+    const nextValue = category === auto ? '' : category;
+    if (!setLocalCategoryOverride(id, nextValue)) return toastError('本机存储不可用，分类没有保存成功');
+    row.category = category === auto ? auto : category;
+    row.manualCategory = category !== auto;
+    dailyState.catEditId = '';
+    renderOnerDaily();
+    const baseMsg = category === auto ? `已恢复自动分类「${auto}」` : `已改到「${category}」`;
+    const sync = await flushPendingCategoryOverrides();
+    if (sync.ok) showToast(baseMsg);
+    else toastError(`${baseMsg}，但云端同步失败：${sync.error}`);
+  }
+
+  async function resetDailyRowCategory(videoId) {
+    if (typeof canEditContent === 'function' && !canEditContent()) return toastError('请先解锁管理员口令。');
+    const id = String(videoId || '');
+    const row = dailyRowById(id);
+    if (!row || isCloudDailyRowId(id)) return;
+    if (!setLocalCategoryOverride(id, '')) return toastError('本机存储不可用，恢复失败');
+    const auto = String(row.autoCategory || row.category || '日常短视频');
+    row.category = auto;
+    row.manualCategory = false;
+    dailyState.catEditId = '';
+    renderOnerDaily();
+    const sync = await flushPendingCategoryOverrides();
+    if (sync.ok) showToast(`已恢复自动分类「${auto}」`);
+    else toastError(`已恢复自动分类「${auto}」，但云端同步失败：${sync.error}`);
   }
 
   function openOnerDailyNotesTool() {
@@ -1257,6 +1544,7 @@
             <span class="dt-meta-src">${dailyEsc(row.source || 'B站')}</span>
             ${watched && ctx.isAdmin ? `<span class="dt-meta-flag is-watched">已看</span>` : ''}
             ${noteContent ? `<span class="dt-meta-flag is-note">已记笔记</span>` : ''}
+            ${ctx.isAdmin && row.manualCategory ? `<span class="dt-meta-flag is-manual">手动分类</span>` : ''}
             ${invalid ? `<span class="dt-meta-flag is-invalid">疑似失效</span>` : ''}
           </div>
           <div class="dt-row-tags">
@@ -1281,8 +1569,10 @@
           <button type="button" class="dt-action${watched ? ' is-active' : ''}" onclick="dailyToggleWatched('${dailyEsc(id)}')">${watched ? '已看过' : '标记已看'}</button>
           <button type="button" class="dt-action${noteContent ? ' is-active' : ''}" onclick="dailyToggleNoteEditor('${dailyEsc(id)}')">${noteContent ? '编辑笔记' : '写笔记'}</button>
           <button type="button" class="dt-action${tagOpen ? ' is-active' : ''}" onclick="toggleMediaTagPanel('${dailyEsc(id)}')">点亮看点</button>
+          ${ctx.isAdmin ? `<button type="button" class="dt-action${dailyState.catEditId === id ? ' is-active' : ''}" onclick="toggleDailyCategoryEditor('${dailyEsc(id)}')">改分类</button>` : ''}
           ${row.bvid ? `<button type="button" class="dt-action" onclick="toggleOnerDailyPreview('${dailyEsc(id)}')">小窗预览</button>` : ''}
         </div>
+        ${ctx.isAdmin ? dailyCategoryEditorHtml(row) : ''}
         ${row.episodeNote ? `<p class="dt-row-note">${dailyEsc(row.episodeNote)}</p>` : ''}
         <div id="daily-note-preview-${dailyEsc(id)}" class="daily-note-preview"${noteContent ? '' : ' hidden'}>${noteContent ? `笔记：${dailyEsc(noteContent.slice(0, 120))}${noteContent.length > 120 ? '…' : ''}` : ''}</div>
         ${dailyNoteEditorHtml(row, 'card')}
@@ -1731,10 +2021,34 @@
     if (!await confirmModal(`确认把选中的 ${ids.length} 条物料移动到「${categoryLabel}」？`, { okText: "移动", danger: false })) return;
     dailySetImportStatus(`正在移动 ${ids.length} 条到「${categoryLabel}」…`);
     try {
-      await adminApi('updateOnerDailyCategory', { ids, category });
+      const cloudIds = ids.filter(id => isCloudDailyRowId(id));
+      const staticIds = ids.filter(id => !isCloudDailyRowId(id));
+      if (cloudIds.length) {
+        await adminApi('updateOnerDailyCategory', { ids: cloudIds, category });
+      }
+      if (staticIds.length) {
+        staticIds.forEach(id => {
+          const row = dailyRowById(id);
+          if (!row) return;
+          const auto = String(row.autoCategory || row.category || '').trim();
+          const nextValue = category === auto ? '' : category;
+          if (!setLocalCategoryOverride(id, nextValue)) throw new Error('本机存储不可用');
+          row.category = category === auto ? auto : category;
+          row.manualCategory = category !== auto;
+        });
+      }
       dailyState.selected.clear();
-      await loadOnerDaily(true);
+      dailyState.catEditId = '';
+      if (cloudIds.length) await loadOnerDaily(true);
+      else renderOnerDaily();
+      let sync = { ok: true };
+      if (staticIds.length) sync = await flushPendingCategoryOverrides();
       const msg = `已将 ${ids.length} 条物料移动到「${categoryLabel}」`;
+      if (!sync.ok) {
+        dailySetImportStatus(`${msg}（仅本机，云端同步失败）`, 'error');
+        toastError(`${msg}，但云端同步失败：${sync.error}`);
+        return;
+      }
       dailySetImportStatus(msg, 'ok');
       showToast(msg);
     } catch (e) {
@@ -2989,6 +3303,9 @@
     window.addCustomOnerDailyChannel = addCustomOnerDailyChannel;
     window.removeCustomOnerDailyChannel = removeCustomOnerDailyChannel;
     window.moveSelectedOnerDailyCategory = moveSelectedOnerDailyCategory;
+    window.toggleDailyCategoryEditor = toggleDailyCategoryEditor;
+    window.saveDailyRowCategory = saveDailyRowCategory;
+    window.resetDailyRowCategory = resetDailyRowCategory;
     window.deleteSelectedOnerDailyRows = deleteSelectedOnerDailyRows;
     window.cleanOnerDailyIssues = cleanOnerDailyIssues;
     window.loadOnerDaily = loadOnerDaily;
