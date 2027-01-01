@@ -4097,11 +4097,8 @@ function maybeRefreshTourInBackground() {
       const rows = await fetchTicketRowsFromCloud();
       if (!Array.isArray(rows) || !rows.length) return;
       const mergedRows = await mergeAdminFallbackShowRows(rows);
-      const before = (AppState.cloudTickets || []).length + (AppState.cloudArchives || []).length;
       applyTourRowsToState(mergedRows);
-      const after = (AppState.cloudTickets || []).length + (AppState.cloudArchives || []).length;
-      // 数据量没变化就不重绘，避免打断用户正在看的内容
-      if (before && before === after && mergedRows.length === rows.length) return;
+      // 场次数相同不代表内容未变（例如单场时间修正），不能用数量相同跳过覆盖与重绘
       setShowsFallbackMode(false);
       renderLoadedTourData();
       if (typeof writeOfflineTourSnapshot === 'function') writeOfflineTourSnapshot(rows);
