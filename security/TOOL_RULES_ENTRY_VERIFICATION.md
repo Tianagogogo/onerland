@@ -41,4 +41,4 @@
 - Google Antigravity Rules（`AGENTS.md`/`GEMINI.md` 始终生效）：<https://antigravity.google/docs/rules/>
 - GitHub Copilot 仓库自定义指令（`.github/copilot-instructions.md`）：<https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions>、<https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/overview>
 - Trae 项目规则与 AGENTS.md 导入设置：<https://docs.trae.ai/ide/rules?_lang=zh>
-- OpenAI Codex `AGENTS.md`：<http://www.shturl.cc/e888c3872f93229c76705051520ca1db>、<http://www.shturl.cc/a14d154d61933b1a4e4cbc67d6b0e541>
+- OpenAI Codex `AGENTS.md`：<https://learn.chatgpt.com/docs/agent-configuration/agents-md>、<https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.3-codex>
