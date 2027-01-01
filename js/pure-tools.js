@@ -61,11 +61,11 @@
     { key: 'qr', icon: 'qr', title: '二维码工具', desc: '生成美化 · 图片识别', aliases: '二维码 扫码 生成 识别 QR 图片 分享', group: '实用效率' },
     { key: 'chain', icon: 'chain', title: '接龙清理 & 抽人', desc: '去重 · 提取信息 · 抽人', aliases: '接龙 去重 抽奖 抽人 名单 提取 清理 接龙清理', group: '实用效率' },
     { key: 'copy', icon: 'copy', title: '文案整理 / 体检', desc: '繁简 · 字数 · 用词检查', aliases: '文案 繁简 字数 敏感 限流 空行 体检 复制', group: '实用效率' },
-    { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '集合节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心', adminOnly: true },
+    { key: 'squad', icon: 'squad', title: '演出小队行程', desc: '集合节点 · 行前清单', aliases: '演出小队行程 共享节点 行前清单 小队 行程 集合 检票 散场 住宿 squad trip', group: '观演核心' },
     { key: 'status', icon: 'status', title: '现场状态灯', desc: '排队 · 储物柜 · 周边 · 打车', aliases: '现场状态灯 排队 储物柜 周边 安检 散场 打车 状态灯 status', group: '演出现场', adminOnly: true },
     { key: 'song', icon: 'song', title: '想听歌单投票', desc: '演出曲库 · 团曲/单人/双人', aliases: '想听歌单投票 演出曲库 团曲 单人 双人 官方曲目 纯点选 歌单 投票 想听 song vote', group: '观演核心', adminOnly: true }
   ];
-  const ADMIN_ONLY_TOOL_KEYS = ['squad', 'status', 'song'];
+  const ADMIN_ONLY_TOOL_KEYS = ['status', 'song'];
 
   let modal = null;
   let currentModalKey = '';

@@ -3221,6 +3221,7 @@ function renderTourCards() {
     // 提前声明，供下方「视野 live」按钮使用（原先在函数体中后段才声明，模板求值时触发 TDZ 报错，整页渲染中断）
     const safeCloudId = String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '');
     const cleanVenue = (item.venue || '').replace(/·/g, ' ').trim();
+    const venueDisplayText = cleanVenue ? `${cleanVenue}${item.venuePendingChange ? '（待变更）' : ''}` : '';
     const shiyeLiveUrl = `https://shijiao.xingpaste.com/?q=${encodeURIComponent(cleanVenue || safeCity)}`;
     const slotPopoverId = `tour-slot-pop-${item.cloudId || idx}`;
     const buddyEntries = getMergedBuddyEntries(item.cloudId);
@@ -3398,7 +3399,8 @@ function renderTourCards() {
                   ? `<span class="show-canceled-date">📅 ${attrEsc(showDateLabel(item, item.show_date))}</span>`
                   : `<button type="button" class="meta-date-ics" title="点击添加到日历提醒" onclick="event.stopPropagation(); handleShowCalendarClick('${String(item.cloudId == null ? '' : item.cloudId).replace(/["'<>]/g, '')}')">📅 ${attrEsc(showDateLabel(item, item.show_date))}</button>`}</p>
                 ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
-                ${item.venue ? `<p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(item.venue)}" title="${attrEsc(item.venue)}">📍 ${attrEsc(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>` : ''}
+                ${cleanVenue ? `<p class="show-card-venue meta-expandable text-xs text-slate-500" data-full-text="${attrEsc(venueDisplayText)}" title="${attrEsc(venueDisplayText)}">📍 ${attrEsc(venueDisplayText)}<span class="venue-copy-ico" aria-hidden="true">📋</span></p>` : ''}
+                ${item.venueChangeNotice ? `<p class="text-[11px] text-amber-700 venue-change-notice">ℹ️ ${attrEsc(item.venueChangeNotice)}</p>` : ''}
                 ${ticketMetaRowHtml}
                 ${ticketPriceInline}
                 ${ticketPriceDesktopExtra}

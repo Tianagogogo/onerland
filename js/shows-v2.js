@@ -582,6 +582,7 @@
     const date = spDateRaw(item);
     const weekday = spWeekday(date);
     const timeText = spShowTimeText(item);
+    const venueDisplay = venue ? `${venue}${item.venuePendingChange ? '（待变更）' : ''}` : '';
     const seat = spSeatMeta(item);
     const st = item.showState || (typeof getEventStatus === 'function' ? getEventStatus(item, now) : { status: SHOW_STATUS.WAITING_SHOW });
     const isLive = st.status === SHOW_STATUS.ONGOING;
@@ -635,7 +636,8 @@
           <h2 class="sp-next-title show-card-title title-clickable" role="button" tabindex="0" ${spInfoAttrs(item, title, price)}>${spEsc(title)}<span class="sp-title-chev" aria-hidden="true">${spIcon('chevron')}</span></h2>
           <div class="sp-next-meta">
             <span class="sp-next-meta-item">${spIcon('calendar')}${spEsc(`${date}${weekday ? ` ${weekday}` : ''}`)}</span>
-            ${venue ? `<span class="sp-next-meta-item">${spIcon('pin')}${spEsc(venue)}</span>` : ''}
+            ${venue ? `<span class="sp-next-meta-item">${spIcon('pin')}${spEsc(venueDisplay)}</span>` : ''}
+            ${item.venueChangeNotice ? `<span class="sp-next-meta-item sp-venue-change-notice text-amber-700">ℹ️ ${spEsc(item.venueChangeNotice)}</span>` : ''}
           </div>
         </div>
         <div class="sp-next-side">
@@ -665,6 +667,7 @@
     const title = spTitleOf(item);
     const safeTitle = spClean(title);
     const venue = spVenueOf(item);
+    const venueDisplay = venue ? `${venue}${item.venuePendingChange ? '（待变更）' : ''}` : '';
     const safeCity = spClean(item.city || title);
     const artist = spClean(spArtistName(item));
     const date = spDateRaw(item);
@@ -712,8 +715,9 @@
         <h3 class="sp-up-title show-card-title title-clickable" role="button" tabindex="0" title="点击查看完整演出信息与添加提醒" ${spInfoAttrs(item, title, price)}>${spEsc(title)}<span class="sp-title-chev" aria-hidden="true">${spIcon('chevron')}</span></h3>
         <div class="sp-up-meta">
           <button type="button" class="meta-date-ics sp-date-btn" title="点击添加到日历提醒" onclick="event.stopPropagation(); if(typeof handleShowCalendarClick==='function')handleShowCalendarClick('${spAttr(cloudId)}')">${spIcon('calendar')}${spEsc(`${date}${weekday ? ` ${weekday}` : ''}`)}${timeText ? `<span>${spEsc(timeText)}</span>` : ''}</button>
-          ${venue ? `<span class="sp-up-venue" title="${spAttr(venue)}">${spIcon('pin')}${spEsc(venue)}</span>` : ''}
+          ${venue ? `<span class="sp-up-venue" title="${spAttr(venueDisplay)}">${spIcon('pin')}${spEsc(venueDisplay)}</span>` : ''}
         </div>
+        ${item.venueChangeNotice ? `<p class="sp-venue-change-notice text-[11px] text-amber-700">ℹ️ ${spEsc(item.venueChangeNotice)}</p>` : ''}
         ${saleHtml}
         <div class="sp-up-pills">${spPillsHtml(item)}</div>
         <details class="sp-tools-details sp-up-tools">

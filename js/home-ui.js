@@ -1608,6 +1608,7 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
       : '';
     const planPillHtml = `<button type="button" class="plan-chip tour-top-badge tl-plan-action v5-want-pill ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" aria-label="想去（计划前往，不计入已观演）" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${homeV5PillIcon('heart')}<span class="home-v5-pill-label">想去</span></button>`;
     const safeVenue = String(item.venue || '').replace(/['"<>]/g, '');
+    const homeVenueDisplay = item.venue ? `${item.venue}${item.venuePendingChange ? '（待变更）' : ''}` : '';
     const safeDate = String(item.date || '').replace(/['"<>]/g, '');
     const safeArtist = String(item.artist || 'ONER').replace(/['"<>]/g, '');
     const homeShowKey = typeof buildShowKey === 'function' ? buildShowKey(item.venue || item.city, safeTitle) : '';
@@ -1653,7 +1654,8 @@ function renderHomeTimelineV5Cards(list, pinned, todayCN, todayTs, tsOf, isCance
               <span class="timeline-weather-badge" data-weather-badge data-weather-city="${weatherCity}" data-weather-date="${item.date}" hidden></span>
               ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
-              ${item.venue ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable v5-meta-line" data-full-text="${escapeContributorText(item.venue)}" title="${escapeContributorText(item.venue)}"><svg class="v5-meta-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>${escapeContributorText(item.venue)}</div>` : ''}
+              ${item.venue ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable v5-meta-line" data-full-text="${escapeContributorText(homeVenueDisplay)}" title="${escapeContributorText(homeVenueDisplay)}"><svg class="v5-meta-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>${escapeContributorText(homeVenueDisplay)}</div>` : ''}
+              ${item.venueChangeNotice ? `<p class="venue-change-notice text-[11px] text-amber-700">ℹ️ ${escapeContributorText(item.venueChangeNotice)}</p>` : ''}
               ${showtimeRowHtml}
               ${homePriceHtml}
             </div>
@@ -1803,6 +1805,7 @@ function renderUpcomingMiniTimeline() {
       ? `<button type="button" class="plan-chip tour-top-badge tl-plan-action ${plannedShow ? 'is-active' : ''}" aria-pressed="${plannedShow ? 'true' : 'false'}" title="标记计划前往（不计入已观演场次）" onclick="event.stopPropagation(); handleHomeTimelinePlan(${idx}, this)">${plannedShow ? '✓ 想去' : '+ 想去'}</button>`
       : '';
     const safeVenue = String(item.venue || '').replace(/['"<>]/g, '');
+    const homeVenueDisplay = item.venue ? `${item.venue}${item.venuePendingChange ? '（待变更）' : ''}` : '';
     const safeDate = String(item.date || '').replace(/['"<>]/g, '');
     const safeArtist = String(item.artist || 'ONER').replace(/['"<>]/g, '');
     const homeShowKey = typeof buildShowKey === 'function' ? buildShowKey(item.venue || item.city, safeTitle) : '';
@@ -1842,7 +1845,8 @@ function renderUpcomingMiniTimeline() {
               </div>
               ${typeof tourRescheduleOriginHtml === 'function' ? tourRescheduleOriginHtml(item) : ''}
               ${typeof tourReschedulePillHtml === 'function' ? tourReschedulePillHtml(item) : ''}
-              ${item.venue ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(item.venue)}" title="${escapeContributorText(item.venue)}">📍 ${escapeContributorText(item.venue)}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>` : ''}
+              ${item.venue ? `<div class="timeline-meta-line timeline-meta-venue meta-expandable" data-full-text="${escapeContributorText(homeVenueDisplay)}" title="${escapeContributorText(homeVenueDisplay)}">📍 ${escapeContributorText(homeVenueDisplay)}<span class="venue-copy-ico" aria-hidden="true">📋</span></div>` : ''}
+              ${item.venueChangeNotice ? `<p class="venue-change-notice text-[11px] text-amber-700">ℹ️ ${escapeContributorText(item.venueChangeNotice)}</p>` : ''}
               ${showtimeRowHtml}
               ${homePriceHtml}
               ${homeTimelineSaleStatusHtml(item, { isCanceled, idx })}

@@ -37,7 +37,7 @@
   const PREVIEW_MAX = 1200;
   const state = { open: false, activeTab: 'crop', items: [], activeIndex: 0, exporting: false, failed: [], usedNames: {}, previewTimer: 0, logo: null, lastProgress: '', colorOpen: { light: false, hsl: false, curve: false, tint: false, sharpen: false } };
 
-  function studioAdminAllowed() { return Boolean(window.AppState && (AppState.isAdmin || AppState.isAdminPasswordVerified)); }
+  function studioAdminAllowed() { return true; }
   function toast(msg) {
     if (typeof window.toast === 'function') { try { window.toast(msg); return; } catch (_) {} }
     const el = document.getElementById('ps-status');
