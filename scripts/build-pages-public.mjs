@@ -223,6 +223,9 @@ function main() {
   }
 
   const trackedSet = new Set(tracked);
+  if (!trackedSet.has(PUBLIC_MANIFEST_FILE)) {
+    fail(`静态发布清单未被 Git 跟踪：${PUBLIC_MANIFEST_FILE}`);
+  }
   const manifestEntries = readPublicManifest();
   const expected = [...manifestEntries].sort();
   const expectedSet = new Set(expected);
