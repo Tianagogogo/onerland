@@ -1,8 +1,0 @@
-{
-  "name": "onerland",
-  "private": true,
-  "scripts": {
-    "build": "node scripts/build-pages-public.mjs",
-    "postinstall": "node scripts/build-pages-public.mjs"
-  }
-}
