@@ -1,0 +1,12 @@
+---
+description: ONERLAND 统一开发与安全规则入口
+alwaysApply: true
+---
+
+本仓库唯一主规则入口为根目录 `AGENTS.md`。
+
+1. 开始任务前先读 `AGENTS.md`。
+2. 涉及安全边界时继续读 `SECURITY.md`。
+3. 接手安全修复、安全评审或发布前检查时读 `security/SECURITY_BASELINE.md`。
+
+本文件只做入口指引，不复制规则正文；冲突时以 `AGENTS.md`、`SECURITY.md` 和 `security/SECURITY_BASELINE.md` 为准。
