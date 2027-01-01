@@ -122,7 +122,9 @@ security definer
 set search_path = public, extensions
 as $$
 begin
-  perform public._feedback_admin_ok(p_admin_key);
+  if public._feedback_admin_ok(p_admin_key) is not true then
+    raise exception 'Unauthorized: invalid admin password' using errcode = '42501';
+  end if;
   return true;
 end $$;
 revoke all on function public._show_demand_admin_ok(text) from public, anon, authenticated;
@@ -138,10 +140,9 @@ declare
 begin
   select coalesce(trial_open, false) into v_open from public.show_demand_settings where id = 1;
   if v_open then return; end if;
-  if p_admin_key is null or btrim(p_admin_key) = '' then
+  if public._feedback_admin_ok(p_admin_key) is not true then
     raise exception '换票拼房管理员试用中，暂未对访客开放' using errcode = '42501';
   end if;
-  perform public._feedback_admin_ok(p_admin_key);
 end $$;
 revoke all on function public._show_demand_gate(text) from public, anon, authenticated;
 
@@ -911,10 +912,9 @@ declare
 begin
   select coalesce(trial_open, false) into v_open from public.show_demand_settings where id = 1;
   if v_open then return; end if;
-  if p_admin_key is null or btrim(p_admin_key) = '' then
+  if public._feedback_admin_ok(p_admin_key) is not true then
     raise exception '出物 / 举报墙管理员试用中，暂未对访客开放' using errcode = '42501';
   end if;
-  perform public._feedback_admin_ok(p_admin_key);
 end $$;
 revoke all on function public._show_out_gate(text) from public, anon, authenticated;
 

@@ -31,7 +31,9 @@ as $$
 declare
   v_items jsonb := '[]'::jsonb;
 begin
-  perform public._feedback_admin_ok(p_admin_key);
+  if public._feedback_admin_ok(p_admin_key) is not true then
+    raise exception 'Unauthorized: invalid admin password' using errcode = '28000';
+  end if;
 
   select coalesce(jsonb_agg(to_jsonb(f) order by f.created_at desc nulls last), '[]'::jsonb)
     into v_items

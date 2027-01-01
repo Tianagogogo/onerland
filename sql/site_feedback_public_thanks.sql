@@ -74,7 +74,7 @@ as $$
 declare
   v_count int;
 begin
-  if not public._feedback_admin_ok(p_admin_key) then
+  if public._feedback_admin_ok(p_admin_key) is not true then
     raise exception 'Unauthorized';
   end if;
 
@@ -97,7 +97,7 @@ as $$
 declare
   v_items jsonb;
 begin
-  if not public._feedback_admin_ok(p_admin_key) then
+  if public._feedback_admin_ok(p_admin_key) is not true then
     raise exception 'Unauthorized';
   end if;
 

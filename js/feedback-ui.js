@@ -931,55 +931,119 @@ function askFeedbackAdminKey(force) {
   return typed;
 }
 
-function isFeedbackAdminAuthError(err) {
+function feedbackAdminErrorInfo(err) {
   const status = Number((err && err.status) || 0);
-  const code = String((err && (err.code || (err.detail && err.detail.code))) || '');
+  const code = String((err && (err.code || (err.detail && err.detail.code))) || '').trim().toLowerCase();
   const message = String((err && err.message) || '');
-  return status === 401 || status === 403 || code === '28000'
-    || /28000|unauthorized|invalid admin|admin key/i.test(message);
+  return { status, code, message };
+}
+
+function isFeedbackAdminOriginError(err) {
+  const { code, message } = feedbackAdminErrorInfo(err);
+  return code === 'forbidden origin' || /forbidden origin|invalid origin/i.test(message);
+}
+
+function isFeedbackAdminUpstreamPermissionError(err) {
+  const { code, message } = feedbackAdminErrorInfo(err);
+  return code === 'upstream permission denied' || /upstream permission denied/i.test(message);
+}
+
+function isFeedbackAdminForbiddenError(err) {
+  const { status } = feedbackAdminErrorInfo(err);
+  return status === 403 && !isFeedbackAdminOriginError(err) && !isFeedbackAdminUpstreamPermissionError(err);
+}
+
+function isFeedbackAdminAuthError(err) {
+  if (isFeedbackAdminOriginError(err) || isFeedbackAdminForbiddenError(err) || isFeedbackAdminUpstreamPermissionError(err)) return false;
+  const { status, code, message } = feedbackAdminErrorInfo(err);
+  if (status !== 401) return false;
+  if (code === 'unauthorized') return true;
+  return !code && /管理员登录态缺失/.test(message);
 }
 
 async function feedbackAdminRpcOnce(fnName, params) {
-  if (typeof securityRpc === 'function') return securityRpc(fnName, params);
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+  const clean = { ...(params || {}) };
+  delete clean.p_admin_key;
+  const headers = { 'Content-Type': 'application/json' };
+  try {
+    if (typeof getAdminRequestHeaders === 'function') {
+      const authHeaders = getAdminRequestHeaders() || {};
+      if (authHeaders.Authorization) headers.Authorization = authHeaders.Authorization;
+      if (authHeaders['X-Admin-Token']) headers['X-Admin-Token'] = authHeaders['X-Admin-Token'];
+    }
+  } catch (e) { /* ignore */ }
+  if (!headers.Authorization && !headers['X-Admin-Token'] && typeof AppState !== 'undefined' && AppState && AppState.adminToken) {
+    headers['X-Admin-Token'] = AppState.adminToken;
+  }
+  if (!headers.Authorization && !headers['X-Admin-Token']) {
+    const missing = new Error('管理员登录态缺失，请先解锁管理员密码');
+    missing.status = 401;
+    missing.code = 'unauthorized';
+    throw missing;
+  }
+  const res = await fetch('/api/admin-rpc', {
     method: 'POST',
-    headers: { ...SB_HEADERS, 'Content-Type': 'application/json' },
-    body: JSON.stringify(params || {})
+    headers,
+    cache: 'no-store',
+    body: JSON.stringify({ rpc: fnName, params: clean })
   });
   if (!res.ok) {
-    let raw = '';
-    try { raw = await res.text(); } catch (e) { raw = ''; }
     let info = null;
-    try { info = raw ? JSON.parse(raw) : null; } catch (e) { info = null; }
-    const parts = [];
-    if (info && info.message) parts.push(String(info.message).trim());
-    if (info && info.details && String(info.details) !== String(info.message)) parts.push(String(info.details).trim());
-    if (info && info.hint) parts.push(`hint: ${String(info.hint).trim()}`);
-    if (info && info.code) parts.push(`code: ${info.code}`);
-    const detail = parts.length ? parts.join(' | ') : (raw ? raw.slice(0, 240) : '请检查网络或数据库函数');
-    const err = new Error(`操作失败：${detail}`);
+    try { info = await res.json(); } catch (e) { info = null; }
+    const msg = info && info.error ? String(info.error) : `HTTP ${res.status}`;
+    const err = new Error(msg);
     err.status = res.status;
-    err.code = info && info.code;
+    err.code = info && info.error;
     err.detail = info;
+    err.hadAuthorization = Boolean(headers.Authorization);
     throw err;
   }
   return res.json().catch(() => null);
 }
 
-// 反馈箱所有管理员操作统一在这里注入口令；口令失效时清空旧值并自动要求重输一次
+// 18 个管理 RPC 统一走同源 /api/admin-rpc：浏览器只带管理员会话，不再传 p_admin_key 给 Supabase。
 async function feedbackAdminRpc(fnName, params) {
-  let adminKey = getFeedbackAdminKeyFromMemory();
-  if (!adminKey) adminKey = askFeedbackAdminKey(false);
-  if (!adminKey) throw new Error('未填写管理员口令，已取消操作');
-  const run = key => feedbackAdminRpcOnce(fnName, { ...(params || {}), p_admin_key: key });
   try {
-    return await run(adminKey);
+    return await feedbackAdminRpcOnce(fnName, params || {});
   } catch (err) {
+    if (isFeedbackAdminOriginError(err)) {
+      const originError = new Error('请求来源校验失败，请刷新页面后重试');
+      originError.status = 403;
+      originError.code = 'forbidden origin';
+      throw originError;
+    }
+    if (isFeedbackAdminUpstreamPermissionError(err)) {
+      const permissionError = new Error('服务端权限配置异常，暂时无法读取管理数据，请联系管理员检查数据库授权');
+      permissionError.status = 502;
+      permissionError.code = 'upstream permission denied';
+      throw permissionError;
+    }
+    if (isFeedbackAdminForbiddenError(err)) {
+      const forbiddenError = new Error('当前账号无管理员权限，请使用授权管理员账号或重新解锁管理员口令');
+      forbiddenError.status = 403;
+      forbiddenError.code = 'forbidden';
+      throw forbiddenError;
+    }
     if (!isFeedbackAdminAuthError(err)) throw err;
-    clearFeedbackAdminKey();
-    const retyped = askFeedbackAdminKey(true);
-    if (!retyped) throw new Error('管理员口令已失效，请重新输入后再试');
-    return run(retyped);
+    let hadAuthorization = Boolean(err && err.hadAuthorization);
+    if (!hadAuthorization) {
+      try {
+        if (typeof getAdminRequestHeaders === 'function') {
+          const authHeaders = getAdminRequestHeaders() || {};
+          hadAuthorization = Boolean(authHeaders.Authorization);
+        } else if (typeof getStoredSession === 'function') {
+          hadAuthorization = Boolean(getStoredSession());
+        }
+      } catch (e) { /* ignore */ }
+    }
+    try { clearFeedbackAdminKey(); } catch (e) { /* ignore */ }
+    try { if (typeof clearAdminToken === 'function') clearAdminToken(); } catch (e) { /* ignore */ }
+    if (hadAuthorization) {
+      try { if (typeof saveSession === 'function') saveSession(null); } catch (e) { /* ignore */ }
+    }
+    try { if (typeof syncAuthState === 'function') syncAuthState(); } catch (e) { /* ignore */ }
+    try { if (typeof openAdminUnlockModal === 'function') openAdminUnlockModal(); } catch (e) { /* ignore */ }
+    throw new Error('管理员登录态已失效，请重新输入管理员密码解锁后再试');
   }
 }
 

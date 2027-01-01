@@ -281,16 +281,18 @@ async function verifyAdminToken(env, token) {
 }
 
 // 用用户 token 向 Supabase Auth 换取用户信息，确认身份
-async function resolveUser(env, authHeader) {
+async function resolveUser(env, authHeader, signal) {
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return null;
 
-  const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+  const init = {
     headers: {
       'apikey': env.SUPABASE_SERVICE_ROLE_KEY,
       'Authorization': `Bearer ${token}`,
     },
-  });
+  };
+  if (signal) init.signal = signal;
+  const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, init);
   if (!res.ok) return null;
   const user = await res.json();
   return user && user.email ? user : null;
@@ -305,8 +307,8 @@ function isAdminEmail(env, email) {
 }
 
 // 授权邮箱或管理员密码令牌，任意一种通过即可。
-async function authorizeRequest(env, request) {
-  const user = await resolveUser(env, request.headers.get('Authorization'));
+export async function authorizeRequest(env, request, signal) {
+  const user = await resolveUser(env, request.headers.get('Authorization'), signal);
   if (user && isAdminEmail(env, user.email)) {
     return { ok: true, via: 'email' };
   }

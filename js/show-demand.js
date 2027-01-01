@@ -105,7 +105,7 @@
     if (/ALREADY_EXISTS|已发布过同类需求/i.test(msg)) return '本场已发布过同类需求，请直接编辑已有需求';
     if (/管理员试用中|暂未对访客开放/i.test(msg)) return '换票拼房正在管理员试用中，暂未对访客开放';
     if (/请先登录后联系/.test(msg)) return '请先登录后再联系';
-    if (/管理员|Unauthorized|invalid admin|28000/i.test(msg)) return '管理员口令校验失败，请重新解锁';
+    if (/管理员|unauthorized|invalid admin|28000/i.test(msg)) return '管理员口令校验失败，请重新解锁';
     if (/演出已开始/.test(msg)) return '演出已开始，不能再发布换票或拼房需求';
     if (/限制发布|限制联系/.test(msg)) return '该账号已被限制使用换票拼房';
     if (/联系人|联系方式|手机号|网址|违规词|站外引流/.test(msg)) return msg;
@@ -1075,21 +1075,42 @@
     }
   }
 
+  async function sdAdminProxyRpc(fnName, params) {
+    const headers = { 'Content-Type': 'application/json' };
+    try {
+      if (typeof getAdminRequestHeaders === 'function') {
+        const authHeaders = getAdminRequestHeaders() || {};
+        if (authHeaders.Authorization) headers.Authorization = authHeaders.Authorization;
+        if (authHeaders['X-Admin-Token']) headers['X-Admin-Token'] = authHeaders['X-Admin-Token'];
+      }
+    } catch (e) { /* ignore */ }
+    if (!headers.Authorization && !headers['X-Admin-Token'] && typeof AppState !== 'undefined' && AppState && AppState.adminToken) {
+      headers['X-Admin-Token'] = AppState.adminToken;
+    }
+    if (!headers.Authorization && !headers['X-Admin-Token']) throw new Error('管理员登录态缺失，请先解锁管理员密码');
+    const clean = { ...(params || {}) };
+    delete clean.p_admin_key;
+    const res = await fetch('/api/admin-rpc', {
+      method: 'POST',
+      headers,
+      cache: 'no-store',
+      body: JSON.stringify({ rpc: fnName, params: clean })
+    });
+    if (!res.ok) {
+      let info = null;
+      try { info = await res.json(); } catch (e) { info = null; }
+      const err = new Error(info && info.error ? String(info.error) : `HTTP ${res.status}`);
+      err.status = res.status;
+      err.code = info && info.error;
+      throw err;
+    }
+    return res.json().catch(() => null);
+  }
+
   // ---------- 管理员审核台 ----------
   async function sdAdminRpc(fnName, params) {
     if (typeof feedbackAdminRpc === 'function') return feedbackAdminRpc(fnName, params || {});
-    let key = sdEnsureAdminKey(false);
-    if (!key) throw new Error('未填写管理员密码，已取消操作');
-    try {
-      return await sdRpcRaw(fnName, { ...(params || {}), p_admin_key: key });
-    } catch (e) {
-      const msg = String((e && e.message) || '');
-      if (/Unauthorized|invalid admin|28000|管理员|401|403/i.test(msg)) {
-        key = sdAskAdminKey('管理员口令已失效，请重新输入管理员密码：');
-        if (key) return sdRpcRaw(fnName, { ...(params || {}), p_admin_key: key });
-      }
-      throw e;
-    }
+    return sdAdminProxyRpc(fnName, params || {});
   }
 
   function sdAdminSubtypeCount(counts, tab) {

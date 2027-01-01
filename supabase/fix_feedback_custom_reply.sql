@@ -24,7 +24,9 @@ declare
   v_id text;
   v_status text;
 begin
-  perform public._feedback_admin_ok(p_admin_key);
+  if public._feedback_admin_ok(p_admin_key) is not true then
+    raise exception 'Unauthorized: invalid admin password' using errcode = '28000';
+  end if;
 
   if btrim(coalesce(p_id, '')) = '' then
     raise exception 'missing feedback id' using errcode = '22023';

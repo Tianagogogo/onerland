@@ -56,7 +56,7 @@
     const msg = raw.replace(/^操作失败：\s*/, '');
     if (/Could not find the function|PGRST202|schema cache|404/i.test(msg)) return '出物/举报墙后台尚未初始化，请先执行 SQL 补丁';
     if (/管理员试用中|暂未对访客开放/i.test(msg)) return '该功能正在管理员试用中，暂未对访客开放';
-    if (/管理员|Unauthorized|invalid admin|28000/i.test(msg)) return '管理员口令校验失败，请重新解锁';
+    if (/管理员|unauthorized|invalid admin|28000/i.test(msg)) return '管理员口令校验失败，请重新解锁';
     if (/不提供代抢|代抢/.test(msg)) return '本站不提供代抢 / 代拍，只能用自己的票互换；找票请走官方回流票或候补';
     if (/闲鱼链接/.test(msg)) return msg;
     if (/证据|失联/.test(msg)) return msg;
@@ -95,12 +95,41 @@
     return owRpcRaw(fnName, body);
   }
 
+  async function owAdminProxyRpc(fnName, params) {
+    const headers = { 'Content-Type': 'application/json' };
+    try {
+      if (typeof getAdminRequestHeaders === 'function') {
+        const authHeaders = getAdminRequestHeaders() || {};
+        if (authHeaders.Authorization) headers.Authorization = authHeaders.Authorization;
+        if (authHeaders['X-Admin-Token']) headers['X-Admin-Token'] = authHeaders['X-Admin-Token'];
+      }
+    } catch (e) { /* ignore */ }
+    if (!headers.Authorization && !headers['X-Admin-Token'] && typeof AppState !== 'undefined' && AppState && AppState.adminToken) {
+      headers['X-Admin-Token'] = AppState.adminToken;
+    }
+    if (!headers.Authorization && !headers['X-Admin-Token']) throw new Error('管理员登录态缺失，请先解锁管理员密码');
+    const clean = { ...(params || {}) };
+    delete clean.p_admin_key;
+    const res = await fetch('/api/admin-rpc', {
+      method: 'POST',
+      headers,
+      cache: 'no-store',
+      body: JSON.stringify({ rpc: fnName, params: clean })
+    });
+    if (!res.ok) {
+      let info = null;
+      try { info = await res.json(); } catch (e) { info = null; }
+      const err = new Error(info && info.error ? String(info.error) : `HTTP ${res.status}`);
+      err.status = res.status;
+      err.code = info && info.error;
+      throw err;
+    }
+    return res.json().catch(() => null);
+  }
+
   async function owAdminRpc(fnName, params) {
     if (typeof feedbackAdminRpc === 'function') return feedbackAdminRpc(fnName, params || {});
-    let key = owAdminKeyFromMemory();
-    if (!key) key = owAskAdminKey('请输入管理员密码：');
-    if (!key) throw new Error('未填写管理员密码，已取消操作');
-    return owRpcRaw(fnName, { ...(params || {}), p_admin_key: key });
+    return owAdminProxyRpc(fnName, params || {});
   }
 
   async function owLoadConfig() {
