@@ -18,6 +18,9 @@ const PUBLIC_ROOT_FILES = [
   'tour_data.json',
 ];
 const PUBLIC_DIRS = ['css', 'js', 'assets', 'data', 'download', 'tree', 'fancam', 'papaya'];
+const PUBLIC_MANIFEST_FILE = 'security/PAGES_PUBLIC_FILES.txt';
+const ROOT_FILE_SET = new Set(PUBLIC_ROOT_FILES);
+const PUBLIC_DIR_SET = new Set(PUBLIC_DIRS);
 const EXCLUDED_FILES = new Set(['assets/ocr/README.md', 'feeds_data.json']);
 const REQUIRED_FILES = [
   ...PUBLIC_ROOT_FILES,
@@ -85,6 +88,54 @@ function getTrackedFiles() {
   } catch (error) {
     fail(`无法读取 Git 跟踪文件：${error.message}`);
   }
+}
+
+function readPublicManifest() {
+  const manifestPath = path.join(repoRoot, ...PUBLIC_MANIFEST_FILE.split('/'));
+  let raw;
+  try {
+    raw = fs.readFileSync(manifestPath, 'utf8');
+  } catch (error) {
+    fail(`无法读取静态发布清单 ${PUBLIC_MANIFEST_FILE}：${error.message}`);
+  }
+  if (raw.includes('\r')) {
+    fail(`${PUBLIC_MANIFEST_FILE} 必须使用 LF 换行`);
+  }
+  const lines = raw.endsWith('\n') ? raw.slice(0, -1).split('\n') : raw.split('\n');
+  if (lines.length === 1 && lines[0] === '') {
+    fail(`${PUBLIC_MANIFEST_FILE} 为空`);
+  }
+
+  const entries = [];
+  const seen = new Set();
+  for (const [index, entry] of lines.entries()) {
+    if (!entry) {
+      fail(`${PUBLIC_MANIFEST_FILE} 第 ${index + 1} 行为空`);
+    }
+    const segments = entry.split('/');
+    if (
+      entry.startsWith('/') ||
+      entry.includes('\\') ||
+      segments.some((segment) => segment === '' || segment === '.' || segment === '..')
+    ) {
+      fail(`${PUBLIC_MANIFEST_FILE} 第 ${index + 1} 行路径非法：${entry}`);
+    }
+    if (seen.has(entry)) {
+      fail(`${PUBLIC_MANIFEST_FILE} 存在重复条目：${entry}`);
+    }
+    if (EXCLUDED_FILES.has(entry)) {
+      fail(`${PUBLIC_MANIFEST_FILE} 包含必须排除的文件：${entry}`);
+    }
+    const slashIndex = entry.indexOf('/');
+    const inAllowedScope = ROOT_FILE_SET.has(entry) ||
+      (slashIndex !== -1 && PUBLIC_DIR_SET.has(entry.slice(0, slashIndex)));
+    if (!inAllowedScope) {
+      fail(`${PUBLIC_MANIFEST_FILE} 包含白名单范围外的路径：${entry}`);
+    }
+    seen.add(entry);
+    entries.push(entry);
+  }
+  return entries;
 }
 
 function resolveLocalReference(fromFile, rawReference) {
@@ -171,21 +222,43 @@ function main() {
     fail(`dist/ 中不应存在 Git 跟踪文件：${trackedDist.slice(0, 5).join(', ')}`);
   }
 
-  const rootFileSet = new Set(PUBLIC_ROOT_FILES);
-  const publicDirSet = new Set(PUBLIC_DIRS);
-  const expected = tracked
-    .filter((relativePath) => {
-      if (EXCLUDED_FILES.has(relativePath)) return false;
-      if (rootFileSet.has(relativePath)) return true;
-      const slashIndex = relativePath.indexOf('/');
-      return slashIndex !== -1 && publicDirSet.has(relativePath.slice(0, slashIndex));
-    })
-    .sort();
-
+  const trackedSet = new Set(tracked);
+  const manifestEntries = readPublicManifest();
+  const expected = [...manifestEntries].sort();
   const expectedSet = new Set(expected);
+  if (expectedSet.size !== expected.length) {
+    fail('发布清单存在重复条目');
+  }
+
+  for (const relativePath of expected) {
+    if (!trackedSet.has(relativePath)) {
+      fail(`发布清单中的文件未被 Git 跟踪：${relativePath}`);
+    }
+    const sourcePath = path.join(repoRoot, ...relativePath.split('/'));
+    let sourceStat;
+    try {
+      sourceStat = fs.lstatSync(sourcePath);
+    } catch {
+      fail(`发布清单中的源文件不存在：${relativePath}`);
+    }
+    if (!sourceStat.isFile()) {
+      fail(`发布清单中的源文件不是普通文件：${relativePath}`);
+    }
+  }
+
+  for (const relativePath of tracked) {
+    if (EXCLUDED_FILES.has(relativePath)) continue;
+    const slashIndex = relativePath.indexOf('/');
+    if (slashIndex === -1) continue;
+    if (!PUBLIC_DIR_SET.has(relativePath.slice(0, slashIndex))) continue;
+    if (!expectedSet.has(relativePath)) {
+      fail(`公开目录出现未列入发布清单的 Git 跟踪文件：${relativePath}`);
+    }
+  }
+
   for (const requiredFile of REQUIRED_FILES) {
     if (!expectedSet.has(requiredFile)) {
-      fail(`缺少必需的白名单文件（未跟踪或已被删除）：${requiredFile}`);
+      fail(`缺少必需的白名单文件（未列入发布清单、未跟踪或已被删除）：${requiredFile}`);
     }
   }
   for (const publicDir of PUBLIC_DIRS) {
@@ -349,6 +422,8 @@ function main() {
 
   const summary = {
     outputDirectory: 'dist',
+    manifestFile: PUBLIC_MANIFEST_FILE,
+    manifestFiles: expected.length,
     files: built.length,
     bytes: totalBytes,
     sha256VerifiedFiles: copiedSha256.size,
