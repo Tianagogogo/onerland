@@ -784,22 +784,9 @@ window.notifyFootprintsChanged = notifyFootprintsChanged;
 window.AppState = AppState;
 
 function renderShowsFallbackBanner() {
-  const page = document.getElementById('view-shows-page');
-  if (!page) return;
-  let el = document.getElementById('shows-fallback-banner');
-  if (!AppState.showsFallbackMode) {
-    if (el) el.remove();
-    return;
-  }
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'shows-fallback-banner';
-    el.setAttribute('role', 'status');
-    el.className = 'rounded-2xl px-4 py-3 text-xs leading-relaxed text-slate-600 flex items-start gap-2';
-    el.style.cssText = 'background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(226,232,240,.76));border:1px solid rgba(255,255,255,.92);box-shadow:8px 8px 18px rgba(148,163,184,.16),-8px -8px 18px rgba(255,255,255,.82);margin-bottom:12px;';
-    page.insertBefore(el, page.firstChild);
-  }
-  el.innerHTML = '<span aria-hidden="true">📴</span><span><strong class="text-slate-800">当前为静态只读模式</strong>，抢票倒计时与交通入场攻略可正常查看；登录与互动提交暂不可用。本地票夹与足迹不受影响。</span>';
+  // 云端已恢复正常，不再展示“静态只读模式”提示；本地快照兜底逻辑保持不变。
+  const el = document.getElementById('shows-fallback-banner');
+  if (el) el.remove();
 }
 
 function setShowsFallbackMode(on) {
