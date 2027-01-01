@@ -24,9 +24,9 @@ function homeV5TrialStored() {
 }
 
 function isHomeV5TrialEnabled() {
-  if (!homeV5AdminAllowed()) return false;
   if (typeof isToolMode === 'function' && isToolMode()) return false;
-  return homeV5TrialStored() !== '0';
+  if (homeV5AdminAllowed()) return homeV5TrialStored() !== '0';
+  return true;
 }
 
 function homeV5Toast(msg) {
@@ -79,7 +79,6 @@ function guardHomeV5UrlEntry() {
     url.searchParams.delete('home_v5');
     const next = url.pathname + (url.search || '') + (url.hash || '');
     window.history.replaceState(null, '', next);
-    homeV5Toast('首页 v5 仅管理员可试用');
   } catch (e) { /* ignore */ }
 }
 

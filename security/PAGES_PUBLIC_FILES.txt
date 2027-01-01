@@ -45,6 +45,7 @@ assets/covers/ig_yue_DhFr29Vx4sF.webp
 assets/covers/ig_yue_DhLRtLzoMPu.webp
 assets/covers/ig_yue_DhSlHFokcPn.webp
 assets/covers/last_fetch.json
+assets/covers/tk_yue_7701740321608076575.webp
 assets/covers/tk_yue_7719051970778008846.webp
 assets/covers/xhs_ling_6b1a92b6000000000f02a2a7.jpg
 assets/covers/xhs_ling_6b215dac000000001203f758.jpg
@@ -94,6 +95,7 @@ assets/posters/2019-07-12-7th-ball.jpg
 assets/posters/269.jpg
 assets/posters/269.webp
 assets/posters/270.webp
+assets/posters/286-signing-20260907.jpg
 assets/posters/32.jpg
 assets/posters/33.jpg
 assets/posters/35.jpg
@@ -255,6 +257,7 @@ assets/posters/posters/shows/2026-12-06/1796056630671-ugmz6i.jpg
 assets/posters/thumb/269.jpg
 assets/posters/thumb/269.webp
 assets/posters/thumb/270.webp
+assets/posters/thumb/286-signing-20260907.jpg
 assets/posters/thumb/32.jpg
 assets/posters/thumb/33.jpg
 assets/posters/thumb/35.jpg

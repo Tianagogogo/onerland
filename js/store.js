@@ -816,7 +816,7 @@ function canEditContent() {
 window.canEditContent = canEditContent;
 
 function canSeeResourceAdminTrial() {
-  return typeof canEditContent === 'function' ? canEditContent() : false;
+  return true;
 }
 function syncResourceAdminTrialUi() {
   const on = canSeeResourceAdminTrial();

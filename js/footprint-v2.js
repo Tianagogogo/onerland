@@ -53,9 +53,8 @@
   }
 
   function trialEnabled() {
-    if (!adminAllowed()) return false;
-    // 管理员试用在完整版与纯工具模式保持一致；访客始终走旧版，不改变访客端
-    return trialStored() !== '0';
+    if (adminAllowed()) return trialStored() !== '0';
+    return true;
   }
 
   function esc(v) {
@@ -1077,7 +1076,6 @@
             <h1 class="fpv2-hero-title">足迹</h1>
           </div>
           <div class="fpv2-hero-side">
-            <span class="fpv2-trial-pill">管理员试用</span>
             <button type="button" class="fpv2-hero-btn" onclick="openTicketWallet()">打开票夹</button>
           </div>
         </div>

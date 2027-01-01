@@ -177,7 +177,6 @@
   }
 
   function renderPressArchive() {
-    if (typeof canEditContent === 'function' && !canEditContent()) return;
     const host = document.getElementById('press-archive-root');
     if (!host) return;
     if (!pressArchiveState.loaded && !pressArchiveState.loading && !pressArchiveState.error) {

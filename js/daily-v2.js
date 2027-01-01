@@ -15,9 +15,9 @@
     try { return localStorage.getItem('onerland_daily_v2_admin_trial_v1'); } catch (e) { return ''; }
   }
   function dailyV2TrialEnabled() {
-    if (!dailyV2AdminAllowed()) return false;
     try { if (typeof isToolMode === 'function' && isToolMode()) return false; } catch (e) { /* ignore */ }
-    return dailyV2TrialStored() !== '0';
+    if (dailyV2AdminAllowed()) return dailyV2TrialStored() !== '0';
+    return true;
   }
 
   /* ================= 📺 ONER 小日常合集 =================
@@ -413,9 +413,6 @@
   }
 
   async function dailyMergeArchiveRows(rows) {
-    try {
-      if (!(typeof canEditContent === 'function' && canEditContent())) return rows;
-    } catch (e) { return rows; }
     if (typeof window.mergeArchiveMaterialRows !== 'function') return rows;
     try {
       const merged = await window.mergeArchiveMaterialRows(rows);
@@ -1540,7 +1537,7 @@
   function dailyThumbHtml(row) {
     const dur = dailyFormatDuration(row.duration);
     const cover = row.cover
-      ? `<img src="${dailyEsc(row.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />`
+      ? `<img src="${dailyEsc(row.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('is-loaded')" onerror="this.remove()" />`
       : '';
     return `<span class="dt-thumb${row.cover ? '' : ' is-missing'}" aria-hidden="true">
       <span class="dt-thumb-fallback"><span>${dailyEsc(row.source || 'B站')}</span></span>

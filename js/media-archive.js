@@ -1253,7 +1253,7 @@
     const showMemberName = state.member === 'all';
     const memberName = MEMBER_SHORT[item.member] || MEMBER_SHORT[item.members && item.members[0]] || MEMBER_LABEL[item.member] || item.member || '未标';
     const cover = item.cover
-      ? `<img src="${esc(coverSrc(item.cover))}" alt="${esc(item.desc.slice(0, 40))}" loading="lazy" decoding="async" onload="this.classList.add('is-loaded')" onerror="this.classList.add('is-broken')" />`
+      ? `<img src="${esc(coverSrc(item.cover))}" alt="${esc(item.desc.slice(0, 40))}" loading="${Number(idx) < 6 ? 'eager' : 'lazy'}" decoding="async" onload="this.classList.add('is-loaded')" onerror="this.classList.add('is-broken')" />`
       : '<span class="ma-cover-ph">封面待补</span>';
     return `<div class="ma-card" role="button" tabindex="0" data-mid="${esc(item.id)}" style="--ma-i:${Math.min(Number(idx) || 0, 12)}" onclick="window.openMediaArchiveDetail('${esc(item.id)}', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.openMediaArchiveDetail('${esc(item.id)}', this)}">
       <div class="ma-cover">
@@ -1775,7 +1775,6 @@
 
   window.setDailySubTab = function (tab) {
     let next = ['materials', 'archive', 'press'].includes(tab) ? tab : 'materials';
-    if (next === 'press' && !(typeof canEditContent === 'function' && canEditContent())) next = 'materials';
     document.querySelectorAll('#daily-subtabs [data-daily-subtab]').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.dailySubtab === next);
     });

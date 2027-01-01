@@ -511,7 +511,7 @@
         const image = safeUrl(row.image);
         return `<article class="resource-product-card">
           <div class="resource-product-thumb">
-            ${image ? `<img src="${esc(image)}" alt="${esc(row.name || '')}" loading="lazy" decoding="async">` : ''}
+            ${image ? `<img src="${esc(image)}" alt="${esc(row.name || '')}" loading="lazy" decoding="async" onload="this.classList.add('is-loaded')" onerror="this.classList.add('is-broken')">` : ''}
           </div>
           <div class="resource-product-body">
             <div class="resource-product-top">

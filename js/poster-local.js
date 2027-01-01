@@ -2,6 +2,8 @@
 window.POSTER_LOCAL_MAP = {
   // 2026 夏日八周年游园会：记录 131 的 posterUrl 为空，实际文件按结束日期 08-30 归档
   "131": "assets/posters/posters/shows/2026-08-30/oner-8th-2026.jpg",
+  // 《ONER同名实体专辑》签售会北京站（记录 286）：官方公告原图顶部裁切，来源 https://weibo.com/6524267181/Rh20Ys6Ys
+  "286": "assets/posters/286-signing-20260907.jpg",
   // 第九届太湖湾（记录 136）：文件名实际归档在 2024-10-04，勿按演出年份改成不存在的 2026 目录
   "136": "https://xtgkepaqikpzvmpkoxsa.supabase.co/storage/v1/object/public/posters/shows/2024-10-04/1796092542055-mtmrzn.jpg",
   // 第十二届太湖湾（记录 137）：演出 2026-05-02，海报文件归档在 2024-05-02

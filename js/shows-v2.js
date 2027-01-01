@@ -20,9 +20,9 @@
   }
 
   function isShowsV2TrialEnabled() {
-    if (!spAdminAllowed()) return false;
     try { if (typeof isToolMode === 'function' && isToolMode()) return false; } catch (e) { /* ignore */ }
-    return spTrialStored() !== '0';
+    if (spAdminAllowed()) return spTrialStored() !== '0';
+    return true;
   }
 
   function spEsc(v) {
@@ -873,7 +873,12 @@
     document.body.classList.toggle('shows-v2-active', on);
     if (on) document.querySelectorAll('.tour-title-tip').forEach(el => el.remove());
     const btn = document.getElementById('shows-v2-toggle');
-    if (btn) btn.textContent = on ? '退出新版' : '试用新版';
+    if (btn) {
+      const showToggle = spAdminAllowed();
+      btn.classList.toggle('hidden', !showToggle);
+      btn.hidden = !showToggle;
+      btn.textContent = on ? '退出新版' : '试用新版';
+    }
     return on;
   }
 

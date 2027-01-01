@@ -34,9 +34,9 @@
   }
 
   function gvTrialEnabled() {
-    if (!gvAdminAllowed()) return false;
     if (gvToolMode()) return false;
-    return gvTrialStored() !== '0';
+    if (gvAdminAllowed()) return gvTrialStored() !== '0';
+    return true;
   }
 
   function esc(v) {
@@ -340,7 +340,6 @@
           <h1 class="gv-head-title">指南</h1>
         </div>
         <div class="gv-head-right">
-          <span class="gv-admin-pill">管理员试用</span>
           <button type="button" class="gv-close" aria-label="关闭指南" onclick="window.closeGuideV2()">${icon('close')}</button>
         </div>
       </header>

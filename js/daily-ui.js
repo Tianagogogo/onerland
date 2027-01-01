@@ -170,10 +170,6 @@ function dailyNormalizeRow(row) {
 }
 
 async function dailyMergeArchiveRows(rows) {
-  // 资源档案并入物料的新内容目前仅管理员可见，游客保持原物料合集
-  try {
-    if (!(typeof canEditContent === 'function' && canEditContent())) return rows;
-  } catch (e) { return rows; }
   if (typeof window.mergeArchiveMaterialRows !== 'function') return rows;
   try {
     const merged = await window.mergeArchiveMaterialRows(rows);

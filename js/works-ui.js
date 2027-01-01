@@ -6,7 +6,7 @@
   const WorksState = { mode: 'shows' };
 
   function canUseWorksScreen() {
-    return typeof canEditContent === 'function' ? canEditContent() : false;
+    return true;
   }
 
   function updateWorksButtons(mode) {

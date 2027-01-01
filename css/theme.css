@@ -29572,3 +29572,41 @@ strong, b, th { font-weight: 600 !important; }
     font-size: 16px !important;
   }
 }
+
+
+/* 物料动态墙懒加载占位：封面未解码前显示轻微流光，加载完成即收起 */
+@keyframes maCoverShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+#media-archive-root .ma-cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,255,255,0) 20%, rgba(255,255,255,0.5) 40%, rgba(255,255,255,0) 60%);
+  transform: translateX(-100%);
+  animation: maCoverShimmer 1.35s ease-in-out infinite;
+}
+#media-archive-root .ma-cover img { position: relative; z-index: 1; }
+#media-archive-root .ma-cover .ma-cover-ph { position: relative; z-index: 1; }
+#media-archive-root .ma-cover:has(img.is-loaded)::before,
+#media-archive-root .ma-cover:has(img.is-broken)::before { animation: none; opacity: 0; }
+#media-archive-root .ma-cover:has(img.is-broken) { background: #e9edf3; }
+
+/* 物料合集列表缩略图：图片解码前保留底色，加载后淡入 */
+.dt-thumb img { opacity: 0; transition: opacity 0.25s ease; }
+.dt-thumb img.is-loaded { opacity: 1; }
+
+/* 首页演出卡：日期行按内容宽度完整展示，窄屏略缩字号，避免最后一位星期被裁掉 */
+body.home-v5-active .home-v5-meta .timeline-meta-date.v5-meta-line {
+  align-self: flex-start;
+  width: auto;
+  max-width: 100%;
+  flex: 0 0 auto;
+  text-overflow: clip;
+}
+@media (max-width: 359.98px) {
+  body.home-v5-active .home-v5-meta .timeline-meta-date.v5-meta-line {
+    gap: 3px !important;
+    font-size: 12px !important;
+  }
+}

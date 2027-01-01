@@ -111,7 +111,6 @@
   }
 
   function renderScreenWorks() {
-    if (typeof canEditContent === 'function' && !canEditContent()) return;
     const pane = document.getElementById('shows-pane-screen');
     if (!pane) return;
     if (!screenWorksState.loaded && !screenWorksState.loading && !screenWorksState.error) {

@@ -100,9 +100,9 @@
   }
 
   function mvTrialEnabled() {
-    if (!mvAdminAllowed()) return false;
     if (mvToolMode()) return false;
-    return mvTrialStored() !== '0';
+    if (mvAdminAllowed()) return mvTrialStored() !== '0';
+    return true;
   }
 
   function esc(v) {
@@ -656,7 +656,7 @@
       <div class="mv-head-tools">
         <button type="button" class="mv-head-btn" onclick="window.mvOpenSetlist()">${mvIcon('list')}演出歌单库</button>
         ${mvAdminAllowed() ? `<button type="button" class="mv-head-btn mv-head-btn--song" onclick="window.mvOpenSongVote()">${mvIcon('vote')}想听歌单投票</button>` : ''}
-        <button type="button" class="mv-head-btn mv-head-btn--toggle" onclick="window.mvExitTrial()">退出新版</button>
+        ${mvAdminAllowed() ? `<button type="button" class="mv-head-btn mv-head-btn--toggle" onclick="window.mvExitTrial()">退出新版</button>` : ''}
         <button type="button" class="mv-head-btn mv-close-btn" aria-label="关闭音乐档案" onclick="window.closeMusicArchiveV2()">${mvIcon('close')}</button>
       </div>
     </header>`;
@@ -1246,7 +1246,7 @@
   }
 
   window.mvOpenPlayer = function (bvid, songId) {
-    if (!mvAdminAllowed() || !mvTrialEnabled()) return;
+    if (!mvTrialEnabled()) return;
     const id = mvNormalizeBvid(bvid);
     if (!id) { toast('这条物料没有可播放的 BV 号'); return; }
     const song = findSong(songId);
