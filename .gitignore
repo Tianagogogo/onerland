@@ -14,3 +14,6 @@ keystore-password.txt
 android-shell/.gradle/
 android-shell/app/build/
 android-shell/build/
+
+# Cloudflare Pages 白名单构建产物（由 scripts/build-pages-public.mjs 生成）
+dist/
