@@ -1,6 +1,6 @@
 # ONERLAND 规则入口（Cursor 旧版兼容）
 
-本文件只做兼容指引，不维护第二份规则正文。
+本文件只做旧版 Cursor 的兼容指引，不维护第二份规则正文。当前 Cursor 请优先使用根目录 `AGENTS.md` 和 `.cursor/rules/00-onerland.mdc`。
 
 1. 开始任务前，先读取仓库根目录 `AGENTS.md`。
 2. 涉及身份、权限、Supabase、Storage、用户输入、缓存、发布配置或安全事项时，读取 `SECURITY.md`。

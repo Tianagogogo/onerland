@@ -7,6 +7,7 @@
 - 线上域名：`https://onerland.com`
 - 当前核对基准：`main@be8681a4`（2027-01-01 核对；`a2d43fa..be8681a4` 仅改动 `feeds_data.json`、`tour_data.json`，提交为“自动更新动态与巡演信息”，未发现后续安全修复）
 - 当前阶段：第一阶段，仅建立规则体系和安全基线，不修复业务漏洞
+- 文件定位复核：2027-01-01 对照 `main@be8681a4` 复核 P1-10、P1-12、P2-02、P2-06、P2-08 的 SQL、函数与调用链；所有问题仍保持“未修复”状态
 - 关联规则：`AGENTS.md`、`SECURITY.md`
 - 审查状态：三轮源码审查完成，本文件中所有问题均尚未执行修复
 - 重要说明：不能把源码风险直接表述为线上已经发生漏洞或安全事故；生产状态必须单独核验
@@ -125,13 +126,14 @@
 ### P1-10 票根审核队列存储型 XSS
 
 - 证据等级：源码已确认，生产利用未复现
-- 涉及文件：`sql/20261128_city_checkin_spots.sql`（相关迁移另行确认）、`js/admin-ui.js`、`functions/api/admin.js`，`ticket_proofs` 的 `show_key`、`seat_area` 字段
+- 涉及文件与 SQL：`sql/ticket_proofs.sql`（创建 `public.ticket_proofs`，定义 `show_key text not null`、`seat_area text`，无长度/字符约束；初始策略含 `proofs_insert_anon`）、`sql/20261204_write_rls_hardening.sql`（将 INSERT 策略收紧为 `ticket_proofs_insert_authenticated`，未增加字段约束）、`supabase/setup_contributor_credits.sql` 与 `supabase/fix_contributor_credits_feedback.sql`（仅补 `submitter_nickname` 列及授权）、`js/store.js`（客户端 POST `/rest/v1/ticket_proofs` 提交 `show_key`、`seat_area`）、`functions/api/admin.js`（GET 管理员票根队列，service_role 查询并返回 `show_key`、`seat_area` 等字段）、`js/admin-ui.js`（`loadProofReviewQueue()` 用 `innerHTML` 拼接 `p.show_key`、`p.seat_area`）
+- 定位修正：原审查报告列出的 `sql/20261128_city_checkin_spots.sql` 经检索不含 `ticket_proofs`；票根表及策略实际位于 `sql/ticket_proofs.sql` 及上述后续迁移。当前未发现任何迁移为 `show_key`、`seat_area` 增加长度或字符约束
 - 修复状态：未修复
 - 修复 commit：—
-- 关联 SQL/迁移：尚未新增（需服务端字段长度和字符约束）
+- 关联 SQL/迁移：尚未新增（需服务端字段长度和字符约束）；当前相关基线脚本见上
 - 生产核验状态：待实测；需通过直接 API 提交恶意测试值验证管理员审核页
 - 验收要点：服务端增加字段长度和字符约束；前端使用 `textContent` 或安全转义；逐项检查审核队列所有访客可控字段；不能只限制正常前端表单输入
-- 当前风险/备注：匿名投稿字段进入管理员审核队列后被直接插入 `innerHTML`
+- 当前风险/备注：客户端提交的 `show_key`、`seat_area` 文本进入管理员审核队列后被直接插入 `innerHTML`；`sql/20261204_write_rls_hardening.sql` 只收紧了 INSERT 身份要求，没有限制字段内容
 
 ### P1-11 匿名举报可以直接隐藏换票需求
 
@@ -147,13 +149,13 @@
 ### P1-12 打卡投稿次数限制可通过伪造 device_id 绕过
 
 - 证据等级：源码已确认，生产状态待核实
-- 涉及文件：打卡投稿计数相关 RPC/SQL（审查报告未列具体路径，第二阶段按调用链核对）
+- 涉及文件、函数与调用链：`sql/20261128_city_checkin_spots.sql` 定义并授权 `public.submit_checkin_spot(p_city, p_members, p_category, p_spot_name, p_note, p_proof_data, p_device_id)` 给 anon/authenticated；最新重定义为 `sql/20261202_checkin_note_limit.sql`。函数内仅在 `v_device <> ''` 时按 `public.city_checkin_spots.device_id` 统计 24 小时内 `pending`/`approved` 记录，达到 3 条抛出 `rate_limited`；`v_device = ''` 时直接跳过限流。客户端 `js/travel-helper.js` 调用 `getDeviceId()` 并以 `p_device_id` 传给 `submit_checkin_spot`；`getDeviceId()` 定义在 `js/store.js`，读取 `localStorage` 的 `onerland_device_id_v1`，异常时退回固定值 `device-fallback`
 - 修复状态：未修复
 - 修复 commit：—
 - 关联 SQL/迁移：尚未新增
 - 生产核验状态：待核实；现有数据库限制与生产实际调用行为待验证
 - 验收要点：不能把客户端 `device_id` 当作唯一可信的反滥用身份；结合服务端速率限制、账号身份或其他可信机制；限制单 IP/单会话/单账号异常提交频率；防止恶意请求造成数据库和存储资源消耗
-- 当前风险/备注：数据库按客户端提供的 `device_id` 统计每日投稿次数，匿名调用者可更换标识绕过限制
+- 当前风险/备注：限流依赖客户端可任意清空或更换的 `device_id`，且空 `device_id` 直接绕过；`device-fallback` 还会造成多个异常客户端身份碰撞
 
 ## P2 清单
 
@@ -171,13 +173,13 @@
 ### P2-02 举报墙公开接口返回 admin_note
 
 - 证据等级：源码已确认
-- 涉及文件：相关举报墙 SQL RPC（报告未列具体路径，第二阶段核对）
+- 涉及文件、函数与调用链：`sql/20261230_show_demand.sql` 中 `public.show_wall_entries.admin_note` 字段，以及公开 RPC `public.list_wall_entries(p_admin_key text default null)`；该函数授权给 anon/authenticated，并在返回的 `jsonb_build_object` 中包含 `'admin_note', e.admin_note`。前端 `js/out-wall.js` 的 `owWallLoadList()` 调用 `owCall('list_wall_entries', {})` 加载公开举报墙列表
 - 修复状态：未修复
 - 修复 commit：—
 - 关联 SQL/迁移：尚未新增
 - 生产核验状态：待核实（公开 RPC 实际返回字段）
 - 验收要点：公开接口只返回访客需要看到的字段；管理员备注仅允许经过管理员授权的接口读取
-- 当前风险/备注：公开列表接口包含内部审核备注字段
+- 当前风险/备注：公开列表接口包含内部审核备注字段；前端当前未展示该字段并不影响接口已返回数据
 
 ### P2-03 管理员密码防爆破依赖单实例内存
 
@@ -215,13 +217,16 @@
 ### P2-06 用户投稿字段缺少完整数据库约束
 
 - 证据等级：源码已确认，生产约束待核实
-- 涉及文件：媒体投稿、商家推荐等匿名写入入口及对应 SQL（报告未列具体路径，第二阶段核对）
+- 涉及文件、函数与调用链：
+  - 媒体投稿：`supabase/setup_media_submissions.sql` 创建 `public.oner_media_submissions`（`category`、`title`、`video_url`、`bv_id`、`episode_date`、`submit_note`、`submitter_nickname` 等字段仅少量类型/状态约束，无完整长度、格式、数量限制），`oner_media_submissions_public_insert` 允许 anon/authenticated 直接 INSERT 且只校验 `status = 'pending'`，并授权列级 INSERT；`supabase/setup_contributor_credits.sql` 追加 `submitter_nickname` 列授权。前端 `js/daily-v2.js` 的 `submitMediaSubmission()` 与旧版 `js/daily-ui.js` 的 `submitMediaSubmission()` 直接 POST `/rest/v1/oner_media_submissions`（仅前端截断/校验）
+  - 商务投稿（与报告“商家推荐”对应的已确认匿名投稿入口为商务档案投稿，是否另有独立“商家推荐”表待定位）：`supabase/setup_endorsement_submissions.sql` 创建 `public.oner_endorsement_submissions`，`oner_endorsement_submissions_public_insert` 允许 anon/authenticated 直接 INSERT 且只校验 `status = 'pending'`，`artist` 仅有取值检查；`supabase/20261201_brand_poster.sql` 增加 `poster_url` 并授权列级 INSERT；`js/brand-ui.js` 的 `submitEndorsementSubmission()` 直接 POST `/rest/v1/oner_endorsement_submissions`（仅前端校验/截断）
+  - 独立“商家推荐”表/入口：**待定位**（当前仓库未检索到同名表或 RPC，不将其强行等同于商务档案投稿）
 - 修复状态：未修复
 - 修复 commit：—
 - 关联 SQL/迁移：尚未新增
 - 生产核验状态：待核实（相关表字段长度、格式、枚举、数量限制和匿名提交频率控制）
 - 验收要点：数据库增加合理的长度、格式、枚举和数量限制；对匿名提交增加服务端速率控制；不能只依赖前端长度和频率限制
-- 当前风险/备注：直接 REST/RPC 请求可能绕过前端限制
+- 当前风险/备注：直接 REST/RPC 请求可绕过前端限制向公开 INSERT 表写入超长或异常字段；报告所称“商家推荐”独立入口待定位
 
 ### P2-07 Like 取消点赞可能重复扣减计数
 
@@ -237,13 +242,17 @@
 ### P2-08 多类投票身份由客户端提交
 
 - 证据等级：源码已确认
-- 涉及文件：状态灯、歌曲投票、媒体标签投票等相关 RPC/表（报告未列具体路径，第二阶段核对）
+- 涉及文件、函数与调用链：
+  - 现场状态灯：`sql/20261221_zero_comment_features.sql` 创建 `public.show_status_votes`（含 `voter_hash` 唯一约束）；`sql/20261221_zero_comment_patch2_status_vote_rpc.sql` 定义 `public.upsert_show_status_vote(p_show_id text, p_metric text, p_level text, p_voter_hash text)` 并授权 anon/authenticated；前端 `js/pure-tools.js` 的 `zeroVoterHash()`（读取 `getVisitorHash()` / `onerland_visitor_hash_v1`，否则本地随机生成）作为 `p_voter_hash` 传给 `upsert_show_status_vote`
+  - 歌曲投票：`sql/20261221_zero_comment_features.sql` 创建 `public.show_song_votes`（含 `voter_hash` 唯一约束）；`sql/20261221_zero_comment_patch3_song_vote_rpc.sql` 定义 `public.toggle_show_song_vote(p_show_id text, p_song_key text, p_voter_hash text)` 并授权 anon/authenticated；前端 `js/pure-tools.js` 的 `toggle_show_song_vote` 调用使用 `zeroVoterHash()`
+  - 媒体标签投票：`supabase/setup_media_tag_votes.sql` 创建 `public.oner_media_tag_votes` 与 `public.toggle_media_tag_vote(...)`；`supabase/fix_media_tag_vote_ambiguous.sql` 为最新函数定义（`p_video_id text, p_tag_key text, p_voter_hash text`）并授权 anon/authenticated；前端 `js/daily-v2.js` 的 `mediaTagVoterHash()`（读取 `onerland_fanchant_voter_hash_v1`）传给 `toggle_media_tag_vote`，旧版 `js/daily-ui.js` 的 `mediaTagVoterHash()` 同样提交 `p_voter_hash`
+  - 粉丝团打分相关客户端 `voter_hash` 归属 P2-01，不在此重复登记
 - 修复状态：未修复
 - 修复 commit：—
 - 关联 SQL/迁移：尚未新增
 - 生产核验状态：待核实（所有投票表与 RPC 的真实身份来源）
 - 验收要点：核对所有投票表和 RPC 的身份来源，防止客户端伪造多个 `voter_hash` 身份
-- 当前风险/备注：投票接口接受客户端 `voter_hash`，仅格式校验不能保证身份唯一性
+- 当前风险/备注：上述 RPC 均信任客户端传入的 `p_voter_hash`，只能做非空/格式检查，无法证明身份唯一性；可通过本地存储清空或伪造新值重复投票
 
 ### P2-09 旧 SQL 脚本可能重新开放匿名权限
 
@@ -342,3 +351,4 @@
 | 日期 | 变更 | 说明 |
 | --- | --- | --- |
 | 2027-01-01 | 建立安全基线 | 第一阶段仅建立 `AGENTS.md`、`SECURITY.md`、`security/SECURITY_BASELINE.md` 及工具适配入口；未修复业务漏洞、未修改业务代码、数据库、Storage 或生产配置，未部署 |
+| 2027-01-01 | 复核文件定位 | 复核 P1-10 票根 SQL 关联，补充 P1-12、P2-02、P2-06、P2-08 的文件、函数与调用链；P2-06 独立“商家推荐”入口标记为待定位；所有问题保持未修复 |
