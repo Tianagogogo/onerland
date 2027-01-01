@@ -1,8 +1,9 @@
 // /sb 是 Supabase REST 的同源反代（前端 anon key 仍由 RLS 约束）。
 // 收敛：只放行前端实际使用的 REST/Auth/Storage 前缀，CORS 限定本站，
 // 并显式拒绝 /auth/v1/admin/* 等管理端点；不转发 service_role。
-// 缓存：只读 GET（公开存储对象）与只读 RPC 走 Cache API，命中即不回源；
-// 上游 402（出网额度超限）/5xx 时优先返回旧缓存，避免全站裂图与空白。
+// 缓存：仅匿名共享请求可读取/写入公开存储对象与公开只读 RPC；
+// 携带用户身份（非 anon Authorization、Cookie、X-Admin-Token）的请求全链路绕过共享缓存；
+// REST GET 默认不进入共享缓存；上游 402/5xx 仅对已获准缓存的匿名公开请求回退旧缓存。
 
 const SUPABASE_HOST = 'xtgkepaqikpzvmpkoxsa.supabase.co';
 const ALLOWED_PREFIXES = ['/rest/v1/', '/auth/v1/', '/storage/v1/'];
@@ -25,7 +26,7 @@ const RPC_TTL_MS = Object.freeze({
 });
 
 const IMAGE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 公开图片 7 天
-const READ_TTL_MS = 5 * 60 * 1000;             // 其余带 select 的只读 REST GET 5 分钟
+const CACHE_KEY_VERSION = 'v2';
 const CACHE_HEADER_AT = 'x-onerland-cached-at';
 const CACHE_HEADER_TTL = 'x-onerland-cache-ttl';
 
@@ -57,8 +58,22 @@ function corsHeaders(origin) {
   return h;
 }
 
-// 判断这次请求能否缓存：公开图片（GET）+ 只读 RPC（POST）+ REST 带 select 的 GET
-function cachePolicy(targetPath, method, bodyText) {
+// 是否携带用户身份而不是站点匿名 apikey。用户态请求必须全链路绕过共享缓存。
+function hasUserIdentity(request) {
+  const headers = request.headers;
+  const auth = String(headers.get('Authorization') || '').trim();
+  const apikey = String(headers.get('apikey') || '').trim();
+  if (auth) {
+    const token = auth.replace(/^Bearer\s+/i, '').trim();
+    if (!apikey || token !== apikey) return true;
+  }
+  if (headers.has('Cookie') || headers.has('X-Admin-Token')) return true;
+  return false;
+}
+
+// 判断这次请求能否缓存：公开图片（GET/HEAD）+ 公开只读 RPC（POST）。
+// 个人表 REST GET 与其他 REST GET 默认不缓存；如需新增，必须确认为公开数据并逐个核对无身份依赖。
+function cachePolicy(targetPath, method) {
   if (targetPath.startsWith('/storage/v1/object/public/') && (method === 'GET' || method === 'HEAD')) {
     return { ttl: IMAGE_TTL_MS, kind: 'image' };
   }
@@ -69,10 +84,6 @@ function cachePolicy(targetPath, method, bodyText) {
     }
     return null;
   }
-  if (method === 'GET' && targetPath.startsWith('/rest/v1/') && !targetPath.includes('rpc/')) {
-    // 只缓存主体为公开读取的简单查询（带 select 且无单条详情之外的写语义）
-    if (/\bselect=/.test(targetPath)) return { ttl: READ_TTL_MS, kind: 'rest' };
-  }
   return null;
 }
 
@@ -80,6 +91,7 @@ function cacheKeyFor(request, targetPath, bodyText) {
   const base = new URL(request.url);
   // Cache API 只接受 GET 作为 key，POST RPC 用合成 GET key + body 指纹
   const params = new URLSearchParams(base.search);
+  params.set('__v', CACHE_KEY_VERSION);
   if (bodyText) {
     let hash = 0;
     for (let i = 0; i < bodyText.length; i += 1) {
@@ -133,7 +145,8 @@ export async function onRequest(context) {
   const bodyText = (request.method === 'POST' || request.method === 'PUT' || request.method === 'PATCH')
     ? await request.clone().text().catch(() => '')
     : '';
-  const policy = cachePolicy(targetPath, request.method, bodyText);
+  const userScoped = hasUserIdentity(request);
+  const policy = userScoped ? null : cachePolicy(targetPath, request.method);
   const cacheKey = policy && edgeCache ? cacheKeyFor(request, targetPath, bodyText) : null;
   let stale = null;
 
@@ -192,7 +205,8 @@ export async function onRequest(context) {
   const newHeaders = new Headers(resp.headers);
   newHeaders.delete('access-control-allow-origin');
   if (origin) newHeaders.set('Access-Control-Allow-Origin', origin);
-  newHeaders.set('Vary', 'Origin');
+  newHeaders.set('Vary', userScoped ? 'Authorization, Origin' : 'Origin');
+  if (userScoped) newHeaders.set('Cache-Control', 'private, no-store');
 
   // P3.2 低成本观测：监控 402 配额超限，仅记录路径与方法（不记录任何用户隐私/Token）
   if (resp.status === 402) {

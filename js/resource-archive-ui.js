@@ -126,7 +126,7 @@
     if (state.view === 'awards') return '搜索奖项、主办方或成员';
     if (state.view === 'timeline') return '搜索事件、成员或备注';
     if (state.view === 'official') return '搜索账号、平台或说明';
-    if (state.view === 'products') return '搜索商品名称、分类、价格或编号';
+    if (state.view === 'products') return '搜索商品名称、分类或价格';
     if (state.view === 'live') return '搜索直播标题或成员';
     if (state.view === 'photo') return '搜索活动、成员或年份';
     if (state.view === 'bili') return '搜索官方 B 站标题';
@@ -172,7 +172,7 @@
     const hay = [
       row.title, row.award, row.organization, row.type, row.category,
       row.name, row.platform, row.description, row.summary, row.note,
-      row.category, row.price, row.index, row.bvid, row.source_account, row.label,
+      row.category, row.price, row.bvid, row.source_account, row.label,
       ...(row.members || [])
     ].join(' ').toLowerCase();
     return hay.includes(q);
@@ -880,7 +880,6 @@
   }
 
   function openResourceArchive(view) {
-    if (!(typeof canEditContent === 'function' && canEditContent())) return;
     const modal = ensureResourceModal();
     if (VIEWS.some(v => v.key === view)) state.view = view;
     state.query = '';
@@ -945,7 +944,4 @@
   window.setResourceBiliMember = v => updateFilter('resourceBili', 'member', v);
   window.openResourcePhoto = openResourcePhoto;
   window.closeResourcePhotoLightbox = closeResourcePhotoLightbox;
-  document.addEventListener('onerland:auth-change', () => {
-    if (!(typeof canEditContent === 'function' && canEditContent())) closeResourceArchive();
-  });
 })();

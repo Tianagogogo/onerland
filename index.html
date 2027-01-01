@@ -367,9 +367,9 @@
             <h2 class="sp-title" id="shows-page-title">演出</h2>
           </div>
           <div class="sp-head-tools">
-            <button type="button" class="sp-head-btn" onclick="if(typeof openPureTool==='function')openPureTool('squad')" title="演出小队行程"><svg class="sp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.7a4.5 4.5 0 0 1 5 4.3"/></svg>演出小队</button>
-            <button type="button" class="sp-head-btn" onclick="if(typeof openPureTool==='function')openPureTool('song')" title="想听歌单（仅管理员可编辑）"><svg class="sp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>想听歌单</button>
-            <button type="button" class="sp-head-btn sp-head-btn--status" onclick="if(typeof openPureTool==='function')openPureTool('status')" title="现场状态灯（排队 · 储物柜 · 周边 · 打车）"><svg class="sp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="7.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="16.5" r="1"/></svg><span class="sp-head-btn-full">现场状态灯</span><span class="sp-head-btn-short">状态灯</span></button>
+            <button type="button" class="sp-head-btn" data-admin-only="1" onclick="if(typeof openPureTool==='function')openPureTool('squad')" title="演出小队行程"><svg class="sp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.7a4.5 4.5 0 0 1 5 4.3"/></svg>演出小队</button>
+            <button type="button" class="sp-head-btn" data-admin-only="1" onclick="if(typeof openPureTool==='function')openPureTool('song')" title="想听歌单（仅管理员可编辑）"><svg class="sp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>想听歌单</button>
+            <button type="button" class="sp-head-btn sp-head-btn--status" data-admin-only="1" onclick="if(typeof openPureTool==='function')openPureTool('status')" title="现场状态灯（排队 · 储物柜 · 周边 · 打车）"><svg class="sp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="7.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="16.5" r="1"/></svg><span class="sp-head-btn-full">现场状态灯</span><span class="sp-head-btn-short">状态灯</span></button>
             <button type="button" class="sp-head-btn" onclick="if(typeof openSetlistLibrary==='function')openSetlistLibrary()" title="2018-2026 全站演出歌单"><svg class="sp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>歌单库</button>
             <button type="button" class="sp-head-btn sp-head-btn--toggle" id="shows-v2-toggle" onclick="if(typeof toggleShowsV2Trial==='function')toggleShowsV2Trial()">退出新版</button>
           </div>
@@ -1892,7 +1892,7 @@
   <script defer src="./js/mini-phone.js?v=20261231_1805"></script>
   <script defer src="./js/media-archive.js?v=20261231_1805"></script>
   <script defer src="./js/press-archive.js?v=20261231_1805"></script>
-  <script defer src="./js/resource-archive-ui.js?v=20261231_1805"></script>
+  <script defer src="./js/resource-archive-ui.js?v=20270101_1300"></script>
   <script defer src="./js/music-archive.js?v=20261231_1805"></script>
   <script defer src="./js/music-v2.js?v=20261231_1805"></script>
   <script defer src="./js/assistant-ui.js?v=20261231_1805"></script>
