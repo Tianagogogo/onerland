@@ -5,7 +5,7 @@
 //   - 仅接受 POST + application/json + 同源（Origin/Referer 校验）。
 //   - 复用 /api/admin 的管理员会话校验：授权邮箱 Bearer 会话或 X-Admin-Token。
 //   - 仅允许 37 个管理 RPC，按函数签名逐参数校验，拒绝未知参数与类型不符。
-//   - 浏览器不得提交 p_admin_key 或 p_passcode；代理在服务端按 RPC 注入 ADMIN_PASSWORD。
+//   - 浏览器不得提交 p_admin_key 或 p_passcode；代理不注入 ADMIN_PASSWORD，仅按旧 RPC 签名将凭据参数置 null。
 //   - 请求体：全局硬上限 1 MiB，默认 64 KiB；打卡创建/更新 128 KiB，商务创建/更新/图集 256 KiB，
 //     商务批量导入 512 KiB。按原始 UTF-8 字节数判断，有/无 Content-Length 均覆盖。
 //   - 使用 service_role 调用 Supabase RPC；需要独立审批执行 service_role 显式 GRANT 迁移。
@@ -522,12 +522,12 @@ function validateValue(spec, value) {
 }
 
 // 返回 { ok, params, code }；code 仅内部用于日志，不返回给请求方。
-function prepareParams(rpcName, rawParams, env) {
+function prepareParams(rpcName, rawParams) {
   const spec = RPC_SPECS.get(rpcName);
   if (!spec) return { ok: false, status: 400, code: 'unknown_rpc' };
   if (!isPlainObject(rawParams)) return { ok: false, status: 400, code: 'invalid_params' };
 
-  // 浏览器端只允许提交业务参数；管理员凭据必须由服务端从环境变量注入。
+  // 浏览器端只允许提交业务参数；旧 RPC 的凭据参数仅由服务端以 null 占位，实际认证依赖 service_role JWT。
   if (Object.prototype.hasOwnProperty.call(rawParams, 'p_admin_key')) {
     return { ok: false, status: 400, code: 'client_admin_key_forbidden' };
   }
@@ -550,11 +550,8 @@ function prepareParams(rpcName, rawParams, env) {
     out[key] = checked.value;
   }
 
-  if (typeof env.ADMIN_PASSWORD !== 'string' || env.ADMIN_PASSWORD.trim() === '') {
-    return { ok: false, status: 500, code: 'missing_admin_password' };
-  }
   const credentialName = spec.credential || 'p_admin_key';
-  out[credentialName] = env.ADMIN_PASSWORD;
+  out[credentialName] = null;
   return { ok: true, params: out };
 }
 
@@ -591,7 +588,7 @@ function mapUpstreamError(status, body, rpcName = '') {
     }
     return { status: 400, body: { error: 'request rejected' } };
   }
-  // 数据库 SECURITY DEFINER 函数入口的 28000 表示代理注入口令与数据库 key_sha256 不一致，
+  // 保留旧数据库错误码 28000 的脱敏映射（例如历史版本管理员凭据配置错误），
   // 属于服务端配置问题，不是浏览器管理员会话失效，不能让前端清除有效令牌。
   if (code === '28000') {
     return { status: 502, body: { error: 'upstream admin config mismatch' } };
@@ -645,7 +642,7 @@ export async function onRequest(context) {
     return response;
   };
 
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.ADMIN_PASSWORD) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     return finish(json({ error: 'server not configured' }, 500), { reason: 'not_configured' });
   }
   if (request.method !== 'POST') {
@@ -706,7 +703,7 @@ export async function onRequest(context) {
     return finish(json({ error: 'payload too large' }, 413), { reason: 'rpc_body_size' });
   }
 
-  const prepared = prepareParams(rpcName, body.params, env);
+  const prepared = prepareParams(rpcName, body.params);
   if (!prepared.ok) {
     return finish(json({ error: 'invalid params' }, prepared.status), { reason: prepared.code });
   }
