@@ -202,9 +202,6 @@
   function deviceId() {
     try { return typeof getDeviceId === 'function' ? String(getDeviceId()) : 'local-device'; } catch (e) { return 'local-device'; }
   }
-  function adminKey() {
-    try { return typeof getSecurityAdminKey === 'function' ? String(getSecurityAdminKey() || '') : ''; } catch (e) { return ''; }
-  }
 
   async function seatRpc(fnName, params) {
     if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) throw new Error('offline');
@@ -623,9 +620,14 @@
     if (!await confirmModal('确认删除这条抢票记录？', { okText: "删除", danger: true })) return;
     const key = String(showId);
     try {
-      await seatRpc('admin_delete_ticket_seat', { p_id: rowId, p_admin_key: adminKey() });
+      if (typeof adminProxyRpc !== 'function') throw new Error('管理员代理通道未加载，请刷新页面后重试');
+      await adminProxyRpc('admin_delete_ticket_seat', { p_id: rowId });
     } catch (e) {
-      if (typeof toastError === 'function') toastError('删除失败，请稍后重试');
+      if (typeof toastError === 'function') {
+        toastError(Number(e && e.status) === 401
+          ? '管理员登录态已失效，请重新解锁管理员密码'
+          : `删除失败：${e && e.message ? e.message : '请稍后重试'}`);
+      }
       return;
     }
     const st = stateFor(key);

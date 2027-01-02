@@ -514,7 +514,7 @@ function chantRemoteErrorText(status, raw, code) {
 async function fetchChantRemoteSongs() {
   if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) return { ok: false, rows: [], error: '未配置 SUPABASE_URL' };
   if (typeof fetch !== 'function') return { ok: false, rows: [], error: '当前浏览器不支持网络请求' };
-  const baseFields = 'id,title,category,album,video_url,content,created_at';
+  const baseFields = 'id,title,category,album,video_url,content,created_at,submitter_nickname';
   const fields = `${baseFields},audio_url`;
   const order = 'order=created_at.asc';
   const urlWithFields = `${SUPABASE_URL}/rest/v1/${CHANT_TABLE}?select=${fields}&${order}`;
@@ -649,21 +649,7 @@ async function loadChantSongs(force) {
   return chantLoadPromise;
 }
 
-// ===== 云端写入：必须走 Supabase 管理员校验 RPC，失败不改本机 =====
-function chantResolveAdminKey(promptIfMissing) {
-  let key = '';
-  try {
-    if (typeof getSecurityAdminKey === 'function') key = String(getSecurityAdminKey() || '').trim();
-  } catch (e) { key = ''; }
-  if (!key && typeof getCheckinAdminKey === 'function') {
-    try { key = String(getCheckinAdminKey() || '').trim(); } catch (e) { key = ''; }
-  }
-  if (!key && promptIfMissing && typeof promptCheckinAdminKey === 'function') {
-    try { key = String(promptCheckinAdminKey('请输入全站管理员密码（与 /api/admin 解锁口令一致）：') || '').trim(); } catch (e) { key = ''; }
-  }
-  return key;
-}
-
+// ===== 管理员写入：统一走同源 /api/admin-rpc，凭据由服务端注入 =====
 async function chantRpc(fnName, params) {
   if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) throw new Error('未配置 SUPABASE_URL');
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
@@ -695,67 +681,70 @@ function chantLocalDraftCount() {
 }
 
 async function chantAdminWrite(action, id, payload) {
-  const key = chantResolveAdminKey(true);
-  if (!key) return { ok: false, error: '需要管理员密码才能写入云端，已取消' };
+  if (typeof adminProxyHasAuth === 'function' && !adminProxyHasAuth()) {
+    return { ok: false, error: '管理员登录态已失效，请重新输入管理员密码解锁后再试' };
+  }
+  if (typeof adminProxyRpc !== 'function') {
+    return { ok: false, error: '管理员代理通道未加载，请刷新页面后重试' };
+  }
 
   const p = payload || {};
   const audioUrl = String(p.audio_url || '').trim();
   const common = {
-    p_admin_key: key,
     p_title: String(p.title || ''),
     p_category: String(p.category || ''),
     p_content: String(p.content || ''),
     p_album: String(p.album || '') || null,
     p_video_url: String(p.video_url || '') || null,
-    p_audio_url: audioUrl || null,
-    p_submitter_nickname: String(p.submitter_nickname || '') || null
+    p_audio_url: audioUrl || null
   };
-
-  const runWrite = async params => {
-    if (action === 'createChant') {
-      return chantRpc('admin_create_fan_chant', params);
-    }
-    if (action === 'updateChant') {
-      if (!chantIsUuid(id)) throw new Error('这是本机草稿 ID，请用「一键同步上传」创建云端记录后再编辑');
-      return chantRpc('admin_update_fan_chant', { ...params, p_id: id });
-    }
-    if (action === 'deleteChant') {
-      if (!chantIsUuid(id)) throw new Error('这是本机草稿 ID，请直接删除本机草稿');
-      return chantRpc('admin_delete_fan_chant', { p_admin_key: key, p_id: id });
-    }
-    throw new Error(`未知的应援词操作：${action}`);
-  };
-
-  const runWriteWithSubmitterFallback = async params => {
-    try {
-      return await runWrite(params);
-    } catch (e) {
-      const msg = String(e && e.message || '');
-      const missingSubmitter = /submitter_nickname|submitter/i.test(msg) && /(function|parameter|column|schema cache|does not exist)/i.test(msg);
-      if (!missingSubmitter) throw e;
-      const fallback = { ...params };
-      delete fallback.p_submitter_nickname;
-      return runWrite(fallback);
-    }
-  };
+  const hasSubmitter = Object.prototype.hasOwnProperty.call(p, 'submitter_nickname');
+  if (hasSubmitter) {
+    common.p_submitter_nickname = String(p.submitter_nickname || '').trim() || null;
+  }
 
   try {
     let data = null;
-    try {
-      data = await runWriteWithSubmitterFallback(common);
-    } catch (e) {
-      const msg = String(e && e.message || '');
-      const missingAudioParam = /p_audio_url|audio_url|schema cache/i.test(msg) && /(function|parameter|column|does not exist)/i.test(msg);
-      if (!missingAudioParam) throw e;
-      if (audioUrl) throw new Error('云端应援词表尚未升级 audio_url 字段，请先在 Supabase 执行 supabase/fan_chants_audio_url.sql');
-      const fallback = { ...common };
-      delete fallback.p_audio_url;
-      data = await runWriteWithSubmitterFallback(fallback);
+    if (action === 'createChant') {
+      data = await adminProxyRpc('admin_create_fan_chant', common);
+    } else if (action === 'updateChant') {
+      if (!chantIsUuid(id)) throw new Error('这是本机草稿 ID，请用「一键同步上传」创建云端记录后再编辑');
+      const updateParams = { ...common, p_id: id };
+      if (hasSubmitter) updateParams.p_update_submitter = true;
+      data = await adminProxyRpc('admin_update_fan_chant', updateParams);
+    } else if (action === 'deleteChant') {
+      if (!chantIsUuid(id)) throw new Error('这是本机草稿 ID，请直接删除本机草稿');
+      data = await adminProxyRpc('admin_delete_fan_chant', { p_id: id });
+    } else {
+      throw new Error(`未知的应援词操作：${action}`);
     }
     return { ok: true, data: data || null };
   } catch (e) {
     return { ok: false, error: e && e.message ? e.message : '云端写入失败' };
   }
+}
+
+function chantReadReliableRemoteSubmitter(id) {
+  if (!chantIsUuid(id)) return { ok: false, reason: '缺少云端记录 ID，无法确认云端原署名' };
+  if (!chantLoadedFromRemote) {
+    if (chantState && chantState.error) {
+      return { ok: false, reason: '云端应援词读取失败，无法确认云端原署名' };
+    }
+    if (!Array.isArray(chantRemoteSongs) || !chantRemoteSongs.length) {
+      return { ok: false, reason: '云端应援词缓存不可用，无法确认云端原署名' };
+    }
+  }
+  if (!Array.isArray(chantRemoteSongs) || !chantRemoteSongs.length) {
+    return { ok: false, reason: '云端应援词缓存不可用，无法确认云端原署名' };
+  }
+  const remote = chantRemoteSongs.find(item => String(item && item.id) === String(id));
+  if (!remote) {
+    return { ok: false, reason: '云端未找到对应应援词，无法确认云端原署名' };
+  }
+  if (!Object.prototype.hasOwnProperty.call(remote, 'submitter_nickname')) {
+    return { ok: false, reason: '云端缓存缺少署名信息，无法确认云端原署名' };
+  }
+  return { ok: true, value: String(remote.submitter_nickname || '').trim() };
 }
 
 // 管理员：把本机历史草稿逐条上传云端，失败项保留并明确提示
@@ -772,8 +761,8 @@ async function syncLocalChantsToCloud() {
     if (typeof toastInfo === 'function') toastInfo('本机没有待上传的应援词草稿');
     return;
   }
-  if (!chantResolveAdminKey(true)) {
-    if (typeof toastError === 'function') toastError('未填写管理员密码，已取消同步');
+  if (typeof adminProxyHasAuth === 'function' && !adminProxyHasAuth()) {
+    if (typeof toastError === 'function') toastError('管理员登录态已失效，请重新解锁管理员密码后再同步应援词');
     return;
   }
   if (!await confirmModal(`确认把本机 ${total} 条应援词草稿上传到 Supabase 云端？失败项会保留在本机并显示原因。`, { okText: "上传", danger: false })) return;
@@ -800,7 +789,8 @@ async function syncLocalChantsToCloud() {
       album: song.album,
       video_url: song.video,
       audio_url: song.audio,
-      content: song.content
+      content: song.content,
+      submitter_nickname: song.submitter_nickname
     });
     if (remote.ok) okCount += 1;
     else {
@@ -816,6 +806,21 @@ async function syncLocalChantsToCloud() {
       failures.push(`${song.title || id}：缺少歌名或正文`);
       continue;
     }
+    const hasLocalSubmitter = Object.prototype.hasOwnProperty.call(row || {}, 'submitter_nickname');
+    let syncSubmitter = song.submitter_nickname;
+    if (!hasLocalSubmitter) {
+      if (chantIsUuid(id)) {
+        const reliableRemote = chantReadReliableRemoteSubmitter(id);
+        if (!reliableRemote.ok) {
+          remainingOverrides[id] = row;
+          failures.push(`${song.title || id}：${reliableRemote.reason}，已保留本地草稿，本次未更新云端`);
+          continue;
+        }
+        syncSubmitter = reliableRemote.value;
+      } else {
+        syncSubmitter = '';
+      }
+    }
     if (!chantIsUuid(id)) {
       const remote = await chantAdminWrite('createChant', '', {
         title: song.title,
@@ -823,7 +828,8 @@ async function syncLocalChantsToCloud() {
         album: song.album,
         video_url: song.video,
         audio_url: song.audio,
-        content: song.content
+        content: song.content,
+        submitter_nickname: syncSubmitter
       });
       if (remote.ok) okCount += 1;
       else {
@@ -838,7 +844,8 @@ async function syncLocalChantsToCloud() {
       album: song.album,
       video_url: song.video,
       audio_url: song.audio,
-      content: song.content
+      content: song.content,
+      submitter_nickname: syncSubmitter
     });
     if (remote.ok) okCount += 1;
     else {
@@ -3304,8 +3311,8 @@ async function submitChantBatchImport() {
     if (typeof toastError === 'function') toastError('管理员状态已失效，请重新解锁');
     return;
   }
-  if (!chantResolveAdminKey(true)) {
-    if (typeof toastError === 'function') toastError('未填写管理员密码，无法写入云端');
+  if (typeof adminProxyHasAuth === 'function' && !adminProxyHasAuth()) {
+    if (typeof toastError === 'function') toastError('管理员登录态已失效，请重新解锁管理员密码后再写入云端');
     return;
   }
   const categoryEl = document.querySelector('input[name="chant-category"]:checked');
@@ -3667,13 +3674,7 @@ async function deleteChantSong(songId, options) {
 
   let remote = { ok: false, error: '云端写入失败' };
   try {
-    if (typeof adminApi === 'function') {
-      // 复用 /api/admin 持久化令牌，刷新后无需再次输入管理员口令
-      await adminApi('deleteChant', {}, id);
-      remote = { ok: true };
-    } else {
-      remote = await chantAdminWrite('deleteChant', id, {});
-    }
+    remote = await chantAdminWrite('deleteChant', id, {});
   } catch (e) {
     remote = { ok: false, error: e && e.message ? e.message : '云端写入失败' };
   }

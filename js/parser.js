@@ -559,21 +559,11 @@ function buildOCRBatchPayload(item, type, posterUrlOverride) {
   };
 }
 
-function ensureTourBatchPasscode() {
-  let key = typeof getStoredAdminPasscode === 'function' ? String(getStoredAdminPasscode() || '').trim() : '';
-  if (key) return key;
-  let typed = '';
-  try { typed = window.prompt('请输入管理员口令以保存批量演出：') || ''; } catch (e) { typed = ''; }
-  typed = String(typed).trim();
-  if (!typed) throw new Error('未填写管理员口令，已取消批量保存');
-  if (typeof setStoredAdminPasscode === 'function') setStoredAdminPasscode(typed);
-  return typed;
-}
-
 function isTourBatchAuthError(err) {
-  const message = String(err && err.message || '');
-  return Boolean(err && (err.status === 401 || err.status === 403 || String(err.code || '') === '28000'))
-    || /Unauthorized|invalid admin|管理员口令|Admin key/i.test(message);
+  if (!err) return false;
+  if (Number(err.status) === 403) return false;
+  if (Number(err.status) === 401) return true;
+  return String(err.code || '').trim().toLowerCase() === 'unauthorized';
 }
 
 function singleTicketPayloadFromBatch(payload) {
@@ -589,54 +579,20 @@ function singleTicketPayloadFromBatch(payload) {
   return out;
 }
 
-async function createTourViaExistingSingle(payload, passcode) {
+async function createTourViaExistingSingle(payload) {
   const singlePayload = singleTicketPayloadFromBatch(payload);
-  let lastError = null;
-
-  // 优先复用单条新增演出的 /api/admin 写入链路（service_role + 管理员校验）
-  if (typeof adminApi === 'function') {
-    try {
-      const data = await adminApi('createTicket', singlePayload);
-      const row = Array.isArray(data) ? data[0] : data;
-      if (row && row.id != null) return { count: 1, rows: [row], fallback: 'adminApi' };
-      throw new Error('单条新增接口未返回有效演出 ID');
-    } catch (err) {
-      lastError = err;
-    }
+  if (typeof adminApi !== 'function') {
+    throw new Error('管理员保存接口未加载，请刷新页面后重试');
   }
-
-  // 兼容已部署 admin_create_show 单条 RPC 的环境
-  try {
-    const data = await securityRpc('admin_create_show', {
-      p_admin_key: passcode,
-      p_row: singlePayload
-    });
-    const row = data && (Array.isArray(data.rows) ? data.rows[0] : (Array.isArray(data) ? data[0] : data));
-    if (row && row.id != null) {
-      return { count: Number(data && data.count != null ? data.count : 1), rows: [row], fallback: 'admin_create_show' };
-    }
-    lastError = new Error('admin_create_show 未返回有效演出 ID');
-  } catch (err) {
-    lastError = err;
-  }
-
-  throw new Error(`批量保存函数不存在，单条保存兜底也失败：${lastError && lastError.message ? lastError.message : '未知错误'}`);
+  const data = await adminApi('createTicket', singlePayload);
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || row.id == null) throw new Error('单条新增接口未返回有效演出 ID');
+  return { count: 1, rows: [row], fallback: 'adminApi' };
 }
 
-async function batchCreateTourViaRpc(payload, passcode, allowRetry = true) {
-  // 与底部单条新增表单完全同源：优先走 /api/admin 的 createTicket，避免依赖 _tours_admin_ok
-  try {
-    return await createTourViaExistingSingle(payload, passcode);
-  } catch (err) {
-    if (!allowRetry || !isTourBatchAuthError(err)) throw err;
-    if (typeof clearStoredAdminPasscode === 'function') clearStoredAdminPasscode();
-    let typed = '';
-    try { typed = window.prompt('管理员口令已失效，请重新输入：') || ''; } catch (e) { typed = ''; }
-    typed = String(typed).trim();
-    if (!typed) throw new Error('管理员口令已失效，且未重新输入，批量保存已取消');
-    if (typeof setStoredAdminPasscode === 'function') setStoredAdminPasscode(typed);
-    return batchCreateTourViaRpc(payload, typed, false);
-  }
+async function batchCreateTourViaRpc(payload) {
+  // 与底部单条新增表单完全同源：统一走 /api/admin 会话链路，不保留明文口令 RPC 兜底
+  return createTourViaExistingSingle(payload);
 }
 
 async function importOCRBatchShows() {
@@ -657,8 +613,6 @@ async function importOCRBatchShows() {
   let okCount = 0;
   const failed = [];
   try {
-    // 与单条保存统一：优先使用当前会话管理员口令；为空必须人工输入，绝不匿名写表
-    let passcode = ensureTourBatchPasscode();
     for (const item of chosen) {
       try {
         if (statusEl) {
@@ -669,10 +623,7 @@ async function importOCRBatchShows() {
         const posterUrl = typeof uploadTourPosterToCloud === 'function'
           ? await uploadTourPosterToCloud(item.posterUrl, `shows/${String(item.date || '').slice(0, 10)}`)
           : String(item.posterUrl || '');
-        const result = await batchCreateTourViaRpc(buildOCRBatchPayload(item, type, posterUrl), passcode);
-        passcode = typeof getStoredAdminPasscode === 'function'
-          ? (String(getStoredAdminPasscode() || '').trim() || passcode)
-          : passcode;
+        const result = await batchCreateTourViaRpc(buildOCRBatchPayload(item, type, posterUrl));
         const resultRow = result && (Array.isArray(result.rows) ? result.rows[0] : (Array.isArray(result) ? result[0] : null));
         const savedCount = Number(result && result.count != null ? result.count : (resultRow ? 1 : 0));
         if (!resultRow || !Number.isFinite(savedCount) || savedCount < 1) {
@@ -682,9 +633,12 @@ async function importOCRBatchShows() {
         item._saved = true;
         okCount += 1;
       } catch (e) {
-        item.error = `云端写入失败：${e.message || '网络异常'}`;
+        const errorText = isTourBatchAuthError(e)
+          ? '管理员登录态已失效，请重新解锁管理员密码后再试'
+          : (e.message || '网络异常');
+        item.error = `云端写入失败：${errorText}`;
         item._saved = false;
-        failed.push(`${item.sourceName}「${item.title}」：${e.message || '网络异常'}`);
+        failed.push(`${item.sourceName}「${item.title}」：${errorText}`);
       }
     }
 

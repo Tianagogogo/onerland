@@ -961,9 +961,64 @@ function isFeedbackAdminAuthError(err) {
   return !code && /管理员登录态缺失/.test(message);
 }
 
+const FEEDBACK_ADMIN_PROXY_TIMEOUT_MS = 30000;
+async function feedbackAdminProxyFetchWithTimeout(url, options) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer = null;
+  const timeoutPromise = typeof setTimeout === 'function'
+    ? new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      try { if (controller) controller.abort(); } catch (e) { /* ignore */ }
+      const timeoutError = new Error('管理员代理请求超时，请稍后重试');
+      timeoutError.status = 0;
+      timeoutError.code = 'timeout';
+      reject(timeoutError);
+      }, FEEDBACK_ADMIN_PROXY_TIMEOUT_MS);
+    })
+    : new Promise(() => {});
+  try {
+    const res = await Promise.race([
+      fetch(url, Object.assign({}, options || {}, {
+        signal: controller ? controller.signal : undefined
+      })),
+      timeoutPromise
+    ]);
+    let info = null;
+    let parseError = null;
+    if (res && typeof res.text === 'function') {
+      const rawText = await Promise.race([res.text(), timeoutPromise]);
+      if (rawText) {
+        try { info = JSON.parse(rawText); } catch (e) { parseError = e; }
+      }
+    } else if (res && typeof res.json === 'function') {
+      try {
+        info = await Promise.race([res.json(), timeoutPromise]);
+      } catch (e) {
+        if (e && e.status === 0 && e.code === 'timeout') throw e;
+        const timedOut = Boolean(controller && controller.signal.aborted)
+          || Boolean(e && (e.name === 'AbortError' || e.name === 'TimeoutError'));
+        if (timedOut) throw e;
+        parseError = e;
+      }
+    }
+    return { res, info, parseError };
+  } catch (e) {
+    if (e && e.status === 0 && e.code === 'timeout') throw e;
+    const timedOut = Boolean(controller && controller.signal.aborted)
+      || Boolean(e && (e.name === 'AbortError' || e.name === 'TimeoutError'));
+    const err = new Error(timedOut ? '管理员代理请求超时，请稍后重试' : '网络请求失败，请检查网络后重试');
+    err.status = 0;
+    err.code = timedOut ? 'timeout' : 'network';
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function feedbackAdminRpcOnce(fnName, params) {
   const clean = { ...(params || {}) };
   delete clean.p_admin_key;
+  delete clean.p_passcode;
   const headers = { 'Content-Type': 'application/json' };
   try {
     if (typeof getAdminRequestHeaders === 'function') {
@@ -981,15 +1036,15 @@ async function feedbackAdminRpcOnce(fnName, params) {
     missing.code = 'unauthorized';
     throw missing;
   }
-  const res = await fetch('/api/admin-rpc', {
+  const reply = await feedbackAdminProxyFetchWithTimeout('/api/admin-rpc', {
     method: 'POST',
     headers,
     cache: 'no-store',
     body: JSON.stringify({ rpc: fnName, params: clean })
   });
+  const res = reply.res;
   if (!res.ok) {
-    let info = null;
-    try { info = await res.json(); } catch (e) { info = null; }
+    const info = reply.info && typeof reply.info === 'object' ? reply.info : null;
     const msg = info && info.error ? String(info.error) : `HTTP ${res.status}`;
     const err = new Error(msg);
     err.status = res.status;
@@ -998,7 +1053,14 @@ async function feedbackAdminRpcOnce(fnName, params) {
     err.hadAuthorization = Boolean(headers.Authorization);
     throw err;
   }
-  return res.json().catch(() => null);
+  if (reply.parseError) {
+    const parseErr = new Error('管理员代理响应解析失败，请稍后重试');
+    parseErr.status = 0;
+    parseErr.code = 'invalid_response';
+    parseErr.detail = null;
+    throw parseErr;
+  }
+  return reply.info == null ? null : reply.info;
 }
 
 // 18 个管理 RPC 统一走同源 /api/admin-rpc：浏览器只带管理员会话，不再传 p_admin_key 给 Supabase。

@@ -5602,28 +5602,216 @@ function setStoredAdminPasscode(k) { setSecurityAdminKey(k); }
 function getStoredAdminPasscode() { return String(getSecurityAdminKey() || '').trim(); }
 function clearStoredAdminPasscode() { setSecurityAdminKey(''); }
 
+// ===== 管理员 RPC 同源代理统一通道 =====
+// 浏览器只携带管理员会话（邮箱 Bearer 或 X-Admin-Token），由 /api/admin-rpc 服务端注入口令。
+function adminProxyAuthHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  try {
+    if (typeof getAdminRequestHeaders === 'function') {
+      const authHeaders = getAdminRequestHeaders() || {};
+      if (authHeaders.Authorization) headers.Authorization = authHeaders.Authorization;
+      if (authHeaders['X-Admin-Token']) headers['X-Admin-Token'] = authHeaders['X-Admin-Token'];
+    }
+  } catch (e) { /* ignore */ }
+  if (!headers.Authorization && !headers['X-Admin-Token'] && typeof AppState !== 'undefined' && AppState && AppState.adminToken) {
+    headers['X-Admin-Token'] = AppState.adminToken;
+  }
+  return headers;
+}
+
+function adminProxyHasAuth() {
+  const headers = adminProxyAuthHeaders();
+  return Boolean(headers.Authorization || headers['X-Admin-Token']);
+}
+
+function isAdminProxyAuthError(err) {
+  if (!err) return false;
+  const status = Number(err.status || 0);
+  const code = String(err.code || '').trim().toLowerCase();
+  if (status !== 401) return false;
+  if (code === 'unauthorized') return true;
+  const message = String(err.message || '');
+  return !code && /管理员登录态缺失|unauthorized/i.test(message);
+}
+
+function clearAdminSessionOnProxy401(err) {
+  let hadAuthorization = Boolean(err && err.hadAuthorization);
+  if (!hadAuthorization) {
+    try {
+      const authHeaders = typeof getAdminRequestHeaders === 'function' ? (getAdminRequestHeaders() || {}) : {};
+      hadAuthorization = Boolean(authHeaders.Authorization);
+    } catch (e) { /* ignore */ }
+  }
+  try {
+    if (typeof clearFeedbackAdminKey === 'function') clearFeedbackAdminKey();
+    else if (typeof clearStoredAdminPasscode === 'function') clearStoredAdminPasscode();
+    else if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey('');
+  } catch (e) { /* ignore */ }
+  try { if (typeof clearAdminToken === 'function') clearAdminToken(); } catch (e) { /* ignore */ }
+  if (hadAuthorization) {
+    try { if (typeof saveSession === 'function') saveSession(null); } catch (e) { /* ignore */ }
+  }
+  try { if (typeof syncAuthState === 'function') syncAuthState(); } catch (e) { /* ignore */ }
+  try { if (typeof openAdminUnlockModal === 'function') openAdminUnlockModal(); } catch (e) { /* ignore */ }
+}
+
+const ADMIN_PROXY_CLIENT_TIMEOUT_MS = 30000;
+
+async function adminProxyRpcOnce(fnName, params) {
+  if (typeof fetch !== 'function') throw new Error('当前浏览器不支持网络请求');
+  const clean = {};
+  const source = params && typeof params === 'object' && !Array.isArray(params) ? params : {};
+  Object.keys(source).forEach(key => {
+    if (key === 'p_admin_key' || key === 'p_passcode') return;
+    clean[key] = source[key];
+  });
+  const headers = adminProxyAuthHeaders();
+  if (!headers.Authorization && !headers['X-Admin-Token']) {
+    const missing = new Error('管理员登录态缺失，请先解锁管理员密码');
+    missing.status = 401;
+    missing.code = 'unauthorized';
+    throw missing;
+  }
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer = null;
+  const timeoutPromise = typeof setTimeout === 'function'
+    ? new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      try { if (controller) controller.abort(); } catch (e) { /* ignore */ }
+      const timeoutError = new Error('管理员代理请求超时，请稍后重试');
+      timeoutError.status = 0;
+      timeoutError.code = 'timeout';
+      reject(timeoutError);
+      }, ADMIN_PROXY_CLIENT_TIMEOUT_MS);
+    })
+    : new Promise(() => {});
+  let res;
+  let info = null;
+  let parseError = null;
+  try {
+    res = await Promise.race([
+      fetch('/api/admin-rpc', {
+        method: 'POST',
+        headers,
+        cache: 'no-store',
+        body: JSON.stringify({ rpc: fnName, params: clean }),
+        signal: controller ? controller.signal : undefined
+      }),
+      timeoutPromise
+    ]);
+    if (res && typeof res.text === 'function') {
+      const rawText = await Promise.race([res.text(), timeoutPromise]);
+      if (rawText) {
+        try { info = JSON.parse(rawText); } catch (e) { parseError = e; }
+      }
+    } else if (res && typeof res.json === 'function') {
+      try {
+        info = await Promise.race([res.json(), timeoutPromise]);
+      } catch (e) {
+        if (e && e.code === 'timeout' && e.status === 0) throw e;
+        const timedOut = Boolean(controller && controller.signal.aborted)
+          || Boolean(e && (e.name === 'AbortError' || e.name === 'TimeoutError'));
+        if (timedOut) throw e;
+        parseError = e;
+      }
+    }
+  } catch (e) {
+    if (e && e.status === 0 && e.code === 'timeout') {
+      if (timer) clearTimeout(timer);
+      throw e;
+    }
+    const timedOut = Boolean(controller && controller.signal.aborted)
+      || Boolean(e && (e.name === 'AbortError' || e.name === 'TimeoutError'));
+    const networkError = new Error(timedOut ? '管理员代理请求超时，请稍后重试' : '网络请求失败，请检查网络后重试');
+    networkError.status = 0;
+    networkError.code = timedOut ? 'timeout' : 'network';
+    throw networkError;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (res && res.ok && parseError) {
+    const parseErr = new Error('管理员代理响应解析失败，请稍后重试');
+    parseErr.status = 0;
+    parseErr.code = 'invalid_response';
+    parseErr.cause = parseError;
+    throw parseErr;
+  }
+  if (!res.ok) {
+    const detail = info && typeof info === 'object' ? info : {};
+    const code = String(detail.error || '');
+    const err = new Error(code || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.code = code;
+    err.detail = code;
+    err.hadAuthorization = Boolean(headers.Authorization);
+    throw err;
+  }
+  return info;
+}
+
+async function adminProxyRpc(fnName, params) {
+  try {
+    return await adminProxyRpcOnce(fnName, params || {});
+  } catch (err) {
+    const code = String((err && err.code) || '').trim();
+    const status = Number((err && err.status) || 0);
+    if (code === 'forbidden origin') {
+      const originError = new Error('请求来源校验失败，请刷新页面后重试');
+      originError.status = 403;
+      originError.code = 'forbidden origin';
+      throw originError;
+    }
+    if (code === 'upstream permission denied') {
+      const permissionError = new Error('服务端权限配置异常，请联系管理员检查数据库授权（当前登录态保留）');
+      permissionError.status = 502;
+      permissionError.code = code;
+      throw permissionError;
+    }
+    if (status === 403) {
+      const forbiddenError = new Error('当前账号无管理员权限，请使用授权管理员账号或重新解锁管理员密码');
+      forbiddenError.status = 403;
+      forbiddenError.code = 'forbidden';
+      throw forbiddenError;
+    }
+    if (isAdminProxyAuthError(err)) {
+      clearAdminSessionOnProxy401(err);
+      const authError = new Error('管理员登录态已失效，请重新输入管理员密码解锁后再试');
+      authError.status = 401;
+      authError.code = 'unauthorized';
+      throw authError;
+    }
+    if (status === 502 && (code === 'upstream admin config mismatch' || code === 'upstream admin config missing')) {
+      const configError = new Error(
+        code === 'upstream admin config missing'
+          ? '云端管理员配置未初始化，请联系管理员核对配置（当前登录态保留）'
+          : '云端管理员配置不一致，请联系管理员核对配置（当前登录态保留）'
+      );
+      configError.status = 502;
+      configError.code = code;
+      throw configError;
+    }
+    if (status === 502 && code === 'upstream auth failed') {
+      const upstreamAuthError = new Error('云端服务鉴权失败，请稍后重试（当前登录态保留）');
+      upstreamAuthError.status = 502;
+      upstreamAuthError.code = code;
+      throw upstreamAuthError;
+    }
+    throw err;
+  }
+}
+
 // 🗑️ 管理员清空：tag 为空 → 删整场；传入具体标签 → 只清零该标签
 async function adminClearSecurityVotes(showKey, tag) {
   const key = String(showKey || '');
   if (!key) return { ok: false, error: '缺少场次标识' };
-  let adminKey = String(getSecurityAdminKey() || '').trim();
-  if (!adminKey) {
-    let typed = '';
-    try {
-      typed = window.prompt('请输入管理员密码以确认清空操作：') || '';
-    } catch (e) { typed = ''; }
-    adminKey = String(typed).trim();
-    if (!adminKey) return { ok: false, error: '未填写管理员口令，已取消清空' };
-  }
+  if (!adminProxyHasAuth()) return { ok: false, error: '管理员登录态已失效，请重新解锁管理员密码' };
   try {
     // 参数键名必须与 SQL 函数签名 p_show_id / p_admin_key / p_tag 完全一致；
     // show_id 在函数内部用 ::text 比对，前端统一传字符串，避免类型不匹配导致 400
-    const data = await securityRpc('admin_clear_security_votes', {
+    const data = await adminProxyRpc('admin_clear_security_votes', {
       p_show_id: String(key),
-      p_admin_key: adminKey,
       p_tag: tag ? String(tag) : null
     });
-    setSecurityAdminKey(adminKey);
     // 本地已选状态与缓存一起清掉，避免清空后仍显示自己投过的标签
     if (tag) setMySecurityTags(key, getMySecurityTags(key).filter(t => t !== String(tag)));
     else setMySecurityTags(key, []);

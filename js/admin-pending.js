@@ -18,10 +18,6 @@
     return Boolean(window.AppState && (AppState.isAdminPasswordVerified || AppState.isAdmin));
   }
 
-  function adminKey() {
-    return typeof getStoredAdminPasscode === 'function' ? String(getStoredAdminPasscode() || '').trim() : '';
-  }
-
   function adminProxyHeaders() {
     const headers = { 'Content-Type': 'application/json' };
     try {
@@ -84,44 +80,90 @@
     try { if (typeof syncAuthState === 'function') syncAuthState(); } catch (e) { /* ignore */ }
   }
 
-  async function rpcList(fn, params) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-      method: 'POST',
-      headers: { ...SB_HEADERS, 'Content-Type': 'application/json' },
-      cache: 'no-store',
-      body: JSON.stringify(params || {})
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      const error = new Error(`HTTP ${res.status}`);
-      error.status = res.status;
-      error.code = data && data.code;
-      throw error;
+  const ADMIN_PENDING_PROXY_TIMEOUT_MS = 30000;
+
+  async function adminPendingProxyFetch(url, options) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer = null;
+    const timeoutPromise = typeof setTimeout === 'function'
+      ? new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        try { if (controller) controller.abort(); } catch (e) { /* ignore */ }
+        const timeoutError = new Error('管理员代理请求超时，请稍后重试');
+        timeoutError.status = 0;
+        timeoutError.code = 'timeout';
+        reject(timeoutError);
+      }, ADMIN_PENDING_PROXY_TIMEOUT_MS);
+    })
+      : new Promise(() => {});
+    try {
+      const res = await Promise.race([
+        fetch(url, Object.assign({}, options || {}, {
+          signal: controller ? controller.signal : undefined
+        })),
+        timeoutPromise
+      ]);
+      let info = null;
+      let parseError = null;
+      if (res && typeof res.text === 'function') {
+        const rawText = await Promise.race([res.text(), timeoutPromise]);
+        if (rawText) {
+          try { info = JSON.parse(rawText); } catch (e) { parseError = e; }
+        }
+      } else if (res && typeof res.json === 'function') {
+        try {
+          info = await Promise.race([res.json(), timeoutPromise]);
+        } catch (e) {
+          if (e && e.status === 0 && e.code === 'timeout') throw e;
+          const timedOut = Boolean(controller && controller.signal.aborted)
+            || Boolean(e && (e.name === 'AbortError' || e.name === 'TimeoutError'));
+          if (timedOut) throw e;
+          parseError = e;
+        }
+      }
+      return { res, info, parseError };
+    } catch (e) {
+      if (e && e.status === 0 && e.code === 'timeout') throw e;
+      const timedOut = Boolean(controller && controller.signal.aborted)
+        || Boolean(e && (e.name === 'AbortError' || e.name === 'TimeoutError'));
+      const err = new Error(timedOut ? '管理员代理请求超时，请稍后重试' : '网络请求失败，请检查网络后重试');
+      err.status = 0;
+      err.code = timedOut ? 'timeout' : 'network';
+      throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    const data = await res.json().catch(() => null);
-    return Array.isArray(data) ? data : [];
+  }
+
+  function adminPendingParseError() {
+    const err = new Error('管理员代理响应解析失败，请稍后重试');
+    err.status = 0;
+    err.code = 'invalid_response';
+    return err;
   }
 
   async function adminProxyRpc(fn, params) {
     const headers = adminProxyHeaders();
     const clean = { ...(params || {}) };
     delete clean.p_admin_key;
-    const res = await fetch('/api/admin-rpc', {
+    delete clean.p_passcode;
+    const reply = await adminPendingProxyFetch('/api/admin-rpc', {
       method: 'POST',
       headers,
       cache: 'no-store',
       body: JSON.stringify({ rpc: fn, params: clean })
     });
+    const res = reply.res;
     if (!res.ok) {
-      let data = null;
-      try { data = await res.json(); } catch (e) { data = null; }
+      const data = reply.info && typeof reply.info === 'object' ? reply.info : null;
       const error = new Error(`HTTP ${res.status}`);
       error.status = res.status;
       error.code = data && data.error;
       throw error;
     }
-    const data = await res.json().catch(() => null);
-    return data;
+    if (reply.parseError) throw adminPendingParseError();
+    const data = reply.info;
+    return Array.isArray(data) ? data : (data == null ? [] : data);
   }
 
   // 队列对应的表 / RPC 还没建时，不应当成读取失败反复报警
@@ -132,55 +174,56 @@
   }
 
   async function fetchCounts() {
-    const key = adminKey();
     const hasProxyAuth = hasAdminProxyAuth();
-    if (!key && !hasProxyAuth) { state.keyMissing = true; return; }
+    if (!hasProxyAuth) { state.keyMissing = true; return; }
     state.keyMissing = false;
     state.errors = 0;
     const proxyHeadersSnapshot = adminProxyHeaders();
     const proxyAuthSnapshot = proxyAuthFingerprint();
-    let proofHeaders = {};
-    try { if (typeof getAdminRequestHeaders === 'function') proofHeaders = getAdminRequestHeaders(); } catch (e) { proofHeaders = {}; }
-    const jobs = [];
-    // 反馈队列已迁移到 /api/admin-rpc：有效管理员会话无需本地保存口令也可加载。
-    if (hasProxyAuth || key) {
-      jobs.push({ key: 'feedback', run: () => adminProxyRpc('admin_get_feedbacks', {}).then(list => {
+    const jobs = [
+      { key: 'feedback', run: () => adminProxyRpc('admin_get_feedbacks', {}).then(list => {
         const items = Array.isArray(list) ? list : [];
         state.counts.feedback = items.filter(it => String((it && it.status) || 'new') !== 'resolved').length;
-      }) });
-    }
-    // 其余尚未迁移的队列保持原行为：只有本地口令存在时按原路径读取。
-    if (key) {
-      jobs.push(
-        { key: 'checkin', run: () => rpcList('admin_get_pending_checkin_spots', { p_admin_key: key }).then(list => {
-          state.counts.checkin = list.length;
-        }) },
-        { key: 'media', run: () => rpcList('admin_get_pending_media_submissions', { p_passcode: key }).then(list => {
-          state.counts.media = list.length;
-        }) },
-        { key: 'endorsement', run: () => rpcList('admin_get_pending_endorsement_submissions', { p_passcode: key }).then(list => {
-          state.counts.endorsement = list.length;
-        }) },
-        { key: 'proof', run: () => fetch('/api/admin?status=pending&limit=50', { headers: proofHeaders })
-          .then(res => res.ok ? res.json() : null).then(data => {
+      }) },
+      { key: 'checkin', run: () => adminProxyRpc('admin_get_pending_checkin_spots', {}).then(list => {
+        state.counts.checkin = Array.isArray(list) ? list.length : 0;
+      }) },
+      { key: 'media', run: () => adminProxyRpc('admin_get_pending_media_submissions', {}).then(list => {
+        state.counts.media = Array.isArray(list) ? list.length : 0;
+      }) },
+      { key: 'endorsement', run: () => adminProxyRpc('admin_get_pending_endorsement_submissions', {}).then(list => {
+        state.counts.endorsement = Array.isArray(list) ? list.length : 0;
+      }) },
+      { key: 'proof', run: () => adminPendingProxyFetch('/api/admin?status=pending&limit=50', { headers: proxyHeadersSnapshot })
+        .then(reply => {
+          const res = reply.res;
+          if (!res.ok) {
+            const data = reply.info && typeof reply.info === 'object' ? reply.info : null;
+            const error = new Error(`HTTP ${res.status}`);
+            error.status = res.status;
+            error.code = data && data.error;
+            throw error;
+          }
+          if (reply.parseError) throw adminPendingParseError();
+          return reply.info;
+        }).then(data => {
           const rows = data && Array.isArray(data.data) ? data.data : [];
           state.counts.proof = rows.length;
         }) }
-      );
-    }
+    ];
     const results = await Promise.allSettled(jobs.map(job => job.run()));
-    let feedbackAuthFailed = false;
+    let proxyAuthFailed = false;
     results.forEach((result, index) => {
       if (result.status !== 'rejected') return;
       const err = result.reason;
-      if (jobs[index].key === 'feedback' && isAdminProxyAuthError(err)) {
-        feedbackAuthFailed = true;
+      if (isAdminProxyAuthError(err)) {
+        proxyAuthFailed = true;
         return;
       }
       if (jobs[index].key === 'media' && isMissingQueue(err)) return;
       state.errors += 1;
     });
-    if (feedbackAuthFailed) {
+    if (proxyAuthFailed) {
       markProxySessionInvalid(proxyAuthSnapshot, Boolean(proxyHeadersSnapshot.Authorization));
     }
   }

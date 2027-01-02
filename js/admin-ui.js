@@ -2838,7 +2838,10 @@ function extractAdminApiErrorMessage(data, status) {
 async function adminApi(action, payload = {}, id) {
   const headers = getAdminRequestHeaders();
   if (!headers.Authorization && !headers['X-Admin-Token']) {
-    throw new Error('请先通过授权邮箱登录或管理员密码解锁');
+    const missingAuth = new Error('请先通过授权邮箱登录或管理员密码解锁');
+    missingAuth.status = 401;
+    missingAuth.code = 'unauthorized';
+    throw missingAuth;
   }
   let safeId = id;
   if (action === 'updateTicket') {
@@ -2857,17 +2860,29 @@ async function adminApi(action, payload = {}, id) {
   });
   let data = null;
   try { data = await res.json(); } catch (e) { data = null; }
-  if (res.status === 401 || res.status === 403) {
+  if (res.status === 401) {
+    // 仅 401 才视为本机管理员会话失效；403 权限不足不清 Token，也不弹解锁框。
     if (headers['X-Admin-Token']) {
       clearAdminToken();
       syncAuthState();
-      // 仅当服务端明确拒绝已保存的本机口令时清除缓存并重新弹出密码框。
       if (typeof openAdminUnlockModal === 'function') setTimeout(openAdminUnlockModal, 0);
     }
-    throw new Error(extractAdminApiErrorMessage(data, res.status) || '编辑权限已失效，请重新验证');
+    const authError = new Error(extractAdminApiErrorMessage(data, res.status) || '编辑权限已失效，请重新验证');
+    authError.status = 401;
+    authError.code = String((data && data.error) || 'unauthorized');
+    throw authError;
+  }
+  if (res.status === 403) {
+    const forbiddenError = new Error(extractAdminApiErrorMessage(data, res.status) || '当前账号无管理员权限');
+    forbiddenError.status = 403;
+    forbiddenError.code = String((data && data.error) || 'forbidden');
+    throw forbiddenError;
   }
   if (!res.ok || !data || !data.ok) {
-    throw new Error(extractAdminApiErrorMessage(data, res.status));
+    const apiError = new Error(extractAdminApiErrorMessage(data, res.status));
+    apiError.status = res.status;
+    apiError.code = String((data && data.error) || '');
+    throw apiError;
   }
   return data.data;
 }

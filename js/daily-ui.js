@@ -2559,14 +2559,6 @@ const mediaSubmissionAdminState = {
   reviewing: ''
 };
 
-function mediaSubmissionAdminKey() {
-  try {
-    return typeof getSecurityAdminKey === 'function' ? String(getSecurityAdminKey() || '').trim() : '';
-  } catch (e) {
-    return '';
-  }
-}
-
 function renderMediaSubmissions() {
   const list = document.getElementById('admin-media-submissions-list');
   const title = document.getElementById('admin-media-submissions-title');
@@ -2620,8 +2612,7 @@ async function loadMediaSubmissions(force) {
   if (state.loading) return;
   if (!force && state.loaded) return;
 
-  const passcode = mediaSubmissionAdminKey();
-  if (!passcode) {
+  if (typeof adminProxyHasAuth === 'function' && !adminProxyHasAuth()) {
     state.pending = [];
     state.loaded = false;
     state.error = 'no-key';
@@ -2633,16 +2624,7 @@ async function loadMediaSubmissions(force) {
   state.error = '';
   renderMediaSubmissions();
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_get_pending_media_submissions`, {
-      method: 'POST',
-      headers: SB_HEADERS,
-      cache: 'no-store',
-      body: JSON.stringify({ p_passcode: passcode })
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new Error((data && (data.message || data.hint || data.details)) || `HTTP ${res.status}`);
-    }
+    const data = await adminProxyRpc('admin_get_pending_media_submissions', {});
     state.pending = Array.isArray(data) ? data : [];
     state.loaded = true;
   } catch (e) {
@@ -2683,8 +2665,7 @@ function parseMediaReviewResult(data, action) {
 }
 
 async function reviewMediaSubmission(id, action) {
-  const passcode = mediaSubmissionAdminKey();
-  if (!passcode) return toastError('请先用管理员口令解锁');
+  if (typeof adminProxyHasAuth === 'function' && !adminProxyHasAuth()) return toastError('管理员登录态已失效，请重新解锁管理员密码');
   if (!['approve', 'reject'].includes(action)) return;
   const item = mediaSubmissionAdminState.pending.find(entry => String(entry.id || '') === String(id || ''));
   if (action === 'approve') {
@@ -2695,16 +2676,10 @@ async function reviewMediaSubmission(id, action) {
   mediaSubmissionAdminState.reviewing = String(id || '');
   renderMediaSubmissions();
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_review_media_submission`, {
-      method: 'POST',
-      headers: SB_HEADERS,
-      cache: 'no-store',
-      body: JSON.stringify({ p_passcode: passcode, p_id: id, p_action: action })
+    const data = await adminProxyRpc('admin_review_media_submission', {
+      p_id: id,
+      p_action: action
     });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new Error((data && (data.message || data.hint || data.details)) || `HTTP ${res.status}`);
-    }
     const result = parseMediaReviewResult(data, action);
     if (action === 'approve') {
       if (result === 'duplicate') {

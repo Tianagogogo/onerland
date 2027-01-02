@@ -242,116 +242,14 @@ async function checkinRpc(fnName, params) {
   return res.json().catch(() => null);
 }
 
-// ---------- 全站统一管理员口令读取（不新造存储 Key） ----------
-// 真实来源永远是 store.js 的 setSecurityAdminKey/getSecurityAdminKey（当前会话内存），
-// 这里只是把历史遗留的存储键与全局变量作为只读兜底，读到就回写进统一通道。
-const CHECKIN_ADMIN_KEY_ALIASES = [
-  'onerland_security_admin_key',
-  'onerland_admin_key',
-  'onerland_admin_password',
-  'onerlandAdminKey',
-  'admin_key',
-  'admin_password'
-];
-let checkinKeyPrompting = false;
-
-function readLegacyAdminKey() {
-  const stores = [];
-  try { stores.push(window.localStorage); } catch (e) { /* ignore */ }
-  try { stores.push(window.sessionStorage); } catch (e) { /* ignore */ }
-  for (let i = 0; i < stores.length; i++) {
-    const store = stores[i];
-    if (!store) continue;
-    for (let j = 0; j < CHECKIN_ADMIN_KEY_ALIASES.length; j++) {
-      try {
-        const v = String(store.getItem(CHECKIN_ADMIN_KEY_ALIASES[j]) || '').trim();
-        if (v) return v;
-      } catch (e) { /* ignore */ }
-    }
-  }
-  const globals = [window.adminPassword, window.admin_password, window.adminKey];
-  for (let i = 0; i < globals.length; i++) {
-    const v = String(globals[i] || '').trim();
-    if (v) return v;
-  }
-  return '';
-}
-
-function syncCheckinAdminKey(key) {
-  const k = String(key || '').trim();
-  if (!k) return '';
-  try { if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey(k); } catch (e) { /* ignore */ }
-  // 不在此提前置位管理员标志；仅在实际 RPC 校验通过后才置为已验证
-  return k;
-}
-
-function rollbackCheckinAdminAuth() {
-  try { if (typeof setSecurityAdminKey === 'function') setSecurityAdminKey(''); } catch (e) { /* ignore */ }
-  try { if (typeof AppState !== 'undefined') AppState.isAdminPasswordVerified = false; } catch (e) { /* ignore */ }
-  try { if (typeof syncAuthState === 'function') syncAuthState(); } catch (e) { /* ignore */ }
-}
-
-function markCheckinAdminValidated() {
-  try { if (typeof AppState !== 'undefined') AppState.isAdminPasswordVerified = true; } catch (e) { /* ignore */ }
-}
-
-// 统一读取：优先全站内存口令，其次历史存储 / 全局变量
-function getCheckinAdminKey() {
-  let key = '';
-  try { key = typeof getSecurityAdminKey === 'function' ? String(getSecurityAdminKey() || '').trim() : ''; } catch (e) { key = ''; }
-  if (!key) key = readLegacyAdminKey();
-  return key ? syncCheckinAdminKey(key) : '';
-}
-
-// 只在用户明确操作（提交 / 审核 / 重试）时弹一次口令框，避免任何循环
-function promptCheckinAdminKey(message) {
-  if (checkinKeyPrompting) return '';
-  checkinKeyPrompting = true;
-  let typed = '';
-  try {
-    typed = window.prompt(message || '请输入管理员密码（与全站解锁口令一致）：') || '';
-  } catch (e) { typed = ''; }
-  checkinKeyPrompting = false;
-  const key = String(typed || '').trim();
-  if (!key) return '';
-  return syncCheckinAdminKey(key);
-}
-
+// ---------- 管理员 RPC：统一走同源 /api/admin-rpc，不再读取、弹窗或保存明文口令 ----------
 function isCheckinAuthError(err) {
-  if (!err) return false;
-  const status = Number(err.status || 0);
-  const code = String(err.code || '');
-  const text = `${err.message || ''} ${err.detail || ''}`;
-  if (status === 401 || status === 403) return true;
-  if (code === '42501' || code === 'PGRST301') return true;
-  return /unauthorized|invalid.*(key|password)|口令|密码|permission denied|jwt/i.test(text);
+  return Boolean(err && Number(err.status) === 401);
 }
 
-// 管理员 RPC 统一通道：自动带 p_admin_key，校验失败只补弹一次口令并重试一次
 async function checkinAdminRpc(fnName, params) {
-  let key = getCheckinAdminKey();
-  if (!key) {
-    key = promptCheckinAdminKey();
-    if (!key) throw new Error('admin-key-cancelled');
-  }
-  const build = k => Object.assign({}, params || {}, { p_admin_key: k });
-  try {
-    const out = await checkinRpc(fnName, build(key));
-    markCheckinAdminValidated();
-    return out;
-  } catch (e) {
-    if (!isCheckinAuthError(e)) throw e;
-    rollbackCheckinAdminAuth();
-    const next = promptCheckinAdminKey('管理员密码校验未通过（可能已过期），请重新输入全站管理员密码：');
-    if (!next) {
-      const err = new Error('admin-key-cancelled');
-      err.authFailed = true;
-      throw err;
-    }
-    const out = await checkinRpc(fnName, build(next));
-    markCheckinAdminValidated();
-    return out;
-  }
+  if (typeof adminProxyRpc !== 'function') throw new Error('管理员代理通道未加载，请刷新页面后重试');
+  return adminProxyRpc(fnName, params || {});
 }
 
 // 📷 同款打卡图片：复用全站入库压缩，最长边 ≤640px、JPEG 0.72、单张 ≤60KB
@@ -553,8 +451,7 @@ async function loadCheckinPending() {
     return;
   }
   if (checkinState.pendingLoading) return;
-  const key = getCheckinAdminKey();
-  if (!key) {
+  if (typeof adminProxyHasAuth === 'function' && !adminProxyHasAuth()) {
     checkinState.pending = [];
     checkinState.adminKeyStale = true;
     checkinState.pendingError = 'no-key';
@@ -562,8 +459,7 @@ async function loadCheckinPending() {
   }
   checkinState.pendingLoading = true;
   try {
-    const data = await checkinRpc('admin_get_pending_checkin_spots', { p_admin_key: key });
-    markCheckinAdminValidated();
+    const data = await checkinAdminRpc('admin_get_pending_checkin_spots', {});
     checkinState.pending = Array.isArray(data) ? data : [];
     checkinState.adminKeyStale = false;
     checkinState.pendingError = '';
@@ -572,7 +468,6 @@ async function loadCheckinPending() {
   } catch (e) {
     checkinState.pending = [];
     checkinState.adminKeyStale = isCheckinAuthError(e);
-    if (checkinState.adminKeyStale) rollbackCheckinAdminAuth();
     checkinState.pendingError = checkinState.adminKeyStale ? 'auth' : 'failed';
     try {
       console.warn('[checkin] admin_get_pending_checkin_spots 失败', {
@@ -600,14 +495,16 @@ function refreshCheckinAdminState() {
   loadCheckinPending();
 }
 
-// 待审核区「重新输入口令」：一次弹框 → 写入全站统一通道 → 只重拉一次
+// 待审核区「重新解锁」：打开全站管理员解锁弹窗，不再在页面内单独收集明文口令
 async function retryCheckinAdminKey() {
-  const key = promptCheckinAdminKey('请输入全站管理员密码（与顶部解锁使用同一个）：');
-  if (!key) return;
+  if (typeof openAdminUnlockModal === 'function') {
+    openAdminUnlockModal();
+    return;
+  }
   checkinState.adminKeyStale = false;
   await loadCheckinPending();
-  if (checkinState.adminKeyStale) toastError('口令仍未通过校验，请确认与顶部解锁口令一致');
-  else showToast('✅ 管理员口令已生效');
+  if (checkinState.adminKeyStale) toastError('管理员登录态仍未生效，请重新解锁管理员密码');
+  else showToast('✅ 管理员登录态已生效');
   renderCheckinSection();
 }
 
@@ -652,8 +549,7 @@ async function submitCheckinSpot() {
         p_category: checkinState.category,
         p_spot_name: name,
         p_note: notePayload,
-        p_proof_data: proof,
-        p_admin_key: ''
+        p_proof_data: proof
       });
       showToast('✅ 已保存修改');
     } else if (isAdmin) {
@@ -699,8 +595,7 @@ async function submitCheckinSpot() {
         status: e && e.status, code: e && e.code, detail: e && e.detail, message: msg
       });
     } catch (err) { /* ignore */ }
-    if (msg === 'admin-key-cancelled') toastError('已取消：未提供有效的管理员口令');
-    else if (isCheckinAuthError(e) || /Unauthorized/i.test(msg)) toastError('管理员口令未通过校验，请用顶部解锁的同一口令重试');
+    if (isCheckinAuthError(e)) toastError('管理员登录态已失效，请重新输入管理员密码解锁后再试');
     else if (e && /note_too_long/.test(String(e.detail || '') + msg)) toastError('备注加出处链接后超出上限，请把备注精简到 20 字内再提交');
     else if (e && e.detail) toastError(`提交失败：${e.detail}（${e.status || 'RPC'}）`);
     else toastError(msg.indexOf('rpc-failed') >= 0 ? '提交失败：后台接口未就绪或已达投稿上限' : `提交失败：${msg}`);
@@ -811,7 +706,7 @@ async function adminReviewCheckin(spotId) {
     showToast('✅ 已通过并公开');
     await loadCheckinSpots(checkinState.city, true);
   } catch (e) {
-    if (e && (e.message === 'admin-key-cancelled' || e.authFailed)) return toastError('已取消：未提供有效管理员口令');
+    if (isCheckinAuthError(e)) return toastError('管理员登录态已失效，请重新解锁管理员密码');
     toastError('审核失败，请稍后重试');
   }
 }
@@ -823,7 +718,7 @@ async function adminRejectCheckin(spotId) {
     renderCheckinSection();
     showToast('🗑️ 已驳回并彻底删除');
   } catch (e) {
-    if (e && (e.message === 'admin-key-cancelled' || e.authFailed)) return toastError('已取消：未提供有效管理员口令');
+    if (isCheckinAuthError(e)) return toastError('管理员登录态已失效，请重新解锁管理员密码');
     toastError('驳回失败，请稍后重试');
   }
 }
@@ -836,7 +731,7 @@ async function deleteApprovedCheckin(spotId) {
     renderCheckinSection();
     showToast('🗑️ 已删除该打卡点');
   } catch (e) {
-    if (e && (e.message === 'admin-key-cancelled' || e.authFailed)) return toastError('已取消：未提供有效管理员口令');
+    if (isCheckinAuthError(e)) return toastError('管理员登录态已失效，请重新解锁管理员密码');
     toastError('删除失败，请稍后重试');
   }
 }
@@ -2074,6 +1969,5 @@ window.renderCheckinSection = renderCheckinSection;
 window.retryCheckinAdminKey = retryCheckinAdminKey;
 window.loadCheckinPending = loadCheckinPending;
 window.refreshCheckinAdminState = refreshCheckinAdminState;
-window.getCheckinAdminKey = getCheckinAdminKey;
 window.toggleCheckinFlavorVote = toggleCheckinFlavorVote;
 window.updateCheckinFlavorDraft = updateCheckinFlavorDraft;

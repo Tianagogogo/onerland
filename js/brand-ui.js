@@ -9,7 +9,12 @@
 const BRAND_TABLE = 'brand_endorsements';
 const BRAND_LOCAL_KEY = 'onerland_brand_endorsements_v1';
 const BRAND_CATEGORIES = ['ONER全员', '岳岳', '木子洋', '灵超', '木子洋、灵超'];
+// 与 functions/api/admin-rpc.js 的 ENUM_BRAND_ARTISTS 及 SQL 约束一致的云端可写分类。
+const BRAND_CLOUD_CATEGORIES = ['ONER全员', '岳岳', '木子洋', '灵超'];
 const BRAND_ONER_DB_LEGACY = 'ONER';
+const BRAND_GALLERY_MAX_COUNT = 9;
+const BRAND_RPC_MAX_BODY_BYTES = 256 * 1024;
+const BRAND_IMPORT_MAX_BODY_BYTES = 512 * 1024;
 const BRAND_STATUSES = [
   { key: 'active', label: '🟢 正在合作中' },
   { key: 'ended', label: '⚪ 合作已结束' }
@@ -238,12 +243,15 @@ async function handleBrandGalleryFiles(input) {
   if (!files.length) return;
   try {
     if (typeof compressImageToDataURL !== 'function') throw new Error('当前浏览器不支持图片压缩');
+    let skippedByLimit = 0;
     for (const file of files) {
       if (!/^image\//i.test(file.type)) continue;
-      const dataUrl = await compressImageToDataURL(file, 1200, 0.82, Infinity);
+      if (brandFormGallery.length >= BRAND_GALLERY_MAX_COUNT) { skippedByLimit += 1; continue; }
+      const dataUrl = await compressImageToDataURL(file, 1200, 0.82, 800 * 1024);
       if (dataUrl) brandFormGallery.push(dataUrl);
     }
     renderBrandGalleryEditor();
+    if (skippedByLimit) toastError(`商务图集最多 ${BRAND_GALLERY_MAX_COUNT} 张，已忽略多出的 ${skippedByLimit} 张`, 5000);
   } catch (e) {
     toastError(`图片处理失败：${e && e.message ? e.message : '请换一张图片重试'}`, 5000);
   } finally {
@@ -255,6 +263,10 @@ function addBrandGalleryUrl() {
   const input = document.getElementById('brand-form-gallery-url');
   const src = brandPosterSource(input && input.value);
   if (!src) { toastError('请填写有效的图片链接'); return; }
+  if (brandFormGallery.length >= BRAND_GALLERY_MAX_COUNT) {
+    toastError(`商务图集最多 ${BRAND_GALLERY_MAX_COUNT} 张，请先移除多余图片`);
+    return;
+  }
   brandFormGallery.push(src);
   if (input) input.value = '';
   renderBrandGalleryEditor();
@@ -411,7 +423,8 @@ function normalizeBrandRecord(row) {
   const r = row || {};
   const rawCategory = String(r.artist || r.category || '').trim();
   const normalizedCategory = (rawCategory === 'ONER' || rawCategory === '全员') ? 'ONER全员' : rawCategory;
-  const category = BRAND_CATEGORIES.includes(normalizedCategory) ? normalizedCategory : BRAND_CATEGORIES[0];
+  // 保留非空旧分类/未知分类原值，不静默改写成 ONER全员；是否允许写入云端由专门校验阻止。
+  const category = normalizedCategory || BRAND_CATEGORIES[0];
   const activeRaw = r.isActive !== undefined ? r.isActive : r.is_active;
   return {
     id: String(r.id || '').trim(),
@@ -466,12 +479,30 @@ function readBrandLocalStore() {
 }
 
 function clearBrandLocalStore() {
-  try {
-    localStorage.removeItem(BRAND_LOCAL_KEY);
-    return true;
-  } catch (e) {
-    return false;
-  }
+  localStorage.removeItem(BRAND_LOCAL_KEY);
+  return true;
+}
+
+function writeBrandLocalStore(store) {
+  localStorage.setItem(BRAND_LOCAL_KEY, JSON.stringify({
+    created: Array.isArray(store && store.created) ? store.created : [],
+    overrides: store && store.overrides && typeof store.overrides === 'object' ? store.overrides : {},
+    deleted: Array.isArray(store && store.deleted) ? store.deleted.map(String) : []
+  }));
+  return true;
+}
+
+let brandLastPersistError = '';
+
+function brandCategoryCloudSupported(category) {
+  const raw = String(category || '').trim();
+  const normalized = (raw === 'ONER' || raw === '全员') ? 'ONER全员' : raw;
+  return BRAND_CLOUD_CATEGORIES.includes(normalized);
+}
+
+function brandUnsupportedCategoryMessage(category) {
+  const label = String(category || '').trim() || '未选择';
+  return `合作对象「${label}」暂不支持写入云端，已保留原值；需要先确认该分类的业务规则后再提交。`;
 }
 
 function brandLocalDraftRecords() {
@@ -533,15 +564,32 @@ function brandFriendlyError(err) {
   const status = Number(err.status || 0);
   const code = String(err.code || '');
   const detail = String(err.detail || err.message || '').trim();
-  if (err.message === 'admin-key-cancelled') return '已取消输入管理员密码，本次操作未写入云端。';
+  if (code === 'unauthorized' || status === 401) {
+    return '管理员登录态已失效，请重新输入管理员密码解锁后再试（本次操作未写入云端）。';
+  }
+  if (code === 'upstream admin config mismatch') {
+    return '云端管理员配置不一致，请联系管理员核对配置（当前登录态保留）。';
+  }
+  if (code === 'upstream admin config missing') {
+    return '云端管理员配置未初始化，请联系管理员核对配置（当前登录态保留）。';
+  }
+  if (code === 'upstream permission denied') {
+    return '服务端权限配置异常，请联系管理员检查数据库授权（当前登录态保留）。';
+  }
+  if (code === 'upstream auth failed') {
+    return '云端服务鉴权失败，请稍后重试（当前登录态保留）。';
+  }
+  if (code === 'forbidden origin') {
+    return '请求来源校验失败，请刷新页面后重试。';
+  }
   if (code === 'PGRST205' || /Could not find the table|relation .* does not exist/i.test(detail)) {
     return `云端表 ${BRAND_TABLE} 不存在。请先到 Supabase SQL Editor 执行 supabase/brand_endorsements.sql。`;
   }
   if (code === 'PGRST202' || /Could not find the function|function .* does not exist/i.test(detail)) {
     return '云端管理员 RPC 不存在或参数不匹配。请重新执行最新的 supabase/brand_endorsements.sql。';
   }
-  if (status === 401 || status === 403 || code === '42501' || /invalid.*(key|password)|口令|密码|permission denied/i.test(detail)) {
-    return `管理员口令校验未通过：${detail || '请确认与全站解锁口令一致。'}`;
+  if (status === 403) {
+    return '当前账号无管理员权限，请使用授权管理员账号或重新解锁管理员密码。';
   }
   if (/Failed to fetch|NetworkError|Load failed/i.test(detail)) {
     return '网络请求失败，请检查网络后重试；本次操作未写入云端。';
@@ -633,48 +681,76 @@ async function loadBrands(force) {
   }
 }
 
-// ===== 云端写入：管理员口令 RPC，失败必须明确报错，不写本机伪装成功 =====
-async function brandAdminRpc(fnName, params) {
-  if (typeof checkinAdminRpc === 'function') return checkinAdminRpc(fnName, params);
-  const key = typeof getSecurityAdminKey === 'function'
-    ? String(getSecurityAdminKey() || '').trim()
-    : '';
-  if (!key) throw new Error('admin-key-cancelled');
-  return brandRpc(fnName, Object.assign({}, params || {}, { p_admin_key: key }));
+// ===== 云端写入：统一走同源代理 /api/admin-rpc，凭据由服务端注入 =====
+function brandRpcBodyLimit(fnName) {
+  return fnName === 'admin_import_brand_endorsements' ? BRAND_IMPORT_MAX_BODY_BYTES : BRAND_RPC_MAX_BODY_BYTES;
 }
 
-// 云端函数可能处于 ONER 或 ONER全员 两种校验版本：先按界面值提交，校验报错时自动回退旧值重试
-async function brandAdminRpcArtistFallback(fnName, params) {
-  try {
-    return await brandAdminRpc(fnName, params);
-  } catch (err) {
-    const message = String((err && (err.message || err.detail)) || '');
-    if (params && params.p_artist === 'ONER全员' && /合作对象|艺人|artist/i.test(message)) {
-      return brandAdminRpc(fnName, Object.assign({}, params, { p_artist: BRAND_ONER_DB_LEGACY }));
+function brandAssertRpcBodyBudget(fnName, params) {
+  const limit = brandRpcBodyLimit(fnName);
+  const body = JSON.stringify({ rpc: fnName, params: params || {} });
+  const bytes = typeof TextEncoder === 'function'
+    ? new TextEncoder().encode(body).length
+    : body.length;
+  if (bytes > limit) {
+    throw new Error(`本次提交内容约 ${Math.ceil(bytes / 1024)}KB，超出云端 ${Math.round(limit / 1024)}KB 上限；请减少图片数量或改用图片链接。`);
+  }
+}
+
+async function uploadBrandInlineImage(src) {
+  if (!/^data:image\//i.test(String(src || ''))) return src;
+  if (typeof uploadInlineMediaIfNeeded !== 'function') {
+    throw new Error('图片转存功能未加载，请刷新页面后重试，或改用图片链接。');
+  }
+  const uploaded = await uploadInlineMediaIfNeeded(src, 'brand');
+  if (!uploaded || typeof uploaded !== 'string' || /^data:image\//i.test(uploaded)) {
+    throw new Error('图片转存云存储失败，请稍后重试或改用图片链接。');
+  }
+  return uploaded;
+}
+
+async function brandPrepareGalleryForCloud(rawGallery) {
+  const gallery = Array.isArray(rawGallery) ? rawGallery.slice() : [];
+  if (gallery.length > BRAND_GALLERY_MAX_COUNT) {
+    throw new Error(`商务图集最多 ${BRAND_GALLERY_MAX_COUNT} 张，请先移除多余图片。`);
+  }
+  const out = [];
+  for (const src of gallery) {
+    const text = String(src || '').trim();
+    if (!text) throw new Error('图集中包含无效图片，请移除后重试。');
+    out.push(await uploadBrandInlineImage(text));
+  }
+  return out;
+}
+
+function brandAssertSupportedCloudCategory(fnName, params) {
+  if (fnName === 'admin_create_brand_endorsement' || fnName === 'admin_update_brand_endorsement') {
+    const artist = params && params.p_artist;
+    if (!brandCategoryCloudSupported(artist)) {
+      const err = new Error(brandUnsupportedCategoryMessage(artist));
+      err.code = 'brand_category_cloud_unsupported';
+      throw err;
     }
-    throw err;
+  } else if (fnName === 'admin_import_brand_endorsements') {
+    const rows = params && Array.isArray(params.p_rows) ? params.p_rows : [];
+    const bad = rows.find(row => !brandCategoryCloudSupported(row && row.artist));
+    if (bad) {
+      const err = new Error(brandUnsupportedCategoryMessage(bad.artist));
+      err.code = 'brand_category_cloud_unsupported';
+      throw err;
+    }
   }
 }
 
-async function brandRpc(fnName, params) {
-  if (typeof SUPABASE_URL === 'undefined' || !SUPABASE_URL) {
-    const err = new Error('brand-rpc-offline');
-    err.detail = 'Supabase 未配置（缺少 SUPABASE_URL）';
+async function brandAdminRpc(fnName, params) {
+  if (typeof adminProxyRpc !== 'function') {
+    const err = new Error('管理员代理通道未加载，请刷新页面后重试');
+    err.code = 'channel_unavailable';
     throw err;
   }
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
-    method: 'POST',
-    headers: Object.assign({}, brandRestHeaders(), { 'Content-Type': 'application/json' }),
-    body: JSON.stringify(params || {})
-  });
-  if (!res.ok) {
-    let raw = '';
-    let info = null;
-    try { raw = await res.text(); } catch (e) { raw = ''; }
-    try { info = raw ? JSON.parse(raw) : null; } catch (e) { info = null; }
-    throw brandRpcError(res.status, info, raw);
-  }
-  return res.json().catch(() => null);
+  brandAssertSupportedCloudCategory(fnName, params || {});
+  brandAssertRpcBodyBudget(fnName, params || {});
+  return adminProxyRpc(fnName, params || {});
 }
 
 // ===== 筛选与卡片 =====
@@ -1038,31 +1114,39 @@ async function applyBrandBatchEdit() {
     try {
       const nextPeriod = period == null ? item.period : period;
       const nextActive = statusRaw === 'keep' ? item.isActive : statusRaw === 'active';
-      const params = brandRpcParams(Object.assign({}, item, { period: nextPeriod, isActive: nextActive }));
+      const changedItem = Object.assign({}, item, { period: nextPeriod, isActive: nextActive });
+      const guardParams = brandRpcParams(changedItem);
+      guardParams.p_id = id;
+      brandAssertSupportedCloudCategory('admin_update_brand_endorsement', guardParams);
+      const preparedGallery = await brandPrepareGalleryForCloud(item.posterUrls || []);
+      changedItem.posterUrls = preparedGallery;
+      changedItem.posterUrl = preparedGallery[0] || item.posterUrl || '';
+      const params = brandRpcParams(changedItem);
       params.p_id = id;
       const data = await brandAdminRpc('admin_update_brand_endorsement', params);
       let saved = brandRpcRow(data) || Object.assign({}, item, { period: nextPeriod, isActive: nextActive });
-      if (coopYear || (item.posterUrls || []).length) {
-        try {
-          const g = await brandAdminRpc('admin_set_brand_gallery', {
-            p_id: id,
-            p_poster_urls: item.posterUrls || [],
-            p_coop_year: coopYear || (item.coopYear ? Number(item.coopYear) : null)
-          });
-          saved = brandRpcRow(g) || saved;
-        } catch (e) { /* 图集 RPC 未执行时忽略，主字段已保存 */ }
+      if (coopYear || preparedGallery.length) {
+        const g = await brandAdminRpc('admin_set_brand_gallery', {
+          p_id: id,
+          p_poster_urls: preparedGallery,
+          p_coop_year: coopYear || (item.coopYear ? Number(item.coopYear) : null)
+        });
+        saved = brandRpcRow(g) || saved;
       }
       brandUpsertRemote(saved);
       done += 1;
       if (btn) btn.textContent = `⏳ 正在修改 ${done}/${ids.length}`;
     } catch (e) {
-      failed.push(item.brand || id);
+      failed.push(`${item.brand || id}（${brandFriendlyError(e)}）`);
     }
   }
   brandState.batchSelected = [];
   renderBrandPage();
   if (typeof showToast === 'function') {
     showToast(failed.length ? `⚠️ 已修改 ${done} 条，${failed.length} 条失败` : `☁️ 已批量修改 ${done} 条商务记录`);
+  }
+  if (failed.length && typeof toastError === 'function') {
+    toastError(`批量编辑失败：${failed.slice(0, 3).join('；')}${failed.length > 3 ? ' 等' : ''}`, 7000);
   }
 }
 
@@ -1296,7 +1380,7 @@ function brandCloudRow(item) {
   return {
     brand_name: String(item.brand || '').trim(),
     title: String(item.title || '').trim(),
-    artist: BRAND_CATEGORIES.includes(item.category) ? item.category : BRAND_CATEGORIES[0],
+    artist: String(item.category || '').trim() || BRAND_CATEGORIES[0],
     is_active: Boolean(item.isActive),
     period_text: String(item.period || '').trim() || null,
     note: String(item.note || '').trim() || null,
@@ -1330,12 +1414,15 @@ function brandRpcRow(data) {
 function brandUpsertRemote(saved) {
   if (!saved || !saved.id) return;
   publicDataCacheClear('brand:list');
+  const row = brandCloudRow(saved);
+  if (Array.isArray(saved.posterUrls)) row.poster_urls = saved.posterUrls.slice();
+  if (saved.coopYear != null) row.coop_year = saved.coopYear;
   const idx = brandRemoteRows.findIndex(x => String(x.id) === String(saved.id));
-  if (idx >= 0) brandRemoteRows[idx] = Object.assign({}, brandRemoteRows[idx], brandCloudRow(saved), {
+  if (idx >= 0) brandRemoteRows[idx] = Object.assign({}, brandRemoteRows[idx], row, {
     id: saved.id,
     created_at: saved.createdAt || brandRemoteRows[idx].created_at
   });
-  else brandRemoteRows.push(Object.assign({ id: saved.id, created_at: saved.createdAt || new Date().toISOString() }, brandCloudRow(saved)));
+  else brandRemoteRows.push(Object.assign({ id: saved.id, created_at: saved.createdAt || new Date().toISOString() }, row));
 }
 
 async function submitBrandEditor() {
@@ -1376,22 +1463,27 @@ async function submitBrandEditor() {
     if (typeof toastError === 'function') toastError('请选择合作对象');
     return;
   }
+  if (!brandCategoryCloudSupported(category)) {
+    if (typeof toastError === 'function') toastError(brandUnsupportedCategoryMessage(category));
+    return;
+  }
   if (url && !/^https?:\/\//i.test(url)) {
     if (typeof toastError === 'function') toastError('官方链接需以 http:// 或 https:// 开头');
     return;
   }
   // 图集：本机图片先落云存储，记录里只留链接；第一张即封面
-  let gallery = brandFormGallery.slice();
-  try {
-    if (gallery.length && typeof uploadInlineMediaIfNeeded === 'function') {
-      gallery = await Promise.all(gallery.map(async src => (
-        /^data:image\//i.test(src) ? uploadInlineMediaIfNeeded(src, 'brand') : src
-      )));
-    }
-  } catch (e) {
-    if (typeof toastError === 'function') toastError(e.message);
+  if (brandFormGallery.length > BRAND_GALLERY_MAX_COUNT) {
+    if (typeof toastError === 'function') toastError(`商务图集最多 ${BRAND_GALLERY_MAX_COUNT} 张，请先移除多余图片`);
     return;
   }
+  let gallery = [];
+  try {
+    gallery = await brandPrepareGalleryForCloud(brandFormGallery.slice());
+  } catch (e) {
+    if (typeof toastError === 'function') toastError(e && e.message ? e.message : '图片转存失败，请稍后重试');
+    return;
+  }
+  brandFormGallery = gallery.slice();
   const posterUrl = gallery[0] || '';
   const coopYearRaw = String(document.getElementById('brand-form-year')?.value || '').trim();
   const coopYear = /^\d{4}$/.test(coopYearRaw) ? Number(coopYearRaw) : null;
@@ -1416,35 +1508,38 @@ async function submitBrandEditor() {
   if (isEdit) params.p_id = id;
 
   try {
-    const data = await brandAdminRpcArtistFallback(
+    const data = await brandAdminRpc(
       isEdit ? 'admin_update_brand_endorsement' : 'admin_create_brand_endorsement',
       params
     );
     const saved = brandRpcRow(data) || normalizeBrandRecord(Object.assign({}, record, { id: isEdit ? id : '' }));
-    // 图集 / 合作年份单独写：不改变原有创建·编辑函数签名，旧库未执行 SQL 时也能保存主记录
-    let savedWithGallery = saved;
+    // 图集 / 合作年份单独写：失败时不得伪装成功或静默关闭编辑态
     if (saved && saved.id) {
+      let galleryData;
       try {
-        const galleryData = await brandAdminRpc('admin_set_brand_gallery', {
+        galleryData = await brandAdminRpc('admin_set_brand_gallery', {
           p_id: saved.id,
           p_poster_urls: gallery,
           p_coop_year: coopYear
         });
-        savedWithGallery = brandRpcRow(galleryData) || saved;
       } catch (galleryErr) {
-        console.warn('商务图集写入失败：', galleryErr);
-        if (typeof showToast === 'function') {
-          toastError('主记录已保存，但图集/年份未写入：请先执行 supabase/20261202_brand_gallery_year.sql', 6000);
+        brandUpsertRemote(saved);
+        if (!brandState.editorId && saved.id) brandState.editorId = saved.id;
+        brandState.error = `图集/合作年份未写入云端：${brandFriendlyError(galleryErr)}`;
+        if (typeof toastError === 'function') {
+          toastError(`主记录已保存，但图集/合作年份未写入：${brandFriendlyError(galleryErr)}`, 7000);
         }
+        return;
       }
+      const savedWithGallery = brandRpcRow(galleryData) || saved;
+      brandUpsertRemote(savedWithGallery);
+    } else {
+      brandUpsertRemote(saved);
     }
-    brandUpsertRemote(savedWithGallery);
     brandState.editorId = null;
     brandState.error = '';
     renderBrandPage();
-    if (typeof showToast === 'function' && savedWithGallery === saved && gallery.length > 1) {
-      showToast('☁️ 商务合作已保存（图集未能写入云端，请先执行 SQL）');
-    } else if (typeof showToast === 'function') {
+    if (typeof showToast === 'function') {
       showToast(isEdit ? '☁️ 商务合作已更新到云端' : '☁️ 商务合作已新增到云端');
     }
   } catch (err) {
@@ -1500,54 +1595,485 @@ async function deleteBrand(itemId) {
   }
 }
 
+async function brandPrepareDraftForCloud(item) {
+  const rawGallery = Array.isArray(item.posterUrls) && item.posterUrls.length
+    ? item.posterUrls.slice()
+    : (item.posterUrl ? [item.posterUrl] : []);
+  const gallery = await brandPrepareGalleryForCloud(rawGallery);
+  const posterUrl = gallery[0] || '';
+  return Object.assign({}, item, { posterUrl, posterUrls: gallery });
+}
+
+function brandSyncDraftFromPrepared(item, id) {
+  return {
+    id: String(id || item.id || ''),
+    brand: item.brand || '',
+    title: item.title || '',
+    category: item.category || '',
+    isActive: item.isActive !== false,
+    announceDate: item.announceDate || '',
+    period: item.period || '',
+    note: item.note || '',
+    officialUrl: item.officialUrl || '',
+    posterUrl: item.posterUrl || (Array.isArray(item.posterUrls) && item.posterUrls[0]) || '',
+    posterUrls: Array.isArray(item.posterUrls) ? item.posterUrls.slice() : [],
+    coopYear: item.coopYear || '',
+    createdAt: item.createdAt || ''
+  };
+}
+
+function brandPersistSyncState(state) {
+  const created = Array.isArray(state.created) ? state.created : [];
+  const overrides = state.overrides && typeof state.overrides === 'object' ? state.overrides : {};
+  const deleted = Array.isArray(state.deleted) ? state.deleted : [];
+  try {
+    if (!created.length && !Object.keys(overrides).length && !deleted.length) {
+      clearBrandLocalStore();
+    } else {
+      writeBrandLocalStore({ created, overrides, deleted });
+    }
+    brandLastPersistError = '';
+    if (brandState && typeof brandState === 'object' && String(brandState.error || '').startsWith('本地同步进度保存失败')) {
+      brandState.error = '';
+    }
+    return true;
+  } catch (e) {
+    brandLastPersistError = String((e && e.message) || e || '本地存储写入失败');
+    if (brandState && typeof brandState === 'object') {
+      brandState.error = `本地同步进度保存失败：${brandLastPersistError}`;
+    }
+    return false;
+  }
+}
+
+function brandRemoveDraftSource(state, source) {
+  if (!source) return;
+  if (source.type === 'created') {
+    const idx = state.created.indexOf(source.row);
+    if (idx >= 0) state.created.splice(idx, 1);
+  } else if (source.type === 'override') {
+    if (Object.prototype.hasOwnProperty.call(state.overrides, source.key)) {
+      delete state.overrides[source.key];
+    }
+  }
+}
+
+function brandLooksLikeUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
+}
+
+function brandRawGalleryUrls(raw) {
+  let list = raw && (raw.poster_urls != null ? raw.poster_urls : raw.posterUrls);
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list); } catch (e) { list = []; }
+  }
+  return (Array.isArray(list) ? list : [])
+    .map(url => String(url || '').trim())
+    .filter(Boolean);
+}
+
+function brandCompareFieldValue(value) {
+  return value === null || value === undefined ? '' : String(value).trim();
+}
+
+function brandComparablePreparedState(prepared) {
+  const norm = normalizeBrandRecord(prepared);
+  const row = brandCloudRow(norm);
+  const gallery = (Array.isArray(norm.posterUrls) ? norm.posterUrls : [])
+    .map(url => String(url || '').trim())
+    .filter(Boolean);
+  return {
+    brand_name: brandCompareFieldValue(row.brand_name),
+    title: brandCompareFieldValue(row.title),
+    artist: brandCompareFieldValue(row.artist),
+    is_active: Boolean(row.is_active),
+    period_text: brandCompareFieldValue(row.period_text),
+    note: brandCompareFieldValue(row.note),
+    official_url: brandCompareFieldValue(row.official_url),
+    announce_date: brandCompareFieldValue(row.announce_date),
+    poster_url: brandCompareFieldValue(prepared && prepared.posterUrl),
+    poster_urls: gallery,
+    coop_year: brandCompareFieldValue(prepared && prepared.coopYear)
+  };
+}
+
+function brandComparableRemoteState(raw) {
+  const norm = normalizeBrandRecord(raw);
+  const row = brandCloudRow(norm);
+  const rawPosterUrl = raw && (raw.poster_url != null ? raw.poster_url : raw.posterUrl);
+  const rawYear = raw && (raw.coop_year != null ? raw.coop_year : raw.coopYear);
+  return {
+    brand_name: brandCompareFieldValue(row.brand_name),
+    title: brandCompareFieldValue(row.title),
+    artist: brandCompareFieldValue(row.artist),
+    is_active: Boolean(row.is_active),
+    period_text: brandCompareFieldValue(row.period_text),
+    note: brandCompareFieldValue(row.note),
+    official_url: brandCompareFieldValue(row.official_url),
+    announce_date: brandCompareFieldValue(row.announce_date),
+    poster_url: brandCompareFieldValue(rawPosterUrl),
+    poster_urls: brandRawGalleryUrls(raw),
+    coop_year: brandCompareFieldValue(rawYear)
+  };
+}
+
+function brandRemoteMatchesPrepared(remoteInfo, prepared) {
+  if (!remoteInfo || !prepared) return false;
+  const raw = remoteInfo.raw;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  try {
+    const actual = brandComparableRemoteState(raw);
+    const want = brandComparablePreparedState(prepared);
+    const scalarKeys = ['brand_name', 'title', 'artist', 'is_active', 'period_text', 'note', 'official_url', 'announce_date', 'poster_url', 'coop_year'];
+    for (const key of scalarKeys) {
+      if (actual[key] !== want[key]) return false;
+    }
+    if (actual.poster_urls.length !== want.poster_urls.length) return false;
+    for (let i = 0; i < want.poster_urls.length; i++) {
+      if (actual.poster_urls[i] !== want.poster_urls[i]) return false;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function brandBuildRemoteIndex() {
+  const byId = new Map();
+  const byKey = new Map();
+  (Array.isArray(brandRemoteRows) ? brandRemoteRows : []).forEach(raw => {
+    const item = normalizeBrandRecord(raw);
+    if (!item.id || !item.brand) return;
+    const info = { item, raw: raw || {} };
+    byId.set(item.id, info);
+    const key = `${item.brand}|${item.title}|${item.announceDate}`;
+    if (!byKey.has(key)) byKey.set(key, info);
+  });
+  return { byId, byKey };
+}
+
 // ===== 本机历史草稿 → Supabase 批量上云 =====
 async function syncLocalBrandsToCloud() {
   if (!brandIsAdmin()) {
     if (typeof toastError === 'function') toastError('请先解锁管理员口令后再同步本机记录');
     return;
   }
-  if (brandState.syncing) return;
-  const drafts = brandLocalDraftRecords();
-  if (!drafts.length) {
+  if (brandState.syncing) return { ok: false, reason: 'syncing', error: '正在同步中' };
+  const savedStore = readBrandLocalStore();
+  const syncState = {
+    created: Array.isArray(savedStore.created) ? savedStore.created.slice() : [],
+    overrides: Object.assign({}, savedStore.overrides || {}),
+    deleted: Array.isArray(savedStore.deleted) ? savedStore.deleted.slice() : []
+  };
+  const snapshotCreated = syncState.created.slice();
+  const snapshotOverrides = Object.entries(syncState.overrides);
+  const totalDrafts = snapshotCreated.length + snapshotOverrides.length;
+  if (!totalDrafts) {
     if (typeof showToast === 'function') showToast('本机没有待同步的商务记录');
-    return;
+    return { ok: true, totalDone: 0, duplicateCount: 0, failures: [], persisted: true };
   }
-  const remoteIds = new Set(getBrands().map(item => item.id));
-  const remoteKeys = new Set(getBrands().map(item => `${item.brand}|${item.title}|${item.announceDate}`));
-  const updates = [];
-  const inserts = [];
-  drafts.forEach(item => {
-    if (item.id && remoteIds.has(item.id)) updates.push(item);
-    else if (!remoteKeys.has(`${item.brand}|${item.title}|${item.announceDate}`)) inserts.push(item);
-  });
 
   brandState.syncing = true;
+  let totalDone = 0;
+  let duplicateCount = 0;
+  let persistFailed = false;
+  const failures = [];
+  const updateTasks = [];
+  const insertTasks = [];
+  const result = { ok: false, totalDone: 0, duplicateCount: 0, failures, persisted: true, error: '' };
+  const cloneSyncState = () => ({
+    created: syncState.created.slice(),
+    overrides: JSON.parse(JSON.stringify(syncState.overrides || {})),
+    deleted: syncState.deleted.slice()
+  });
+  const restoreSyncState = snapshot => {
+    syncState.created = snapshot.created.slice();
+    syncState.overrides = JSON.parse(JSON.stringify(snapshot.overrides || {}));
+    syncState.deleted = snapshot.deleted.slice();
+  };
+  const persistOrStop = label => {
+    if (persistFailed) return false;
+    if (brandPersistSyncState(syncState)) return true;
+    persistFailed = true;
+    result.persisted = false;
+    brandLoadedRemote = false;
+    try { if (typeof publicDataCacheClear === 'function') publicDataCacheClear('brand:list'); } catch (e) { /* ignore */ }
+    const detail = brandLastPersistError || '本地存储不可用';
+    const message = `${label}：本地同步进度保存失败（${detail}），已停止后续同步并保留本地草稿`;
+    failures.push(message);
+    brandState.error = message;
+    return false;
+  };
+
+  if (!brandLoadedRemote) {
+    let remoteRead = null;
+    try {
+      remoteRead = await fetchBrandRemote();
+    } catch (e) {
+      remoteRead = { ok: false, error: (e && e.message) || '远端读取异常' };
+    }
+    if (!remoteRead || !remoteRead.ok) {
+      const message = `远端商务列表读取失败（${(remoteRead && remoteRead.error) || '未知错误'}），已保留本地草稿，未执行任何云端写入`;
+      failures.push(message);
+      brandState.error = message;
+      if (typeof toastError === 'function') toastError(message, 8000);
+      result.error = message;
+      result.failures = failures;
+      brandState.syncing = false;
+      if (typeof renderBrandPage === 'function') renderBrandPage();
+      return result;
+    }
+    brandRemoteRows = Array.isArray(remoteRead.rows) ? remoteRead.rows : [];
+    brandLoadedRemote = true;
+  }
+  const remoteIndex = brandBuildRemoteIndex();
+
+  const classifyDraft = async (source, row) => {
+    const item = normalizeBrandRecord(row);
+    if (!item.brand) {
+      failures.push('未命名品牌：缺少品牌名称，已保留本地草稿');
+      return;
+    }
+    if (!brandCategoryCloudSupported(item.category)) {
+      failures.push(`${item.brand}：${brandUnsupportedCategoryMessage(item.category)}`);
+      return;
+    }
+    let prepared;
+    try {
+      prepared = await brandPrepareDraftForCloud(item);
+    } catch (e) {
+      failures.push(`${item.brand || '未命名品牌'}：${brandFriendlyError(e)}`);
+      return;
+    }
+
+    let remoteInfo = null;
+    let targetType = 'insert';
+    if (source.type === 'override') {
+      if (remoteIndex.byId.has(source.key)) {
+        remoteInfo = remoteIndex.byId.get(source.key);
+        targetType = 'update';
+      } else if (brandLooksLikeUuid(source.key)) {
+        remoteInfo = { item: normalizeBrandRecord(Object.assign({}, prepared, { id: source.key })), raw: null };
+        targetType = 'update';
+      }
+    } else if (item.id && remoteIndex.byId.has(item.id)) {
+      remoteInfo = remoteIndex.byId.get(item.id);
+      targetType = 'update';
+    }
+
+    const key = `${item.brand}|${item.title}|${item.announceDate}`;
+    if (targetType === 'insert' && remoteIndex.byKey.has(key)) {
+      const matched = remoteIndex.byKey.get(key);
+      remoteInfo = matched;
+      if (brandRemoteMatchesPrepared(matched, prepared)) {
+        // 仅当主记录、实际 poster_urls 与 coop_year 全部一致，才视为已同步并移除草稿。
+        const beforeRemove = cloneSyncState();
+        brandRemoveDraftSource(syncState, source);
+        if (!persistOrStop(`清理已同步草稿「${item.brand}」`)) {
+          restoreSyncState(beforeRemove);
+          return;
+        }
+        duplicateCount += 1;
+        return;
+      }
+      targetType = 'update';
+    }
+
+    const task = { source, item, prepared, targetType, remoteInfo };
+    if (targetType === 'update') {
+      task.targetId = remoteInfo && remoteInfo.item ? remoteInfo.item.id : (source.type === 'override' ? source.key : item.id);
+      updateTasks.push(task);
+    } else {
+      insertTasks.push(task);
+    }
+  };
+
   try {
-    for (let i = 0; i < updates.length; i++) {
-      const params = brandRpcParams(updates[i]);
-      params.p_id = updates[i].id;
-      await brandAdminRpc('admin_update_brand_endorsement', params);
+    for (const row of snapshotCreated) {
+      await classifyDraft({ type: 'created', row }, row);
+      if (persistFailed) break;
     }
-    if (inserts.length) {
-      await brandAdminRpc('admin_import_brand_endorsements', {
-        p_rows: inserts.map(brandCloudRow)
-      });
+    if (!persistFailed) {
+      for (const [key, row] of snapshotOverrides) {
+        await classifyDraft({ type: 'override', key, row }, row);
+        if (persistFailed) break;
+      }
     }
-    clearBrandLocalStore();
-    brandState.error = '';
-    await loadBrands(true);
-    const total = updates.length + inserts.length;
-    if (typeof showToast === 'function') {
-      showToast(total
-        ? `☁️ 已同步 ${total} 条本机商务记录到云端`
-        : '☁️ 本机记录与云端重复，已清理本机临时缓存');
+
+    // 1) 已存在记录：主记录更新成功后先把进度落到 overrides[remoteId]，
+    // 再写图集/年份；任何一步失败都保留草稿，下次仍按远端 ID 重试。
+    for (const task of updateTasks) {
+      if (persistFailed) break;
+      const item = task.item;
+      const prepared = task.prepared;
+      const targetId = task.targetId;
+      try {
+        const params = brandRpcParams(prepared);
+        params.p_id = targetId;
+        if (!brandCategoryCloudSupported(prepared.category)) {
+          throw new Error(brandUnsupportedCategoryMessage(prepared.category));
+        }
+        await brandAdminRpc('admin_update_brand_endorsement', params);
+
+        // 主记录已成功：立刻持久化“按远端 ID 的覆盖草稿”，避免图集失败后下次重复新建。
+        const beforeOverride = cloneSyncState();
+        brandRemoveDraftSource(syncState, task.source);
+        syncState.overrides[targetId] = brandSyncDraftFromPrepared(prepared, targetId);
+        if (!persistOrStop(`${item.brand || targetId}：主记录更新后保存同步进度`)) {
+          restoreSyncState(beforeOverride);
+          break;
+        }
+
+        try {
+          const galleryData = await brandAdminRpc('admin_set_brand_gallery', {
+            p_id: targetId,
+            p_poster_urls: Array.isArray(prepared.posterUrls) ? prepared.posterUrls : [],
+            p_coop_year: prepared.coopYear ? Number(prepared.coopYear) : null
+          });
+          const beforeClearOverride = cloneSyncState();
+          delete syncState.overrides[targetId];
+          if (!persistOrStop(`${item.brand || targetId}：图集写入后保存同步进度`)) {
+            restoreSyncState(beforeClearOverride);
+            break;
+          }
+          const savedWithGallery = brandRpcRow(galleryData);
+          if (savedWithGallery) brandUpsertRemote(savedWithGallery);
+          totalDone += 1;
+        } catch (galleryErr) {
+          failures.push(`${item.brand || targetId}：主记录已更新，但图集/合作年份未写入（${brandFriendlyError(galleryErr)}），已保留本地草稿待重试`);
+        }
+      } catch (e) {
+        failures.push(`${item.brand || targetId}：${brandFriendlyError(e)}`);
+      }
+    }
+
+    // 2) 新记录：无多图且无年份的走批量导入；有图集或年份的走单条创建 + 图集写入。
+    const batchTasks = [];
+    const singleRows = [];
+    if (!persistFailed) {
+      for (const task of insertTasks) {
+        if ((task.prepared.posterUrls || []).length > 1 || task.prepared.coopYear) singleRows.push(task);
+        else batchTasks.push(task);
+      }
+    }
+
+    const flushBatch = async tasks => {
+      if (!tasks.length || persistFailed) return;
+      try {
+        await brandAdminRpc('admin_import_brand_endorsements', {
+          p_rows: tasks.map(task => brandCloudRow(task.prepared))
+        });
+        // 批量导入成功只移除本批对应草稿；失败则整批保留。
+        const beforeBatchRemove = cloneSyncState();
+        tasks.forEach(task => brandRemoveDraftSource(syncState, task.source));
+        if (!persistOrStop(`${tasks.length} 条批量导入成功后保存同步进度`)) {
+          restoreSyncState(beforeBatchRemove);
+          return;
+        }
+        totalDone += tasks.length;
+      } catch (e) {
+        failures.push(`${tasks.length} 条批量导入失败：${brandFriendlyError(e)}`);
+      }
+    };
+    if (!persistFailed) {
+      let pendingTasks = [];
+      let pendingRows = [];
+      for (const task of batchTasks) {
+        if (persistFailed) break;
+        const row = brandCloudRow(task.prepared);
+        const candidateTasks = pendingTasks.concat([task]);
+        const candidateRows = pendingRows.concat([row]);
+        const candidateBytes = typeof TextEncoder === 'function'
+          ? new TextEncoder().encode(JSON.stringify({ rpc: 'admin_import_brand_endorsements', params: { p_rows: candidateRows } })).length
+          : JSON.stringify({ rpc: 'admin_import_brand_endorsements', params: { p_rows: candidateRows } }).length;
+        if (pendingTasks.length && (candidateRows.length > 500 || candidateBytes > BRAND_IMPORT_MAX_BODY_BYTES)) {
+          await flushBatch(pendingTasks);
+          if (persistFailed) break;
+          pendingTasks = [task];
+          pendingRows = [row];
+        } else {
+          pendingTasks = candidateTasks;
+          pendingRows = candidateRows;
+        }
+      }
+      if (!persistFailed) await flushBatch(pendingTasks);
+    }
+
+    if (!persistFailed) {
+      for (const task of singleRows) {
+        if (persistFailed) break;
+        const item = task.item;
+        const prepared = task.prepared;
+        let createdSaved = null;
+        try {
+          const created = await brandAdminRpc('admin_create_brand_endorsement', brandRpcParams(prepared));
+          createdSaved = brandRpcRow(created);
+          if (!createdSaved || !createdSaved.id) throw new Error('云端未返回新记录 ID，图集未写入');
+        } catch (e) {
+          failures.push(`${item.brand || '未命名品牌'}：${brandFriendlyError(e)}`);
+          continue;
+        }
+        const remoteId = createdSaved.id;
+        try {
+          // 主记录创建成功后立刻落盘：从 created/旧 override 移入 overrides[remoteId]，再写图集。
+          const beforeCreatePersist = cloneSyncState();
+          brandRemoveDraftSource(syncState, task.source);
+          syncState.overrides[remoteId] = brandSyncDraftFromPrepared(prepared, remoteId);
+          if (!persistOrStop(`${item.brand || remoteId}：主记录创建后保存同步进度`)) {
+            restoreSyncState(beforeCreatePersist);
+            break;
+          }
+
+          const galleryData = await brandAdminRpc('admin_set_brand_gallery', {
+            p_id: remoteId,
+            p_poster_urls: Array.isArray(prepared.posterUrls) ? prepared.posterUrls : [],
+            p_coop_year: prepared.coopYear ? Number(prepared.coopYear) : null
+          });
+          const beforeGalleryClear = cloneSyncState();
+          delete syncState.overrides[remoteId];
+          if (!persistOrStop(`${item.brand || remoteId}：图集写入后保存同步进度`)) {
+            restoreSyncState(beforeGalleryClear);
+            break;
+          }
+          const savedWithGallery = brandRpcRow(galleryData);
+          if (savedWithGallery) brandUpsertRemote(savedWithGallery);
+          totalDone += 1;
+        } catch (e) {
+          failures.push(`${item.brand || remoteId}：主记录已保存，但图集/合作年份未写入（${brandFriendlyError(e)}），已保留本地草稿待重试`);
+        }
+      }
+    }
+
+    if (!persistFailed) persistOrStop('同步结束时保存同步进度');
+    if (!persistFailed) {
+      brandState.error = failures.length ? `同步失败 ${failures.length} 条：${failures.slice(0, 3).join('；')}` : '';
+      if (typeof loadBrands === 'function') await loadBrands(true);
+      if (!failures.length) {
+        if (typeof showToast === 'function') {
+          showToast(totalDone
+            ? `☁️ 已同步 ${totalDone} 条本机商务记录到云端`
+            : '☁️ 本机记录与云端重复，已清理本机临时缓存');
+        }
+      } else if (typeof toastError === 'function') {
+        toastError(`同步完成 ${totalDone} 条${duplicateCount ? `，重复 ${duplicateCount} 条` : ''}，失败 ${failures.length} 条：${failures.slice(0, 3).join('；')}${failures.length > 3 ? ' 等' : ''}`, 8000);
+      }
+    } else if (typeof toastError === 'function') {
+      toastError(failures[0] || '本地同步进度保存失败，已停止后续同步并保留本地草稿', 8000);
     }
   } catch (err) {
+    if (!persistFailed) persistOrStop('同步异常后保存同步进度');
     brandReportError('同步本机商务记录到云端', err);
+    failures.push(`同步异常：${brandFriendlyError(err)}`);
   } finally {
     brandState.syncing = false;
-    renderBrandPage();
+    if (typeof renderBrandPage === 'function') renderBrandPage();
   }
+  result.totalDone = totalDone;
+  result.duplicateCount = duplicateCount;
+  result.persisted = !persistFailed;
+  result.ok = !persistFailed && failures.length === 0;
+  result.error = result.error || failures[0] || '';
+  return result;
 }
 
 // ===== 居中毛玻璃浮窗 =====
@@ -1820,7 +2346,7 @@ function endorsementSubmissionPanelHtml() {
 function endorsementSubmissionListHtml() {
   const state = endorsementSubmissionState;
   if (state.loading && !state.pending.length) return '<div class="endorsement-submission-empty">⏳ 正在加载待审核商务投稿…</div>';
-  if (state.error === 'no-key') return '<div class="endorsement-submission-empty">🔑 请先用管理员口令解锁，解锁后会自动加载待审队列。</div>';
+  if (state.error === 'no-key') return '<div class="endorsement-submission-empty">🔑 请先解锁管理员口令，解锁后会自动加载待审队列。</div>';
   if (state.error) return `<div class="endorsement-submission-empty">⚠️ 待审队列拉取失败：${brandEsc(state.error)}<br><button type="button" class="endorsement-link-btn" onclick="loadEndorsementSubmissions(true)">点此重试</button></div>`;
   if (!state.pending.length) return '<div class="endorsement-submission-empty">✅ 暂无待审核商务投稿。</div>';
   return state.pending.map(item => {
@@ -1851,31 +2377,11 @@ function renderEndorsementSubmissions() {
   if (list) list.innerHTML = endorsementSubmissionListHtml();
 }
 
-function endorsementAdminPasscode() {
-  try {
-    return typeof getSecurityAdminKey === 'function' ? String(getSecurityAdminKey() || '').trim() : '';
-  } catch (e) {
-    return '';
-  }
-}
-
-async function endorsementSubmissionRpc(fnName, params) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
-    method: 'POST',
-    headers: Object.assign({}, brandRestHeaders(), { 'Content-Type': 'application/json' }),
-    body: JSON.stringify(params || {})
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error((data && (data.message || data.hint || data.details)) || `HTTP ${res.status}`);
-  return data;
-}
-
 async function loadEndorsementSubmissions(force) {
   const state = endorsementSubmissionState;
   if (state.loading) return;
   if (!force && state.loaded) return;
-  const passcode = endorsementAdminPasscode();
-  if (!passcode) {
+  if (typeof adminProxyHasAuth === 'function' && !adminProxyHasAuth()) {
     state.pending = [];
     state.loaded = false;
     state.error = 'no-key';
@@ -1886,7 +2392,7 @@ async function loadEndorsementSubmissions(force) {
   state.error = '';
   renderEndorsementSubmissions();
   try {
-    const data = await endorsementSubmissionRpc('admin_get_pending_endorsement_submissions', { p_passcode: passcode });
+    const data = await adminProxyRpc('admin_get_pending_endorsement_submissions', {});
     state.pending = Array.isArray(data) ? data : [];
     state.loaded = true;
   } catch (e) {
@@ -1900,15 +2406,15 @@ async function loadEndorsementSubmissions(force) {
 }
 
 async function reviewEndorsementSubmission(id, action) {
-  const passcode = endorsementAdminPasscode();
-  if (!passcode) return toastError('请先用管理员口令解锁');
+  if (typeof adminProxyHasAuth === 'function' && !adminProxyHasAuth()) {
+    return toastError('请先解锁管理员口令');
+  }
   if (!['approve', 'reject'].includes(action)) return;
   if (endorsementSubmissionState.reviewing) return;
   endorsementSubmissionState.reviewing = String(id || '');
   renderEndorsementSubmissions();
   try {
-    await endorsementSubmissionRpc('admin_review_endorsement_submission', {
-      p_passcode: passcode,
+    await adminProxyRpc('admin_review_endorsement_submission', {
       p_id: id,
       p_action: action
     });

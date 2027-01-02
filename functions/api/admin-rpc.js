@@ -1,18 +1,24 @@
 // Cloudflare Pages Function: /api/admin-rpc
-// 18 个管理 RPC 的同源服务端代理（本地准备稿，未部署）。
+// 37 个管理 RPC 的同源服务端代理（本地准备稿，未部署）。
 //
 // 设计边界：
 //   - 仅接受 POST + application/json + 同源（Origin/Referer 校验）。
 //   - 复用 /api/admin 的管理员会话校验：授权邮箱 Bearer 会话或 X-Admin-Token。
-//   - 仅允许 18 个管理 RPC，按 18 个函数签名逐参数校验，拒绝未知参数与类型不符。
-//   - 浏览器不得提交 p_admin_key；代理在服务端固定注入 ADMIN_PASSWORD，再由服务端调用 Supabase。
+//   - 仅允许 37 个管理 RPC，按函数签名逐参数校验，拒绝未知参数与类型不符。
+//   - 浏览器不得提交 p_admin_key 或 p_passcode；代理在服务端按 RPC 注入 ADMIN_PASSWORD。
+//   - 请求体：全局硬上限 1 MiB，默认 64 KiB；打卡创建/更新 128 KiB，商务创建/更新/图集 256 KiB，
+//     商务批量导入 512 KiB。按原始 UTF-8 字节数判断，有/无 Content-Length 均覆盖。
 //   - 使用 service_role 调用 Supabase RPC；需要独立审批执行 service_role 显式 GRANT 迁移。
 //   - 成功响应直接透传 RPC JSON；错误统一脱敏，不透传 details / hint / 数据库原始错误。
 //   - 日志只记录时间、rpc 名、鉴权方式、状态码、耗时、请求来源；绝不记录请求体、口令、token、密钥。
 
 import { authorizeRequest } from './admin.js';
 
-const MAX_BODY_BYTES = 64 * 1024;
+const GLOBAL_MAX_BODY_BYTES = 1024 * 1024;
+const DEFAULT_RPC_MAX_BODY_BYTES = 64 * 1024;
+const CHECKIN_RPC_MAX_BODY_BYTES = 128 * 1024;
+const BRAND_RPC_MAX_BODY_BYTES = 256 * 1024;
+const BRAND_IMPORT_MAX_BODY_BYTES = 512 * 1024;
 const AUTH_TIMEOUT_MS = 10 * 1000;
 const UPSTREAM_TIMEOUT_MS = 15 * 1000;
 
@@ -22,6 +28,82 @@ const ENUM_TABS_WALL_ENTRIES = ['pending', 'published', 'removed', 'rejected', '
 const ENUM_REVIEW_ACTION = ['approve', 'reject', 'hide'];
 const ENUM_WALL_ACTION = ['publish', 'reject', 'remove'];
 const ENUM_APPEAL_ACTION = ['remove', 'uphold'];
+const ENUM_CHECKIN_MEMBERS = ['ONER全员', '岳岳', '木子洋', '灵超'];
+const ENUM_CHECKIN_CATEGORIES = ['', '🍜 餐厅美食', '☕ 咖啡甜品', '📸 拍照地标'];
+const ENUM_CHECKIN_REVIEW_ACTION = ['approve', 'reject', 'delete'];
+const ENUM_CHANT_CATEGORIES = ['ONER团歌', '岳岳', '木子洋', '灵超'];
+const ENUM_BRAND_ARTISTS = ['', 'ONER', 'ONER全员', '岳岳', '木子洋', '灵超'];
+const ENUM_SUBMISSION_ACTIONS = ['approve', 'reject'];
+const CHECKIN_PROOF_RE = /^(?:data:image\/|https?:\/\/)/i;
+const BRAND_IMAGE_URL_RE = /^(?:https?:\/\/|data:image\/(?:png|jpe?g|webp|gif);base64,)/i;
+
+// 只透传明确列出的业务错误文本；忽略上游 details / hint / 原始 message 的其余内容。
+// SQLSTATE 限定为 22023（参数/业务校验）与 P0002（记录不存在），未知错误一律保持通用 400。
+const SAFE_BUSINESS_ERROR_STATES = new Set(['22023', 'P0002']);
+const SAFE_BUSINESS_ERROR_MESSAGES = new Set([
+  // 同款打卡
+  'id_required', 'city_required', 'spot_name_required', 'spot_name_too_long',
+  'note_too_long', 'proof_too_large', 'proof_invalid', 'category_invalid',
+  'rate_limited', 'not_found', 'action_invalid', 'spot_not_found',
+  // 应援词
+  'title and content are required', 'invalid chant category', 'missing chant id',
+  'chant not found', 'rating must be between 0 and 5',
+  // 投稿审核 / 反馈 / 安检清空
+  'invalid review action', 'pending submission not found',
+  'invalid bvid or title in submission', 'brand_name is required',
+  'missing feedback id', 'feedback not found',
+  'feedback reply too long (max 2000)', 'Missing show id',
+  // 商务静态业务提示
+  '品牌名称不能为空', '合作对象只能是 ONER全员 / 岳岳 / 木子洋 / 灵超',
+  '官方链接需以 http:// 或 https:// 开头', '海报需为图片链接或有效图片数据',
+  '缺少商务记录 id', '商务记录不存在或已被删除',
+  '批量导入数据必须是 JSON 数组', '批量导入中存在品牌名称为空的记录',
+  '批量导入中存在非法海报数据', '图集需为数组', '图集元素需为图片链接',
+  '图集需为图片链接或有效图片数据',
+]);
+
+const CHECKIN_SPOT_COMMON_PARAMS = {
+  p_city: { type: 'text', required: true, max: 100, trim: true },
+  p_members: { type: 'text_array', required: true, nullable: true, maxItems: 4, itemMax: 10, itemEnum: ENUM_CHECKIN_MEMBERS },
+  p_category: { type: 'text', required: true, allowEmpty: true, enum: ENUM_CHECKIN_CATEGORIES, enumCaseSensitive: true },
+  p_spot_name: { type: 'text', required: true, max: 30, trim: true },
+  p_note: { type: 'text', required: true, allowEmpty: true, max: 600 },
+  p_proof_data: { type: 'text', required: true, allowEmpty: true, max: 280000, trim: true, pattern: CHECKIN_PROOF_RE },
+};
+
+const CHANT_COMMON_PARAMS = {
+  p_title: { type: 'text', required: true, max: 60, trim: true },
+  p_category: { type: 'text', required: true, enum: ENUM_CHANT_CATEGORIES, enumCaseSensitive: true },
+  p_content: { type: 'text', required: true, max: 12000, trim: true },
+  p_album: { type: 'text', optional: true, nullable: true, max: 80, allowEmpty: true, emptyAsNull: true, trim: true },
+  p_video_url: { type: 'text', optional: true, nullable: true, max: 400, allowEmpty: true, emptyAsNull: true, trim: true },
+  p_audio_url: { type: 'text', optional: true, nullable: true, max: 600, allowEmpty: true, emptyAsNull: true, trim: true },
+  p_submitter_nickname: { type: 'text', optional: true, nullable: true, max: 16, allowEmpty: true, emptyAsNull: true, trim: true },
+};
+
+const BRAND_COMMON_PARAMS = {
+  p_brand_name: { type: 'text', required: true, max: 60, trim: true },
+  p_title: { type: 'text', optional: true, nullable: true, max: 40, allowEmpty: true, emptyAsNull: true, trim: true },
+  p_artist: { type: 'text', optional: true, nullable: true, allowEmpty: true, emptyAsNull: true, enum: ENUM_BRAND_ARTISTS, enumCaseSensitive: true },
+  p_is_active: { type: 'boolean', optional: true, nullable: true },
+  p_period_text: { type: 'text', optional: true, nullable: true, max: 60, allowEmpty: true, emptyAsNull: true, trim: true },
+  p_note: { type: 'text', optional: true, nullable: true, max: 300, allowEmpty: true, emptyAsNull: true, trim: true },
+  p_official_url: { type: 'text', optional: true, nullable: true, max: 400, allowEmpty: true, emptyAsNull: true, trim: true, pattern: /^https?:\/\//i },
+  p_announce_date: { type: 'date', optional: true, nullable: true, emptyAsNull: true },
+  p_poster_url: { type: 'text', optional: true, nullable: true, max: 280000, allowEmpty: true, emptyAsNull: true, trim: true, pattern: BRAND_IMAGE_URL_RE },
+};
+
+const BRAND_ROW_FIELDS = {
+  brand_name: { type: 'text', required: true, max: 60, trim: true },
+  title: { type: 'text', optional: true, nullable: true, max: 40, allowEmpty: true, emptyAsNull: true, trim: true },
+  artist: { type: 'text', optional: true, nullable: true, allowEmpty: true, emptyAsNull: true, enum: ENUM_BRAND_ARTISTS, enumCaseSensitive: true },
+  is_active: { type: 'boolean', optional: true, nullable: true },
+  period_text: { type: 'text', optional: true, nullable: true, max: 60, allowEmpty: true, emptyAsNull: true, trim: true },
+  note: { type: 'text', optional: true, nullable: true, max: 300, allowEmpty: true, emptyAsNull: true, trim: true },
+  official_url: { type: 'text', optional: true, nullable: true, max: 400, allowEmpty: true, emptyAsNull: true, trim: true, pattern: /^https?:\/\//i },
+  announce_date: { type: 'date', optional: true, nullable: true, emptyAsNull: true },
+  poster_url: { type: 'text', optional: true, nullable: true, max: 280000, allowEmpty: true, emptyAsNull: true, trim: true, pattern: BRAND_IMAGE_URL_RE },
+};
 
 const RPC_SPECS = new Map([
   ['admin_get_feedbacks', {
@@ -112,6 +194,105 @@ const RPC_SPECS = new Map([
       p_reason: { type: 'text', optional: true, max: 300, allowEmpty: true },
     },
   }],
+  ['admin_get_pending_checkin_spots', {
+    params: {},
+  }],
+  ['admin_review_checkin_spot', {
+    params: {
+      p_id: { type: 'uuid', required: true },
+      p_action: { type: 'text', required: true, enum: ENUM_CHECKIN_REVIEW_ACTION },
+    },
+  }],
+  ['admin_create_checkin_spot', {
+    maxBodyBytes: CHECKIN_RPC_MAX_BODY_BYTES,
+    params: {
+      ...CHECKIN_SPOT_COMMON_PARAMS,
+      p_device_id: { type: 'text', required: true, allowEmpty: true, max: 200, trim: true },
+    },
+  }],
+  ['admin_update_checkin_spot', {
+    maxBodyBytes: CHECKIN_RPC_MAX_BODY_BYTES,
+    params: {
+      p_id: { type: 'uuid', required: true },
+      ...CHECKIN_SPOT_COMMON_PARAMS,
+    },
+  }],
+  ['admin_create_fan_chant', {
+    params: CHANT_COMMON_PARAMS,
+  }],
+  ['admin_update_fan_chant', {
+    params: {
+      p_id: { type: 'uuid', required: true },
+      ...CHANT_COMMON_PARAMS,
+      p_update_submitter: { type: 'boolean', optional: true, nullable: true },
+    },
+  }],
+  ['admin_delete_fan_chant', {
+    params: { p_id: { type: 'uuid', required: true } },
+  }],
+  ['admin_clear_security_votes', {
+    params: {
+      p_show_id: { type: 'text', required: true, max: 300, trim: true },
+      p_tag: { type: 'text', optional: true, nullable: true, max: 100, allowEmpty: true, emptyAsNull: true, trim: true },
+    },
+  }],
+  ['admin_delete_ticket_seat', {
+    params: { p_id: { type: 'uuid', required: true } },
+  }],
+  ['admin_create_brand_endorsement', {
+    maxBodyBytes: BRAND_RPC_MAX_BODY_BYTES,
+    params: BRAND_COMMON_PARAMS,
+  }],
+  ['admin_update_brand_endorsement', {
+    maxBodyBytes: BRAND_RPC_MAX_BODY_BYTES,
+    params: {
+      p_id: { type: 'uuid', required: true },
+      ...BRAND_COMMON_PARAMS,
+    },
+  }],
+  ['admin_set_brand_endorsement_status', {
+    params: {
+      p_id: { type: 'uuid', required: true },
+      p_is_active: { type: 'boolean', required: true },
+    },
+  }],
+  ['admin_delete_brand_endorsement', {
+    params: { p_id: { type: 'uuid', required: true } },
+  }],
+  ['admin_import_brand_endorsements', {
+    maxBodyBytes: BRAND_IMPORT_MAX_BODY_BYTES,
+    params: { p_rows: { type: 'brand_rows', required: true } },
+  }],
+  ['admin_set_brand_gallery', {
+    maxBodyBytes: BRAND_RPC_MAX_BODY_BYTES,
+    params: {
+      p_id: { type: 'uuid', required: true },
+      p_poster_urls: { type: 'text_array', optional: true, nullable: true, maxItems: 9, itemMax: 280000, itemPattern: BRAND_IMAGE_URL_RE },
+      p_coop_year: { type: 'integer', optional: true, nullable: true, min: 2000, max: 2099, emptyAsNull: true },
+    },
+  }],
+  ['admin_get_pending_endorsement_submissions', {
+    credential: 'p_passcode',
+    params: {},
+  }],
+  ['admin_review_endorsement_submission', {
+    credential: 'p_passcode',
+    params: {
+      p_id: { type: 'uuid', required: true },
+      p_action: { type: 'text', required: true, enum: ENUM_SUBMISSION_ACTIONS },
+    },
+  }],
+  ['admin_get_pending_media_submissions', {
+    credential: 'p_passcode',
+    params: {},
+  }],
+  ['admin_review_media_submission', {
+    credential: 'p_passcode',
+    params: {
+      p_id: { type: 'uuid', required: true },
+      p_action: { type: 'text', required: true, enum: ENUM_SUBMISSION_ACTIONS },
+    },
+  }],
 ]);
 
 export const ADMIN_RPC_WHITELIST = Object.freeze([...RPC_SPECS.keys()]);
@@ -184,7 +365,7 @@ async function readBodyWithLimit(request, maxBytes) {
       return { ok: false, status: 413, code: 'body_size' };
     }
   }
-  if (!request.body) return { ok: true, text: '' };
+  if (!request.body) return { ok: true, text: '', bytes: 0 };
 
   let reader;
   try {
@@ -218,7 +399,7 @@ async function readBodyWithLimit(request, maxBytes) {
     offset += chunk.byteLength;
   }
   try {
-    return { ok: true, text: new TextDecoder('utf-8').decode(bytes) };
+    return { ok: true, text: new TextDecoder('utf-8').decode(bytes), bytes: total };
   } catch (e) {
     return { ok: false, status: 400, code: 'body_read' };
   }
@@ -241,7 +422,64 @@ function normalizeEnum(value) {
   return String(value || '').trim().toLowerCase();
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isValidDateString(raw) {
+  const text = String(raw || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const [year, month, day] = text.split('-').map(Number);
+  if (year < 1900 || year > 2100) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
+function validateTextArray(spec, value) {
+  if (!Array.isArray(value)) return { ok: false };
+  if (spec.maxItems != null && value.length > spec.maxItems) return { ok: false };
+  const out = [];
+  for (const raw of value) {
+    if (typeof raw !== 'string') return { ok: false };
+    const text = raw.trim();
+    if (!text) return { ok: false };
+    if (spec.itemMax != null && Array.from(text).length > spec.itemMax) return { ok: false };
+    if (spec.itemEnum && !spec.itemEnum.includes(text)) return { ok: false };
+    if (spec.itemPattern && !spec.itemPattern.test(text)) return { ok: false };
+    out.push(text);
+  }
+  return { ok: true, value: out };
+}
+
+function validateBrandImportRows(value) {
+  if (!Array.isArray(value)) return { ok: false };
+  if (value.length > 500) return { ok: false };
+  const out = [];
+  for (const row of value) {
+    if (!isPlainObject(row)) return { ok: false };
+    for (const key of Object.keys(row)) {
+      if (!Object.prototype.hasOwnProperty.call(BRAND_ROW_FIELDS, key)) return { ok: false };
+    }
+    const normalized = {};
+    for (const [key, fieldSpec] of Object.entries(BRAND_ROW_FIELDS)) {
+      if (!Object.prototype.hasOwnProperty.call(row, key)) {
+        if (fieldSpec.required) return { ok: false };
+        continue;
+      }
+      const checked = validateValue(fieldSpec, row[key]);
+      if (!checked.ok) return { ok: false };
+      normalized[key] = checked.value;
+    }
+    out.push(normalized);
+  }
+  return { ok: true, value: out };
+}
+
 function validateValue(spec, value) {
+  if (value === null) return spec.nullable ? { ok: true, value: null } : { ok: false };
+  if (spec.emptyAsNull && typeof value === 'string' && value.trim() === '') {
+    return spec.nullable ? { ok: true, value: null } : { ok: false };
+  }
   if (spec.type === 'boolean') {
     return typeof value === 'boolean' ? { ok: true, value } : { ok: false };
   }
@@ -255,16 +493,32 @@ function validateValue(spec, value) {
     if (spec.max != null && n > spec.max) return { ok: false };
     return { ok: true, value: n };
   }
-  if (typeof value !== 'string') return { ok: false };
-  const len = Array.from(value).length;
-  if (!spec.allowEmpty && value.trim() === '') return { ok: false };
-  if (spec.max != null && len > spec.max) return { ok: false };
-  if (spec.enum) {
-    const normalized = normalizeEnum(value);
-    if (!spec.enum.includes(normalized)) return { ok: false };
-    return { ok: true, value: normalized };
+  if (spec.type === 'date') {
+    if (typeof value !== 'string') return { ok: false };
+    const text = value.trim();
+    if (!isValidDateString(text)) return { ok: false };
+    return { ok: true, value: text };
   }
-  return { ok: true, value: spec.trim ? value.trim() : value };
+  if (spec.type === 'uuid') {
+    if (typeof value !== 'string') return { ok: false };
+    const text = value.trim();
+    if (!UUID_RE.test(text)) return { ok: false };
+    return { ok: true, value: text.toLowerCase() };
+  }
+  if (spec.type === 'text_array') return validateTextArray(spec, value);
+  if (spec.type === 'brand_rows') return validateBrandImportRows(value);
+  if (typeof value !== 'string') return { ok: false };
+  const text = spec.trim ? value.trim() : value;
+  const len = Array.from(text).length;
+  if (!spec.allowEmpty && text.trim() === '') return { ok: false };
+  if (spec.max != null && len > spec.max) return { ok: false };
+  if (spec.pattern && text !== '' && !spec.pattern.test(text)) return { ok: false };
+  if (spec.enum) {
+    const candidate = spec.enumCaseSensitive ? text.trim() : normalizeEnum(text);
+    if (!spec.enum.includes(candidate)) return { ok: false };
+    return { ok: true, value: candidate };
+  }
+  return { ok: true, value: text };
 }
 
 // 返回 { ok, params, code }；code 仅内部用于日志，不返回给请求方。
@@ -273,9 +527,12 @@ function prepareParams(rpcName, rawParams, env) {
   if (!spec) return { ok: false, status: 400, code: 'unknown_rpc' };
   if (!isPlainObject(rawParams)) return { ok: false, status: 400, code: 'invalid_params' };
 
-  // 浏览器端只允许提交业务参数；p_admin_key 必须由服务端从环境变量注入。
+  // 浏览器端只允许提交业务参数；管理员凭据必须由服务端从环境变量注入。
   if (Object.prototype.hasOwnProperty.call(rawParams, 'p_admin_key')) {
     return { ok: false, status: 400, code: 'client_admin_key_forbidden' };
+  }
+  if (Object.prototype.hasOwnProperty.call(rawParams, 'p_passcode')) {
+    return { ok: false, status: 400, code: 'client_passcode_forbidden' };
   }
   const allowed = new Set(Object.keys(spec.params));
   for (const key of Object.keys(rawParams)) {
@@ -296,7 +553,8 @@ function prepareParams(rpcName, rawParams, env) {
   if (typeof env.ADMIN_PASSWORD !== 'string' || env.ADMIN_PASSWORD.trim() === '') {
     return { ok: false, status: 500, code: 'missing_admin_password' };
   }
-  out.p_admin_key = env.ADMIN_PASSWORD;
+  const credentialName = spec.credential || 'p_admin_key';
+  out[credentialName] = env.ADMIN_PASSWORD;
   return { ok: true, params: out };
 }
 
@@ -319,8 +577,20 @@ function sanitizeUpstreamBody(rawText) {
   }
 }
 
-function mapUpstreamError(status, body) {
+function mapUpstreamError(status, body, rpcName = '') {
   const code = body && typeof body === 'object' ? String(body.code || '') : '';
+  const message = body && typeof body === 'object' ? String(body.message || '').trim() : '';
+  // 仅对 admin_delete_ticket_seat 的已知 P0001 文本做窄范围配置/权限分类；
+  // 其他管理员 RPC 的 P0001 保持普通 400，不误判为管理员配置错误。
+  if (rpcName === 'admin_delete_ticket_seat' && code === 'P0001') {
+    if (message === 'Unauthorized') {
+      return { status: 502, body: { error: 'upstream admin config mismatch' } };
+    }
+    if (message === 'security_admin_config 未初始化，请先执行安检投票管理员口令 SQL') {
+      return { status: 502, body: { error: 'upstream admin config missing' } };
+    }
+    return { status: 400, body: { error: 'request rejected' } };
+  }
   // 数据库 SECURITY DEFINER 函数入口的 28000 表示代理注入口令与数据库 key_sha256 不一致，
   // 属于服务端配置问题，不是浏览器管理员会话失效，不能让前端清除有效令牌。
   if (code === '28000') {
@@ -338,7 +608,14 @@ function mapUpstreamError(status, body) {
     return { status: 404, body: { error: 'rpc unavailable' } };
   }
   if (status === 400 || status === 409 || status === 413 || status === 422) {
-    return { status: status === 400 ? 400 : status, body: { error: 'request rejected' } };
+    const safeBusinessError = SAFE_BUSINESS_ERROR_STATES.has(code)
+      && SAFE_BUSINESS_ERROR_MESSAGES.has(message)
+      ? message
+      : '';
+    return {
+      status: status === 400 ? 400 : status,
+      body: { error: safeBusinessError || 'request rejected' },
+    };
   }
   if (status === 429) {
     return { status: 429, body: { error: 'too many requests' } };
@@ -400,7 +677,7 @@ export async function onRequest(context) {
   }
   authVia = auth.via || 'unknown';
 
-  const bodyRead = await readBodyWithLimit(request, MAX_BODY_BYTES);
+  const bodyRead = await readBodyWithLimit(request, GLOBAL_MAX_BODY_BYTES);
   if (!bodyRead.ok) {
     return finish(json({ error: bodyRead.status === 413 ? 'payload too large' : 'invalid body' }, bodyRead.status), {
       reason: bodyRead.code,
@@ -420,8 +697,13 @@ export async function onRequest(context) {
     return finish(json({ error: 'invalid request' }, 400), { reason: 'top_level_fields' });
   }
   rpcName = typeof body.rpc === 'string' ? body.rpc.trim() : '';
-  if (!RPC_SPECS.has(rpcName)) {
+  const rpcSpec = RPC_SPECS.get(rpcName);
+  if (!rpcSpec) {
     return finish(json({ error: 'unknown rpc' }, 400), { reason: 'whitelist' });
+  }
+  const rpcBodyLimit = rpcSpec.maxBodyBytes || DEFAULT_RPC_MAX_BODY_BYTES;
+  if (bodyRead.bytes > rpcBodyLimit) {
+    return finish(json({ error: 'payload too large' }, 413), { reason: 'rpc_body_size' });
   }
 
   const prepared = prepareParams(rpcName, body.params, env);
@@ -458,7 +740,7 @@ export async function onRequest(context) {
   const parsed = sanitizeUpstreamBody(raw);
 
   if (!upstream.ok) {
-    const mapped = mapUpstreamError(upstream.status, parsed);
+    const mapped = mapUpstreamError(upstream.status, parsed, rpcName);
     return finish(json(mapped.body, mapped.status), {
       upstreamStatus: upstream.status,
       upstreamCode: parsed && typeof parsed === 'object' ? String(parsed.code || '').slice(0, 20) : '',
