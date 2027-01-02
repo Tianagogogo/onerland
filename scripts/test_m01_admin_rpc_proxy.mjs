@@ -16,15 +16,25 @@ for (const name of ['admin.js', 'admin-rpc.js']) {
 fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ type: 'module' }));
 const mod = await import(pathToFileURL(path.join(tmp, 'functions/api/admin-rpc.js')).href + `?t=${Date.now()}`);
 
+const TEST_PROJECT_REF = 'bicytyxvzdetoxxjmuro';
+const b64url = (buf) => Buffer.from(buf).toString('base64url');
+const now = Math.floor(Date.now() / 1000);
+const jwtHeader = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+const makeServiceJwt = (claims) => `${jwtHeader}.${b64url(JSON.stringify(claims))}.sig-service-key-SENTINEL`;
+const serviceRoleJwt = makeServiceJwt({
+  role: 'service_role',
+  ref: TEST_PROJECT_REF,
+  iat: now - 60,
+  exp: now + 3600,
+  jti: 'service-key-SENTINEL',
+});
 const env = {
-  SUPABASE_URL: 'https://mock.supabase.invalid',
-  SUPABASE_SERVICE_ROLE_KEY: 'service-key-SENTINEL',
+  SUPABASE_URL: `https://${TEST_PROJECT_REF}.supabase.co`,
+  SUPABASE_SERVICE_ROLE_KEY: serviceRoleJwt,
   ADMIN_PASSWORD: 'db-admin-pass-SENTINEL',
   ADMIN_SESSION_SECRET: 'session-secret-SENTINEL',
   ADMIN_EMAIL: 'admin@example.com',
 };
-const b64url = (buf) => Buffer.from(buf).toString('base64url');
-const now = Math.floor(Date.now() / 1000);
 const payload = b64url(JSON.stringify({ v: 1, scope: 'admin', iat: now, exp: now + 3600 }));
 const signature = crypto.createHmac('sha256', env.ADMIN_SESSION_SECRET).update(payload).digest('base64url');
 const adminToken = `${payload}.${signature}`;
@@ -249,7 +259,7 @@ await check('success_passthrough_and_server_null_credential', async () => {
   assert.equal(upstreamCalls.length, 1);
   assert.ok(upstreamCalls[0].signal instanceof AbortSignal);
   assert.match(upstreamCalls[0].url, /\/rest\/v1\/rpc\/admin_list_show_demands$/);
-  assert.equal(upstreamCalls[0].headers['Authorization'], 'Bearer service-key-SENTINEL');
+  assert.equal(upstreamCalls[0].headers['Authorization'], `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
   const sent = JSON.parse(upstreamCalls[0].body);
   assert.equal(sent.p_tab, 'all');
   assert.equal(sent.p_limit, 50);
@@ -287,6 +297,87 @@ await check('missing_supabase_config_500', async () => {
     assert.equal(r.status, 500, missingKey);
     assert.deepEqual(r.body, { error: 'server not configured' });
     assert.equal(upstreamCalls.length, 0);
+  }
+  for (const emptyKey of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) {
+    upstreamCalls = [];
+    const emptyEnv = { ...env, [emptyKey]: '   ' };
+    const r = await call({
+      body: { rpc: 'admin_get_feedbacks', params: {} },
+      envOverride: emptyEnv,
+    });
+    assert.equal(r.status, 500, emptyKey);
+    assert.deepEqual(r.body, { error: 'server not configured' });
+    assert.equal(upstreamCalls.length, 0);
+  }
+});
+
+await check('supabase_runtime_target_guard', async () => {
+  // 合法组合：URL ref 与 JWT ref 均为测试项目，允许通过配置守卫。
+  {
+    upstreamCalls = [];
+    const r = await call({ body: { rpc: 'admin_get_feedbacks', params: {} } });
+    assert.equal(r.status, 200);
+    assert.equal(upstreamCalls.length, 1);
+    assert.match(upstreamCalls[0].url, new RegExp(`^https://${TEST_PROJECT_REF}\\.supabase\\.co/rest/v1/rpc/admin_get_feedbacks$`));
+    assert.equal(upstreamCalls[0].headers['apikey'], env.SUPABASE_SERVICE_ROLE_KEY);
+    assert.equal(upstreamCalls[0].headers['Authorization'], `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
+    assert.ok(!r.rawText.includes('service-key-SENTINEL'));
+    assert.ok(!r.rawText.includes(env.SUPABASE_SERVICE_ROLE_KEY));
+  }
+  {
+    upstreamCalls = [];
+    const r = await call({
+      body: { rpc: 'admin_get_feedbacks', params: {} },
+      envOverride: { ...env, SUPABASE_URL: `https://${TEST_PROJECT_REF}.supabase.co/` },
+    });
+    assert.equal(r.status, 200);
+    assert.equal(upstreamCalls.length, 1);
+    assert.match(upstreamCalls[0].url, new RegExp(`^https://${TEST_PROJECT_REF}\\.supabase\\.co/rest/v1/rpc/admin_get_feedbacks$`));
+    assert.match(String(upstreamCalls[0].headers.Authorization), /^Bearer /);
+  }
+
+  const failureCases = [];
+  const badUrl = (name, url) => failureCases.push([name, { ...env, SUPABASE_URL: url }]);
+  const badJwt = (name, token) => failureCases.push([name, { ...env, SUPABASE_SERVICE_ROLE_KEY: token }]);
+
+  // URL 格式错误 / 非测试项目 / 非法路径或协议。
+  badUrl('url_invalid', 'not-a-url');
+  badUrl('url_http', `http://${TEST_PROJECT_REF}.supabase.co`);
+  badUrl('url_other_host', 'https://example.com');
+  badUrl('url_extra_path', `https://${TEST_PROJECT_REF}.supabase.co/rest/v1`);
+  badUrl('url_other_project', 'https://abcdefghijklmnopqrst.supabase.co');
+  failureCases.push(['url_and_jwt_other_project_consistent', {
+    ...env,
+    SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: makeServiceJwt({ role: 'service_role', ref: 'abcdefghijklmnopqrst' }),
+  }]);
+
+  // URL 与 JWT ref 不一致（URL 为测试项目，JWT 为另一个合法长度 ref）。
+  badJwt('jwt_ref_mismatch', makeServiceJwt({ role: 'service_role', ref: 'abcdefghijklmnopqrst' }));
+  // JWT role 不是 service_role。
+  badJwt('jwt_role_not_service', makeServiceJwt({ role: 'anon', ref: TEST_PROJECT_REF }));
+  badJwt('jwt_role_authenticated', makeServiceJwt({ role: 'authenticated', ref: TEST_PROJECT_REF }));
+  // JWT 缺少 ref。
+  badJwt('jwt_missing_ref', makeServiceJwt({ role: 'service_role' }));
+  badJwt('jwt_empty_ref', makeServiceJwt({ role: 'service_role', ref: '' }));
+  badJwt('jwt_non_string_ref', makeServiceJwt({ role: 'service_role', ref: [TEST_PROJECT_REF] }));
+  // JWT 格式错误。
+  badJwt('jwt_malformed', 'not-a-jwt');
+  badJwt('jwt_two_parts', `${jwtHeader}.${b64url(JSON.stringify({ role: 'service_role', ref: TEST_PROJECT_REF }))}`);
+  badJwt('jwt_bad_payload_base64', `${jwtHeader}.%%%.signature`);
+  badJwt('jwt_bad_header_json', `${b64url('not-json')}.${b64url(JSON.stringify({ role: 'service_role', ref: TEST_PROJECT_REF }))}.signature`);
+
+  for (const [name, badEnv] of failureCases) {
+    upstreamCalls = [];
+    const r = await call({
+      body: { rpc: 'admin_get_feedbacks', params: {} },
+      envOverride: badEnv,
+    });
+    assert.equal(r.status, 500, `${name} status=${r.status}`);
+    assert.deepEqual(r.body, { error: 'server not configured' }, name);
+    assert.equal(upstreamCalls.length, 0, `${name} must not call Supabase`);
+    assert.ok(!r.rawText.includes('SENTINEL'), `${name} response leak`);
+    assert.ok(!r.rawText.includes(env.SUPABASE_SERVICE_ROLE_KEY.split('.')[1]), `${name} jwt payload leak`);
   }
 });
 
@@ -955,6 +1046,9 @@ await check('delete_ticket_seat_p0001_narrow_mapping', async () => {
 
 await check('logs_never_contain_secrets_or_params', async () => {
   const joined = logs.join('\n');
+  assert.ok(!joined.includes(env.SUPABASE_SERVICE_ROLE_KEY), 'log leaked full service role key');
+  assert.ok(!joined.includes(env.SUPABASE_SERVICE_ROLE_KEY.split('.')[1]), 'log leaked service role jwt payload');
+  assert.ok(!joined.includes(adminToken), 'log leaked admin token');
   for (const forbidden of [
     'SENTINEL',
     'db-admin-pass',

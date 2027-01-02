@@ -9,6 +9,9 @@
 //   - 请求体：全局硬上限 1 MiB，默认 64 KiB；打卡创建/更新 128 KiB，商务创建/更新/图集 256 KiB，
 //     商务批量导入 512 KiB。按原始 UTF-8 字节数判断，有/无 Content-Length 均覆盖。
 //   - 使用 service_role 调用 Supabase RPC；需要独立审批执行 service_role 显式 GRANT 迁移。
+//   - 调用前校验 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY 的项目 ref 与 service_role 声明一致，
+//     并锁定 M01 测试版 Preview 目标为 bicytyxvzdetoxxjmuro；仅做格式/声明一致性检查，
+//     JWT 签名真实性仍由 Supabase 负责验证。
 //   - 成功响应直接透传 RPC JSON；错误统一脱敏，不透传 details / hint / 数据库原始错误。
 //   - 日志只记录时间、rpc 名、鉴权方式、状态码、耗时、请求来源；绝不记录请求体、口令、token、密钥。
 
@@ -21,6 +24,75 @@ const BRAND_RPC_MAX_BODY_BYTES = 256 * 1024;
 const BRAND_IMPORT_MAX_BODY_BYTES = 512 * 1024;
 const AUTH_TIMEOUT_MS = 10 * 1000;
 const UPSTREAM_TIMEOUT_MS = 15 * 1000;
+
+// M01 测试版 Preview 只允许连接测试项目；合并到生产前必须撤销或调整该锁定。
+const M01_PREVIEW_SUPABASE_REF = 'bicytyxvzdetoxxjmuro';
+const SUPABASE_PROJECT_HOST_RE = /^([a-z0-9]{20})\.supabase\.co$/;
+const JWT_PART_RE = /^[A-Za-z0-9_-]+$/;
+
+function parseSupabaseProjectRef(rawUrl) {
+  if (typeof rawUrl !== 'string' || rawUrl.trim() === '') return null;
+  let url;
+  try {
+    url = new URL(rawUrl.trim());
+  } catch (e) {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+  if ((url.pathname !== '/' && url.pathname !== '') || url.search || url.hash) return null;
+  const match = SUPABASE_PROJECT_HOST_RE.exec(url.hostname);
+  return match ? match[1] : null;
+}
+
+// 仅解码 JWT header/payload 以做声明一致性预检，不验证签名，也不得把解码结果当作身份凭证。
+function decodeJwtPart(part) {
+  try {
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    return isPlainObject(parsed) ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function parseServiceRoleJwtClaims(rawToken) {
+  if (typeof rawToken !== 'string') return null;
+  const token = rawToken.trim();
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts.some((part) => !part || !JWT_PART_RE.test(part))) return null;
+  const header = decodeJwtPart(parts[0]);
+  const payload = decodeJwtPart(parts[1]);
+  if (!header || typeof header.alg !== 'string' || !header.alg) return null;
+  if (!payload) return null;
+  return payload;
+}
+
+function resolveSupabaseRuntimeConfig(env) {
+  if (!env || typeof env.SUPABASE_URL !== 'string' || typeof env.SUPABASE_SERVICE_ROLE_KEY !== 'string') {
+    return { ok: false, reason: 'not_configured' };
+  }
+  if (!env.SUPABASE_URL.trim() || !env.SUPABASE_SERVICE_ROLE_KEY.trim()) {
+    return { ok: false, reason: 'not_configured' };
+  }
+  const urlRef = parseSupabaseProjectRef(env.SUPABASE_URL);
+  if (!urlRef) return { ok: false, reason: 'invalid_supabase_url' };
+  if (urlRef !== M01_PREVIEW_SUPABASE_REF) return { ok: false, reason: 'unexpected_project_ref' };
+  const payload = parseServiceRoleJwtClaims(env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!payload) return { ok: false, reason: 'invalid_service_role_key' };
+  if (payload.role !== 'service_role') return { ok: false, reason: 'service_role_mismatch' };
+  if (typeof payload.ref !== 'string' || !payload.ref) return { ok: false, reason: 'missing_key_ref' };
+  if (payload.ref !== urlRef) return { ok: false, reason: 'project_ref_mismatch' };
+  return {
+    ok: true,
+    ref: urlRef,
+    url: `https://${urlRef}.supabase.co`,
+    serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY.trim(),
+  };
+}
 
 const ENUM_TABS_SHOW_DEMAND = ['pending', 'approved', 'reported', 'rejected', 'all'];
 const ENUM_TABS_OUT_ITEMS = ['pending', 'approved', 'reported', 'sold', 'rejected', 'all'];
@@ -621,7 +693,7 @@ function mapUpstreamError(status, body, rpcName = '') {
 }
 
 export async function onRequest(context) {
-  const { request, env } = context;
+  let { request, env } = context;
   const started = Date.now();
   const requestUrl = new URL(request.url);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -645,6 +717,15 @@ export async function onRequest(context) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     return finish(json({ error: 'server not configured' }, 500), { reason: 'not_configured' });
   }
+  const supabaseConfig = resolveSupabaseRuntimeConfig(env);
+  if (!supabaseConfig.ok) {
+    return finish(json({ error: 'server not configured' }, 500), { reason: supabaseConfig.reason });
+  }
+  env = {
+    ...env,
+    SUPABASE_URL: supabaseConfig.url,
+    SUPABASE_SERVICE_ROLE_KEY: supabaseConfig.serviceRoleKey,
+  };
   if (request.method !== 'POST') {
     return finish(json({ error: 'method not allowed' }, 405, { Allow: 'POST' }), { reason: 'method' });
   }
